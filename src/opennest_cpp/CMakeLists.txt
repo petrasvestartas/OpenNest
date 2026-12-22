@@ -40,6 +40,7 @@ set(NEST_SOURCES
     src/Simplify.h
     src/D3.h
     src/ClipperUtil.h
+    src/ConvexDecomp.h
     src/MinkowskiConvolution.h
     src/MinkowskiConvolution.cpp
     src/NfpWorker.h

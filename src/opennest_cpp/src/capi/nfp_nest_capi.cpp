@@ -454,6 +454,7 @@ NFP_API int nfp_nest(
     // speed-up of the NFP cache (see NfpWorker.h). Off in faithful mode.
     NfpWorker::SymmetricNfp = (mode != 0) && envNumber("NFP_X_SYMMETRICNFP", 1) != 0;
     NfpWorker::LegacyNfp = (mode == 0) || envNumber("NFP_X_LEGACYNFP", 0) != 0;
+    NfpWorker::ConvexNfp = envNumber("NFP_X_CONVEXNFP", 1) != 0;
 
     // Rectangle fast path: an all-axis-aligned-rectangle job (parts + sheets, no holes) is packed
     // deterministically with MaxRects, skipping the NFP/GA entirely. Any non-rectangle input makes

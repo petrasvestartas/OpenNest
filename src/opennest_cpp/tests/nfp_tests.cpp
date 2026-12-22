@@ -3,9 +3,12 @@
 // `nfp_tests` (all) or `nfp_tests <name>`; `ctest` runs each test separately.
 #include "NfpWorker.h"
 #include "NestingEngine.h"
+#include "ConvexDecomp.h"
 #include "capi/nfp_nest_capi.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -108,9 +111,150 @@ static void test_nfp_deep_overlap_fused_with_outer() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// A ring (disc with a round hole) against a small disc: the Boost.Polygon convolution with holes
+// crashed (SIGSEGV in polygon_arbitrary_formation) for 16 of 960 angle pairs of the synthetic
+// "holes" job, taking the whole host process down, and for other pairs returned an NFP without
+// the pocket of the hole (NFP_TEST_LEGACY=1 runs this test on that path: it fails). Outside faithful mode the pair NFP of a part
+// with holes is now the Clipper outline sum plus the inner-fit polygon of every hole.
+static Ring regular(int n, double r, double cx = 0, double cy = 0) {
+    Ring out;
+    for (int k = 0; k < n; k++) out.push_back({cx + r * std::cos(2 * M_PI * k / n), cy + r * std::sin(2 * M_PI * k / n)});
+    return out;
+}
+
+static void test_ring_and_disc_nfp_does_not_crash() {
+    const bool legacy = std::getenv("NFP_TEST_LEGACY") != nullptr;   // =1 reproduces the crash
+    NfpWorker::LegacyNfp = legacy;
+    // drawn like the job that crashed: each part in its own frame, bounding box corner at the origin
+    const double rc = 142.03, dc = 40.03;
+    auto ring = poly(regular(128, 142.03, rc, rc), 0);
+    Ring holeR = regular(64, 102.97, rc, rc);
+    std::reverse(holeR.begin(), holeR.end());
+    ring->children.push_back(poly(holeR, 0));
+    auto disc = poly(regular(64, 40.03, dc, dc), 1);
+    for (bool symmetric : {false, true}) {
+        NfpWorker::SymmetricNfp = symmetric && !legacy;
+        NfpWorker w;
+        w.registerSources({ring, disc});
+        for (float ra : {0.f, 90.f, 180.f, 270.f}) {
+            for (float rb : {0.f, 90.f, 270.f}) {
+                NFP A = rotated(*ring, ra), B = rotated(*disc, rb);
+                auto nfp = w.getOuterNfp(A, B, 0);
+                CHECK(nfp != nullptr);
+                if (!nfp) continue;
+                // outline sum: a disc of radius ~182; the hole pocket: a disc of radius ~63
+                CHECK(std::fabs(std::fabs(GeometryUtil::polygonArea(*nfp)) - M_PI * 182.06 * 182.06) < 0.01 * M_PI * 182.06 * 182.06);
+                int pockets = 0;
+                for (auto& c : nfp->children)
+                    if (!c->forbiddenLobe && std::fabs(std::fabs(GeometryUtil::polygonArea(*c)) - M_PI * 62.94 * 62.94) < 0.02 * M_PI * 62.94 * 62.94) pockets++;
+                CHECK(pockets == 1);
+                // translation that puts the disc centre at (dx, dy) from the ring centre
+                auto at = [&](double dx, double dy) {
+                    const double a = ra * M_PI / 180, b = rb * M_PI / 180;
+                    const double ax = rc * std::cos(a) - rc * std::sin(a), ay = rc * std::sin(a) + rc * std::cos(a);
+                    const double bx = dc * std::cos(b) - dc * std::sin(b), by = dc * std::sin(b) + dc * std::cos(b);
+                    return forbidden(w, A, B, ax + dx - bx, ay + dy - by);
+                };
+                CHECK(!at(0, 0));        // disc centred in the hole
+                CHECK(at(120, 0));       // on the ring material
+                CHECK(at(0, -175));      // straddling the outer edge
+                CHECK(!at(190, 0));      // clear of the ring
+            }
+        }
+    }
+    NfpWorker::SymmetricNfp = false;
+    NfpWorker::LegacyNfp = false;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The three ways the engine can build a pair NFP must describe the same region: the direct
+// boundary sweep (legacy key), the symmetric cache (one base entry rotated / point-reflected), and
+// the symmetric cache with convex-piece sums. Seeded star polygons, lattice angles.
+static Ring star(unsigned& seed, int n, double r0, double r1) {
+    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0; };
+    Ring out;
+    for (int k = 0; k < n; k++) {
+        double a = 2 * M_PI * (k + 0.6 * rnd()) / n, r = r0 + (r1 - r0) * rnd();
+        out.push_back({r * std::cos(a), r * std::sin(a)});
+    }
+    return out;
+}
+
+static Clipper2Lib::Paths64 nfpRegion(NfpWorker& w, NFP& A, NFP& B) {
+    Clipper2Lib::Paths64 region;
+    auto nfp = w.getOuterNfp(A, B, 0);
+    if (!nfp) return region;
+    Clipper2Lib::Clipper64 c;
+    c.AddSubject(NfpWorker::nfpToClipperWithShift(*nfp, 1e4, 0, 0));
+    c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, region);
+    return region;
+}
+
+static double regionArea(const Clipper2Lib::Paths64& r) {
+    double a = 0;
+    for (auto& p : r) a += Clipper2Lib::Area(p) / 1e8;
+    return a;
+}
+
+static void test_symmetric_and_convex_nfp_match_direct_sweep() {
+    unsigned seed = 12345;
+    std::vector<std::shared_ptr<NFP>> parts;
+    for (int i = 0; i < 5; i++) parts.push_back(poly(star(seed, 9 + 2 * i, 30, 120), i));
+    parts.push_back(poly({{0, 0}, {220, 0}, {220, 30}, {30, 30}, {30, 160}, {0, 160}}, 5));               // L
+    parts.push_back(poly({{0, 0}, {200, 0}, {200, 180}, {175, 180}, {175, 25}, {25, 25}, {25, 180}, {0, 180}}, 6));   // channel
+    const float angles[] = {0.f, 90.f, 180.f, 270.f, 45.f, 37.5f, 123.4560546875f /* 126419/1024 */, 301.7578125f};
+    for (float a : angles) CHECK(NfpWorker::latticeAngle(a));
+
+    std::vector<std::vector<std::vector<int>>> pieces(parts.size());
+    for (size_t i = 0; i < parts.size(); i++) {
+        CHECK(convexdecomp::decompose(parts[i]->Points, pieces[i]));
+        CHECK(!pieces[i].empty());
+    }
+    CHECK(pieces[5].size() == 2);      // an L is two convex pieces
+    CHECK(pieces[6].size() == 3);      // a channel is three
+
+    NfpWorker direct, sym, symConvex;
+    int compared = 0;
+    for (size_t ia = 0; ia < parts.size(); ia++) {
+        for (size_t ib = 0; ib < parts.size(); ib++) {
+            for (int k = 0; k < 3; k++) {
+                seed = seed * 1664525u + 1013904223u;
+                const float ra = angles[(seed >> 10) % 8], rb = angles[(seed >> 16) % 8];
+                NFP A = rotated(*parts[ia], ra), B = rotated(*parts[ib], rb);
+                NfpWorker::SymmetricNfp = false;
+                auto r0 = nfpRegion(direct, A, B);
+                NfpWorker::SymmetricNfp = true;
+                NfpWorker::ConvexNfp = false;
+                sym.registerSources(parts);
+                auto r1 = nfpRegion(sym, A, B);
+                NfpWorker::ConvexNfp = true;
+                symConvex.registerSources(parts);
+                auto r2 = nfpRegion(symConvex, A, B);
+                const double a0 = regionArea(r0);
+                CHECK(a0 > 0);
+                for (auto* r : {&r1, &r2}) {
+                    double diff = 0;
+                    for (auto& p : Clipper2Lib::Xor(r0, *r, Clipper2Lib::FillRule::NonZero)) diff += std::fabs(Clipper2Lib::Area(p)) / 1e8;
+                    if (diff > 1e-6 * a0 + 0.05) std::printf("  pair %zu@%g / %zu@%g: xor area %.6f of %.1f\n", ia, ra, ib, rb, diff, a0);
+                    CHECK(diff <= 1e-6 * a0 + 0.05);
+                }
+                compared++;
+            }
+        }
+    }
+    CHECK(compared == 147);
+    CHECK(symConvex.sourcePieces.size() == parts.size());
+    // the symmetric caches computed far fewer sums than (ordered pair, angle, angle) requests
+    CHECK(sym.callCounter.load() < direct.callCounter.load() + 1 || direct.callCounter.load() == 0);
+    NfpWorker::SymmetricNfp = false;
+}
+
+// ---------------------------------------------------------------------------------------------
 struct Test { const char* name; std::function<void()> fn; };
 static const Test kTests[] = {
     {"nfp_deep_overlap_fused_with_outer", test_nfp_deep_overlap_fused_with_outer},
+    {"ring_and_disc_nfp_does_not_crash", test_ring_and_disc_nfp_does_not_crash},
+    {"symmetric_and_convex_nfp_match_direct_sweep", test_symmetric_and_convex_nfp_match_direct_sweep},
 };
 
 int main(int argc, char** argv) {
