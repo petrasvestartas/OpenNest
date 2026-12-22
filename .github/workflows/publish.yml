@@ -168,11 +168,12 @@ jobs:
         shell: pwsh
         # Fixed version. The old address ".../tools/latest/yak.exe" serves yak 0.12 from 2021, which looks only at the
         # package root and crashes when no plug-in is there, as in the Rhino 8 Windows package.
-        # yak 0.20 needs the .NET 10 runtime. All dotnet builds are done at this point.
+        # yak 0.20 for Windows needs the .NET 10 runtime and its desktop part. All dotnet builds are done at this point.
         run: |
           Invoke-WebRequest -Uri "https://files.mcneel.com/yak/tools/0.20.0/win-x64/yak.exe" -OutFile "$PWD/yak.exe"
           Invoke-WebRequest -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile "$env:RUNNER_TEMP/dotnet-install.ps1"
           & "$env:RUNNER_TEMP/dotnet-install.ps1" -Channel 10.0 -Runtime dotnet -InstallDir "$env:RUNNER_TEMP/dotnet10" -NoPath
+          & "$env:RUNNER_TEMP/dotnet-install.ps1" -Channel 10.0 -Runtime windowsdesktop -InstallDir "$env:RUNNER_TEMP/dotnet10" -NoPath
           "DOTNET_ROOT=$env:RUNNER_TEMP/dotnet10" | Out-File $env:GITHUB_ENV -Append
           $env:DOTNET_ROOT = "$env:RUNNER_TEMP/dotnet10"
           & "$PWD/yak.exe" version
