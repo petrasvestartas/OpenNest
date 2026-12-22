@@ -1,7 +1,10 @@
 """Fixed-work timing of the NFP solver: CPU seconds, counters and a layout fingerprint per job.
 
-    python speed_bench.py LIB [--jobs fu,shirts,...] [--reps 5] [--threads 1] [--set key=value ...]
-                          [--json OUT.jsonl] [--label NAME] [--validate]
+    python speed_bench.py LIB [--against BASE_LIB] [--jobs fu,shirts,...] [--reps 5] [--threads 1]
+                          [--set key=value ...] [--json OUT.jsonl] [--label NAME] [--validate]
+
+With --against the two libraries take turns, repetition by repetition, in the same process: load on the
+machine then hits both alike. The table gives both times, the ratio of the minima and whether the layouts agree.
 
 Every run is the call the Grasshopper component makes (tools/nfp_job.py, GH_DEFAULTS) with a fixed seed and a
 fixed number of generations, so two libraries do the same work and can be compared
@@ -19,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import resource
 import statistics
@@ -100,6 +104,7 @@ def cpu_seconds():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lib", type=Path)
+    ap.add_argument("--against", type=Path, help="baseline library, run in turn with LIB")
     ap.add_argument("--jobs", default=DEFAULT)
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--seed", type=int, default=1)
@@ -112,12 +117,15 @@ def main():
     a = ap.parse_args()
     if a.threads:
         os.environ["NFP_THREADS"] = str(a.threads)
-    lib = nfp_job.load_lib(a.lib)
+    libs = ([("base", nfp_job.load_lib(a.against))] if a.against else []) + [(a.label or "new", nfp_job.load_lib(a.lib))]
     validator = nfp_job._load(VALIDATION / "layout_validator.py", "layout_validator") if a.validate else None
     extra = {k: json.loads(v) for k, v in (s.split("=", 1) for s in a.set)}
-    label = a.label or a.lib.stem
-    print(f"{'job':22s} {'parts':>5s} {'pts':>6s} {'sheets':>6s} {'placed':>6s} {'cpu med s':>10s} {'min':>7s} {'max':>7s} "
-          f"{'wall med':>8s} {'peak MB':>7s}  layout")
+    head = f"{'job':22s} {'parts':>5s} {'pts':>6s} {'sheets':>6s} {'placed':>6s}"
+    if a.against:
+        print(head + f" {'base min':>9s} {'med':>8s} {'new min':>9s} {'med':>8s} {'new/base':>8s}  layouts")
+    else:
+        print(head + f" {'cpu min s':>9s} {'med':>8s} {'max':>8s} {'wall med':>8s} {'peak MB':>7s}  layout")
+    ratios = []
     for name in a.jobs.split(","):
         build, over = JOBS[name]
         job = build()
@@ -125,26 +133,41 @@ def main():
         params = {**over, **extra, "seed": a.seed}
         n = sum(p["qty"] for p in parts)
         pts = sum(len(p["outer"]) * p["qty"] for p in parts)
-        cpus, walls, prints, placed = [], [], set(), 0
+        cpus = {label: [] for label, _ in libs}
+        walls = {label: [] for label, _ in libs}
+        prints = {label: set() for label, _ in libs}
+        placed = 0
         for rep in range(a.reps):
-            c0, w0 = cpu_seconds(), time.perf_counter()
-            res = nfp_job.call_engine(lib, parts, sheets, params, a.cap)
-            cpus.append(cpu_seconds() - c0)
-            walls.append(time.perf_counter() - w0)
-            prints.add(fingerprint(res))
-            placed = sum(1 for r in res["rows"] if r[2] >= 0)
-            if validator and rep == 0:
-                v = validator.validate(job, nfp_job.job_result(job, res, frames, origins, u), tol=1e-3 / nfp_job.MM[job.get("units", "mm")])
-                if not v["valid"]:
-                    print(f"  INVALID layout for {name}: {v['violation_counts']}")
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
-        fp = "/".join(sorted(prints))
-        print(f"{name:22s} {n:5d} {pts:6d} {len(sheets):6d} {placed:6d} {statistics.median(cpus):10.3f} {min(cpus):7.3f} "
-              f"{max(cpus):7.3f} {statistics.median(walls):8.3f} {peak:7.0f}  {fp}", flush=True)
+            for label, lib in libs:
+                c0, w0 = cpu_seconds(), time.perf_counter()
+                res = nfp_job.call_engine(lib, parts, sheets, params, a.cap)
+                cpus[label].append(cpu_seconds() - c0)
+                walls[label].append(time.perf_counter() - w0)
+                prints[label].add(fingerprint(res))
+                placed = sum(1 for r in res["rows"] if r[2] >= 0)
+                if validator and rep == 0:
+                    v = validator.validate(job, nfp_job.job_result(job, res, frames, origins, u), tol=1e-3 / nfp_job.MM[job.get("units", "mm")])
+                    if not v["valid"]:
+                        print(f"  INVALID layout of {label} for {name}: {v['violation_counts']}")
+        row = f"{name:22s} {n:5d} {pts:6d} {len(sheets):6d} {placed:6d}"
+        new = libs[-1][0]
+        if a.against:
+            same = "same" if prints["base"] == prints[new] and len(prints[new]) == 1 else "DIFFERENT " + "/".join(sorted(prints["base"])) + " vs " + "/".join(sorted(prints[new]))
+            ratios.append(min(cpus[new]) / min(cpus["base"]))
+            print(row + f" {min(cpus['base']):9.3f} {statistics.median(cpus['base']):8.3f} {min(cpus[new]):9.3f} "
+                        f"{statistics.median(cpus[new]):8.3f} {ratios[-1]:8.2f}  {same}", flush=True)
+        else:
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+            print(row + f" {min(cpus[new]):9.3f} {statistics.median(cpus[new]):8.3f} {max(cpus[new]):8.3f} "
+                        f"{statistics.median(walls[new]):8.3f} {peak:7.0f}  {'/'.join(sorted(prints[new]))}", flush=True)
         if a.json:
             with open(a.json, "a") as f:
-                f.write(json.dumps({"label": label, "job": name, "parts": n, "points": pts, "sheets": len(sheets), "placed": placed,
-                                    "cpu": cpus, "wall": walls, "layout": sorted(prints), "threads": a.threads, "params": params}) + "\n")
+                for label, _ in libs:
+                    f.write(json.dumps({"label": label, "job": name, "parts": n, "points": pts, "sheets": len(sheets), "placed": placed,
+                                        "cpu": cpus[label], "wall": walls[label], "layout": sorted(prints[label]), "threads": a.threads,
+                                        "params": params}) + "\n")
+    if ratios:
+        print(f"geometric mean of new/base: {math.exp(sum(math.log(r) for r in ratios) / len(ratios)):.3f}")
 
 
 if __name__ == "__main__":

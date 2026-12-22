@@ -233,52 +233,86 @@ namespace {
         return o > 0 ? o * std::sqrt(len2) : 0;
     }
 
-    /// Contact length of `part` shifted by (sx,sy) against all placed parts + the sheet.
-    /// `placedBox` (optional): bounding boxes of the placed parts at their positions, as
-    /// {minx, miny, maxx, maxy}; parts whose box is clear of the shifted part are skipped (same
-    /// result: their segments would all be rejected one by one).
-    double contactLength(const NFP& part, double sx, double sy,
-                         const std::vector<std::shared_ptr<NFP>>& placed,
-                         const std::vector<PlacementItem>& placements,
-                         const NFP& sheet, double tol,
-                         const std::vector<std::array<double, 4>>* placedBox = nullptr,
-                         const std::array<double, 4>* partBox = nullptr) {
-        double contact = 0;
-        const int pn = part.length();
-        std::vector<size_t> near;
-        const bool filtered = placedBox && partBox && placedBox->size() == placed.size();
-        if (filtered) {
-            const double x0 = (*partBox)[0] + sx - tol, y0 = (*partBox)[1] + sy - tol;
-            const double x1 = (*partBox)[2] + sx + tol, y1 = (*partBox)[3] + sy + tol;
-            for (size_t m = 0; m < placed.size(); m++) {
-                const auto& b = (*placedBox)[m];
+    /// The edges of the parts placed on one sheet, at their positions: what contactLength compares
+    /// a candidate with. One part is appended per placement, so the coordinates are added up once
+    /// per part and not once per candidate position.
+    struct PlacedEdges {
+        struct Edge { Point from, to; };
+        std::vector<Edge> edges;
+        std::vector<size_t> firstEdge{0};            // part m owns edges [firstEdge[m], firstEdge[m + 1])
+        std::vector<std::array<double, 4>> box;      // {minx, miny, maxx, maxy} of part m
+
+        void add(const NFP& part, double ox, double oy) {
+            const int n = part.length();
+            for (int j = 0, jp = n - 1; j < n; jp = j++)
+                edges.push_back({Point(part[jp].x + ox, part[jp].y + oy), Point(part[j].x + ox, part[j].y + oy)});
+            firstEdge.push_back(edges.size());
+            const auto bb = GeometryUtil::getPolygonBounds(part);
+            box.push_back({bb.x + ox, bb.y + oy, bb.x + bb.width + ox, bb.y + bb.height + oy});
+        }
+    };
+
+    /// Contact length of `part` shifted by (sx, sy) against all placed parts + the sheet: the sum,
+    /// over the part's edges, of the lengths shared with a placed edge or a sheet edge.
+    /// partBox: the part's bounding box as the caller scores it; partExtent: {minx, miny, maxx, maxy}
+    /// straight from its vertices. Both unshifted.
+    /// Cost: every pair (part edge, other edge) used to be tested. Now the other edges are first
+    /// reduced to those whose box meets the shifted part's box, usually the few along the contact.
+    /// The reduction only drops pairs that add exactly zero, and the remaining pairs are added in
+    /// the same order, so the sum is the same number.
+    double contactLength(const NFP& part, double sx, double sy, const PlacedEdges& scene,
+                         const NFP& sheet, double tol, const std::array<double, 4>& partBox,
+                         const std::array<double, 4>& partExtent,
+                         std::vector<const PlacedEdges::Edge*>& closeEdges, std::vector<int>& closeSheetEdges) {
+        closeEdges.clear();
+        closeSheetEdges.clear();
+        {
+            // parts whose box is clear of the shifted part are skipped as a whole
+            const double x0 = partBox[0] + sx - tol, y0 = partBox[1] + sy - tol;
+            const double x1 = partBox[2] + sx + tol, y1 = partBox[3] + sy + tol;
+            // an edge outside this box fails the per-edge box test below for every edge of the part
+            const double ex0 = partExtent[0] + sx - tol, ey0 = partExtent[1] + sy - tol;
+            const double ex1 = partExtent[2] + sx + tol, ey1 = partExtent[3] + sy + tol;
+            for (size_t m = 0; m < scene.box.size(); m++) {
+                const auto& b = scene.box[m];
                 if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
-                near.push_back(m);
+                for (size_t e = scene.firstEdge[m]; e < scene.firstEdge[m + 1]; e++) {
+                    const auto& ed = scene.edges[e];
+                    if (std::max(ed.from.x, ed.to.x) < ex0 || std::min(ed.from.x, ed.to.x) > ex1 ||
+                        std::max(ed.from.y, ed.to.y) < ey0 || std::min(ed.from.y, ed.to.y) > ey1) continue;
+                    closeEdges.push_back(&ed);
+                }
+            }
+            // Sheet edges had no box test: a shared length needs a point of the part within tol of
+            // the edge, so twice tol is a safe margin against rounding.
+            const double sx0 = ex0 - tol, sy0 = ey0 - tol, sx1 = ex1 + tol, sy1 = ey1 + tol;
+            const int sn = sheet.length();
+            for (int j = 0, jp = sn - 1; j < sn; jp = j++) {
+                if (std::max(sheet[jp].x, sheet[j].x) < sx0 || std::min(sheet[jp].x, sheet[j].x) > sx1 ||
+                    std::max(sheet[jp].y, sheet[j].y) < sy0 || std::min(sheet[jp].y, sheet[j].y) > sy1) continue;
+                closeSheetEdges.push_back(j);
             }
         }
-        const size_t nearCount = filtered ? near.size() : placed.size();
+        if (closeEdges.empty() && closeSheetEdges.empty()) return 0;
+
+        double contact = 0;
+        const int pn = part.length();
+        const int sn = sheet.length();
         for (int i = 0, ip = pn - 1; i < pn; ip = i++) {
             Point a1(part[ip].x + sx, part[ip].y + sy);
             Point a2(part[i].x + sx, part[i].y + sy);
             const double aMinX = std::min(a1.x, a2.x) - tol, aMaxX = std::max(a1.x, a2.x) + tol;
             const double aMinY = std::min(a1.y, a2.y) - tol, aMaxY = std::max(a1.y, a2.y) + tol;
 
-            for (size_t q = 0; q < nearCount; q++) {
-                const size_t m = filtered ? near[q] : q;
-                const NFP& ob = *placed[m];
-                const double ox = placements[m].x, oy = placements[m].y;
-                const int on = ob.length();
-                for (int j = 0, jp = on - 1; j < on; jp = j++) {
-                    Point b1(ob[jp].x + ox, ob[jp].y + oy);
-                    Point b2(ob[j].x + ox, ob[j].y + oy);
-                    if (std::max(b1.x, b2.x) < aMinX || std::min(b1.x, b2.x) > aMaxX ||
-                        std::max(b1.y, b2.y) < aMinY || std::min(b1.y, b2.y) > aMaxY) continue;
-                    contact += segmentContact(a1, a2, b1, b2, tol);
-                }
+            for (const PlacedEdges::Edge* ed : closeEdges) {
+                const Point& b1 = ed->from;
+                const Point& b2 = ed->to;
+                if (std::max(b1.x, b2.x) < aMinX || std::min(b1.x, b2.x) > aMaxX ||
+                    std::max(b1.y, b2.y) < aMinY || std::min(b1.y, b2.y) > aMaxY) continue;
+                contact += segmentContact(a1, a2, b1, b2, tol);
             }
-            const int sn = sheet.length();
-            for (int j = 0, jp = sn - 1; j < sn; jp = j++) {
-                contact += segmentContact(a1, a2, sheet[jp], sheet[j], tol);
+            for (int j : closeSheetEdges) {
+                contact += segmentContact(a1, a2, sheet[j == 0 ? sn - 1 : j - 1], sheet[j], tol);
             }
         }
         return contact;
@@ -1998,6 +2032,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 allbounds = GeometryUtil::getPolygonBounds(allpoints);
             } else {
                 auto hullResult = getHull(allpoints);
+                placedEdges.add(*part, position.x, position.y);
                 allpoints = *hullResult;
                 useHull = true;
                 sortedAllPts.reserve(allpoints.length());
@@ -2237,13 +2272,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     for (auto& c : contactCands) minArea = std::min(minArea, c.area);
                     const double tieTol = 0.01 * std::max(1.0, std::fabs(minArea));
 
-                    // boxes of the placed parts, once per rotation candidate
-                    std::vector<std::array<double, 4>> placedBox(placed.size());
-                    for (size_t m = 0; m < placed.size(); m++) {
-                        auto bb = GeometryUtil::getPolygonBounds(*placed[m]);
-                        placedBox[m] = {bb.x + placements[m].x, bb.y + placements[m].y,
-                                        bb.x + bb.width + placements[m].x, bb.y + bb.height + placements[m].y};
-                    }
                     const std::array<double, 4> partBox = {partbounds.x, partbounds.y,
                                                            partbounds.x + partbounds.width, partbounds.y + partbounds.height};
                     ProfTimer ptContact(prof(3));
@@ -2254,8 +2282,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         if (c.area > minArea + tieTol) continue;
                         if (evals < 64) profCount(kContactEvals);
                         double ct = (evals++ < 64)
-                                        ? contactLength(*candPart, c.sx, c.sy, placed,
-                                                        placements, *sheet, 1e-3, &placedBox, &partBox)
+                                        ? contactLength(*candPart, c.sx, c.sy, placedEdges, *sheet, 1e-3,
+                                                        partBox, partExtent, closeEdges, closeSheetEdges)
                                         : 0;   // cap: degenerate flush runs stay bounded
                         if (!best || ct > bestContact + 1e-9 ||
                             (std::fabs(ct - bestContact) <= 1e-9 &&
@@ -2278,6 +2306,15 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     shiftvector.id = candPart->Id;
                     shiftvector.x = result.bestX;
                     shiftvector.y = result.bestY;
+                    std::array<double, 4> partExtent = {(*candPart)[0].x, (*candPart)[0].y, (*candPart)[0].x, (*candPart)[0].y};
+                    for (const Point& pt : candPart->Points) {
+                        partExtent[0] = std::min(partExtent[0], pt.x);
+                        partExtent[1] = std::min(partExtent[1], pt.y);
+                        partExtent[2] = std::max(partExtent[2], pt.x);
+                        partExtent[3] = std::max(partExtent[3], pt.y);
+                    }
+                    std::vector<const PlacedEdges::Edge*> closeEdges;
+                    std::vector<int> closeSheetEdges;
                     shiftvector.source = candPart->source.value();
                     shiftvector.rotation = candPart->Rotation;
                     result.position = shiftvector;
@@ -2443,6 +2480,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         std::cerr << "\n  B:";
                         for (auto& pt : placed[b]->Points) std::cerr << " " << pt.x << "," << pt.y;
                         std::cerr << "\n";
+                placedEdges.add(*part, position.x, position.y);
                     }
                 }
             }
