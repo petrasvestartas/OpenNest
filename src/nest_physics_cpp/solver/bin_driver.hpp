@@ -893,7 +893,9 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
         // groups that matter.
         int max_tests = 4000;
         if (const char* e = std::getenv("NP_GROUP_MAX_TESTS")) { int v = std::atoi(e); if (v > 0) max_tests = v; }
-        const double max_secs = (double)bin_env_f32("NP_GROUP_MAX_SECS", 120.0f);
+        double max_secs = (double)bin_env_f32("NP_GROUP_MAX_SECS", 120.0f);
+        // time budgets: the group tests (LBF tests included) stay within their share of the user's time limit
+        if (g_time_budget_total && !g_iter_mode) max_secs = std::min(max_secs, (double)frac_budget * budget);
         const f32 Wt = W - 2.0f * cg.guard;
         const double area_cap = 0.98 * sheet_area;
         auto over_budget = [&]() {

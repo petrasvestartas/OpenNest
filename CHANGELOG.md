@@ -9,6 +9,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > here anytime if you want more detail.
 
 ## [Unreleased]
+- fix(collision): with a sheet margin smaller than half the spacing, parts could stand slightly closer than the margin to the corners of a sheet hole
+- fix(collision): a time limit now also covers the passes after the nest; the modes 2 and 3 can still take longer than the limit
 - **Fixed: OpenNest1, OpenNest2 and the Rhino command could place a part inside another one.** It happened mostly with
   parts whose edges fit exactly against each other and no spacing. Versions 2.91 to 2.96 are affected. Layouts can
   differ from before for the same seed.

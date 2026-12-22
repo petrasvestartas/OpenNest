@@ -126,6 +126,12 @@ static f32 g_test_poke = 0.0f;
 static f32 g_test_shift = 0.0f;
 #endif
 
+// Time budgets (NP_TIME_BUDGET_TOTAL): wall-clock time at which the passes after the nest stop looking for further
+// moves. 0 = no limit (iteration budgets). Every move they commit is verified, so stopping early leaves a valid
+// layout; drop_invalid_placements and the final verification always run.
+static double g_post_deadline = 0.0;
+static bool post_expired() { return g_post_deadline > 0.0 && now_seconds() > g_post_deadline; }
+
 // Orientations a post-pass (fill_cavities, precompute_hole_pairs, fill_sheet_gaps) may try for `part`: its own
 // permitted angles when its rotation is restricted (at most `n` of them, evenly picked), `n` equal steps when it
 // rotates freely. These passes used to try `n` equal steps for every part, so a part with a fixed or limited
@@ -197,6 +203,7 @@ static void fill_cavities(Sheets& res, const std::vector<std::pair<Part, usize>>
 
     std::vector<char> relocated(N, 0);
     for (int oi = 0; oi < N; ++oi) {
+        if (post_expired()) break;
         int si = order[oi];
         if (relocated[si]) continue;
         usize sc = P[si].color_id; if (sc >= parts.size()) continue;
@@ -544,6 +551,7 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
         return aa < ab; });
 
     for (int ts = 0; ts < ns; ++ts) {
+        if (post_expired()) break;
         const std::vector<Polygon>* holes = holes_for(ts);
         // the TARGET sheet's own size (pulling a part forward must respect the sheet it lands on)
         auto [tw, th] = dims_for(dims, ts, sheet_w, sheet_h);
@@ -553,6 +561,7 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
                 occ.push_back(parts[P[k].color_id].first.collision_shape->transform_clone(P[k].d_transf.compose()));
 
         for (int oi = 0; oi < N; ++oi) {
+            if (post_expired()) break;
             int si = order[oi];
             if (P[si].sheet <= ts) continue;     // only pull a part FORWARD from a later sheet
             usize sc = P[si].color_id; if (sc >= parts.size()) continue;
@@ -633,6 +642,7 @@ static void place_leftovers(Sheets& res, const std::vector<std::pair<Part, usize
         if (pl.sheet >= 0 && pl.sheet < n_try && (usize)pl.color_id < parts.size())
             occ[(usize)pl.sheet].push_back(parts[pl.color_id].first.collision_shape->transform_clone(pl.d_transf.compose()));
     for (usize sc : left) {
+        if (post_expired()) break;
         const Polygon& sshape = *parts[sc].first.collision_shape;
         const std::vector<f32> sangles = post_pass_angles(parts[sc].first, NROT);
         bool placed = false;
@@ -806,6 +816,7 @@ static int np_nest_impl(
         if (!params || part_count <= 0 || sheet_count <= 0) return 0;
 
         NpParams P = *params;
+        const double t_entry = now_seconds();
         ROT_N_SAMPLES = (usize)(P.num_rotations < 1 ? 1 : P.num_rotations);
         // Smart orientation candidates (dev env for A/B; off => byte-identical). Must be set before
         // build_part, which builds each part's smart set.
@@ -1100,6 +1111,12 @@ static int np_nest_impl(
         engine.part_surrogate_config = surrogate_config();
 
         double budget = g_iter_mode ? (double)P.iter_budget : P.time_budget_secs;
+        g_post_deadline = 0.0;
+        if (!g_iter_mode && g_time_budget_total && P.time_budget_secs > 0.0) {
+            // the user's time limit covers the passes after the nest as well: the search gets 90 % of it
+            g_post_deadline = t_entry + P.time_budget_secs;
+            budget = std::max(0.9 * P.time_budget_secs - (now_seconds() - t_entry), 0.05 * P.time_budget_secs);
+        }
         int max_bins = P.max_sheets > 0 ? P.max_sheets : 6;
         if (fit_mode == 1) max_bins = 1;   // one-sheet max-fill: never open a 2nd sheet; overflow stays unplaced
         uint64_t seed = (uint64_t)(P.seed >= 0 ? P.seed : 0);
