@@ -293,6 +293,17 @@ jobs:
             # manifest.yml MUST sit at the root, outside the framework folders (McNeel: "the manifest.yml must
             # now be outside the framework directory, rather than inside of it").
             Copy-Item "$manifestDir/manifest.yml" $stage -Force
+            # The ids of the Grasshopper 2 plug-in and its components: Grasshopper 2 finds the package by them when a
+            # file needs it. yak adds them only when it happens to inspect opennest_gh2.rhp.
+            if ($rh -like "rh9*") {
+              $src = (Get-ChildItem "src/opennest_gh2" -Recurse -Filter *.cs | Where-Object { $_.FullName -notmatch '[\\/](obj|bin)[\\/]' } | Get-Content -Raw) -join "`n"
+              $ids  = @([regex]::Matches($src, 'assembly: Guid\("([0-9a-fA-F-]{36})"') | ForEach-Object { "- guid:" + $_.Groups[1].Value.ToLower() })
+              $ids += @([regex]::Matches($src, 'IoId\("([0-9a-fA-F-]{36})"') | ForEach-Object { "- ioid:" + $_.Groups[1].Value.ToLower() } | Sort-Object -Unique)
+              if ($ids.Count -lt 20) { throw "only $($ids.Count) Grasshopper 2 ids found in src/opennest_gh2" }
+              $m = Get-Content "$stage/manifest.yml" -Raw
+              $m = $m -replace '(?m)^keywords:\r?\n', ("keywords:`n" + ($ids -join "`n") + "`n")
+              Set-Content "$stage/manifest.yml" $m -NoNewline
+            }
             Copy-Item "$manifestDir/icon.png" $stage -Force
             if (Test-Path "README.md") { Copy-Item "README.md" "$stage/" -Force }
             if (Test-Path "LICENSE")   { Copy-Item "LICENSE"   "$stage/" -Force }
@@ -512,6 +523,7 @@ jobs:
             $gh2 = @(Get-RelFiles $root | Where-Object { $_ -like "*opennest_gh2.rhp" }) -join ", "
             $wantGh2 = @{ "yak_win_rh9" = "opennest_gh2.rhp"; "yak_mac_rh9" = "grasshopper2/opennest_gh2.rhp" }[$stage]
             if ($gh2 -ne "$wantGh2") { throw "$($y.Name): Grasshopper 2 plug-in expected at '$wantGh2', found '$gh2'" }
+            if ($wantGh2 -and [regex]::Matches((Get-Content "$root/manifest.yml" -Raw), '(?m)^\s*- ioid:').Count -lt 20) { throw "$($y.Name): the ids of the Grasshopper 2 components are missing in manifest.yml" }
             # A multi-targeted package whose two .gha are byte-identical is one runtime shipped twice.
             if ($isMulti) {
               $h = @($wantFolders | ForEach-Object { (Get-FileHash "$root/$_/opennest_2.gha" -Algorithm SHA256).Hash })
