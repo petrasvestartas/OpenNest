@@ -45,6 +45,48 @@ static void parts() {
     CHECK(fits_strip_height(free_part, 400) && !fits_strip_height(free_part, 399));
 }
 
+// First-fit placement of one 80 x 80 part on a strip of the given height whose band above y = 60 is a keep-out up to
+// x = 1001 (the shape of a reduced-height pack). 1 = placed, 0 = reported as not fitting.
+static int initial_placement(f32 height) {
+    std::vector<std::pair<Part, usize>> one;
+    one.emplace_back(*build_part(0, rect(0, 0, 80, 80)), 1);
+    Strip strip(height, default_solver_config().collision_config, part_modify(), 64);
+    strip.set_holes({poly(rect(-1, 60, 1002, 200))});
+    InitialPlacer placer(StripInstance(one, strip), Rng(1), INITIAL_SAMPLE_CONFIG);
+    try { placer.construct(); } catch (const std::exception&) { return 0; }
+    f32 x_min = 0.0f;
+    placer.prob.layout.placed_parts.for_each([&](PartKey, const PlacedPart& pp) { x_min = pp.shape->bbox.x_min; });
+    return x_min >= 1001.0f ? 1 : -1;
+}
+
+static void placement_limit() {
+    CHECK(initial_placement(100) == 1);   // room only right of the keep-out, far beyond 2 x the summed diameters
+    CHECK(initial_placement(70) == 0);    // taller than the strip: an error, not an endless widening
+}
+
+// The final compaction (compact_left) on a host part at the wall and a small square right of it, the square a
+// rounding error above the strip's bottom: returns how many pairs overlap afterwards.
+static int compaction_overlaps() {
+    Point ch, cs;
+    std::vector<std::pair<Part, usize>> two;
+    two.emplace_back(*build_part(0, {{0, 0}, {5, 0}, {5, 5}, {4, 5}, {3, 3}, {2, 2}, {0, 1}}, &ch, nullptr, 1), 1);
+    two.emplace_back(*build_part(1, rect(0, 0, 2, 2), &cs, nullptr, 1), 1);
+    StripProblem prob(StripInstance(two, Strip(10, default_solver_config().collision_config, part_modify(), 20)));
+    prob.place_item(Placement{0, RigidTransform(0, ch.x, ch.y)});
+    prob.place_item(Placement{1, RigidTransform(0, 5.5f + cs.x, cs.y + 1.2e-7f)});
+    const bool saved = g_final_compact;
+    g_final_compact = true;
+    compact_left(prob.layout, 20, 10);
+    g_final_compact = saved;
+    std::vector<Polygon> placed;
+    prob.layout.placed_parts.for_each([&](PartKey, const PlacedPart& pp) { placed.push_back(*pp.shape); });
+    int n = 0;
+    for (usize i = 0; i < placed.size(); ++i)
+        for (usize j = 0; j < i; ++j)
+            n += collides(placed[i], placed[j].poi.center) || collides(placed[j], placed[i].poi.center);
+    return n;
+}
+
 static bool engine_collides(const Polygon& placed, const Polygon& candidate) {
     std::vector<Obstacle> st;
     st.emplace_back(ObstacleRef::exterior(), std::make_shared<Polygon>(poly(rect(-1, -1, 60, 60))), false);
@@ -58,13 +100,17 @@ static void containment() {
     auto host = [](f32 dy) {
         return poly({{0, dy}, {5, dy}, {5, 5 + dy}, {4, 5 + dy}, {3, 3 + dy}, {2, 2 + dy}, {0, 1 + dy}});
     };
-    int missed = 0;
-    for (f32 dy : {0.0f, 1.5e-7f, 2.5e-7f, 5e-7f, 1e-6f})
+    int engine_missed = 0, brute_missed = 0;
+    for (f32 dy : {0.0f, 1.5e-8f, 4e-8f, 1.5e-7f, 2.5e-7f, 5e-7f, 1e-6f})
         for (f32 x : {2.0f, 2.000001f, 2.0000067f, 2.00002f}) {
-            const Polygon square = poly(rect(x, 0, 2, 2));
-            missed += !engine_collides(host(dy), square) + !engine_collides(square, host(dy));
+            const Polygon square = poly(rect(x, dy, 2, 2));   // inside host(0), its bottom dy above the host's
+            engine_missed += !engine_collides(host(0), square) + !engine_collides(square, host(0));
+            brute_missed += !brute_overlap(host(0), square) + !brute_overlap(square, host(0));
         }
-    CHECK(missed == 0);
+    CHECK(engine_missed == 0);
+    CHECK(brute_missed == 0);   // --old: the vertex-0 probe misses the squares within a rounding error of the edge
+    CHECK(!brute_overlap(host(0), poly(rect(0, 3, 1, 1))) && !brute_overlap(poly(rect(6, 0, 2, 2)), host(0)));
+    CHECK(compaction_overlaps() == 0);
     CHECK(engine_collides(poly(rect(10, 10, 3, 3)), poly(rect(10, 10, 3, 3))));   // coincident twins
     CHECK(!engine_collides(poly(rect(10, 10, 3, 3)), poly(rect(13.001f, 10, 3, 3))));
     CHECK(!engine_collides(host(0), poly(rect(0, 3, 1, 1))));                     // in the bbox, outside the part
@@ -90,7 +136,7 @@ static void loss() {
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--old") == 0)
         g_geom_fixes = g_robust_contain = g_exact_fit = g_area_loss = false;
-    geometry(); parts(); containment(); loss();
+    geometry(); parts(); placement_limit(); containment(); loss();
     std::printf(g_failed ? "np_geom_test: %d FAILED\n" : "np_geom_test: all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

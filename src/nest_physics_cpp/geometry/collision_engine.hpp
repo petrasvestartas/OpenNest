@@ -152,19 +152,6 @@ struct CollisionEngine {
             default: contained = false; break;
         }
         GeoPosition scope = haz_entity.scope();
-        // Not in jagua-rs: `almost_relation_to` only tolerates ~4 ulps, which is almost nothing for a bbox side near 0.
-        // A part lying flush inside a larger one (one side on the same line up to rounding) then counts as
-        // "Intersecting", no edge pair crosses either, and two fully overlapping parts are reported feasible.
-        // The pole of the smaller shape inside the larger one always is an overlap, so test it with a real tolerance.
-        if (g_robust_contain && !contained && scope == GeoPosition::Interior && rel != GeoRelation::Disjoint) {
-            const Rect &h = haz_shape.bbox, &s = shape.bbox;
-            const f32 tol = 1e-3f * min_f(min_f(h.width(), h.height()), min_f(s.width(), s.height()));
-            auto encloses = [tol](const Rect& a, const Rect& b) {
-                return a.x_min <= b.x_min + tol && a.y_min <= b.y_min + tol && a.x_max >= b.x_max - tol && a.y_max >= b.y_max - tol;
-            };
-            contained = (encloses(h, s) && collides(haz_shape, shape.poi.center)) ||
-                        (encloses(s, h) && collides(shape, haz_shape.poi.center));
-        }
         if (scope == GeoPosition::Interior && contained) return true;
         if (scope == GeoPosition::Exterior && !contained) return true;
         return false;

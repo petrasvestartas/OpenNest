@@ -37,7 +37,7 @@ inline constexpr f32 PI_F = 3.14159265358979323846f;
 // a strict (x, y) sort, narrow-concavity area including the closing vertex, no near-zero-length edges.
 // Set per solve by the C ABI before any shape is built.
 inline bool g_geom_fixes = true;
-// NP_ROBUST_CONTAIN (default ON; NP_LEGACY=1 or =0 switches it off): see detect_containment_collision.
+// NP_ROBUST_CONTAIN (default ON; NP_LEGACY=1 or =0 switches it off): see brute_overlap (solver/driver.hpp).
 inline bool g_robust_contain = true;
 
 // nest-rs geometry/geo_enums.rs

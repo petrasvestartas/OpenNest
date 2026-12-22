@@ -105,10 +105,17 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
     }
 }
 
+// Exact overlap test of two polygons: an edge pair that meets, or one polygon inside the other.
+// Containment is probed with the pole of inaccessibility, as the collision engine does. It used to be probed with
+// vertex 0, and the point-in-polygon test (tolerant comparisons, by design) calls a point within a rounding error of
+// an edge "outside". A part lying inside a larger one with its first vertex a few 1e-8 above the other's flush edge
+// therefore passed as "no overlap", and the final compaction, which bisects its slides with this test, could move a
+// part completely into another one (measured: blaz1, 28 parts, final_compact 1).
 inline bool brute_overlap(const Polygon& a, const Polygon& b) {
     for (usize i = 0; i < a.n_vertices(); ++i)
         for (usize j = 0; j < b.n_vertices(); ++j)
             if (collides(a.edge(i), b.edge(j))) return true;
+    if (g_robust_contain) return collides(a, b.poi.center) || collides(b, a.poi.center);
     if (collides(a, b.vertices[0]) || collides(b, a.vertices[0])) return true;
     return false;
 }

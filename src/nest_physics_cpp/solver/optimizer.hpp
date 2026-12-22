@@ -46,7 +46,9 @@ struct InitialPlacer {
     InitialPlacer(StripInstance inst, Rng rng_, SampleConfig sc)
         : instance(inst), prob(inst), rng(rng_), sample_config(sc) {
         for (const auto& [part, qty] : instance.parts) width_limit += 2.0f * part.collision_shape->diameter * (f32)qty;
-        width_limit = max_f(width_limit, 8.0f * prob.strip_width());
+        f32 keepout_end = 0.0f;   // right of every keep-out the strip is free over its whole height
+        for (const Polygon& hole : instance.base_strip.holes) keepout_end = max_f(keepout_end, hole.bbox.x_max);
+        width_limit = max_f(keepout_end + width_limit, 8.0f * prob.strip_width());
     }
 
     std::optional<Placement> find_placement(usize part_id) {
@@ -58,9 +60,10 @@ struct InitialPlacer {
         return std::nullopt;
     }
 
-    // Sparrow's LBF growth limit (lbf.rs): 2 x the summed diameters. The strip never has to be wider to hold every
-    // part side by side, so reaching it means the part cannot be placed at all. (8 x the start width keeps the limit
-    // away from strips that are wide because of sheet keep-out holes.)
+    // Sparrow's LBF growth limit (lbf.rs): 2 x the summed diameters, here counted from the right end of the last
+    // keep-out (a keep-out can block the strip over its whole length, e.g. the band of a reduced-height pack; sparrow
+    // has no keep-outs). A strip that wide holds every part side by side, so reaching the limit means the part fits
+    // at no width: it is taller than the strip. That used to recurse until the stack overflowed.
     void place_item(usize part_id) {
         while (true) {
             if (auto p = find_placement(part_id)) { prob.place_item(*p); return; }
