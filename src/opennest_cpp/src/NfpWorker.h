@@ -145,6 +145,31 @@ public:
     std::shared_ptr<NFP> getOuterNfp(NFP& A, NFP& B, int type, bool inside = false);
     std::vector<std::shared_ptr<NFP>> getInnerNfp(NFP& A, NFP& B, int type, const NestConfig& config);
 
+    // --- Symmetric pair-NFP cache (NfpWorker::SymmetricNfp) ---
+    // A pair NFP depends only on the two shapes and their RELATIVE rotation:
+    //     NFP(A@a, B@b) = R(a) * NFP(A@0, B@(b-a))        and        NFP(B, A) = -NFP(A, B).
+    // So ONE Minkowski sum per (unordered pair, relative angle) serves every absolute orientation
+    // and both placement orders; the requested NFP is that base entry rotated / point-reflected.
+    // Without it the cache key is (A, B, a, b): R^2 sums per ordered pair where R are enough.
+    // Used when both angles are exact multiples of 1/1024 degree (grid angles of 360/N for the
+    // usual N, and every own / tilt / fit angle, which normalizeOwnAngle snaps to that lattice),
+    // so b-a is exact in float and the base entry is the same whoever asks first (deterministic
+    // under any thread count). The swap is used only when neither part has holes.
+    static bool SymmetricNfp;
+    // true = faithful mode: keep the Boost.Polygon convolution for inner-fit polygons and for the
+    // pair NFP of parts with holes. false (every other mode): Clipper constructions for both.
+    static bool LegacyNfp;
+    static bool latticeAngle(float degrees);
+    void registerSources(const std::vector<std::shared_ptr<NFP>>& unrotatedParts);
+    // NFP of rotated A (holes = children) and rotated B, in the cache's frame (locus of B[0]).
+    std::shared_ptr<NFP> computeOuterNfp(NFP& A, NFP& B);
+    std::shared_ptr<NFP> baseOuterNfp(int sourceA, int sourceB, float relDegrees);
+    std::shared_ptr<NFP> symmetricOuterNfp(NFP& A, NFP& B, bool& handled);
+    // Compute, on up to maxThreads() threads, every base entry these (A@a, B@b) requests need.
+    struct PairRequest { int sourceA, sourceB; float rotA, rotB; bool holeFree; };
+    void prewarmSymmetric(const std::vector<PairRequest>& requests);
+    std::unordered_map<int, std::shared_ptr<NFP>> sourceGeom;   // unrotated source parts (cacheMutex_)
+
     // --- Placement (instance — calls NFP computation methods) ---
     SheetPlacement placeParts(std::vector<std::shared_ptr<NFP>> sheets, std::vector<std::shared_ptr<NFP>> parts, const NestConfig& config, int nestindex);
     void compactPlacements(

@@ -47,6 +47,16 @@ struct Snapshot {
 };
 Snapshot g_snap;
 
+// Research switches without an ABI field: NFP_X_<NAME> in the environment (what tools/nfp_job.py
+// --set <name>=<value> writes for keys that are not NfpParams fields). Unset = the default.
+double envNumber(const char* name, double fallback) {
+    const char* v = std::getenv(name);
+    if (!v || !*v) return fallback;
+    char* end = nullptr;
+    double d = std::strtod(v, &end);
+    return end == v ? fallback : d;
+}
+
 NestConfig toConfig(const NfpParams* p) {
     NestConfig c;
     c.placementType  = static_cast<PlacementTypeEnum>(p->placementType);
@@ -440,6 +450,10 @@ NFP_API int nfp_nest(
     const long totalSteps = gens * pop;
 
     NfpWorker::UseParallel = (mode == 0) ? false : (params->useParallel != 0);
+    // One Minkowski sum per (pair, relative angle) instead of per (pair, angle, angle): a pure
+    // speed-up of the NFP cache (see NfpWorker.h). Off in faithful mode.
+    NfpWorker::SymmetricNfp = (mode != 0) && envNumber("NFP_X_SYMMETRICNFP", 1) != 0;
+    NfpWorker::LegacyNfp = (mode == 0) || envNumber("NFP_X_LEGACYNFP", 0) != 0;
 
     // Rectangle fast path: an all-axis-aligned-rectangle job (parts + sheets, no holes) is packed
     // deterministically with MaxRects, skipping the NFP/GA entirely. Any non-rectangle input makes

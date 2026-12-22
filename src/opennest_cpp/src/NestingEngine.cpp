@@ -417,12 +417,22 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             mix(static_cast<uint32_t>(static_cast<int32_t>(std::lround(br * 10000))));
             return k;
         };
+        std::vector<NfpWorker::PairRequest> symRequests;
+        if (NfpWorker::SymmetricNfp && !config.faithful && !datas.empty())
+            background.registerSources(datas[0].individual.placements);
         for (auto& d : datas) {
             int n = static_cast<int>(d.individual.placements.size());
             for (int i = 0; i < n; i++) {
                 for (int j = 0; j < i; j++) {
                     int as = d.sources[j], bs = d.sources[i];
                     float ar = d.individual.Rotation[j], br = d.individual.Rotation[i];
+                    if (NfpWorker::SymmetricNfp && !config.faithful &&
+                        NfpWorker::latticeAngle(ar) && NfpWorker::latticeAngle(br)) {
+                        symRequests.push_back({as, bs, ar, br,
+                            d.individual.placements[j]->children.empty() &&
+                            d.individual.placements[i]->children.empty()});
+                        continue;
+                    }
                     uint64_t key = mkKey(as, bs, ar, br);
                     if (!seen.insert(key).second) continue;
                     DbCacheKey doc;
@@ -438,6 +448,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             }
         }
 
+        if (!symRequests.empty()) background.prewarmSymmetric(symRequests);
         if (!unionPairs.empty()) {
             NfpWorker::UseParallel = true;                 // saturate all cores for the batch
             auto computed = background.pmapDeepNest(unionPairs);
