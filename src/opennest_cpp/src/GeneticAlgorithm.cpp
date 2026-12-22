@@ -1,5 +1,6 @@
 #include "GeneticAlgorithm.h"
 #include <limits>
+#include <cmath>
 
 namespace nest {
 
@@ -24,11 +25,132 @@ GeneticAlgorithm::GeneticAlgorithm(const std::vector<std::shared_ptr<NFP>>& adam
     first.placements = adam;
     first.Rotation = angles;
     first.rotationLocked.assign(adam.size(), 0);
+    // Replay (NestConfig::seedRotations, inputOrder only): the first individual uses the given
+    // angles as locked genes, so a layout found elsewhere is rebuilt part by part.
+    if (config.inputOrder && config.seedRotations.size() == adam.size()) {
+        for (size_t i = 0; i < adam.size(); i++) {
+            if (!std::isfinite(config.seedRotations[i])) continue;
+            first.Rotation[i] = config.seedRotations[i];
+            first.rotationLocked[i] = 1;
+        }
+    }
     population.push_back(first);
 
     // Canonical: fill the rest of the population by mutating the seed.
-    while (static_cast<int>(population.size()) < config.populationSize)
-        population.push_back(this->mutate(population[0]));
+    const bool policies = config.policyGene && !config.faithful;
+    const bool perPart = policies && config.policyGene == 2;
+    if (policies && !perPart) population[0].policy = 0;
+    if (perPart) population[0].partPolicy.assign(adam.size(), 0);
+    seen.insert(keyOf(population[0]));
+    while (static_cast<int>(population.size()) < config.populationSize) {
+        PopulationItem child = this->mutate(population[0]);
+        // every criterion is represented from the start; the seed order is tried with each one
+        if (policies) {
+            const int pol = static_cast<int>(population.size()) % NestConfig::policyCount;
+            const bool uniform = static_cast<int>(population.size()) < NestConfig::policyCount;
+            if (uniform) {
+                child.placements = population[0].placements;
+                child.Rotation = population[0].Rotation;
+                child.rotationLocked = population[0].rotationLocked;
+            }
+            if (perPart) {
+                child.partPolicy.assign(child.placements.size(), static_cast<signed char>(pol));
+                if (!uniform)
+                    for (auto& pp : child.partPolicy)
+                        if (r.NextDouble() < 0.3) pp = static_cast<signed char>(std::min(NestConfig::policyCount - 1, static_cast<int>(r.NextDouble() * NestConfig::policyCount)));
+            } else {
+                child.policy = pol;
+            }
+            seen.insert(keyOf(child));
+        } else {
+            finishChild(child);
+        }
+        population.push_back(child);
+    }
+}
+
+bool GeneticAlgorithm::geneMatters(const NFP& part) const {
+    if (!Config.tryAllRotations) return true;
+    if (Config.smartRotations && part.rotationCount == 0 && !part.ownAngles.empty()) return true;
+    const int n = part.rotationCount > 0 ? part.rotationCount : Config.rotations;
+    return n > 8;          // <= 8: placement tries every orientation of the grid
+}
+
+uint64_t GeneticAlgorithm::keyOf(const PopulationItem& p) const {
+    uint64_t k = 1469598103934665603ULL;
+    auto mix = [&k](uint64_t v) { k ^= v + 0x9e3779b97f4a7c15ULL + (k << 6) + (k >> 2); k *= 1099511628211ULL; };
+    for (size_t i = 0; i < p.placements.size(); i++) {
+        const NFP& part = *p.placements[i];
+        mix(static_cast<uint64_t>(part.source.value_or(part.Id)) + 1);
+        if (geneMatters(part)) mix(static_cast<uint64_t>(std::llround(p.Rotation[i] * 1024.0)) + 7919);
+    }
+    mix(static_cast<uint64_t>(p.policy + 2));
+    for (signed char pp : p.partPolicy) mix(static_cast<uint64_t>(pp + 3));
+    return k;
+}
+
+// Order-altering: one part leaves its place and re-enters at a random one (its gene travels along).
+void GeneticAlgorithm::insertMove(PopulationItem& p) {
+    const size_t n = p.placements.size();
+    if (n < 2) return;
+    size_t from = static_cast<size_t>(r.NextDouble() * n);
+    size_t to = static_cast<size_t>(r.NextDouble() * n);
+    if (from >= n) from = n - 1;
+    if (to >= n) to = n - 1;
+    if (from == to) return;
+    auto part = p.placements[from];
+    float rot = p.Rotation[from];
+    p.placements.erase(p.placements.begin() + from);
+    p.Rotation.erase(p.Rotation.begin() + from);
+    p.placements.insert(p.placements.begin() + to, part);
+    p.Rotation.insert(p.Rotation.begin() + to, rot);
+    if (p.partPolicy.size() == n) {
+        signed char pol = p.partPolicy[from];
+        p.partPolicy.erase(p.partPolicy.begin() + from);
+        p.partPolicy.insert(p.partPolicy.begin() + to, pol);
+    }
+    if (p.rotationLocked.size() == n) {
+        char lock = p.rotationLocked[from];
+        p.rotationLocked.erase(p.rotationLocked.begin() + from);
+        p.rotationLocked.insert(p.rotationLocked.begin() + to, lock);
+    }
+}
+
+// Order-altering: exchange two parts of different sources (genes travel along).
+void GeneticAlgorithm::randomSwap(PopulationItem& p) {
+    const size_t n = p.placements.size();
+    if (n < 2) return;
+    for (int attempt = 0; attempt < 8; attempt++) {
+        size_t a = static_cast<size_t>(r.NextDouble() * n), b = static_cast<size_t>(r.NextDouble() * n);
+        if (a >= n) a = n - 1;
+        if (b >= n) b = n - 1;
+        if (a == b) continue;
+        if (p.placements[a]->source.value_or(-1 - p.placements[a]->Id) ==
+            p.placements[b]->source.value_or(-1 - p.placements[b]->Id)) continue;
+        std::swap(p.placements[a], p.placements[b]);
+        std::swap(p.Rotation[a], p.Rotation[b]);
+        if (p.rotationLocked.size() == n) std::swap(p.rotationLocked[a], p.rotationLocked[b]);
+        if (p.partPolicy.size() == n) std::swap(p.partPolicy[a], p.partPolicy[b]);
+        return;
+    }
+}
+
+void GeneticAlgorithm::finishChild(PopulationItem& child) {
+    if (Config.faithful) return;
+    if (Config.policyGene == 1 && r.NextDouble() < 0.15)
+        child.policy = std::min(NestConfig::policyCount - 1, static_cast<int>(r.NextDouble() * NestConfig::policyCount));
+    if (Config.policyGene == 2 && !child.partPolicy.empty()) {
+        const double rate = std::max(0.01 * Config.mutationRate, 1.0 / child.partPolicy.size());
+        for (auto& pp : child.partPolicy)
+            if (r.NextDouble() < rate) pp = static_cast<signed char>(std::min(NestConfig::policyCount - 1, static_cast<int>(r.NextDouble() * NestConfig::policyCount)));
+    }
+    if (!Config.inputOrder && Config.insertMutationRate > 0 && r.NextDouble() < Config.insertMutationRate)
+        insertMove(child);
+    if (!Config.dedupIndividuals) return;
+    if (!Config.inputOrder) {
+        for (int attempt = 0; attempt < 12 && seen.count(keyOf(child)); attempt++) randomSwap(child);
+    }
+    seen.insert(keyOf(child));
 }
 
 float GeneticAlgorithm::drawAngle(const NFP& part) {
@@ -52,6 +174,8 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
     PopulationItem clone;
     clone.placements = p.placements;
     clone.Rotation = p.Rotation;
+    clone.policy = p.policy;
+    clone.partPolicy = p.partPolicy;
     clone.rotationLocked = p.rotationLocked;
 
     double rate = 0.01 * Config.mutationRate;
@@ -115,13 +239,29 @@ std::vector<PopulationItem> GeneticAlgorithm::mate(const PopulationItem& male, c
     PopulationItem child1;
     child1.placements = gene1;
     child1.Rotation = rot1;
+    child1.policy = male.policy;
     child1.rotationLocked = lock1;
 
     PopulationItem child2;
     child2.placements = gene2;
     child2.Rotation = rot2;
+    child2.policy = female.policy;
     child2.rotationLocked = lock2;
 
+    // per-part placement rules follow their part
+    auto carry = [](PopulationItem& child, const PopulationItem& a, const PopulationItem& b) {
+        if (a.partPolicy.size() != a.placements.size() || b.partPolicy.size() != b.placements.size()) return;
+        child.partPolicy.reserve(child.placements.size());
+        for (size_t k = 0; k < child.placements.size(); k++) {
+            const PopulationItem& from = (k < a.placements.size() && a.placements[k] == child.placements[k]) ? a : b;
+            signed char pol = 0;
+            for (size_t q = 0; q < from.placements.size(); q++)
+                if (from.placements[q] == child.placements[k]) { pol = from.partPolicy[q]; break; }
+            child.partPolicy.push_back(pol);
+        }
+    };
+    carry(child1, male, female);
+    carry(child2, female, male);
     return {child1, child2};
 }
 
@@ -159,9 +299,14 @@ void GeneticAlgorithm::generation() {
         int maleIdx = pickIndex(-1);
         int femaleIdx = pickIndex(maleIdx);
         auto children = mate(population[maleIdx], population[femaleIdx]);
-        newpop.push_back(this->mutate(children[0]));
-        if (static_cast<int>(newpop.size()) < Config.populationSize)
-            newpop.push_back(this->mutate(children[1]));
+        PopulationItem c0 = this->mutate(children[0]);
+        finishChild(c0);
+        newpop.push_back(c0);
+        if (static_cast<int>(newpop.size()) < Config.populationSize) {
+            PopulationItem c1 = this->mutate(children[1]);
+            finishChild(c1);
+            newpop.push_back(c1);
+        }
     }
     population = newpop;
 }

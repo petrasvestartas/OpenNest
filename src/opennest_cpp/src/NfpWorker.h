@@ -96,7 +96,10 @@ public:
     // parts end up unplaced, never overlapping.
     static std::atomic<bool> Abort;
     static std::atomic<long long> DeadlineSteadyMs;
+    static std::atomic<long long> ProfNs[8];   // NFP_PROFILE section timers (ns)
     static bool aborted();
+    // Upper bound on worker threads for every parallel section (hardware threads, or NFP_THREADS).
+    static int maxThreads();
 
     // --- Instance caches (per-NfpWorker, protected by cacheMutex_) ---
     std::unordered_map<uint64_t, std::vector<std::shared_ptr<NFP>>> cacheProcess;
@@ -141,6 +144,40 @@ public:
     std::vector<std::shared_ptr<NFP>> Process2(NFP& A, NFP& B, int type);
     std::shared_ptr<NFP> getOuterNfp(NFP& A, NFP& B, int type, bool inside = false);
     std::vector<std::shared_ptr<NFP>> getInnerNfp(NFP& A, NFP& B, int type, const NestConfig& config);
+
+    // --- Symmetric pair-NFP cache (NfpWorker::SymmetricNfp) ---
+    // A pair NFP depends only on the two shapes and their RELATIVE rotation:
+    //     NFP(A@a, B@b) = R(a) * NFP(A@0, B@(b-a))        and        NFP(B, A) = -NFP(A, B).
+    // So ONE Minkowski sum per (unordered pair, relative angle) serves every absolute orientation
+    // and both placement orders; the requested NFP is that base entry rotated / point-reflected.
+    // Without it the cache key is (A, B, a, b): R^2 sums per ordered pair where R are enough.
+    // Used when both angles are exact multiples of 1/1024 degree (grid angles of 360/N for the
+    // usual N, and every own / tilt / fit angle, which normalizeOwnAngle snaps to that lattice),
+    // so b-a is exact in float and the base entry is the same whoever asks first (deterministic
+    // under any thread count). The swap is used only when neither part has holes.
+    static bool SymmetricNfp;
+    // true = faithful mode: keep the Boost.Polygon convolution for inner-fit polygons and for the
+    // pair NFP of parts with holes. false (every other mode): Clipper constructions for both.
+    static bool LegacyNfp;
+    static bool latticeAngle(float degrees);
+    void registerSources(const std::vector<std::shared_ptr<NFP>>& unrotatedParts);
+    // NFP of rotated A (holes = children) and rotated B, in the cache's frame (locus of B[0]).
+    // piecesA / piecesB: convex pieces (vertex index lists) of A's and B's outlines, or null.
+    std::shared_ptr<NFP> computeOuterNfp(NFP& A, NFP& B,
+                                         const std::vector<std::vector<int>>* piecesA = nullptr,
+                                         const std::vector<std::vector<int>>* piecesB = nullptr);
+    // Build the outline sum from convex pieces when that is cheaper than the boundary sweep
+    // (ConvexDecomp.h). Same region either way; off = always sweep.
+    static bool ConvexNfp;
+    // Test hook only: false restores the bare boundary sweep (the defect fixed by minkowskiNfpLoops).
+    static bool SweepFill;
+    std::unordered_map<int, std::shared_ptr<std::vector<std::vector<int>>>> sourcePieces;   // (cacheMutex_)
+    std::shared_ptr<NFP> baseOuterNfp(int sourceA, int sourceB, float relDegrees);
+    std::shared_ptr<NFP> symmetricOuterNfp(NFP& A, NFP& B, bool& handled);
+    // Compute, on up to maxThreads() threads, every base entry these (A@a, B@b) requests need.
+    struct PairRequest { int sourceA, sourceB; float rotA, rotB; bool holeFree; };
+    void prewarmSymmetric(const std::vector<PairRequest>& requests);
+    std::unordered_map<int, std::shared_ptr<NFP>> sourceGeom;   // unrotated source parts (cacheMutex_)
 
     // --- Placement (instance — calls NFP computation methods) ---
     SheetPlacement placeParts(std::vector<std::shared_ptr<NFP>> sheets, std::vector<std::shared_ptr<NFP>> parts, const NestConfig& config, int nestindex);
