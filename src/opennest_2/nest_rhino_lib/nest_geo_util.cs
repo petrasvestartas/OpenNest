@@ -11,6 +11,19 @@ namespace nest_rhino_lib
 {
     public static class nest_geo_util
     {
+        /// <summary>
+        /// One rotation limit per part from the values the user supplied. The list repeats as a pattern, so a
+        /// single value applies to every part (4 = 4,4,4,...; 4,1 = 4,1,4,1,...). Extra values are ignored.
+        /// Empty, 0 or negative = 0 = the part uses the solver's own Rotations setting.
+        /// </summary>
+        public static List<int> expand_rotations(List<int> rotations, int part_count)
+        {
+            var result = new List<int>(part_count);
+            int n = rotations != null ? rotations.Count : 0;
+            for (int i = 0; i < part_count; i++) result.Add(n == 0 ? 0 : System.Math.Max(0, rotations[i % n]));
+            return result;
+        }
+
         public static nest_geo geo_to_nest_geo(List<Curve[]> curves, List<int> copies = null, List<double> simplify_parameters = null, List<GeometryBase[]> attributes_geometries=null, bool hard_coded_input=true, List<int> rotations = null, List<int[]> attribute_ports = null, int attribute_port_count = 1)
         {
             // Initialize the nest_geometry.
@@ -31,11 +44,8 @@ namespace nest_rhino_lib
             else
                 number_of_copies = Enumerable.Repeat(1, curves.Count).ToList();
 
-            // Per-part rotation overrides (same alignment rule as copies; 0 = inherit solver setting).
-            List<int> rotation_overrides =
-                (rotations != null && rotations.Count == curves.Count)
-                    ? rotations
-                    : Enumerable.Repeat(0, curves.Count).ToList();
+            // Per-part rotation overrides: one value per part, a shorter list repeats (0 = inherit solver setting).
+            List<int> rotation_overrides = expand_rotations(rotations, curves.Count);
 
             // Chord-cap reference for the WHOLE batch: hard_coded_input runs per part inside the loop below,
             // before the later parts are known, so the largest ring diagonal is computed up front.
@@ -121,10 +131,8 @@ namespace nest_rhino_lib
             {
                 nums = Enumerable.Repeat<int>(1, guids.Count).ToList<int>();
             }
-            // Per-part rotation overrides, aligned with guids like copies (0 = inherit the solver setting).
-            List<int> rots = (rotations != null && rotations.Count == guids.Count)
-                ? rotations
-                : Enumerable.Repeat<int>(0, guids.Count).ToList<int>();
+            // Per-part rotation overrides: one value per guid branch, a shorter list repeats (0 = inherit).
+            List<int> rots = expand_rotations(rotations, guids.Count);
             int num = 0;
             for (int i = 0; i < guids.Count; i++)
             {

@@ -38,7 +38,7 @@ namespace opennest_gh2.components
             inputs.AddInteger("Copies", "C", "Copies per part (one value, or one per part).", Access.Tree, Requirement.MayBeMissing).Set(1);
             inputs.AddNumber("Offset", "O", "Nesting clearance (model units; 0 = off). Outer grows / holes shrink so placed parts keep this gap — the ORIGINAL curves are still what get placed/output.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddInteger("Rotations", "R",
-                "OPTIONAL per-part rotation constraint (one value, or one per part, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps); 1 = fixed, no rotation.\n" +
                 "Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.",

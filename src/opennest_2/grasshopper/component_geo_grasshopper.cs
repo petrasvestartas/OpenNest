@@ -58,7 +58,7 @@ namespace opennest_2
             pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part", GH_ParamAccess.list);
             pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nParts: outer grows / holes shrink so placed parts keep this gap.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
             pManager.AddIntegerParameter("Rotations", "Rotations",
-                "OPTIONAL per-part rotation constraint (one value per part, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).\n" +
@@ -275,12 +275,7 @@ namespace opennest_2
                 copies.Add(copies[i%copies.Count]);
             }
 
-            // Extend rotations like copies: repeat the pattern across all parts; empty = all 0 (inherit).
-            if (rotations.Count == 0)
-                for (int i = 0; i < curves.Count; i++) rotations.Add(0);
-            else
-                for (int i = rotations.Count; i < curves.Count; i++) rotations.Add(rotations[i % rotations.Count]);
-            if (rotations.Count > curves.Count) rotations.RemoveRange(curves.Count, rotations.Count - curves.Count);
+            // Rotations are repeated over the parts inside geo_to_nest_geo (expand_rotations).
 
 
 

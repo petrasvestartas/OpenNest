@@ -31,7 +31,7 @@ namespace opennest_gh2.components
             inputs.AddNumber("Sort", "So", "Sort polylines (0 = off).", Access.Tree, Requirement.MayBeMissing).Set(1.0);
             inputs.AddNumber("Offset", "O", "Nesting clearance offset (0 = off).", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddInteger("Rotations", "R",
-                "OPTIONAL per-part rotation constraint (one value per guid branch, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per guid branch (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).",
