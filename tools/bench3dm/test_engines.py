@@ -84,6 +84,7 @@ def run_cli(instance: Path, config: str, seed: int, out: Path, sets: list) -> tu
     for s in sets:
         cmd += ["--set", s]
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=CAP + 60)
+    out.mkdir(parents=True, exist_ok=True)      # not made when the engine did not start
     (out / "engine_stdout.txt").write_text((p.stdout or "") + (p.stderr or ""), encoding="utf-8")
     doc = None
     pj = out / "placements.json"
