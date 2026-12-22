@@ -14,6 +14,8 @@ Baseline: branch `opennest-naming` at c018675. Lines are whole files, comments i
 | `tools/*.py` | 10 376 |
 | `compas_nest` Python | 1 496 |
 
+Sections 1 to 7 describe the code before the migration; section 10 gives the state after it.
+
 Classes: **native** (C++ already does it, C# only calls), **dead** (no caller),
 **duplicate** (same logic twice), **port** (move to C++), **stays** (RhinoCommon,
 Grasshopper, UI, drawing, web).
@@ -110,7 +112,7 @@ The three nanobind modules are thin. Python logic with a C++ equivalent:
 - Plain arrays in and out. Variable-size results use caller buffers: the function returns the count, or the
   negated required count when the buffer is too small.
 - Built with floating-point contraction off, so results match .NET's double arithmetic on every CPU.
-- C# side: one P/Invoke class, `nest_lib/OpenNestCore/OpenNestCore.cs`.
+- C# side: `nest_lib/OpenNestCore/`, with the P/Invoke declarations in `CoreNative.cs`.
 
 ## 9. Bugs and quirks in the existing C#
 
@@ -125,3 +127,55 @@ Behaviour is kept unless stated otherwise in the commit that ports the piece.
 | `nest_sheets` constructor | an empty gap list throws before the default is applied |
 | `nest_geo.identify_groups` | an inner loop is bounded by one ring's count but indexes another; the mesh case indexes vertices with the group index |
 | `nest_geo.bake_with_transforms` | looks a group name up with `j` and adds it with `i` |
+| `component_geo_*` (GH1) `Copies` | extends the list with `copies[i % copies.Count]` while it grows, so 2,3 over five parts gives 2,3,2,2,2; GH2 gives 2,3,2,3,2. Kept: fixing it changes part quantities in saved files |
+| Box Packing | passes the box volume as weight with a limit of 1e9, so a bin above 1e9 cubic units (1 m³ in mm) is refused; one box that fits no bin empties the whole output (GH1 prints, GH2 throws) |
+| Box Packing, guillotine score | uses the height of the previous best orientation. Kept |
+| `nest_sheets` constructor | the tallest sheet is carried over to later rows |
+| `NestingContext.init` | clones and offsets every part into `partsLocal`, which nobody reads |
+| Ring offset | an inset of exactly half the width of a bridge left two lobes joined by a zero-width line; the C++ keeps the larger lobe |
+| GH2 `RegionSlits`, `OpenNest2`, `Collision` | lack the Topology output, and some sheet text outputs, of GH1 |
+| `OpenNestCommand.cs` line 161 | does not compile (CS1503, `bool` passed as `int`); fixed on `nfp-input-order` |
+| `nfp_text_to_polylines` | read text byte by byte, so non-ASCII letters came out as two wrong glyphs. Fixed: it reads UTF-8 |
+
+Fixed because clear-cut: `BinPacker` (fixed seed), the zero-width bridge, UTF-8 text. All others are kept.
+
+## 10. State after the migration
+
+| Tree | Before | After |
+|---|---|---|
+| `src/opennest_2` | 34 911 | 28 616 |
+| `src/opennest_gh2` | 4 053 | 3 810 |
+| `src/opennest_commands`, `src/opennest_console` | 1 055 | 1 055 |
+| `src/opennest_core` (C++) | 0 | 2 616 |
+| `compas_nest` Python | 1 496 | 1 362 |
+
+In C++ now: ring offset, curve sampling budgets, ring simplification, 2D and 3D hull, ring area, sheet frame
+pieces, sheet rows, sheet copies, overflow row, slit sides, inscribed circle, oriented box, box packing and
+outline simplification. `compas_nest` calls the engine for pack, offset and text (branch `cpp-backend` there).
+
+`tools/core_parity` compares each piece with the C# it replaced. That C# is in `tools/core_parity/legacy`.
+It runs on a managed stand-in for the few Rhino types involved, not inside Rhino.
+
+### Remaining in C#
+
+| Piece | Lines | What is left to do |
+|---|---|---|
+| `rhino_example*.cs`, `rhino_nesting_context.cs` | 645 | move sheet normalisation and the rotate-about-origin conversion; the rest converts Rhino types. After `nfp-input-order` is merged |
+| `component_nest.cs` `NpRun`, batch partition and merge | about 700 | separate the arrays from the Rhino types, then move flatten and merge |
+| `component_nest1.cs` multi-start sweep, `component_nest2.cs` batch loop | about 250 | move the loop into the engine as a new entry point. After `nfp-input-order` is merged |
+| `ConstructiveRun.cs` | 116 | flatten and validate, with the `NpRun` work |
+
+### Can be deleted, once approved
+
+Builds with no other change:
+
+- `grasshopper/secondary_components/DuplicateRemover.cs`, 404 lines.
+- `tools/core_parity/legacy`, 7 322 lines, together with the comparison that uses it.
+
+Builds after small edits (checked for both plug-ins in a scratch copy; not run in Rhino):
+
+- `nest_lib/Clipper/` 4 973, `nest_rhino_lib/Text/Util/Clipper.cs` 4 842, `GeometryUtil.cs` 1 455, `Simplify.cs` 143,
+  `Background.cs` 96, `D3.cs` 93: 11 602 lines. `tools/core_parity` links both Clipper files, so it goes first.
+- Edits needed: reduce `SvgNest.cs` (855) to `Config`, `NestItem`, `IStringify` and `PlacementTypeEnum`; reduce
+  `NestingContext.init` to assigning ids; drop the `IntPoint` helpers in `ToRhino.cs`, one `splice` overload in
+  `Extensions.cs` and the unused `using ClipperLib` in GH2 `RemainingComponents.cs`.
