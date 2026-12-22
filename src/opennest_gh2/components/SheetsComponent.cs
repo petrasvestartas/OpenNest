@@ -28,7 +28,7 @@ namespace opennest_gh2.components
             inputs.AddCurve("Polylines", "P", "Closed sheet outline polylines; one branch per sheet (outer + optional holes).", Access.Tree);
             inputs.AddNumber("Gap", "G", "Gap between arrayed sheets.", Access.Tree, Requirement.MayBeMissing).Set(0.1);
             inputs.AddInteger("Rows", "R", "Sheets per row before partitioning (0/empty = one row).", Access.Tree, Requirement.MayBeMissing);
-            inputs.AddInteger("Copies", "C", "Total sheets to array from the input.", Access.Tree, Requirement.MayBeMissing).Set(100);
+            inputs.AddInteger("Copies", "C", "Total number of sheets, not copies of each.", Access.Tree, Requirement.MayBeMissing).Set(100);
             inputs.AddNumber("Offset", "O", "Inward MARGIN for nesting (model units; 0 = off). Parts keep this setback from the sheet edge; any sheet holes grow by it.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
         }
 

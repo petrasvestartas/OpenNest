@@ -58,6 +58,7 @@ nav:
       - "Grasshopper 2": components/grasshopper2.md
       - "Example files": components/example_files.md
       - "Sheets, clearance and holes": components/sheets_and_clearance.md
+      - "Speed and outline detail": components/outline_detail.md
       - Nesting:
           - "OpenNest2": components/opennest2.md
           - "OpenNest1": components/opennest1.md

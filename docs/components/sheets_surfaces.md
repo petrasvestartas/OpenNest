@@ -17,7 +17,7 @@ Defines the sheets to nest onto from planar surfaces instead of polylines; holes
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Surfaces** | Brep | list | Planar surfaces with optional holes. |
+| **Surfaces** | Brep | list | Planar surfaces with straight edges and optional holes. |
 | **Gap** | Number | list | Distance between the sheets when they are laid out; one value, or X and Y. _Default: 0.1._ |
 | **Rows** | Number | list | Number of sheets per row; a list sets each row in turn. Empty = one row. |
 | **Count** | Number | list | **Total** number of sheets, not copies of each; only the first value is used. _Default when unwired: 1._ |

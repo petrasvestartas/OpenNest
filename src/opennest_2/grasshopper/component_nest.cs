@@ -201,7 +201,7 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddGenericParameter("Sheets", "Sheets", "From OpenNest tab, use component Sheets.", GH_ParamAccess.tree);
-            pManager.AddGenericParameter("Geometry", "Geometry", "From OpenNest tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own clustered batch (kept together as one block, one batch per sheet — shape the tree upstream, e.g. Partition List, to control grouping); a flat input (one branch) is one combined nest.", GH_ParamAccess.tree);
+            pManager.AddGenericParameter("Geometry", "Geometry", "From OpenNest tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own batch on its own branch of Sheets; one branch is one combined nest.", GH_ParamAccess.tree);
 
             // Optional wired options ("key value" strings, e.g. from the Nest Options component); they override
             // the matching on-canvas option rows. Inserted BEFORE Iterations. MakeOptionsInput is shared with the
@@ -221,7 +221,7 @@ namespace opennest_2
             pManager.AddCurveParameter("Borders", "Borders", "Placed part outline curves.", GH_ParamAccess.tree);
             pManager.AddGeometryParameter("All Geo", "All Geometry", "All placed part geometry.", GH_ParamAccess.tree);
             pManager.AddTransformParameter("Transforms", "Transforms", "Placement transforms for each part.", GH_ParamAccess.tree);
-            pManager.AddIntegerParameter("Sheet Id", "Sheet Id", "Index of the sheet each part landed on.", GH_ParamAccess.tree);
+            pManager.AddIntegerParameter("Sheet Id", "Sheet Id", "Index of the sheet each part landed on; -1 = did not fit.", GH_ParamAccess.tree);
             pManager.AddCurveParameter("Sheet Txt", "Sheet Txt", "Sheet-number label curves.", GH_ParamAccess.tree);
             pManager.AddGeometryParameter("Attributes", "Attributes", "Per-part attribute geometry.", GH_ParamAccess.tree);
             for (int i = 0; i < pManager.ParamCount; i++)

@@ -29,6 +29,12 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 | **Run** | Boolean | item | TRUE = start the nesting solve (and re-solve on input change, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview). _Default: false._ |
 | **Input Order** | Boolean | item | **True**: parts are placed one after another in the order you supply them; only rotation and position are optimised. Usually packs less tightly. **False**: the solver chooses the order. See [Input order](sheets_and_clearance.md#input-order). _Default: false._ |
 
+**Placement** in detail: *Box* aims for the smallest bounding rectangle, *Gravity* pulls the parts towards one side of the
+sheet, *Squeeze* aims for the smallest convex hull around all parts. *Bottom-Left* currently works like *Squeeze*.
+
+**Rotations** is not a limit: the solver also tries angles that line up a part's longest edge. To keep parts as drawn, use
+[OpenNest2](opennest2.md) with a [rotation limit per part](geometry_srf.md#rotation-limits-per-group).
+
 ## Outputs
 
 | Parameter | Type | Description |
@@ -37,7 +43,7 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 | **Geo** | Geometry | The **ORIGINAL** part outlines moved onto the sheets — same curves in, same curves out; only the position changes. Spacing is applied to a separate nesting outline, so it shows up as the gap *between* parts and never as a fatter curve. (Surface input comes back as its boundary curves; use **Transform** to move the surfaces themselves.) |
 | **ID** | Integer | Polygon id number |
 | **Transform** | Transform | Placement transform per part — apply it to your own input geometry and you get exactly the layout shown in the preview, Spacing included. |
-| **IDS** | Integer | Sheet id number |
+| **IDS** | Integer | Sheet id number, `-1` if the part did not fit. Such a part stays where you drew it. |
 
 ## How Spacing works
 

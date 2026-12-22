@@ -8,9 +8,26 @@ The figures on this page are real solver output on made-up parts.
 Set the number of sheets on the [Sheets](sheets.md) component. **Copies** is the *total* number of sheets: with two
 different outlines and Copies = 6 you get each outline three times, in turn.
 
-The solvers never use more sheets than you supply. Parts that do not fit are laid out to the right of the sheets and
-get **Sheet Id** `-1`. Sheets do not have to be rectangles and may have holes, which stay empty. Only
+Sheets do not have to be rectangles and may have holes, which stay empty. Only
 [OpenNest Constructive](opennest_constructive.md) needs identical rectangular sheets.
+
+If the parts do not fit on your sheets:
+
+| Solver | What happens |
+| --- | --- |
+| [OpenNest2](opennest2.md) | Left-over parts stay where you drew them, with **Sheet Id** `-1` |
+| [OpenNestCollision](opennest_collision.md) | Left-over parts are laid out to the right of the sheets, with **Sheet Id** `-1` |
+| [OpenNest1](opennest1.md) and the [Rhino command](../rhino/index.md) | Your set of sheets is copied to the right, as often as the area of the parts needs |
+| [OpenNest Constructive](opennest_constructive.md) | Left-over parts are not output, their **Sheet Id** is `-1` |
+
+### Sheet numbers
+
+OpenNest2 and OpenNestCollision write a number on every sheet (output **Sheet Txt**). The **Sheet Font** option is a font
+name without spaces, then the text size:
+
+- above 0: the number is at the top right corner of the sheet;
+- below 0, for example `MecSoft_Font-1 -1`: it is in the largest free circle of the sheet;
+- 0: no number.
 
 ## Fit
 
@@ -36,6 +53,9 @@ A **batch** is a set of parts that must stay together, for example one order. Bo
   [Geometry](geometry.md) always makes a single one.
 - Each branch is nested on its own sheets: geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1. If there
   are fewer sheet branches, the last one is used again.
+- A batch may use several sheets if its sheet branch has several.
+- With OpenNest2, give **every batch its own sheet branch**. Batches that share one are solved separately on the same
+  sheets, so their layouts lie on top of each other. OpenNestCollision puts them on copies of the sheets instead.
 - With a single branch, or with **Batch** off, everything is nested together.
 
 --8<-- "batch.html"
@@ -57,6 +77,11 @@ With the option on:
 - A part that fits nowhere is left out, and the solver goes on with the next one.
 - The parts usually pack less tightly.
 - With **Batch** on, the order holds within each batch.
+
+!!! tip "Large parts first"
+    If the order is free, leave the option off. If you switch it on but only some parts must come first, sort the rest from
+    large to small: small parts can still go into the gaps between large ones, but a large part placed late often needs a
+    new sheet.
 
 OpenNestCollision and OpenNest Constructive do not have this option.
 
@@ -95,6 +120,11 @@ surface. Holes in *sheets* are always kept free.
 
 ## Rotation
 
-The solver's **Rotations** option sets how many angles are tried for all parts. The **Rotations** input on Geometry
-limits single parts: `1` keeps a part as drawn (grain direction), `2` allows 0 and 180 degrees, `0` uses the solver's setting.
-Different groups can have different limits: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group).
+The solver's **Rotations** option sets how many angles are tried for all parts. It does not forbid other angles: the
+solvers may also line up long edges or turn a part freely.
+
+To limit parts, for example because of the grain direction, use the **Rotations** input on Geometry: `1` keeps a part as
+drawn, `2` allows 0 and 180 degrees, `4` allows quarter turns, `0` uses the solver's setting.
+
+One group can have a limit while another one turns freely: see
+[Rotation limits per group](geometry_srf.md#rotation-limits-per-group) for a picture and an example file.

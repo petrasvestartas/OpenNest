@@ -24,11 +24,11 @@ namespace opennest_gh2.components
         protected override void AddInputs(InputAdder inputs)
         {
             // ALL inputs whole-TREE so nothing drives per-branch iteration: builds exactly ONE nest_geo.
-            inputs.AddText("Layer", "L", "Boundary layer name in Rhino.", Access.Tree, Requirement.MayBeMissing).Set("");
+            inputs.AddText("Layer", "L", "Name of the Rhino layer with the part outlines (curves).", Access.Tree, Requirement.MayBeMissing).Set("");
             inputs.AddInteger("Copies", "C", "Copies per part (one value, or one per part).", Access.Tree, Requirement.MayBeMissing).Set(1);
             inputs.AddNumber("Simplify", "S", "Simplify params: [divisions, hull 0/1]. 0 = keep polyline vertices (no simplification, default).", Access.Tree, Requirement.MayBeMissing).Set(0.0);
-            inputs.AddNumber("Sort", "So", "Sort polylines (0 = off).", Access.Tree, Requirement.MayBeMissing).Set(1.0);
-            inputs.AddNumber("Offset", "O", "Nesting clearance offset (0 = off).", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddNumber("Sort", "So", "Order inside each part: 0 = as supplied, 1 = by containment, open and closed separated, other = by containment.", Access.Tree, Requirement.MayBeMissing).Set(1.0);
+            inputs.AddNumber("Offset", "O", "Nesting clearance (0 = off). Every part grows by this value, so the gap between two parts is 2 x Offset.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddInteger("Rotations", "R",
                 "OPTIONAL per-part rotation limit: one value for all parts, or one per guid branch (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
@@ -41,7 +41,7 @@ namespace opennest_gh2.components
         {
             outputs.AddGeneric("Geometry", "Geometry", "Assembled nesting geometry for the solver.");
             outputs.AddCurve("Borders", "Borders", "Outline curves per part.", Access.Twig);
-            outputs.AddCurve("BC", "BC", "Convex-hull borders per part.", Access.Twig);
+            outputs.AddCurve("BC", "BC", "Original boundary curves per part.", Access.Twig);
             outputs.AddInteger("Groups", "Groups", "Object group indices per part.", Access.Twig);
             outputs.AddGeneric("All", "All", "All referenced geometry per part.", Access.Twig);
         }
@@ -161,8 +161,8 @@ namespace opennest_gh2.components
         {
             inputs.AddGeneric("Geo", "G", "Objects to pack (one branch per row).", Access.Tree);
             inputs.AddPlane("Plane", "P", "Base plane per object to orient from 3D to 2D (matched per branch/item).", Access.Tree);
-            inputs.AddNumber("X", "X", "Spacing between objects along a row (negative = pack tight by -X).", Access.Tree, Requirement.MayBeMissing).Set(1.0);
-            inputs.AddNumber("Y", "Y", "Spacing between rows (negative = -Y).", Access.Tree, Requirement.MayBeMissing).Set(1.0);
+            inputs.AddNumber("X", "X", "Gap between neighbours in a row. Negative = fixed step of this length, whatever the size of the objects.", Access.Tree, Requirement.MayBeMissing).Set(1.0);
+            inputs.AddNumber("Y", "Y", "Distance from one row (branch) to the next, measured start to start: the height of the objects is not added.", Access.Tree, Requirement.MayBeMissing).Set(1.0);
             inputs.AddNumber("tolerance", "t", "0 = keep the orientation. Above 0 = try turns in steps of t radians (0.01 or more) and keep the one with the smallest bounding rectangle, long side along X.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
         }
         protected override void AddOutputs(OutputAdder outputs)
