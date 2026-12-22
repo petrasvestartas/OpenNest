@@ -1,0 +1,78 @@
+# NestOptions
+
+Sets the options of [OpenNest2](opennest2.md) and [OpenNestCollision](opennest_collision.md) from the canvas, so you can
+drive them with sliders and value lists instead of the rows on the component.
+
+Wire its output into the **Options** input of the solver. A wired option wins over the row on the component.
+
+## Example
+
+**Files to download:**
+
+- [⬇ nest_options_untested.ghx](files/nest_options/nest_options_untested.ghx) (Grasshopper 1)
+
+!!! warning "Not opened in Grasshopper yet"
+    This file was made by a script from the OpenNest2 example. The Grasshopper file library reads it, but nobody has
+    opened or solved it in Grasshopper. If it does not load, place the component by hand as shown below.
+
+--8<-- "wiring_nest_options.html"
+
+## Inputs
+
+The first input chooses the solver. The other inputs change with it.
+
+| Parameter | Type | Access | Description |
+| --- | --- | --- | --- |
+| **Solver** | Integer | item | `-1` Auto: follow the solver this is wired into. `0` OpenNest2. `1` OpenNestCollision. _Default: -1._ |
+
+When Auto is wired to both solvers, or to none, it shows the OpenNest2 options. Changing the solver replaces the inputs
+below, and their wires are lost.
+
+**For OpenNest2**
+
+| Parameter | Type | Default | Values |
+| --- | --- | --- | --- |
+| **Rotations** | Integer | 4 | 1 to 3600. Angles each part may try. |
+| **Packing** | Integer | 1 | 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left (currently works like Squeeze) |
+| **Seed** | Integer | 30 | 0 to 100000. Same seed, same result. |
+| **Mutation** | Integer | 10 | 0 to 100. Mutation rate of the genetic algorithm. |
+| **Population** | Integer | 10 | 1 to 100000. Layouts tried per generation. |
+| **All Rotations** | Integer | 1 | 0 Off, 1 On. Try several angles at each placement, up to 8. |
+| **Element Holes** | Integer | 1 | 0 Off, 1 Fill |
+| **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
+| **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
+| **Input Order** | Integer | 0 | 0 Off, 1 On. On places the parts in the order you supply them. See [Input order](sheets_and_clearance.md#input-order). |
+
+**For OpenNestCollision**
+
+| Parameter | Type | Default | Values |
+| --- | --- | --- | --- |
+| **Rotations** | Integer | 3600 | 1 to 3600. Angles each part may try. |
+| **Seed** | Integer | 100 | 0 to 100000. Change it if a run needs one sheet more than expected. |
+| **Starts** | Integer | 1 | 1 to 64. Number of seeds to run; the best layout is kept. |
+| **Element Holes** | Integer | 1 | 0 Off, 1 Fill, 2 Fill First |
+| **Poles** | Integer | 48 | 4 to 64. Circles per part for collision tests. More is more accurate. |
+| **Compact** | Integer | 1 | 0 Off, 1 Bottom-Left, 2 Multi |
+| **Fit** | Integer | 0 | 0 fewest sheets, 1 one sheet, 2 global bin pack, 3 group & fill. See [Fit](sheets_and_clearance.md#fit). |
+| **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
+| **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
+
+## Outputs
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| **Options** | Text | One line per option, for the solver's **Options** input |
+
+## Without the component
+
+**Options** accepts plain text, so a Panel works too. Write one option per line, as `key value`:
+
+```text
+num_of_rotations 8
+placement_type 1
+batch 0
+```
+
+Keys for OpenNest2: `num_of_rotations`, `placement_type`, `seed`, `mutation`, `population`, `all_rotations`,
+`element_holes`, `batch`, `font`, `input_order`. Keys for OpenNestCollision: `num_of_rotations`, `seed`, `starts`, `element_holes`,
+`poles`, `compact`, `fit`, `batch`, `font`. The solver warns about lines it does not know.

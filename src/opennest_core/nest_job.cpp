@@ -1,0 +1,561 @@
+#include "nest_job.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <map>
+#include <stdexcept>
+
+#include "capi/nfp_nest_capi.h"
+#include "sheet_layout.h"
+
+namespace on_core {
+
+namespace {
+
+constexpr double PI = 3.14159265358979323846;
+constexpr double CLOSED = 1e-9;       // closing point repeats the first one within this distance
+constexpr double SAME = 1e-6;         // tolerance of the constructive engine's sheet checks
+
+[[noreturn]] void reject(const char* text) { throw std::invalid_argument(text); }
+
+double distance(const Point3& a, const Point3& b) {
+    const double x = b.x - a.x, y = b.y - a.y, z = b.z - a.z;
+    return std::sqrt(x * x + y * y + z * z);
+}
+
+Point3 minus(const Point3& a, const Point3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+
+struct Box {
+    Point3 lo{INFINITY, INFINITY, INFINITY}, hi{-INFINITY, -INFINITY, -INFINITY};
+    void add(const Point3& p) {
+        lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+        hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+    }
+    void add(const std::vector<Point3>& ring) { for (const Point3& p : ring) add(p); }
+};
+
+Box box_of(const std::vector<Point3>& ring) { Box b; b.add(ring); return b; }
+
+// Rotation by `angle` radians about the group's first point, which then lands on (x, y, z). Quarter turns come out
+// exact, the way Rhino's rotations do.
+on_placement turn_about_first(const Point3& first, double angle, bool mirrored, double x, double y, double z) {
+    double s = std::sin(angle), c = std::cos(angle);
+    const double noise = std::sqrt(std::numeric_limits<double>::epsilon());
+    if (std::fabs(s) >= 1.0 - noise && std::fabs(c) <= noise) { c = 0.0; s = s < 0.0 ? -1.0 : 1.0; }
+    else if (std::fabs(c) >= 1.0 - noise && std::fabs(s) <= noise) { s = 0.0; c = c < 0.0 ? -1.0 : 1.0; }
+    on_placement p{mirrored ? -c : c, -s, mirrored ? -s : s, c, 0.0, 0.0, z - first.z};
+    p.tx = p.m00 * -first.x + p.m01 * -first.y + x;
+    p.ty = p.m10 * -first.x + p.m11 * -first.y + y;
+    return p;
+}
+
+const on_placement IDENTITY{1, 0, 0, 1, 0, 0, 0};
+
+// The engines take a pointer even when there is nothing to point at.
+const int NO_INT = 0;
+const double NO_DOUBLE = 0.0;
+const int* ptr(const std::vector<int>& v) { return v.empty() ? &NO_INT : v.data(); }
+const double* ptr(const std::vector<double>& v) { return v.empty() ? &NO_DOUBLE : v.data(); }
+
+// Appends a ring relative to `from`, without its last point.
+int append_open(const std::vector<Point3>& ring, const Point3& from, std::vector<double>& xy) {
+    const int n = std::max(0, static_cast<int>(ring.size()) - 1);
+    for (int i = 0; i < n; i++) { xy.push_back(ring[i].x - from.x); xy.push_back(ring[i].y - from.y); }
+    return n;
+}
+
+int append_all(const std::vector<Point3>& ring, std::vector<double>& xy) {
+    for (const Point3& p : ring) { xy.push_back(p.x); xy.push_back(p.y); }
+    return static_cast<int>(ring.size());
+}
+
+struct NfpInput {
+    std::vector<int> part_sizes, quantities, rotations, hole_counts, hole_sizes;
+    std::vector<int> sheet_sizes, sheet_hole_counts, sheet_hole_sizes;
+    std::vector<double> part_xy, hole_xy, sheet_xy, sheet_hole_xy;
+};
+
+NfpParams nfp_params(const on_nfp_settings& s, int attempt) {
+    NfpParams p{};
+    p.placementType = std::clamp(s.placement, 0, 2);
+    p.rotations = std::max(1, s.rotations);
+    p.mutationRate = s.mutation;
+    p.populationSize = std::max(1, s.population);
+    p.seed = s.seed + attempt;
+    p.curveTolerance = std::max(0.0, s.curve_tolerance);
+    p.clipperScale = 1e5;
+    p.spacing = s.spacing;
+    p.sheetSpacing = 0;
+    p.rotationLimit = s.rotation_limit;
+    p.useHoles = s.use_holes;
+    p.exploreConcave = 1;
+    p.clipByHull = 0;
+    p.clipByRects = 1;
+    p.simplify = s.simplify != 0;
+    p.mode = 1;                 // parallel NFP precompute: about 3x faster cold first generation
+    p.generations = std::max(1, s.generations);
+    p.numSeeds = 0;
+    p.useParallel = 1;
+    p.timeBudgetSecs = 0;
+    p.maxSheets = 0;
+    p.edgeSamples = -1;
+    p.compactionPasses = 0;     // measured worse and slower
+    p.tryAllRotations = s.all_rotations;
+    p.exactNfp = s.exact_nfp;
+    p.stagnationGens = 30;      // stop once all parts are placed and 30 generations brought nothing
+    p.exactVoids = 0;
+    p.smartRotations = 1;       // also try each part's own edge directions, or sheet-length plates go unplaced
+    p.rotationTiltDeg = 0;
+    return p;
+}
+
+} // namespace
+
+int batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local) {
+    int batch = 0, group = 0;
+    for (int b = 0; b < branch_count; b++) {
+        for (int k = 0; k < groups_per_branch[b]; k++, group++) { out_batch[group] = batch; out_local[group] = k; }
+        if (groups_per_branch[b] > 0) batch++;
+    }
+    return batch >= 2 ? batch : 0;
+}
+
+void NestJob::add_sheet(SheetEntry sheet) {
+    if (sheet.set < 0) reject("Negative sheet set.");
+    sheet_sets = std::max(sheet_sets, sheet.set + 1);
+    sheets.push_back(std::move(sheet));
+}
+
+void NestJob::add_group(GroupEntry group) {
+    if (group.batch < 0 || (!groups.empty() && group.batch < groups.back().batch)) reject("Batches must be added in order.");
+    if (group.rings[0].empty()) reject("A part without outline.");
+    batches = std::max(batches, group.batch + 1);
+    groups.push_back(std::move(group));
+}
+
+std::vector<int> NestJob::sheets_of_batch(int batch) const {
+    const int set = std::min(batch, sheet_sets - 1);
+    std::vector<int> found;
+    for (int i = 0; i < static_cast<int>(sheets.size()); i++) if (sheets[i].set == set) found.push_back(i);
+    return found;
+}
+
+double NestJob::batch_shift(int batch) const {
+    const int extra = batch - (sheet_sets - 1);
+    if (sheet_sets == 0 || extra <= 0) return 0.0;
+    Box all, own;
+    bool any = false;
+    for (const SheetEntry& sheet : sheets) {
+        all.add(sheet.rings[0]);
+        if (sheet.set == sheet_sets - 1) { own.add(sheet.rings[0]); any = true; }
+    }
+    if (!any) return 0.0;
+    const double width = own.hi.x - own.lo.x, gap = 0.03 * std::hypot(width, own.hi.y - own.lo.y);
+    return all.hi.x + gap - own.lo.x + (extra - 1) * (width + gap);
+}
+
+// ---- NFP engine --------------------------------------------------------------------------------------
+
+int NestJob::solve_nfp(const on_nfp_settings& settings) {
+    instances.clear();
+    used.clear();
+    solved = 0;
+    best_fitness = 0.0;
+    const int count = std::max(1, batches);
+    for (int b = 0; b < count; b++) {
+        const bool skip = count > 1 && stop_requested;
+        if (!skip) {
+            solve_nfp_batch(b, settings, static_cast<int>(used.size()));
+            solved++;
+            continue;
+        }
+        for (int g = 0; g < static_cast<int>(groups.size()); g++)
+            if (groups[g].batch == b)
+                instances.insert(instances.end(), std::max(1, groups[g].copies), Instance{g, -1, IDENTITY});
+    }
+    return solved;
+}
+
+void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset) {
+    NfpRun run;
+    NfpInput in;
+    for (int g = 0; g < static_cast<int>(groups.size()); g++)
+        if (groups[g].batch == batch && groups[g].copies > 0 && groups[g].rings[0].size() > 2) run.order.push_back(g);
+    if (settings.input_order)
+        std::stable_sort(run.order.begin(), run.order.end(), [&](int a, int b) { return groups[a].rank < groups[b].rank; });
+
+    for (int g : run.order) {
+        const GroupEntry& group = groups[g];
+        const Point3& first = group.rings[0][0];
+        in.part_sizes.push_back(append_open(group.rings[0], first, in.part_xy));
+        in.quantities.push_back(group.copies);
+        in.rotations.push_back(std::max(0, group.rotations));
+        in.hole_counts.push_back(static_cast<int>(group.rings.size()) - 1);
+        for (size_t h = 1; h < group.rings.size(); h++)
+            in.hole_sizes.push_back(append_open(group.rings[h], first, in.hole_xy));
+        run.instance_count += group.copies;
+    }
+
+    run.sheets = sheets_of_batch(batch);
+    const double shift = batch_shift(batch);
+    for (int s : run.sheets) {
+        const std::vector<std::vector<Point3>>& rings = sheets[s].rings;
+        Box box;
+        for (size_t i = 0; i + 1 < rings[0].size(); i++) box.add(rings[0][i]);
+        const Point3 corner = rings[0].size() > 1 ? box.lo : Point3{0, 0, 0};
+        run.corner.push_back({corner.x + shift, corner.y, corner.z});
+        in.sheet_sizes.push_back(append_open(rings[0], corner, in.sheet_xy));
+        in.sheet_hole_counts.push_back(static_cast<int>(rings.size()) - 1);
+        for (size_t h = 1; h < rings.size(); h++)
+            in.sheet_hole_sizes.push_back(append_open(rings[h], corner, in.sheet_hole_xy));
+    }
+    if (run.order.empty() || run.sheets.empty()) {
+        const std::vector<Instance> none = read_nfp(run, {}, {}, {}, {}, {});
+        instances.insert(instances.end(), none.begin(), none.end());
+        return;
+    }
+
+    const int n = run.instance_count;
+    std::vector<Instance> best;
+    double best_fit = 0.0;
+    NfpOptions options{};                       // fields appended later keep their default (0)
+    options.structSize = static_cast<int>(sizeof(NfpOptions));
+    options.inputOrder = settings.input_order != 0;
+    for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
+        if (attempt > 0 && stop_requested) break;
+        const NfpParams params = nfp_params(settings, attempt);
+        std::vector<double> tx(n), ty(n), angle(n);
+        std::vector<int> sheet(n, -1), part(n, -1);
+        int sheets_used = 0, code;
+        double fit = 0.0;
+        {
+            std::lock_guard<std::mutex> lock(live_mutex);
+            nfp_cancel_reset();
+            live_run = run;
+            live_batch = batch;
+            live_attempt = attempt;
+            running = true;
+        }
+        struct Finish {
+            NestJob& job;
+            ~Finish() { std::lock_guard<std::mutex> lock(job.live_mutex); job.running = false; }
+        };
+        {
+            Finish finish{*this};
+            code = nfp_nest_ex(static_cast<int>(run.order.size()), ptr(in.part_sizes), ptr(in.part_xy), ptr(in.quantities),
+                               ptr(in.rotations), ptr(in.hole_counts), ptr(in.hole_sizes), ptr(in.hole_xy),
+                               static_cast<int>(run.sheets.size()), ptr(in.sheet_sizes), ptr(in.sheet_xy),
+                               ptr(in.sheet_hole_counts), ptr(in.sheet_hole_sizes), ptr(in.sheet_hole_xy), &params,
+                               settings.input_order ? &options : nullptr, tx.data(), ty.data(), angle.data(),
+                               sheet.data(), part.data(), &sheets_used, &fit);
+        }
+        if (code < 0) throw std::runtime_error("The NFP engine rejected the input.");
+        if (attempt == 0 || fit < best_fit) {
+            best_fit = fit;
+            best = read_nfp(run, tx, ty, angle, sheet, part);
+        }
+    }
+    best_fitness = best_fit;
+
+    // Sheets without parts are left out, and the parts refer to the sheets that remain.
+    std::map<int, int> position;
+    for (const Instance& i : best) if (i.sheet >= 0) position[i.sheet] = 0;
+    for (auto& [sheet_index, at] : position) {
+        at = sheet_offset++;
+        used.push_back({std::min(batch, sheet_sets - 1), sheet_index, batch});
+    }
+    for (Instance& i : best) if (i.sheet >= 0) i.sheet = position[i.sheet];
+    instances.insert(instances.end(), best.begin(), best.end());
+}
+
+// Engine output to one entry per copy, group after group. The engine names a part per entry; the k-th entry of a
+// part is its k-th copy.
+std::vector<Instance> NestJob::read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,
+                                        const std::vector<double>& angle, const std::vector<int>& sheet,
+                                        const std::vector<int>& part) const {
+    std::vector<std::vector<Instance>> by_part(run.order.size());
+    for (size_t k = 0; k < tx.size(); k++) {
+        const int p = part[k], s = sheet[k];
+        if (p < 0 || p >= static_cast<int>(run.order.size())) continue;
+        const int g = run.order[p];
+        if (static_cast<int>(by_part[p].size()) >= groups[g].copies) continue;
+        if (s < 0 || s >= static_cast<int>(run.sheets.size())) { by_part[p].push_back({g, -1, IDENTITY}); continue; }
+        const Point3& corner = run.corner[s];
+        by_part[p].push_back({g, s, turn_about_first(groups[g].rings[0][0], angle[k] * PI / 180.0, false,
+                                                     tx[k] + corner.x, ty[k] + corner.y, 0.0)});
+    }
+    std::vector<size_t> parts(run.order.size());
+    for (size_t p = 0; p < parts.size(); p++) parts[p] = p;
+    std::sort(parts.begin(), parts.end(), [&](size_t a, size_t b) { return run.order[a] < run.order[b]; });
+    std::vector<Instance> all;
+    for (size_t p : parts) {
+        const int g = run.order[p];
+        by_part[p].resize(groups[g].copies, Instance{g, -1, IDENTITY});
+        all.insert(all.end(), by_part[p].begin(), by_part[p].end());
+    }
+    return all;
+}
+
+void NestJob::stop() {
+    stop_requested = true;
+    std::lock_guard<std::mutex> lock(live_mutex);
+    if (running) nfp_cancel();   // never cancels a solve of another job
+}
+
+bool NestJob::progress(int& batch, int& attempt, long long& generation, double& fitness) {
+    std::lock_guard<std::mutex> lock(live_mutex);
+    batch = live_batch;
+    attempt = live_attempt;
+    if (!running) return false;
+    // nfp_nest_ex clears the cancel flag when it starts, which can swallow a stop that came just before.
+    if (stop_requested) nfp_cancel();
+    generation = nfp_progress();
+    fitness = nfp_fitness();
+    return true;
+}
+
+int NestJob::live(int max_out, int* out_groups, on_placement* at) {
+    std::lock_guard<std::mutex> lock(live_mutex);
+    if (!running) return 0;
+    const int n = live_run.instance_count;
+    std::vector<double> tx(n), ty(n), angle(n);
+    std::vector<int> sheet(n, -1), part(n, -1);
+    int sheets_used = 0;
+    if (nfp_poll_layout(n, tx.data(), ty.data(), angle.data(), sheet.data(), part.data(), &sheets_used) <= 0) return 0;
+    int count = 0;
+    for (const Instance& i : read_nfp(live_run, tx, ty, angle, sheet, part)) {
+        if (i.sheet < 0) continue;
+        if (count < max_out) { out_groups[count] = i.group; at[count] = i.at; }
+        count++;
+    }
+    return count > max_out ? -count : count;
+}
+
+// ---- collision engine --------------------------------------------------------------------------------
+
+void NestJob::flatten(int batch, on_flat& out) {
+    if (batch < 0 || batch >= std::max(1, batches)) reject("No such batch.");
+    if (static_cast<int>(flats.size()) < std::max(1, batches)) flats.resize(std::max(1, batches));
+    FlatBatch f;
+    for (int g = 0; g < static_cast<int>(groups.size()); g++) {
+        const GroupEntry& group = groups[g];
+        if (group.batch != batch) continue;
+        const Point3& first = group.rings[0][0];
+        std::vector<std::vector<Point3>> local;
+        for (const std::vector<Point3>& ring : group.rings) {
+            std::vector<Point3> r;
+            for (const Point3& p : ring) r.push_back(minus(p, first));
+            if (r.size() >= 2 && distance(r.front(), r.back()) < CLOSED) r.pop_back();
+            if (local.empty() || r.size() >= 3) local.push_back(std::move(r));
+        }
+        for (int c = 0; c < std::max(1, group.copies); c++) {
+            f.groups.push_back(g);
+            f.part_sizes.push_back(append_all(local[0], f.part_xy));
+            f.part_rotations.push_back(std::max(0, group.rotations));
+            f.part_hole_counts.push_back(static_cast<int>(local.size()) - 1);
+            for (size_t h = 1; h < local.size(); h++) f.part_hole_sizes.push_back(append_all(local[h], f.part_hole_xy));
+        }
+    }
+    const std::vector<int> own = sheets_of_batch(batch);
+    for (int s : own) {
+        const std::vector<std::vector<Point3>>& rings = sheets[s].rings;
+        std::vector<double> outline;
+        f.sheet_sizes.push_back(append_all(rings[0], outline));
+        f.sheet_xy.insert(f.sheet_xy.end(), outline.begin(), outline.end());
+        for (size_t h = 1; h < rings.size(); h++) f.sheet_hole_sizes.push_back(append_all(rings[h], f.sheet_hole_xy));
+        // The engine packs into the bounding box, so what the outline leaves of it becomes keep-out holes.
+        const auto frame = frame_keepouts(static_cast<int>(rings[0].size()), outline.data());
+        for (const std::vector<double>& piece : frame) {
+            f.sheet_hole_sizes.push_back(static_cast<int>(piece.size() / 2));
+            f.sheet_hole_xy.insert(f.sheet_hole_xy.end(), piece.begin(), piece.end());
+        }
+        f.sheet_hole_counts.push_back(static_cast<int>(rings.size() - 1 + frame.size()));
+    }
+    FlatBatch& k = flats[batch];
+    k = std::move(f);
+    out = {static_cast<int>(k.groups.size()), static_cast<int>(own.size()),
+           ptr(k.part_sizes), ptr(k.part_xy), ptr(k.part_rotations),
+           ptr(k.sheet_sizes), ptr(k.sheet_xy), ptr(k.sheet_hole_counts), ptr(k.sheet_hole_sizes), ptr(k.sheet_hole_xy),
+           ptr(k.part_hole_counts), ptr(k.part_hole_sizes), ptr(k.part_hole_xy)};
+}
+
+std::vector<Instance> NestJob::place(int batch, const double* tx, const double* ty, const double* angle,
+                                     const int* sheet) const {
+    if (batch < 0 || batch >= static_cast<int>(flats.size())) reject("Flatten the batch first.");
+    const std::vector<int> own = sheets_of_batch(batch);
+    std::vector<Point3> corner;
+    const double shift = batch_shift(batch);
+    for (int s : own) {
+        const Point3 lo = box_of(sheets[s].rings[0]).lo;
+        corner.push_back({lo.x + shift, lo.y, lo.z});
+    }
+    std::vector<Instance> all;
+    for (size_t f = 0; f < flats[batch].groups.size(); f++) {
+        const int g = flats[batch].groups[f], s = sheet[f];
+        if (s < 0 || s >= static_cast<int>(own.size())) { all.push_back({g, -1, IDENTITY}); continue; }
+        all.push_back({g, s, turn_about_first(groups[g].rings[0][0], angle[f], false, tx[f] + corner[s].x,
+                                              ty[f] + corner[s].y, corner[s].z)});
+    }
+    return all;
+}
+
+void NestJob::set_result(int batch, const double* tx, const double* ty, const double* angle, const int* sheet,
+                         int sheets_used) {
+    EngineResult r{place(batch, tx, ty, angle, sheet), sheets_used, true};
+    if (engine_results.size() < flats.size()) engine_results.resize(flats.size());
+    engine_results[batch] = std::move(r);
+}
+
+void NestJob::assemble() {
+    instances.clear();
+    used.clear();
+    solved = 0;
+    const int count = std::max(1, batches);
+    engine_results.resize(count);
+    int offset = 0;
+    Box all_sheets;
+    bool any_sheet = false;
+    for (int b = 0; b < count; b++) {
+        const std::vector<int> own = sheets_of_batch(b);
+        const int available = static_cast<int>(own.size());
+        const EngineResult& r = engine_results[b];
+        // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies in use.
+        const bool copied = b >= sheet_sets;
+        std::vector<char> shown(available, !copied);
+        int last = std::max(1, r.sheets_used) - 1;
+        for (const Instance& i : r.parts) {
+            if (i.sheet < 0) continue;
+            last = std::max(last, i.sheet);
+            shown[i.sheet] = 1;
+        }
+        if (count == 1) for (int s = last + 1; s < available; s++) shown[s] = 0;
+        std::vector<int> position(available, -1);
+        const double shift = batch_shift(b);
+        for (int s = 0; s < available; s++) {
+            const Box box = box_of(sheets[own[s]].rings[0]);
+            if (!copied || shown[s]) {
+                all_sheets.add({box.lo.x + shift, box.lo.y, box.lo.z});
+                all_sheets.add({box.hi.x + shift, box.hi.y, box.hi.z});
+                any_sheet = true;
+            }
+            if (!shown[s]) continue;
+            position[s] = offset++;
+            used.push_back({std::min(b, sheet_sets - 1), s, b});
+        }
+        if (r.given) {
+            solved++;
+            for (Instance i : r.parts) {
+                if (i.sheet >= 0) i.sheet = position[i.sheet];
+                instances.push_back(i);
+            }
+        } else {
+            for (int g = 0; g < static_cast<int>(groups.size()); g++)
+                if (groups[g].batch == b)
+                    instances.insert(instances.end(), std::max(1, groups[g].copies), Instance{g, -1, IDENTITY});
+        }
+    }
+
+    std::vector<double> boxes;
+    std::vector<Instance*> left_out;
+    for (Instance& i : instances) {
+        if (i.sheet >= 0) continue;
+        const std::vector<Point3>& outer = groups[i.group].rings[0];
+        Box box;
+        for (const Point3& p : outer) box.add(minus(p, outer[0]));
+        boxes.insert(boxes.end(), {box.lo.x, box.lo.y, box.hi.x, box.hi.y});
+        left_out.push_back(&i);
+    }
+    std::vector<double> moves(2 * left_out.size());
+    const double sheets_box[6] = {all_sheets.lo.x, all_sheets.lo.y, all_sheets.lo.z,
+                                  all_sheets.hi.x, all_sheets.hi.y, all_sheets.hi.z};
+    overflow_row(any_sheet ? sheets_box : nullptr, static_cast<int>(left_out.size()), boxes.data(), moves.data());
+    for (size_t k = 0; k < left_out.size(); k++)
+        left_out[k]->at = turn_about_first(groups[left_out[k]->group].rings[0][0], 0.0, false, moves[2 * k],
+                                           moves[2 * k + 1], 0.0);
+}
+
+// ---- constructive engine -----------------------------------------------------------------------------
+
+void NestJob::constructive(int angle_count, const double* degrees, bool mirror, int max_sheets,
+                           on_constructive_input& out) {
+    if (sheets.empty() || groups.empty()) reject("No parts or sheets.");
+    const int limit = std::min(max_sheets, static_cast<int>(sheets.size()));
+    ConstructiveArrays a;
+    auto add_ring = [&](const std::vector<Point3>& ring, const Point3& from, int owner, bool hole) {
+        const bool closed = ring.size() >= 4 && ring.front().x == ring.back().x && ring.front().y == ring.back().y &&
+                            ring.front().z == ring.back().z;
+        if (!closed) reject("Closed polygon rings required.");
+        a.ring_starts.push_back(static_cast<int>(a.xy.size() / 2));
+        a.ring_sizes.push_back(static_cast<int>(ring.size()) - 1);
+        a.ring_groups.push_back(owner);
+        a.ring_holes.push_back(hole ? 1 : 0);
+        for (size_t k = 0; k + 1 < ring.size(); k++) {
+            const Point3 p = minus(ring[k], from);
+            if (!std::isfinite(p.x) || !std::isfinite(p.y) || !(std::fabs(p.z) <= SAME))
+                reject("Prepared rings must be parallel to WorldXY.");
+            a.xy.push_back(p.x);
+            a.xy.push_back(p.y);
+        }
+    };
+
+    const std::vector<std::vector<Point3>>& reference = sheets[0].rings;
+    const Box box = box_of(reference[0]);
+    const double width = box.hi.x - box.lo.x, height = box.hi.y - box.lo.y;
+    if (!(width > 0 && height > 0)) reject("Positive rectangular stock required.");
+    for (int s = 0; s < limit; s++) {
+        const std::vector<std::vector<Point3>>& rings = sheets[s].rings;
+        const Box b = box_of(rings[0]);
+        if (std::fabs(b.hi.x - b.lo.x - width) > SAME || std::fabs(b.hi.y - b.lo.y - height) > SAME ||
+            rings.size() != reference.size())
+            reject("Constructive requires identical rectangular sheets and keep-outs.");
+        // Every edge must run along a side of the sheet; that rules out all other axis-aligned outlines.
+        for (size_t k = 1; k < rings[0].size(); k++) {
+            const Point3 p = minus(rings[0][k - 1], b.lo), q = minus(rings[0][k], b.lo);
+            const bool vertical = std::fabs(p.x - q.x) < SAME && (std::fabs(p.x) < SAME || std::fabs(p.x - width) < SAME);
+            const bool horizontal = std::fabs(p.y - q.y) < SAME && (std::fabs(p.y) < SAME || std::fabs(p.y - height) < SAME);
+            if (!(vertical || horizontal) || std::fabs(p.z) > SAME || std::fabs(q.z) > SAME)
+                reject("Only axis-aligned rectangular stock is supported.");
+        }
+        for (size_t h = 1; h < rings.size(); h++) {
+            if (rings[h].size() != reference[h].size()) reject("Stock keep-outs must match.");
+            for (size_t k = 0; k < rings[h].size(); k++)
+                if (distance(minus(rings[h][k], b.lo), minus(reference[h][k], box.lo)) > SAME)
+                    reject("Stock keep-outs must match in local coordinates.");
+        }
+    }
+    for (size_t h = 1; h < reference.size(); h++) add_ring(reference[h], box.lo, -1, false);
+
+    std::vector<double> requested(degrees, degrees + (degrees ? angle_count : 0));
+    if (requested.empty()) requested = {0, 45, 90, 135, 180, 225, 270, 315};
+    for (double d : requested) if (!std::isfinite(d)) reject("Angles must be finite degrees.");
+    for (int g = 0; g < static_cast<int>(groups.size()); g++) {
+        const GroupEntry& group = groups[g];
+        for (size_t h = 0; h < group.rings.size(); h++) add_ring(group.rings[h], group.rings[0][0], g, h > 0);
+        a.quantities.push_back(std::max(1, group.copies));
+        a.mirrors.push_back(mirror ? 1 : 0);
+        a.angle_starts.push_back(static_cast<int>(a.angles.size()));
+        for (double d : requested) {
+            const double angle = d * PI / 180;
+            const double steps = angle * group.rotations / (2 * PI);
+            if (group.rotations > 0 && std::fabs(steps - std::nearbyint(steps)) > 1e-7) continue;
+            a.angles.push_back(angle);
+        }
+        a.angle_counts.push_back(static_cast<int>(a.angles.size()) - a.angle_starts.back());
+        if (a.angle_counts.back() == 0) reject("Allowed angles conflict with a part's rotation restriction.");
+    }
+    built = std::move(a);
+    out = {static_cast<int>(built.xy.size() / 2), static_cast<int>(built.ring_sizes.size()),
+           static_cast<int>(groups.size()), static_cast<int>(built.angles.size()), limit, 0, width, height,
+           ptr(built.xy), ptr(built.ring_starts), ptr(built.ring_sizes), ptr(built.ring_groups), ptr(built.ring_holes),
+           ptr(built.quantities), ptr(built.mirrors), ptr(built.angles), ptr(built.angle_starts), ptr(built.angle_counts)};
+}
+
+on_placement NestJob::place_constructive(int group, int sheet, double tx, double ty, double angle, bool mirrored) const {
+    if (group < 0 || group >= static_cast<int>(groups.size()) || sheet < 0 || sheet >= static_cast<int>(sheets.size()))
+        reject("No such part or sheet.");
+    const Point3 corner = box_of(sheets[sheet].rings[0]).lo;
+    return turn_about_first(groups[group].rings[0][0], angle, mirrored, tx + corner.x, ty + corner.y, corner.z);
+}
+
+} // namespace on_core

@@ -5,7 +5,9 @@
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>example</AssemblyName>
+    <!-- run.bat / run.command clone OpenNest into this folder; its C# sources are not part of the example. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);OpenNest/**</DefaultItemExcludes>
   </PropertyGroup>
-  <!-- The native engines (nfp_nest, nest_physics) are built from source by run.bat / run.command and
-       copied next to the executable; they are P/Invoked by bare name at runtime. -->
+  <!-- The native engine is built from source by run.bat / run.command and
+       copied next to the executable; it is P/Invoked by bare name at runtime. -->
 </Project>

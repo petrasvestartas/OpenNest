@@ -18,4 +18,4 @@ Transforms a referenced Rhino object in place, keeping all of its properties.
 | --- | --- | --- | --- |
 | **Guid** | Generic | item | Referenced geometry as guid |
 | **Transform** | Transform | item | Transformation to apply to the object |
-| **Run** | Boolean | item | Set to true to apply the transform |
+| **Run** | Boolean | item | True applies the transform **every time** the component solves, so use a Button rather than a Toggle |

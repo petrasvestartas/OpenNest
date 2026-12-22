@@ -8,6 +8,28 @@ GitHub Releases. Each entry describes what the release actually changed.
 > the previous tag), so a clear commit subject per push becomes the changelog line — refine an entry
 > here anytime if you want more detail.
 
+## [Unreleased]
+- **Changed: Copies in Grasshopper 1.** A shorter Copies list now repeats as a pattern in Geometry, Geometry
+  (Surfaces) and Geometry (Rhino), as in Grasshopper 2: 2, 3 over five parts gives 2, 3, 2, 3, 2. Before, the
+  missing parts got the first value (2, 3, 2, 2, 2) or, in Geometry (Rhino), every part got 1. **Definitions
+  with a list shorter or longer than the number of parts can nest different quantities.** One value, or one
+  per part, works as before (in Geometry (Rhino) one value now applies to all parts).
+- Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
+- Fixed: OpenNest1 with Tolerance 0 nested the convex hull of every part, so notches were lost. 0 now means outlines
+  as drawn. Layouts made with 0 change.
+- Fixed: ESC during a batch nest with OpenNestCollision ended only the running batch. It now stops all of them.
+- **Fixed: batches that share a sheet branch** were placed on top of each other, in OpenNest2 and OpenNestCollision.
+  Every batch without its own sheet branch now gets a copy of the last one, placed to the right of all sheets. **In
+  definitions with several geometry branches and one sheet branch, the second and later batches move.** Definitions
+  with one sheet branch per batch do not change.
+- **Fixed: Sheets output of OpenNest1 and OpenNest2 (Grasshopper 1).** It listed the first sheets, even if others were
+  used, for example when no part fits on a small first sheet. It now lists the sheets that hold parts, and Sheet Id
+  counts through that list. **Sheets and Sheet Id change in definitions where an earlier sheet stays empty.** The
+  placement of the parts does not.
+- Fixed: Pack Objects ignored the tolerance value. Above 0 it now tries turns in steps of that angle.
+- Changed: Box Packing uses a new packer. It fills containers better, has no size limit, and leaves out boxes
+  that do not fit (with a warning) instead of returning nothing.
+
 ## [2.96.0.0] - 2026-09-07
 - Add GitHub Sponsors FUNDING.yml
 

@@ -6,7 +6,8 @@ Projects a polyline onto its best-fit plane and returns that plane.
 
 **Files to download:**
 
-- [⬇ project_to_plane.ghx](files/project/project_to_plane.ghx)
+- [⬇ project_to_plane.ghx](files/project/project_to_plane.ghx) (Grasshopper 1)
+- [⬇ project_to_plane.ghz](files/examples_gh2/project/project_to_plane.ghz) (Grasshopper 2)
 
 ![project — project_to_plane](img/project/project_to_plane.png)
 

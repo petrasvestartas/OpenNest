@@ -30,6 +30,6 @@ cmake --build examples/build --target run_examples --config Release   # build + 
 
 `run_examples` runs the C++ executable and `dotnet run` for the C# app; each prints its computed layout.
 
-These two apps are the runnable references for the [C++ API](../docs/api/cpp.md) and
-[C# API](../docs/api/csharp.md) docs, and are built & run on Windows, macOS and Linux by
+The [C++](../docs/api/cpp/index.md) and [C#](../docs/api/csharp/index.md) pages show smaller examples, one per topic;
+their projects are in `downloads/`. The two apps here are built & run on Windows, macOS and Linux by
 `.github/workflows/examples.yml`.

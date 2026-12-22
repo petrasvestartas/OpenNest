@@ -1,14 +1,15 @@
 # OpenNest1
 
-Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes curves or surfaces directly; supports multi-start Tries and a live preview.
+Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes curves or surfaces directly; shows a live preview while it solves.
 
 ## Example
 
 **Files to download:**
 
-- [⬇ opennest1.ghx](files/opennest1/opennest1.ghx)
+- [⬇ opennest1.ghx](files/opennest1/opennest1.ghx) (Grasshopper 1)
+- [⬇ opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) (Grasshopper 2)
 
-![opennest1 — opennest1](img/opennest1/opennest1.png)
+--8<-- "wiring_opennest1.html"
 
 ![opennest1 — opennest1_screenshot](img/opennest1/opennest1_screenshot.png)
 
@@ -16,16 +17,23 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Sheets** | Geometry | list | Sheets — closed planar surfaces (outer + holes) or closed curves. A single sheet is auto-copied so parts can overflow onto more. |
-| **Geo** | Geometry | list | Parts to nest — closed curves or planar surfaces. |
+| **Sheets** | Geometry | tree | Sheets — closed planar surfaces (outer + holes) or closed curves. A single sheet is auto-copied so parts can overflow onto more. |
+| **Geo** | Geometry | tree | Parts to nest — closed curves or planar surfaces. All data-tree branches are combined into one nest; for one nest per branch use [OpenNest2](opennest2.md) with **Batch**. |
 | **Spacing** | Number | item | Gap to keep between placed parts **and from the sheet edge** (model units; 0 = OFF). See [How Spacing works](#how-spacing-works). _Default: 1._ |
-| **Placement** | Integer | item | Placement strategy index. _Default: 1._ |
-| **Tolerance** | Number | item | Curve simplification tolerance. _Default: 0.1._ |
-| **Rotations** | Integer | item | Number of rotation angles to try per part. _Default: 4._ |
+| **Placement** | Integer | item | How parts are pulled together: 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom-Left. _Default: 1._ |
+| **Tolerance** | Number | item | 0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay. _Default: 0.1._ |
+| **Rotations** | Integer | item | Number of rotation angles to try per part (360/n degree steps). More is much slower on large sets. _Default: 4._ |
 | **Iterations** | Integer | item | Solver generations to evolve. You watch each one tighten in the preview; higher = tighter but slower. ~4–10 typical. _Default: 6._ |
 | **Seed** | Integer | item | Random seed for reproducible results. _Default: 1._ |
 | **Reset** | Boolean | item | Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve. _Default: false._ |
 | **Run** | Boolean | item | TRUE = start the nesting solve (and re-solve on input change, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview). _Default: false._ |
+| **Input Order** | Boolean | item | **True**: parts are placed one after another in the order you supply them; only rotation and position are optimised. Usually packs less tightly. **False**: the solver chooses the order. See [Input order](sheets_and_clearance.md#input-order). _Default: false._ |
+
+**Placement** in detail: *Box* aims for the smallest bounding rectangle, *Gravity* pulls the parts towards one side of the
+sheet, *Squeeze* aims for the smallest convex hull around all parts. *Bottom-Left* currently works like *Squeeze*.
+
+**Rotations** is not a limit: the solver also tries angles that line up a part's longest edge. To keep parts as drawn, use
+[OpenNest2](opennest2.md) with a [rotation limit per part](geometry_srf.md#rotation-limits-per-group).
 
 ## Outputs
 
@@ -35,7 +43,7 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 | **Geo** | Geometry | The **ORIGINAL** part outlines moved onto the sheets — same curves in, same curves out; only the position changes. Spacing is applied to a separate nesting outline, so it shows up as the gap *between* parts and never as a fatter curve. (Surface input comes back as its boundary curves; use **Transform** to move the surfaces themselves.) |
 | **ID** | Integer | Polygon id number |
 | **Transform** | Transform | Placement transform per part — apply it to your own input geometry and you get exactly the layout shown in the preview, Spacing included. |
-| **IDS** | Integer | Sheet id number |
+| **IDS** | Integer | Sheet id number, `-1` if the part did not fit. Such a part stays where you drew it. |
 
 ## How Spacing works
 

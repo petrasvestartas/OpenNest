@@ -137,7 +137,7 @@ namespace opennest_commands
             double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + gap;
             double partAreaSum = parts.Sum(p => BBoxArea(p.Outer.GetBoundingBox(false)));
             double sheetAreaSum = plinesList.Sum(s => s.Count > 0 ? BBoxArea(s[0].BoundingBox) : 0);
-            int sheetCopies = Math.Min(40, Math.Max(3, (int)Math.Ceiling(partAreaSum * 1.8 / Math.Max(1.0, sheetAreaSum)) + 2));
+            int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
             var baseSheets = plinesList.ToList();
             for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                 foreach (var s in baseSheets)
@@ -155,7 +155,9 @@ namespace opennest_commands
             if (s_engine == 0)
             {
                 var p = new List<double> { s_nfpRot, 0, s_nfpPlace, s_nfpSpacing, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
-                nfp = new nest_lib.rhino_example(ref sheetsLocal, ref geoLocal, p, s_nfpIter);
+                // InputOrder follows the order the parts were picked in; `parts` is sorted largest first.
+                var ranks = geoLocal.boundary_sorted.Select(g => parts[counterToPart[g[0].Item1]].PickIndex).ToList();
+                nfp = new nest_lib.rhino_example(ref sheetsLocal, ref geoLocal, p, s_nfpIter, ranks);
                 nfp.TryAllRotations = s_nfpAllRot ? 1 : 0; nfp.UseHoles = s_nfpHoles; nfp.ExactNfp = 1;
                 nfp.InputOrder = s_nfpInputOrder ? 1 : 0;
             }

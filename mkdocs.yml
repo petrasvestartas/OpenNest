@@ -43,6 +43,11 @@ theme:
     # (Geometry / Example / Inputs / Outputs ...) into the LEFT menu. Now those headings live in the
     # clean right-hand table of contents, and the left menu is just the page tree.
 
+# Not pages: figure fragments that pages include with --8<-- (tools/gen_figures.py), and an internal record.
+exclude_docs: |
+  _figures/
+  opennest_solver_migration.json
+
 extra_css:
   - stylesheets/extra.css
 
@@ -51,10 +56,16 @@ nav:
   - Rhino Grasshopper:
       - "Grasshopper 1": components/grasshopper1.md
       - "Grasshopper 2": components/grasshopper2.md
+      - "Example files": components/example_files.md
+      - "Sheets, clearance and holes": components/sheets_and_clearance.md
+      - "Speed and outline detail": components/outline_detail.md
       - Nesting:
           - "OpenNest2": components/opennest2.md
           - "OpenNest1": components/opennest1.md
           - "OpenNestCollision": components/opennest_collision.md
+          - "NestOptions": components/nest_options.md
+          - "OpenNest Constructive": components/opennest_constructive.md
+          - "OpenNest3D": components/opennest3d.md
       - Geometry & sheets:
           - "Geometry": components/geometry.md
           - "Geometry (Surfaces)": components/geometry_srf.md
@@ -78,6 +89,8 @@ nav:
   - Rhino Commands:
       - "OpenNest": rhino/index.md
   - API Reference:
+      - "C API reference": api/reference.md
+      - "Command line and web service": api/web_service.md
       - "C++ Examples":
           - "Overview": api/cpp/index.md
           - "01 Collision": api/cpp/01_collision.md
@@ -88,6 +101,9 @@ nav:
           - "06 Pack array": api/cpp/06_pack_array.md
           - "07 Pack distance": api/cpp/07_pack_distance.md
           - "08 Text": api/cpp/08_text.md
+          - "09 Multi-sheet": api/cpp/09_multi_sheet.md
+          - "10 Constructive": api/cpp/10_constructive.md
+          - "11 3D nesting": api/cpp/11_nest_3d.md
       - "C# Examples":
           - "Overview": api/csharp/index.md
           - "01 Collision": api/csharp/01_collision.md
@@ -98,6 +114,9 @@ nav:
           - "06 Pack array": api/csharp/06_pack_array.md
           - "07 Pack distance": api/csharp/07_pack_distance.md
           - "08 Text": api/csharp/08_text.md
+          - "09 Multi-sheet": api/csharp/09_multi_sheet.md
+          - "10 Constructive": api/csharp/10_constructive.md
+          - "11 3D nesting": api/csharp/11_nest_3d.md
       - "Python Examples":
           - "Overview": api/python/index.md
           - "01 Collision": api/python/01_collision.md
@@ -108,6 +127,7 @@ nav:
           - "06 Pack array": api/python/06_pack_array.md
           - "07 Pack distance": api/python/07_pack_distance.md
           - "08 Text": api/python/08_text.md
+          - "09 Multi-sheet": api/python/09_multi_sheet.md
   - Build & Publish: developing.md
   - Credits: references.md
 
@@ -119,6 +139,9 @@ markdown_extensions:
   - toc          # no permalink: don't show the ¶ anchor next to headings (heading URLs still work)
   - pymdownx.superfences
   - pymdownx.details
+  - pymdownx.snippets:     # --8<-- "name.html" pulls a generated figure into a page
+      base_path: docs/_figures
+      check_paths: true
   - pymdownx.emoji:        # enables :material-*: / :octicons-*: icons (home-page cards)
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg

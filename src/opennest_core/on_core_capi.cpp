@@ -1,0 +1,373 @@
+#include "on_core_capi.h"
+
+#include <cmath>
+#include <algorithm>
+#include <stdexcept>
+#include <vector>
+
+#include "box_packing.h"
+#include "inscribed_circle.h"
+#include "nest_job.h"
+#include "oriented_box.h"
+#include "outline_simplify.h"
+#include "ring_math.h"
+#include "sheet_layout.h"
+
+using namespace on_core;
+
+namespace {
+
+// Copies `count` items of `stride` values, or reports the size the caller needs.
+template <class T>
+int emit(const std::vector<T>& v, int stride, int max_out, T* out) {
+    const int count = static_cast<int>(v.size()) / stride;
+    if (count > max_out) return -count;
+    std::copy(v.begin(), v.end(), out);
+    return count;
+}
+
+CurvePoint wrap(on_curve_point at, void* user) {
+    return [at, user](double t, double& x, double& y) { if (at(user, t, &x, &y) != 0) throw CurveAborted(); };
+}
+
+} // namespace
+
+ON_API int on_core_version(void) { return 3; }
+
+ON_API double on_ring_area(int n, const double* xy) {
+    return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
+}
+
+ON_API int on_convex_hull(int n, const double* xyz, int max_out, int* order) try {
+    if (n < 0 || (n > 0 && !xyz) || !order) return ON_ERR_INPUT;
+    return emit(convex_hull(n, xyz), 1, max_out, order);
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API double on_offset_grid_step(int n, const double* xy, double distance) {
+    return offset_grid_step({n, xy}, distance);
+}
+
+ON_API double on_round_sagitta(double distance, double units_per_mm) {
+    return round_sagitta_target(distance, units_per_mm);
+}
+
+ON_API int on_offset_ring(int n, const double* xy, double distance, int shrink, double round_sagitta,
+                          int max_out, double* out_xy) try {
+    if (n < 3 || !xy || !out_xy) return ON_ERR_INPUT;
+    return emit(offset_ring({n, xy}, distance, shrink != 0, round_sagitta), 2, max_out, out_xy);
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_rdp_ring(int n, const double* xy, double eps, const unsigned char* locked, int max_out,
+                       int* keep) try {
+    if (n < 0 || !xy || !keep) return ON_ERR_INPUT;
+    return emit(rdp_ring({n, xy}, eps, locked), 1, max_out, keep);
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API double on_ring_distance(int n, const double* xy, double px, double py, double* edge_len) {
+    double edge = 0.0;
+    const double d = dist_to_ring({n, xy}, px, py, edge);
+    if (edge_len) *edge_len = edge;
+    return d;
+}
+
+ON_API void on_sampling_settings(int coarse, on_sampling* out) {
+    if (!out) return;
+    constexpr double kPi = 3.14159265358979323846;
+    // 12 degrees is 30 chords per circle, a deviation of 0.55% of the radius.
+    // 3.5e-6 of the ring keeps a 10 mm gap on a 6 m batch above 9.95 mm; 5e-6 did not.
+    // 256 divisions is a cost limit for smooth closed splines, which arrive as one segment.
+    // 12 escape probes per chord under-read a chord's peak by at most 5%, hence the 1.05.
+    *out = coarse ? on_sampling{24.0 * kPi / 180.0, 0.012, 3.5e-6, 1.05, 128, 3, 12, 64}
+                  : on_sampling{12.0 * kPi / 180.0, 0.004, 3.5e-6, 1.05, 256, 3, 12, 64};
+}
+
+ON_API double on_sagitta_budget(double seg_diag, double ring_diag, double seg_fraction,
+                                double ring_fraction, double tol) {
+    return sagitta_budget(seg_diag, ring_diag, seg_fraction, ring_fraction, tol);
+}
+
+ON_API int on_divisions_for_turn(double turn_angle, double step_angle, int cap) {
+    return divisions_for_turn(turn_angle, step_angle, cap);
+}
+
+ON_API double on_worst_sagitta(on_curve_point at, void* user, int count, const double* ts, double t_end,
+                               int probes) try {
+    if (!at || !ts || count < 1) return 0.0;
+    return worst_sagitta(wrap(at, user), std::vector<double>(ts, ts + count), t_end, probes);
+} catch (...) { return -1.0; }
+
+ON_API int on_divisions_for_sagitta(on_curve_point at, on_curve_divide divide, void* user, int n0, int cap,
+                                    double dev_tol, double t_end, int probes) try {
+    if (!at || !divide) return ON_ERR_INPUT;
+    const CurveDivide div = [divide, user](int n) {
+        std::vector<double> ts(n);
+        const int got = divide(user, n, ts.data());
+        if (got < 0 || got > n) throw CurveAborted();
+        ts.resize(got);
+        return ts;
+    };
+    return divisions_for_sagitta(wrap(at, user), div, n0, cap, dev_tol, t_end, probes);
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API double on_max_escape(int n, const double* xy, on_curve_point at, void* user, int seed_count,
+                            const double* seeds, int outside, int probes_per_chord, int budget,
+                            int* out_probes) try {
+    int probes = 0;
+    double worst = 0.0;
+    if (at && seeds && seed_count >= 2)
+        worst = max_escape({n, xy}, wrap(at, user), std::vector<double>(seeds, seeds + seed_count),
+                           outside != 0, probes_per_chord, budget, probes);
+    if (out_probes) *out_probes = probes;
+    return worst;
+} catch (...) { return -1.0; }
+
+ON_API int on_simplify_outline(int n, const double* xy, double amount, int max_out, double* out_xy,
+                               double* out_offset) try {
+    if (n < 3 || !xy || !out_xy || !out_offset) return ON_ERR_INPUT;
+    const auto ring = simplify_outline({n, xy}, amount, *out_offset);
+    const int count = static_cast<int>(ring.size() / 2);
+    if (count > max_out) return -count;
+    std::copy(ring.begin(), ring.end(), out_xy);
+    return count;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_inscribed_circle(int outline_count, const int* point_counts, const double* xyz, double scale,
+                               double* out) try {
+    if (outline_count < 1 || !point_counts || !xyz || !out) return ON_ERR_INPUT;
+    std::vector<std::vector<double>> outlines;
+    for (int i = 0; i < outline_count; i++) {
+        outlines.emplace_back(xyz, xyz + 3 * point_counts[i]);
+        xyz += 3 * point_counts[i];
+    }
+    Circle2 c;
+    if (!inscribed_circle(outlines, scale, c)) return ON_ERR_SOLVE;
+    out[0] = c.x; out[1] = c.y; out[2] = c.r;
+    return 0;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_frame_keepouts(int n, const double* xy, int max_out, int* out_counts, double* out_xy) try {
+    if (n < 0 || !xy || !out_counts || !out_xy) return ON_ERR_INPUT;
+    const auto pieces = frame_keepouts(n, xy);
+    const int count = static_cast<int>(pieces.size());
+    if (count > max_out) return -count;
+    for (int k = 0; k < count; k++) {
+        out_counts[k] = static_cast<int>(pieces[k].size() / 2);
+        std::copy(pieces[k].begin(), pieces[k].end(), out_xy + 8 * k);
+    }
+    return count;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_sheet_grid(int source_count, const double* widths, const double* heights, double gap_x,
+                         int row_count_count, const int* row_counts, int count, double* out_dx,
+                         double* out_dy) try {
+    if (source_count < 1 || !widths || !heights || row_count_count < 1 || !row_counts || count < 0 ||
+        !out_dx || !out_dy) return ON_ERR_INPUT;
+    sheet_grid(std::vector<double>(widths, widths + source_count),
+               std::vector<double>(heights, heights + source_count), gap_x,
+               std::vector<int>(row_counts, row_counts + row_count_count), count, out_dx, out_dy);
+    return count;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz) try {
+    if (n < 1 || !xyz || !plane || !out_xyz) return ON_ERR_INPUT;
+    const auto axis = [&](int i) { return Vec3{plane[3 * i], plane[3 * i + 1], plane[3 * i + 2]}; };
+    for (const Vec3& c : oriented_box(n, xyz, {axis(0), axis(1), axis(2), axis(3)}, plane_ok != 0))
+        out_xyz = std::copy(c.begin(), c.end(), out_xyz);
+    return 0;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int max_bins,
+                         int* out_bin, double* out_placed) try {
+    if (!bin || n < 0 || !boxes || shuffles < 0 || max_bins < 1 || !out_bin || !out_placed) return ON_ERR_INPUT;
+    for (int k = 0; k < 3; k++) if (!(bin[k] > 0) || !std::isfinite(bin[k])) return ON_ERR_INPUT;
+    std::vector<PackItem> items(n);
+    for (int i = 0; i < n; i++, boxes += 3) {
+        for (int k = 0; k < 3; k++) if (!(boxes[k] >= 0) || !std::isfinite(boxes[k])) return ON_ERR_INPUT;
+        items[i].width = boxes[0]; items[i].height = boxes[1]; items[i].depth = boxes[2];
+    }
+    const int bins = pack_boxes(bin[0], bin[1], bin[2], items, tilt != 0, shuffles, max_bins);
+    for (int i = 0; i < n; i++) {
+        const PackItem& p = items[i];
+        out_bin[i] = p.bin;
+        for (const double v : {p.x, p.y, p.z, p.width, p.height, p.depth}) *out_placed++ = v;
+    }
+    return bins;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_sheet_copies(double part_area, double sheet_area) { return sheet_copies(part_area, sheet_area); }
+
+ON_API int on_overflow_row(const double* sheets_box, int count, const double* part_boxes, double* out_moves) {
+    if (count < 0 || !part_boxes || !out_moves) return ON_ERR_INPUT;
+    overflow_row(sheets_box, count, part_boxes, out_moves);
+    return count;
+}
+
+ON_API int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut_p, int* out_cut_q) {
+    SlitCut p, q;
+    const bool meet = slit_cuts(p0, p1, q0, q1, p, q);
+    if (out_cut_p) *out_cut_p = static_cast<int>(p);
+    if (out_cut_q) *out_cut_q = static_cast<int>(q);
+    return meet ? 1 : 0;
+}
+
+// ---- nesting jobs ------------------------------------------------------------------------------------
+
+struct on_nest : NestJob {};
+
+namespace {
+
+template <class F>
+int guarded(on_nest* job, F&& call) {
+    if (!job) return ON_ERR_INPUT;
+    try {
+        return call();
+    } catch (const std::invalid_argument& e) {
+        job->error = e.what();
+        return ON_ERR_INPUT;
+    } catch (const std::exception& e) {
+        job->error = e.what();
+        return ON_ERR_SOLVE;
+    }
+}
+
+Rings read_rings(int ring_count, const int* sizes, const double* xyz) {
+    if (ring_count < 1 || !sizes || !xyz) throw std::invalid_argument("A sheet or part without outline.");
+    Rings r;
+    for (int i = 0; i < ring_count; i++) {
+        std::vector<Point3> ring;
+        for (int k = 0; k < sizes[i]; k++, xyz += 3) ring.push_back({xyz[0], xyz[1], xyz[2]});
+        r.rings.push_back(std::move(ring));
+    }
+    return r;
+}
+
+int emit_instances(const std::vector<Instance>& v, int max_out, int* group, int* sheet, on_placement* at) {
+    const int n = static_cast<int>(v.size());
+    if (n > max_out) return -n;
+    for (int i = 0; i < n; i++) {
+        group[i] = v[i].group;
+        if (sheet) sheet[i] = v[i].sheet;
+        at[i] = v[i].at;
+    }
+    return n;
+}
+
+} // namespace
+
+ON_API on_nest* on_nest_create(void) try { return new on_nest; } catch (...) { return nullptr; }
+
+ON_API void on_nest_destroy(on_nest* job) { delete job; }
+
+ON_API const char* on_nest_error(on_nest* job) { return job ? job->error.c_str() : ""; }
+
+ON_API int on_batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local) {
+    if (branch_count < 0 || (branch_count > 0 && (!groups_per_branch || !out_batch || !out_local))) return ON_ERR_INPUT;
+    return batch_ranges(branch_count, groups_per_branch, out_batch, out_local);
+}
+
+ON_API int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz) {
+    return guarded(job, [&] { job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set}); return 0; });
+}
+
+ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz,
+                             int copies, int rotations, int rank) {
+    return guarded(job, [&] {
+        job->add_group({read_rings(ring_count, ring_sizes, xyz), batch, copies, rotations, rank});
+        return 0;
+    });
+}
+
+ON_API int on_nest_solve_nfp(on_nest* job, const on_nfp_settings* settings) {
+    return guarded(job, [&] {
+        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_nfp_settings)))
+            throw std::invalid_argument("on_nfp_settings.struct_size is not set.");
+        return job->solve_nfp(*settings);
+    });
+}
+
+ON_API void on_nest_stop(on_nest* job) { if (job) job->stop(); }
+
+ON_API int on_nest_progress(on_nest* job, int* batch, int* attempt, long long* generation, double* fitness) {
+    if (!job) return 0;
+    int b = 0, a = 0;
+    long long g = 0;
+    double f = 0.0;
+    const bool running = job->progress(b, a, g, f);
+    if (batch) *batch = b;
+    if (attempt) *attempt = a;
+    if (generation) *generation = g;
+    if (fitness) *fitness = f;
+    return running ? 1 : 0;
+}
+
+ON_API int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement* out_at) {
+    // Runs beside the solver, so a failure must not touch the job's error text.
+    if (!job) return ON_ERR_INPUT;
+    try { return job->live(max_out, out_group, out_at); } catch (...) { return ON_ERR_SOLVE; }
+}
+
+ON_API int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at) {
+    return guarded(job, [&] { return emit_instances(job->result(), max_out, out_group, out_sheet, out_at); });
+}
+
+ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch) {
+    return guarded(job, [&] {
+        std::vector<int> batches;
+        for (const SheetRef& s : job->used_sheets()) batches.push_back(s.batch);
+        return emit(batches, 1, max_out, out_batch);
+    });
+}
+
+ON_API double on_nest_batch_shift(on_nest* job, int batch) { return job ? job->batch_shift(batch) : 0.0; }
+
+ON_API int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index) {
+    return guarded(job, [&] {
+        std::vector<int> flat;
+        for (const SheetRef& s : job->used_sheets()) { flat.push_back(s.set); flat.push_back(s.index); }
+        return emit(flat, 2, max_out, out_set_index);
+    });
+}
+
+ON_API double on_nest_fitness(on_nest* job) { return job ? job->fitness() : 0.0; }
+
+ON_API int on_nest_flatten(on_nest* job, int batch, on_flat* out) {
+    return guarded(job, [&] { job->flatten(batch, *out); return out->part_count; });
+}
+
+ON_API int on_nest_place(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                         const int* sheet, int max_out, int* out_group, on_placement* out_at) {
+    // Used for the live preview too, so it leaves the job's error text alone as well.
+    if (!job) return ON_ERR_INPUT;
+    try {
+        std::vector<Instance> placed;
+        for (const Instance& i : job->place(batch, tx, ty, angle, sheet)) if (i.sheet >= 0) placed.push_back(i);
+        return emit_instances(placed, max_out, out_group, nullptr, out_at);
+    } catch (...) { return ON_ERR_SOLVE; }
+}
+
+ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                              const int* sheet, int sheets_used) {
+    return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used); return 0; });
+}
+
+ON_API int on_nest_assemble(on_nest* job) {
+    return guarded(job, [&] {
+        job->assemble();
+        int left_out = 0;
+        for (const Instance& i : job->result()) if (i.sheet < 0) left_out++;
+        return left_out;
+    });
+}
+
+ON_API int on_nest_constructive(on_nest* job, int angle_count, const double* degrees, int mirror, int max_sheets,
+                                on_constructive_input* out) {
+    return guarded(job, [&] { job->constructive(angle_count, degrees, mirror != 0, max_sheets, *out); return 0; });
+}
+
+ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double tx, double ty, double angle,
+                                      int mirrored, on_placement* out) {
+    return guarded(job, [&] {
+        *out = job->place_constructive(group, sheet, tx, ty, angle, mirrored != 0);
+        return 0;
+    });
+}

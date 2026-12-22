@@ -3,8 +3,8 @@
      Run it from the repo root with "dotnet run" against this project, in Release.
      Exit code 0 = every check passed.
 
-     It compiles the REAL production sources (they are Rhino-free on purpose, exactly so this is possible)
-     rather than a copy, so the assertions bind to what ships. CI does not build this project (the publish
+     It compiles the plug-in's own thin classes and calls the real C++ core inside nfp_nest, so the assertions
+     bind to what ships. Build src/opennest_cpp first; pass -p:NfpNest=<path> if it is not in its build folder. CI does not build this project (the publish
      workflow names its csproj paths explicitly), so it is a developer tool, not part of the plugin. -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -17,12 +17,16 @@
     <RootNamespace>nest_geo_harness</RootNamespace>
     <NoWarn>CS0168;CS0219;CS0162;CS0649;CS0169;CS0414;CS0660;CS0661</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NfpNest Condition="'$(NfpNest)' == '' AND '$(OS)' == 'Windows_NT'">..\..\src\opennest_cpp\build\Release\nfp_nest.dll</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == '' AND Exists('..\..\src\opennest_cpp\build\nfp_nest.dylib')">..\..\src\opennest_cpp\build\nfp_nest.dylib</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == ''">..\..\src\opennest_cpp\build\nfp_nest.so</NfpNest>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\src\opennest_2\nest_rhino_lib\curve_sampling.cs" Link="curve_sampling.cs" />
-    <Compile Include="..\..\src\opennest_2\nest_rhino_lib\polygon_offset.cs" Link="polygon_offset.cs" />
-    <Compile Include="..\..\src\opennest_2\nest_rhino_lib\Text\Util\Clipper.cs" Link="Clipper.cs" />
+    <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\CoreNative.cs" />
+    <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\curve_sampling.cs" />
+    <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\polygon_offset.cs" />
+    <None Include="$(NfpNest)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <Compile Include="Program.cs" />
   </ItemGroup>
 

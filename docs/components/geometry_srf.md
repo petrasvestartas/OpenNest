@@ -6,9 +6,9 @@ Builds nesting parts from planar surfaces instead of curves; holes are read from
 
 **Files to download:**
 
-- [⬇ geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx)
+- [⬇ geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx) (Grasshopper 1)
 
-![geometry_srf — geometry_surface](img/geometry_srf/geometry_surface.png)
+--8<-- "wiring_geometry_srf.html"
 
 ![geometry_srf — geometry_surface_screenshot](img/geometry_srf/geometry_surface_screenshot.png)
 
@@ -16,13 +16,13 @@ Builds nesting parts from planar surfaces instead of curves; holes are read from
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Surfaces** | Brep | list | Planar boundary surfaces.<br> If you want to nest multiple sheets partition surfaces into the data-tree. |
-| **Simplify** | Number | item | segment divisions <br>0 takes only ends <br>x>0 divides by distance <br>x<0 max 3 points per sub-segment) _Default: -100._ |
-| **Hull** | Boolean | item | Use the convex hull of each simplified outline. _Default: false._ |
-| **Copies** | Integer | list | Number of copies per part. |
-| **Offset** | Number | item | Clearance offset for NESTING only (model units; 0 = OFF, fast).<br>Parts: outer grows / holes shrink so placed parts keep this gap.<br>The ORIGINAL curves are still what get placed/output. _Default: 0._ |
-| **Rotations** | Integer | list | OPTIONAL per-part rotation constraint (one value per part, repeats like Copies).<br>Empty / 0 = part inherits the solver's global Rotations setting (default).<br>N > 0 = THIS part may only use N orientations (360/N degree steps).<br>1 = fixed, no rotation (e.g. grain direction).<br>Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest. |
-| **Attributes** | Geometry | list | Additional geometry: points, lines, surfaces, meshes... <br>Use data-tree, one list of additional geometry per branch.. |
+| **Surfaces** | Brep | list | Planar surfaces, one part each. Each data-tree branch gives its own Geometry object, which the solvers nest as a separate [batch](sheets_and_clearance.md#batches). |
+| **Simplify** | Number | item | How curves become polygons for nesting; your original curves are returned.<br>0 = keep every vertex, curves are sampled finely.<br>Above 0 = simplify: curves are divided into pieces of about this length. Faster; keep it small compared with the notches other parts must fit into.<br>Below 0 = automatic: curves are sampled finely, straight runs are merged. The size of the number has no effect.<br>See [Speed and outline detail](outline_detail.md). _Default: -100._ |
+| **Hull** | Boolean | item | Replace each outline with its convex hull for nesting. Faster, but it closes all notches: see [Speed and outline detail](outline_detail.md#hull). _Default: false._ |
+| **Copies** | Integer | list | Copies per part: one value for all parts, or one per part. A shorter list repeats (2, 3 = 2, 3, 2, 3, …); empty = 1. |
+| **Offset** | Number | item | Clearance offset for NESTING only (model units; 0 = OFF, fast).<br>Each part outline grows by this value and its holes shrink by it. The gap between two parts is **twice** this value, because both grow. See [Clearance](sheets_and_clearance.md#clearance).<br>The original curves are what you get back. _Default: 0._ |
+| **Rotations** | Integer | list | OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).<br>Empty / 0 = part inherits the solver's global Rotations setting (default).<br>N > 0 = THIS part may only use N orientations (360/N degree steps).<br>1 = fixed, no rotation (e.g. grain direction).<br>Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.<br>See [Rotation limits per group](#rotation-limits-per-group). |
+| **Attributes** | Geometry | tree | Extra geometry that moves with each part: points, lines, surfaces, meshes.<br>Data tree: branch i belongs to surface i. Use + on the component to add more Attributes inputs. |
 
 ## Outputs
 
@@ -30,3 +30,43 @@ Builds nesting parts from planar surfaces instead of curves; holes are read from
 | --- | --- | --- |
 | **Geometry** | Generic | Nesting parts ready for the solver. |
 | **Borders** | Curve | Outline curves of each part. |
+
+## Rotation limits per group
+
+Give groups of parts different rotation limits in one nest: use one Geometry (Surfaces) component per group, set
+**Rotations** on each, and join them with [Merge](merge.md). This works the same way with [Geometry](geometry.md) and
+[Geometry (Rhino)](geometry_rhino.md).
+
+--8<-- "rotation_groups.html"
+
+| Rotations | The part may turn |
+| --- | --- |
+| empty or `0` | freely, using the solver's own **Rotations** option |
+| `1` | never; it stays as drawn (grain direction) |
+| `2` | by half turns only: 0 and 180 degrees |
+| `4` | by quarter turns: 0, 90, 180 and 270 degrees |
+| `N` | in steps of 360/N degrees |
+
+- **One value** applies to all parts of that component.
+- **A list** gives one value per part. A shorter list repeats: `4, 1` becomes `4, 1, 4, 1, ...`
+- The value of a part wins over the solver's **Rotations** option.
+- In [OpenNestCollision](opennest_collision.md), a part with an empty or `0` value turns freely: the solver's
+  **Rotations** option only sets how many start angles it tries, and the part can end at any angle in between.
+
+!!! note "Published release: one value per part"
+    In the current published release this component ignores a single value when it has more than one part. Give it one
+    value per part: connect the value to **Repeat Data** and set its Length to the number of parts. After changing only
+    Rotations, switch **Run** off and on again.
+
+### Example: two groups
+
+- [⬇ rotation_groups_untested.ghx](files/geometry_srf/rotation_groups_untested.ghx) (Grasshopper 1)
+
+!!! warning "Not opened in Grasshopper yet"
+    This file was made by a script from the other examples. The Grasshopper file library reads it, but nobody has opened
+    or solved it in Grasshopper.
+
+Group A has **Rotations** 4, group B has nothing connected, and the **Rotations** option of OpenNest2 is 36.
+Set the toggle to true to solve.
+
+--8<-- "wiring_rotation_groups.html"

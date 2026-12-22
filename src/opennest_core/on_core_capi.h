@@ -1,0 +1,260 @@
+#pragma once
+// C ABI of the OpenNest core: geometry and layout helpers shared by the C# interfaces, compas_nest and
+// C++ callers. Compiled into the nfp_nest library. APPEND-ONLY: never change or remove an entry point.
+//
+// Conventions
+//   * Plain arrays only. Points are interleaved x,y (or x,y,z where stated). Rings are closed implicitly:
+//     do not repeat the first vertex at the end.
+//   * Results of unknown size go into caller buffers. The return value is the count written, or the
+//     NEGATED required count when the buffer is too small (call again with a bigger one).
+//   * ON_ERR_INPUT means unusable arguments. It is far below any negated count.
+//   * No global state: every function may be called from any thread.
+
+#if defined(_WIN32)
+  #define ON_API extern "C" __declspec(dllexport)
+#else
+  #define ON_API extern "C" __attribute__((visibility("default")))
+#endif
+
+#define ON_ERR_INPUT  (-2000000000)
+#define ON_ERR_SOLVE  (-2000000001)
+
+// Version of this ABI: raised by one whenever an entry point is added.
+ON_API int on_core_version(void);
+
+// ---- rings -------------------------------------------------------------------------------------------
+
+// Absolute area of a ring.
+ON_API double on_ring_area(int n, const double* xy);
+
+// Convex hull (monotone chain). `order` receives indices into the input, counter-clockwise from the
+// lowest-x (then lowest-y, lowest-z) point, and ENDS with that first index again. xyz has 3 values per
+// point; z only breaks ties in the sort. Needs up to n + 1 slots.
+ON_API int on_convex_hull(int n, const double* xyz, int max_out, int* order);
+
+// Smallest distance on_offset_ring can express for this ring, in model units. 0 for an unusable ring.
+ON_API double on_offset_grid_step(int n, const double* xy, double distance);
+
+// Offset a ring by |distance|: outward when shrink is 0, inward otherwise. Returns the largest resulting
+// loop in the input's winding; which vertex comes first is not defined. round_sagitta > 0 gives round
+// joins whose chords stay within that distance of the true arc; 0 gives mitre joins (limit 2).
+// Returns 0 when the ring is consumed.
+ON_API int on_offset_ring(int n, const double* xy, double distance, int shrink, double round_sagitta,
+                          int max_out, double* out_xy);
+
+// Chord budget for round joins at this offset: 0.4% of it, between 0.01 mm and 0.05 mm.
+ON_API double on_round_sagitta(double distance, double units_per_mm);
+
+// Ramer-Douglas-Peucker on a ring. `locked` (may be null) marks vertices that must stay. Writes the kept
+// indices in ascending order; needs up to n slots.
+ON_API int on_rdp_ring(int n, const double* xy, double eps, const unsigned char* locked, int max_out,
+                       int* keep);
+
+// Distance from a point to a ring's outline; edge_len (may be null) receives the nearest edge's length.
+ON_API double on_ring_distance(int n, const double* xy, double px, double py, double* edge_len);
+
+// ---- curve sampling ----------------------------------------------------------------------------------
+
+// Settings for turning curves into nesting outlines. coarse = 1 gives the coarse preset.
+typedef struct on_sampling {
+    double step_angle;             // turn per chord, radians
+    double sagitta_fraction;       // chord deviation budget as a fraction of the segment's size
+    double chord_fraction_of_ring; // the same as a fraction of the whole ring's size; the smaller one wins
+    double allowance_safety;       // factor on a measured escape
+    int    max_divisions;          // most chords per curve segment
+    int    sagitta_probes;         // probes per chord when measuring the deviation
+    int    escape_probes_per_chord;
+    int    escape_seed_intervals;
+} on_sampling;
+ON_API void on_sampling_settings(int coarse, on_sampling* out);
+
+// Chord deviation budget for a segment of size seg_diag on a ring of size ring_diag, never below tol.
+ON_API double on_sagitta_budget(double seg_diag, double ring_diag, double seg_fraction,
+                                double ring_fraction, double tol);
+
+// Chords needed for a segment that turns by turn_angle: one per step_angle, between 1 and cap.
+ON_API int on_divisions_for_turn(double turn_angle, double step_angle, int cap);
+
+// Evaluates the caller's curve at t. Return 0 on success; anything else aborts the call.
+typedef int (*on_curve_point)(void* user, double t, double* x, double* y);
+// Writes the n parameters at which the caller would divide its curve. Returns how many were written
+// (at most n), or a negative value to abort the call.
+typedef int (*on_curve_divide)(void* user, int n, double* ts);
+
+// Largest distance between the curve and its chords for the divisions ts (the last chord ends at t_end).
+// Returns -1 when the callback aborted.
+ON_API double on_worst_sagitta(on_curve_point at, void* user, int count, const double* ts, double t_end,
+                               int probes);
+
+// Number of chords needed so that no chord of the curve strays further than dev_tol from it. Starts at n0,
+// never exceeds cap. Returns ON_ERR_SOLVE when a callback aborted.
+ON_API int on_divisions_for_sagitta(on_curve_point at, on_curve_divide divide, void* user, int n0, int cap,
+                                    double dev_tol, double t_end, int probes);
+
+// How far the curve gets past a ring: outside it (outside = 1) or inside it (outside = 0). Scans the
+// parameter intervals between consecutive seeds. Returns -1 when a callback aborted.
+ON_API double on_max_escape(int n, const double* xy, on_curve_point at, void* user, int seed_count,
+                            const double* seeds, int outside, int probes_per_chord, int budget,
+                            int* out_probes);
+
+// Drops vertices from an outline so that every original vertex stays inside or on the result: reduces by
+// `amount` (Douglas-Peucker distance), then grows the outline by the largest escape. out_offset receives
+// that distance. amount 0 only removes self-intersections and redundant vertices. The result is
+// counter-clockwise. Returns the number of points, or the negated number when max_out is too small.
+ON_API int on_simplify_outline(int n, const double* xy, double amount, int max_out, double* out_xy,
+                               double* out_offset);
+
+// ---- circles, sheets ---------------------------------------------------------------------------------
+
+// Largest circle inside a set of closed outlines. xyz holds the outlines one after the other, each one
+// repeating its first point at the end; the outline with the largest bounding box is the container, the
+// others are holes. x,y are the plane coordinates. The radius is at most 1/scale units or 0.1 % of the
+// container's width too small, whichever is finer (scale <= 0 counts as 1). out receives centre x, centre y,
+// radius (negative when there is no inside). Returns 0, or ON_ERR_SOLVE when the container has no width.
+ON_API int on_inscribed_circle(int outline_count, const int* point_counts, const double* xyz, double scale,
+                               double* out);
+
+// Tiles "bounding box minus outline" with quads and triangles, for engines that only know rectangular
+// sheets. Piece k has out_counts[k] points (3 or 4) at out_xy[8 * k]. Returns the number of pieces, 0 when
+// the outline fills its bounding box.
+ON_API int on_frame_keepouts(int n, const double* xy, int max_out, int* out_counts, double* out_xy);
+
+// Lays `count` sheets out in rows by cycling through source_count cells (sheet size plus gap).
+// row_counts gives the number of sheets per row, cycling too. out_dx is each sheet's right edge, out_dy
+// the top of its row measured downwards. Returns `count`.
+ON_API int on_sheet_grid(int source_count, const double* widths, const double* heights, double gap_x,
+                         int row_count_count, const int* row_counts, int count, double* out_dx,
+                         double* out_dy);
+
+// How often to repeat the user's sheets so that the parts are sure to fit (3..40), from the summed
+// bounding-box areas.
+ON_API int on_sheet_copies(double part_area, double sheet_area);
+
+// Moves that line unplaced parts up in a row to the right of the sheets. sheets_box holds min x,y,z,
+// max x,y,z of all sheets, or is null without sheets; part_boxes holds min x,y, max x,y per part;
+// out_moves receives dx,dy per part. Returns `count`.
+ON_API int on_overflow_row(const double* sheets_box, int count, const double* part_boxes, double* out_moves);
+
+// Slits for two crossing plates that cover [p0, p1] and [q0, q1] on their common line. Each cut is 0 = none,
+// 1 / -1 = from the middle of the common part forwards / backwards, 2 = the whole common part. Returns 1, or
+// 0 when the plates do not meet.
+ON_API int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut_p, int* out_cut_q);
+
+// Smallest oriented box around n points. plane holds origin, x axis, y axis, normal (12 numbers) of the
+// plane the caller fitted to the points, or the world plane with plane_ok = 0 when that failed. Points on
+// the plane get the minimum-area rectangle, others the least volume over boxes flush with a face of their
+// convex hull. out_xyz receives 8 corners; corner i is on the far side of axis k when bit k of i is set.
+ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz);
+
+// Packs n boxes into up to max_bins equal bins, filling each as full as it can. bin and every box hold
+// width, height, depth (above 0 for the bin); height is vertical, and boxes only turn about the vertical axis unless
+// tilt = 1. shuffles is the number of random orders to try on top of the fixed ones (fixed seed). out_bin
+// receives the bin of every box, or -1 for a box that does not fit or found no room; out_placed its
+// x, y, z (y up) and its width, height, depth as placed. Returns the number of bins used.
+ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int max_bins,
+                         int* out_bin, double* out_placed);
+
+// ---- nesting jobs ------------------------------------------------------------------------------------
+// A job holds the sheets and parts of one nest in world coordinates and hands back world transforms.
+//   NFP engine:          add sheets and groups, on_nest_solve_nfp, read the result.
+//   Collision engine:    on_nest_flatten, np_nest, on_nest_set_result for every batch, on_nest_assemble.
+//   Constructive engine: on_nest_constructive, nc_solve, on_nest_place_constructive.
+// Rings are handed over as they are: xyz, closing point included. Only on_nest_stop, on_nest_progress and
+// on_nest_live may be called while another thread is solving.
+
+typedef struct on_nest on_nest;
+
+// x' = m00 x + m01 y + tx,  y' = m10 x + m11 y + ty,  z' = z + tz
+typedef struct on_placement { double m00, m01, m10, m11, tx, ty, tz; } on_placement;
+
+ON_API on_nest* on_nest_create(void);
+ON_API void on_nest_destroy(on_nest* job);
+// Text of the last ON_ERR_* a call on this job returned. Valid until the next call.
+ON_API const char* on_nest_error(on_nest* job);
+
+// Gives every group of the interface's branches a batch and its position within the batch. Empty branches are
+// skipped. Returns the number of batches, or 0 (one common nest) when fewer than two branches have groups.
+ON_API int on_batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local);
+
+// Adds a sheet to a sheet set. Batch b nests on set b. Every further batch gets a copy of the last set, moved in x
+// by on_nest_batch_shift, so that layouts never overlap.
+ON_API int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz);
+// Adds a part with its copies. Groups are numbered in the order they are added; add batches in order.
+// rotations: 0 = the solver's setting, N > 0 = only N orientations. rank: position in the user's input.
+ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz,
+                             int copies, int rotations, int rank);
+
+typedef struct on_nfp_settings {
+    int struct_size;         // sizeof(on_nfp_settings), required
+    int rotations;           // orientations for parts without their own number
+    int placement;           // 0 box, 1 gravity, 2 squeeze
+    int seed;                // of the first attempt; every further attempt adds one
+    int mutation, population, generations;
+    int attempts;            // independent solves; the one with the lowest fitness is kept
+    int all_rotations, exact_nfp, use_holes;             // bool
+    int simplify;            // bool: nest the convex hulls instead of the outlines; loses every notch
+    int input_order;         // bool: place the groups one after another by rank
+    int reserved;
+    double spacing;
+    double curve_tolerance;  // 0 = outlines as drawn. Exact mode drops vertices closer than 1 % of it to a line;
+                             // without exact_nfp outlines are simplified by up to 4 times it and grown as much.
+    double rotation_limit;
+} on_nfp_settings;
+
+// Solves every batch in turn and blocks until done or stopped. Returns the number of batches solved: fewer than
+// there are after on_nest_stop. A job with nothing to place returns 1.
+ON_API int on_nest_solve_nfp(on_nest* job, const on_nfp_settings* settings);
+// Ends the running solve soon, with the best layout so far, and starts no further attempt or batch.
+// A stopped job stays stopped.
+ON_API void on_nest_stop(on_nest* job);
+// Returns 1 while solving. The pointers may be null.
+ON_API int on_nest_progress(on_nest* job, int* batch, int* attempt, long long* generation, double* fitness);
+// Placed parts of the running NFP batch's best layout. Returns their number, negated when max_out is too small.
+ON_API int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement* out_at);
+
+// Result, one entry per copy, group after group. sheet counts through on_nest_result_sheets; -1 = not placed.
+ON_API int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at);
+// Sheets of the result as pairs: sheet set, position within the set. NFP: only sheets that hold parts. Collision: one
+// nest lists the sheets up to the last used one, batches list all of their own sheets but only the copies in use.
+ON_API int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index);
+// Batch of every sheet of the result, in the same order.
+ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch);
+// Distance in x between a batch's sheets and the set they were taken from: 0 for a batch with its own set. Add all
+// sheets first.
+ON_API double on_nest_batch_shift(on_nest* job, int batch);
+ON_API double on_nest_fitness(on_nest* job);
+
+// Input arrays of np_nest for one batch. They belong to the job and stay valid while it exists.
+typedef struct on_flat {
+    int part_count, sheet_count;
+    const int* part_sizes; const double* part_xy; const int* part_rotations;
+    const int* sheet_sizes; const double* sheet_xy; const int* sheet_hole_counts;
+    const int* sheet_hole_sizes; const double* sheet_hole_xy;
+    const int* part_hole_counts; const int* part_hole_sizes; const double* part_hole_xy;
+} on_flat;
+ON_API int on_nest_flatten(on_nest* job, int batch, on_flat* out);
+// Placed parts among np_nest's (or np_poll_layout's) output for that batch. Same return value as on_nest_live.
+ON_API int on_nest_place(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                         const int* sheet, int max_out, int* out_group, on_placement* out_at);
+ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                              const int* sheet, int sheets_used);
+// Builds the result from all batches. Parts without a sheet, and batches without a result, go into a row to the
+// right of all sheets. Returns the number of those parts.
+ON_API int on_nest_assemble(on_nest* job);
+
+// Input arrays of nc_solve. They belong to the job, like on_flat.
+typedef struct on_constructive_input {
+    int point_count, ring_count, group_count, angle_count;
+    int sheet_limit;         // max_sheets, or fewer when there are fewer sheets
+    int reserved;
+    double width, height;
+    const double* xy; const int* ring_starts; const int* ring_sizes; const int* ring_groups; const int* ring_holes;
+    const int* quantities; const int* mirrors;
+    const double* angles; const int* angle_starts; const int* angle_counts;
+} on_constructive_input;
+// Checks that all sheets are the same axis-aligned rectangle with the same holes. No angles = eight, 45 degrees
+// apart. A group's own rotation number keeps only the angles that agree with it.
+ON_API int on_nest_constructive(on_nest* job, int angle_count, const double* degrees, int mirror, int max_sheets,
+                                on_constructive_input* out);
+ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double tx, double ty, double angle,
+                                      int mirrored, on_placement* out);

@@ -1,0 +1,47 @@
+# Example files
+
+Every Grasshopper and Rhino example file, in one place. To get them all at once:
+
+[Grasshopper 1 (.zip)](files/opennestexamplesgh1.zip){ .md-button .md-button--primary }
+[Grasshopper 2 (.zip)](files/opennestexamplesgh2.zip){ .md-button }
+
+## By component
+
+| Component | Grasshopper 1 | Grasshopper 2 |
+| --- | --- | --- |
+| [OpenNest2](opennest2.md) | [opennest2.ghx](files/opennest2/opennest2.ghx) | [opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) |
+| [OpenNest1](opennest1.md) | [opennest1.ghx](files/opennest1/opennest1.ghx) | [opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) |
+| [OpenNestCollision](opennest_collision.md) | [opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) | [opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) |
+| [NestOptions](nest_options.md) | [nest_options_untested.ghx](files/nest_options/nest_options_untested.ghx) (1) | none |
+| [OpenNest Constructive](opennest_constructive.md) | [opennest_constructive_untested.ghx](files/opennest_constructive/opennest_constructive_untested.ghx) (1) | no component |
+| [OpenNest3D](opennest3d.md) | none | no component |
+| [Geometry](geometry.md) | [geometry.ghx](files/geometry/geometry.ghx) | none |
+| [Geometry (Surfaces)](geometry_srf.md) | [geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx), [rotation_groups_untested.ghx](files/geometry_srf/rotation_groups_untested.ghx) (1) | none |
+| [Geometry (Rhino)](geometry_rhino.md) | [rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) with [rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) | none |
+| [Merge](merge.md) | [merge.ghx](files/merge/merge.ghx) with [merge.3dm](files/merge/merge.3dm) | none |
+| [Sheets](sheets.md) | [sheets.ghx](files/sheets/sheets.ghx) | none |
+| [Sheets (Surfaces)](sheets_surfaces.md) | [sheet_surface.ghx](files/sheets_surfaces/sheet_surface.ghx) | [sheet_surface.ghz](files/examples_gh2/sheets_surfaces/sheet_surface.ghz) |
+| [Transform Object](transform_guid.md) | [transform_object.ghx](files/transform_guid/transform_object.ghx) | none |
+| [Unroll](unroll.md) | [unroll.ghx](files/unroll/unroll.ghx) | [unroll.ghz](files/examples_gh2/unroll/unroll.ghz) |
+| [Project to Plane](project.md) | [project_to_plane.ghx](files/project/project_to_plane.ghx) | [project_to_plane.ghz](files/examples_gh2/project/project_to_plane.ghz) |
+| [Region Slits](region_slits.md) | [region_slits.ghx](files/region_slits/region_slits.ghx) | [region_slits.ghz](files/examples_gh2/region_slits/region_slits.ghz) |
+| [Rhino Objects](rhino_objects.md) | [rhino_objects.ghx](files/rhino_objects/rhino_objects.ghx) with [rhino_objects.3dm](files/rhino_objects/rhino_objects.3dm) | none |
+| [Text](text.md) | [text.ghx](files/text/text.ghx) | [text.ghz](files/examples_gh2/text/text.ghz) |
+| [Inscribed Circle](inscribe_circle.md) | [inscribed_circle.ghx](files/inscribe_circle/inscribed_circle.ghx) | [inscribed_circle.ghz](files/examples_gh2/inscribe_circle/inscribed_circle.ghz) |
+| [Pack Objects](pack.md) | [pack_objects.ghx](files/pack/pack_objects.ghx) | [pack_objects.ghz](files/examples_gh2/pack/pack_objects.ghz) |
+| [Principal Component Analysis](pca.md) | [principal_component_analysis.ghx](files/pca/principal_component_analysis.ghx) | [principal_component_analysis.ghz](files/examples_gh2/pca/principal_component_analysis.ghz) |
+| [Box Packing](bin_packing.md) | [box_packing.ghx](files/bin_packing/box_packing.ghx), [box_packing_2d.ghx](files/bin_packing/box_packing_2d.ghx) | none |
+| [Bounding Box Edges](bbox_edges.md) | [bounding_box_edges.ghx](files/bbox_edges/bounding_box_edges.ghx) | no component |
+| [Simplify](simplify.md) | [simplify.ghx](files/simplify/simplify.ghx) | [simplify.ghz](files/examples_gh2/simplify/simplify.ghz) |
+
+(1) Made by a script and not opened in Grasshopper yet. These three files are not in the zip.
+
+## Rhino command
+
+[OpenNest_Rhino.3dm](../rhino/files/OpenNest_Rhino.3dm) is the model used on the [OpenNest command](../rhino/index.md) page.
+
+## Code
+
+Eleven examples in [C++](../api/cpp/index.md) and [C#](../api/csharp/index.md), nine in
+[Python](../api/python/index.md), each with its own download. JSON jobs for the command-line worker are on
+[Command line and web service](../api/web_service.md).

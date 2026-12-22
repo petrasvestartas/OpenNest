@@ -13,7 +13,7 @@ using System.Runtime.InteropServices;
 struct NpParams {
     public int num_rotations; public double spacing, simplify_tolerance; public int seed;
     public double time_budget_secs; public long iter_budget;
-    public int iter_mode, max_sheets, n_starts, part_holes_mode, pole_max, final_compact, fit_mode;
+    public int iter_mode, max_sheets, n_starts, part_holes_mode, pole_max, final_compact, fit_mode, n_threads;
 }
 
 static class Program {
