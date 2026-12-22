@@ -9,6 +9,13 @@ GitHub Releases. Each entry describes what the release actually changed.
 > here anytime if you want more detail.
 
 ## [Unreleased]
+- **New: Grasshopper 2 loads by itself in Rhino 9 for Windows.** The Package Manager is all you need; nothing has to be loaded
+  by hand any more. On a Mac the manual step stays for now.
+- **Fixed: OpenNest2 and OpenNestCollision in Grasshopper 2** stopped with an error when Options was not connected, and in
+  files saved with an older release. Pack Objects had the same problem with older files.
+- Fixed: a part longer than the sheet that fits only at an angle was left out ([#11](https://github.com/petrasvestartas/OpenNest/issues/11)).
+  Keep Rotations empty (0) for such a part; the warning about parts left out now says so.
+- Fixed: the C# console examples passed too short a parameter struct to the solver.
 - docs: two new Grasshopper examples: `rotation_per_part.ghx` (fixed, limited and free groups in one nest) and `order_of_parts.ghx`
   (Keep Order and Input Order), and a C++ and C# example with a rotation limit per part and a fixed order
 - **Fixed: a stopped OpenNestCollision run lost parts.** Stopping a large job could take half a minute longer and leave out

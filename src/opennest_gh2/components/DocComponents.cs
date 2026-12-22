@@ -133,7 +133,7 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            if (!access.GetTree(0, out Tree<Guid> tree) || tree == null || tree.LeafCount == 0) return;
+            if (!NestGh2Util.Tree(access, 0, out Tree<Guid> tree) || tree.LeafCount == 0) return;
             access.GetItem(1, out double tolerance);
             if (tolerance <= 0) tolerance = 0.01;
 

@@ -33,7 +33,9 @@ namespace nest_lib
                     foreach (int id in ids) { parts++; if (id < 0) leftOut++; }
             if (leftOut == 0) return null;
             return leftOut + " of " + parts + " part(s) were not placed (Sheet Id = -1). They fit on none of the sheets, or "
-                 + "there were not enough sheets. Add sheets (Copies on the Sheets component), use larger sheets, or allow more Rotations.";
+                 + "there were not enough sheets. Add sheets (Copies on the Sheets component) or use larger ones. A part that is longer "
+                 + "than the sheet can still fit at an angle: leave Rotations on the Geometry component empty (0) for it, because a "
+                 + "number there allows only those angles.";
         }
 
         // The wire is connected but carries something else, or nothing.

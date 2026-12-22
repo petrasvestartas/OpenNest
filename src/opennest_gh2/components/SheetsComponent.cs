@@ -35,7 +35,7 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            if (!access.GetTree(0, out Tree<Curve> tree) || tree == null || tree.LeafCount == 0) { access.AddWarning("No sheets", "Connect closed sheet outline curves."); return; }
+            if (!NestGh2Util.Tree(access, 0, out Tree<Curve> tree) || tree.LeafCount == 0) { access.AddWarning("No sheets", "Connect closed sheet outline curves."); return; }
             tree.ToArrays(out Curve[][] branches);
             SetSheets(access, branches, NestGh2Util.All<int>(access, 2).Where(r => r > 0).ToList(),
                 NestGh2Util.First(access, 3, 100), NestGh2Util.First(access, 1, 0.1), NestGh2Util.First(access, 4, 0.0));

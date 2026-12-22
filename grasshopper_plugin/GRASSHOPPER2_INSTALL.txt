@@ -1,5 +1,5 @@
-OpenNest for Grasshopper 2 (Rhino 9)
-====================================
+OpenNest for Grasshopper 2 (Rhino 9 for Mac)
+============================================
 
 Grasshopper 2 needs Rhino 9. The Package Manager has already installed the
 Grasshopper 1 components and the OpenNest command. The files in this folder are

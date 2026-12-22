@@ -133,7 +133,7 @@ namespace opennest_gh2.components
 
         private static List<Curve> ClosedCurves(IDataAccess access, int input)
         {
-            if (!access.GetItemArray(input, out Curve[] curves) || curves == null) return new List<Curve>();
+            var curves = NestGh2Util.Items<Curve>(access, input);
             var closed = curves.Where(c => c != null && c.IsClosed).ToList();
             if (closed.Count < curves.Length) access.AddWarning("Curves left out", (curves.Length - closed.Count) + " curve(s) in " + access.NameIn(input) + " are empty or not closed and were left out.");
             return closed;

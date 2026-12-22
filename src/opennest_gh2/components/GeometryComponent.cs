@@ -61,7 +61,7 @@ namespace opennest_gh2.components
             int first = FirstAttributes;
             for (int i = first; i < Parameters.InputCount; i++)
             {
-                if (!access.GetTree(i, out Tree<GeometryBase> tree) || tree == null || tree.LeafCount == 0) continue;
+                if (!NestGh2Util.Tree(access, i, out Tree<GeometryBase> tree) || tree.LeafCount == 0) continue;
                 if (holesUnknown) attributes.AddToAll(i - first, tree);
                 else if (!attributes.AddMatching(i - first, tree, paths))
                     access.AddWarning("Attributes left out", "The branches of " + Parameters.Input(i).Nomen.Name + " do not match the parts.");
@@ -114,7 +114,7 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            if (!access.GetTree(0, out Tree<Curve> tree) || tree == null || tree.LeafCount == 0) { access.AddWarning("No parts", "Connect closed part curves."); return; }
+            if (!NestGh2Util.Tree(access, 0, out Tree<Curve> tree) || tree.LeafCount == 0) { access.AddWarning("No parts", "Connect closed part curves."); return; }
 
             tree.ToArrays(out Curve[][] branches);
             int leftOut = branches.Sum(b => b.Count(c => c == null || !c.IsClosed));

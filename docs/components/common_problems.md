@@ -31,6 +31,10 @@ outlines, so part 0 may not be your curve 0.
 A part with **Sheet Id** `-1` did not fit. After release 2.96 the solvers also warn how many there are.
 
 - Raise **Copies** on [Sheets](sheets.md): it is the *total* number of sheets.
+- **The part is longer than the sheet, but fits at an angle.** Leave **Rotations** on Geometry empty (Grasshopper 1) or 0
+  (Grasshopper 2) for this part. After release 2.96 OpenNest1 and OpenNest2 then look for the angles at which it fits, even
+  when none of their usual steps does: a 1250 x 100 part goes on a 1200 x 800 sheet at 28 degrees. A number in
+  **Rotations** is a limit that the solvers keep: 1 or 4 allows no such angle, and the part is left out.
 - Lower the offsets. The gap between parts is **twice** the Offset on Geometry.
 - With sheets of different sizes and parts that are not rectangles, OpenNest1 and OpenNest2 stop at the first sheet on
   which nothing fits. Put the largest sheets first, or use [OpenNestCollision](opennest_collision.md).

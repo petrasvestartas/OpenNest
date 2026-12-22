@@ -39,12 +39,17 @@ wires stay connected. Check these points afterwards:
 
 ## Installation (Rhino 9)
 
-Install OpenNest with the Package Manager of Rhino 9. This gives you the Grasshopper 1 components and the `OpenNest` command.
-The Grasshopper 2 files are in the same package, in the folder `grasshopper2`. Load them once by hand:
+Install OpenNest with the Package Manager of Rhino 9 and restart Rhino.
+
+**Windows:** the OpenNest tab is there in Grasshopper 1 and in Grasshopper 2. Nothing has to be loaded by hand after release
+2.96. If you loaded `opennest_gh2.rhp` by hand for an older release, remove that entry in the plug-in window of
+Grasshopper 2.
+
+**Mac, and releases up to 2.96:** the Grasshopper 2 files are in the folder `grasshopper2` of the package. Load them once
+by hand:
 
 1. Open Grasshopper 2 and its window for plug-ins.
-2. Choose the file `opennest_gh2.rhp` in the folder `grasshopper2`. You can find it by searching on your PC, for example
-   with [Everything](https://www.voidtools.com/).
+2. Choose the file `opennest_gh2.rhp` in the folder `grasshopper2`.
 3. Restart Rhino. The OpenNest tab appears.
 
 Leave the file in its folder: it needs the files next to it.

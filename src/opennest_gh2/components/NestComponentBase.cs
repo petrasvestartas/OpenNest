@@ -175,9 +175,8 @@ namespace opennest_gh2.components
             access.GetItem(ITERATIONS, out int iterations);
 
             var options = SavedOptions();
-            if (access.GetItemArray(OPTIONS, out string[] lines) && lines != null)
-                foreach (var line in NestOptionCatalog.ApplyTokens(options, lines))
-                    access.AddWarning("Unknown option", "Unknown option line ignored: \"" + line + "\"");
+            foreach (var line in NestOptionCatalog.ApplyTokens(options, NestGh2Util.Items<string>(access, OPTIONS)))
+                access.AddWarning("Unknown option", "Unknown option line ignored: \"" + line + "\"");
 
             // The solvers move sheets and parts in place, and other components may read the same ones.
             if (!Prepare(access, sheets.duplicate(), geometry.duplicate(), Math.Max(1, iterations), options)) return;
@@ -251,7 +250,7 @@ namespace opennest_gh2.components
             access.SetTwig(3, _layout.Transforms);
             access.SetTwig(4, _layout.SheetIds);
             access.SetTwig(5, new Curve[0]);
-            access.SetTree(6, _layout.Attributes);
+            NestGh2Util.SetTree(access, 6, _layout.Attributes);
         }
 
         private void Clear()

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Grasshopper2.Components;
 using Grasshopper2.Data;
+using Grasshopper2.Parameters;
 using Rhino.Geometry;
 
 namespace opennest_gh2.components
@@ -10,11 +11,34 @@ namespace opennest_gh2.components
     // than once, and a component gives out one OpenNest object.
     internal static class NestGh2Util
     {
+        // Files saved with an older version keep the list or item access an input had then; GetTree throws for those.
+        public static bool Tree<T>(IDataAccess access, int input, out Tree<T> tree)
+        {
+            if (access.AccessIn(input) == Access.Tree) return access.GetTree(input, out tree) && tree != null;
+            tree = access.GetPears(input, out Pear<T>[] pears) && pears != null && pears.Length > 0 ? Garden.TreeFromPears(pears) : null;
+            return tree != null;
+        }
+
         public static T First<T>(IDataAccess access, int input, T fallback)
-            => access.GetTree(input, out Tree<T> tree) && tree != null && tree.LeafCount > 0 ? tree.AllItems.First() : fallback;
+            => Tree(access, input, out Tree<T> tree) && tree.LeafCount > 0 ? tree.AllItems.First() : fallback;
 
         public static List<T> All<T>(IDataAccess access, int input)
-            => access.GetTree(input, out Tree<T> tree) && tree != null ? tree.AllItems.ToList() : new List<T>();
+            => Tree(access, input, out Tree<T> tree) ? tree.AllItems.ToList() : new List<T>();
+
+        // An input with list access. Grasshopper 2 throws instead of returning false when nothing is connected to it.
+        public static T[] Items<T>(IDataAccess access, int input)
+        {
+            if (access.AccessIn(input) != Access.Twig) return All<T>(access, input).ToArray();
+            try { return access.GetItemArray(input, out T[] items) && items != null ? items : new T[0]; }
+            catch (System.IndexOutOfRangeException) { return new T[0]; }
+        }
+
+        // The same for an output: a list in an older file stays a list.
+        public static void SetTree<T>(IDataAccess access, int output, Tree<T> tree)
+        {
+            if (access.AccessOut(output) == Access.Tree) access.SetTree(output, tree);
+            else access.SetTwig(output, tree.AllItems.ToArray());
+        }
 
         public static Curve[] Curves(IEnumerable<IEnumerable<Polyline>> outlines)
             => outlines.Where(o => o != null).SelectMany(o => o).Where(p => p != null && p.Count > 1).Select(p => (Curve)p.ToNurbsCurve()).ToArray();

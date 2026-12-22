@@ -125,7 +125,7 @@ hide:
 
     ---
 
-    Needs Rhino 9. After the install above, open Grasshopper 2 and load `opennest_gh2.rhp` from the `grasshopper2` folder of the package, once.
+    Needs Rhino 9. On Windows the install above is enough. On a Mac, load `opennest_gh2.rhp` from the `grasshopper2` folder of the package once.
 
     [:octicons-arrow-right-24: Step‑by‑step with screenshots](components/grasshopper2.md)
 

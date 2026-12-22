@@ -2,8 +2,9 @@ name: Build & Publish (Windows + macOS -> Yak)
 
 # Bumps the version ONCE, builds every engine from source on BOTH platforms, then packages and pushes the
 # OpenNest Yak distributions at the same version (…-any-win / …-any-mac): Grasshopper 1 + the OpenNest Rhino
-# command auto-install on Rhino 8/9/later. The Grasshopper 2 plug-in needs Rhino 9: it is in the two Rhino 9
-# packages only, in their grasshopper2/ subfolder, and is loaded by hand. Refreshes the committed grasshopper_plugin/ packages,
+# command auto-install on Rhino 8/9/later. The Grasshopper 2 plug-in needs Rhino 9: on Windows it is in the root of the
+# Rhino 9 package and loads by itself; on macOS it is in the grasshopper2/ subfolder and is loaded by hand, until
+# somebody has tried the root on a Mac. Refreshes the committed grasshopper_plugin/ packages,
 # tags, and creates a GitHub Release.
 # A plugin with platform-specific native binaries (.dll on Windows, .dylib on macOS) MUST ship as separate
 # per-OS Yak packages — `yak build --platform win|mac` sets the platform tag (see the Yak CLI reference).
@@ -89,8 +90,7 @@ jobs:
         run: |
           $win = "grasshopper_plugin/opennest_win/manifest.yml"
           $mac = "grasshopper_plugin/opennest_mac/manifest.yml"
-          # Single OpenNest package (GH1 + command). The Grasshopper 2 files ride inside the
-          # grasshopper2/ subfolder of the Rhino 9 packages — no separate OpenNest_GH2 package any more.
+          # Single OpenNest package (GH1 + command + GH2 for Rhino 9) — no separate OpenNest_GH2 package any more.
           $manifests = @($win, $mac)
           $c = Get-Content $win -Raw
           if ($c -notmatch 'version:\s*([0-9]+)\.([0-9]+)\.([0-9]+)') { throw "version not found in $win" }
@@ -172,10 +172,10 @@ jobs:
       #         {win, mac}. SAME package name + version, four distribution tags — Rhino's Package Manager
       #         installs the one matching the running Rhino, so GH1 (.gha) + the OpenNest command (.rhp)
       #         auto-install on Rhino 8 AND 9, on Windows AND macOS. The Grasshopper 2 plug-in is in the
-      #         Rhino 9 packages only, in the "grasshopper2/" SUBFOLDER, and is loaded by hand inside Grasshopper 2.
-      #         In the package root Rhino would load it by itself. That crashed the Rhino 9 WIP
-      #         (Rhino.PlugIns.PlugIn.InternalOnLoad NRE) and nobody has tried it in the released Rhino 9 yet;
-      #         docs/developing.md lists what to try before the files move to the root. The command MUST match the
+      #         Rhino 9 packages only. Windows: in the package root, so Rhino loads it by itself (tried in Rhino
+      #         9.2, together with Grasshopper 1; an early Rhino 9 WIP crashed on this). macOS: in the
+      #         "grasshopper2/" SUBFOLDER, loaded by hand, because nobody has tried the root there yet;
+      #         docs/developing.md lists what to try. The command MUST match the
       #         Rhino runtime: a net7/RC8 .rhp can't load on Rhino 9, so the rh9 packages ship the net8/RC9
       #         command. yak infers the distribution tag from the inspected plug-in; we force it by rename
       #         (guide-sanctioned) since we KNOW which Rhino each staging targets.
@@ -272,14 +272,16 @@ jobs:
             } else {
               Add-Payload $stage $ghaDir $cmdDir $useDylibs
             }
-            # Grasshopper 2 needs Rhino 9. The net8.0 .rhp stands with opennest_2.gha and the engines beside it.
+            # Grasshopper 2 needs Rhino 9. The .rhp needs opennest_2.gha and the engines beside it.
             if ($rh -like "rh9*") {
-              $g2 = "$stage/grasshopper2"; New-Item -ItemType Directory -Force $g2 | Out-Null
+              $g2 = $stage
+              if ($platform -eq "mac") {
+                $g2 = "$stage/grasshopper2"; New-Item -ItemType Directory -Force $g2 | Out-Null
+                Copy-Item "$ghaDir/opennest_2.gha" $g2 -Force
+                Copy-Item "mac_dylibs/*.dylib" $g2 -Force
+                Copy-Item "grasshopper_plugin/GRASSHOPPER2_INSTALL.txt" $g2 -Force
+              }
               foreach ($f in @("rhp", "deps.json", "runtimeconfig.json")) { Copy-Item "src/opennest_gh2/bin/Release/net8.0/opennest_gh2.$f" $g2 -Force -ErrorAction Stop }
-              Copy-Item "$ghaDir/opennest_2.gha" $g2 -Force
-              if ($useDylibs) { Copy-Item "mac_dylibs/*.dylib" $g2 -Force }
-              else { Copy-Item "$ghaDir/nest_physics.dll" $g2 -Force; Copy-Item "$ghaDir/nfp_nest.dll" $g2 -Force; Copy-Item "$ghaDir/nest_spectral.dll" $g2 -Force }
-              Copy-Item "grasshopper_plugin/GRASSHOPPER2_INSTALL.txt" $g2 -Force
             }
             # manifest.yml MUST sit at the root, outside the framework folders (McNeel: "the manifest.yml must
             # now be outside the framework directory, rather than inside of it").
@@ -543,6 +545,10 @@ jobs:
               if ($miss.Count) { throw "$label is missing $($miss.Count) file(s) that $($p.ghaDir) built: $($miss -join ', ')" }
               Write-Host "OK  $label  [$tfm]  $($have.Count) files"
             }
+            # Grasshopper 2 is where each Rhino 9 package needs it, and nowhere in the Rhino 8 packages.
+            $gh2 = @(Get-RelFiles $root | Where-Object { $_ -like "*opennest_gh2.rhp" }) -join ", "
+            $wantGh2 = @{ "yak_win_rh9" = "opennest_gh2.rhp"; "yak_mac_rh9" = "grasshopper2/opennest_gh2.rhp" }[$stage]
+            if ($gh2 -ne "$wantGh2") { throw "$($y.Name): Grasshopper 2 plug-in expected at '$wantGh2', found '$gh2'" }
             # A multi-targeted package whose two .gha are byte-identical is one runtime shipped twice.
             if ($isMulti) {
               $h = @($wantFolders | ForEach-Object { (Get-FileHash "$root/$_/opennest_2.gha" -Algorithm SHA256).Hash })
@@ -551,9 +557,8 @@ jobs:
           }
           Write-Host "OK: all $($yaks.Count) packages carry both guid keywords, a Rhino distribution tag, and a complete payload for every framework they claim to support."
 
-      # NOTE: there is no separate "OpenNest_GH2" Yak package. The Grasshopper 2 files are in the grasshopper2/
-      # subfolder of the two Rhino 9 packages (step 6) and are loaded by hand (see
-      # grasshopper_plugin/GRASSHOPPER2_INSTALL.txt).
+      # NOTE: there is no separate "OpenNest_GH2" Yak package. The Grasshopper 2 files are in the two Rhino 9
+      # packages (step 6).
 
       # ---- 8) Push all four OpenNest distributions (rh8 + rh9, win + mac — same version) ----
       - name: Yak push (OpenNest, R8+R9, win+mac)

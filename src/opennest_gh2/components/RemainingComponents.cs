@@ -46,7 +46,7 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            if (!access.GetTree(6, out Tree<Guid> tree) || tree == null || tree.LeafCount == 0) { access.AddWarning("No guids", "Connect referenced object ids."); return; }
+            if (!NestGh2Util.Tree(access, 6, out Tree<Guid> tree) || tree.LeafCount == 0) { access.AddWarning("No guids", "Connect referenced object ids."); return; }
             tree.ToArrays(out Guid[][] parts);
 
             var found = nest_rhino_lib.nest_geo_util.guid_to_nest_geo(parts.ToList(), NestGh2Util.First(access, 0, "") ?? "",
@@ -156,8 +156,8 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            if (!access.GetTree(0, out Tree<GeometryBase> geoTree) || geoTree == null || geoTree.LeafCount == 0) return;
-            access.GetTree(1, out Tree<Plane> planeTree);
+            if (!NestGh2Util.Tree(access, 0, out Tree<GeometryBase> geoTree) || geoTree.LeafCount == 0) return;
+            NestGh2Util.Tree(access, 1, out Tree<Plane> planeTree);
             double x = NestGh2Util.First(access, 2, 1.0);
             double y = NestGh2Util.First(access, 3, 1.0);
             double tol = NestGh2Util.First(access, 4, 0.0);
