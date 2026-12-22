@@ -313,9 +313,87 @@ static void test_order_search_switch_and_dedup() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Public instance fu (12 convex parts on a strip 1000 high), exact mode as Grasshopper runs it:
+// seeds 1 and 3 returned the bar (part 7) wholly inside the trapezoid (part 6), 44 units deep at
+// the narrowest. The bar is exactly as long as the trapezoid's straight side, so the hole that the
+// boundary sweep leaves for "B fits inside A" touches the outer loop, Clipper returned both as ONE
+// loop and the engine took its inside for allowed. Same defect as the jakobs1 case above.
+// NFP_TEST_NOFILL=1 runs the bare sweep again: this test fails.
+static void test_fu_exact_mode_layout_has_no_overlap() {
+    const bool bare = std::getenv("NFP_TEST_NOFILL") != nullptr;
+    setenv("NFP_X_SWEEPFILL", bare ? "0" : "1", 1);
+    setenv("NFP_X_SYMMETRICNFP", bare ? "0" : "1", 1);
+    setenv("NFP_THREADS", "1", 1);
+    const double u = 368.38421421015795 / 14.0;        // fu's grid unit after scaling to height 1000
+    const std::vector<std::vector<std::pair<int, int>>> fu = {
+        {{0, 0}, {10, 0}, {10, 10}, {0, 10}},
+        {{0, 0}, {10, 0}, {10, 10}, {0, 10}},
+        {{0, 0}, {14, 0}, {14, 9}, {0, 9}},
+        {{0, 0}, {14, 0}, {7, 7}},
+        {{0, 9}, {0, 0}, {14, 9}},
+        {{0, 0}, {14, 0}, {14, 14}, {0, 14}},
+        {{0, 0}, {10, 4}, {10, 9}, {0, 9}},
+        {{0, 0}, {5, 0}, {5, 9}, {0, 9}},
+        {{0, 0}, {14, 0}, {14, 14}},
+        {{0, 0}, {10, 0}, {10, 10}, {0, 14}},
+        {{0, 8}, {4, 0}, {8, 8}},
+        {{0, 0}, {14, 0}, {7, 12}},
+    };
+    std::vector<int> counts, qty, rots, holes;
+    std::vector<double> xy;
+    for (auto& part : fu) {
+        counts.push_back(static_cast<int>(part.size()));
+        qty.push_back(1);
+        rots.push_back(4);
+        holes.push_back(0);
+        for (auto& q : part) { xy.push_back(q.first * u); xy.push_back(q.second * u); }
+    }
+    const double L = 2770.5240193911623, H = 1000;
+    const int sheetCounts[] = {4}, sheetHoles[] = {0};
+    const double sheetXy[] = {0, 0, L, 0, L, H, 0, H};
+    const int n = static_cast<int>(fu.size());
+    for (int seed : {1, 3}) {
+        NfpParams p;
+        std::memset(&p, 0, sizeof p);
+        p.placementType = 1; p.rotations = 4; p.mutationRate = 10; p.populationSize = 10; p.seed = seed;
+        p.curveTolerance = 0.72; p.clipperScale = 1e5; p.rotationLimit = 360; p.clipByRects = 1; p.mode = 1;
+        p.generations = 3; p.edgeSamples = -1; p.compactionPasses = -1; p.tryAllRotations = 1; p.exactNfp = 1;
+        p.stagnationGens = -1;
+        std::vector<double> tx(n), ty(n), ang(n);
+        std::vector<int> sid(n, -1), idx(n);
+        int ns = 0;
+        double fit = 0;
+        int rc = nfp_nest(n, counts.data(), xy.data(), qty.data(), rots.data(), holes.data(), nullptr, nullptr,
+                          1, sheetCounts, sheetXy, sheetHoles, nullptr, nullptr, &p,
+                          tx.data(), ty.data(), ang.data(), sid.data(), idx.data(), &ns, &fit);
+        CHECK(rc == n);
+        std::vector<NFP> placed;
+        for (int i = 0; i < n; i++) {
+            auto src = poly({}, i);
+            for (auto& q : fu[i]) src->AddPoint(Point(q.first * u, q.second * u));
+            NFP r = NfpWorker::rotatePolygon(*src, static_cast<float>(ang[i]));
+            for (auto& pt : r.Points) { pt.x += tx[i]; pt.y += ty[i]; }
+            placed.push_back(r);
+        }
+        for (int a = 0; a < n; a++)
+            for (int b = a + 1; b < n; b++) {
+                if (sid[a] < 0 || sid[b] < 0) continue;
+                const double ov = overlapArea(placed[a], placed[b], 0, 0);
+                if (ov > 1.0) std::printf("  seed %d: parts %d and %d overlap by area %.0f\n", seed, a, b, ov);
+                CHECK(ov <= 1.0);
+            }
+    }
+    unsetenv("NFP_X_SWEEPFILL");
+    unsetenv("NFP_X_SYMMETRICNFP");
+    NfpWorker::SymmetricNfp = false;
+    NfpWorker::SweepFill = true;
+}
+
+// ---------------------------------------------------------------------------------------------
 struct Test { const char* name; std::function<void()> fn; };
 static const Test kTests[] = {
     {"nfp_deep_overlap_fused_with_outer", test_nfp_deep_overlap_fused_with_outer},
+    {"fu_exact_mode_layout_has_no_overlap", test_fu_exact_mode_layout_has_no_overlap},
     {"ring_and_disc_nfp_does_not_crash", test_ring_and_disc_nfp_does_not_crash},
     {"symmetric_and_convex_nfp_match_direct_sweep", test_symmetric_and_convex_nfp_match_direct_sweep},
     {"order_search_switch_and_dedup", test_order_search_switch_and_dedup},

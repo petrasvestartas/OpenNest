@@ -27,10 +27,22 @@ GeneticAlgorithm::GeneticAlgorithm(const std::vector<std::shared_ptr<NFP>>& adam
     population.push_back(first);
 
     // Canonical: fill the rest of the population by mutating the seed.
+    const bool policies = config.policyGene && !config.faithful;
+    if (policies) population[0].policy = 0;
     seen.insert(keyOf(population[0]));
     while (static_cast<int>(population.size()) < config.populationSize) {
         PopulationItem child = this->mutate(population[0]);
-        finishChild(child);
+        // every criterion is represented from the start; the seed order is tried with each one
+        if (policies) {
+            child.policy = static_cast<int>(population.size()) % NestConfig::policyCount;
+            if (static_cast<int>(population.size()) < NestConfig::policyCount) {
+                child.placements = population[0].placements;
+                child.Rotation = population[0].Rotation;
+            }
+            seen.insert(keyOf(child));
+        } else {
+            finishChild(child);
+        }
         population.push_back(child);
     }
 }
@@ -50,6 +62,7 @@ uint64_t GeneticAlgorithm::keyOf(const PopulationItem& p) const {
         mix(static_cast<uint64_t>(part.source.value_or(part.Id)) + 1);
         if (geneMatters(part)) mix(static_cast<uint64_t>(std::llround(p.Rotation[i] * 1024.0)) + 7919);
     }
+    mix(static_cast<uint64_t>(p.policy + 2));
     return k;
 }
 
@@ -89,6 +102,8 @@ void GeneticAlgorithm::randomSwap(PopulationItem& p) {
 
 void GeneticAlgorithm::finishChild(PopulationItem& child) {
     if (Config.faithful) return;
+    if (Config.policyGene && r.NextDouble() < 0.15)
+        child.policy = std::min(NestConfig::policyCount - 1, static_cast<int>(r.NextDouble() * NestConfig::policyCount));
     if (Config.orderSearch && Config.insertMutationRate > 0 && r.NextDouble() < Config.insertMutationRate)
         insertMove(child);
     if (!Config.dedupIndividuals) return;
@@ -118,6 +133,7 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
     PopulationItem clone;
     clone.placements = p.placements;
     clone.Rotation = p.Rotation;
+    clone.policy = p.policy;
 
     double rate = 0.01 * Config.mutationRate;
     for (size_t i = 0; i < clone.placements.size(); i++) {
@@ -184,10 +200,12 @@ std::vector<PopulationItem> GeneticAlgorithm::mate(const PopulationItem& male, c
     PopulationItem child1;
     child1.placements = gene1;
     child1.Rotation = rot1;
+    child1.policy = male.policy;
 
     PopulationItem child2;
     child2.placements = gene2;
     child2.Rotation = rot2;
+    child2.policy = female.policy;
 
     return {child1, child2};
 }

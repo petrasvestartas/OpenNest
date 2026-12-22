@@ -93,6 +93,8 @@ NestConfig toConfig(const NfpParams* p) {
         // Part-aware orientation candidates (faithful mode keeps the canonical grid: forced off).
         c.heightWeight = envNumber("NFP_X_HEIGHTWEIGHT", c.heightWeight);
         c.orderSearch = envNumber("NFP_X_ORDERSEARCH", c.orderSearch) != 0;
+        c.policyGene = envNumber("NFP_X_POLICYGENE", c.policyGene) != 0;
+        c.fitnessHeightWeight = envNumber("NFP_X_FITNESSHEIGHTWEIGHT", c.fitnessHeightWeight);
         c.dedupIndividuals = envNumber("NFP_X_DEDUPINDIVIDUALS", c.dedupIndividuals) != 0;
         c.insertMutationRate = envNumber("NFP_X_INSERTMUTATIONRATE", c.insertMutationRate);
         c.cleanFitness = envNumber("NFP_X_CLEANFITNESS", c.cleanFitness) != 0;
@@ -464,6 +466,7 @@ NFP_API int nfp_nest(
     NfpWorker::SymmetricNfp = (mode != 0) && envNumber("NFP_X_SYMMETRICNFP", 1) != 0;
     NfpWorker::LegacyNfp = (mode == 0) || envNumber("NFP_X_LEGACYNFP", 0) != 0;
     NfpWorker::ConvexNfp = envNumber("NFP_X_CONVEXNFP", 1) != 0;
+    NfpWorker::SweepFill = envNumber("NFP_X_SWEEPFILL", 1) != 0;
 
     // Rectangle fast path: an all-axis-aligned-rectangle job (parts + sheets, no holes) is packed
     // deterministically with MaxRects, skipping the NFP/GA entirely. Any non-rectangle input makes

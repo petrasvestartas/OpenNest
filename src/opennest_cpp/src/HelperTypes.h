@@ -60,6 +60,9 @@ struct PopulationItem {
     std::optional<double> fitness;
     std::vector<float> Rotation;
     std::vector<std::shared_ptr<NFP>> placements;
+    // Placement-policy gene (NestConfig::policyGene): index into the engine's table of height
+    // weights for the gravity score; -1 = the configured one.
+    int policy = -1;
 };
 
 // ---------- SheetPlacement ----------

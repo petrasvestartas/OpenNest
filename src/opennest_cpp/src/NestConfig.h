@@ -1,4 +1,5 @@
 #pragma once
+#include <limits>
 
 namespace nest {
 
@@ -46,6 +47,17 @@ struct NestConfig {
     // bounding box. 1 = the classic compact blob; 0 = length only (fill the sheet's full height
     // before growing along x, as in strip packing).
     double heightWeight = 1.0;
+    // Height weight used for the FITNESS of a finished sheet (NaN = heightWeight). Lets individuals
+    // placed with different heightWeight values be compared on one scale.
+    double fitnessHeightWeight = std::numeric_limits<double>::quiet_NaN();
+    // The GA also searches over the placement criterion: each individual carries one of
+    // policyHeightWeights() as its heightWeight, inherited and occasionally mutated. Which
+    // criterion packs best depends on the part mix (strip-like jobs want 0, blocky ones 1).
+    bool policyGene = false;
+    static constexpr int policyCount = 3;
+    double policyHeightWeight(int policy) const {
+        switch (policy) { case 1: return 0.0; case 2: return 0.5; default: return heightWeight; }
+    }
     // Q1 MEASURED (fixed 10s budget): best-rotation beats first-valid-rotation
     // (concave +1.78pp, rects +0.35pp) — affordable after the Phase-1 speedups.
     bool tryAllRotations = true;    // try all valid rotations per part, pick best

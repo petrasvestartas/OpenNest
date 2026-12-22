@@ -169,6 +169,8 @@ public:
     // Build the outline sum from convex pieces when that is cheaper than the boundary sweep
     // (ConvexDecomp.h). Same region either way; off = always sweep.
     static bool ConvexNfp;
+    // Test hook only: false restores the bare boundary sweep (the defect fixed by minkowskiNfpLoops).
+    static bool SweepFill;
     std::unordered_map<int, std::shared_ptr<std::vector<std::vector<int>>>> sourcePieces;   // (cacheMutex_)
     std::shared_ptr<NFP> baseOuterNfp(int sourceA, int sourceB, float relDegrees);
     std::shared_ptr<NFP> symmetricOuterNfp(NFP& A, NFP& B, bool& handled);

@@ -316,7 +316,7 @@ namespace {
     /// region and nothing else: what is left of the holes are genuine pockets.
     Clipper2Lib::Paths64 minkowskiNfpLoops(const Clipper2Lib::Path64& Ac, const Clipper2Lib::Path64& negBc) {
         Clipper2Lib::Paths64 sweep = Clipper2Lib::MinkowskiSum(Ac, negBc, true);
-        if (Ac.size() < 3 || negBc.size() < 3) return sweep;
+        if (Ac.size() < 3 || negBc.size() < 3 || !NfpWorker::SweepFill) return sweep;
         Clipper2Lib::Path64 fillA, fillB;
         fillA.reserve(Ac.size());
         fillB.reserve(negBc.size());
@@ -383,6 +383,7 @@ std::atomic<long long> NfpWorker::ProfNs[8];
 bool NfpWorker::SymmetricNfp = false;
 bool NfpWorker::LegacyNfp = false;
 bool NfpWorker::ConvexNfp = true;
+bool NfpWorker::SweepFill = true;
 bool NfpWorker::EnableCaches = true;
 bool NfpWorker::UseParallel = false;
 std::atomic<bool> NfpWorker::Abort{false};
@@ -2223,7 +2224,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         }
 
         // Recompute minwidth/minarea after compaction
-        if (!placed.empty() && (config.compactionPasses > 0 || (config.cleanFitness && !config.faithful))) {
+        const bool ownFitnessWeight = !std::isnan(config.fitnessHeightWeight) && !config.faithful;
+        if (!placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful))) {
             // Recompute minwidth/minarea from compacted layout
             NFP allPtsFinal;
             for (i = 0; i < static_cast<int>(placed.size()); i++) {
@@ -2236,7 +2238,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             auto bounds = GeometryUtil::getPolygonBounds(allPtsFinal);
             minwidth = bounds.width;
             if (config.placementType == PlacementTypeEnum::gravity) {
-                minarea = 2.0 * bounds.width + config.heightWeight * bounds.height;
+                minarea = 2.0 * bounds.width + (ownFitnessWeight ? config.fitnessHeightWeight : config.heightWeight) * bounds.height;
             } else {
                 minarea = bounds.width * bounds.height;
             }

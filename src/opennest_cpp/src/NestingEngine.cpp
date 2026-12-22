@@ -1,4 +1,5 @@
 #include "NestingEngine.h"
+#include <cmath>
 #include <iostream>
 #include <thread>
 #include <atomic>
@@ -299,6 +300,10 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
             data.sheetchildren = sheetchildren;
             data.individual = ga->population[i];
             data.config = config;
+            if (config.policyGene && !config.faithful && data.individual.policy >= 0) {
+                data.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
+                data.config.heightWeight = config.policyHeightWeight(data.individual.policy);
+            }
             data.ids = ids;
             data.sources = sources;
             data.children = children;
@@ -385,6 +390,10 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         d.sheetsources = sheetsources;
         d.sheetchildren = sheetchildren;
         d.config = config;
+        if (config.policyGene && !config.faithful && srcInd.policy >= 0) {
+            d.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
+            d.config.heightWeight = config.policyHeightWeight(srcInd.policy);
+        }
         d.individual.Rotation = srcInd.Rotation;
         d.individual.placements.reserve(srcInd.placements.size());
         for (size_t j = 0; j < srcInd.placements.size(); j++) {
