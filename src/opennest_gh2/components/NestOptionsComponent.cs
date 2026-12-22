@@ -230,7 +230,9 @@ namespace opennest_gh2.components
             }
             if (_swapPending) return;
 
+            // A component restored from an older file keeps its saved inputs: leave out the options it has no input for.
             var opts = OptionsFor(_solver);
+            if (opts.Count > Parameters.InputCount - 1) opts.RemoveRange(Parameters.InputCount - 1, opts.Count - (Parameters.InputCount - 1));
             for (int i = 0; i < opts.Count; i++) ReadOptionInput(access, i + 1, opts[i]);
             var tokens = new List<string>(opts.Count);
             foreach (var o in opts) tokens.Add(o.EmitToken());

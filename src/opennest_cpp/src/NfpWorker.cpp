@@ -1218,12 +1218,14 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             geneRot = std::fmod(geneRot, 360.0f);
             if (geneRot < 0) geneRot += 360.0f;
         }
+        if (config.inputOrder) geneRot = canonicalAngle(geneRot, parts[i]->rotationCount);
         auto r = std::make_shared<NFP>(rotatePolygon(*parts[i], geneRot));
         r->Rotation = geneRot;
         r->source = parts[i]->source;
         r->Id = parts[i]->Id;
         r->rotationCount = parts[i]->rotationCount;
         r->ownAngles = parts[i]->ownAngles;
+        r->rotationLocked = parts[i]->rotationLocked;
         rotated.push_back(r);
     }
     parts = rotated;
@@ -1298,7 +1300,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 if (config.smartRotations && part->rotationCount == 0 && !part->ownAngles.empty())
                     origIt = unrotatedById.find(part->Id);
                 if (origIt != unrotatedById.end()) {
-                    const auto angles = smartCandidateAngles(part->Rotation, part->ownAngles, config);
+                    auto angles = smartCandidateAngles(part->Rotation, part->ownAngles, config);
+                    if (config.inputOrder) for (float& a : angles) a = canonicalAngle(a, 0);
                     for (size_t ai = 0; ai < angles.size(); ai++) {
                         std::shared_ptr<NFP> cand = trialPart;   // ai == 0: the gene-rotated part
                         if (ai > 0) {
@@ -1354,6 +1357,12 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     if (r->Rotation >= 360.0f) {
                         r->Rotation = std::fmod(r->Rotation, 360.0f);
                     }
+                    if (config.inputOrder) {   // from the unrotated part, not step by step
+                        r->Rotation = canonicalAngle(r->Rotation, part->rotationCount);
+                        const NFP fresh = rotatePolygon(*unrotatedById[part->Id], r->Rotation);
+                        r->Points = fresh.Points;
+                        r->children = fresh.children;
+                    }
                     trialPart = r;
                 }
 
@@ -1369,6 +1378,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     auto it = unrotatedById.find(part->Id);
                     if (it != unrotatedById.end()) {
                         for (float a : computeFitAngles(*it->second, *sheet)) {
+                            if (config.inputOrder) a = canonicalAngle(a, 0);
                             auto cand = std::make_shared<NFP>(rotatePolygon(*it->second, a));
                             cand->Rotation = a;
                             cand->source = part->source;
@@ -1384,6 +1394,12 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             // part unplaceable at any rotation: leave it unplaced (fitness penalty below)
             // and keep nesting the remaining parts.
             if (rotationCandidates.empty()) continue;
+
+            // inputOrder: a locked gene uses the first candidate (its own angle, when the part fits
+            // the sheet at it) and falls back to the others only where that one finds no position.
+            const bool geneFirst = part->rotationLocked;
+            if (geneFirst && placed.empty())
+                rotationCandidates.erase(rotationCandidates.begin() + 1, rotationCandidates.end());
 
             hasPosition = false;
 
@@ -1702,6 +1718,9 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             };
 
             // Evaluate rotation candidates in parallel
+            if (geneFirst) evalCandidate(0);
+            if (geneFirst && candResults[0].valid) {}   // the locked angle works: no other is considered
+            else
             if (UseParallel && numCands > 1) {
                 int numThreads = std::min(static_cast<int>(std::thread::hardware_concurrency()), numCands);
                 if (numThreads < 1) numThreads = 1;
@@ -1860,9 +1879,9 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             item.sheetSource = sheet->source.value();
             item.sheetplacements = placements;
             allplacements.push_back(item);
-        } else {
+        } else if (!config.inputOrder || aborted()) {
             break;
-        }
+        }   // inputOrder: a sheet that takes nothing does not end the sequence, a later one may be larger
 
         if (sheets.empty()) break;
     }
@@ -2176,6 +2195,7 @@ void NfpWorker::BackgroundStart(DataInfo d) {
 
     for (size_t i = 0; i < parts.size(); i++) {
         parts[i]->Rotation = rotations[i];
+        parts[i]->rotationLocked = individual.rotationLocked[i] != 0;
         parts[i]->Id = ids[i];
         parts[i]->source = sources[i];
         if (!d.config.simplify) {
@@ -2240,6 +2260,7 @@ SheetPlacement NfpWorker::evaluateCandidate(DataInfo d) {
 
     for (size_t i = 0; i < parts.size(); i++) {
         parts[i]->Rotation = rotations[i];
+        parts[i]->rotationLocked = individual.rotationLocked[i] != 0;
         parts[i]->Id = ids[i];
         parts[i]->source = sources[i];
         if (!d.config.simplify) {

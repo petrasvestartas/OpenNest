@@ -175,7 +175,8 @@ namespace detail {
 
 // Item ordering for one pass. Both are "largest first"; they disagree on long-thin vs bulky
 // items, which is where the two passes complement each other.
-enum class RectOrder { MaxSide, Area };
+// Input keeps the caller's order (NestConfig::inputOrder).
+enum class RectOrder { MaxSide, Area, Input };
 
 // One complete deterministic pass, plus the summary the portfolio ranks on.
 struct RectPass {
@@ -196,7 +197,7 @@ inline RectPass packOnce(std::vector<RectToPack> items,
     // Largest-first. `id` is the final key so the comparator is a strict total order: equal-sized
     // items then sort identically regardless of std::sort's (unspecified) handling of ties, which
     // keeps the whole fast path reproducible across platforms and standard libraries.
-    std::sort(items.begin(), items.end(), [order](const RectToPack& a, const RectToPack& b) {
+    if (order != RectOrder::Input) std::sort(items.begin(), items.end(), [order](const RectToPack& a, const RectToPack& b) {
         if (order == RectOrder::MaxSide) {
             double am = std::max(a.w, a.h), bm = std::max(b.w, b.h);
             if (am != bm) return am > bm;
@@ -363,10 +364,13 @@ inline RectPass packOnce(std::vector<RectToPack> items,
 inline std::vector<RectPacked> packMaxRects(
         std::vector<RectToPack> items,
         const std::vector<std::array<double, 4>>& binDims,
-        const std::vector<std::vector<RectFree>>* blockedPerBin = nullptr)
+        const std::vector<std::vector<RectFree>>* blockedPerBin = nullptr,
+        bool inputOrder = false)   // pack strictly in the order of `items` instead of largest first
 {
     using detail::RectOrder;
-    const RectOrder orders[2] = {RectOrder::MaxSide, RectOrder::Area};
+    const std::vector<RectOrder> orders = inputOrder
+        ? std::vector<RectOrder>{RectOrder::Input}
+        : std::vector<RectOrder>{RectOrder::MaxSide, RectOrder::Area};
 
     // The rotation-floor passes only differ from the as-given passes when the global setting is
     // actually unlocking something; otherwise they would duplicate work for no gain.

@@ -14,7 +14,7 @@ namespace opennest_2
         // OpenNest2 (NFP + genetic algorithm, nfp_nest.dll). ORDER IS LOAD-BEARING: component_nest2's
         // BuildOptionStrings() maps the numeric rows to rhino_example's parameters[0..8] by index;
         // all_rotations/element_holes/batch are parsed by name (NOT positionally — batch never enters
-        // BuildOptionStrings, so the engine's parameters[0..8] mapping is unaffected); the font row must stay LAST.
+        // BuildOptionStrings, so the engine's parameters[0..8] mapping is unaffected). Append new rows at the END.
         // 'spacing' is intentionally NOT here: gaps between parts are set upstream in the Geometry (part
         // offset) and Sheets (gap) components; only OpenNest1 takes an explicit spacing input. The engine's
         // spacing parameter is still emitted as a fixed 0 in BuildOptionStrings to keep the indices intact.
@@ -29,6 +29,9 @@ namespace opennest_2
             NestOption.Choice("element_holes", "Element Holes", new[] { "Off", "Fill" }, new[] { "0", "1" }, 1, "Nest smaller parts INSIDE larger parts' holes."),
             NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together for sorting. ON (default): each Geometry data-tree BRANCH is a batch, nested into its own tight block and placed ONE BATCH PER SHEET (branch 0 -> sheet 0, branch 1 -> sheet 1, ...; more branches than sheets wrap round-robin onto the sheets). Shape the tree upstream (e.g. Partition List) to control the grouping. Wire a flat list (one branch) -> one combined nest. OFF: nest everything combined onto the fewest sheets (densest)."),
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name + text size."),
+            // After the font on purpose: Nest Options binds its saved inputs by index, so new rows go at the END.
+            // Read by key (not part of BuildOptionStrings), like batch.
+            NestOption.Choice("input_order", "Input Order", new[] { "Off", "On" }, new[] { "0", "1" }, 0, "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order. With Batch ON the order holds within each batch."),
         };
 
         // OpenNestCollision (physics / penetration-depth solver, nest_physics.dll). ORDER IS LOAD-BEARING:

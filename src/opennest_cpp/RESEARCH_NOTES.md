@@ -188,3 +188,38 @@ fillers fit a 200^2 hole geometrically, only 2 land inside. The Q2 lever is ther
 IN-ISLAND packing bias (absolute bottom-left position tie-break / origin-anchored
 gravity), not missing hole regions. addHoleFillRegions (part-in-part for parts placed
 ON the sheet) remains a separate, smaller lever.
+
+## Keep input order (NfpOptions.inputOrder, 2026-12-22)
+
+Keep input order (default: false). True: parts are placed one after another in the order they are
+supplied, copies of one part together; only rotation and position are optimised. A later part may still
+fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
+left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
+
+Decision, confirmed 2026-12-22: the option exists because users sometimes ask for it. Only the placement
+order is fixed. Gap filling on earlier sheets stays allowed: it saves material and never takes space from
+an earlier part. No stricter per-sheet mode.
+
+How it works
+- Everything is in the C++ engine. No largest-first seed, no order swaps, no size sorting in the rectangle
+  fast path, and a sheet that takes nothing does not end the run (a later one may be larger).
+- With the order fixed and tryAllRotations on, all candidates would be the same. So each gene is either free
+  (the placement picks the best angle) or locked to its own angle (PopulationItem::rotationLocked).
+- Sheets are filled one at a time, each going through the remaining parts in input order. The layout is the
+  same as placing part by part, each on the first sheet with room for it.
+- Results repeat exactly for a seed: angles are rounded to the NFP cache keys (canonicalAngle). Without the
+  option the last bit of a threaded run can vary with thread timing (seen on the base commit, ~6e-14).
+
+Cost, used length summed over the sheets, option on against off (synthetic parts, 3 seeds, 20 generations,
+Grasshopper defaults; tools/input_order_test.py --quality):
+
+| case | parts as given | largest first | smallest first |
+|---|---|---|---|
+| mixed (36 parts) | +4.6% | -0.7% | +18.0% |
+| oversized part (24 of 26 fit) | +0.5% | +3.2% | +5.2% |
+| part and sheet holes (31) | +2.5% | -3.6% | +70.5%, 4 sheets instead of 3 |
+| per-part angle limits (27) | +2.9% | -0.8% | +10.8% |
+| rectangles (53) | +0.9% | +1.7% | +17.4% |
+| rectangles, sheet void (53 of 54 fit) | -1.4% | +10.9% | +7.6% |
+
+Small parts first is the expensive order. Largest first costs little.

@@ -299,7 +299,7 @@ namespace opennest_2
                 }
             }
             catch { /* fall through: default layout */ }
-            return base.Read(reader);
+            return AppendedInputs.Read(this, reader, base.Read);
         }
     }
 }

@@ -23,6 +23,7 @@ GeneticAlgorithm::GeneticAlgorithm(const std::vector<std::shared_ptr<NFP>>& adam
     PopulationItem first;
     first.placements = adam;
     first.Rotation = angles;
+    first.rotationLocked.assign(adam.size(), 0);
     population.push_back(first);
 
     // Canonical: fill the rest of the population by mutating the seed.
@@ -37,11 +38,12 @@ float GeneticAlgorithm::drawAngle(const NFP& part) {
         if (r.NextDouble() < 0.5) {
             size_t k = static_cast<size_t>(std::floor(r.NextDouble() * part.ownAngles.size()));
             if (k >= part.ownAngles.size()) k = part.ownAngles.size() - 1;
-            return part.ownAngles[k];
+            return Config.inputOrder ? canonicalAngle(part.ownAngles[k], 0) : part.ownAngles[k];
         }
     }
     int effRot = part.rotationCount > 0 ? part.rotationCount : Config.rotations;
-    return static_cast<float>(std::floor(r.NextDouble() * effRot)) * (360.0f / effRot);
+    float angle = static_cast<float>(std::floor(r.NextDouble() * effRot)) * (360.0f / effRot);
+    return Config.inputOrder ? canonicalAngle(angle, part.rotationCount) : angle;
 }
 
 // Canonical C# mutate: per gene, prob 0.01*mutationRate to swap with the NEXT part, and independently
@@ -50,12 +52,13 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
     PopulationItem clone;
     clone.placements = p.placements;
     clone.Rotation = p.Rotation;
+    clone.rotationLocked = p.rotationLocked;
 
     double rate = 0.01 * Config.mutationRate;
     for (size_t i = 0; i < clone.placements.size(); i++) {
         if (r.NextDouble() < rate) {
             size_t j = i + 1;
-            if (j < clone.placements.size())
+            if (!Config.inputOrder && j < clone.placements.size())
                 std::swap(clone.placements[i], clone.placements[j]);
         }
         if (r.NextDouble() < rate) {
@@ -63,6 +66,9 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
             // (rotationCount > 0), else the global setting. Same RNG call order either
             // way, so determinism holds when no overrides are present.
             clone.Rotation[i] = drawAngle(*clone.placements[i]);
+            // Fixed order: impose the new angle, or hand the choice back to the placement.
+            if (Config.inputOrder)
+                clone.rotationLocked[i] = !clone.rotationLocked[i] || r.NextDouble() < 0.5;
         }
     }
     return clone;
@@ -74,9 +80,11 @@ std::vector<PopulationItem> GeneticAlgorithm::mate(const PopulationItem& male, c
 
     std::vector<std::shared_ptr<NFP>> gene1(male.placements.begin(), male.placements.begin() + cutpoint);
     std::vector<float> rot1(male.Rotation.begin(), male.Rotation.begin() + cutpoint);
+    std::vector<char> lock1(male.rotationLocked.begin(), male.rotationLocked.begin() + cutpoint);
 
     std::vector<std::shared_ptr<NFP>> gene2(female.placements.begin(), female.placements.begin() + cutpoint);
     std::vector<float> rot2(female.Rotation.begin(), female.Rotation.begin() + cutpoint);
+    std::vector<char> lock2(female.rotationLocked.begin(), female.rotationLocked.begin() + cutpoint);
 
     // Fill gene1 with missing from female
     for (size_t i = 0; i < female.placements.size(); i++) {
@@ -87,6 +95,7 @@ std::vector<PopulationItem> GeneticAlgorithm::mate(const PopulationItem& male, c
         if (!found) {
             gene1.push_back(female.placements[i]);
             rot1.push_back(female.Rotation[i]);
+            lock1.push_back(female.rotationLocked[i]);
         }
     }
 
@@ -99,16 +108,19 @@ std::vector<PopulationItem> GeneticAlgorithm::mate(const PopulationItem& male, c
         if (!found) {
             gene2.push_back(male.placements[i]);
             rot2.push_back(male.Rotation[i]);
+            lock2.push_back(male.rotationLocked[i]);
         }
     }
 
     PopulationItem child1;
     child1.placements = gene1;
     child1.Rotation = rot1;
+    child1.rotationLocked = lock1;
 
     PopulationItem child2;
     child2.placements = gene2;
     child2.Rotation = rot2;
+    child2.rotationLocked = lock2;
 
     return {child1, child2};
 }
