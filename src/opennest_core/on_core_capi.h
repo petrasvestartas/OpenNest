@@ -1,0 +1,155 @@
+#pragma once
+// C ABI of the OpenNest core: geometry and layout helpers shared by the C# interfaces, compas_nest and
+// C++ callers. Compiled into the nfp_nest library. APPEND-ONLY: never change or remove an entry point.
+//
+// Conventions
+//   * Plain arrays only. Points are interleaved x,y (or x,y,z where stated). Rings are closed implicitly:
+//     do not repeat the first vertex at the end.
+//   * Results of unknown size go into caller buffers. The return value is the count written, or the
+//     NEGATED required count when the buffer is too small (call again with a bigger one).
+//   * ON_ERR_INPUT means unusable arguments. It is far below any negated count.
+//   * No global state: every function may be called from any thread.
+
+#if defined(_WIN32)
+  #define ON_API extern "C" __declspec(dllexport)
+#else
+  #define ON_API extern "C" __attribute__((visibility("default")))
+#endif
+
+#define ON_ERR_INPUT  (-2000000000)
+#define ON_ERR_SOLVE  (-2000000001)
+
+// Version of this ABI: raised by one whenever an entry point is added.
+ON_API int on_core_version(void);
+
+// ---- rings -------------------------------------------------------------------------------------------
+
+// Absolute area of a ring.
+ON_API double on_ring_area(int n, const double* xy);
+
+// Convex hull (monotone chain). `order` receives indices into the input, counter-clockwise from the
+// lowest-x (then lowest-y, lowest-z) point, and ENDS with that first index again. xyz has 3 values per
+// point; z only breaks ties in the sort. Needs up to n + 1 slots.
+ON_API int on_convex_hull(int n, const double* xyz, int max_out, int* order);
+
+// Smallest distance on_offset_ring can express for this ring, in model units. 0 for an unusable ring.
+ON_API double on_offset_grid_step(int n, const double* xy, double distance);
+
+// Offset a ring by |distance|: outward when shrink is 0, inward otherwise. Returns the largest resulting
+// loop in the input's winding; which vertex comes first is not defined. round_sagitta > 0 gives round
+// joins whose chords stay within that distance of the true arc; 0 gives mitre joins (limit 2).
+// Returns 0 when the ring is consumed.
+ON_API int on_offset_ring(int n, const double* xy, double distance, int shrink, double round_sagitta,
+                          int max_out, double* out_xy);
+
+// Chord budget for round joins at this offset: 0.4% of it, between 0.01 mm and 0.05 mm.
+ON_API double on_round_sagitta(double distance, double units_per_mm);
+
+// Ramer-Douglas-Peucker on a ring. `locked` (may be null) marks vertices that must stay. Writes the kept
+// indices in ascending order; needs up to n slots.
+ON_API int on_rdp_ring(int n, const double* xy, double eps, const unsigned char* locked, int max_out,
+                       int* keep);
+
+// Distance from a point to a ring's outline; edge_len (may be null) receives the nearest edge's length.
+ON_API double on_ring_distance(int n, const double* xy, double px, double py, double* edge_len);
+
+// ---- curve sampling ----------------------------------------------------------------------------------
+
+// Settings for turning curves into nesting outlines. coarse = 1 gives the coarse preset.
+typedef struct on_sampling {
+    double step_angle;             // turn per chord, radians
+    double sagitta_fraction;       // chord deviation budget as a fraction of the segment's size
+    double chord_fraction_of_ring; // the same as a fraction of the whole ring's size; the smaller one wins
+    double allowance_safety;       // factor on a measured escape
+    int    max_divisions;          // most chords per curve segment
+    int    sagitta_probes;         // probes per chord when measuring the deviation
+    int    escape_probes_per_chord;
+    int    escape_seed_intervals;
+} on_sampling;
+ON_API void on_sampling_settings(int coarse, on_sampling* out);
+
+// Chord deviation budget for a segment of size seg_diag on a ring of size ring_diag, never below tol.
+ON_API double on_sagitta_budget(double seg_diag, double ring_diag, double seg_fraction,
+                                double ring_fraction, double tol);
+
+// Chords needed for a segment that turns by turn_angle: one per step_angle, between 1 and cap.
+ON_API int on_divisions_for_turn(double turn_angle, double step_angle, int cap);
+
+// Evaluates the caller's curve at t. Return 0 on success; anything else aborts the call.
+typedef int (*on_curve_point)(void* user, double t, double* x, double* y);
+// Writes the n parameters at which the caller would divide its curve. Returns how many were written
+// (at most n), or a negative value to abort the call.
+typedef int (*on_curve_divide)(void* user, int n, double* ts);
+
+// Largest distance between the curve and its chords for the divisions ts (the last chord ends at t_end).
+// Returns -1 when the callback aborted.
+ON_API double on_worst_sagitta(on_curve_point at, void* user, int count, const double* ts, double t_end,
+                               int probes);
+
+// Number of chords needed so that no chord of the curve strays further than dev_tol from it. Starts at n0,
+// never exceeds cap. Returns ON_ERR_SOLVE when a callback aborted.
+ON_API int on_divisions_for_sagitta(on_curve_point at, on_curve_divide divide, void* user, int n0, int cap,
+                                    double dev_tol, double t_end, int probes);
+
+// How far the curve gets past a ring: outside it (outside = 1) or inside it (outside = 0). Scans the
+// parameter intervals between consecutive seeds. Returns -1 when a callback aborted.
+ON_API double on_max_escape(int n, const double* xy, on_curve_point at, void* user, int seed_count,
+                            const double* seeds, int outside, int probes_per_chord, int budget,
+                            int* out_probes);
+
+// Drops vertices from an outline so that every original vertex stays inside or on the result: reduces by
+// `amount` (Douglas-Peucker distance), then grows the outline by the largest escape. out_offset receives
+// that distance. amount 0 only removes self-intersections and redundant vertices. The result is
+// counter-clockwise. Returns the number of points, or the negated number when max_out is too small.
+ON_API int on_simplify_outline(int n, const double* xy, double amount, int max_out, double* out_xy,
+                               double* out_offset);
+
+// ---- circles, sheets ---------------------------------------------------------------------------------
+
+// Largest circle inside a set of closed outlines. xyz holds the outlines one after the other, each one
+// repeating its first point at the end; the outline with the largest bounding box is the container, the
+// others are holes. x,y are the plane coordinates. `scale` raises the precision above one model unit.
+// Coordinates are cut to whole model units first. out receives centre x, centre y, radius (negative when
+// there is no inside). Returns 0, or ON_ERR_SOLVE when the container has no width.
+ON_API int on_inscribed_circle(int outline_count, const int* point_counts, const double* xyz, double scale,
+                               double* out);
+
+// Tiles "bounding box minus outline" with quads and triangles, for engines that only know rectangular
+// sheets. Piece k has out_counts[k] points (3 or 4) at out_xy[8 * k]. Returns the number of pieces, 0 when
+// the outline fills its bounding box.
+ON_API int on_frame_keepouts(int n, const double* xy, int max_out, int* out_counts, double* out_xy);
+
+// Lays `count` sheets out in rows by cycling through source_count cells (sheet size plus gap).
+// row_counts gives the number of sheets per row, cycling too. out_dx is each sheet's right edge, out_dy
+// the top of its row measured downwards. Returns `count`.
+ON_API int on_sheet_grid(int source_count, const double* widths, const double* heights, double gap_x,
+                         int row_count_count, const int* row_counts, int count, double* out_dx,
+                         double* out_dy);
+
+// How often to repeat the user's sheets so that the parts are sure to fit (3..40), from the summed
+// bounding-box areas.
+ON_API int on_sheet_copies(double part_area, double sheet_area);
+
+// Moves that line unplaced parts up in a row to the right of the sheets. sheets_box holds min x,y,z,
+// max x,y,z of all sheets, or is null without sheets; part_boxes holds min x,y, max x,y per part;
+// out_moves receives dx,dy per part. Returns `count`.
+ON_API int on_overflow_row(const double* sheets_box, int count, const double* part_boxes, double* out_moves);
+
+// Slits for two crossing plates that cover [p0, p1] and [q0, q1] on their common line. Each cut is 0 = none,
+// 1 / -1 = from the middle of the common part forwards / backwards, 2 = the whole common part. Returns 1, or
+// 0 when the plates do not meet.
+ON_API int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut_p, int* out_cut_q);
+
+// Smallest oriented box around n points. plane holds origin, x axis, y axis, normal (12 numbers) of the
+// plane the caller fitted to the points, or the world plane with plane_ok = 0 when that failed. Points on
+// the plane get the minimum-area rectangle, others the least volume over boxes flush with a face of their
+// convex hull. out_xyz receives 8 corners; corner i is on the far side of axis k when bit k of i is set.
+ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz);
+
+// Packs n boxes into as few equal bins as possible. bin and every box hold width, height, depth, weight;
+// height is vertical, and boxes only turn about the vertical axis unless tilt = 1. shuffles is the number
+// of random orders to try on top of the three fixed ones (fixed seed). out_bin receives the bin of every
+// box, out_placed its x, y, z (y up) and its width, height, depth as placed. Lengths keep 15 significant
+// digits. Returns the number of bins, or ON_ERR_SOLVE when a box fits no bin.
+ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int* out_bin,
+                         double* out_placed);

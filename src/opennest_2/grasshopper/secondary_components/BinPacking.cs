@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Grasshopper.Kernel;
 using Rhino.Geometry;
 using Grasshopper.Kernel.Types;
-using Sharp3DBinPacking;
+using OpenNestCore;
 
 namespace opennest_2
 {
@@ -55,7 +55,7 @@ namespace opennest_2
                         Point3d[] b0_C = new Point3d[gooGeometry.Count];
 
                         // Define the size of bin
-                        var cuboids = new Cuboid[gooGeometry.Count];
+                        var cuboids = new PackBox[gooGeometry.Count];
                         decimal[] size = GooToBox(gooContainers[k]);
 
                         #region geometry to nest
@@ -80,7 +80,7 @@ namespace opennest_2
 
                             if ((d0 > size[3]) || (d1 > size[4]))
                                 continue;
-                            cuboids[i] = (new Cuboid((decimal)box.X.Length, (decimal)box.Z.Length, (decimal)box.Y.Length, (decimal)box.Volume, i));
+                            cuboids[i] = (new PackBox(box.X.Length, box.Z.Length, box.Y.Length, box.Volume, i));
 
                             b0_U[i] = (box.PointAt(0, 0, 0).DistanceToSquared(box.PointAt(0, 1, 0)));
                             b0_V[i] = (box.PointAt(0, 0, 0).DistanceToSquared(box.PointAt(1, 0, 0)));
@@ -91,7 +91,7 @@ namespace opennest_2
 
                         var transforms = new List<Transform>(b0.Length);
 
-                        List<Cuboid> cuboidsClean = new List<Cuboid>(cuboids.Length);
+                        List<PackBox> cuboidsClean = new List<PackBox>(cuboids.Length);
                         for (int i = 0; i < cuboids.Length; i++) {
                             if (cuboids[i] != null) {
                                 cuboidsClean.Add(cuboids[i]);
@@ -99,24 +99,15 @@ namespace opennest_2
                         }
 
                         // Define the cuboids to pack
-                        var parameter = new BinPackParameter(size[0], size[1], size[2], (decimal)1000000000, false, cuboidsClean);
-                        var binPacker = BinPacker.GetDefault(BinPackerVerifyOption.BestOnly);
+                        BoxPacking.Pack((double)size[0], (double)size[1], (double)size[2], 1e9, cuboidsClean);
 
-                        var result = binPacker.Pack(parameter);
-                        int counter = 0;
-                        double dist = 0;
-
-                        foreach (IList<Cuboid> bins in result.BestResult) {
-                            foreach (Cuboid cuboid in bins) {
-                                b0[(int)cuboid.Tag] = (new Box(new Plane(new Point3d((double)cuboid.X + dist, (double)cuboid.Z, (double)cuboid.Y), Vector3d.ZAxis), new Interval(0, (double)cuboid.Width),
-                               new Interval(0, (double)cuboid.Depth),
-                               new Interval(0, (double)cuboid.Height)
-                               ));
-                                nested[(int)cuboid.Tag] = true;
-                            }
-                            //dist += binWidths[counter % binWidths.Count];
-                            break;
-                            counter++;
+                        // Only the first bin is used; the next container takes what is left.
+                        foreach (PackBox p in cuboidsClean)
+                        {
+                            if (p.Bin != 0) continue;
+                            b0[p.Tag] = new Box(new Plane(new Point3d(p.X, p.Z, p.Y), Vector3d.ZAxis),
+                                                new Interval(0, p.Width), new Interval(0, p.Depth), new Interval(0, p.Height));
+                            nested[p.Tag] = true;
                         }
 
 

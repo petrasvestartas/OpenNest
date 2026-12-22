@@ -648,7 +648,7 @@ namespace opennest_2
                 foreach (var pg in partGoo) { if (pg == null) continue; var b = pg.Boundingbox; if (b.IsValid) partAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
                 double sheetAreaSum = 0;
                 foreach (var s in sheetSets) if (s.Count > 0) { var b = s[0].BoundingBox; sheetAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
-                int sheetCopies = Math.Min(40, Math.Max(3, (int)Math.Ceiling(partAreaSum * 1.8 / Math.Max(1.0, sheetAreaSum)) + 2));
+                int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
                 var baseSheets = sheetSets.ToList();
                 for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                     foreach (var s in baseSheets)

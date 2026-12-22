@@ -730,6 +730,21 @@ int eng_glyph_index(const EngFont& f, int code) {
     for (int i = 0; i < f.n_glyphs; i++) if (f.g_code[i] == code) return i;
     return -1;
 }
+
+// Next code point of a UTF-8 string; p moves past it. A byte that starts no valid sequence counts as itself,
+// so plain Latin-1 text works too.
+int eng_next_code(const char*& p) {
+    const unsigned char lead = static_cast<unsigned char>(*p++);
+    const int more = lead >= 0xF0 && lead < 0xF8 ? 3 : lead >= 0xE0 && lead < 0xF0 ? 2 : lead >= 0xC2 && lead < 0xE0 ? 1 : 0;
+    int code = more ? lead & (0x3F >> more) : lead;
+    for (int i = 0; i < more; i++) {
+        const unsigned char c = static_cast<unsigned char>(p[i]);   // the terminating 0 fails this test
+        if ((c & 0xC0) != 0x80) return lead;
+        code = code << 6 | (c & 0x3F);
+    }
+    p += more;
+    return code;
+}
 } // namespace
 
 NFP_API int nfp_text_to_polylines(
@@ -747,11 +762,10 @@ NFP_API int nfp_text_to_polylines(
     // First pass: lay everything out into temp strokes (so we can size + then fill).
     std::vector<std::vector<std::pair<double, double>>> strokes;
     double x = 0, y = 0;
-    for (const char* p = text; ; ++p) {
-        const char ch = *p;
-        if (ch == '\0') break;
-        if (ch == '\n') { x = 0; y -= V_SPACING * height; continue; }
-        int gi = eng_glyph_index(f, static_cast<unsigned char>(ch));
+    for (const char* p = text; *p != '\0';) {
+        const int code = eng_next_code(p);
+        if (code == '\n') { x = 0; y -= V_SPACING * height; continue; }
+        int gi = eng_glyph_index(f, code);
         if (gi < 0) gi = nul;
         if (gi < 0) { x += (0.5 + H_SPACING) * height; continue; }
         x -= f.g_start[gi] * height;   // left bearing

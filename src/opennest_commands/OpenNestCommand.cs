@@ -137,7 +137,7 @@ namespace opennest_commands
             double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + gap;
             double partAreaSum = parts.Sum(p => BBoxArea(p.Outer.GetBoundingBox(false)));
             double sheetAreaSum = plinesList.Sum(s => s.Count > 0 ? BBoxArea(s[0].BoundingBox) : 0);
-            int sheetCopies = Math.Min(40, Math.Max(3, (int)Math.Ceiling(partAreaSum * 1.8 / Math.Max(1.0, sheetAreaSum)) + 2));
+            int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
             var baseSheets = plinesList.ToList();
             for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                 foreach (var s in baseSheets)

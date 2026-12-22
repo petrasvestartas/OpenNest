@@ -278,81 +278,22 @@ namespace opennest_2
                         num4 = Math.Max(num4, overlapA.Max);
                     }
                 }
-                if (num1 > num4)
-                {
-                    return false;
-                }
-                if (num3 > num2)
-                {
-                    return false;
-                }
+                int sideP, sideQ;
+                if (!OpenNestCore.CoreGeometry.slit_cuts(num1, num2, num3, num4, out sideP, out sideQ)) return false;
                 line = new Line(lineCurve.PointAt(Math.Max(num1, num3)), lineCurve.PointAt(Math.Min(num2, num4)));
                 line.Flip();
-                Point3d from = line.From;
-                Point3d to = line.To;
-                Point3d point3d = line.PointAt(0.5);
-                Vector3d unitTangent = line.UnitTangent;
-                double diagonal = P.Diagonal;
-                double diagonal1 = Q.Diagonal;
-                bool flag = num1 <= num3;
-                bool flag1 = num3 <= num1;
-                bool flag2 = num2 >= num4;
-                bool flag3 = num4 >= num2;
-                if (flag && flag2 && flag1 && flag3)
-                {
-                    cutP = new Line(point3d, point3d + (diagonal * unitTangent));
-                    cutQ = new Line(point3d, point3d - (diagonal1 * unitTangent));
-                    return true;
-                }
-                if (flag && flag2 && flag1)
-                {
-                    cutP = new Line(point3d, point3d + (diagonal * unitTangent));
-                    cutQ = new Line(point3d, point3d - (diagonal1 * unitTangent));
-                    return true;
-                }
-                if (flag && flag2 && flag3)
-                {
-                    cutP = new Line(point3d, point3d - (diagonal * unitTangent));
-                    cutQ = new Line(point3d, point3d + (diagonal1 * unitTangent));
-                    return true;
-                }
-                if (flag1 && flag3 && flag)
-                {
-                    cutP = new Line(point3d, point3d - (diagonal * unitTangent));
-                    cutQ = new Line(point3d, point3d + (diagonal1 * unitTangent));
-                    return true;
-                }
-                if (flag1 && flag3 && flag2)
-                {
-                    cutP = new Line(point3d, point3d + (diagonal * unitTangent));
-                    cutQ = new Line(point3d, point3d - (diagonal1 * unitTangent));
-                    return true;
-                }
-                if (flag1 && flag2)
-                {
-                    cutP = new Line(point3d, point3d + (diagonal * unitTangent));
-                    cutQ = new Line(point3d, point3d - (diagonal1 * unitTangent));
-                    return true;
-                }
-                if (flag && flag3)
-                {
-                    cutP = new Line(point3d, point3d - (diagonal * unitTangent));
-                    cutQ = new Line(point3d, point3d + (diagonal1 * unitTangent));
-                    return true;
-                }
-                if (flag && flag2)
-                {
-                    cutP = new Line(from, to);
-                    cutQ = Line.Unset;
-                    return true;
-                }
-                if (!flag1 || !flag3)
-                {
-                    return false;
-                }
-                cutP = Line.Unset;
-                cutQ = new Line(from, to);
+                cutP = CutLine(sideP, line, P.Diagonal);
+                cutQ = CutLine(sideQ, line, Q.Diagonal);
                 return true;
+            }
+
+            // Side as returned by CoreGeometry.slit_cuts; length = far enough to leave the plate.
+            private static Line CutLine(int side, Line common, double length)
+            {
+                if (side == 0) return Line.Unset;
+                if (side == 2) return new Line(common.From, common.To);
+                Point3d middle = common.PointAt(0.5);
+                return new Line(middle, middle + (side * length) * common.UnitTangent);
             }
 
             public Brep[] ToBrep(double slitWidth, double additionalTolerance)

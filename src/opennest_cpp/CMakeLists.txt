@@ -79,7 +79,23 @@ endif()
 
 # --- Shared C-API DLL (nfp_nest.dll) bound to C# via P/Invoke ---
 # This is the only product the OpenNest plugin needs from this project.
-add_library(nfp_nest SHARED src/capi/nfp_nest_capi.h src/capi/nfp_nest_capi.cpp)
+# It also carries the OpenNest core (../opennest_core, on_* functions): geometry and layout helpers shared by
+# every interface. Contraction is off there so results match .NET's double arithmetic on every CPU.
+set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core")
+set(ON_CORE_SOURCES
+    ${ON_CORE_DIR}/on_core_capi.cpp
+    ${ON_CORE_DIR}/box_packing.cpp
+    ${ON_CORE_DIR}/inscribed_circle.cpp
+    ${ON_CORE_DIR}/oriented_box.cpp
+    ${ON_CORE_DIR}/outline_simplify.cpp
+    ${ON_CORE_DIR}/quick_hull3.cpp
+    ${ON_CORE_DIR}/ring_math.cpp
+    ${ON_CORE_DIR}/sheet_layout.cpp
+)
+if(NOT MSVC)
+    set_source_files_properties(${ON_CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")
+endif()
+add_library(nfp_nest SHARED src/capi/nfp_nest_capi.h src/capi/nfp_nest_capi.cpp ${ON_CORE_SOURCES})
 target_link_libraries(nfp_nest PRIVATE nest_lib)
 target_include_directories(nfp_nest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 # Emit exactly nfp_nest.dll / nfp_nest.dylib (no "lib" prefix on macOS) to match the P/Invoke name.

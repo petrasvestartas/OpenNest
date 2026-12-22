@@ -9,6 +9,7 @@ pocketfft in `nest_spectral_cpp`).
 | Folder | What it does | Output |
 | --- | --- | --- |
 | `opennest_cpp/` | The **`nfp_nest`** engine (C++): nests parts with a no‑fit‑polygon genetic algorithm, with a MaxRects fast path for all‑rectangle jobs. | `nfp_nest.dll` / `nfp_nest.dylib` |
+| `opennest_core/` | Geometry and layout helpers (C++) shared by the Grasshopper plug‑ins, the Rhino command and compas_nest: offsets, curve sampling, packing. C ABI in `on_core_capi.h`. | compiled into `nfp_nest` |
 | `nest_physics_cpp/` | The **`nest_physics`** engine (C++): packs parts by overlap‑relaxation — it lets parts overlap, then slides them apart until they fit. | `nest_physics.dll` / `nest_physics.dylib` |
 | `nest_spectral_cpp/` | The **`nest_spectral`** engine (C++): 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). | `nest_spectral.dll` / `nest_spectral.dylib` |
 | `opennest_2/` | The **Grasshopper 1 plugin** (C#): the components, the UI, geometry intake, and the wrappers that drive the engines. | `opennest_2.gha` |
