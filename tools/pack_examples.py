@@ -11,7 +11,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SLUGS = ["01_collision", "02_nfp", "03_live", "04_offset", "05_attributes",
-         "06_pack_array", "07_pack_distance", "08_text"]
+         "06_pack_array", "07_pack_distance", "08_text", "09_multi_sheet", "10_constructive", "11_nest_3d"]
 
 # language -> (example source filename, shared scaffolding files — same on every OS)
 LANGS = {
@@ -31,13 +31,14 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         for slug in SLUGS:
             src = os.path.join(ex_dir, slug, srcname)
+            if not os.path.exists(src):      # 10 and 11 have no Python version
+                continue
             zpath = os.path.join(out_dir, f"{slug}.zip")
             with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-                z.write(src, srcname)
-                for f in shared_files:
+                for f in [srcname] + shared_files:
                     # mark run.command executable so it double-clicks on macOS
                     info = zipfile.ZipInfo(f)
-                    data = open(os.path.join(shared, f), "rb").read()
+                    data = open(src if f == srcname else os.path.join(shared, f), "rb").read()
                     info.compress_type = zipfile.ZIP_DEFLATED
                     info.external_attr = (0o755 if f == "run.command" else 0o644) << 16
                     z.writestr(info, data)

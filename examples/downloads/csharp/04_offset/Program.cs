@@ -1,7 +1,7 @@
-// 04 offset (clearance) — the right way to nest with a GAP between parts: grow every PART and shrink the
-// SHEET by the clearance with nfp_offset_polygon, then nest the OFFSET geometry. nfp_nest / np_nest ignore
-// the old `spacing` param on purpose — you offset UPSTREAM, exactly like the Grasshopper Geometry/Sheets
-// components and the Rhino nest_geo.offset_nesting_boundary / nest_sheets.offset_sheet_boundary methods.
+// 04 offset (clearance) — nest with a GAP between parts, for any engine: grow every PART and shrink the SHEET
+// with nfp_offset_polygon, then nest the OFFSET geometry, like the Grasshopper Geometry/Sheets components.
+// np_nest has no working spacing parameter, so there this is the only way; nfp_nest also takes
+// NfpParams.spacing (between parts) and sheetSpacing (to the sheet edge).
 using System;
 using System.Runtime.InteropServices;
 
