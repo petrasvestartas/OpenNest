@@ -96,6 +96,7 @@ namespace nest_rhino_lib.sort_2d
         private void open_middle_point_inclusion_in_closed_crvs()
         {
 
+            List<Point3d> middles = open_crvs_ids.ConvertAll(id => crvs[id].PointAt(crvs[id].Domain.Mid));
             HashSet<int> visited = new HashSet<int>();
             for (int i = 0; i < closed_crvs_ids.Count; i++)
             {
@@ -114,10 +115,10 @@ namespace nest_rhino_lib.sort_2d
                         int oc = open_crvs_ids[j];
                         if (visited.Contains(oc)) continue;
 
-                        if (!bbox.Contains(crvs[oc].PointAt(crvs[oc].Domain.Mid))) continue;
+                        if (!bbox.Contains(middles[j])) continue;
 
 
-                        PointContainment result = crvs[cc].Contains(crvs[oc].PointAt(crvs[oc].Domain.Mid), Plane.WorldXY, outline_input.tolerance() * 1000);
+                        PointContainment result = crvs[cc].Contains(middles[j], Plane.WorldXY, outline_input.tolerance() * 1000);
                         if (result == PointContainment.Inside || result == PointContainment.Coincident)
                         {
                             visited.Add(oc);
@@ -241,10 +242,8 @@ namespace nest_rhino_lib.sort_2d
                 ids.RemoveAt(0);
 
                 //the rest of points
-                for (int j = 0; j < 1000; j++)
+                while (clouds[0].Count > 0)
                 {
-                    if (clouds[0].Count == 0) break;
-
                     double[] dists = new double[clouds.Length];
                     Tuple<int, int>[] cloudid_pointid = new Tuple<int, int>[clouds.Length];
                     //int[] p_ids = Enumerable.Range(0,clouds[0].Count).ToArray();
@@ -378,10 +377,8 @@ namespace nest_rhino_lib.sort_2d
                 ids_list.RemoveAt(start_id);
 
                 //the rest of points
-                for (int j = 0; j < 1000; j++)
+                while (cloud.Count > 0)
                 {
-                    if (cloud.Count == 0) break;
-
                     start_id = cloud.ClosestIndex(search_point);
                     sorted_ids.Add(ids_list[start_id]);
 
