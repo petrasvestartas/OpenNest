@@ -1943,13 +1943,22 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     if (it != symmetryOf.end()) symmetry = it->second;
                 }
                 auto tryCandidate = [&](const std::shared_ptr<NFP>& cand) -> bool {
-                    // the same shape as an angle already taken: nothing new to find
+                    // The same shape as an angle already taken: nothing new to find. Of such angles the
+                    // smallest is the one evaluated, whatever the order they come in, so the reported
+                    // angle does not depend on the gene (a locked gene, always first, keeps its own).
+                    int sameShapeAs = -1;
                     if (symmetry > 1)
-                        for (auto& taken : rotationCandidates)
-                            if (equivalentAngles(taken.rotatedPart->Rotation, cand->Rotation, symmetry)) {
-                                profCount(kEquivalentSkips);
-                                return false;
+                        for (size_t t = 0; t < rotationCandidates.size(); t++)
+                            if (equivalentAngles(rotationCandidates[t].rotatedPart->Rotation, cand->Rotation, symmetry)) {
+                                sameShapeAs = static_cast<int>(t);
+                                break;
                             }
+                    if (sameShapeAs >= 0) {
+                        profCount(kEquivalentSkips);
+                        const bool keepTaken = (sameShapeAs == 0 && part->rotationLocked) ||
+                                               !(cand->Rotation < rotationCandidates[sameShapeAs].rotatedPart->Rotation);
+                        if (keepTaken) return false;
+                    }
                     auto innerNfp = getInnerNfp(*sheet, *cand, 0, config);
                     if (innerNfp.empty()) return false;
                     if (innerNfp[0]->length() == 0) {
@@ -1962,6 +1971,10 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     uint64_t ck = makeClipKey(cand->source.value_or(-1), cand->Rotation);
                     if (!sheetNfpClipperCache.count(ck)) {
                         sheetNfpClipperCache[ck] = innerNfpToClipperCoordinates(innerNfp, config);
+                    }
+                    if (sameShapeAs >= 0) {
+                        rotationCandidates[sameShapeAs] = {cand, innerNfp};
+                        return false;                 // no further candidate
                     }
                     rotationCandidates.push_back({cand, innerNfp});
                     return true;
