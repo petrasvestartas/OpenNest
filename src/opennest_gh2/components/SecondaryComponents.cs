@@ -5,21 +5,20 @@ using Grasshopper2.Components;
 using Grasshopper2.Data;
 using Grasshopper2.Parameters;
 using Grasshopper2.UI;
+using Grasshopper2.UI.Icon;
 using GrasshopperIO;
 using Rhino.Geometry;
 using OpenNestCore;
 
 namespace opennest_gh2.components
 {
-    // Pure-geometry utilities (no Rhino document access -> default threading is fine).
-
     // Inscribed Circle: largest circle that fits inside the closed polylines (GH1 170bf094-b8b4-45fa-abb2-8799117c7e6d).
     [IoId("170bf094-b8b4-45fa-abb2-8799117c7e6d")]
-    public class InscribeCircleComponent : Component
+    public sealed class InscribeCircleComponent : Component
     {
         public InscribeCircleComponent() : base(new Nomen("Inscribed Circle", "Largest circle that fits inside closed polylines.", "OpenNest", "Util")) { }
         public InscribeCircleComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("inscribe_circle");
+        protected override IIcon IconInternal => NestIcon.Load("inscribe_circle");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -41,11 +40,11 @@ namespace opennest_gh2.components
 
     // Region Slits: cut interlocking slits where planar regions meet (GH1 0FEEEACA-8F1F-4D7C-A24A-8E7DD21334A2).
     [IoId("0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2")]
-    public class RegionSlitsComponent : Component
+    public sealed class RegionSlitsComponent : Component
     {
         public RegionSlitsComponent() : base(new Nomen("Region Slits", "Cut interlocking slits where planar regions meet.", "OpenNest", "Util")) { }
         public RegionSlitsComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("region_slits");
+        protected override IIcon IconInternal => NestIcon.Load("region_slits");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -71,6 +70,7 @@ namespace opennest_gh2.components
             for (int j = 0; j < slabs.Count - 1; j++)
                 for (int k = j + 1; k < slabs.Count; k++)
                 {
+                    access.Solution.Token.ThrowIfCancellationRequested();
                     var a = slabs[j]; var b = slabs[k];
                     if (a == null || b == null) continue;
                     if (opennest_2.Component_RegionSlits.Slab.Intersect(a, b, out Line la, out Line lb))
@@ -82,6 +82,7 @@ namespace opennest_gh2.components
             var outBreps = new List<Brep>();
             foreach (var slab in slabs)
             {
+                access.Solution.Token.ThrowIfCancellationRequested();
                 if (slab == null) continue;
                 var breps = slab.ToBrep(width, gap);
                 if (breps != null) foreach (var br in breps) if (br != null) outBreps.Add(br);
@@ -92,11 +93,11 @@ namespace opennest_gh2.components
 
     // Box Packing: pack 3D boxes into a container (GH1 BinPacking 9bcf7312-b1fb-4a6e-8b4e-5c213154771c).
     [IoId("9bcf7312-b1fb-4a6e-8b4e-5c213154771c")]
-    public class BinPackingComponent : Component
+    public sealed class BinPackingComponent : Component
     {
         public BinPackingComponent() : base(new Nomen("Box Packing", "Pack 3D boxes into a container.", "OpenNest", "Util")) { }
         public BinPackingComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("packing_boxes");
+        protected override IIcon IconInternal => NestIcon.Load("packing_boxes");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -122,6 +123,7 @@ namespace opennest_gh2.components
 
             foreach (var con in containers)
             {
+                access.Solution.Token.ThrowIfCancellationRequested();
                 if (con == null) continue;
                 var b0_U = new double[n]; var b0_V = new double[n]; var b0_C = new Point3d[n];
                 var cuboids = new PackBox[n];
@@ -198,11 +200,11 @@ namespace opennest_gh2.components
 
     // Principal Component Analysis: edge-aligned oriented bounding box (GH1 PCA 170bf094-b8b4-45fa-abb2-8111117c7e6d).
     [IoId("170bf094-b8b4-45fa-abb2-8111117c7e6d")]
-    public class PcaComponent : Component
+    public sealed class PcaComponent : Component
     {
         public PcaComponent() : base(new Nomen("Principal Component Analysis", "Edge-aligned oriented bounding box.", "OpenNest", "Util")) { }
         public PcaComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("pca");
+        protected override IIcon IconInternal => NestIcon.Load("pca");
 
         protected override void AddInputs(InputAdder inputs) => inputs.AddPoint("Points", "P", "Point set to analyze.", Access.Twig);
         protected override void AddOutputs(OutputAdder outputs)
