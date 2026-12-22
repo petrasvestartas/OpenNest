@@ -1489,6 +1489,19 @@ void NfpWorker::prewarmSymmetric(const std::vector<PairRequest>& requests) {
 // =============================================================================
 
 std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int type, const NestConfig& config) {
+    const bool rememberEmpty = !LegacyNfp && !config.faithful && A.source.has_value() && B.source.has_value();
+    auto none = [&]() -> std::vector<std::shared_ptr<NFP>> {
+        if (rememberEmpty) {
+            DbCacheKey doc;
+            doc.A = A.source.value();
+            doc.B = B.source.value();
+            doc.ARotation = 0;
+            doc.BRotation = B.Rotation;
+            doc.Type = 3;
+            window.db->insert(doc, true);
+        }
+        return {};
+    };
     if (A.source.has_value() && B.source.has_value()) {
         DbCacheKey cacheKey;
         cacheKey.A = A.source.value();
@@ -1509,6 +1522,11 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             // modifying"). The clone is cheap (a handful of inner NFPs per part).
             return cloneNfp(res, true);
         }
+        // A part that does not fit the sheet at this angle has no inner-fit polygon. That answer is
+        // remembered too (Type 3): it used to be computed again at every placement step, on every
+        // sheet, for every candidate of the population.
+        cacheKey.Type = 3;
+        if (rememberEmpty && window.db->has(cacheKey)) return {};
     }
 
     // Use the frame approach (matching original Boost-based algorithm):
@@ -1526,7 +1544,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         nfpResult->children = clipperInnerFit(A, B);
     }
     if (!nfpResult || nfpResult->children.empty()) {
-        return {};
+        return none();
     }
 
     // For each hole in A, compute the forbidden zone and subtract from the IFP.
@@ -1673,7 +1691,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         }
 
         if (ifpPaths.empty()) {
-            return {};
+            return none();
         }
 
         // Convert back to nest coordinates, shifted by B[0]
@@ -1690,7 +1708,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             }
         }
 
-        if (f.empty()) return {};
+        if (f.empty()) return none();
 
         if (A.source.has_value() && B.source.has_value()) {
             DbCacheKey doc;
@@ -1725,7 +1743,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
     for (auto& child : nfpResult->children) {
         if (!child->forbiddenLobe) ifpLoops.push_back(child);
     }
-    if (ifpLoops.empty()) return {};
+    if (ifpLoops.empty()) return none();
 
     if (A.source.has_value() && B.source.has_value()) {
         DbCacheKey doc;
@@ -1829,6 +1847,11 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         NFP allpoints;
         std::vector<NFP> finalNfpList;
         std::unordered_map<uint64_t, std::vector<Clipper2Lib::Path64>> sheetNfpClipperCache;
+        PlacedEdges placedEdges;                  // contact scoring: grows with `placed`
+        // (source, rotation) keys that have no free position on this sheet. Parts are only added to
+        // a sheet, so the free region of an orientation only shrinks: once empty, it stays empty, and
+        // further copies of that part need no union and no difference here.
+        std::unordered_set<uint64_t> noRoom;
 
         for (i = 0; i < static_cast<int>(parts.size()); i++) {
             if (aborted()) break;   // cooperative budget/cancel: return the partial placement
@@ -1847,11 +1870,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     }
                     // Memoize the clipper conversion of the sheet IFP per (source,
                     // rotation) — it is recomputed identically for every duplicate
-        PlacedEdges placedEdges;                  // contact scoring: grows with `placed`
-        // (source, rotation) keys that have no free position on this sheet. Parts are only added to
-        // a sheet, so the free region of an orientation only shrinks: once empty, it stays empty, and
-        // further copies of that part need no union and no difference here.
-        std::unordered_set<uint64_t> noRoom;
                     // part / repeated rotation otherwise. Populated HERE (serial
                     // Phase A) so the candidate threads only read the map.
                     uint64_t ck = makeClipKey(cand->source.value_or(-1), cand->Rotation);
@@ -2014,6 +2032,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 parts[i] = part;
                 placements.push_back(position);
                 placed.push_back(part);
+                placedEdges.add(*part, position.x, position.y);
                 totalPlaced++;
                 continue;
             }
@@ -2037,7 +2056,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 allbounds = GeometryUtil::getPolygonBounds(allpoints);
             } else {
                 auto hullResult = getHull(allpoints);
-                placedEdges.add(*part, position.x, position.y);
                 allpoints = *hullResult;
                 useHull = true;
                 sortedAllPts.reserve(allpoints.length());
@@ -2064,6 +2082,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             // Per-candidate result for parallel evaluation
             struct CandResult {
                 bool valid = false;
+                bool noRoom = false;      // the free region of this orientation is empty
                 double bestArea = 0;
                 double bestWidth = 0;
                 double bestX = 0;
@@ -2082,7 +2101,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 auto& sheetNfp = cand.sheetNfp;
                 auto& result = candResults[ci];
 
-                bool noRoom = false;      // the free region of this orientation is empty
                 // Sheet IFP in clipper coordinates — memoized in Phase A (read-only here)
                 const auto& candClipperSheetNfp =
                     sheetNfpClipperCache.at(makeClipKey(candPart->source.value_or(-1), candPart->Rotation));
@@ -2101,6 +2119,10 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 bool localError = false;
                 int startIndex = 0;
 
+                if (noRoom.count(makeClipKey(candPart->source.value_or(-1), candPart->Rotation))) {
+                    profCount(kNoRoomSkips);
+                    return;
+                }
                 profCount(kRotationCands);
                 long long unionIn = 0;
                 if (EnableCaches) {
@@ -2119,10 +2141,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     if (!nfpRaw) {
                         localError = true;
                         break;
-                if (noRoom.count(makeClipKey(candPart->source.value_or(-1), candPart->Rotation))) {
-                    profCount(kNoRoomSkips);
-                    return;
-                }
                     }
                     auto clipperNfpPaths = nfpToClipperWithShift(*nfpRaw, config.clipperScale, placements[jj].x, placements[jj].y);
                     if (profOn()) unionIn += pointCount(clipperNfpPaths);
@@ -2288,6 +2306,15 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
                     const std::array<double, 4> partBox = {partbounds.x, partbounds.y,
                                                            partbounds.x + partbounds.width, partbounds.y + partbounds.height};
+                    std::array<double, 4> partExtent = {(*candPart)[0].x, (*candPart)[0].y, (*candPart)[0].x, (*candPart)[0].y};
+                    for (const Point& pt : candPart->Points) {
+                        partExtent[0] = std::min(partExtent[0], pt.x);
+                        partExtent[1] = std::min(partExtent[1], pt.y);
+                        partExtent[2] = std::max(partExtent[2], pt.x);
+                        partExtent[3] = std::max(partExtent[3], pt.y);
+                    }
+                    std::vector<const PlacedEdges::Edge*> closeEdges;
+                    std::vector<int> closeSheetEdges;
                     ProfTimer ptContact(prof(3));
                     const CandPos* best = nullptr;
                     double bestContact = -1;
@@ -2320,15 +2347,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     shiftvector.id = candPart->Id;
                     shiftvector.x = result.bestX;
                     shiftvector.y = result.bestY;
-                    std::array<double, 4> partExtent = {(*candPart)[0].x, (*candPart)[0].y, (*candPart)[0].x, (*candPart)[0].y};
-                    for (const Point& pt : candPart->Points) {
-                        partExtent[0] = std::min(partExtent[0], pt.x);
-                        partExtent[1] = std::min(partExtent[1], pt.y);
-                        partExtent[2] = std::max(partExtent[2], pt.x);
-                        partExtent[3] = std::max(partExtent[3], pt.y);
-                    }
-                    std::vector<const PlacedEdges::Edge*> closeEdges;
-                    std::vector<int> closeSheetEdges;
                     shiftvector.source = candPart->source.value();
                     shiftvector.rotation = candPart->Rotation;
                     result.position = shiftvector;
@@ -2364,6 +2382,12 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             }
 
             profCount(kSteps);
+            // written here, after the candidate threads have joined (they only read the set)
+            for (int ci = 0; ci < numCands; ci++) {
+                if (!candResults[ci].noRoom) continue;
+                const auto& full = rotationCandidates[ci].rotatedPart;
+                noRoom.insert(makeClipKey(full->source.value_or(-1), full->Rotation));
+            }
             // Pick global best from candidate results
             int winnerCi = -1;
             for (int ci = 0; ci < numCands; ci++) {
@@ -2382,12 +2406,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     winnerCi = ci;
                     if (!minx.has_value() || r.bestX < *minx) {
                         minx = r.bestX;
-            // written here, after the candidate threads have joined (they only read the set)
-            for (int ci = 0; ci < numCands; ci++) {
-                if (!candResults[ci].noRoom) continue;
-                const auto& full = rotationCandidates[ci].rotatedPart;
-                noRoom.insert(makeClipKey(full->source.value_or(-1), full->Rotation));
-            }
                     }
                     if (!miny.has_value() || r.bestY < *miny) {
                         miny = r.bestY;
@@ -2462,6 +2480,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 placed.push_back(part);
                 totalPlaced++;
                 placements.push_back(position);
+                placedEdges.add(*part, position.x, position.y);
             }
         }
 
@@ -2500,7 +2519,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         std::cerr << "\n  B:";
                         for (auto& pt : placed[b]->Points) std::cerr << " " << pt.x << "," << pt.y;
                         std::cerr << "\n";
-                placedEdges.add(*part, position.x, position.y);
                     }
                 }
             }
