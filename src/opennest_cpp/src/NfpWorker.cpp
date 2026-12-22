@@ -875,6 +875,38 @@ std::vector<float> NfpWorker::computeFitAngles(const NFP& part, const NFP& sheet
     return out;
 }
 
+std::vector<float> NfpWorker::computeFitSteps(const NFP& part, int steps, const std::vector<float>& tried,
+                                              const NFP& sheet, const std::vector<std::pair<double, double>>& sheets,
+                                              int maxAngles) {
+    std::vector<float> out;
+    if (part.length() < 3 || sheet.length() < 3 || steps < 1 || maxAngles < 1) return out;
+    auto hull = getHull(part);
+    const NFP& hp = (hull && hull->length() >= 3) ? *hull : part;
+    auto fits = [&](double degrees, double W, double H) {
+        const double a = degrees * M_PI / 180.0, c = std::cos(a), s = std::sin(a);
+        double mnx = std::numeric_limits<double>::infinity(), mny = mnx, mxx = -mnx, mxy = -mnx;
+        for (int k = 0; k < hp.length(); k++) {
+            const double x = hp[k].x * c - hp[k].y * s, y = hp[k].x * s + hp[k].y * c;
+            mnx = std::min(mnx, x); mxx = std::max(mxx, x);
+            mny = std::min(mny, y); mxy = std::max(mxy, y);
+        }
+        const double tol = 1e-6 * std::max(W, H);
+        return mxx - mnx <= W + tol && mxy - mny <= H + tol;
+    };
+    for (float angle : tried)
+        for (const auto& size : sheets)
+            if (fits(angle, size.first, size.second)) return out;
+
+    const auto sb = GeometryUtil::getPolygonBounds(sheet);
+    std::vector<int> fitting;
+    for (int k = 0; k < steps; k++)
+        if (fits(k * 360.0 / steps, sb.width, sb.height)) fitting.push_back(k);
+    const int n = static_cast<int>(fitting.size()), count = std::min(n, maxAngles);
+    for (int m = 0; m < count; m++)                  // the middle one of each of `count` equal ranges
+        out.push_back(static_cast<float>(fitting[(2 * m + 1) * static_cast<long long>(n) / (2 * count)]) * (360.0f / steps));
+    return out;
+}
+
 NFP NfpWorker::getFrame(const NFP& A) {
     auto bounds = GeometryUtil::getPolygonBounds(A);
 
@@ -1894,6 +1926,13 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     }
     parts = rotated;
 
+    std::vector<std::pair<double, double>> sheetSizes;   // of the whole job, for computeFitSteps
+    for (const auto& sh : sheets) {
+        const auto b = GeometryUtil::getPolygonBounds(*sh);
+        if (std::find(sheetSizes.begin(), sheetSizes.end(), std::make_pair(b.width, b.height)) == sheetSizes.end())
+            sheetSizes.push_back({b.width, b.height});
+    }
+
     std::vector<SheetPlacementItem> allplacements;
     double fitness = 0;
     double sheetarea = -1;
@@ -2065,11 +2104,21 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 // The exact IFP in tryCandidate still decides containment (irregular sheets,
                 // sheet holes). Costs nothing for parts that fit at a grid angle. Grain-
                 // constrained parts (rotationCount > 0) are never rotated off their grid.
-                if (rotationCandidates.empty() && part->rotationCount == 0) {
+                // A limited part of which the cap above tried only 8 steps gets its other fitting steps.
+                if (rotationCandidates.empty() && (part->rotationCount == 0 || capOnGrid)) {
                     auto it = unrotatedById.find(part->Id);
                     if (it != unrotatedById.end()) {
-                        for (float a : computeFitAngles(*it->second, *sheet)) {
-                            if (config.inputOrder) a = canonicalAngle(a, 0);
+                        std::vector<float> angles;
+                        if (capOnGrid) {
+                            std::vector<float> tried;
+                            float angle = part->Rotation;
+                            for (int m = 0; m < effRotations; m++) { tried.push_back(angle); angle += stepAfter(m); }
+                            angles = computeFitSteps(*it->second, partRotations, tried, *sheet, sheetSizes);
+                        } else {
+                            angles = computeFitAngles(*it->second, *sheet);
+                        }
+                        for (float a : angles) {
+                            if (config.inputOrder) a = canonicalAngle(a, part->rotationCount);
                             auto cand = std::make_shared<NFP>(rotatePolygon(*it->second, a));
                             cand->Rotation = a;
                             cand->source = part->source;
