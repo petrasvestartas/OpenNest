@@ -52,10 +52,12 @@ A **batch** is a set of parts that must stay together, for example one order. Bo
 - Wire several Geometry objects, one per data-tree branch. [Geometry (Surfaces)](geometry_srf.md) makes one per branch;
   [Geometry](geometry.md) always makes a single one.
 - Each branch is nested on its own sheets: geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1. If there
-  are fewer sheet branches, the last one is used again.
+  are fewer sheet branches, every further batch gets a copy of the last one, placed to the right of all sheets. Layouts
+  of different batches therefore never share a sheet.
 - A batch may use several sheets if its sheet branch has several.
-- With OpenNest2, give **every batch its own sheet branch**. Batches that share one are solved separately on the same
-  sheets, so their layouts lie on top of each other. OpenNestCollision puts them on copies of the sheets instead.
+- To limit the sheets to those you have, give **every batch its own sheet branch**. The copies are extra sheets.
+- Both solvers work this way. Up to release 2.96 the layouts of batches that shared a sheet branch lay on top of each
+  other.
 - With a single branch, or with **Batch** off, everything is nested together.
 
 --8<-- "batch.html"

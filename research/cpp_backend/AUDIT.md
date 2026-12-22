@@ -138,7 +138,8 @@ Behaviour is kept unless stated otherwise in the commit that ports the piece.
 | `OpenNestCommand.cs` line 161 | does not compile (CS1503, `bool` passed as `int`); fixed on `nfp-input-order` |
 | `nfp_text_to_polylines` | read text byte by byte, so non-ASCII letters came out as two wrong glyphs. Fixed: it reads UTF-8 |
 | `rhino_example` | tolerance below 0.0001 switched on the engine's `simplify`, which nests convex hulls. OpenNest1 with Tolerance 0 lost all notches. Fixed: 0 means outlines as drawn |
-| `rhino_example`, used sheets | the output lists the first N sheets of the set when N sheets are used, even if the used ones are others. Kept |
+| `rhino_example`, used sheets | the output lists the first N sheets of the set when N sheets are used, even if the used ones are others, so a sheet id could point past the list. Fixed: it lists the sheets that hold parts |
+| Batches sharing a sheet set | OpenNest2 and OpenNestCollision placed them on top of each other. Fixed: further batches get copies of the last set, right of all sheets |
 | `rhino_example`, engine error | parts were stacked at the first sheet's origin. Now an error, and nothing is placed |
 | `NpRun` batches | `np_nest` clears the cancel flag when it starts, so ESC ended one batch and the rest ran in full. Fixed: later batches do not start, their parts go into the overflow row |
 | OpenNest1, Reset or Run off | the running solve went on to its end in the background and blocked the engine. It is now stopped; its result was dropped before too |

@@ -32,7 +32,9 @@ namespace nest_lib
         public int Tries = 1;
 
         // Output, per group of boundary_sorted and copy.
+        // Only sheets that hold parts; output_polygon_sheet_ids refers to this list.
         public List<List<Polyline>> output_sheets;
+        public List<int> output_sheet_indices;     // position of each output sheet among the sheets of its set
         public List<List<Transform>> output_transforms;
         public List<List<int>> output_polygon_sheet_ids;
         public List<Polyline> simplified_polygons = new List<Polyline>();
@@ -69,7 +71,8 @@ namespace nest_lib
                              List<double> parameters, int max_iterations = 3, IList<int> input_ranks = null)
             : this(new List<nest_rhino_lib.nest_sheets> { nest_sheets }, geometry, null, parameters, max_iterations, input_ranks) { }
 
-        // Batches: group g belongs to batch group_batch[g] and nests on sheet set min(batch, last set).
+        // Batches: group g belongs to batch group_batch[g] and nests on sheet set `batch`, or on a copy of
+        // the last set when there are fewer sets.
         // input_ranks: position of every group in the user's input for InputOrder, null = as in the geometry.
         public rhino_example(List<nest_rhino_lib.nest_sheets> sheet_sets, nest_rhino_lib.nest_geo geometry, int[] group_batch,
                              List<double> parameters, int max_iterations, IList<int> input_ranks = null)
@@ -95,9 +98,12 @@ namespace nest_lib
             {
                 _job.AddSheets(s, sheet_sets[s]);
                 _sheetSets.Add(NestJob.Usable(sheet_sets[s]));
-                foreach (Polyline[] sheet in _sheetSets[s])
-                    foreach (Polyline ring in sheet) LiveSheets.Add(Flat(ring, 0.0));
             }
+            int batches = 1;
+            if (group_batch != null) foreach (int b in group_batch) batches = Math.Max(batches, b + 1);
+            for (int b = 0; b < Math.Max(batches, _sheetSets.Count); b++)
+                foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
+                    foreach (Polyline ring in sheet) LiveSheets.Add(NestJob.Moved(Flat(ring, 0.0), _job.BatchShift(b)));
             _job.AddGroups(geometry, group_batch, input_ranks);
             for (int g = 0; g < geometry.boundary_sorted.Count; g++)
             {
@@ -163,12 +169,13 @@ namespace nest_lib
             }
 
             output_sheets = new List<List<Polyline>>();
-            int[] sheets = _job.ResultSheets();
-            for (int k = 0; k < sheets.Length; k += 2)
+            output_sheet_indices = new List<int>();
+            foreach (ResultSheet sheet in _job.ResultSheets())
             {
                 var rings = new List<Polyline>();
-                foreach (Polyline ring in _sheetSets[sheets[k]][sheets[k + 1]]) rings.Add(Flat(ring, 0.0));
+                foreach (Polyline ring in _sheetSets[sheet.set][sheet.index]) rings.Add(NestJob.Moved(Flat(ring, 0.0), sheet.shift));
                 output_sheets.Add(rings);
+                output_sheet_indices.Add(sheet.index);
             }
         }
 

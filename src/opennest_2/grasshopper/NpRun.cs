@@ -129,7 +129,7 @@ namespace opennest_2
         }
 
         // Batches: every batch nests its groups across its own sheets. Group g belongs to batch groupBatch[g], which
-        // nests on batchSheets[min(batch, last)].
+        // nests on batchSheets[batch], or on a copy of the last set when there are fewer sets.
         public void SetupBatches(List<nest_rhino_lib.nest_sheets> batchSheets, nest_rhino_lib.nest_geo merged,
                                  int[] groupBatch, int batchCount, List<double> parameters, int max_iterations,
                                  int partHolesMode, int poles, int compact, int fitMode)
@@ -242,7 +242,7 @@ namespace opennest_2
             for (int b = 0; b < _batches.Count; b++)
                 foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
                     foreach (Polyline ring in sheet)
-                        if (ring != null) outlines.Add(new Polyline(ring));
+                        if (ring != null) outlines.Add(NestJob.Moved(ring, _job.BatchShift(b)));
             return outlines;
         }
 
@@ -262,9 +262,12 @@ namespace opennest_2
                 output_transforms[copy.group].Add(copy.transform);
                 output_polygon_sheet_ids[copy.group].Add(copy.sheet);
             }
-            int[] sheets = _job.ResultSheets();
-            for (int k = 0; k < sheets.Length; k += 2)
-                output_sheets.Add(new List<Polyline>(_sheetSets[sheets[k]][sheets[k + 1]]));
+            foreach (ResultSheet sheet in _job.ResultSheets())
+            {
+                var rings = new List<Polyline>();
+                foreach (Polyline ring in _sheetSets[sheet.set][sheet.index]) rings.Add(NestJob.Moved(ring, sheet.shift));
+                output_sheets.Add(rings);
+            }
             _geo.xforms = output_transforms;
         }
     }

@@ -175,7 +175,9 @@ namespace opennest_gh2.components
                     // Sheet id from the SOLVER's actual placement (-1 = did not fit), NOT a bbox-containment guess —
                     // so an unplaced part left at its original location (identity transform) is reported -1 even if
                     // it happens to sit inside a sheet's bounding box.
-                    sids.Add((slist != null && k < slist.Count) ? slist[k] : -1);
+                    // This component outputs ALL sheets, so the id is the sheet's place among them.
+                    int sid = (slist != null && k < slist.Count) ? slist[k] : -1;
+                    sids.Add(sid >= 0 ? nest.output_sheet_indices[sid] : -1);
                     foreach (var gi in geo.geometry_sorted[i]) { var ge = geo.geometry[gi].Duplicate(); ge.Transform(x); placed.Add(ge); }
                 }
             }

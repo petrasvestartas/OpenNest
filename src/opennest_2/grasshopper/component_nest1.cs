@@ -91,7 +91,7 @@ namespace opennest_2
         private double x = 0;
         private double spacing = 1;
         // The sheet outlines EXACTLY as the user fed them, captured in process_sheets before the Spacing
-        // inset. Index-aligned 1:1 with nest_sheets.sheets (and therefore with nest.output_sheets), so the
+        // inset. Index-aligned 1:1 with nest_sheets.sheets (nest.output_sheet_indices points into it), so the
         // Sheets output / viewport / bake can report the user's real sheet instead of the shrunken nesting
         // container the solver ran on. Written on the UI thread in the IDLE launch pass and read on the UI
         // thread in the PASS-2 publish; a Computing pass never re-enters process_sheets, so no race.
@@ -860,15 +860,16 @@ namespace opennest_2
         private void AssembleOutputs(IGH_DataAccess DA)
         {
             // Report the sheets the USER supplied, not the spacing/2-inset copies the solver nested into.
-            // nest.output_sheets holds the first N USED sheets of nest_sheets.sheets, so sheets_unoffset[i]
-            // is the same sheet un-inset; fall back to the solver's copy if the snapshot is missing/short.
+            // nest.output_sheets holds the USED sheets; output_sheet_indices names each one's place in
+            // nest_sheets.sheets, where sheets_unoffset has the same sheet un-inset; fall back to the solver's copy if the snapshot is missing/short.
             List<Polyline> output_sheets = new List<Polyline>();
             var sheets_out = new List<List<Polyline>>(nest.output_sheets.Count);
             for (int i = 0; i < nest.output_sheets.Count; i++)
             {
-                var src = (this.sheets_unoffset != null && i < this.sheets_unoffset.Count && this.sheets_unoffset[i] != null
-                           && this.sheets_unoffset[i].Count == nest.output_sheets[i].Count)
-                        ? this.sheets_unoffset[i] : nest.output_sheets[i];
+                int s = nest.output_sheet_indices[i];
+                var src = (this.sheets_unoffset != null && s < this.sheets_unoffset.Count && this.sheets_unoffset[s] != null
+                           && this.sheets_unoffset[s].Count == nest.output_sheets[i].Count)
+                        ? this.sheets_unoffset[s] : nest.output_sheets[i];
                 var set = new List<Polyline>(src.Count);
                 foreach (var pl in src) set.Add(new Polyline(pl));
                 sheets_out.Add(set);

@@ -420,11 +420,14 @@ namespace opennest_2
                     if (batchCount >= 2) { _pendingGroupBatch = groupBatch; _pendingGroupLocal = groupLocal; }
                 }
 
-                // Per-batch mode pairs geometry-branch b with sheet-branch b. Warn if the counts don't line up
-                // (they get clamped: the last sheet branch is reused, so extra batches overlap on shared sheets).
-                if (batchCount >= 2 && batchSheets.Count > 1 && batchSheets.Count != batchCount)
+                // Per-batch mode pairs geometry-branch b with sheet-branch b. Batches without their own
+                // sheet branch get copies of the last one, moved aside, so layouts never overlap.
+                if (batchCount > batchSheets.Count && batchSheets.Count > 1)
                     AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                        "Sheet branches (" + batchSheets.Count + ") != Geometry batches (" + batchCount + "). Paired by clamping; for one dedicated sheet set per batch, match the Sheets tree to the Geometry tree.");
+                        batchCount + " geometry branches but only " + batchSheets.Count + " sheet branches: the further batches use copies of the last sheet branch, placed to the right.");
+                else if (batchCount >= 2 && batchSheets.Count > batchCount)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
+                        batchSheets.Count + " sheet branches but only " + batchCount + " geometry branches: the further sheet branches are not used.");
 
                 NpRun pending = new NpRun();
                 try

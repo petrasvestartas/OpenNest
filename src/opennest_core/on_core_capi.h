@@ -176,7 +176,8 @@ ON_API const char* on_nest_error(on_nest* job);
 // skipped. Returns the number of batches, or 0 (one common nest) when fewer than two branches have groups.
 ON_API int on_batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local);
 
-// Adds a sheet to a sheet set. Batch b nests on set b; the last set serves all further batches.
+// Adds a sheet to a sheet set. Batch b nests on set b. Every further batch gets a copy of the last set, moved in x
+// by on_nest_batch_shift, so that layouts never overlap.
 ON_API int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz);
 // Adds a part with its copies. Groups are numbered in the order they are added; add batches in order.
 // rotations: 0 = the solver's setting, N > 0 = only N orientations. rank: position in the user's input.
@@ -213,8 +214,14 @@ ON_API int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement*
 
 // Result, one entry per copy, group after group. sheet counts through on_nest_result_sheets; -1 = not placed.
 ON_API int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at);
-// Sheets of the result as pairs: sheet set, position within the set.
+// Sheets of the result as pairs: sheet set, position within the set. NFP: only sheets that hold parts. Collision: one
+// nest lists the sheets up to the last used one, batches list all of their own sheets but only the copies in use.
 ON_API int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index);
+// Batch of every sheet of the result, in the same order.
+ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch);
+// Distance in x between a batch's sheets and the set they were taken from: 0 for a batch with its own set. Add all
+// sheets first.
+ON_API double on_nest_batch_shift(on_nest* job, int batch);
 ON_API double on_nest_fitness(on_nest* job);
 
 // Input arrays of np_nest for one batch. They belong to the job and stay valid while it exists.

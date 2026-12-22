@@ -13,6 +13,13 @@ namespace OpenNestCore
         public Transform transform;
     }
 
+    // A sheet of the result: which sheet set, position within it, and how far this copy of it is moved in x.
+    public struct ResultSheet
+    {
+        public int set, index;
+        public double shift;
+    }
+
     // Sheets and parts of one nest on their way to an engine, and the world transforms on their way back. The work is
     // done in C++ (src/opennest_core/nest_job.h). Only Stop, Progress and Live may be called during a solve.
     public sealed class NestJob
@@ -35,7 +42,7 @@ namespace OpenNestCore
             return CoreNative.on_batch_ranges(counts.Length, counts, batch, local);
         }
 
-        // Batch b nests on sheet set b; the last set serves all further batches.
+        // Batch b nests on sheet set b. Further batches get copies of the last set, see BatchShift.
         public void AddSheets(int set, nest_sheets sheets)
         {
             foreach (Polyline[] sheet in Usable(sheets))
@@ -146,9 +153,26 @@ namespace OpenNestCore
             return result;
         }
 
-        // Sheets of the result as pairs: sheet set, position within the set.
-        public int[] ResultSheets()
-        { return CoreNative.Buffer<int>(16, 2, (max, buf) => CoreNative.on_nest_result_sheets(handle, max, buf)); }
+        // The sheet ids of the result count through this list.
+        public List<ResultSheet> ResultSheets()
+        {
+            int[] pairs = CoreNative.Buffer<int>(16, 2, (max, buf) => CoreNative.on_nest_result_sheets(handle, max, buf));
+            int[] batches = CoreNative.Buffer<int>(16, 1, (max, buf) => CoreNative.on_nest_result_batches(handle, max, buf));
+            var result = new List<ResultSheet>();
+            for (int i = 0; i < batches.Length; i++)
+                result.Add(new ResultSheet { set = pairs[2 * i], index = pairs[2 * i + 1], shift = BatchShift(batches[i]) });
+            return result;
+        }
+
+        // How far a batch's sheets are moved in x: 0 with a set of its own, else to a free place right of all sheets.
+        public double BatchShift(int batch) { return CoreNative.on_nest_batch_shift(handle, batch); }
+
+        public static Polyline Moved(Polyline ring, double shift)
+        {
+            var moved = new Polyline(ring);
+            if (shift != 0) moved.Transform(Transform.Translation(shift, 0, 0));
+            return moved;
+        }
 
         public double Fitness { get { return CoreNative.on_nest_fitness(handle); } }
 

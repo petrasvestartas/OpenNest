@@ -23,8 +23,8 @@ struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 
 struct Instance { int group, sheet; on_placement at; };
 
-// A sheet of the result: position in its set, and which set.
-struct SheetRef { int set, index; };
+// A sheet of the result: position in its set, which set, and the batch that nests on it.
+struct SheetRef { int set, index, batch; };
 
 struct FlatBatch {   // input of the collision engine
     std::vector<int> groups;   // group of every part
@@ -55,6 +55,10 @@ public:
 
     void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);
     on_placement place_constructive(int group, int sheet, double tx, double ty, double angle, bool mirrored) const;
+
+    // How far the sheets of a batch are moved in x: 0 for a batch with its own set. Further batches get copies of the
+    // last set, side by side to the right of all sheets.
+    double batch_shift(int batch) const;
 
     int batch_count() const { return batches; }
     const std::vector<Instance>& result() const { return instances; }

@@ -18,7 +18,7 @@ import time
 lib = C.CDLL(sys.argv[1])
 EXPECTED = pathlib.Path(__file__).with_name("core_expected.json")
 for name in ("on_ring_area", "on_offset_grid_step", "on_round_sagitta", "on_ring_distance", "on_sagitta_budget",
-             "on_worst_sagitta", "on_max_escape", "on_nest_fitness"):
+             "on_worst_sagitta", "on_max_escape", "on_nest_fitness", "on_nest_batch_shift"):
     getattr(lib, name).restype = C.c_double
 lib.on_nest_create.restype = C.c_void_p
 lib.on_nest_error.restype = C.c_char_p
@@ -348,6 +348,59 @@ def nfp():
     lib.on_nest_stop(job.p)
     check(job.solve() == 0, "a stopped job solves no further batch")
     check(Job(sets, rect_groups()).solve() == 2, "but another job does")
+
+    # Batches that share a sheet set get copies of it; four batches here, two sets, the second one further left.
+    shared = [[[rect(500, 0, 100, 60)]], [[rect(100, 0, 100, 60)], [rect(220, 0, 100, 60)]]]
+    parts = [(b, [rect(300 * b, -50, 40, 30)], 2, 0, 0) for b in range(4)]
+
+    def boxes(job):
+        out = []
+        for g, s, a in zip(*job.result()):
+            ring = [(a[0] * x + a[1] * y + a[4], a[2] * x + a[3] * y + a[5]) for x, y, _ in parts[g][1][0]]
+            out.append((g, s, *[f(p[k] for p in ring) for f in (min, max) for k in (0, 1)]))
+        return out
+
+    def result_sheets(job):
+        pairs, batches = job.sheets(), ints([0] * 40)
+        n = lib.on_nest_result_batches(job.p, 40, batches)
+        assert 2 * n == len(pairs)
+        found = []
+        for s, i, b in zip(pairs[::2], pairs[1::2], batches):
+            ring, shift = shared[s][i][0], lib.on_nest_batch_shift(job.p, b)
+            found.append((b, ring[0][0] + shift, ring[0][1], ring[2][0] + shift, ring[2][1]))
+        return found
+    layouts_of = {}
+    for engine in ("NFP", "collision"):
+        job = Job(shared, parts)
+        if engine == "NFP":
+            job.solve()
+        else:
+            for b in range(4):
+                f = Flat()
+                lib.on_nest_flatten(job.p, b, C.byref(f))
+                on = b == 2   # batch 2 uses its second sheet, so its first copy stays empty
+                lib.on_nest_set_result(job.p, b, dbl([0, 40]), dbl([0, 0]), dbl([0, 0]), ints([on, on]), 1 + on)
+            lib.on_nest_assemble(job.p)
+        placed, sheets_out = boxes(job), result_sheets(job)
+        layouts_of[engine] = job
+        check(all(sheets_out[s][0] == parts[g][0] and x >= sheets_out[s][1] - 1e-3 and X <= sheets_out[s][3] + 1e-3
+                  and y >= sheets_out[s][2] - 1e-3 and Y <= sheets_out[s][4] + 1e-3 for g, s, x, y, X, Y in placed)
+              and len(placed) == 8, f"{engine}: every part is on the sheet its id names, and on its batch's")
+        check(all(min(a[3], b[3]) <= max(a[1], b[1]) for i, a in enumerate(sheets_out) for b in sheets_out[:i]),
+              f"{engine}: batches that share a sheet set never overlap")
+    shifts = [[lib.on_nest_batch_shift(j.p, b) for b in range(4)] for j in layouts_of.values()]
+    check(shifts[0] == shifts[1] and shifts[0][:2] == [0, 0] and 0 < shifts[0][2] < shifts[0][3],
+          "both engines move the copies equally, sheets of their own stay")
+    check(result_sheets(layouts_of["collision"])[:3] == [(0, 500, 0, 600, 60), (1, 100, 0, 200, 60), (1, 220, 0, 320, 60)]
+          and [s[0] for s in result_sheets(layouts_of["collision"])] == [0, 1, 1, 2, 3], "empty copies are not listed")
+
+    # No part fits on the first and third sheet: only the others are listed, and the ids follow.
+    job = Job([[[rect(0, 0, 5, 5)], [rect(10, 0, 45, 35)], [rect(60, 0, 5, 5)], [rect(70, 0, 45, 35)]]],
+              [(0, [rect(0, -50, 40, 30)], 2, 0, 0)])
+    job.solve()
+    check(job.sheets() == [0, 1, 0, 3] and sorted(job.result()[1]) == [0, 1] and
+          all(abs(a[4] - (10, 70)[s]) < 6 for s, a in zip(job.result()[1], job.result()[2])),
+          "NFP lists the sheets that hold parts, and ids point into that list")
 
     # Three Ls nest into each other on 82 x 82. Their hulls (3 x 2350) are larger than the sheet (6724).
     ell = [(x, y, 0) for x, y in ((0, 0), (60, 0), (60, 10), (10, 10), (10, 60), (0, 60), (0, 0))]

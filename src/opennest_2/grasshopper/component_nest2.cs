@@ -481,9 +481,12 @@ namespace opennest_2
                     if (batchCount >= 2) { _pendingGroupBatch = groupBatch; _pendingGroupLocal = groupLocal; }
                 }
 
-                if (batchCount >= 2 && batchSheets.Count > 1 && batchSheets.Count != batchCount)
+                if (batchCount > batchSheets.Count && batchSheets.Count > 1)
                     AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                        "Sheet branches (" + batchSheets.Count + ") != Geometry batches (" + batchCount + "). Paired by clamping; match the Sheets tree to the Geometry tree for one dedicated sheet set per batch.");
+                        batchCount + " geometry branches but only " + batchSheets.Count + " sheet branches: the further batches use copies of the last sheet branch, placed to the right.");
+                else if (batchCount >= 2 && batchSheets.Count > batchCount)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
+                        batchSheets.Count + " sheet branches but only " + batchCount + " geometry branches: the further sheet branches are not used.");
 
                 try
                 {
@@ -507,7 +510,7 @@ namespace opennest_2
                 _batchCount = batchCount;
                 if (_batchCount >= 2)
                 {
-                    _previewSheets = BuildSheetOutlines(nest_sheets);   // static backdrop while the batches solve
+                    _previewSheets = _pendingNest.LiveSheets;   // static backdrop while the batches solve
                     _previewBorders = new List<Polyline>();
                 }
                 _pendingNestGeo = merged;
@@ -890,17 +893,6 @@ namespace opennest_2
             var keep = (d.sheets != null && s >= 0 && s < d.sheets.Length) ? d.sheets[s] : null;
             d.sheets = new Polyline[][] { keep };
             return d;
-        }
-
-        // Flat list of every sheet outline (for the static viewport backdrop while a batch solve runs).
-        private static List<Polyline> BuildSheetOutlines(nest_rhino_lib.nest_sheets sheets)
-        {
-            var list = new List<Polyline>();
-            if (sheets == null || sheets.sheets == null) return list;
-            foreach (var arr in sheets.sheets)
-                if (arr != null)
-                    foreach (var pl in arr) if (pl != null) list.Add(new Polyline(pl));
-            return list;
         }
 
         // Combine several nest_sheets objects into ONE (concatenate every non-empty sheet) so wiring multiple

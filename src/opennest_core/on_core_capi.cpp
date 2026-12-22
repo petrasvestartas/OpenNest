@@ -32,7 +32,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 2; }
+ON_API int on_core_version(void) { return 3; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -309,6 +309,16 @@ ON_API int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement*
 ON_API int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at) {
     return guarded(job, [&] { return emit_instances(job->result(), max_out, out_group, out_sheet, out_at); });
 }
+
+ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch) {
+    return guarded(job, [&] {
+        std::vector<int> batches;
+        for (const SheetRef& s : job->used_sheets()) batches.push_back(s.batch);
+        return emit(batches, 1, max_out, out_batch);
+    });
+}
+
+ON_API double on_nest_batch_shift(on_nest* job, int batch) { return job ? job->batch_shift(batch) : 0.0; }
 
 ON_API int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index) {
     return guarded(job, [&] {

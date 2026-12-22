@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <set>
+#include <map>
 #include <stdexcept>
 
 #include "capi/nfp_nest_capi.h"
@@ -141,6 +141,20 @@ std::vector<int> NestJob::sheets_of_batch(int batch) const {
     return found;
 }
 
+double NestJob::batch_shift(int batch) const {
+    const int extra = batch - (sheet_sets - 1);
+    if (sheet_sets == 0 || extra <= 0) return 0.0;
+    Box all, own;
+    bool any = false;
+    for (const SheetEntry& sheet : sheets) {
+        all.add(sheet.rings[0]);
+        if (sheet.set == sheet_sets - 1) { own.add(sheet.rings[0]); any = true; }
+    }
+    if (!any) return 0.0;
+    const double width = own.hi.x - own.lo.x, gap = 0.03 * std::hypot(width, own.hi.y - own.lo.y);
+    return all.hi.x + gap - own.lo.x + (extra - 1) * (width + gap);
+}
+
 // ---- NFP engine --------------------------------------------------------------------------------------
 
 int NestJob::solve_nfp(const on_nfp_settings& settings) {
@@ -184,12 +198,13 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     }
 
     run.sheets = sheets_of_batch(batch);
+    const double shift = batch_shift(batch);
     for (int s : run.sheets) {
         const std::vector<std::vector<Point3>>& rings = sheets[s].rings;
         Box box;
         for (size_t i = 0; i + 1 < rings[0].size(); i++) box.add(rings[0][i]);
         const Point3 corner = rings[0].size() > 1 ? box.lo : Point3{0, 0, 0};
-        run.corner.push_back(corner);
+        run.corner.push_back({corner.x + shift, corner.y, corner.z});
         in.sheet_sizes.push_back(append_open(rings[0], corner, in.sheet_xy));
         in.sheet_hole_counts.push_back(static_cast<int>(rings.size()) - 1);
         for (size_t h = 1; h < rings.size(); h++)
@@ -241,15 +256,15 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     }
     best_fitness = best_fit;
 
-    std::set<int> distinct;
-    for (Instance& i : best) {
-        if (i.sheet < 0) continue;
-        distinct.insert(i.sheet);
-        i.sheet += sheet_offset;
+    // Sheets without parts are left out, and the parts refer to the sheets that remain.
+    std::map<int, int> position;
+    for (const Instance& i : best) if (i.sheet >= 0) position[i.sheet] = 0;
+    for (auto& [sheet_index, at] : position) {
+        at = sheet_offset++;
+        used.push_back({std::min(batch, sheet_sets - 1), sheet_index, batch});
     }
+    for (Instance& i : best) if (i.sheet >= 0) i.sheet = position[i.sheet];
     instances.insert(instances.end(), best.begin(), best.end());
-    const int set = std::min(batch, sheet_sets - 1);
-    for (int s = 0; s < static_cast<int>(distinct.size()); s++) used.push_back({set, s});
 }
 
 // Engine output to one entry per copy, group after group. The engine names a part per entry; the k-th entry of a
@@ -368,7 +383,11 @@ std::vector<Instance> NestJob::place(int batch, const double* tx, const double* 
     if (batch < 0 || batch >= static_cast<int>(flats.size())) reject("Flatten the batch first.");
     const std::vector<int> own = sheets_of_batch(batch);
     std::vector<Point3> corner;
-    for (int s : own) corner.push_back(box_of(sheets[s].rings[0]).lo);
+    const double shift = batch_shift(batch);
+    for (int s : own) {
+        const Point3 lo = box_of(sheets[s].rings[0]).lo;
+        corner.push_back({lo.x + shift, lo.y, lo.z});
+    }
     std::vector<Instance> all;
     for (size_t f = 0; f < flats[batch].groups.size(); f++) {
         const int g = flats[batch].groups[f], s = sheet[f];
@@ -398,12 +417,34 @@ void NestJob::assemble() {
     for (int b = 0; b < count; b++) {
         const std::vector<int> own = sheets_of_batch(b);
         const int available = static_cast<int>(own.size());
-        for (int s : own) { all_sheets.add(sheets[s].rings[0]); any_sheet = true; }
         const EngineResult& r = engine_results[b];
+        // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies in use.
+        const bool copied = b >= sheet_sets;
+        std::vector<char> shown(available, !copied);
+        int last = std::max(1, r.sheets_used) - 1;
+        for (const Instance& i : r.parts) {
+            if (i.sheet < 0) continue;
+            last = std::max(last, i.sheet);
+            shown[i.sheet] = 1;
+        }
+        if (count == 1) for (int s = last + 1; s < available; s++) shown[s] = 0;
+        std::vector<int> position(available, -1);
+        const double shift = batch_shift(b);
+        for (int s = 0; s < available; s++) {
+            const Box box = box_of(sheets[own[s]].rings[0]);
+            if (!copied || shown[s]) {
+                all_sheets.add({box.lo.x + shift, box.lo.y, box.lo.z});
+                all_sheets.add({box.hi.x + shift, box.hi.y, box.hi.z});
+                any_sheet = true;
+            }
+            if (!shown[s]) continue;
+            position[s] = offset++;
+            used.push_back({std::min(b, sheet_sets - 1), s, b});
+        }
         if (r.given) {
             solved++;
             for (Instance i : r.parts) {
-                if (i.sheet >= 0) i.sheet += offset;
+                if (i.sheet >= 0) i.sheet = position[i.sheet];
                 instances.push_back(i);
             }
         } else {
@@ -411,10 +452,6 @@ void NestJob::assemble() {
                 if (groups[g].batch == b)
                     instances.insert(instances.end(), std::max(1, groups[g].copies), Instance{g, -1, IDENTITY});
         }
-        // One nest shows the sheets it used, batches show all of theirs.
-        const int shown = count > 1 ? available : std::min(available, std::max(1, r.sheets_used));
-        for (int s = 0; s < shown; s++) used.push_back({std::min(b, sheet_sets - 1), s});
-        offset += available;
     }
 
     std::vector<double> boxes;
