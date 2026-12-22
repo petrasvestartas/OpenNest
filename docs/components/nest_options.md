@@ -33,14 +33,14 @@ below, and their wires are lost.
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
 | **Rotations** | Integer | 4 | 1 to 3600. Angles each part may try. |
-| **Packing** | Integer | 1 | 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left |
+| **Packing** | Integer | 1 | 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left (currently works like Squeeze) |
 | **Seed** | Integer | 30 | 0 to 100000. Same seed, same result. |
 | **Mutation** | Integer | 10 | 0 to 100. Mutation rate of the genetic algorithm. |
 | **Population** | Integer | 10 | 1 to 100000. Layouts tried per generation. |
-| **All Rotations** | Integer | 1 | 0 Off, 1 On. Try every angle at each placement, up to 8. |
+| **All Rotations** | Integer | 1 | 0 Off, 1 On. Try several angles at each placement, up to 8. |
 | **Element Holes** | Integer | 1 | 0 Off, 1 Fill |
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
-| **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
+| **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 | **Input Order** | Integer | 0 | 0 Off, 1 On. On places the parts in the order you supply them. See [Input order](sheets_and_clearance.md#input-order). |
 
 **For OpenNestCollision**

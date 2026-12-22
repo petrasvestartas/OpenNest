@@ -16,7 +16,7 @@ Defines the sheets to nest onto (with optional holes) from closed polylines; sup
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Polylines** | Curve | tree | Closed sheet outlines. A curve inside another one in the same branch is a hole (keep-out). |
+| **Polylines** | Curve | tree | Closed sheet outlines made of straight segments (polylines). A curve inside another one in the same branch is a hole (keep-out). Convert a curved outline to a polyline first; a smooth curve gives an error. |
 | **Gap** | Number | list | Distance between the sheets when they are laid out; one value, or X and Y. _Default: 0.1._ |
 | **Rows** | Number | list | Number of sheets per row; a list sets each row in turn. Empty = one row. |
 | **Copies** | Number | item | **Total** number of sheets, not copies of each: with several different sheets they are repeated in turn until this number is reached. _Default when unwired: 100._ |

@@ -44,13 +44,14 @@ Main fields of `NfpParams`:
 
 | Field | Meaning |
 | --- | --- |
-| `placementType` | 0 box, 1 gravity, 2 squeeze, 3 bottom left |
+| `placementType` | 0 box, 1 gravity, 2 squeeze |
 | `rotations` | Angles per part (360/n degree steps) |
+| `smartRotations` | 1 = also try angles that line up a part's longest edge. A limit per part (argument `part_rotations`) always wins. |
 | `generations` | Generations of the genetic algorithm |
 | `populationSize`, `mutationRate`, `seed` | Genetic algorithm settings. Seed -1 uses the time. |
 | `timeBudgetSecs` | Above 0: stop after this time |
 | `maxSheets` | 0 = all sheets you pass |
-| `spacing`, `sheetSpacing` | Gap between parts, distance to the sheet edge |
+| `spacing`, `sheetSpacing` | Gap between parts, distance to the sheet edge. They are independent: with `sheetSpacing` 0 parts may touch the edge. |
 | `useHoles` | 1 = nest into holes of parts |
 | `tryAllRotations` | 1 = try every angle at each placement |
 | `exactNfp` | 1 = full resolution, slower |

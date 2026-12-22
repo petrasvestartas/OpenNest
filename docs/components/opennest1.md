@@ -20,9 +20,9 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 | **Sheets** | Geometry | tree | Sheets — closed planar surfaces (outer + holes) or closed curves. A single sheet is auto-copied so parts can overflow onto more. |
 | **Geo** | Geometry | tree | Parts to nest — closed curves or planar surfaces. All data-tree branches are combined into one nest; for one nest per branch use [OpenNest2](opennest2.md) with **Batch**. |
 | **Spacing** | Number | item | Gap to keep between placed parts **and from the sheet edge** (model units; 0 = OFF). See [How Spacing works](#how-spacing-works). _Default: 1._ |
-| **Placement** | Integer | item | How parts are pulled together: 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom-Left. _Default: 1._ |
+| **Placement** | Integer | item | How parts are pulled together: 0 Box: smallest bounding rectangle. 1 Gravity: compact towards one side. 2 Squeeze: smallest convex hull. 3 Bottom-Left: currently works like Squeeze. _Default: 1._ |
 | **Tolerance** | Number | item | Curve simplification tolerance in model units. _Default: 0.1._ |
-| **Rotations** | Integer | item | Number of rotation angles to try per part (360/n degree steps). More is much slower on large sets. _Default: 4._ |
+| **Rotations** | Integer | item | Number of rotation angles to try per part (360/n degree steps). The solver also tries angles that line up a part's longest edge. More is much slower on large sets. _Default: 4._ |
 | **Iterations** | Integer | item | Solver generations to evolve. You watch each one tighten in the preview; higher = tighter but slower. ~4–10 typical. _Default: 6._ |
 | **Seed** | Integer | item | Random seed for reproducible results. _Default: 1._ |
 | **Reset** | Boolean | item | Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve. _Default: false._ |
@@ -37,7 +37,7 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 | **Geo** | Geometry | The **ORIGINAL** part outlines moved onto the sheets — same curves in, same curves out; only the position changes. Spacing is applied to a separate nesting outline, so it shows up as the gap *between* parts and never as a fatter curve. (Surface input comes back as its boundary curves; use **Transform** to move the surfaces themselves.) |
 | **ID** | Integer | Polygon id number |
 | **Transform** | Transform | Placement transform per part — apply it to your own input geometry and you get exactly the layout shown in the preview, Spacing included. |
-| **IDS** | Integer | Sheet id number |
+| **IDS** | Integer | Sheet id number, `-1` if the part did not fit. Such a part stays where you drew it. |
 
 ## How Spacing works
 

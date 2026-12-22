@@ -83,15 +83,15 @@ Pick the engine first; the options below switch to match it. Values are **sticky
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. |
-| **Placement** | Gravity | Strategy: Box · Gravity · Squeeze · BottomLeft. |
-| **Spacing** | 0 | Gap kept between placed parts (model units). |
+| **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. The solver also tries angles that line up a part's longest edge, so 1 does not keep parts as drawn. The command has no limit per part; for a fixed grain direction use the Grasshopper component [Geometry](../components/geometry.md). |
+| **Placement** | Gravity | How parts are pulled together. Box: smallest bounding rectangle. Gravity: compact towards one side. Squeeze: smallest convex hull. BottomLeft currently works like Squeeze. |
+| **Spacing** | 0 | Gap kept between placed parts (model units). It does not apply to the sheet edge: parts may touch it. For a margin, draw the sheet smaller. |
 | **Seed** | 30 | Random seed (same seed = same result). |
 | **Iterations** | 10 | GA generations to evolve — the result tightens each generation. |
 | **Mutation** | 10 | GA mutation rate. |
 | **Population** | 10 | GA population size. |
 | **AllRotations** | Yes | Try every orientation per placement for the tightest pack (capped at 8). |
-| **InputOrder** | No | Yes: place the parts in the order you picked them. Usually packs less tightly. See [Input order](../components/sheets_and_clearance.md#input-order). |
+| **InputOrder** | No | Yes: place the parts in the order you picked them. Usually packs less tightly, so pick large parts first if you can. See [Input order](../components/sheets_and_clearance.md#input-order). |
 | **ElementHoles** | Fill | Nest smaller parts **into** larger parts' holes (Off / Fill). |
 
 ### Engine = Collision (penetration‑depth physics relaxation)
@@ -116,7 +116,7 @@ Pick the engine first; the options below switch to match it. Values are **sticky
 
 ## Notes
 
-- The boundary is taken **exactly as drawn** (no simplification), so placed parts never overlap their neighbours.
+- Every vertex of a boundary is kept (no simplification) and curved edges are divided finely, so placed parts never overlap their neighbours.
 - The solve runs on a background thread and keeps Rhino responsive (you can orbit/zoom while it works); the
   command line shows live progress.
 - Results are baked as real Rhino geometry (not a live preview), wrapped in a single **Undo** — so one `Undo`

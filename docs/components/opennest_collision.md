@@ -66,4 +66,4 @@ On-canvas settings shown on the component body (zoom in on the component to reve
 | **Compact** | Choice | Bottom-Left | Off · Bottom-Left · Multi | Post-pack tightening slide. **Bottom-Left** slides parts down-then-left; **Multi** slides from several directions. |
 | **Fit** | Choice | All parts (fewest sheets) | One sheet (max fill) · All parts (fewest sheets) · All parts (global bin pack) · All parts (group & fill) | **One sheet** fills a single sheet; the other parts are laid out **outside**. The three **All parts** choices place everything and differ in how they save sheets: see [Fit](sheets_and_clearance.md#fit). |
 | **Batch** | Choice | On | Off · On | Only matters when Geometry has several data-tree branches. **On**: each branch is nested on its own sheets. **Off**: everything is nested together. See [Batches](sheets_and_clearance.md#batches). |
-| **Sheet Font** | Text | `MecSoft_Font-1 1` | — | Sheet-number label: font name + text size. |
+| **Sheet Font** | Text | `MecSoft_Font-1 1` | — | Sheet number: font name and text size. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
