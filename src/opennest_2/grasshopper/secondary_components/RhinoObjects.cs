@@ -24,7 +24,7 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
             IGH_Param geometryAsGuid = new Grasshopper.Kernel.Parameters.Param_Guid();
             pManager.AddParameter(geometryAsGuid, "Geometry as guid", "G", "Referenced geometry as guid (can be mesh, brep, curves in one list)", GH_ParamAccess.tree);
-            pManager.AddNumberParameter("T", "T", "Tolerance", GH_ParamAccess.item, 0.01);
+            pManager.AddNumberParameter("T", "T", "Tolerance for deciding whether an object lies in the plane of a part (model units)", GH_ParamAccess.item, 0.01);
         }
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager) {

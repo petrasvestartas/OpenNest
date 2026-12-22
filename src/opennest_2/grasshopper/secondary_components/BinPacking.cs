@@ -18,13 +18,13 @@ namespace opennest_2
         public override GH_Exposure Exposure => GH_Exposure.quinary;   // packing row, right after Sheets
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
-            pManager.AddGeometryParameter("Con", "C", "Container to pack into", GH_ParamAccess.list);
+            pManager.AddGeometryParameter("Con", "C", "Containers; their bounding boxes are filled one after the other", GH_ParamAccess.list);
             pManager.AddGeometryParameter("Geo", "G", "Geometry to pack", GH_ParamAccess.list);
         }
 
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager) {
-            pManager.AddGeometryParameter("Geo", "G", "Packed geometry", GH_ParamAccess.list);
+            pManager.AddGeometryParameter("Geo", "G", "Packed bounding boxes; apply Tra to your own geometry", GH_ParamAccess.list);
             pManager.AddTransformParameter("Tra", "T", "Packing transforms", GH_ParamAccess.list);
         }
 

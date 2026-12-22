@@ -21,14 +21,14 @@ namespace opennest_2
         public static List<NestOption> OpenNest2() => new List<NestOption>
         {
             NestOption.Number("num_of_rotations", "Rotations", 4, 1, 3600, 0, "Orientations each part may try (360/n). Default 4 = faster; raise it (e.g. 8) for tighter packing."),
-            NestOption.Choice("placement_type", "Packing", new[] { "Box", "Gravity", "Squeeze", "Bottom Left" }, new[] { "0", "1", "2", "3" }, 1, "Placement strategy. Bottom Left = pack each part into the lowest-then-leftmost feasible spot."),
+            NestOption.Choice("placement_type", "Packing", new[] { "Box", "Gravity", "Squeeze", "Bottom Left" }, new[] { "0", "1", "2", "3" }, 1, "How parts are pulled together. Box = smallest bounding rectangle; Gravity = compact towards one side; Squeeze = smallest convex hull. Bottom Left currently works like Squeeze."),
             NestOption.Number("seed", "Seed", 30, 0, 100000, 0, "Random seed (same seed = same result)."),
             NestOption.Number("mutation", "Mutation", 10, 0, 100, 0, "GA mutation rate."),
             NestOption.Number("population", "Population", 10, 1, 100000, 0, "GA population size."),
-            NestOption.Choice("all_rotations", "All Rotations", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Try every orientation per part for tightest packing — C++ engine only (the C# engine ignores it; it uses 'Rotations'). Default ON; capped at 8 orientations so a large 'Rotations' value can't hang the solver."),
+            NestOption.Choice("all_rotations", "All Rotations", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Try several orientations at every placement for tighter packing. Limited to 8 orientations so that a large 'Rotations' value cannot hang the solver."),
             NestOption.Choice("element_holes", "Element Holes", new[] { "Off", "Fill" }, new[] { "0", "1" }, 1, "Nest smaller parts INSIDE larger parts' holes."),
-            NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together for sorting. ON (default): each Geometry data-tree BRANCH is a batch, nested into its own tight block and placed ONE BATCH PER SHEET (branch 0 -> sheet 0, branch 1 -> sheet 1, ...; more branches than sheets wrap round-robin onto the sheets). Shape the tree upstream (e.g. Partition List) to control the grouping. Wire a flat list (one branch) -> one combined nest. OFF: nest everything combined onto the fewest sheets (densest)."),
-            NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name + text size."),
+            NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together. ON (default): each Geometry data-tree BRANCH is a batch with its own sheets (geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1, ...; if there are fewer sheet branches the last one is used again). Give every batch its own branch of Sheets. One geometry branch -> one combined nest. OFF: nest everything together (fewest sheets)."),
+            NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
             // After the font on purpose: Nest Options binds its saved inputs by index, so new rows go at the END.
             // Read by key (not part of BuildOptionStrings), like batch.
             NestOption.Choice("input_order", "Input Order", new[] { "Off", "On" }, new[] { "0", "1" }, 0, "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order. With Batch ON the order holds within each batch."),
@@ -46,8 +46,8 @@ namespace opennest_2
             NestOption.Number("poles", "Poles", 48, 4, 64, 0, "Inscribed circles per part for collision tests; more = more accurate (cleaner pack), fewer = faster but can pack worse."),
             NestOption.Choice("compact", "Compact", new[] { "Off", "Bottom-Left", "Multi" }, new[] { "0", "1", "2" }, 1, "Post-pack tightening slide."),
             NestOption.Choice("fit", "Fit", new[] { "One sheet (max fill)", "All parts (fewest sheets)", "All parts (global bin pack)", "All parts (group & fill)" }, new[] { "1", "0", "2", "3" }, 1, "One sheet = fill a SINGLE sheet as full as possible; parts that don't fit are placed OUTSIDE. All parts = use as many sheets as needed so nothing is left off (fills sheet 1, then spills to the next). Global bin pack = all parts, optimising every sheet together to use fewer sheets (equal-size sheets; otherwise behaves like All parts). Group & fill = all parts: decides which large parts share a sheet first (tested groups + exact cover), then packs every sheet as one joint pack with the long and small parts, re-offers leftovers, seats small parts in holes and compacts the last sheet to a clean offcut; works with mixed sheet sizes, sheet holes and irregular sheets; slower (runs several packs on 4 threads, and the global bin pack as a fallback)."),
-            NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together for sorting. ON (default): each Geometry data-tree BRANCH is a batch, nested into its own tight block and placed ONE BATCH PER SHEET (branch 0 -> sheet 0, branch 1 -> sheet 1, ...; more branches than sheets wrap round-robin onto the sheets). Shape the tree upstream (e.g. Partition List) to control the grouping. Wire a flat list (one branch) -> one combined nest. OFF: nest everything combined onto the fewest sheets (densest)."),
-            NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name + text size."),
+            NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together. ON (default): each Geometry data-tree BRANCH is a batch with its own sheets (geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1, ...; if there are fewer sheet branches the last one is used again). Give every batch its own branch of Sheets. One geometry branch -> one combined nest. OFF: nest everything together (fewest sheets)."),
+            NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
         };
 
         // Apply wired "key value" token strings onto an option list (the wired Options input overrides the
@@ -130,6 +130,6 @@ namespace opennest_2
             "Optional list of \"key value\" option strings — wire the Nest Options component here. Each line "
             + "overrides the matching on-canvas option row (the rows below show the values actually used); "
             + "unwired keys keep their on-canvas value. Examples: \"num_of_rotations 8\", \"placement_type 1\", "
-            + "\"spacing 0.5\", \"MecSoft_Font-1 1\" (sheet font: name + size). Unknown lines raise a warning.";
+            + "\"seed 5\", \"MecSoft_Font-1 1\" (sheet font: name + size). Unknown lines raise a warning.";
     }
 }

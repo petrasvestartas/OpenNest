@@ -100,12 +100,12 @@ namespace opennest_gh2.components
 
         protected override void AddInputs(InputAdder inputs)
         {
-            inputs.AddGeneric("Con", "C", "Container to pack into.", Access.Twig);
+            inputs.AddGeneric("Con", "C", "Containers; their bounding boxes are filled one after the other.", Access.Twig);
             inputs.AddGeneric("Geo", "G", "Geometry to pack.", Access.Twig);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
-            outputs.AddBox("Geo", "G", "Packed boxes.", Access.Twig);
+            outputs.AddBox("Geo", "G", "Packed bounding boxes; apply Tra to your own geometry.", Access.Twig);
             outputs.AddTransform("Tra", "T", "Packing transforms.", Access.Twig);
         }
 
