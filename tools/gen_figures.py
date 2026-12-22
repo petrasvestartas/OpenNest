@@ -5,8 +5,7 @@
     python tools/gen_figures.py --libs <folder with the built engine libraries> [name ...]
 
 Layouts are real solver output on made-up parts; every one is checked with shapely (no overlap, inside the
-sheet, clearance kept) before it is written. Wiring diagrams are drawn from the example .ghx files; they are
-drawings, not screenshots. Colours come from the page (currentColor, --md-accent-fg-color), so one file fits
+sheet, clearance kept) before it is written. Colours come from the page (currentColor, --md-accent-fg-color), so one file fits
 light and dark mode.
 """
 import argparse
@@ -16,14 +15,12 @@ import math
 import os
 import sys
 import time
-import xml.etree.ElementTree as ET
 
 from shapely import affinity
 from shapely.geometry import Polygon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "_figures")
-FILES = os.path.join(ROOT, "docs", "components", "files")
 LIBS = {}
 
 
@@ -523,96 +520,8 @@ def painter(quads, view, proj):
     return out
 
 
-# ---- wiring diagrams -----------------------------------------------------------------------------
-def fig_wiring(name, rel, focus):
-    root = ET.parse(os.path.join(FILES, rel)).getroot()
-    val = lambda c, n: next((i for i in c.findall("./items/item") if i.get("name") == n), None)
-    txt = lambda c, n: (lambda i: (i.text or "") if i is not None else "")(val(c, n))
-
-    def bounds(c):
-        a = next((k for k in c.findall("./chunks/chunk") if k.get("name") == "Attributes"), None)
-        b = val(a, "Bounds") if a is not None else None
-        return tuple(float(b.find(t).text) for t in "XYWH") if b is not None else None
-    out_at, boxes, wires = {}, [], []
-    for o in root.iter("chunk"):
-        if o.get("name") != "Object":
-            continue
-        kind, body = txt(o, "Name"), next(c for c in o.iter("chunk") if c.get("name") == "Container")
-        if kind in ("Group", "Scribble", "Sketch") or bounds(body) is None:
-            continue
-        x, y, w, h = bounds(body)
-        ports = [c for c in body.iter("chunk") if c.get("name") in ("param_input", "param_output", "InputParam", "OutputParam")]
-        label = txt(body, "NickName") or kind
-        value = ""
-        if kind == "Panel":
-            label, value = "", txt(body, "UserText")
-        elif kind == "Boolean Toggle":
-            value = txt(body, "ToggleValue").capitalize()
-        elif kind == "Number Slider":
-            s = next((c for c in body.iter("chunk") if c.get("name") == "Slider"), None)
-            value = f"{float(txt(s, 'Value')):g}" if s is not None else ""
-            label = txt(body, "NickName") or "Slider"
-        rows = []
-        for p in ports:
-            b = bounds(p)
-            if b is None:
-                continue
-            inp = p.get("name").lower().startswith(("param_in", "in"))
-            rows.append((inp, txt(p, "NickName") or txt(p, "Name"), b[1] + b[3] / 2))
-            if inp:
-                wires += [(i.text, (x, b[1] + b[3] / 2)) for i in p.findall("./items/item") if i.get("name") == "Source"]
-            else:
-                out_at[txt(p, "InstanceGuid")] = (x + w, b[1] + b[3] / 2)
-        if not ports:
-            out_at[txt(body, "InstanceGuid")] = (x + w, y + h / 2)
-            wires += [(i.text, (x, y + h / 2)) for i in body.findall("./items/item") if i.get("name") == "Source"]
-        boxes.append((kind, label, value, x, y, w, h, rows))
-    # keep only what is connected to the component: loose objects elsewhere on the canvas would blow up the figure
-    at = lambda p: next((i for i, b in enumerate(boxes) if b[3] - 1 <= p[0] <= b[3] + b[5] + 1 and b[4] <= p[1] <= b[4] + b[6]), None)
-    links = [(at(out_at[s]), at(p)) for s, p in wires if s in out_at]
-    keep = {i for i, b in enumerate(boxes) if b[0] in focus and b[7]} or set(range(len(boxes)))
-    while more := {j for l in links if set(l) & keep for j in l} - keep - {None}:
-        keep |= more
-    wires = [(s, p) for s, p in wires if at(p) in keep]
-    boxes = [b for i, b in enumerate(boxes) if i in keep]
-    x0, y0 = min(b[3] for b in boxes) - 12, min(b[4] for b in boxes) - 12
-    W, H = max(b[3] + b[5] for b in boxes) - x0 + 12, max(b[4] + b[6] for b in boxes) - y0 + 12
-    svg = [f'<svg viewBox="{x0:.0f} {y0:.0f} {W:.0f} {H:.0f}" style="min-width:{min(W, 620):.0f}px;max-width:{W * 1.15:.0f}px" role="img" aria-label="Wiring of {html.escape(rel)}">']
-    for src, (bx, by) in wires:
-        if src in out_at:
-            ax, ay = out_at[src]
-            d = max(20, abs(bx - ax) / 2)
-            svg.append(f'<path class="w-wire" d="M{ax:.1f} {ay:.1f}C{ax + d:.1f} {ay:.1f} {bx - d:.1f} {by:.1f} {bx:.1f} {by:.1f}"/>')
-    T = lambda x, y, s, a="start", c="": f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{a}"{c and f" class={chr(34)}{c}{chr(34)}"}>{html.escape(s)}</text>'
-    for kind, label, value, x, y, w, h, rows in boxes:
-        hit = kind in focus
-        svg.append(f'<rect class="w-box{" w-focus" if hit else ""}" x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="3"/>')
-        if rows:
-            svg += [T(x + 5, cy + 3, n) if inp else T(x + w - 5, cy + 3, n, "end") for inp, n, cy in rows]
-            li, lo = max([len(n) for i, n, _ in rows if i] + [0]), max([len(n) for i, n, _ in rows if not i] + [0])
-            cx = x + 5 + li * 4.6 + (w - 10 - (li + lo) * 4.6) / 2
-            svg.append(f'<text class="w-name" transform="translate({cx + 3:.1f} {y + h / 2:.1f}) rotate(-90)" text-anchor="middle">{html.escape(label if len(label) * 5.5 < h else label[:int(h / 5.5)])}</text>')
-        else:
-            lines = [l for l in value.splitlines()[:max(1, int(h // 12))]] if kind == "Panel" else [f"{label}  {value}".strip()]
-            for i, l in enumerate(lines):
-                svg.append(T(x + w / 2, y + h / 2 + 3 + (i - (len(lines) - 1) / 2) * 12, l[:int(w / 4.6)], "middle"))
-    svg.append("</svg>")
-    write("wiring_" + name, [f'<div class="fig-panel fig-wiring">{"".join(svg)}</div>'],
-          f"Wiring in <code>{os.path.basename(rel)}</code>, drawn from the file. This is a diagram, not a screenshot.", wide=True)
-
-
 FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_per_part": fig_rotation_per_part, "order_of_parts": fig_order_of_parts, "outline_detail": fig_outline_detail,
         "constructive": fig_constructive, "nest3d": fig_nest3d}
-WIRING = {
-    "opennest1": ("opennest1/opennest1.ghx", ["OpenNest1"]), "opennest2": ("opennest2/opennest2.ghx", ["OpenNest2"]),
-    "opennest_collision": ("opennest_collision/opennestcollision.ghx", ["OpenNestCollision"]),
-    "geometry": ("geometry/geometry.ghx", ["Geometry"]), "geometry_srf": ("geometry_srf/geometry_surface.ghx", ["Geometry (Surfaces)"]),
-    "rotation_per_part": ("geometry_srf/rotation_per_part.ghx", ["Geometry (Surfaces)", "Merge"]),
-    "order_of_parts": ("opennest2/order_of_parts.ghx", ["Geometry", "OpenNest2", "OpenNest1"]),
-    "sheets": ("sheets/sheets.ghx", ["Sheets"]), "sheets_surfaces": ("sheets_surfaces/sheet_surface.ghx", ["Sheets (Surfaces)"]),
-    "merge": ("merge/merge.ghx", ["Merge"]), "nest_options": ("nest_options/nest_options.ghx", ["NestOptions"]),
-    "opennest_constructive": ("opennest_constructive/opennest_constructive_untested.ghx", ["OpenNest Constructive"]),
-}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -622,6 +531,3 @@ if __name__ == "__main__":
     for key, fn in FIGS.items():
         if not ARGS.names or key in ARGS.names:
             fn()
-    for key, (rel, focus) in WIRING.items():
-        if not ARGS.names or "wiring" in ARGS.names or key in ARGS.names:
-            fig_wiring(key, rel, focus)
