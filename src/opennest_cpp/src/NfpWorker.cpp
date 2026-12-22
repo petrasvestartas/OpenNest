@@ -1950,7 +1950,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             PolygonBounds allbounds;
             bool useHull = false;
             std::vector<HullPt> sortedAllPts;   // squeeze: layout hull, pre-sorted once per part
-            if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::box) {
+            if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::box ||
+                config.placementType == PlacementTypeEnum::bottomLeft) {
                 allbounds = GeometryUtil::getPolygonBounds(allpoints);
             } else {
                 auto hullResult = getHull(allpoints);
@@ -2085,7 +2086,9 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 std::optional<double> localMinY;
 
                 const bool bboxScoring = (config.placementType == PlacementTypeEnum::gravity ||
-                                          config.placementType == PlacementTypeEnum::box);
+                                          config.placementType == PlacementTypeEnum::box ||
+                                          config.placementType == PlacementTypeEnum::bottomLeft);
+                const bool bottomLeft = config.placementType == PlacementTypeEnum::bottomLeft;
                 // Hoisted scalar bounds of the placed-parts layout (box/gravity scoring is
                 // pure min/max arithmetic — no per-candidate polygon allocation).
                 const double abMinX = allbounds.x, abMinY = allbounds.y;
@@ -2106,7 +2109,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 // Contact re-ranking (non-faithful, bbox modes): collect every candidate,
                 // then among near-ties of the primary score pick the max contact length.
                 struct CandPos { double sx, sy, area, width; };
-                const bool useContact = bboxScoring && !config.faithful;
+                const bool useContact = bboxScoring && !config.faithful && !bottomLeft;
                 std::vector<CandPos> contactCands;
                 if (useContact) contactCands.reserve(256);
 
@@ -2127,13 +2130,15 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                             rectWidth = cmaxx - cminx;
                             const double rectHeight = cmaxy - cminy;
 
-                            if (config.placementType == PlacementTypeEnum::gravity) {
+                            if (bottomLeft) {
+                                area = partbounds.x + sx;          // left edge; ties: lowest (below)
+                            } else if (config.placementType == PlacementTypeEnum::gravity) {
                                 area = 2.0 * rectWidth + partHeightWeight * rectHeight;
                             } else {
                                 area = rectWidth * rectHeight;
                             }
 
-                            if (config.gravityWeight > 0) {
+                            if (config.gravityWeight > 0 && !bottomLeft) {
                                 double partCx = partbounds.x + partbounds.width / 2.0 + sx;
                                 double partCy = partbounds.y + partbounds.height / 2.0 + sy;
                                 double dist = std::sqrt((partCx - gravityCx) * (partCx - gravityCx) +
@@ -2387,7 +2392,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
         // Recompute minwidth/minarea after compaction
         const bool ownFitnessWeight = !std::isnan(config.fitnessHeightWeight) && !config.faithful;
-        if (!placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful))) {
+        if (!placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful) ||
+                                config.placementType == PlacementTypeEnum::bottomLeft)) {
             // Recompute minwidth/minarea from compacted layout
             NFP allPtsFinal;
             for (i = 0; i < static_cast<int>(placed.size()); i++) {
@@ -2399,7 +2405,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             }
             auto bounds = GeometryUtil::getPolygonBounds(allPtsFinal);
             minwidth = bounds.width;
-            if (config.placementType == PlacementTypeEnum::gravity) {
+            if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::bottomLeft) {
                 minarea = 2.0 * bounds.width + (ownFitnessWeight ? config.fitnessHeightWeight : config.heightWeight) * bounds.height;
             } else {
                 minarea = bounds.width * bounds.height;
@@ -2549,7 +2555,9 @@ void NfpWorker::compactPlacements(
             bool foundBetter = false;
 
             const bool bboxScoring = (config.placementType == PlacementTypeEnum::gravity ||
-                                      config.placementType == PlacementTypeEnum::box);
+                                      config.placementType == PlacementTypeEnum::box ||
+                                      config.placementType == PlacementTypeEnum::bottomLeft);
+            const bool bottomLeft = config.placementType == PlacementTypeEnum::bottomLeft;
             const double abMinX = allbounds.x, abMinY = allbounds.y;
             const double abMaxX = allbounds.x + allbounds.width;
             const double abMaxY = allbounds.y + allbounds.height;
@@ -2578,10 +2586,11 @@ void NfpWorker::compactPlacements(
                     const double cmaxx = std::max(abMaxX, partbounds.x + partbounds.width + sx);
                     const double cmaxy = std::max(abMaxY, partbounds.y + partbounds.height + sy);
                     const double rw = cmaxx - cminx, rh = cmaxy - cminy;
-                    area = (config.placementType == PlacementTypeEnum::gravity)
+                    area = bottomLeft ? (partbounds.x + sx) + 1e-6 * (partbounds.y + sy)
+                           : (config.placementType == PlacementTypeEnum::gravity)
                                ? 2.0 * rw + config.heightWeight * rh
                                : rw * rh;
-                    if (config.gravityWeight > 0) {
+                    if (config.gravityWeight > 0 && !bottomLeft) {
                         double partCx = partbounds.x + partbounds.width / 2.0 + sx;
                         double partCy = partbounds.y + partbounds.height / 2.0 + sy;
                         double dist = std::sqrt((partCx - gravityCx) * (partCx - gravityCx) +

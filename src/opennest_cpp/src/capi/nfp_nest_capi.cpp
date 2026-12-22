@@ -64,7 +64,9 @@ double envNumber(const char* name, double fallback) {
 
 NestConfig toConfig(const NfpParams* p) {
     NestConfig c;
-    c.placementType  = static_cast<PlacementTypeEnum>(p->placementType);
+    // 0 box, 1 gravity, 2 squeeze, 3 bottom-left; anything else behaves as squeeze (as it always did).
+    c.placementType  = (p->placementType >= 0 && p->placementType <= 3) ? static_cast<PlacementTypeEnum>(p->placementType)
+                                                                      : PlacementTypeEnum::squeeze;
     c.rotations      = p->rotations > 0 ? p->rotations : 1;
     c.mutationRate   = p->mutationRate;
     c.populationSize = p->populationSize > 0 ? p->populationSize : 1;
