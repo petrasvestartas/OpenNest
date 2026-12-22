@@ -107,6 +107,19 @@ struct NestConfig {
     int rotationCandidateCap = 12;
     // Smart mode only: also try theta +/- tilt (degrees) for every own angle theta (0 = off).
     double rotationTiltDeg = 0;
+
+    // Keep input order (default: false). True: parts are placed one after another in the order they are
+    // supplied, copies of one part together; only rotation and position are optimised. A later part may still
+    // fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
+    // left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
+    //
+    // Decision, confirmed 2026-12-22: the option exists because users sometimes ask for it, and it fixes
+    // only the placement ORDER. Filling a gap on an earlier sheet stays allowed, since it saves material and
+    // never takes space from a part that comes earlier. There is no stricter "sheet 1 holds the first
+    // parts" mode.
+    // How: no largest-first seed, no order mutation, no size sorting in the rectangle fast path; the GA
+    // searches rotations only (PopulationItem::rotationLocked). Off = legacy, byte-identical.
+    bool inputOrder = false;
 };
 
 } // namespace nest

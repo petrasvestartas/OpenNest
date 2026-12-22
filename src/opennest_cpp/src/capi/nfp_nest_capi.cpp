@@ -29,6 +29,7 @@ static_assert(offsetof(NfpParams, exactVoids) == 136, "NfpParams layout changed"
 static_assert(offsetof(NfpParams, smartRotations) == 140, "NfpParams layout changed");
 static_assert(offsetof(NfpParams, rotationTiltDeg) == 144, "NfpParams layout changed");
 static_assert(sizeof(NfpParams) == 152, "NfpParams layout changed");
+static_assert(offsetof(NfpOptions, inputOrder) == 4, "NfpOptions layout changed");
 #endif
 
 namespace {
@@ -355,7 +356,7 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         items.push_back({ b.width + spacing, b.height + spacing, k, quarterTurn, ownQuarterTurn });
     }
 
-    auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked);
+    auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked, cfg.inputOrder);
 
     for (auto& p : ctx.Polygons) p->sheet = nullptr;   // reset; anything unplaced stays sheet==null
     for (const auto& pk : placed) {
@@ -383,7 +384,7 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
 
 // ============================================================================
 
-NFP_API int nfp_nest(
+NFP_API int nfp_nest_ex(
     int           part_count,
     const int*    part_vertex_counts,
     const double* part_xy,
@@ -399,6 +400,7 @@ NFP_API int nfp_nest(
     const int*    sheet_hole_vertex_counts,
     const double* sheet_hole_xy,
     const NfpParams* params,
+    const NfpOptions* options,
     double*       out_tx,
     double*       out_ty,
     double*       out_angle,
@@ -408,6 +410,7 @@ NFP_API int nfp_nest(
     double*       out_fitness)
 {
     if (!params || part_count <= 0 || sheet_count <= 0) return -1;
+    if (options && options->structSize < static_cast<int>(offsetof(NfpOptions, inputOrder) + sizeof(int))) return -1;
 
     g_cancel = false;
     g_progress = 0;
@@ -435,6 +438,7 @@ NFP_API int nfp_nest(
     } deadlineGuard;
 
     NestConfig cfg = toConfig(params);
+    cfg.inputOrder = options && options->inputOrder != 0;
     const int mode = params->mode;
 
     // stagnationGens semantics: >0 explicit; -1 never early-exit; 0 = AUTO — defaults to 30
@@ -608,6 +612,38 @@ NFP_API int nfp_nest(
 
     return readOutputs(ctx, instancePart, out_tx, out_ty, out_angle,
                        out_sheet_id, out_part_index, out_n_sheets, out_fitness);
+}
+
+NFP_API int nfp_nest(
+    int           part_count,
+    const int*    part_vertex_counts,
+    const double* part_xy,
+    const int*    part_quantities,
+    const int*    part_rotations,
+    const int*    part_hole_counts,
+    const int*    part_hole_vertex_counts,
+    const double* part_hole_xy,
+    int           sheet_count,
+    const int*    sheet_vertex_counts,
+    const double* sheet_xy,
+    const int*    sheet_hole_counts,
+    const int*    sheet_hole_vertex_counts,
+    const double* sheet_hole_xy,
+    const NfpParams* params,
+    double*       out_tx,
+    double*       out_ty,
+    double*       out_angle,
+    int*          out_sheet_id,
+    int*          out_part_index,
+    int*          out_n_sheets,
+    double*       out_fitness)
+{
+    return nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                       part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                       sheet_count, sheet_vertex_counts, sheet_xy,
+                       sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                       params, nullptr, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                       out_n_sheets, out_fitness);
 }
 
 NFP_API int nfp_pack(

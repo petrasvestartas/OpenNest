@@ -29,6 +29,9 @@ public:
     // NestConfig::smartRotations is off. Travels with the part like rotationCount.
     std::vector<float> ownAngles;
 
+    // Set per candidate from PopulationItem::rotationLocked (NestConfig::inputOrder only).
+    bool rotationLocked = false;
+
     std::vector<Point> Points;
     std::vector<bool> exactFlags;  // per-vertex "exact" flag (lazy: empty = all exact)
     std::vector<std::shared_ptr<NFP>> children;

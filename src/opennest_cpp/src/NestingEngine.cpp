@@ -230,9 +230,8 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
             }
         }
 
-        // Sort by area descending
-        if (config.orderSearch)   // order-deciding: largest first; off = keep the caller's order
-        std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
+        // Sort by area descending (inputOrder: `parts` is already in the user's order)
+        if (!config.inputOrder) std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
             return std::fabs(GeometryUtil::polygonArea(*a)) > std::fabs(GeometryUtil::polygonArea(*b));
         });
 
@@ -330,8 +329,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 }
             }
         }
-        if (config.orderSearch)   // order-deciding: largest first; off = keep the caller's order
-        std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
+        if (!config.inputOrder) std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
             return std::fabs(GeometryUtil::polygonArea(*a)) > std::fabs(GeometryUtil::polygonArea(*b));
         });
         ga = std::make_unique<GeneticAlgorithm>(adam, config);
@@ -395,6 +393,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             d.config.heightWeight = config.policyHeightWeight(srcInd.policy);
         }
         d.individual.Rotation = srcInd.Rotation;
+        d.individual.rotationLocked = srcInd.rotationLocked;
         d.individual.placements.reserve(srcInd.placements.size());
         for (size_t j = 0; j < srcInd.placements.size(); j++) {
             auto cl = std::make_shared<NFP>(cloneTree(*srcInd.placements[j]));

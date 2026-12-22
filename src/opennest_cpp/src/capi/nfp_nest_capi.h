@@ -97,6 +97,46 @@ NFP_API int nfp_nest(
     int*          out_n_sheets,             // single
     double*       out_fitness);             // single
 
+// Options added after NfpParams was frozen. NfpParams carries no size, so a field appended to it would be
+// read from past the end of an old caller's struct; this block does carry one and may grow at its end.
+typedef struct NfpOptions {
+    int structSize;         // sizeof(NfpOptions) as the caller compiled it (REQUIRED)
+    // bool. Keep input order (default: false). True: parts are placed one after another in the order they are
+    // supplied, copies of one part together; only rotation and position are optimised. A later part may still
+    // fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
+    // left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
+    // Left-out parts have out_sheet_id -1.
+    int inputOrder;
+} NfpOptions;
+
+// nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`
+// right after `params`; the outputs keep the same expansion order. options == NULL is exactly nfp_nest.
+// Returns -1 when options->structSize is too small to hold inputOrder.
+NFP_API int nfp_nest_ex(
+    int           part_count,
+    const int*    part_vertex_counts,
+    const double* part_xy,
+    const int*    part_quantities,
+    const int*    part_rotations,
+    const int*    part_hole_counts,
+    const int*    part_hole_vertex_counts,
+    const double* part_hole_xy,
+    int           sheet_count,
+    const int*    sheet_vertex_counts,
+    const double* sheet_xy,
+    const int*    sheet_hole_counts,
+    const int*    sheet_hole_vertex_counts,
+    const double* sheet_hole_xy,
+    const NfpParams*  params,
+    const NfpOptions* options,
+    double*       out_tx,
+    double*       out_ty,
+    double*       out_angle,
+    int*          out_sheet_id,
+    int*          out_part_index,
+    int*          out_n_sheets,
+    double*       out_fitness);
+
 // Row-major grid layout (NO nesting; the compas_nest `pack()` semantics). Parts are
 // expanded by quantity and placed left-to-right; each cell advances by the part's own
 // bbox width + gap_x, a row's height is its tallest part + gap_y. Two wrapping modes:
