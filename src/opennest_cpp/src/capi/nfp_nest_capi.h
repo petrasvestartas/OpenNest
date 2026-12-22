@@ -20,7 +20,7 @@
 // Blittable parameter block. Mirrors SvgNestConfig + run-control. Natural
 // alignment (x64) matches C# [StructLayout(LayoutKind.Sequential)].
 typedef struct NfpParams {
-    int    placementType;   // 0=box, 1=gravity, 2=squeeze
+    int    placementType;   // 0=box, 1=gravity, 2=squeeze, 3=bottom-left (leftmost, then lowest)
     int    rotations;       // discrete rotation count (e.g. 4)
     int    mutationRate;    // GA mutation rate (applied as 0.01*rate)
     int    populationSize;  // GA pool size (one generation = this many candidates)

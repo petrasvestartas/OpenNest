@@ -64,7 +64,9 @@ double envNumber(const char* name, double fallback) {
 
 NestConfig toConfig(const NfpParams* p) {
     NestConfig c;
-    c.placementType  = static_cast<PlacementTypeEnum>(p->placementType);
+    // 0 box, 1 gravity, 2 squeeze, 3 bottom-left; anything else behaves as squeeze (as it always did).
+    c.placementType  = (p->placementType >= 0 && p->placementType <= 3) ? static_cast<PlacementTypeEnum>(p->placementType)
+                                                                      : PlacementTypeEnum::squeeze;
     c.rotations      = p->rotations > 0 ? p->rotations : 1;
     c.mutationRate   = p->mutationRate;
     c.populationSize = p->populationSize > 0 ? p->populationSize : 1;
@@ -792,7 +794,7 @@ NFP_API int nfp_nest_ex(
             "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
             wallMs, placeMsTotal, 100.0 * placeMsTotal / (wallMs > 0 ? wallMs : 1),
             ctx.Nest.background.callCounter.load(), genParallel ? "gen-parallel" : "serial");
-        std::fprintf(stderr, "[NFP_PROFILE] outerNfp+shift=%.0fms union=%.0fms diff+score=%.0fms compaction=%.0fms innerNfp=%.0fms\n",
+        std::fprintf(stderr, "[NFP_PROFILE] outerNfp+shift=%.0fms union=%.0fms diff+score=%.0fms (contact %.0fms) innerNfp=%.0fms\n",
             NfpWorker::ProfNs[0].load() / 1e6, NfpWorker::ProfNs[1].load() / 1e6, NfpWorker::ProfNs[2].load() / 1e6,
             NfpWorker::ProfNs[3].load() / 1e6, NfpWorker::ProfNs[4].load() / 1e6);
     }

@@ -1,0 +1,93 @@
+name: Test package (no release)
+
+# Builds the plug-in for a try-out in Rhino BEFORE a release. Started by hand only. It has read access to the
+# repository and no Yak token, so it can neither publish a package nor change the version. The finished folders are
+# attached to the run as downloads (Actions -> this run -> Artifacts) for 14 days.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac_engines:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native engines (x86_64 + arm64)
+        run: |
+          set -e
+          mkdir -p mac_out
+          for e in "opennest_cpp nfp_nest" "nest_physics_cpp nest_physics" "nest_spectral_cpp nest_spectral"; do
+            set -- $e
+            cmake -S src/$1 -B src/$1/build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64"
+            cmake --build src/$1/build --target $2 -j3
+            cp src/$1/build/$2.dylib mac_out/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-engines
+          path: mac_out/*.dylib
+          if-no-files-found: error
+
+  plugin:
+    needs: mac_engines
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build native engines (Windows x64)
+        shell: bash
+        run: |
+          set -e
+          for e in "opennest_cpp nfp_nest" "nest_physics_cpp nest_physics" "nest_spectral_cpp nest_spectral"; do
+            set -- $e
+            cmake -S src/$1 -B src/$1/build -A x64
+            cmake --build src/$1/build --config Release --target $2
+          done
+      - name: Build the Grasshopper plug-in and the Rhino command (all targets)
+        shell: bash
+        run: |
+          set -e
+          dotnet build src/opennest_2/opennest_2.csproj -c Release
+          dotnet build src/opennest_commands/opennest_commands.csproj -c Release
+      - name: Build the Grasshopper 2 plug-in
+        continue-on-error: true
+        run: dotnet build src/opennest_gh2/opennest_gh2.csproj -c Release
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-engines
+          path: mac_engines
+      - name: Collect the folders
+        shell: bash
+        run: |
+          set -e
+          collect() {  # target folder, plug-in target, command target, engine files
+            mkdir -p "$1"
+            cp -r src/opennest_2/bin/Release/$2/. "$1/"
+            cp src/opennest_commands/bin/Release/$3/opennest_commands.* "$1/"
+            rm -f "$1"/*.pdb
+          }
+          collect out/rhino8_windows_net     net7.0-windows net7.0-windows
+          collect out/rhino8_windows_net48   net48          net48
+          collect out/rhino8_mac             net7.0         net7.0
+          rm -f out/rhino8_mac/nfp_nest.dll out/rhino8_mac/nest_physics.dll out/rhino8_mac/nest_spectral.dll
+          cp mac_engines/*.dylib out/rhino8_mac/
+          for d in out/rhino8_windows_net out/rhino8_windows_net48; do
+            for e in nfp_nest nest_physics nest_spectral; do test -f $d/$e.dll || { echo "missing $d/$e.dll"; exit 1; }; done
+          done
+          if [ -f src/opennest_gh2/bin/Release/net8.0/opennest_gh2.rhp ]; then
+            mkdir -p out/rhino9_grasshopper2
+            cp src/opennest_gh2/bin/Release/net8.0/opennest_gh2.* out/rhino9_grasshopper2/
+            cp out/rhino8_windows_net/opennest_2.gha out/rhino8_windows_net/*nest*.dll out/rhino9_grasshopper2/
+          fi
+          echo "commit $GITHUB_SHA" > out/VERSION.txt
+          find out -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opennest-test-package
+          path: out
+          retention-days: 14
+          if-no-files-found: error

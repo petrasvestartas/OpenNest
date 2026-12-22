@@ -7,7 +7,10 @@ namespace nest {
 enum class PlacementTypeEnum {
     box = 0,
     gravity = 1,
-    squeeze = 2
+    squeeze = 2,
+    // Bottom-left: the position whose left edge is furthest left, then the lowest (the sheet is
+    // filled column by column from its origin). No bounding-box or contact term.
+    bottomLeft = 3
 };
 
 /// Nesting configuration
