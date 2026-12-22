@@ -215,6 +215,22 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
         parts.push_back(poly(c, 7));
         parts.push_back(poly({{0, 0}, {150, 0}, {150, 30}, {0, 30}}, 8));
     }
+    // seeded open rings of other proportions, a five-lobed blob and a comb: shapes whose per-piece
+    // unions enclose holes, the case the union in levels has to get right
+    for (int v = 0; v < 2; v++) {
+        Ring c;
+        const double gap = 0.25 + 0.5 * v, ro = 70 + 25 * v, ri = ro * (0.5 + 0.2 * v);
+        const int n = 14 + 10 * v;
+        for (int k = 0; k <= n; k++) { double a = gap + (2 * M_PI - 2 * gap) * k / n; c.push_back({ro * std::cos(a), ro * std::sin(a)}); }
+        for (int k = 0; k <= n; k++) { double a = 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / n; c.push_back({ri * std::cos(a), ri * std::sin(a)}); }
+        parts.push_back(poly(c, 9 + v));
+    }
+    {
+        Ring b;
+        for (int k = 0; k < 60; k++) { double a = 2 * M_PI * k / 60, r = 50 * (1 + 0.25 * std::cos(5 * a)); b.push_back({r * std::cos(a), r * std::sin(a)}); }
+        parts.push_back(poly(b, 11));
+        parts.push_back(poly({{0, -15}, {80, -15}, {80, 60}, {70, 60}, {70, 0}, {50, 0}, {50, 60}, {40, 60}, {40, 0}, {20, 0}, {20, 60}, {10, 60}, {10, 0}, {0, 0}}, 12));
+    }
     const float angles[] = {0.f, 90.f, 180.f, 270.f, 45.f, 37.5f, 123.4560546875f /* 126419/1024 */, 301.7578125f};
     for (float a : angles) CHECK(NfpWorker::latticeAngle(a));
 
@@ -255,7 +271,7 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
             }
         }
     }
-    CHECK(compared == 243);
+    CHECK(compared == 507);
     CHECK(symConvex.sourcePieces.size() == parts.size());
     // the symmetric caches computed far fewer sums than (ordered pair, angle, angle) requests
     CHECK(sym.callCounter.load() < direct.callCounter.load() + 1 || direct.callCounter.load() == 0);
