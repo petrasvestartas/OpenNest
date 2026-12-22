@@ -12,13 +12,12 @@ using opennest_2;
 
 // A definition saved by an older version must not change how Geometry Srf reads its Attributes, which went from
 // list to tree (forum topic 225628). The inputs of +/- components are built from the file, as done here.
-internal static class Program
+internal static class SavedInputsTest
 {
     private static readonly Guid GeometrySrf = new Guid("D5A5685A-5BF3-45A2-1C32-1A54A0D1A10E");
 
-    private static int Main(string[] args)
+    public static bool Run(string root)
     {
-        string root = args.Length > 0 ? args[0] : Path.Combine(Directory.GetCurrentDirectory(), "docs", "components", "files");
         int components = 0, changedByFile = 0, wrong = 0;
         foreach (string path in Directory.GetFiles(root, "*.ghx", SearchOption.AllDirectories))
         {
@@ -43,7 +42,7 @@ internal static class Program
         }
         Console.WriteLine(components + " Geometry Srf components read, access changed by the file in " + changedByFile + ", still wrong in " + wrong);
         // without a file that changes the access the test would prove nothing
-        return wrong == 0 && changedByFile > 0 ? 0 : 1;
+        return wrong == 0 && changedByFile > 0;
     }
 
     private static IEnumerable<IGH_Param> Inputs(GH_IReader container)

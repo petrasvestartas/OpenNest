@@ -14,6 +14,11 @@ GitHub Releases. Each entry describes what the release actually changed.
   missing parts got the first value (2, 3, 2, 2, 2) or, in Geometry (Rhino), every part got 1. **Definitions
   with a list shorter or longer than the number of parts can nest different quantities.** One value, or one
   per part, works as before (in Geometry (Rhino) one value now applies to all parts).
+- Fixed: with "Memory load *.GHA assemblies using COFF byte arrays" ticked in GrasshopperDeveloperSettings, the
+  solvers did not find their library and gave no result (Rhino 8 with .NET; Rhino on .NET Framework still needs
+  the box unticked).
+- Fixed: OpenNest1, OpenNest2 and OpenNestCollision ended without output and without a message when a solve
+  failed. They now show the reason, and how many parts were left out.
 - Fixed: Geometry (Surfaces) in definitions from older versions, including the example file, stopped with
   "GetDataTree() can only be called on a parameter with access set to GH_ParamAccess.tree".
 - Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
