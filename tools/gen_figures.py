@@ -412,6 +412,14 @@ def fig_wiring(name, rel, focus):
             out_at[txt(body, "InstanceGuid")] = (x + w, y + h / 2)
             wires += [(i.text, (x, y + h / 2)) for i in body.findall("./items/item") if i.get("name") == "Source"]
         boxes.append((kind, label, value, x, y, w, h, rows))
+    # keep only what is connected to the component: loose objects elsewhere on the canvas would blow up the figure
+    at = lambda p: next((i for i, b in enumerate(boxes) if b[3] - 1 <= p[0] <= b[3] + b[5] + 1 and b[4] <= p[1] <= b[4] + b[6]), None)
+    links = [(at(out_at[s]), at(p)) for s, p in wires if s in out_at]
+    keep = {i for i, b in enumerate(boxes) if b[0] in focus and b[7]} or set(range(len(boxes)))
+    while more := {j for l in links if set(l) & keep for j in l} - keep - {None}:
+        keep |= more
+    wires = [(s, p) for s, p in wires if at(p) in keep]
+    boxes = [b for i, b in enumerate(boxes) if i in keep]
     x0, y0 = min(b[3] for b in boxes) - 12, min(b[4] for b in boxes) - 12
     W, H = max(b[3] + b[5] for b in boxes) - x0 + 12, max(b[4] + b[6] for b in boxes) - y0 + 12
     svg = [f'<svg viewBox="{x0:.0f} {y0:.0f} {W:.0f} {H:.0f}" style="min-width:{min(W, 620):.0f}px;max-width:{W * 1.15:.0f}px" role="img" aria-label="Wiring of {html.escape(rel)}">']
