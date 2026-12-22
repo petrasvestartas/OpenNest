@@ -15,6 +15,7 @@ import html
 import math
 import os
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 from shapely import affinity
@@ -75,8 +76,10 @@ def lib(name):
 
 
 class Part:
-    def __init__(self, outer, copies=1, holes=(), rotations=0, group=0):
+    def __init__(self, outer, copies=1, holes=(), rotations=0, group=0, drawn=None):
+        """drawn: the real outline, if the solver gets a simpler one in outer."""
         self.outer, self.copies, self.holes, self.rotations, self.group = outer, copies, list(holes), rotations, group
+        self.drawn = drawn
 
 
 def rect(w, h, x=0, y=0): return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
@@ -101,7 +104,7 @@ def placed(items, sid, xf, sheets):
     for p, s, (tx, ty, deg, mirror) in zip(items, sid, xf):
         if s < 0:
             continue
-        g = Polygon(p.outer, p.holes)
+        g = Polygon(p.drawn or p.outer, p.holes)
         if mirror:
             g = affinity.scale(g, -1, 1, origin=(0, 0))
         res.append((s, p, affinity.translate(affinity.rotate(g, deg, origin=(0, 0)), tx, ty)))
@@ -196,9 +199,9 @@ def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group,
     return f'<div class="fig-panel"><p><strong>{html.escape(title)}</strong>{note}</p>{"".join(out)}</div>'
 
 
-def write(name, panels, caption, wide=False):
+def write(name, panels, caption, wide=False, three=False):
     os.makedirs(OUT, exist_ok=True)
-    cls = "fig fig-wide" if wide else "fig"
+    cls = "fig fig-wide" if wide else "fig fig-three" if three else "fig"
     text = f'<figure class="{cls}">\n<div class="fig-panels">\n' + "\n".join(panels) + \
            f'\n</div>\n<figcaption>{caption}</figcaption>\n</figure>\n'
     with open(os.path.join(OUT, name + ".html"), "w", encoding="utf-8", newline="\n") as f:
@@ -283,6 +286,57 @@ def fig_rotation_groups():
     write("rotation_groups", panels, "Group A (grey) and group B (pink) in one nest, OpenNest2 with <strong>Rotations</strong> "
           f"{ex.GROUP_SOLVER_ROTATIONS}. Left: no limit. Right: group A may only make quarter turns, group B stays free. "
           "The line in each grey part shows the direction it was drawn in. Real solver output on made-up parts.")
+
+
+def simplified(ring, amount):
+    """The Simplify component (on_simplify_outline): fewer vertices, never inside the original."""
+    out, off = (C.c_double * (4 * len(ring) + 64))(), C.c_double()
+    n = lib("nfp_nest").on_simplify_outline(len(ring), dbls(flat([ring])), C.c_double(amount), 2 * len(ring) + 32, out, C.byref(off))
+    assert n > 2
+    return [(out[2 * i], out[2 * i + 1]) for i in range(n)]
+
+
+def hull(ring):
+    """The Hull input (on_convex_hull)."""
+    order = (C.c_int * (len(ring) + 1))()
+    n = lib("nfp_nest").on_convex_hull(len(ring), dbls([c for x, y in ring for c in (x, y, 0.0)]), len(ring) + 1, order)
+    pts = [ring[order[i]] for i in range(n)]
+    return pts[:-1] if pts[0] == pts[-1] else pts
+
+
+def fig_outline_detail():
+    """One notched part: drawn, simplified and convex hull, and what each choice does to the nest."""
+    w, h = 430, 390
+    corner = lambda cx, cy, r, a: [(cx + r * math.cos(math.radians(a + t)), cy + r * math.sin(math.radians(a + t))) for t in range(0, 91, 9)]
+    bracket = corner(40, 40, 40, 180) + corner(160, 40, 40, 270) + [(200, 50)] + corner(85, 75, 25, 180)[::-1] + \
+        corner(85, 105, 25, 90)[::-1] + [(200, 130)] + corner(160, 140, 40, 0) + corner(40, 140, 40, 90)
+    slug = corner(30, 30, 30, 180) + corner(100, 30, 30, 270) + corner(100, 40, 30, 0) + corner(30, 40, 30, 90)
+    choices = [("As drawn", lambda r: r), ("Simplified by 2", lambda r: simplified(r, 2.0)), ("Hull", hull)]
+    panels = []
+    for name, use in choices:
+        new = use(bracket)
+        assert Polygon(new).buffer(1e-6).contains(Polygon(bracket)), name
+        panels.append(outline_svg(bracket, new, name, f"{len(new)} vertices"))
+    for name, use in choices:
+        parts = [Part(use(bracket), 4, drawn=bracket), Part(use(slug), 4, group=1, drawn=slug)]
+        t = time.perf_counter()
+        layout, _, n = nfp(parts, w, h, 1, rotations=4, curveTolerance=0.72, clipperScale=1e5, clipByRects=1, exploreConcave=1,
+                           generations=10, numSeeds=0, edgeSamples=-1, exactNfp=1, stagnationGens=30, smartRotations=1)
+        print(f"  {name}: {len(layout)} of {n}, {time.perf_counter() - t:.2f} s", flush=True)
+        panels.append(sheets_svg(layout, w, h, 1, name, f"{len(layout)} of {n} parts", per_row=1))
+    write("outline_detail", panels, "Top: the outline the solver works with (pink) over the real part (grey). Bottom: the same eight "
+          "made-up parts nested by OpenNest2 with each outline. The simplified outline still has the notch, so the small parts go "
+          "in; the hull has closed it. Real solver output.", three=True)
+
+
+def outline_svg(real, used, title, note):
+    x0, y0, x1, y1 = Polygon(used).union(Polygon(real)).bounds
+    k = 340 / (x1 - x0 + 8)
+    at = lambda r: path(Polygon(r), (4 - x0) * k, (y1 + 4) * k, k)
+    dots = "".join(f'<circle class="f-dot" cx="{(x + 4 - x0) * k:.1f}" cy="{(y1 + 4 - y) * k:.1f}" r="2.6"/>' for x, y in used)
+    return f'<div class="fig-panel"><p><strong>{html.escape(title)}</strong> <span>{html.escape(note)}</span></p>' \
+           f'<svg viewBox="0 0 340 {(y1 - y0 + 8) * k:.0f}" role="img" aria-label="{html.escape(title)}, {html.escape(note)}">' \
+           f'<path class="f-part" d="{at(real)}"/><path class="f-outline" d="{at(used)}"/>{dots}</svg></div>'
 
 
 def fig_constructive():
@@ -477,7 +531,8 @@ def fig_wiring(name, rel, focus):
           f"Wiring in <code>{os.path.basename(rel)}</code>, drawn from the file. This is a diagram, not a screenshot.", wide=True)
 
 
-FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_groups": fig_rotation_groups, "constructive": fig_constructive, "nest3d": fig_nest3d}
+FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_groups": fig_rotation_groups, "outline_detail": fig_outline_detail,
+        "constructive": fig_constructive, "nest3d": fig_nest3d}
 WIRING = {
     "opennest1": ("opennest1/opennest1.ghx", ["OpenNest1"]), "opennest2": ("opennest2/opennest2.ghx", ["OpenNest2"]),
     "opennest_collision": ("opennest_collision/opennestcollision.ghx", ["OpenNestCollision"]),
