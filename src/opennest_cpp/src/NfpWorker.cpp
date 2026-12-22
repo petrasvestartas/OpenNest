@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <array>
 #include "ConvexDecomp.h"
+#include <algorithm>
 #include <iostream>
 #include <cmath>
 #include <cstring>
@@ -1683,6 +1684,22 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
 // placeParts — the core placement algorithm
 // =============================================================================
 
+// Same outline and holes, wherever the sheet lies.
+static bool sameShape(const NFP& a, const NFP& b) {
+    if (a.length() == 0 || a.children.size() != b.children.size()) return false;
+    const Point oa = a[0], ob = b[0];
+    const auto sameRing = [&](const NFP& p, const NFP& q) {
+        if (p.length() != q.length()) return false;
+        for (int k = 0; k < p.length(); k++)
+            if (std::fabs((p[k].x - oa.x) - (q[k].x - ob.x)) > 1e-6 || std::fabs((p[k].y - oa.y) - (q[k].y - ob.y)) > 1e-6)
+                return false;
+        return true;
+    };
+    if (!sameRing(a, b)) return false;
+    for (size_t c = 0; c < a.children.size(); c++) if (!sameRing(*a.children[c], *b.children[c])) return false;
+    return true;
+}
+
 SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, std::vector<std::shared_ptr<NFP>> parts, const NestConfig& config, int nestindex) {
     SheetPlacement nullResult;
     nullResult.fitness = std::nullopt;
@@ -2435,9 +2452,13 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             item.sheetSource = sheet->source.value();
             item.sheetplacements = placements;
             allplacements.push_back(item);
-        } else if (!config.inputOrder || aborted()) {
+        } else if ((config.faithful && !config.inputOrder) || aborted()) {
             break;
-        }   // inputOrder: a sheet that takes nothing does not end the sequence, a later one may be larger
+        } else if (!config.inputOrder) {
+            // Equal sheets would stay empty too; go on with the next one of another shape, it may be larger.
+            sheets.erase(sheets.begin(), std::find_if(sheets.begin(), sheets.end(),
+                                                      [&](const auto& next) { return !sameShape(*sheet, *next); }));
+        }
 
         if (sheets.empty()) break;
     }
