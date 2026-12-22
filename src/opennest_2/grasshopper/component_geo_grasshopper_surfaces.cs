@@ -59,7 +59,7 @@ namespace opennest_2
             pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part.", GH_ParamAccess.list);
             pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nParts: outer grows / holes shrink so placed parts keep this gap.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
             pManager.AddIntegerParameter("Rotations", "Rotations",
-                "OPTIONAL per-part rotation constraint (one value per part, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).\n" +

@@ -324,14 +324,17 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         const auto& p = *ctx.Polygons[k];
         auto b = GeometryUtil::getPolygonBounds(p);
         pinfo[k] = { b.x, b.y, b.width, b.height };
-        int rc = p.rotationCount > 0 ? p.rotationCount : cfg.rotations;   // per-part override
+        // Per-part override: a quarter turn is on the part's own 360/N grid only when N is a multiple of 4
+        // (2 = half turns only, e.g. grain direction; a half turn leaves a rectangle's footprint unchanged).
+        const bool ownQuarterTurn = p.rotationCount > 0 && p.rotationCount % 4 == 0;
+        const bool quarterTurn = p.rotationCount > 0 ? ownQuarterTurn : cfg.rotations >= 2;
         // canRotate = may this part turn under the CURRENT settings; canRotateMin = may it turn
         // even with the global rotation count at its lowest (i.e. its own override says so). The
         // packer needs both so its rotation-floor passes reproduce the exact layout the user would
         // get by turning rotation off, and "more rotation" can never place FEWER parts. (It can
         // still use more sheets when the sheet supply runs out — see the guarantee spelled out
         // above packMaxRects in RectPack.h; the extra sheets always carry extra parts.)
-        items.push_back({ b.width + spacing, b.height + spacing, k, rc >= 2, p.rotationCount >= 2 });
+        items.push_back({ b.width + spacing, b.height + spacing, k, quarterTurn, ownQuarterTurn });
     }
 
     auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked);

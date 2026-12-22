@@ -1124,6 +1124,9 @@ namespace opennest_2
                         {
                             var g = Unwrap<nest_rhino_lib.nest_geo>(goo);
                             if (g == null || g.boundary_sorted == null) continue;
+                            // Copies and per-part Rotations live beside the outlines: editing only them must re-solve too.
+                            if (g.copies != null) { MixI(g.copies.Count); foreach (int v in g.copies) MixI(v); }
+                            if (g.rotations != null) { MixI(g.rotations.Count); foreach (int v in g.rotations) MixI(v); }
                             foreach (var part in g.boundary_sorted)
                                 foreach (var loop in part)
                                 {
