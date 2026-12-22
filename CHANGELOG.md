@@ -25,6 +25,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   with "Object reference not set". They are now left out and named in a warning. An open sheet polyline is closed.
 - Sheets and Sheets (Surfaces) take curved outlines. OpenNest1 takes circles, rectangles and extrusions, which it
   left out without a message.
+- Fixed: Rhino Objects stopped on deleted objects and on outlines that are all curved. Components no longer need an open
+  document, for example in Rhino.Compute; only Text and baking do.
 - Fixed: Unroll read text only when points were connected too, and did not take a surface.
 - Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
 - Fixed: OpenNest1 with Tolerance 0 nested the convex hull of every part, so notches were lost. 0 now means outlines
