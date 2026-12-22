@@ -329,3 +329,33 @@ small jobs. shapes1 is the only one beyond one standard error; not explained yet
   order before touching the placement rule again.
 - Hull-utilisation placement rule and F = sum(U^2) for bins (research/sota_2026/nfp.md items 3 and 4): not done.
 - Hand the final layout to nest_physics for compression (item 7).
+
+### BUG fixed: simplifiedSearch with copies (quantity above 1)
+The exact pass passes every copy as its own part in replay order and gave copies their part's source id;
+NestingContext groups parts by source id, so instances were regrouped: the replay order was lost and
+transforms went to other copies (overlaps, parts off the sheet; rings + bars, 4 of 60 sweep runs). Copies
+now stay separate parts and share NFPs through NestConfig::sourceAlias. Test
+simplified_search_with_copies_is_valid. Sweep: `exact_mode_sweep.py lib N seeds rings simplified`.
+The default path was not affected (the option is off).
+
+### simplifiedSearch against exact, 10 x 10, one thread (10 seeds strips, 3 seeds synthetic)
+Same layouts as exact on albano, dagli, fu, jakobs1, mao, marques, shirts, trousers (few-point outlines:
+the option falls back or replays the same result) at 1.0 to 1.6 times the time. swim (the one strip with
+many-point curves): median 63.55 against 65.63, same time. Synthetic: holes 5.4 s against 12.0 s, thin
+0.9 against 1.9, rotations 2.5 against 4.1 (and 1.249 against 1.337 sheets-equivalent), identical 0.7
+against 1.2; but mixed_sheets 26 s against 16 s and multi_sheet 32 s against 16 s (2.888 against 2.857).
+Small many-point jobs (tools/simplify_bench.py): 2 to 7 times faster than exact, same sheets.
+Verdict: not a default. Exact became fast enough that the second pass often costs more than the search
+saves; keep the option for jobs with hundreds of points per outline.
+
+### Why more generations bring little (NFP_PROFILE=2 prints the best fitness per generation)
+mao, seed 1, classic: strip density 76.05 % at 10, 30 and 100 generations. The best fitness does change
+(generations 2, 3, 8, 9) but only in the gravity term (2w + h of each sheet's bounding box), which is not
+the used length; 219 of 270 created individuals were new, so duplicates are not the main cause. Two causes:
+(1) the classic fitness does not measure what the strip result measures, (2) moves are local (adjacent
+swaps at 10 %, crossover of near-identical parents that all descend from the area-sorted order) and with 8
+or fewer rotations the rotation gene is ignored by the placement, so 100 evaluations explore a small
+neighbourhood of one order. extendedSearch (length fitness, no duplicates, insert moves, per-part rule gene)
+keeps improving: mao 78.76 (10 gen, median) / 79.76 (30) / 80.13 (100); dagli 85.57 (30) / 85.66 (100),
+with the last improvements at generations 32 and 74: still slow, since the moves stay local.
+Next: restarts from perturbed elites when the best has not changed for k generations, and block moves.

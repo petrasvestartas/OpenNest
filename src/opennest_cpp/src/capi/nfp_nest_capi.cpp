@@ -722,6 +722,7 @@ NFP_API int nfp_nest_ex(
     ctx.StartNest();
     const bool timed = params->timeBudgetSecs > 0;
     const bool profile = std::getenv("NFP_PROFILE") != nullptr;
+    const bool profileGens = profile && std::atoi(std::getenv("NFP_PROFILE")) >= 2;   // one line per generation
     // Generation-parallel path: evaluate each GA generation's candidates concurrently on a shared
     // NFP cache (mode 1 / default + useParallel). One iteration = one whole generation. This is the
     // big first-run speedup for exact mode; it is result-equivalent to the serial loop.
@@ -767,6 +768,7 @@ NFP_API int nfp_nest_ex(
             double f = bestFit;
             if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_fitness = f; }
             updateSnapshot(ctx, instancePart);
+            if (profileGens) std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", gen, f);
             if (stagnationBreak(f)) break;
         }
     } else {
@@ -788,6 +790,7 @@ NFP_API int nfp_nest_ex(
             updateSnapshot(ctx, instancePart);
             // Evaluate stagnation once per generation so `stagnationGens` counts generations
             // (not candidate steps) consistently with the gen-parallel path.
+            if (profileGens && step % pop == 0) std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", genNow, f);
             if (genNow != lastGen) { lastGen = genNow; if (stagnationBreak(f)) break; }
         }
     }
@@ -798,6 +801,9 @@ NFP_API int nfp_nest_ex(
             "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
             wallMs, placeMsTotal, 100.0 * placeMsTotal / (wallMs > 0 ? wallMs : 1),
             ctx.Nest.background.callCounter.load(), genParallel ? "gen-parallel" : "serial");
+        if (ctx.Nest.ga)
+            std::fprintf(stderr, "[NFP_PROFILE] individuals created after the first generation: %ld, not seen before: %ld\n",
+                         ctx.Nest.ga->statCreated, ctx.Nest.ga->statNew);
         std::fprintf(stderr, "[NFP_PROFILE] outerNfp+shift=%.0fms union=%.0fms diff+score=%.0fms (contact %.0fms) innerNfp=%.0fms\n",
             NfpWorker::ProfNs[0].load() / 1e6, NfpWorker::ProfNs[1].load() / 1e6, NfpWorker::ProfNs[2].load() / 1e6,
             NfpWorker::ProfNs[3].load() / 1e6, NfpWorker::ProfNs[4].load() / 1e6);
