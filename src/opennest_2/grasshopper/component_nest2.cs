@@ -201,7 +201,14 @@ namespace opennest_2
                         : ("batch " + batch + "/" + _batchCount + "   gen " + g + " / " + _totalGenerations + "   (ESC = stop)");
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                     {
-                        try { if (_phase == Phase.Computing) { OnDisplayExpired(true); Rhino.RhinoDoc.ActiveDoc?.Views.Redraw(); } }
+                        try
+                        {
+                            if (_phase != Phase.Computing) return;
+                            OnDisplayExpired(true);
+                            if (nest == null || ReferenceEquals(nest.LiveSheets, _previewSheets)) return;
+                            _previewSheets = nest.LiveSheets;          // static backdrop while the batches solve
+                            Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();
+                        }
                         catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
                     }));
                 }
@@ -218,11 +225,16 @@ namespace opennest_2
                         {
                             if (_phase == Phase.Computing && nest != null)
                             {
+                                var borders = nest.LiveBorders;            // the same list while the layout stays the same
+                                bool changed = !ReferenceEquals(nest.LiveSheets, _previewSheets) || !ReferenceEquals(borders, _previewBorders);
                                 _previewSheets = nest.LiveSheets;
-                                _previewBorders = nest.LiveBorders;
+                                _previewBorders = borders;
                                 OnDisplayExpired(true);                    // repaint the capsule/label
-                                ExpirePreview(true);                       // drop cached preview -> DrawViewportWires re-runs
-                                Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();  // repaint the 3D viewport
+                                if (changed)
+                                {
+                                    ExpirePreview(true);                       // drop cached preview -> DrawViewportWires re-runs
+                                    Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();  // repaint the 3D viewport
+                                }
                             }
                         }
                         catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
@@ -530,11 +542,7 @@ namespace opennest_2
                 }
 
                 _batchCount = batchCount;
-                if (_batchCount >= 2)
-                {
-                    _previewSheets = _pendingNest.LiveSheets;   // static backdrop while the batches solve
-                    _previewBorders = new List<Polyline>();
-                }
+                if (_batchCount >= 2) _previewBorders = new List<Polyline>();
                 _pendingNestGeo = merged;
                 _totalGenerations = max_iterations;
                 _cancelled = false;

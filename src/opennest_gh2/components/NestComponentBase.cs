@@ -307,13 +307,16 @@ namespace opennest_gh2.components
                 var p = _poll?.Invoke();
                 if (p != null)
                 {
+                    // The solvers hand over the same lists while the layout stays the same.
+                    bool changed = (p.Sheets != null && !ReferenceEquals(p.Sheets, _conduit.Sheets)) ||
+                                   (p.Borders != null && !ReferenceEquals(p.Borders, _conduit.Borders));
                     if (p.Sheets != null) _conduit.Sheets = p.Sheets;
                     if (p.Borders != null) _conduit.Borders = p.Borders;
                     if (p.Status != null) _status = p.Status;
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                     {
                         try { ExpireDisplay(); } catch { }                       // canvas status repaint (display-only)
-                        try { Rhino.RhinoDoc.ActiveDoc?.Views.Redraw(); } catch { }   // drives the conduit
+                        if (changed) try { Rhino.RhinoDoc.ActiveDoc?.Views.Redraw(); } catch { }   // drives the conduit
                     }));
                 }
             }

@@ -40,7 +40,7 @@ namespace nest_lib
         public List<Polyline> simplified_polygons = new List<Polyline>();
 
         // Live state, written while static_solver runs on a background thread. LiveBorders is swapped as a whole,
-        // never changed in place, so the UI thread can draw it at any time.
+        // never changed in place, so the UI thread can draw it at any time. It is a new list only for a new layout.
         public volatile int CurrentGeneration = 0;
         public volatile int CurrentTry = 0;      // from 0
         public volatile int CurrentBatch = 0;    // from 0
@@ -123,6 +123,7 @@ namespace nest_lib
             _settings.use_holes = UseHoles;
             _settings.input_order = InputOrder != 0 ? 1 : 0;
 
+            var shown = new List<PlacedCopy>();
             Task<int> solve = Task.Run(() => _job.SolveNfp(_settings));
             while (Task.WaitAny(new Task[] { solve }, 80) < 0)
             {
@@ -135,7 +136,9 @@ namespace nest_lib
                 CurrentGeneration = (int)generation;
                 CurrentFitness = fitness;
                 List<PlacedCopy> placed = _job.Live(_copies);
-                if (placed.Count > 0) _liveBorders = Outlines(geo, placed);
+                if (placed.Count == 0 || NestJob.SameLayout(placed, shown)) continue;
+                _liveBorders = Outlines(geo, placed);
+                shown = placed;
             }
             BatchesSolved = solve.GetAwaiter().GetResult();
             CurrentGeneration = Math.Max(1, _iterations);
