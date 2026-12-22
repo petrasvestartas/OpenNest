@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NfpNest;
@@ -38,6 +40,8 @@ namespace nest_lib
                 }
                 list.Add(i);
             }
+            // applyDllLayout maps the result back through srcOrder, so this changes no output index.
+            if (InputOrder != 0) srcOrder = srcOrder.OrderBy(s => _inputRank[s]).ToList();
             int G = srcOrder.Count;
 
             // --- part arrays (UN-offset XY geometry; the DLL applies the spacing offset internally) ---
@@ -153,12 +157,19 @@ namespace nest_lib
             int[] svcA = svc.ToArray(), shcA = shc.ToArray(), shvcA = shvc.ToArray();
             double[] sxyA = sxy.ToArray(), shxyA = shxy.ToArray();
 
+            var options = new NfpOptions { structSize = Marshal.SizeOf<NfpOptions>(), inputOrder = 1 };
             var solveTask = Task.Run(() =>
             {
-                placed = NfpNestWrapper.nfp_nest(
-                    G, pvcA, pxyA, pqtyA, protA, phcA, phvcA, phxyA,
-                    S, svcA, sxyA, shcA, shvcA, shxyA,
-                    ref pr, tx, ty, ang, sid, pidx, out nSheets, out fitness);
+                if (InputOrder != 0)
+                    placed = NfpNestWrapper.nfp_nest_ex(
+                        G, pvcA, pxyA, pqtyA, protA, phcA, phvcA, phxyA,
+                        S, svcA, sxyA, shcA, shvcA, shxyA,
+                        ref pr, ref options, tx, ty, ang, sid, pidx, out nSheets, out fitness);
+                else
+                    placed = NfpNestWrapper.nfp_nest(
+                        G, pvcA, pxyA, pqtyA, protA, phcA, phvcA, phxyA,
+                        S, svcA, sxyA, shcA, shvcA, shxyA,
+                        ref pr, tx, ty, ang, sid, pidx, out nSheets, out fitness);
             });
 
             // Poll for live preview + cooperative cancel while the native solve runs.

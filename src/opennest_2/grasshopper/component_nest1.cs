@@ -64,6 +64,7 @@ namespace opennest_2
         private List<double> _snapParams;
         private int _snapIterations = 6;
         private int _snapTries = 1;
+        private bool _snapInputOrder = false;
         private int _snapBaseSeed = 1;
 
         // ---- best result of the multi-start sweep (published in PASS 2) ----
@@ -110,6 +111,7 @@ namespace opennest_2
         private int seed = 1;
         private int tries = 1;
         private bool run = false;
+        private bool inputOrder = false;
 
         public component_nest1()
               : base("OpenNest1", "OpenNest1",
@@ -133,6 +135,7 @@ namespace opennest_2
             pManager.AddIntegerParameter("Seed", "Seed", "Random seed for reproducible results.", GH_ParamAccess.item, 1);
             pManager.AddBooleanParameter("Reset", "Reset", "Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve.", GH_ParamAccess.item, false);
             pManager.AddBooleanParameter("Run", "Run", "Wire a Boolean Toggle. TRUE = solve now and re-solve automatically when an input changes (background thread, Rhino stays responsive, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview).", GH_ParamAccess.item, false);
+            pManager.AddBooleanParameter("Input Order", "Input Order", "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.", GH_ParamAccess.item, false);
 
             for (int i = 2; i < pManager.ParamCount; i++) pManager[i].Optional = true;
         }
@@ -146,6 +149,9 @@ namespace opennest_2
             pManager.AddIntegerParameter("IDS", "IDS", "Sheet id number", GH_ParamAccess.list);
         }
 
+        // Files saved before the Input Order input existed.
+        public override bool Read(GH_IReader reader) => AppendedInputs.Read(this, reader, base.Read);
+
         // Read the scalar param ports (2..7) into the positional list the rhino_example ctor reads BY INDEX.
         // Tries is a fixed default (single run) — no longer exposed as an input.
         private List<double> process_inputs(IGH_DataAccess DA)
@@ -157,6 +163,8 @@ namespace opennest_2
             DA.GetData(5, ref rotations);
             DA.GetData(6, ref iterations);
             DA.GetData(7, ref seed);
+            inputOrder = false;
+            DA.GetData(10, ref inputOrder);
             if (iterations < 1) iterations = 1;
             if (rotations < 1) rotations = 1;
             // Spacing is a GAP, so a negative value has no meaning: shrinking the parts / growing the sheet
@@ -409,6 +417,7 @@ namespace opennest_2
             _snapParams = parameters;
             _snapIterations = Math.Max(1, iterations);
             _snapTries = Math.Max(1, this.tries);
+            _snapInputOrder = this.inputOrder;
             _snapBaseSeed = (parameters != null && parameters.Count > 4) ? (int)parameters[4] : 1;
             _lastSig = sig;
             _restartRequested = false;
@@ -459,6 +468,7 @@ namespace opennest_2
 
                     var nestTry = new nest_lib.rhino_example(ref sheetsRef, ref geoTry, paramsTry, _snapIterations);
                     nestTry.TryAllRotations = 0;   // first valid orientation per placement = far faster; GA still varies rotations
+                    nestTry.InputOrder = _snapInputOrder ? 1 : 0;
 
                     _liveNest = nestTry;   // expose the in-flight try to the live preview
                     nestTry.static_solver(ref geoTry);
@@ -546,7 +556,7 @@ namespace opennest_2
         {
             var s = ReadAllGoo(DA, 0);
             var g = ReadAllGoo(DA, 1);
-            return SigOf(s, g, this.iterations, this.tries, parameters);
+            return SigOf(s, g, this.iterations, this.tries, parameters) + (this.inputOrder ? "|input_order" : "");
         }
 
         private static string SigOf(List<IGH_GeometricGoo> sheets, List<IGH_GeometricGoo> geo,

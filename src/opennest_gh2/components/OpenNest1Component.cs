@@ -35,6 +35,7 @@ namespace opennest_gh2.components
             inputs.AddInteger("Seed", "Seed", "Random seed.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddBoolean("Reset", "Reset", "Set true to clear the outputs.", Access.Item, Requirement.MayBeMissing).Set(false);
             inputs.AddBoolean("Run", "Run", "Set true to nest.", Access.Item, Requirement.MayBeMissing).Set(true);
+            inputs.AddBoolean("Input Order", "Input Order", "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.", Access.Item, Requirement.MayBeMissing).Set(false);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -57,6 +58,8 @@ namespace opennest_gh2.components
             access.GetItem(2, out double spacing); access.GetItem(3, out int placement);
             access.GetItem(4, out double tol); access.GetItem(5, out int rotations);
             access.GetItem(6, out int iterations); access.GetItem(7, out int seed);
+            bool inputOrder = false;   // a component restored from an older file has no input 10
+            if (Parameters.InputCount > 10) access.GetItem(10, out inputOrder);
             // Spacing is a GAP, so a negative value has no meaning: shrinking the parts / growing the sheet
             // would let placements overlap. Clamp before either offset call (GH1 parity, process_inputs).
             if (spacing < 0) spacing = 0;
@@ -156,6 +159,7 @@ namespace opennest_gh2.components
             var parameters = new List<double> { rotations, 0, placement, 0, seed, tol, 10, 10, 0 };
             var nest = new nest_lib.rhino_example(ref sheets, ref geo, parameters, iterations < 1 ? 1 : iterations);
             nest.ExactNfp = 1;
+            nest.InputOrder = inputOrder ? 1 : 0;
             lock (s_engineLock)
                 nest.static_solver(ref geo);
 
