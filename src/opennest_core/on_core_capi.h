@@ -96,3 +96,25 @@ ON_API int on_divisions_for_sagitta(on_curve_point at, on_curve_divide divide, v
 ON_API double on_max_escape(int n, const double* xy, on_curve_point at, void* user, int seed_count,
                             const double* seeds, int outside, int probes_per_chord, int budget,
                             int* out_probes);
+
+// ---- circles, sheets ---------------------------------------------------------------------------------
+
+// Largest circle inside a set of closed outlines. xyz holds the outlines one after the other, each one
+// repeating its first point at the end; the outline with the largest bounding box is the container, the
+// others are holes. x,y are the plane coordinates. `scale` raises the precision above one model unit.
+// Coordinates are cut to whole model units first. out receives centre x, centre y, radius (negative when
+// there is no inside). Returns 0, or ON_ERR_SOLVE when the container has no width.
+ON_API int on_inscribed_circle(int outline_count, const int* point_counts, const double* xyz, double scale,
+                               double* out);
+
+// Tiles "bounding box minus outline" with quads and triangles, for engines that only know rectangular
+// sheets. Piece k has out_counts[k] points (3 or 4) at out_xy[8 * k]. Returns the number of pieces, 0 when
+// the outline fills its bounding box.
+ON_API int on_frame_keepouts(int n, const double* xy, int max_out, int* out_counts, double* out_xy);
+
+// Lays `count` sheets out in rows by cycling through source_count cells (sheet size plus gap).
+// row_counts gives the number of sheets per row, cycling too. out_dx is each sheet's right edge, out_dy
+// the top of its row measured downwards. Returns `count`.
+ON_API int on_sheet_grid(int source_count, const double* widths, const double* heights, double gap_x,
+                         int row_count_count, const int* row_counts, int count, double* out_dx,
+                         double* out_dy);

@@ -35,8 +35,7 @@ namespace opennest_gh2.components
             var plines = new List<Polyline>();
             foreach (var c in curves) { if (c != null && c.TryGetPolyline(out Polyline p) && p != null) plines.Add(p); }
             if (plines.Count == 0) { access.AddWarning("No polylines", "Input must be closed polylines."); return; }
-            // Reuse the exact GH1 algorithm (pole of inaccessibility / Polylabel).
-            access.SetItem(0, opennest_2.InscribeCircle.Compute(plines, tol <= 0 ? 1.0 : tol));
+            access.SetItem(0, nest_rhino_lib.InscribeCircle.Compute(plines, tol <= 0 ? 1.0 : tol));
         }
     }
 

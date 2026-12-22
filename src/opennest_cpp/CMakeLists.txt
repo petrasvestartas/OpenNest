@@ -84,7 +84,9 @@ endif()
 set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core")
 set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/on_core_capi.cpp
+    ${ON_CORE_DIR}/inscribed_circle.cpp
     ${ON_CORE_DIR}/ring_math.cpp
+    ${ON_CORE_DIR}/sheet_layout.cpp
 )
 if(NOT MSVC)
     set_source_files_properties(${ON_CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")

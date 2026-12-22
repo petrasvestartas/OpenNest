@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <vector>
 
+#include "inscribed_circle.h"
 #include "ring_math.h"
+#include "sheet_layout.h"
 
 using namespace on_core;
 
@@ -112,3 +114,40 @@ ON_API double on_max_escape(int n, const double* xy, on_curve_point at, void* us
     if (out_probes) *out_probes = probes;
     return worst;
 } catch (...) { return -1.0; }
+
+ON_API int on_inscribed_circle(int outline_count, const int* point_counts, const double* xyz, double scale,
+                               double* out) try {
+    if (outline_count < 1 || !point_counts || !xyz || !out) return ON_ERR_INPUT;
+    std::vector<std::vector<double>> outlines;
+    for (int i = 0; i < outline_count; i++) {
+        outlines.emplace_back(xyz, xyz + 3 * point_counts[i]);
+        xyz += 3 * point_counts[i];
+    }
+    Circle2 c;
+    if (!inscribed_circle(outlines, scale, c)) return ON_ERR_SOLVE;
+    out[0] = c.x; out[1] = c.y; out[2] = c.r;
+    return 0;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_frame_keepouts(int n, const double* xy, int max_out, int* out_counts, double* out_xy) try {
+    if (n < 0 || !xy || !out_counts || !out_xy) return ON_ERR_INPUT;
+    const auto pieces = frame_keepouts(n, xy);
+    const int count = static_cast<int>(pieces.size());
+    if (count > max_out) return -count;
+    for (int k = 0; k < count; k++) {
+        out_counts[k] = static_cast<int>(pieces[k].size() / 2);
+        std::copy(pieces[k].begin(), pieces[k].end(), out_xy + 8 * k);
+    }
+    return count;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_sheet_grid(int source_count, const double* widths, const double* heights, double gap_x,
+                         int row_count_count, const int* row_counts, int count, double* out_dx,
+                         double* out_dy) try {
+    if (source_count < 1 || !widths || !heights || row_count_count < 1 || !row_counts || count < 0 ||
+        !out_dx || !out_dy) return ON_ERR_INPUT;
+    sheet_grid(std::vector<double>(widths, widths + source_count),
+               std::vector<double>(heights, heights + source_count), gap_x,
+               std::vector<int>(row_counts, row_counts + row_count_count), count, out_dx, out_dy);
+    return count;
+} catch (...) { return ON_ERR_SOLVE; }

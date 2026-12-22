@@ -15,6 +15,7 @@
       <_Parameter1>core_parity</_Parameter1>
     </AssemblyAttribute>
     <Compile Include="*.cs" />
+    <Compile Include="..\RhinoStub.cs" />
     <Compile Include="$(Src)nest_rhino_lib\Text\Util\Clipper.cs" />
   </ItemGroup>
 </Project>

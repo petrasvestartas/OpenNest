@@ -67,6 +67,16 @@ namespace OpenNestCore
                                                   double[] seeds, int outside, int probes_per_chord, int budget,
                                                   out int probes);
 
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_inscribed_circle(int outline_count, int[] point_counts, double[] xyz, double scale,
+                                                     double[] result);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_frame_keepouts(int n, double[] xy, int max_out, int[] out_counts, double[] out_xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_grid(int source_count, double[] widths, double[] heights, double gap_x,
+                                               int row_count_count, int[] row_counts, int count, double[] out_dx,
+                                               double[] out_dy);
+
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.
         public static T[] Buffer<T>(int guess, int stride, Func<int, T[], int> call)
