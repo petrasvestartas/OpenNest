@@ -6,6 +6,7 @@
 #include <vector>
 #include <string>
 #include <chrono>
+#include <numeric>
 #include "spectral/grid.hpp"
 #include "spectral/packer.hpp"
 #include "spectral/voxelize.hpp"
@@ -17,6 +18,13 @@ static void make_box_mesh(double a, double b, double c, std::vector<double>& V, 
     V = {0,0,0, a,0,0, a,b,0, 0,b,0, 0,0,c, a,0,c, a,b,c, 0,b,c};
     T = {0,1,2, 0,2,3,  4,6,5, 4,7,6,  0,4,5, 0,5,1,
          3,2,6, 3,6,7,  0,3,7, 0,7,4,  1,5,6, 1,6,2};
+}
+
+// Every grid once.
+static std::vector<int> one_of_each(const std::vector<Grid>& grids) {
+    std::vector<int> item_part(grids.size());
+    std::iota(item_part.begin(), item_part.end(), 0);
+    return item_part;
 }
 
 static int mesh_test() {
@@ -38,7 +46,7 @@ static int mesh_test() {
     }
     SpectralParams p; p.num_orientations = 6; p.nthreads = 4;
     Grid tray;
-    auto places = pack(items, 30, 30, 30, p, tray);
+    auto places = pack(items, one_of_each(items), 30, 30, 30, p, tray);
     long long np = 0, pv = 0;
     for (auto& pl : places) if (pl.placed) { np++; pv += items[pl.item_index].occupied(); }
     std::cout << "meshtest pack: placed " << np << "/8  density " << (int)(100*packing_density(tray)+0.5)
@@ -97,7 +105,7 @@ int main(int argc, char** argv) {
 
     auto t0 = std::chrono::high_resolution_clock::now();
     Grid trayg;
-    std::vector<ItemPlacement> places = pack(items, tray, tray, tray, p, trayg);
+    std::vector<ItemPlacement> places = pack(items, one_of_each(items), tray, tray, tray, p, trayg);
     auto t1 = std::chrono::high_resolution_clock::now();
     double secs = std::chrono::duration<double>(t1 - t0).count();
 
