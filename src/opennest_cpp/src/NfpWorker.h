@@ -107,6 +107,7 @@ public:
         kUnionInPoints,    // points handed to the unions
         kUnionOutPoints,   // points of their results
         kDiffEmpty,        // differences with an empty result (orientation has no free position)
+        kEquivalentSkips,  // orientations not tried: the part looks the same as at one already taken
         kNoRoomSkips,      // orientations skipped because an earlier copy already had no free position
         kPositions,        // candidate positions scored
         kContactEvals,     // contactLength calls
@@ -200,6 +201,10 @@ public:
     struct PairRequest { int sourceA, sourceB; float rotA, rotB; bool holeFree; };
     void prewarmSymmetric(const std::vector<PairRequest>& requests);
     std::unordered_map<int, std::shared_ptr<NFP>> sourceGeom;   // unrotated source parts (cacheMutex_)
+    // Largest k for which the part of a source maps onto itself after a turn of 360/k (1 = none);
+    // see NestConfig::skipEquivalentRotations. Filled on first use (cacheMutex_).
+    std::unordered_map<int, int> sourceSymmetry;
+    static int rotationalSymmetry(const NFP& part, double tolerance);
 
     // --- Placement (instance — calls NFP computation methods) ---
     SheetPlacement placeParts(std::vector<std::shared_ptr<NFP>> sheets, std::vector<std::shared_ptr<NFP>> parts, const NestConfig& config, int nestindex);

@@ -534,9 +534,9 @@ void NfpWorker::profPrint() {
                          "(contact %.0f) innerFit=%.0f pairCompute=%.0f\n",
                  ms(0), ms(1), ms(6), ms(2), ms(3), ms(4), ms(5));
     std::fprintf(stderr, "[NFP_PROFILE] steps=%lld noPosition=%lld orientations=%lld emptyDifference=%lld seededUnions=%lld "
-                         "unionPoints in=%lld out=%lld positions=%lld contactEvals=%lld noRoomSkips=%lld\n",
+                         "unionPoints in=%lld out=%lld positions=%lld contactEvals=%lld noRoomSkips=%lld equivalentSkips=%lld\n",
                  n(kSteps), n(kStepsNoPosition), n(kRotationCands), n(kDiffEmpty), n(kUnionSeeded),
-                 n(kUnionInPoints), n(kUnionOutPoints), n(kPositions), n(kContactEvals), n(kNoRoomSkips));
+                 n(kUnionInPoints), n(kUnionOutPoints), n(kPositions), n(kContactEvals), n(kNoRoomSkips), n(kEquivalentSkips));
     std::fprintf(stderr, "[NFP_PROFILE] pairLookups=%lld transformed=%lld pairsComputed=%lld innerFitsComputed=%lld\n",
                  n(kPairLookups), n(kPairTransforms), n(kPairComputed), n(kInnerComputed));
 }
@@ -1759,6 +1759,68 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
 }
 
 // =============================================================================
+// Rotational symmetry of a part (NestConfig::skipEquivalentRotations)
+// =============================================================================
+
+namespace {
+    /// Ring `b` is ring `a` started at another vertex, every vertex within `tol`.
+    bool sameRingShifted(const std::vector<Point>& a, const std::vector<Point>& b, double tol) {
+        const size_t n = a.size();
+        if (n != b.size() || n == 0) return false;
+        for (size_t shift = 0; shift < n; shift++) {
+            size_t i = 0;
+            while (i < n && std::fabs(a[i].x - b[(i + shift) % n].x) <= tol &&
+                   std::fabs(a[i].y - b[(i + shift) % n].y) <= tol) i++;
+            if (i == n) return true;
+        }
+        return false;
+    }
+
+    std::vector<Point> turnedAbout(const std::vector<Point>& ring, const Point& centre, double radians) {
+        const double c = std::cos(radians), s = std::sin(radians);
+        std::vector<Point> out;
+        out.reserve(ring.size());
+        for (const Point& p : ring) {
+            const double x = p.x - centre.x, y = p.y - centre.y;
+            out.push_back(Point(centre.x + x * c - y * s, centre.y + x * s + y * c));
+        }
+        return out;
+    }
+
+    /// Angles a and b (degrees) differ by a multiple of 360/k.
+    bool equivalentAngles(float a, float b, int k) {
+        const double period = 360.0 / k;
+        double d = std::fmod(std::fabs(static_cast<double>(a) - b), period);
+        return d < 1e-3 || period - d < 1e-3;
+    }
+}
+
+int NfpWorker::rotationalSymmetry(const NFP& part, double tolerance) {
+    const int n = part.length();
+    if (n < 3) return 1;
+    Point centre(0, 0);
+    for (const Point& p : part.Points) { centre.x += p.x; centre.y += p.y; }
+    centre.x /= n;
+    centre.y /= n;
+    // A turn of 360/k permutes the vertices, so k divides their number. Largest k first.
+    for (int k = n; k >= 2; k--) {
+        if (n % k != 0) continue;
+        const double angle = 2.0 * M_PI / k;
+        if (!sameRingShifted(turnedAbout(part.Points, centre, angle), part.Points, tolerance)) continue;
+        bool holesMatch = true;
+        for (auto& hole : part.children) {
+            const auto turned = turnedAbout(hole->Points, centre, angle);
+            bool found = false;
+            for (auto& other : part.children)
+                if (sameRingShifted(turned, other->Points, tolerance)) { found = true; break; }
+            if (!found) { holesMatch = false; break; }
+        }
+        if (holesMatch) return k;
+    }
+    return 1;
+}
+
+// =============================================================================
 // placeParts — the core placement algorithm
 // =============================================================================
 
@@ -1791,6 +1853,19 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     std::unordered_map<int, std::shared_ptr<NFP>> unrotatedById;
     for (auto& p : parts) unrotatedById[p->Id] = p;
     if (SymmetricNfp && !config.faithful) registerSources(parts);
+
+    // source -> k: the part maps onto itself after a turn of 360/k (see skipEquivalentRotations)
+    std::unordered_map<int, int> symmetryOf;
+    if (config.skipEquivalentRotations && !config.faithful) {
+        std::lock_guard<std::mutex> lock(*cacheMutex_);
+        for (auto& p : parts) {
+            if (!p->source.has_value()) continue;
+            auto it = sourceSymmetry.find(*p->source);
+            if (it == sourceSymmetry.end())
+                it = sourceSymmetry.emplace(*p->source, rotationalSymmetry(*p, 3.0 / config.clipperScale)).first;
+            if (it->second > 1) symmetryOf[*p->source] = it->second;
+        }
+    }
 
     // rotate parts by given rotation
     std::vector<std::shared_ptr<NFP>> rotated;
@@ -1862,7 +1937,19 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             {
                 auto trialPart = part; // don't modify part/parts[i] yet
                 // Returns true when trialPart fits the sheet (and was added as a candidate).
+                int symmetry = 1;
+                if (!symmetryOf.empty() && part->source.has_value()) {
+                    auto it = symmetryOf.find(*part->source);
+                    if (it != symmetryOf.end()) symmetry = it->second;
+                }
                 auto tryCandidate = [&](const std::shared_ptr<NFP>& cand) -> bool {
+                    // the same shape as an angle already taken: nothing new to find
+                    if (symmetry > 1)
+                        for (auto& taken : rotationCandidates)
+                            if (equivalentAngles(taken.rotatedPart->Rotation, cand->Rotation, symmetry)) {
+                                profCount(kEquivalentSkips);
+                                return false;
+                            }
                     auto innerNfp = getInnerNfp(*sheet, *cand, 0, config);
                     if (innerNfp.empty()) return false;
                     if (innerNfp[0]->length() == 0) {

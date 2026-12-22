@@ -119,6 +119,12 @@ struct NestConfig {
     // Smart mode only: also try theta +/- tilt (degrees) for every own angle theta (0 = off).
     double rotationTiltDeg = 0;
 
+    // A part that looks the same after a turn of 360/k (a rectangle or slot: k = 2, a square: 4, a
+    // disc drawn as a regular polygon: its vertex count) gives the same layout at angles that differ
+    // by that turn, so only one of them is evaluated. Not in faithful mode. The reported angle of
+    // such a part can differ from the one chosen with the option off; the shape on the sheet is the same.
+    bool skipEquivalentRotations = true;
+
     // Keep input order (default: false). True: parts are placed one after another in the order they are
     // supplied, copies of one part together; only rotation and position are optimised. A later part may still
     // fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is

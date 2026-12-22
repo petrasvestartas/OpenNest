@@ -95,6 +95,7 @@ NestConfig toConfig(const NfpParams* p) {
         c.compactionPasses = 0;
         c.edgeSamples = 0;
         c.tryAllRotations = false;
+        c.skipEquivalentRotations = false;
     } else {
         // Placement-cost knobs: -1 keeps the NestConfig default; >=0 overrides (0 = off, faster).
         if (p->edgeSamples >= 0)      c.edgeSamples = p->edgeSamples;
@@ -109,6 +110,7 @@ NestConfig toConfig(const NfpParams* p) {
         c.insertMutationRate = envNumber("NFP_X_INSERTMUTATIONRATE", c.insertMutationRate);
         c.cleanFitness = envNumber("NFP_X_CLEANFITNESS", c.cleanFitness) != 0;
         c.gravityWeight = envNumber("NFP_X_GRAVITYWEIGHT", c.gravityWeight);
+        c.skipEquivalentRotations = envNumber("NFP_X_SKIPEQUIVALENTROTATIONS", c.skipEquivalentRotations) != 0;
         c.smartRotations  = p->smartRotations != 0;
         c.rotationTiltDeg = (c.smartRotations && p->rotationTiltDeg > 0 && p->rotationTiltDeg < 45)
                                 ? p->rotationTiltDeg : 0.0;
