@@ -107,6 +107,7 @@ public:
         kUnionInPoints,    // points handed to the unions
         kUnionOutPoints,   // points of their results
         kDiffEmpty,        // differences with an empty result (orientation has no free position)
+        kNoRoomSkips,      // orientations skipped because an earlier copy already had no free position
         kPositions,        // candidate positions scored
         kContactEvals,     // contactLength calls
         kPairLookups,      // getOuterNfp calls

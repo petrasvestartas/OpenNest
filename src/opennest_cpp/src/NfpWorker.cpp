@@ -534,9 +534,9 @@ void NfpWorker::profPrint() {
                          "(contact %.0f) innerFit=%.0f pairCompute=%.0f\n",
                  ms(0), ms(1), ms(6), ms(2), ms(3), ms(4), ms(5));
     std::fprintf(stderr, "[NFP_PROFILE] steps=%lld noPosition=%lld orientations=%lld emptyDifference=%lld seededUnions=%lld "
-                         "unionPoints in=%lld out=%lld positions=%lld contactEvals=%lld\n",
+                         "unionPoints in=%lld out=%lld positions=%lld contactEvals=%lld noRoomSkips=%lld\n",
                  n(kSteps), n(kStepsNoPosition), n(kRotationCands), n(kDiffEmpty), n(kUnionSeeded),
-                 n(kUnionInPoints), n(kUnionOutPoints), n(kPositions), n(kContactEvals));
+                 n(kUnionInPoints), n(kUnionOutPoints), n(kPositions), n(kContactEvals), n(kNoRoomSkips));
     std::fprintf(stderr, "[NFP_PROFILE] pairLookups=%lld transformed=%lld pairsComputed=%lld innerFitsComputed=%lld\n",
                  n(kPairLookups), n(kPairTransforms), n(kPairComputed), n(kInnerComputed));
 }
@@ -1847,6 +1847,11 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     }
                     // Memoize the clipper conversion of the sheet IFP per (source,
                     // rotation) — it is recomputed identically for every duplicate
+        PlacedEdges placedEdges;                  // contact scoring: grows with `placed`
+        // (source, rotation) keys that have no free position on this sheet. Parts are only added to
+        // a sheet, so the free region of an orientation only shrinks: once empty, it stays empty, and
+        // further copies of that part need no union and no difference here.
+        std::unordered_set<uint64_t> noRoom;
                     // part / repeated rotation otherwise. Populated HERE (serial
                     // Phase A) so the candidate threads only read the map.
                     uint64_t ck = makeClipKey(cand->source.value_or(-1), cand->Rotation);
@@ -2077,6 +2082,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 auto& sheetNfp = cand.sheetNfp;
                 auto& result = candResults[ci];
 
+                bool noRoom = false;      // the free region of this orientation is empty
                 // Sheet IFP in clipper coordinates — memoized in Phase A (read-only here)
                 const auto& candClipperSheetNfp =
                     sheetNfpClipperCache.at(makeClipKey(candPart->source.value_or(-1), candPart->Rotation));
@@ -2113,6 +2119,10 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     if (!nfpRaw) {
                         localError = true;
                         break;
+                if (noRoom.count(makeClipKey(candPart->source.value_or(-1), candPart->Rotation))) {
+                    profCount(kNoRoomSkips);
+                    return;
+                }
                     }
                     auto clipperNfpPaths = nfpToClipperWithShift(*nfpRaw, config.clipperScale, placements[jj].x, placements[jj].y);
                     if (profOn()) unionIn += pointCount(clipperNfpPaths);
@@ -2147,7 +2157,11 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 }
                 ProfTimer ptRest(prof(2));
 
-                if (_finalNfp.empty()) { profCount(kDiffEmpty); return; }
+                if (_finalNfp.empty()) {
+                    profCount(kDiffEmpty);
+                    result.noRoom = true;
+                    return;
+                }
 
                 std::vector<NFP> localFinalNfpList;
                 for (int jj = 0; jj < static_cast<int>(_finalNfp.size()); jj++) {
@@ -2368,6 +2382,12 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     winnerCi = ci;
                     if (!minx.has_value() || r.bestX < *minx) {
                         minx = r.bestX;
+            // written here, after the candidate threads have joined (they only read the set)
+            for (int ci = 0; ci < numCands; ci++) {
+                if (!candResults[ci].noRoom) continue;
+                const auto& full = rotationCandidates[ci].rotatedPart;
+                noRoom.insert(makeClipKey(full->source.value_or(-1), full->Rotation));
+            }
                     }
                     if (!miny.has_value() || r.bestY < *miny) {
                         miny = r.bestY;
