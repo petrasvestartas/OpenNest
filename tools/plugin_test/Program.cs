@@ -34,6 +34,14 @@ internal static class Program
         Test("library found although loaded from memory", () => SolverLibraryTest.Found(plugin));
         Test("parts left out are counted", SolverLibraryTest.LeftOut);
         Test("only sheets with parts are in the output", MixedSheetsTest.Run);
+        Test("items left out are named", () =>
+        {
+            var report = new nest_rhino_lib.input_report();
+            report.used();
+            bool quiet = report.text("curves were") == null;
+            report.left_out("{0} 1", "empty");
+            return quiet && report.text("curves were") == "1 of 2 curves were left out: {0} 1 (empty).";
+        });
         return failed;
     }
 }

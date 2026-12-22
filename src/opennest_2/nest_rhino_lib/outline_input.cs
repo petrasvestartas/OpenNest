@@ -32,10 +32,18 @@ namespace nest_rhino_lib
             return null;
         }
 
+        // Any curve-like item (curve, circle, arc, rectangle, line, ...) as a curve, else null.
+        public static Curve as_curve(Grasshopper.Kernel.Types.IGH_Goo goo)
+        {
+            if (goo == null) return null;
+            if (goo.CastTo(out Curve curve) && curve != null) return curve;
+            return Grasshopper.Kernel.GH_Convert.ToCurve(goo, ref curve, Grasshopper.Kernel.GH_Conversion.Both) ? curve : null;
+        }
+
         // Boundary loops of a surface: the naked edges, joined. Empty when there are none (a closed solid).
         public static Curve[] surface_loops(Brep brep)
         {
-            if (brep == null || !brep.IsValid) return new Curve[0];
+            if (brep == null) return new Curve[0];
             var edges = new List<Curve>();
             foreach (BrepEdge edge in brep.Edges)
                 if (edge.Valence == EdgeAdjacency.Naked)

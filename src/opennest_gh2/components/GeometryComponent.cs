@@ -67,15 +67,17 @@ namespace opennest_gh2.components
             tree.ToArrays(out Curve[][] branches);
             var curves = new List<Curve[]>();
             var partPaths = new List<Grasshopper2.Data.Path>();
+            int leftOut = 0;
             for (int bi = 0; bi < branches.Length; bi++)
             {
                 var br = branches[bi];
                 if (br == null) continue;
                 var cl = new List<Curve>();
-                foreach (var c in br) if (c != null && c.IsClosed) cl.Add(c);
+                foreach (var c in br) if (c != null && c.IsClosed) cl.Add(c); else leftOut++;
                 if (cl.Count > 0) { curves.Add(cl.ToArray()); partPaths.Add(tree.Paths[bi]); }
             }
             if (curves.Count == 0) { access.AddWarning("No closed parts", "Parts must be closed curves."); return; }
+            if (leftOut > 0) access.AddWarning("Curves left out", leftOut + " curve(s) are empty or not closed and were left out.");
 
             // Every Attributes port (base "Attributes" at index 6 + any +/- variable ports at 7+) as a tree of
             // geometry. Scan from index 5 and skip the scalar Rotations port (index 5).

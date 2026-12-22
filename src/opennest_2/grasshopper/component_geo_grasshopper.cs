@@ -131,7 +131,9 @@ namespace opennest_2
             }
             else
             {
-                if (goo.CastTo<Curve>(out Curve crv) && crv != null) outc.Add(crv);
+                Curve crv = nest_rhino_lib.outline_input.as_curve(goo);
+                if (crv != null) outc.Add(crv);
+                else if (goo.CastTo<Brep>(out Brep solid)) outc.AddRange(nest_rhino_lib.outline_input.surface_loops(solid));
             }
             return outc;
         }

@@ -610,7 +610,7 @@ namespace opennest_2
                 if (goo == null || !goo.IsValid) continue;
                 var loops = new List<Polyline>();
                 string tn = goo.TypeName;
-                if (tn != "Mesh" && !(goo.CastTo<Curve>(out Curve outline) && outline != null)) tn = "Brep";   // also extrusions and SubDs
+                if (tn != "Mesh" && nest_rhino_lib.outline_input.as_curve(goo) == null) tn = "Brep";   // also extrusions and SubDs
                 if (tn == "Brep" || tn == "Surface")
                 {
                     if (goo.CastTo<Brep>(out Brep brep) && brep != null)
@@ -627,7 +627,8 @@ namespace opennest_2
                 }
                 else
                 {
-                    if (goo.CastTo<Curve>(out Curve crv) && crv != null) { var pl = CurveToClosedPolyline(crv); if (pl != null) loops.Add(pl); }
+                    Curve crv = nest_rhino_lib.outline_input.as_curve(goo);
+                    if (crv != null) { var pl = CurveToClosedPolyline(crv); if (pl != null) loops.Add(pl); }
                 }
                 if (loops.Count > 0) sheetSets.Add(loops);
             }
@@ -772,7 +773,7 @@ namespace opennest_2
                 string typeName = goo.TypeName;
                 // Circles, rectangles, arcs and the like are curves too; extrusions, boxes and SubDs are breps.
                 if (typeName != "Brep" && typeName != "Surface" && typeName != "Mesh" && typeName != "Curve")
-                    typeName = goo.CastTo<Curve>(out Curve asCurve) && asCurve != null ? "Curve" : "Brep";
+                    typeName = nest_rhino_lib.outline_input.as_curve(goo) != null ? "Curve" : "Brep";
 
                 if (typeName == "Brep" || typeName == "Surface")
                 {
@@ -793,7 +794,8 @@ namespace opennest_2
                 }
                 else if (typeName == "Curve")
                 {
-                    if (goo.CastTo<Curve>(out Curve curve) && curve != null && curve.IsValid)
+                    Curve curve = nest_rhino_lib.outline_input.as_curve(goo);
+                    if (curve != null && curve.IsValid)
                     {
                         Polyline polyline;
                         if (!curve.TryGetPolyline(out polyline))
