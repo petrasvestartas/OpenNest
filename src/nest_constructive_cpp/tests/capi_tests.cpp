@@ -20,6 +20,10 @@ int main() {
         CHECK(call()==0);CHECK(first0.tx==output[0].tx&&first0.ty==output[0].ty&&first0.angle==output[0].angle);
         CHECK(first1.tx==output[1].tx&&first1.ty==output[1].ty&&first1.angle==output[1].angle);
         CHECK(call(1)==-2);
+        // Packing axis 2048 or 4096 (not both), layout search 8192, aligned rotations 16384, one-sided proxies 32768.
+        p.flags=2048|4096;CHECK(call()==-1);p.flags=65536;CHECK(call()==-1);
+        for(int flag:{2048,4096,8192,16384,32768,8192|2048|512,8192|16384|32768|512}){p.flags=flag;CHECK(call()==0);CHECK(stats.placed==2);}
+        p.flags=0;
         p.struct_size=1;CHECK(call()==-1);p.struct_size=sizeof(p);
         xy[0]=std::numeric_limits<double>::quiet_NaN();CHECK(call()==-1);xy[0]=-3;
         size=2;CHECK(call()==-1);size=4;
@@ -30,7 +34,7 @@ int main() {
         mirror=7;CHECK(call()==-1);mirror=0;
         // Every documented option flag solves this job; reserved and unknown bits are rejected.
         for(int flag:{1,2,16,64,256,512,1024,16|64|256|512|1024}){p.flags=flag;CHECK(call()==0);CHECK(stats.placed==2);}
-        for(int flag:{4,8,32,128,2048}){p.flags=flag;CHECK(call()==-1);}
+        for(int flag:{4,8,32,128,65536}){p.flags=flag;CHECK(call()==-1);}
         p.flags=0;
         qty=0;CHECK(call()==0);CHECK(stats.placed==0&&stats.requested==0);
         CHECK(std::string(nc_version()).find("Constructive")!=std::string::npos);

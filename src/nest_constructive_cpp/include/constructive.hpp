@@ -34,6 +34,20 @@ struct Config {
     bool area_first=false;          // an incomplete layout with more placed area beats one with more placed parts
     double priority_feedback=0;
     bool completion_guide=false;    // beam states are selected by the area a greedy completion of the sheet reaches
+    // Appended by the layout-search work. Zero reproduces the earlier search exactly.
+    int pack_axis=0;                // 0: sheets (the smaller of used width and used height is the remnant measure);
+                                    // 1: strip along x (positions column by column, used length along x is the measure); 2: strip along y
+    double layout_search=0;         // >0: share of the time limit for the local search over whole layouts that follows the
+                                    // constructions (1: no constructions at all). Without a time limit the search runs layout_moves moves.
+    long long layout_moves=0;       // upper bound on layout-search moves; 0: 100 per requested copy without a time limit, unbounded with one
+    int layout_rule=0;              // orientation choice of the layout search: 0 nearest far edge of the bounding box, 1 nearest near edge
+    bool align_rotations=false;     // a part drawn tilted also gets the uniform rotations that start where its
+                                    // minimum-area bounding rectangle is axis-parallel (explicit angle lists stay as given)
+    bool tight_proxies=false;       // proxy outlines leave the exact outline to the outside only and keep straight edges
+                                    // and notches exactly (no inflation); implies proxies
+    double proxy_tolerance=0;       // largest distance between proxy and exact outline, model units; 0: min(width,height)/2000
+    int layout_force=-1;            // layout search, forced entry: a stalled search lets a waiting part enter among the first
+                                    // `layout_force` places of a sheet, whatever it displaces; 0 off, -1 the default of the search
 };
 using Stop = std::function<bool()>;
 struct GeometryStats { std::uint64_t hits=0,misses=0; };
@@ -59,6 +73,8 @@ struct Result {
     int requested=0,sheets=0,iterations=0;
     int tail_rebuilds=0,retained_sheets=0;
     int refill_added=0;
+    long long layout_moves=0,layout_improvements=0; // layout search: evaluated moves, new best layouts
+    long long layout_entries=0;                     // layout search: forced entries of parts that stayed out
     bool cancelled=false;
     double elapsed=0;
     GeometryStats geometry;

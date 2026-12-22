@@ -4,6 +4,7 @@
 #include "prefix_archive.hpp"
 #include "sheet_patterns.hpp"
 #include "search_extensions.hpp"
+#include "layout_search.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -95,7 +96,9 @@ struct Search {
         }
         for (int i = 0; i < s.sheets; ++i) {
             // A rectangle spanning the unused right or top edge is reusable stock.
-            const double extent = std::min(xmax[i] / problem.width, ymax[i] / problem.height);
+            const double extent = config.pack_axis == 1 ? xmax[i] / problem.width :
+                                  config.pack_axis == 2 ? ymax[i] / problem.height :
+                                  std::min(xmax[i] / problem.width, ymax[i] / problem.height);
             s.aggregate_extent += extent;
             if (i + 1 == s.sheets) s.last_extent = extent;
             if(std::isfinite(xmin[i])) {
@@ -135,6 +138,13 @@ struct Search {
         }
         detail::boost_rank(rank, blame, config.priority_feedback);
     }
+    // Direction of the position scan. A strip is always packed away from the edge its length is
+    // measured from: along x column by column from the left, along y row by row from the bottom.
+    int direction() const {
+        if (config.pack_axis == 1) return ((strategy % 4) & 2) | 4;
+        if (config.pack_axis == 2) return (strategy % 4) & 1;
+        return strategy % 4;
+    }
     bool fits_bounds(int vi) const {
         const auto& b = geometry.variants()[vi].bounds;
         return b.max_x - b.min_x <= problem.width + 1e-9 &&
@@ -168,7 +178,7 @@ struct Search {
                 for(int vi:allowed)if(fits_bounds(vi))fitting.push_back(vi);
                 bool found=false;
                 for(int vi:detail::variant_order(fitting,config.variant_limit,strategy,static_cast<std::uint64_t>(config.seed))) {
-                    const auto positions=geometry.positions(vi,state.placed,sheet,strategy%4,1,stop);
+                    const auto positions=geometry.positions(vi,state.placed,sheet,direction(),1,stop);
                     if(positions.empty())continue;
                     state.placed.push_back({part,state.used[part]++,sheet,vi,positions.front().x,positions.front().y});
                     occupied+=geometry.variants()[vi].area;found=true;break;
@@ -237,7 +247,7 @@ struct Search {
                         // If all sampled orientations fail, exhaust the allowed tail.
                         if(vindex==sampled && found) break;
                         const int vi=variants[vindex];
-                        auto positions = geometry.positions(vi, state.placed, sheet, strategy % 4,
+                        auto positions = geometry.positions(vi, state.placed, sheet, direction(),
                                                             config.position_limit, stop);
                         for (Point pos : positions) {
                             if (stop()) break;
@@ -339,7 +349,7 @@ struct Search {
                 for (int vi : geometry.variants_for(old.part)) {
                     if (stop()) break;
                     if (!fits_bounds(vi)) continue;
-                    for (Point pos : geometry.positions(vi, others, last, 0, config.position_limit, stop)) {
+                    for (Point pos : geometry.positions(vi, others, last, config.pack_axis == 1 ? 4 : 0, config.position_limit, stop)) {
                         if (stop()) break;
                         state.placed[i] = {old.part, old.copy, last, vi, pos.x, pos.y};
                         const Score candidate = score(state);
@@ -359,7 +369,9 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     const auto start = Clock::now();
     if (!(problem.width > 0) || !(problem.height > 0) || config.beam_width < 1 ||
         config.branch_parts < 1 || config.position_limit < 1 || config.variant_limit < 1 || config.max_sheets < 0 ||
-        config.restarts < 0 || config.workers < 1 || config.time_limit < 0)
+        config.restarts < 0 || config.workers < 1 || config.time_limit < 0 ||
+        config.pack_axis < 0 || config.pack_axis > 2 || !(config.layout_search >= 0) || config.layout_search > 1 ||
+        config.layout_moves < 0)
         throw std::invalid_argument("invalid constructive search configuration");
     std::vector<int> quantities(problem.parts.size(), 1);
     if (!problem.quantities.empty()) {
@@ -384,9 +396,15 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     }
     std::vector<double> blame(problem.parts.size(), 0);
     std::atomic<bool> abort{false};
+    // With a layout search the constructions own the first part of the time limit.
+    const double construction_limit = config.layout_search > 0 ?
+        config.time_limit * std::max(0., 1 - config.layout_search) : config.time_limit;
+    std::atomic<bool> searching{false};
     const Stop stop = [&] {
-        return cancelled.load(std::memory_order_relaxed) || abort.load(std::memory_order_relaxed) ||
-            (config.time_limit > 0 && std::chrono::duration<double>(Clock::now() - start).count() >= config.time_limit);
+        if (cancelled.load(std::memory_order_relaxed) || abort.load(std::memory_order_relaxed)) return true;
+        if (!(config.time_limit > 0)) return false;
+        return std::chrono::duration<double>(Clock::now() - start).count() >=
+            (searching.load(std::memory_order_relaxed) ? config.time_limit : construction_limit);
     };
     State incumbent; incumbent.used.assign(quantities.size(), 0);
     Score incumbent_score;
@@ -570,11 +588,100 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     const unsigned hardware = std::max(1u, std::thread::hardware_concurrency());
     const int workers = std::max(1, std::min({config.workers, 32, static_cast<int>(hardware), std::max(1, config.restarts)}));
     std::vector<std::thread> threads;
-    for (int i = 1; i < workers; ++i) threads.emplace_back(worker);
-    worker();
-    for (auto& thread : threads) thread.join();
-    if (error) std::rethrow_exception(error);
-    recombine(true);
+    if (!(config.layout_search >= 1)) {
+        for (int i = 1; i < workers; ++i) threads.emplace_back(worker);
+        worker();
+        for (auto& thread : threads) thread.join();
+        threads.clear();
+        if (error) std::rethrow_exception(error);
+        recombine(true);
+    }
+    std::atomic<long long> layout_moves{0}, layout_improvements{0}, layout_entries{0};
+    if (config.layout_search > 0 && requested > 0 && !cancelled.load() && !abort.load()) {
+        // Local search over whole layouts (layout_search.hpp), started from the best construction.
+        searching.store(true);
+        const auto search_start = Clock::now();
+        const double budget = config.time_limit > 0 ?
+            std::max(0., config.time_limit - std::chrono::duration<double>(search_start - start).count()) : 0;
+        const long long unbounded = std::numeric_limits<long long>::max();
+        const long long move_limit = config.layout_moves > 0 ? config.layout_moves :
+            (config.time_limit > 0 ? unbounded : 100LL * requested);
+        const int searchers = std::max(1, std::min({config.workers, 32, static_cast<int>(hardware)}));
+        State base;
+        { std::lock_guard<std::mutex> lock(best_mutex); base = incumbent; }
+        auto layout_worker = [&](int index) {
+            try {
+                detail::LayoutSearch::Options options;
+                options.directions = config.pack_axis == 1 ? std::vector<int>{4} :
+                                     config.pack_axis == 2 ? std::vector<int>{0} : std::vector<int>{0, 4};
+                options.variant_rule = config.layout_rule;
+                options.corners = config.pack_axis == 1 ? std::vector<int>{4, 6} :
+                                  config.pack_axis == 2 ? std::vector<int>{0, 1} : std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7};
+                if (config.layout_force >= 0) options.force = config.layout_force;
+                // Experiment switches (not part of the interface).
+                if (const char* v = std::getenv("NC_LS_SQUARES")) options.square_weight = std::atof(v);
+                if (const char* v = std::getenv("NC_LS_CERT")) options.certificates = std::atoi(v) != 0;
+                if (const char* v = std::getenv("NC_LS_FASTQ")) options.corner_query = std::atoi(v) != 0;
+                if (const char* v = std::getenv("NC_LS_KICK")) options.kick = std::atof(v);
+                if (const char* v = std::getenv("NC_LS_FOLLOW")) options.follow = std::atof(v);
+                if (const char* v = std::getenv("NC_LS_WISH")) { options.wish_turn = std::atof(v); options.wish_corner = options.wish_turn / 2; }
+                if (const char* v = std::getenv("NC_LS_TURN")) options.weight_turn = std::atof(v);
+                if (const char* v = std::getenv("NC_LS_CORNER")) options.weight_corner = std::atof(v);
+                if (const char* v = std::getenv("NC_LS_STARTS")) options.starts = std::atoi(v);
+                if (const char* v = std::getenv("NC_LS_RANK")) options.start_rank = std::atoi(v);
+                if (const char* v = std::getenv("NC_LS_HOLD")) options.hold = std::atoi(v);
+                if (const char* v = std::getenv("NC_LS_FORCE")) options.force = std::atoi(v);
+                if (const char* v = std::getenv("NC_LS_TEMPERATURE")) options.temperature = std::atof(v);
+                if (const char* v = std::getenv("NC_LS_COOLING")) options.cooling = std::atof(v);
+                if (const char* v = std::getenv("NC_LS_PATIENCE")) options.patience = std::atoi(v);
+                if (const char* v = std::getenv("NC_LS_DIRECTIONS")) {
+                    options.directions.clear();
+                    for (const char* c = v; *c; ++c) if (*c >= '0' && *c <= '7') options.directions.push_back(*c - '0');
+                }
+                detail::LayoutSearch search(problem, config, geometry, quantities, stop,
+                    [&](const std::vector<Placement>& placed) {
+                        State state; state.placed = placed; state.used.assign(quantities.size(), 0);
+                        for (const auto& p : placed) ++state.used[p.part];
+                        publish(state);
+                    },
+                    static_cast<std::uint64_t>(config.seed) * 0x9e3779b97f4a7c15ULL + 0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(index + 1),
+                    options);
+                search.start(base.placed);
+                const long long share = move_limit == unbounded ? unbounded : std::max(1LL, move_limit / searchers);
+                auto last_report = Clock::now();
+                long long done = 0;
+                while (!stop() && done < share) {
+                    const int chunk = static_cast<int>(std::min<long long>(8, share - done));
+                    double progress = share == unbounded ? 0 : static_cast<double>(done) / static_cast<double>(share);
+                    if (budget > 0) progress = std::max(progress,
+                        std::chrono::duration<double>(Clock::now() - search_start).count() / budget);
+                    search.run(chunk, progress);
+                    done += chunk;
+                    if (trace && Clock::now() - last_report >= std::chrono::seconds(5)) {
+                        last_report = Clock::now();
+                        const auto& c = search.counters();
+                        std::fprintf(stderr,"[nc-ls] worker=%d elapsed=%.1f moves=%lld accepted=%lld improved=%lld best=%d/%d area_sheets=%.6f objective=%.6f\n",
+                            index, std::chrono::duration<double>(last_report - start).count(), c.moves, c.accepted, c.improved,
+                            search.best_count(), requested, search.best_area(), search.best_objective());
+                    }
+                }
+                const auto& c = search.counters();
+                layout_moves.fetch_add(c.moves); layout_improvements.fetch_add(c.improved); layout_entries.fetch_add(c.kicks);
+                if (trace) std::fprintf(stderr,"[nc-ls] worker=%d final moves=%lld accepted=%lld improved=%lld queries=%lld positions=%lld memo_hits=%lld certified=%lld kicks=%lld pool_queries=%lld pool_positions=%lld pool_found=%lld failed=%lld published=%lld rejected=%lld best=%d/%d area_sheets=%.6f objective=%.6f\n",
+                    index, c.moves, c.accepted, c.improved, c.queries, c.positions, c.memo_hits, c.certified, c.kicks,
+                    c.pool_queries, c.pool_positions, c.pool_found, c.failed, c.published, c.rejected_invalid,
+                    search.best_count(), requested, search.best_area(), search.best_objective());
+            } catch (...) {
+                std::lock_guard<std::mutex> lock(error_mutex);
+                if (!error) error = std::current_exception();
+                abort.store(true);
+            }
+        };
+        for (int i = 1; i < searchers; ++i) threads.emplace_back(layout_worker, i);
+        layout_worker(0);
+        for (auto& thread : threads) thread.join();
+        if (error) std::rethrow_exception(error);
+    }
     // Recheck the final immutable snapshot independently of beam bookkeeping.
     std::vector<Placement> verified;
     std::vector<std::vector<bool>> copies;
@@ -596,6 +703,9 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     result.tail_rebuilds = tail_rebuilds.load();
     result.retained_sheets = retained_sheets.load();
     result.refill_added=refill_added.load();
+    result.layout_moves=layout_moves.load();
+    result.layout_improvements=layout_improvements.load();
+    result.layout_entries=layout_entries.load();
     result.cancelled = stop();
     result.elapsed = std::chrono::duration<double>(Clock::now() - start).count();
     result.geometry = geometry.stats();

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <map>
 #include <mutex>
@@ -202,18 +204,120 @@ Path64 convex_difference(const Path64& a,const Path64& original_b) {
     }
     return out;
 }
+// Outer simplification of a counter-clockwise ring: the result contains the ring and leaves it by
+// at most `tolerance`. Straight edges and every corner between a convex and a concave stretch are
+// kept exactly. A concave run of vertices is shortened with chords, which lie outside the
+// material; a convex run with the intersection points of edges that are kept, which lie outside
+// too. Nothing is inflated, so a notch stays open at any width and straight contacts stay exact.
+// The caller checks containment. Empty when the ring is too small to gain anything.
+Path64 simplify_outward(const Path64& ring,double tolerance) {
+    using L=long double;
+    const size_t n=ring.size();
+    if(n<8||!(tolerance>0))return {};
+    std::vector<int> type(n);
+    for(size_t i=0;i<n;++i)type[i]=orient(ring[(i+n-1)%n],ring[i],ring[(i+1)%n]); // +1 convex, -1 concave
+    // Anchors stay: the first and the last vertex of every run of equal turns.
+    std::vector<size_t> anchors;
+    for(size_t i=0;i<n;++i)if(type[i]==0||type[i]!=type[(i+n-1)%n]||type[i]!=type[(i+1)%n])anchors.push_back(i);
+    if(anchors.empty())anchors.push_back(0);
+    if(anchors.size()==1)anchors.push_back((anchors.front()+n/2)%n);
+    std::sort(anchors.begin(),anchors.end());
+    Path64 out;
+    for(size_t a=0;a<anchors.size();++a) {
+        const size_t p=anchors[a],q=anchors[(a+1)%anchors.size()];
+        const size_t edges=(q+n-p)%n; // edges of the chain from p to q
+        const auto point=[&](size_t j){return ring[(p+j)%n];};
+        out.push_back(point(0));
+        if(edges<2)continue;
+        if(type[(p+1)%n]<0) {
+            // Concave run: every chord between two of its vertices lies outside the material.
+            Path64 chain;
+            for(size_t j=0;j<=edges;++j)chain.push_back(point(j));
+            const auto simple=RamerDouglasPeucker(chain,tolerance);
+            for(size_t j=1;j+1<simple.size();++j)out.push_back(simple[j]);
+            continue;
+        }
+        // Convex run: edge `cur` is kept and joined to the farthest later edge whose line meets
+        // it within the tolerance of the vertices that are cut off.
+        const auto corner=[&](size_t cur,size_t m,Point64& result) {
+            const Point64 a0=point(cur),a1=point(cur+1),b0=point(m),b1=point(m+1);
+            if(m==cur+1){result=a1;return true;}
+            const L d1x=static_cast<L>(a1.x-a0.x),d1y=static_cast<L>(a1.y-a0.y),d2x=static_cast<L>(b1.x-b0.x),d2y=static_cast<L>(b1.y-b0.y);
+            const L cross=d1x*d2y-d1y*d2x,dot=d1x*d2x+d1y*d2y;
+            const L l1=std::sqrt(d1x*d1x+d1y*d1y),l2=std::sqrt(d2x*d2x+d2y*d2y);
+            if(!(cross>0)||!(l1>0)||!(l2>0))return false;
+            if(dot<0&&cross<0.5L*l1*l2)return false; // the two edges turn by more than 150 degrees
+            const L wx=static_cast<L>(b0.x-a1.x),wy=static_cast<L>(b0.y-a1.y);
+            const L lambda=(wx*d2y-wy*d2x)/cross,mu=(d1x*wy-d1y*wx)/cross;
+            if(lambda<0||mu<0)return false;
+            const L qx=a1.x+lambda*d1x,qy=a1.y+lambda*d1y;
+            // The new corner is the point of the result that lies farthest from the ring; every
+            // edge that is cut off must also point between the two kept edges.
+            L nearest=std::numeric_limits<L>::infinity();
+            for(size_t j=cur+1;j<m;++j) {
+                const Point64 u=point(j),v=point(j+1);
+                const L ex=static_cast<L>(v.x-u.x),ey=static_cast<L>(v.y-u.y);
+                if(!(d1x*ey-d1y*ex>0)||!(ex*d2y-ey*d2x>0))return false;
+                const L length2=ex*ex+ey*ey;
+                L t=length2>0?((qx-u.x)*ex+(qy-u.y)*ey)/length2:0;
+                t=std::min<L>(1,std::max<L>(0,t));
+                const L dx=qx-(u.x+t*ex),dy=qy-(u.y+t*ey);
+                nearest=std::min(nearest,dx*dx+dy*dy);
+            }
+            if(nearest>static_cast<L>(tolerance)*tolerance)return false;
+            // Rounding must not move the corner into the material. The nearest grid point that is
+            // not inside either kept edge keeps a straight edge exactly where it is.
+            const I rx=static_cast<I>(std::llround(qx)),ry=static_cast<I>(std::llround(qy));
+            L closest=std::numeric_limits<L>::infinity();
+            for(I dy=-1;dy<=1;++dy)for(I dx=-1;dx<=1;++dx) {
+                const Point64 grid(rx+dx,ry+dy);
+                if(orient(a0,a1,grid)>0||orient(b0,b1,grid)>0)continue;
+                const L ex=grid.x-qx,ey=grid.y-qy,d=ex*ex+ey*ey;
+                if(d<closest){closest=d;result=grid;}
+            }
+            if(closest<std::numeric_limits<L>::infinity())return true;
+            // Otherwise one and a half grid units outward from both kept edges.
+            const L bx=d1y/l1+d2y/l2,by=-d1x/l1-d2x/l2,b2=bx*bx+by*by;
+            result=Point64(static_cast<I>(std::llround(qx+3*bx/b2)),static_cast<I>(std::llround(qy+3*by/b2)));
+            return true;
+        };
+        size_t cur=0;
+        while(cur+1<edges) {
+            size_t best=cur+1;Point64 joint=point(cur+1);
+            // Galloping search for the farthest edge that can be joined.
+            for(size_t step=1;;step*=2) {
+                const size_t m=std::min(edges-1,cur+1+step);
+                Point64 candidate;
+                if(m>best&&corner(cur,m,candidate)){best=m;joint=candidate;if(m==edges-1)break;continue;}
+                size_t low=best,high=m; // `low` can be joined, `high` cannot (or equals `low`)
+                while(high>low+1) {
+                    const size_t middle=(low+high)/2;
+                    if(corner(cur,middle,candidate)){low=middle;joint=candidate;}else high=middle;
+                }
+                best=low;break;
+            }
+            out.push_back(joint);
+            cur=best;
+        }
+    }
+    out.erase(std::unique(out.begin(),out.end()),out.end());
+    while(out.size()>1&&out.front()==out.back())out.pop_back();
+    return out;
+}
 struct IntegerShape {
     Paths64 material;
     Paths64 bulk;
     I min_x=0,min_y=0,max_x=0,max_y=0;
+    std::vector<signed char> ring_sign; // per material ring: +1 counter-clockwise (outline), -1 clockwise (hole), 0 without area
     mutable std::once_flag decompose_once;
     mutable Paths64 convex;
-    explicit IntegerShape(Paths64 p,double proxy_tolerance=0):material(std::move(p)) {
+    explicit IntegerShape(Paths64 p,double proxy_tolerance=0,bool outward=false):material(std::move(p)) {
         min_x=min_y=std::numeric_limits<I>::max(); max_x=max_y=std::numeric_limits<I>::min();
         for(const auto& r:material) for(auto q:r) {
             min_x=std::min(min_x,q.x);max_x=std::max(max_x,q.x);
             min_y=std::min(min_y,q.y);max_y=std::max(max_y,q.y);
         }
+        for(const auto& r:material){const auto area=twice_area(r);ring_sign.push_back(area>0?1:area<0?-1:0);}
         for(const auto& r:material)if(twice_area(r)>0) {
             Paths64 candidate{r};
             if(proxy_tolerance>0) {
@@ -227,12 +331,25 @@ struct IntegerShape {
                     auto expanded=InflatePaths(Paths64{simple},proxy_tolerance+2,JoinType::Miter,EndType::Polygon);
                     if(!expanded.empty()&&!has_area(Difference(Paths64{r},expanded,FillRule::NonZero)))candidate=std::move(expanded);
                 }
+                if(outward) {
+                    // One-sided outline: preferred unless it keeps far more vertices than the
+                    // inflated one (an outline whose turns alternate gains nothing from it).
+                    size_t inflated=0;
+                    for(const auto& ring:candidate)inflated+=ring.size();
+                    const auto outer=simplify_outward(r,proxy_tolerance);
+                    if(outer.size()>=3&&outer.size()+2<r.size()&&outer.size()<=2*inflated+8) {
+                        auto cleaned=Union(Paths64{outer},FillRule::NonZero);
+                        if(cleaned.size()==1&&twice_area(cleaned.front())>0&&
+                           !has_area(Difference(Paths64{r},cleaned,FillRule::NonZero)))candidate=std::move(cleaned);
+                    }
+                }
             }
             bulk.insert(bulk.end(),candidate.begin(),candidate.end());
         }
     }
     // A shape that is an exact quarter-turn copy of another keeps that shape's bulk outline.
     IntegerShape(Paths64 p,Paths64 turned_bulk,int):material(std::move(p)),bulk(std::move(turned_bulk)) {
+        for(const auto& r:material){const auto area=twice_area(r);ring_sign.push_back(area>0?1:area<0?-1:0);}
         min_x=min_y=std::numeric_limits<I>::max(); max_x=max_y=std::numeric_limits<I>::min();
         for(const auto& r:material) for(auto q:r) {
             min_x=std::min(min_x,q.x);max_x=std::max(max_x,q.x);
@@ -294,6 +411,39 @@ std::vector<std::vector<std::pair<I,I>>> ring_set(const Paths64& paths) {
 }
 }
 
+// Rotation that makes the minimum-area bounding rectangle of a convex hull axis-parallel. Such a
+// rectangle has a side on a hull edge, so every edge direction is tried. Among equal rectangles the
+// smallest turn wins. With one or two rotations the longer side is laid along the longer sheet side.
+double aligned_angle(const Path64& outline,int rotations,bool sheet_long_x) {
+    constexpr double tau=6.2831853071795864769;
+    if(outline.size()<3)return 0;
+    long double best_area=std::numeric_limits<long double>::infinity();
+    double best=0;bool best_wide=true;
+    for(size_t i=0;i<outline.size();++i) {
+        const auto a=outline[i],b=outline[(i+1)%outline.size()];
+        const long double dx=static_cast<long double>(b.x-a.x),dy=static_cast<long double>(b.y-a.y),length=std::sqrt(dx*dx+dy*dy);
+        if(!(length>0))continue;
+        long double lo_u=0,hi_u=0,lo_v=0,hi_v=0;
+        for(size_t k=0;k<outline.size();++k) {
+            const long double x=static_cast<long double>(outline[k].x-a.x),y=static_cast<long double>(outline[k].y-a.y);
+            const long double u=(x*dx+y*dy)/length,v=(y*dx-x*dy)/length;
+            if(k==0){lo_u=hi_u=u;lo_v=hi_v=v;}
+            lo_u=std::min(lo_u,u);hi_u=std::max(hi_u,u);lo_v=std::min(lo_v,v);hi_v=std::max(hi_v,v);
+        }
+        const long double w=hi_u-lo_u,h=hi_v-lo_v,area=w*h;
+        // The turn that lays this edge along x, reduced to a quarter turn around zero.
+        const double turn=std::remainder(-std::atan2(static_cast<double>(dy),static_cast<double>(dx)),tau/4);
+        const bool flipped=std::abs(std::remainder(-std::atan2(static_cast<double>(dy),static_cast<double>(dx))-turn,tau/2))>1e-9;
+        const bool wide=flipped?h>=w:w>=h; // is the box wider than tall after `turn`
+        if(area<best_area*(1-1e-12L)||(area<=best_area*(1+1e-12L)&&std::abs(turn)<std::abs(best)-1e-12)) {
+            best_area=std::min(best_area,area);best=turn;best_wide=wide;
+        }
+    }
+    if(std::abs(best)<1e-9)best=0;
+    if((rotations==1||rotations==2)&&best_wide!=sheet_long_x)best+=tau/4;
+    return best;
+}
+
 struct Geometry::Impl {
     Config config;
     I width,height;
@@ -311,11 +461,30 @@ struct Geometry::Impl {
         if(!std::isfinite(c.scale)||c.scale<=0||width<=0||height<=0||c.rotations<1)
             throw std::invalid_argument("invalid geometry scale, stock, or rotations");
         by_part.resize(p.parts.size());
+        // Distance (integer units) by which a proxy outline may leave the exact one.
+        const double proxy_tolerance=!(c.conservative_proxies||c.tight_proxies)?0:
+            (c.proxy_tolerance>0?c.proxy_tolerance:std::min(p.width,p.height)*5e-4)*c.scale;
+        if(!(c.proxy_tolerance>=0))throw std::invalid_argument("invalid proxy tolerance");
         for(size_t part=0;part<p.parts.size();++part) {
             std::vector<double> angles = part<p.angles.size()?p.angles[part]:std::vector<double>{};
+            double base=0;size_t aligned_first=0,aligned_count=0; // angles[aligned_first..+aligned_count) come from the aligned base
             if(angles.empty()) {
                 constexpr double tau=6.2831853071795864769;
+                // Uniform rotations start from the drawing orientation. With align_rotations a part
+                // that is drawn tilted gets a second set, which starts from the orientation in which
+                // its minimum-area bounding rectangle is axis-parallel.
                 for(int i=0;i<c.rotations;++i)angles.push_back(tau*i/c.rotations);
+                if(c.align_rotations) {
+                    base=aligned_angle(hull(path(p.parts[part].outer,c.scale)),c.rotations,p.width>=p.height);
+                    aligned_first=angles.size();
+                    for(int i=0;i<c.rotations;++i) {
+                        const double angle=std::remainder(base+tau*i/c.rotations,tau);
+                        // A quarter of a degree: below that the drawing orientation is the aligned one.
+                        if(!std::any_of(angles.begin(),angles.begin()+static_cast<std::ptrdiff_t>(aligned_first),
+                            [&](double b){return std::abs(std::remainder(angle-b,tau))<0.004363;}))angles.push_back(angle);
+                    }
+                    aligned_count=angles.size()-aligned_first;
+                }
                 if(c.smart_orientations) {
                     auto outer=hull(path(p.parts[part].outer,c.scale));
                     std::vector<std::pair<long double,double>> edges;
@@ -339,13 +508,15 @@ struct Geometry::Impl {
                 }
             }
             for(int mirrored=0;mirrored<((part<p.mirror.size()&&p.mirror[part])?2:1);++mirrored)
-                for(double a:angles) {
+                for(size_t angle_index=0;angle_index<angles.size();++angle_index) {
+                    // The mirror image of a part is aligned by the opposite turn.
+                    const double a=mirrored&&angle_index>=aligned_first&&angle_index<aligned_first+aligned_count?
+                        std::remainder(angles[angle_index]-2*base,6.2831853071795864769):angles[angle_index];
                     if(!std::isfinite(a))throw std::invalid_argument("nonfinite rotation");
                     Variant v;v.part=static_cast<int>(part);v.angle=a;v.mirrored=mirrored!=0;
                     v.shape=transformed(p.parts[part],a,v.mirrored);
                     std::shared_ptr<IntegerShape> shape;
-                    try {shape=std::make_shared<IntegerShape>(material(v.shape,c.scale),
-                        c.conservative_proxies?std::min(p.width,p.height)*5e-4*c.scale:0);}
+                    try {shape=std::make_shared<IntegerShape>(material(v.shape,c.scale),proxy_tolerance,c.tight_proxies);}
                     catch(const std::exception& e){throw std::invalid_argument("part "+std::to_string(part)+
                         " angle "+std::to_string(a)+" mirror "+std::to_string(mirrored)+": "+e.what());}
                     const int self=static_cast<int>(variants.size());
@@ -375,8 +546,18 @@ struct Geometry::Impl {
                     variants.push_back(std::move(v));shapes.push_back(std::move(shape));
                 }
         }
-        for(const auto& d:p.defects)shapes.push_back(std::make_shared<IntegerShape>(material(d,c.scale),
-            c.conservative_proxies?std::min(p.width,p.height)*5e-4*c.scale:0));
+        for(const auto& d:p.defects)shapes.push_back(std::make_shared<IntegerShape>(material(d,c.scale),proxy_tolerance,c.tight_proxies));
+        if(std::getenv("NC_TRACE")) {
+            size_t exact=0,proxy=0,same=0;
+            for(size_t i=0;i<variants.size();++i) {
+                size_t e=0,b=0;
+                for(const auto& r:shapes[i]->material)if(twice_area(r)>0)e+=r.size();
+                for(const auto& r:shapes[i]->bulk)b+=r.size();
+                exact+=e;proxy+=b;if(e==b)++same;
+            }
+            std::fprintf(stderr,"[nc-geo] variants=%zu outline_vertices=%zu proxy_vertices=%zu unsimplified=%zu proxy_tolerance=%.6f tight=%d\n",
+                variants.size(),exact,proxy,same,proxy_tolerance/c.scale,c.tight_proxies?1:0);
+        }
     }
     std::shared_ptr<const Paths64> nfp(int fixed,int moving,const Stop& stop) {
         auto key=std::make_pair(fixed,moving);
@@ -451,6 +632,9 @@ bool Geometry::valid(int moving,Point p,const std::vector<Placement>& placed,int
 std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& placed,int sheet,int direction,int limit,const Stop& stop) {
     auto& g=*impl_;
     if(limit<=0||stopped(stop))return {};
+    // Bit 3 of the direction asks for the first position alone, taken from the corners of the free
+    // region without scan rows (the query of the layout search).
+    const bool corners_only=(((direction%16)+16)%16&8)!=0&&limit==1;
     const auto& shape=*g.shapes.at(moving);
     const auto& bounds=g.variants.at(moving).bounds;
     const I left=std::max(-shape.min_x,static_cast<I>(std::ceil(-bounds.min_x*g.config.scale-1e-5))),
@@ -473,10 +657,28 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     forbidden=Union(forbidden,FillRule::NonZero);
     if(stopped(stop))return {};
     Paths64 domain{{{left,bottom},{right,bottom},{right,top},{left,top}}};
-    Paths64 feasible=Difference(domain,forbidden,FillRule::NonZero);
+    Paths64 feasible;
     std::set<std::pair<I,I>> candidates;
-    auto add=[&](I x,I y){if(x>=left&&x<=right&&y>=bottom&&y<=top)candidates.emplace(x,y);};
+    std::vector<std::pair<I,I>> corner_points; // corners_only: unsorted proposals, duplicates allowed
+    auto add=[&](I x,I y){if(x>=left&&x<=right&&y>=bottom&&y<=top){if(corners_only)corner_points.emplace_back(x,y);else candidates.emplace(x,y);}};
     add(left,bottom);add(right,bottom);add(left,top);add(right,top);
+    if(corners_only) {
+        // Corners of the free region = vertices of the forbidden region inside the domain and
+        // the points where its boundary crosses the domain boundary.
+        for(const auto& ring:forbidden)for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
+            const auto a=ring[j],b=ring[i];
+            add(b.x,b.y);
+            if(a.y!=b.y)for(I y:{bottom,top})if(y>=std::min(a.y,b.y)&&y<=std::max(a.y,b.y)) {
+                const long double x=a.x+static_cast<long double>(y-a.y)*(b.x-a.x)/(b.y-a.y);
+                add(static_cast<I>(std::floor(x)),y);add(static_cast<I>(std::ceil(x)),y);
+            }
+            if(a.x!=b.x)for(I x:{left,right})if(x>=std::min(a.x,b.x)&&x<=std::max(a.x,b.x)) {
+                const long double y=a.y+static_cast<long double>(x-a.x)*(b.y-a.y)/(b.x-a.x);
+                add(x,static_cast<I>(std::floor(y)));add(x,static_cast<I>(std::ceil(y)));
+            }
+        }
+    } else {
+    feasible=Difference(domain,forbidden,FillRule::NonZero);
     // Closed-set contacts survive even when feasible polygon area is zero.
     for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto v:ring)add(v.x,v.y);
     std::set<I> rows{bottom,top};
@@ -502,6 +704,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             }
         }
     }
+    }
     // Include alignment with material-hole vertices for zero-width cavities that
     // boolean polygon output cannot represent. Every proposal is independently checked.
     std::set<std::pair<I,I>> cavity_candidates;
@@ -519,10 +722,12 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     std::vector<CavityTask> cavity_tasks;
     for(auto obstacle:obstacles) {
         if(stopped(stop))return {};
-        for(const auto& r:g.shapes[obstacle.first]->material)if(twice_area(r)<0) {
+        const auto& holder=*g.shapes[obstacle.first];
+        for(size_t ri=0;ri<holder.material.size();++ri)if(holder.ring_sign[ri]<0) {
+            const auto& r=holder.material[ri];
             if(!fits_box(r,shape.max_x-shape.min_x,shape.max_y-shape.min_y))continue;
             auto box=ring_box(r);
-            for(const auto& m:shape.material)if(twice_area(m)>0)cavity_tasks.push_back({&r,&m,obstacle.second,
+            for(size_t mi=0;mi<shape.material.size();++mi)if(shape.ring_sign[mi]>0)cavity_tasks.push_back({&r,&shape.material[mi],obstacle.second,
                 box[0]+obstacle.second.x-shape.min_x,box[1]+obstacle.second.y-shape.min_y,
                 box[2]+obstacle.second.x-shape.max_x,box[3]+obstacle.second.y-shape.max_y,true});
         }
@@ -530,12 +735,13 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     for(auto obstacle:obstacles) {
         if(stopped(stop))return {};
         const auto& fixed=*g.shapes[obstacle.first];
-        for(const auto& cavity:shape.material)if(twice_area(cavity)<0) {
+        for(size_t ci=0;ci<shape.material.size();++ci)if(shape.ring_sign[ci]<0) {
+            const auto& cavity=shape.material[ci];
             if(!fits_box(cavity,fixed.max_x-fixed.min_x,fixed.max_y-fixed.min_y))continue;
             auto box=ring_box(cavity);
-            for(const auto& r:fixed.material)if(twice_area(r)>0)cavity_tasks.push_back({&r,&cavity,obstacle.second,
+            for(size_t ri=0;ri<fixed.material.size();++ri)if(fixed.ring_sign[ri]>0){const auto& r=fixed.material[ri];cavity_tasks.push_back({&r,&cavity,obstacle.second,
                 fixed.max_x+obstacle.second.x-box[2],fixed.max_y+obstacle.second.y-box[3],
-                fixed.min_x+obstacle.second.x-box[0],fixed.min_y+obstacle.second.y-box[1],false});
+                fixed.min_x+obstacle.second.x-box[0],fixed.min_y+obstacle.second.y-box[1],false});}
         }
     }
     // Give every eligible cavity a share before sampling more vertices from any
@@ -578,23 +784,30 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             add_task(a.x+t.offset.x-b.x,a.y+t.offset.y-b.y);
         }
     }
-    std::vector<std::pair<I,I>> ordered(candidates.begin(),candidates.end());
+    std::vector<std::pair<I,I>> ordered;
+    if(corners_only)ordered=std::move(corner_points);else ordered.assign(candidates.begin(),candidates.end());
+    // Bit 2 selects column-major order (nearest column first); the default is row-major.
+    const bool column_major=(((direction%8)+8)%8&4)!=0;
     direction=((direction%4)+4)%4;
-    std::sort(ordered.begin(),ordered.end(),[direction](auto a,auto b) {
-        auto key=[direction](auto p){return std::make_pair(direction&2?-p.second:p.second,direction&1?-p.first:p.first);};
+    std::sort(ordered.begin(),ordered.end(),[direction,column_major](auto a,auto b) {
+        auto key=[direction,column_major](auto p){const I x=direction&1?-p.first:p.first,y=direction&2?-p.second:p.second;
+            return column_major?std::make_pair(x,y):std::make_pair(y,x);};
         return key(a)<key(b);
     });
+    if(corners_only)ordered.erase(std::unique(ordered.begin(),ordered.end()),ordered.end());
     using Key=std::pair<I,I>;
+    std::vector<int> forbidden_sign;
+    for(const auto& ring:forbidden)forbidden_sign.push_back(twice_area(ring)>0?1:-1);
     std::map<Key,bool> validity;
     auto valid_candidate=[&](Key p) {
         auto known=validity.find(p);if(known!=validity.end())return known->second;
         bool allowed=true;
         if(!cavity_candidates.count(p)) {
             int winding=0;bool boundary=false;
-            for(const auto& ring:forbidden) {
-                auto location=PointInPolygon(Point64(p.first,p.second),ring);
+            for(size_t ring_index=0;ring_index<forbidden.size();++ring_index) {
+                auto location=PointInPolygon(Point64(p.first,p.second),forbidden[ring_index]);
                 if(location==PointInPolygonResult::IsOn){boundary=true;break;}
-                if(location==PointInPolygonResult::IsInside)winding+=twice_area(ring)>0?1:-1;
+                if(location==PointInPolygonResult::IsInside)winding+=forbidden_sign[ring_index];
             }
             if(!boundary&&winding!=0)allowed=false;
         }
@@ -604,6 +817,20 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     std::vector<Point> result;
     std::vector<Key> selected;
     auto accept=[&](Key p){selected.push_back(p);result.push_back({p.first/g.config.scale,p.second/g.config.scale});};
+    if(corners_only) {
+        // A corner that came out of a rounded intersection can overlap by a grid unit; its eight
+        // grid neighbours repair that.
+        for(auto p:ordered) {
+            if(stopped(stop))return result;
+            if(valid_candidate(p)){accept(p);return result;}
+            if(cavity_candidates.count(p))continue;
+            for(I dy=-1;dy<=1;++dy)for(I dx=-1;dx<=1;++dx) {
+                const Key q{p.first+dx,p.second+dy};
+                if((dx||dy)&&q.first>=left&&q.first<=right&&q.second>=bottom&&q.second<=top&&valid_candidate(q)){accept(q);return result;}
+            }
+        }
+        return result;
+    }
     // The first candidate (and limit=1 behavior) remains the directional scan.
     for(auto p:ordered) {
         if(stopped(stop))return result;
@@ -611,8 +838,9 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     }
     if(result.empty()||limit==1)return result;
     std::vector<Key> columns=ordered,envelope=ordered;
-    std::stable_sort(columns.begin(),columns.end(),[direction](Key a,Key b){
-        auto key=[direction](Key p){return std::make_pair(direction&1?-p.first:p.first,direction&2?-p.second:p.second);};
+    std::stable_sort(columns.begin(),columns.end(),[direction,column_major](Key a,Key b){
+        auto key=[direction,column_major](Key p){const I x=direction&1?-p.first:p.first,y=direction&2?-p.second:p.second;
+            return column_major?std::make_pair(y,x):std::make_pair(x,y);};
         return key(a)<key(b);
     });
     long double existing_x=0,existing_y=0;

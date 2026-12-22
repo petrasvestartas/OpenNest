@@ -35,7 +35,30 @@ def _area(ring):
     return 0.5 * sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1]))
 
 
-def load(path, scale, quad_segs=12):
+def _cover(part, outer, holes, need):
+    """Prepared offset rings of one bench3dm part, grown until no evaluation outline of the part is nearer than `need`.
+
+    An instance's own offset may have its round joins made of chords that end on the true offset arc, so the chords
+    cut inside it. That only shows when parts touch exactly on these rings (exact outlines, one-sided proxies).
+    """
+    from shapely.geometry import Polygon
+    refs = [Polygon(_ring(part["outer"]), [_ring(q) for q in part.get("holes") or []]).boundary]
+    for copy in part.get("copies") or []:
+        ring = copy.get("eval")
+        if ring:
+            refs.append(Polygon(_ring(ring["outer"]), [_ring(q) for q in ring.get("holes") or []]).boundary)
+    poly = Polygon(outer, holes)
+    for _ in range(20):
+        short = need - min(poly.boundary.distance(ref) for ref in refs)
+        if short <= 0:
+            return _ring(poly.exterior.coords), [_ring(r.coords) for r in poly.interiors]
+        poly = poly.buffer(short * 1.01 + 1e-9, join_style=2)  # mitred joins: no new chords
+        if poly.geom_type != "Polygon":
+            break
+    raise ValueError(f"part {part.get('id')}: prepared offset cannot be made to cover the required distance")
+
+
+def load(path, scale, quad_segs=12, cover=False):
     """Common form: parts [{id, qty, angles|None, outer, holes, area}], native stock w/h, native origin per sheet."""
     from shapely.geometry import Polygon
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -86,8 +109,11 @@ def load(path, scale, quad_segs=12):
             angles = p.get("allowed_angles")
             if angles is None and n:
                 angles = [2 * math.pi * k / n for k in range(n)]
+            outer, holes = _ring(p["solve"]["outer"]), [_ring(r) for r in p["solve"].get("holes") or []]
+            if cover:
+                outer, holes = _cover(p, outer, holes, float(doc.get("clearance", 0)) / 2 + 2.0 / scale)
             out["parts"].append({"id": p["id"], "qty": int(p.get("qty", 1)), "angles": angles,
-                                 "outer": _ring(p["solve"]["outer"]), "holes": [_ring(r) for r in p["solve"].get("holes") or []],
+                                 "outer": outer, "holes": holes,
                                  "area": float(p.get("area_net") or abs(_area(_ring(p["outer"]))))})
         out.update(count=int(doc["sheet"].get("count", 1)), sheet_area=float(doc["sheet"]["w"]) * float(doc["sheet"]["h"]),
                    width=float(solve["w"]) - 2 * guard, height=float(solve["h"]) - 2 * guard, origin=(guard, guard))
@@ -109,7 +135,8 @@ def write_ncb(job, path, a):
     sheets = min(a.sheets or job["count"], job["count"])
     lines = ["NCB1", f"{job['width']:.17g} {job['height']:.17g}",
              f"{sheets} {a.beam} {a.branch} {a.positions} {a.restarts} 1 {a.seed} {a.rotations} {flags}",
-             f"0 {a.scan_step:.17g} {a.scale:.17g}", f"{len(job['parts'])} {len(rings)} {len(xy)} {len(angles)}"]
+             f"{getattr(a, 'time_limit', 0) or 0:.17g} {a.scan_step:.17g} {a.scale:.17g}",
+             f"{len(job['parts'])} {len(rings)} {len(xy)} {len(angles)}"]
     lines += rows + rings + [f"{x:.17g} {y:.17g}" for x, y in xy] + [f"{v:.17g}" for v in angles]
     Path(path).write_text("\n".join(lines) + "\n", encoding="ascii")
     return sheets
@@ -118,7 +145,7 @@ def write_ncb(job, path, a):
 def run(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    job = load(a.job, a.scale)
+    job = load(a.job, a.scale, cover=getattr(a, "cover_offsets", False))
     sheets = write_ncb(job, out / "input.ncb", a)
     env = dict(os.environ)
     for item in a.env or []:
@@ -234,11 +261,16 @@ def main():
         for key, default in (("seed", 100), ("restarts", 6), ("sheets", 0), ("beam", 3), ("branch", 4),
                              ("positions", 6), ("rotations", 4), ("flags", 0)):
             r.add_argument("--" + key, type=int, default=default)
+        r.add_argument("--time-limit", type=float, default=0,
+                       help="seconds for the solver; 0 (default) is the deterministic restart budget alone")
         r.add_argument("--scan-step", type=float, default=20)
         r.add_argument("--scale", type=float, default=100000)
         r.add_argument("--smart", action="store_true")
         r.add_argument("--proxies", action="store_true")
         r.add_argument("--strict", action="store_true", help="also run validate_strict.py (bench3dm instances)")
+        r.add_argument("--cover-offsets", action="store_true",
+                       help="bench3dm instances: grow each prepared offset ring until it is half the clearance plus "
+                            "2/scale away from the part's evaluation outlines (needed when parts may touch exactly)")
         r.add_argument("--env", action="append", help="KEY=VALUE for the solver process")
     a = ap.parse_args()
     if a.cmd == "gen":

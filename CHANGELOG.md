@@ -18,6 +18,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - **Fixed: a part with more than about 1000 curves lost the rest of them** when its curves were sorted.
 - Changed: Rhino redraws the live preview only when the layout has changed; Rhino Objects finds the outline of an object faster.
 - feat(constructive): the part-by-part solver gives the same layouts faster, most of all with holes in parts; new search options, off by default; it now builds on Linux
+- feat(constructive): a longer search over whole layouts, strip packing along one direction, rotations aligned to tilted parts, and simplified outlines that keep notches and straight edges exactly; all off by default and not yet used by the Grasshopper components
 - fix(collision): with a sheet margin smaller than half the spacing, parts could stand slightly closer than the margin to the corners of a sheet hole
 - fix(collision): a time limit now also covers the passes after the nest
 - **Fixed: OpenNest1, OpenNest2 and the Rhino command could place a part inside another one.** It happened mostly with

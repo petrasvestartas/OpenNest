@@ -265,6 +265,100 @@ int main() {
                 require(guided.placements[i].x==again.placements[i].x&&guided.placements[i].y==again.placements[i].y&&
                         guided.placements[i].variant==again.placements[i].variant,"completion guide not deterministic");
         }
+        {
+            // Strip along x: positions are tried column by column and the used length is the measure,
+            // so six squares stand in three columns of two.
+            Problem p;p.width=100;p.height=10;p.parts={rectangle(5,5)};p.quantities={6};p.angles={{0}};
+            auto c=cfg();c.max_sheets=1;c.restarts=1;c.pack_axis=1;
+            auto r=solve(p,c,cancel);verify(p,c,r);
+            require(r.placements.size()==6,"strip packing lost parts");
+            double length=0;
+            for(const auto& v:r.placements)length=std::max(length,v.x+5);
+            require(std::abs(length-15)<1e-6,"strip along x was not packed column by column");
+            c.pack_axis=3;bool rejected=false;
+            try{solve(p,c,cancel);}catch(const std::invalid_argument&){rejected=true;}
+            require(rejected,"invalid packing axis accepted");
+        }
+        {
+            // Layout search: deterministic for one worker and a move budget, never below the
+            // constructions it starts from, every layout exact.
+            Problem p;p.width=20;p.height=10;
+            p.parts={rectangle(12,10),rectangle(8,5),rectangle(4,5),rectangle(7,3),rectangle(3,7)};
+            p.quantities={2,3,4,3,3};p.angles={{0},{0},{0},{0},{0}};
+            const auto area=[&](const Result& r) {
+                double sum=0;
+                for(const auto& v:r.placements){const auto& o=p.parts[v.part].outer;sum+=(o[2].x-o[0].x)*(o[2].y-o[0].y);}
+                return sum;
+            };
+            auto c=cfg();c.max_sheets=3;c.restarts=2;c.area_first=true;
+            auto before=solve(p,c,cancel);verify(p,c,before);
+            c.layout_search=.5;c.layout_moves=300;
+            auto a=solve(p,c,cancel);verify(p,c,a);auto b=solve(p,c,cancel);
+            require(a.layout_moves>0,"layout search did not run");
+            require(area(a)>=area(before)-1e-9,"layout search lost placed area");
+            require(a.placements.size()==b.placements.size(),"layout search is not deterministic");
+            for(std::size_t i=0;i<a.placements.size();++i) {
+                const auto& x=a.placements[i];const auto& y=b.placements[i];
+                require(x.part==y.part&&x.sheet==y.sheet&&x.variant==y.variant&&x.x==y.x&&x.y==y.y,"layout search is not deterministic");
+            }
+            c.layout_search=1;auto alone=solve(p,c,cancel);verify(p,c,alone);
+            require(alone.iterations==0&&!alone.placements.empty(),"layout search alone did not build a layout");
+            // A strip: one sheet, everything fits, the used length cannot grow.
+            Problem s;s.width=60;s.height=10;s.parts={rectangle(6,4),rectangle(3,7),rectangle(5,5),rectangle(2,9)};
+            s.quantities={3,3,2,2};
+            auto sc=cfg();sc.max_sheets=1;sc.restarts=1;sc.rotations=2;sc.smart_orientations=false;sc.pack_axis=1;
+            const auto used=[&](const Result& r) {
+                Geometry g(s,sc);double x=0;
+                for(const auto& v:r.placements)x=std::max(x,v.x+g.variants()[v.variant].bounds.max_x);
+                return x;
+            };
+            auto plain=solve(s,sc,cancel);verify(s,sc,plain);
+            sc.layout_search=.5;sc.layout_moves=400;auto searched=solve(s,sc,cancel);verify(s,sc,searched);
+            require(plain.placements.size()==10&&searched.placements.size()==10,"strip layout search lost parts");
+            require(used(searched)<=used(plain)+1e-9,"strip layout search made the strip longer");
+        }
+        {
+            // Forced entry: on a job with more parts than fit, the layout search pushes a part that stays
+            // out into the front of a sheet when it stalls and holds it there for a while. Whatever
+            // that displaces, the result stays exact, deterministic and not below the constructions;
+            // the waiting parts here have several copies each.
+            Problem p;p.width=20;p.height=10;
+            p.parts={rectangle(12,10),rectangle(9,6),rectangle(4,5),rectangle(7,3),rectangle(3,7)};
+            p.quantities={3,3,4,3,3};p.angles={{0},{0},{0},{0},{0}};
+            const auto area=[&](const Result& r) {
+                double sum=0;
+                for(const auto& v:r.placements){const auto& o=p.parts[v.part].outer;sum+=(o[2].x-o[0].x)*(o[2].y-o[0].y);}
+                return sum;
+            };
+            for(bool area_first:{false,true}) {
+                auto c=cfg();c.max_sheets=2;c.restarts=2;c.area_first=area_first;
+                auto before=solve(p,c,cancel);verify(p,c,before);
+                c.layout_search=.5;c.layout_moves=900;c.layout_force=6;
+                auto a=solve(p,c,cancel);verify(p,c,a);auto b=solve(p,c,cancel);
+                require(a.layout_entries>0,"no forced entry on a job with parts left over");
+                require(area_first?area(a)>=area(before)-1e-9:a.placements.size()>=before.placements.size(),
+                        "layout search with forced entries fell below the constructions");
+                require(a.placements.size()==b.placements.size(),"forced entry is not deterministic");
+                for(std::size_t i=0;i<a.placements.size();++i) {
+                    const auto& x=a.placements[i];const auto& y=b.placements[i];
+                    require(x.part==y.part&&x.sheet==y.sheet&&x.variant==y.variant&&x.x==y.x&&x.y==y.y,"forced entry is not deterministic");
+                }
+            }
+        }
+        {
+            // Aligned rotations: a bar drawn at 30 degrees fits a sheet of its own size only when its
+            // single allowed orientation starts from its bounding rectangle.
+            Problem p;p.width=10.5;p.height=2.5;
+            const double a=.5235987755982988,ca=std::cos(a),sa=std::sin(a);
+            Shape bar;for(auto q:std::vector<Point>{{0,0},{10,0},{10,2},{0,2}})bar.outer.push_back({ca*q.x-sa*q.y,sa*q.x+ca*q.y});
+            p.parts={bar};
+            auto c=cfg();c.max_sheets=1;c.restarts=1;c.rotations=1;c.smart_orientations=false;
+            require(solve(p,c,cancel).placements.empty(),"tilted bar should not fit unrotated");
+            c.align_rotations=true;auto r=solve(p,c,cancel);verify(p,c,r);
+            require(r.placements.size()==1,"aligned rotation did not lay the bar flat");
+            // Explicit angle lists are never changed.
+            p.angles={{0}};require(solve(p,c,cancel).placements.empty(),"an explicit angle list was realigned");
+        }
         std::cout<<"constructive search contracts passed\n";
     } catch(const std::exception& e) { std::cerr<<e.what()<<"\n";return 1; }
 }

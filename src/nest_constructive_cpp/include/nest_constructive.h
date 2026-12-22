@@ -27,12 +27,20 @@ typedef struct NcParams {
     int struct_size,max_sheets,beam_width,branch_parts,position_limit;
     int restarts,workers,seed,rotations,flags; /* bit 0: implicit smart angles; bit 1: conservative NFP proxies;
         search options, all off by default (values, not bit numbers):
-          16   priority feedback: parts left unplaced are ordered earlier in later restarts
-          64   every fourth restart keeps the densest sheets of the best layout and rebuilds the emptiest
-          256  no-fit polygons are shared between exact quarter-turn copies of an orientation
-          512  an incomplete result is ranked by placed area before part count
-          1024 completion guide: beam states are chosen by the area a greedy completion of the sheet
-               reaches (denser sheets, about four times the work per restart)
+          16    priority feedback: parts left unplaced are ordered earlier in later restarts
+          64    every fourth restart keeps the densest sheets of the best layout and rebuilds the emptiest
+          256   no-fit polygons are shared between exact quarter-turn copies of an orientation
+          512   an incomplete result is ranked by placed area before part count
+          1024  completion guide: beam states are chosen by the area a greedy completion of the sheet
+                reaches (denser sheets, about four times the work per restart)
+          2048  strip along x: positions column by column, the used length along x is the measure
+          4096  strip along y (2048 and 4096 together are rejected)
+          8192  layout search: a local search over whole layouts in the last three quarters of time_limit
+          16384 aligned rotations: a part drawn tilted also gets the uniform rotations that start where its
+                minimum-area bounding rectangle is axis-parallel (explicit angle lists are not changed)
+          32768 one-sided NFP proxies: the simplified outline leaves the exact one to the outside only,
+                straight edges and notches are kept exactly, nothing is inflated (includes bit 1;
+                placements are still checked against the exact outlines)
         4, 8, 32 and 128 are reserved and rejected. */
     double time_limit,scan_step,scale;
 } NcParams;

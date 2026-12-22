@@ -21,6 +21,60 @@ int main(){try {
     require(g.valid(0,{2,-3},{a},1),"another sheet incorrectly obstructs");
     require(g.positions(0,{},0,0,2,[]{return true;}).empty(),"deadline ignored");
 
+    {
+        // The first position taken from the corners of the free region alone (direction bit 3, the
+        // query of the layout search) is the first position of the scan, in every direction.
+        Problem q;q.width=30;q.height=20;q.parts={Shape{rect(0,0,7,5),{}},Shape{rect(0,0,4,6),{}},Shape{rect(0,0,9,3),{}}};
+        Geometry gq(q,c);std::vector<Placement> placed;
+        for(int step=0;step<12;++step) {
+            const int vi=step%3;
+            for(int direction=0;direction<8;++direction) {
+                auto scanned=gq.positions(vi,placed,0,direction,1,[]{return false;});
+                auto corners=gq.positions(vi,placed,0,direction|8,1,[]{return false;});
+                require(scanned.size()==corners.size(),"corner query disagrees on feasibility");
+                if(!scanned.empty())require(near(corners[0],scanned[0].x,scanned[0].y),"corner query found another first position");
+            }
+            auto next=gq.positions(vi,placed,0,step%2?4:1,1,[]{return false;});
+            if(next.empty())break;
+            placed.push_back({vi,0,0,vi,next[0].x,next[0].y});
+        }
+        require(placed.size()>=6,"corner query test placed too little");
+    }
+    {
+        // Proxy outlines. The inflated proxy keeps two rounded plates apart and closes a narrow
+        // notch; the one-sided proxy keeps straight edges and notches exactly.
+        const auto rounded=[](double w,double h,double r,int steps) {
+            Ring ring;const double quarter=1.5707963267948966;
+            const double cx[4]={w-r,w-r,r,r},cy[4]={r,h-r,h-r,r};
+            for(int corner=0;corner<4;++corner)for(int i=0;i<=steps;++i) {
+                const double a=(corner-1)*quarter+quarter*i/steps;
+                ring.push_back({cx[corner]+r*std::cos(a),cy[corner]+r*std::sin(a)});
+            }
+            return ring;
+        };
+        Problem q;q.width=200;q.height=100;q.parts={Shape{rounded(40,20,4,24),{}}};q.quantities={2};
+        Config loose=c;loose.conservative_proxies=true;
+        Config tight=c;tight.tight_proxies=true;
+        const Placement first{0,0,0,0,0,0};
+        Geometry inflated(q,loose),outer(q,tight);
+        const auto apart=inflated.positions(0,{first},0,0,1,[]{return false;});
+        const auto touching=outer.positions(0,{first},0,0,1,[]{return false;});
+        require(!apart.empty()&&apart[0].x>40.04&&std::abs(apart[0].y)<1e-7,"inflated proxy should keep the plates apart");
+        require(!touching.empty()&&near(touching[0],40,0),"one-sided proxy lost the exact contact of straight edges");
+
+        // A plate as large as the sheet with a notch 0.06 wide: only a strip in the notch fits.
+        Ring plate;
+        for(auto v:std::vector<Point>{{0,0},{10,0}})plate.push_back(v);
+        for(int i=1;i<48;++i){const double a=3.141592653589793*i/48;plate.push_back({15-5*std::cos(a),2*std::sin(a)});} // shallow bay
+        for(auto v:std::vector<Point>{{20,0},{40,0},{40,20},{30.06,20},{30.06,10},{30,10},{30,20},{0,20}})plate.push_back(v);
+        Problem n;n.width=40;n.height=20;n.parts={Shape{plate,{}},Shape{rect(0,0,.05,8),{}}};
+        Geometry closed(n,loose),open(n,tight);
+        const Placement whole{0,0,0,0,0,0};
+        require(closed.positions(1,{whole},0,0,1,[]{return false;}).empty(),"inflated proxy should close the narrow notch");
+        const auto slot=open.positions(1,{whole},0,0,1,[]{return false;});
+        require(!slot.empty()&&slot[0].x>=30-1e-7&&slot[0].x<=30.01+1e-7&&std::abs(slot[0].y-10)<1e-7,"one-sided proxy closed the notch");
+        require(open.valid(1,slot[0],{whole},0),"notch position is not valid");
+    }
     Problem h;h.width=h.height=10;
     h.parts={Shape{rect(0,0,10,10),{rect(3,3,4,4)}},Shape{rect(0,0,4,4),{}}};
     Geometry holes(h,c);Placement frame{0,0,0,0,0,0};

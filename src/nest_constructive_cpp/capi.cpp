@@ -2,6 +2,7 @@
 #include "constructive.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <limits>
 #include <atomic>
@@ -20,7 +21,8 @@ constructive::Config config(const NcParams* p) {
     constructive::Config c;
     if(p) {
         require(p->struct_size==sizeof(NcParams),"NcParams struct_size mismatch");
-        require((p->flags & ~(1|2|16|64|256|512|1024))==0,"unknown configuration flags");
+        require((p->flags & ~(1|2|16|64|256|512|1024|2048|4096|8192|16384|32768))==0,"unknown configuration flags");
+        require((p->flags & 6144)!=6144,"flags 2048 and 4096 select one packing axis each");
         c.smart_orientations=(p->flags & 1)!=0;
         c.conservative_proxies=(p->flags & 2)!=0;
         c.priority_feedback=(p->flags & 16)?0.5:0;
@@ -28,6 +30,23 @@ constructive::Config config(const NcParams* p) {
         c.share_rotated_nfp=(p->flags & 256)!=0;
         c.area_first=(p->flags & 512)!=0;
         c.completion_guide=(p->flags & 1024)!=0;
+        c.pack_axis=(p->flags & 2048)?1:(p->flags & 4096)?2:0;
+        c.align_rotations=(p->flags & 16384)!=0;
+        c.tight_proxies=(p->flags & 32768)!=0;
+        if(c.conservative_proxies||c.tight_proxies) {
+            // Experiment switch: proxy tolerance in model units.
+            if(const char* v=std::getenv("NC_PROXY_TOL"))c.proxy_tolerance=std::atof(v);
+            require(c.proxy_tolerance>=0&&is_finite(c.proxy_tolerance),"invalid NC_PROXY_TOL");
+        }
+        c.layout_search=(p->flags & 8192)?0.75:0;
+        if(c.layout_search>0) {
+            // Experiment switches of the layout search; the flag alone gives the documented behaviour.
+            if(const char* v=std::getenv("NC_LS_SHARE"))c.layout_search=std::atof(v);
+            if(const char* v=std::getenv("NC_LS_MOVES"))c.layout_moves=std::atoll(v);
+            if(const char* v=std::getenv("NC_LS_RULE"))c.layout_rule=std::atoi(v);
+            require(c.layout_search>0&&c.layout_search<=1,"invalid NC_LS_SHARE");
+            require(c.layout_moves>=0,"invalid NC_LS_MOVES");
+        }
         c.max_sheets=p->max_sheets;c.beam_width=p->beam_width;c.branch_parts=p->branch_parts;
         c.position_limit=p->position_limit;c.restarts=p->restarts;c.workers=p->workers;
         c.seed=p->seed;c.rotations=p->rotations;c.time_limit=p->time_limit;
