@@ -25,7 +25,6 @@
     <!-- opennest_2.gha lies next to the .rhp in the package; OpenNestAssembly.cs loads it from there. -->
     <ProjectReference Include="..\opennest_2\opennest_2.csproj" Private="false" />
     <EmbeddedResource Include="icons\*.svg" />
-    <EmbeddedResource Include="icons\*.png" />
   </ItemGroup>
 
   <!-- The deps.json of a plug-in must list only the plug-in itself. Every other name in it (Eto, Grasshopper2,
