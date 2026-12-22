@@ -69,6 +69,10 @@ struct NestConfig {
 
     // ---- Search (all off in faithful mode) ----
     // Every step below that decides or alters the ORDER of parts is skipped when inputOrder is set.
+    // Layout-derived orders ("jostle"): on a new best layout, 1-3 unevaluated individuals of the next
+    // generation take the order in which that layout's parts appear along the sheet (see
+    // NestingEngine::injectJostle). 0 = off.
+    int jostle = 0;
     // Never evaluate the same individual twice: two individuals are the same when their sequences
     // of SOURCE parts agree and so do the rotation genes that can change a placement (with
     // tryAllRotations a part limited to <= 8 orientations tries all of them whatever its gene).

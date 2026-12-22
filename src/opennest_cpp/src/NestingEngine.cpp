@@ -198,6 +198,85 @@ NFP NestingEngine::cloneTree(const NFP& tree) {
     return newtree;
 }
 
+// Jostle-style resequencing (research prototype, NestConfig::jostle, off by default).
+// Idea: Dowsland, Vaid & Dowsland, "An algorithm for polygon placement using a bottom-left strategy" (EJOR 1998),
+// and Abeysooriya, Bennell & Martinez-Sykora, "Jostle heuristics for the 2D-irregular shapes bin packing problems
+// with free rotation" (IJPE 2018): the next packing order is read off the previous LAYOUT (parts sorted by their
+// position along the packing direction), alternating direction. Here the placement rule always packs toward the
+// sheet origin, so the "other direction" is the reversed order. Whenever the GA finds a new best layout, the
+// unevaluated tail of the new generation is overwritten with individuals whose order is that layout's parts
+// sorted by (sheet, left edge) and whose rotations are the PLACED rotations (tryAllRotations may have changed
+// them). jostle = 1: one individual (left to right), 2 adds the reversed order, 3 adds a (sheet, bottom edge)
+// order as well. Written from the published descriptions; no third-party code.
+void NestingEngine::injectJostle() {
+    const int mode = Config.jostle;
+    if (Config.inputOrder || Config.faithful) return;      // order-deciding step
+    if (mode <= 0 || !ga || nests.empty() || !nests[0].fitness.has_value()) return;
+    if (ga->population.size() < 5) return;
+    const double best = nests[0].fitness.value();
+    if (jostleSeen_ && best == jostleLastFitness_) return;
+    jostleSeen_ = true;
+    jostleLastFitness_ = best;
+
+    std::vector<std::shared_ptr<NFP>> all = ga->population[0].placements;
+    struct Key { int sheet; double x, y; std::shared_ptr<NFP> part; float rot; };
+    std::vector<Key> keys;
+    std::vector<char> used(all.size(), 0);
+    int sheetOrder = 0;
+    for (auto& group : nests[0].placements) {
+        for (auto& sheet : group) {
+            for (auto& pl : sheet.sheetplacements) {
+                for (size_t i = 0; i < all.size(); i++) {
+                    if (used[i] || all[i]->Id != pl.id) continue;
+                    used[i] = 1;
+                    auto rb = GeometryUtil::rotatePolygon(*all[i], pl.rotation);
+                    keys.push_back({sheetOrder, pl.x + rb.bx, pl.y + rb.by, all[i], pl.rotation});
+                    break;
+                }
+            }
+            sheetOrder++;
+        }
+    }
+    if (keys.size() < 3) return;
+    // Parts the best layout could not place go first: they are the hard ones.
+    std::vector<std::shared_ptr<NFP>> head;
+    std::vector<float> headRot;
+    for (size_t i = 0; i < all.size(); i++)
+        if (!used[i]) { head.push_back(all[i]); headRot.push_back(ga->population[0].Rotation[i]); }
+
+    auto make = [&](int variant) {
+        std::vector<Key> k = keys;
+        if (variant == 2)
+            std::stable_sort(k.begin(), k.end(), [](const Key& a, const Key& b) {
+                return a.sheet != b.sheet ? a.sheet < b.sheet : a.y < b.y; });
+        else
+            std::stable_sort(k.begin(), k.end(), [](const Key& a, const Key& b) {
+                return a.sheet != b.sheet ? a.sheet < b.sheet : a.x < b.x; });
+        if (variant == 1) {   // reverse inside every sheet
+            size_t i = 0;
+            while (i < k.size()) {
+                size_t j = i;
+                while (j < k.size() && k[j].sheet == k[i].sheet) j++;
+                std::reverse(k.begin() + i, k.begin() + j);
+                i = j;
+            }
+        }
+        PopulationItem it;
+        it.placements = head;
+        it.Rotation = headRot;
+        for (auto& e : k) { it.placements.push_back(e.part); it.Rotation.push_back(e.rot); }
+        it.rotationLocked.assign(it.placements.size(), 0);
+        it.policy = ga->population[0].policy;
+        return it;
+    };
+    const int n = std::min(mode, 3);
+    for (int v = 0; v < n; v++) {
+        size_t slot = ga->population.size() - 1 - static_cast<size_t>(v);
+        if (slot == 0 || ga->population[slot].fitness.has_value() || ga->population[slot].processing) continue;
+        ga->population[slot] = make(v);
+    }
+}
+
 void NestingEngine::ResponseProcessor(SheetPlacement payload) {
     if (!ga) return;
 
@@ -248,6 +327,7 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
     }
     if (finished) {
         ga->generation();
+        injectJostle();
     }
 
     int running = 0;
@@ -339,7 +419,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
     for (size_t i = 0; i < ga->population.size(); i++) {
         if (!ga->population[i].fitness.has_value()) { finished = false; break; }
     }
-    if (finished) ga->generation();
+    if (finished) { ga->generation(); injectJostle(); }
 
     // ---- Build sheet clones ONCE; assign Id/source/children once (read-only during eval) ----
     std::vector<std::shared_ptr<NFP>> sheets;

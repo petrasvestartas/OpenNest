@@ -94,6 +94,7 @@ NestConfig toConfig(const NfpParams* p) {
         // Part-aware orientation candidates (faithful mode keeps the canonical grid: forced off).
         c.heightWeight = envNumber("NFP_X_HEIGHTWEIGHT", c.heightWeight);
         c.policyGene = envNumber("NFP_X_POLICYGENE", c.policyGene) != 0;
+        c.jostle = static_cast<int>(envNumber("NFP_X_JOSTLE", c.jostle));
         c.fitnessHeightWeight = envNumber("NFP_X_FITNESSHEIGHTWEIGHT", c.fitnessHeightWeight);
         c.dedupIndividuals = envNumber("NFP_X_DEDUPINDIVIDUALS", c.dedupIndividuals) != 0;
         c.insertMutationRate = envNumber("NFP_X_INSERTMUTATIONRATE", c.insertMutationRate);
