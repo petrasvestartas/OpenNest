@@ -168,7 +168,7 @@ def path(g, sx, sy, k):
     return d
 
 
-def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group, keepouts=(), margin=0.0, per_row=2, unit=None):
+def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group, keepouts=(), margin=0.0, per_row=2, unit=None, grain=None):
     """One panel: a caption and `count` sheets, per_row in a row."""
     k = (unit or 340 / (per_row * w + (per_row - 1) * w * 0.05))
     gap = w * k * 0.05
@@ -186,6 +186,11 @@ def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group,
         for i, (t, p, g) in enumerate(layout):
             if t == s:
                 out.append(f'<path class="{"f-part f-accent" if accent(p, i) else "f-part"}" d="{path(g, x, y, k)}"/>')
+                if grain and grain(p) is not None:      # a line along the direction the part was drawn in
+                    c, a = g.representative_point(), grain(p)(g)
+                    dx, dy = 14 * math.cos(a), 14 * math.sin(a)
+                    px, py = x + c.x * k, y - c.y * k
+                    out.append(f'<path class="f-grain" d="M{px - dx:.1f} {py + dy:.1f}L{px + dx:.1f} {py - dy:.1f}"/>')
     out.append("</svg>")
     note = f" <span>{html.escape(note)}</span>" if note else ""
     return f'<div class="fig-panel"><p><strong>{html.escape(title)}</strong>{note}</p>{"".join(out)}</div>'
@@ -252,6 +257,32 @@ def fig_holes():
         layout, _, n = physics(parts, 700, 320, 1, fit_mode=0, part_holes_mode=mode)
         panels.append(sheets_svg(layout, 700, 320, 1, name, f"{len(layout)} of {n} parts placed", per_row=1))
     write("element_holes", panels, "<strong>Fill</strong> lets small parts (pink) use the holes of larger parts. Real solver output.")
+
+
+def fig_rotation_groups():
+    """The parts and settings of rotation_groups_untested.ghx, with and without the limit on group A."""
+    import derive_ghx as ex
+    w, h = ex.GROUP_SHEET
+
+    def self_angle(p, g):       # how far the placed outline is turned from the drawn one
+        (a, b), (c, d) = p.outer[:2], list(g.exterior.coords)[:2]
+        return math.degrees(math.atan2(d[1] - c[1], d[0] - c[0]) - math.atan2(b[1] - a[1], b[0] - a[0]))
+    panels = []
+    for limit, title in ((0, "Rotations empty"), (ex.GROUP_LIMIT, f"Group A: Rotations {ex.GROUP_LIMIT}")):
+        parts = [Part(r, ex.GROUP_COPIES, rotations=limit) for r in ex.GROUP_A] + [Part(r, ex.GROUP_COPIES, group=1) for r in ex.GROUP_B]
+        layout, _, n = nfp(parts, w, h, 1, rotations=ex.GROUP_SOLVER_ROTATIONS, curveTolerance=0.72, clipperScale=1e5, clipByRects=1,
+                           exploreConcave=1, generations=10, numSeeds=0, edgeSamples=-1, exactNfp=1, stagnationGens=30, smartRotations=1)
+        turned = {k: sorted({round(self_angle(p, g)) % 360 for _, p, g in layout if p.group == k}) for k in (0, 1)}
+        print("  limit", limit, f"{len(layout)} of {n}", turned)
+        if limit:
+            assert all(a % (360 // limit) == 0 for a in turned[0]) and any(a % 90 for a in turned[1])
+        note = "A at " + ", ".join(map(str, turned[0])) + " degrees" if limit else f"A at {len(turned[0])} different angles"
+        assert len(layout) == n
+        panels.append(sheets_svg(layout, w, h, 1, title, note, per_row=1,
+                                 grain=lambda p: None if p.group else lambda g: math.radians(self_angle(p, g))))
+    write("rotation_groups", panels, "Group A (grey) and group B (pink) in one nest, OpenNest2 with <strong>Rotations</strong> "
+          f"{ex.GROUP_SOLVER_ROTATIONS}. Left: no limit. Right: group A may only make quarter turns, group B stays free. "
+          "The line in each grey part shows the direction it was drawn in. Real solver output on made-up parts.")
 
 
 def fig_constructive():
@@ -446,11 +477,12 @@ def fig_wiring(name, rel, focus):
           f"Wiring in <code>{os.path.basename(rel)}</code>, drawn from the file. This is a diagram, not a screenshot.", wide=True)
 
 
-FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "constructive": fig_constructive, "nest3d": fig_nest3d}
+FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_groups": fig_rotation_groups, "constructive": fig_constructive, "nest3d": fig_nest3d}
 WIRING = {
     "opennest1": ("opennest1/opennest1.ghx", ["OpenNest1"]), "opennest2": ("opennest2/opennest2.ghx", ["OpenNest2"]),
     "opennest_collision": ("opennest_collision/opennestcollision.ghx", ["OpenNestCollision"]),
     "geometry": ("geometry/geometry.ghx", ["Geometry"]), "geometry_srf": ("geometry_srf/geometry_surface.ghx", ["Geometry (Surfaces)"]),
+    "rotation_groups": ("geometry_srf/rotation_groups_untested.ghx", ["Geometry (Surfaces)", "Merge"]),
     "sheets": ("sheets/sheets.ghx", ["Sheets"]), "sheets_surfaces": ("sheets_surfaces/sheet_surface.ghx", ["Sheets (Surfaces)"]),
     "merge": ("merge/merge.ghx", ["Merge"]), "nest_options": ("nest_options/nest_options_untested.ghx", ["NestOptions"]),
     "opennest_constructive": ("opennest_constructive/opennest_constructive_untested.ghx", ["OpenNest Constructive"]),

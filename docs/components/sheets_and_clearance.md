@@ -97,3 +97,4 @@ surface. Holes in *sheets* are always kept free.
 
 The solver's **Rotations** option sets how many angles are tried for all parts. The **Rotations** input on Geometry
 limits single parts: `1` keeps a part as drawn (grain direction), `2` allows 0 and 180 degrees, `0` uses the solver's setting.
+Different groups can have different limits: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group).

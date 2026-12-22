@@ -29,7 +29,7 @@ All engines are **fully self-contained** — no external dependencies. Everythin
 | `src/opennest_2` | `opennest_2.gha` — the C# **Grasshopper 1** plug-in (components) + the shared nesting/`nest_geo`/`nest_sheets` logic the other managed projects reuse. |
 | `src/opennest_commands` | `opennest_commands.rhp` — the **Rhino command** plug-in (`OpenNest` command). Reuses `opennest_2` via a project reference. |
 | `src/opennest_gh2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 WIP only). Built against the Rhino-9 GH2 SDK. |
-| `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `derive_ghx.py` (the two script-made Grasshopper examples), `check_docs.py` (links and example files). |
+| `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `derive_ghx.py` (the script-made Grasshopper examples), `check_docs.py` (links and example files). |
 | `examples/downloads/{cpp,csharp,python}` | Self-contained, runnable example projects (one per API example) that are zipped into `docs/api/*/downloads/`. |
 | `docs/` | MkDocs Material source. `overrides/` holds the header template override (inline section tabs). |
 | `grasshopper_plugin/` | Committed Yak manifests + `.yak` binaries per platform (`opennest_win/`, `opennest_mac/`). |

@@ -375,6 +375,7 @@ a[href*="ko-fi.com"] img:hover {
 .f-keepout { fill: currentColor; fill-opacity: 0.55; }
 .f-part    { fill: currentColor; fill-opacity: 0.1; fill-rule: evenodd; stroke: currentColor; stroke-width: 0.6; stroke-linejoin: round; }
 .f-part.f-accent { fill: var(--md-accent-fg-color); fill-opacity: 0.35; stroke: var(--md-accent-fg-color); }
+.f-grain   { fill: none; stroke: currentColor; stroke-width: 1.4; }
 .f-box     { fill: none; stroke: currentColor; stroke-opacity: 0.5; stroke-width: 0.4; }
 .f-solid   { fill: var(--md-default-bg-color); }
 .f-face    { fill: currentColor; stroke: currentColor; stroke-width: 0.3; stroke-linejoin: round; }

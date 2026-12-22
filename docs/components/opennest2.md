@@ -45,7 +45,7 @@ On-canvas settings shown on the component body (zoom in on the component to reve
 
 | Option | Type | Default | Range / Choices | Description |
 | --- | --- | --- | --- | --- |
-| **Rotations** | Number | 4 | 1 – 3600 | Orientations each part may try (360°/n). Default 4 = faster; raise it (e.g. 8) for tighter packing. |
+| **Rotations** | Number | 4 | 1 – 3600 | Orientations each part may try (360°/n). Default 4 = faster; raise it (e.g. 8) for tighter packing. A part's own **Rotations** value wins: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
 | **Packing** | Choice | Gravity | Box · Gravity · Squeeze · Bottom Left | Placement strategy. **Bottom Left** packs each part into the lowest-then-leftmost feasible spot. |
 | **Seed** | Number | 30 | 0 – 100000 | Random seed (same seed = same result). |
 | **Mutation** | Number | 10 | 0 – 100 | GA mutation rate. |

@@ -13,6 +13,8 @@ Combines two or more OpenNest Geometry streams into one. Zoom in and use + to ad
 
 ![merge — merge_screenshot](img/merge/merge_screenshot.png)
 
+Use it to nest groups with different settings together, for example [Rotation limits per group](geometry_srf.md#rotation-limits-per-group).
+
 ## Inputs
 
 | Parameter | Type | Access | Description |

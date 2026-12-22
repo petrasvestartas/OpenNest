@@ -16,7 +16,7 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [OpenNest Constructive](opennest_constructive.md) | [opennest_constructive_untested.ghx](files/opennest_constructive/opennest_constructive_untested.ghx) (1) | no component |
 | [OpenNest3D](opennest3d.md) | none | no component |
 | [Geometry](geometry.md) | [geometry.ghx](files/geometry/geometry.ghx) | none |
-| [Geometry (Surfaces)](geometry_srf.md) | [geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx) | none |
+| [Geometry (Surfaces)](geometry_srf.md) | [geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx), [rotation_groups_untested.ghx](files/geometry_srf/rotation_groups_untested.ghx) (1) | none |
 | [Geometry (Rhino)](geometry_rhino.md) | [rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) with [rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) | none |
 | [Merge](merge.md) | [merge.ghx](files/merge/merge.ghx) with [merge.3dm](files/merge/merge.3dm) | none |
 | [Sheets](sheets.md) | [sheets.ghx](files/sheets/sheets.ghx) | none |
@@ -34,7 +34,7 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [Bounding Box Edges](bbox_edges.md) | [bounding_box_edges.ghx](files/bbox_edges/bounding_box_edges.ghx) | no component |
 | [Simplify](simplify.md) | [simplify.ghx](files/simplify/simplify.ghx) | [simplify.ghz](files/examples_gh2/simplify/simplify.ghz) |
 
-(1) Made by a script and not opened in Grasshopper yet. These two files are not in the zip.
+(1) Made by a script and not opened in Grasshopper yet. These three files are not in the zip.
 
 ## Rhino command
 

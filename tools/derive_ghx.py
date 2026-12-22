@@ -5,13 +5,18 @@
 
   files/nest_options/nest_options_untested.ghx                    <- opennest2.ghx + a NestOptions component
   files/opennest_constructive/opennest_constructive_untested.ghx  <- opennestcollision.ghx, solver swapped
+  files/geometry_srf/rotation_groups_untested.ghx                 <- opennest2.ghx, sheet_surface.ghx, merge.ghx
 
 Component ids, inputs and defaults follow the C# source. The files are written by this script, not saved by
 Grasshopper: until somebody opens, solves and re-saves them they stay marked as untested (file name + pages).
 """
+import base64
+import copy
 import os
+import struct
 import uuid
 import xml.etree.ElementTree as ET
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = os.path.join(ROOT, "docs", "components", "files")
@@ -174,6 +179,137 @@ def constructive():
     d.save("opennest_constructive/opennest_constructive_untested.ghx")
 
 
+# ---- two groups of parts with different rotation limits ------------------------------------------
+# made-up outlines (also used by gen_figures.py): group A may only turn in quarter turns, group B is free
+GROUP_A = [[(0, 25), (140, 0), (120, 60), (15, 78)], [(180, 0), (290, 30), (270, 85), (195, 65)]]
+GROUP_B = [[(0, 0), (110, 0), (35, 85)], [(150, 0), (230, 25), (240, 80), (165, 95)]]
+GROUP_COPIES, GROUP_LIMIT, GROUP_SOLVER_ROTATIONS, GROUP_SHEET = 7, 4, 36, (600, 400)
+
+
+def set_curve(curve_item, points):
+    """Replace the closed polyline stored in a persistent Curve item (deflate > .NET stream > openNURBS chunk)."""
+    stream = next(i for i in curve_item.iter("item") if i.get("name") == "ON_Data").find("stream")
+    old = zlib.decompress(base64.b64decode(stream.text), -15)
+    at = old.index(b"\xfa\x7f\x02\x00")
+    pts = [*points, points[0]]
+    length = lambda a, b: ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+    t = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        t.append(t[-1] + length(a, b))
+    n = len(pts)
+    body = b"\x10" + struct.pack("<i", n) + b"".join(struct.pack("<3d", x, y, 0) for x, y in pts) + \
+        struct.pack(f"<i{n}di", n, *t, 3)
+    body += struct.pack("<I", zlib.crc32(body))
+    inner = old[at + 12:at + 44] + b"\xfc\xff\x02\x00" + struct.pack("<q", len(body)) + body + b"\xff\x7f\x02\x80" + bytes(8)
+    data = b"\xfa\x7f\x02\x00" + struct.pack("<q", len(inner)) + inner
+    new = old[:at - 5] + struct.pack("<i", len(data)) + old[at - 1:at] + data + b"\x0b"
+    squeeze = zlib.compressobj(9, zlib.DEFLATED, -15)
+    raw = squeeze.compress(new) + squeeze.flush()
+    stream.text = base64.b64encode(raw).decode()
+    stream.set("length", str(len(raw)))
+
+
+def rotation_groups():
+    d = Definition("opennest2/opennest2.ghx")
+    next(i for i in d.tree.getroot().iter("item") if i.get("name") == "DocumentID").text = guid("rotation_groups", "document")
+    surfaces, merging = Definition("sheets_surfaces/sheet_surface.ghx"), Definition("merge/merge.ghx")
+    solver, sheets = d.find("OpenNest2"), d.find("Sheets")
+    body = lambda o: next(c for c in o.iter("chunk") if c.get("name") == "Container")
+    ident = lambda o: d.value(body(o), "InstanceGuid")
+    by_id = {ident(o): o for o in d.list if d.value(o, "Name") not in ("Group",)}
+    source = lambda o, name: by_id[d.value(d.param(o, "param_input", name), "Source")]
+    sheet_curve, slider, toggle = source(sheets, "Polylines"), source(sheets, "Copies"), source(solver, "Run")
+    panel, curve = d.find("Panel"), sheet_curve
+    keep = [o for o in d.list if d.value(o, "Name") in ("Scribble", "Sketch")] + [sheet_curve, slider, toggle, sheets, solver]
+
+    def place(obj, x, y, height=None):
+        """Move an object with all its parameters so that its corner is at x, y."""
+        first = next(i for i in obj.iter("item") if i.get("name") == "Bounds")
+        dx, dy = x - float(first.find("X").text), y - float(first.find("Y").text)
+        if height:
+            first.find("H").text = str(height)
+        for i in obj.iter("item"):
+            if i.get("name") in ("Bounds", "Pivot"):
+                for axis, delta in (("X", dx), ("Y", dy)):
+                    i.find(axis).text = f"{float(i.find(axis).text) + delta:g}"
+        return obj
+
+    def clone(obj, key, x, y, height=None):
+        new = copy.deepcopy(obj)
+        for n, i in enumerate(i for i in new.iter("item") if i.get("name") == "InstanceGuid"):
+            i.text = guid("rotation_groups", key, n)
+        for p in [c for c in new.iter("chunk") if c.get("name") in ("param_input", "InputParam", "Container")]:
+            wire(p, None)
+        keep.append(place(new, x, y, height))
+        return new
+
+    def wire(param, src):
+        items = param.find("items")
+        count = next((i for i in items if i.get("name") == "SourceCount"), None)
+        if count is None:
+            return
+        for i in [i for i in items if i.get("name") == "Source"]:
+            items.remove(i)
+        if src:
+            items.insert(list(items).index(count), item("Source", "gh_guid", src, index="0"))
+        count.text = "1" if src else "0"
+        items.set("count", str(len(items)))
+
+    def connect(src, output, dst, name, nth=0):
+        out = d.value(d.param(src, "param_output", output), "InstanceGuid") if output else ident(src)
+        kinds = [c for c in dst.iter("chunk") if c.get("name") in ("param_input", "InputParam") and d.value(c, "Name") == name]
+        wire(kinds[nth], out)
+
+    def store(param_obj, outlines):
+        branch = next(c for c in param_obj.iter("chunk") if c.get("name") == "Branch")
+        leaves = branch.find("chunks")
+        template = copy.deepcopy(leaves[0])
+        for leaf in list(leaves):
+            leaves.remove(leaf)
+        for n, ring in enumerate(outlines):
+            leaf = copy.deepcopy(template)
+            leaf.set("index", str(n))
+            set_curve(leaf, ring)
+            leaves.append(leaf)
+        leaves.set("count", str(len(outlines)))
+        next(i for i in branch.findall("./items/item") if i.get("name") == "Count").text = str(len(outlines))
+
+    def text_panel(key, value, x, y):
+        p = clone(panel, key, x, y, 40)
+        next(i for i in p.iter("item") if i.get("name") == "UserText").text = str(value)
+        next(i for i in p.iter("item") if i.get("name") == "Bounds").find("W").text = "60"
+        return p
+
+    w, h = GROUP_SHEET
+    store(sheet_curve, [[(0, 500), (w, 500), (w, 500 + h), (0, 500 + h)]])
+    place(sheet_curve, 60, 40), place(slider, 60, 100), place(sheets, 330, 40)
+    merge = clone(merging.find("Merge"), "merge", 540, 330)
+    for n, (group, outlines) in enumerate((("A", GROUP_A), ("B", GROUP_B))):
+        y = 200 + 190 * n
+        parts = clone(curve, "curve" + group, 60, y)
+        next(i for i in body(parts).findall("./items/item") if i.get("name") == "NickName").text = "Group " + group
+        first = next(i for i in parts.iter("item") if i.get("name") == "Bounds")
+        first.find("W").text = "60"
+        store(parts, [[(x, yy - 250 * n) for x, yy in ring] for ring in outlines])
+        boundary = clone(surfaces.find("Boundary Surfaces"), "boundary" + group, 170, y - 25)
+        geometry = clone(surfaces.find("Geometry (Surfaces)"), "geometry" + group, 330, y - 10)
+        connect(parts, None, boundary, "Edges")
+        connect(boundary, "Surfaces", geometry, "Surfaces")
+        connect(text_panel("copies" + group, GROUP_COPIES, 170, y + 62), None, geometry, "Copies")
+        if group == "A":
+            connect(text_panel("rotations", GROUP_LIMIT, 250, y + 100), None, geometry, "Rotations")
+        connect(geometry, "Geometry", merge, "Geometry", n)
+    connect(merge, "Geometry", solver, "Geometry")
+    place(solver, 680, 200), place(toggle, 540, 430)
+    next(i for i in solver.iter("item") if i.get("name") == "opt_num_of_rotations").text = str(GROUP_SOLVER_ROTATIONS)
+    next(i for i in toggle.iter("item") if i.get("name") == "ToggleValue").text = "false"
+    for o in list(d.list):
+        d.list.remove(o)
+    d.list.extend(keep)
+    d.save("geometry_srf/rotation_groups_untested.ghx")
+
+
 if __name__ == "__main__":
     nest_options()
     constructive()
+    rotation_groups()
