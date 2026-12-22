@@ -153,3 +153,101 @@ ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int pl
 // x, y, z (y up) and its width, height, depth as placed. Returns the number of bins used.
 ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int max_bins,
                          int* out_bin, double* out_placed);
+
+// ---- nesting jobs ------------------------------------------------------------------------------------
+// A job holds the sheets and parts of one nest in world coordinates and hands back world transforms.
+//   NFP engine:          add sheets and groups, on_nest_solve_nfp, read the result.
+//   Collision engine:    on_nest_flatten, np_nest, on_nest_set_result for every batch, on_nest_assemble.
+//   Constructive engine: on_nest_constructive, nc_solve, on_nest_place_constructive.
+// Rings are handed over as they are: xyz, closing point included. Only on_nest_stop, on_nest_progress and
+// on_nest_live may be called while another thread is solving.
+
+typedef struct on_nest on_nest;
+
+// x' = m00 x + m01 y + tx,  y' = m10 x + m11 y + ty,  z' = z + tz
+typedef struct on_placement { double m00, m01, m10, m11, tx, ty, tz; } on_placement;
+
+ON_API on_nest* on_nest_create(void);
+ON_API void on_nest_destroy(on_nest* job);
+// Text of the last ON_ERR_* a call on this job returned. Valid until the next call.
+ON_API const char* on_nest_error(on_nest* job);
+
+// Gives every group of the interface's branches a batch and its position within the batch. Empty branches are
+// skipped. Returns the number of batches, or 0 (one common nest) when fewer than two branches have groups.
+ON_API int on_batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local);
+
+// Adds a sheet to a sheet set. Batch b nests on set b; the last set serves all further batches.
+ON_API int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz);
+// Adds a part with its copies. Groups are numbered in the order they are added; add batches in order.
+// rotations: 0 = the solver's setting, N > 0 = only N orientations. rank: position in the user's input.
+ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz,
+                             int copies, int rotations, int rank);
+
+typedef struct on_nfp_settings {
+    int struct_size;         // sizeof(on_nfp_settings), required
+    int rotations;           // orientations for parts without their own number
+    int placement;           // 0 box, 1 gravity, 2 squeeze
+    int seed;                // of the first attempt; every further attempt adds one
+    int mutation, population, generations;
+    int attempts;            // independent solves; the one with the lowest fitness is kept
+    int all_rotations, exact_nfp, use_holes;             // bool
+    int simplify;            // bool: nest the convex hulls instead of the outlines; loses every notch
+    int input_order;         // bool: place the groups one after another by rank
+    int reserved;
+    double spacing;
+    double curve_tolerance;  // 0 = outlines as drawn. Exact mode drops vertices closer than 1 % of it to a line;
+                             // without exact_nfp outlines are simplified by up to 4 times it and grown as much.
+    double rotation_limit;
+} on_nfp_settings;
+
+// Solves every batch in turn and blocks until done or stopped. Returns the number of batches solved: fewer than
+// there are after on_nest_stop. A job with nothing to place returns 1.
+ON_API int on_nest_solve_nfp(on_nest* job, const on_nfp_settings* settings);
+// Ends the running solve soon, with the best layout so far, and starts no further attempt or batch.
+// A stopped job stays stopped.
+ON_API void on_nest_stop(on_nest* job);
+// Returns 1 while solving. The pointers may be null.
+ON_API int on_nest_progress(on_nest* job, int* batch, int* attempt, long long* generation, double* fitness);
+// Placed parts of the running NFP batch's best layout. Returns their number, negated when max_out is too small.
+ON_API int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement* out_at);
+
+// Result, one entry per copy, group after group. sheet counts through on_nest_result_sheets; -1 = not placed.
+ON_API int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at);
+// Sheets of the result as pairs: sheet set, position within the set.
+ON_API int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index);
+ON_API double on_nest_fitness(on_nest* job);
+
+// Input arrays of np_nest for one batch. They belong to the job and stay valid while it exists.
+typedef struct on_flat {
+    int part_count, sheet_count;
+    const int* part_sizes; const double* part_xy; const int* part_rotations;
+    const int* sheet_sizes; const double* sheet_xy; const int* sheet_hole_counts;
+    const int* sheet_hole_sizes; const double* sheet_hole_xy;
+    const int* part_hole_counts; const int* part_hole_sizes; const double* part_hole_xy;
+} on_flat;
+ON_API int on_nest_flatten(on_nest* job, int batch, on_flat* out);
+// Placed parts among np_nest's (or np_poll_layout's) output for that batch. Same return value as on_nest_live.
+ON_API int on_nest_place(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                         const int* sheet, int max_out, int* out_group, on_placement* out_at);
+ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                              const int* sheet, int sheets_used);
+// Builds the result from all batches. Parts without a sheet, and batches without a result, go into a row to the
+// right of all sheets. Returns the number of those parts.
+ON_API int on_nest_assemble(on_nest* job);
+
+// Input arrays of nc_solve. They belong to the job, like on_flat.
+typedef struct on_constructive_input {
+    int point_count, ring_count, group_count, angle_count;
+    int sheet_limit;         // max_sheets, or fewer when there are fewer sheets
+    int reserved;
+    double width, height;
+    const double* xy; const int* ring_starts; const int* ring_sizes; const int* ring_groups; const int* ring_holes;
+    const int* quantities; const int* mirrors;
+    const double* angles; const int* angle_starts; const int* angle_counts;
+} on_constructive_input;
+// Checks that all sheets are the same axis-aligned rectangle with the same holes. No angles = eight, 45 degrees
+// apart. A group's own rotation number keeps only the angles that agree with it.
+ON_API int on_nest_constructive(on_nest* job, int angle_count, const double* degrees, int mirror, int max_sheets,
+                                on_constructive_input* out);
+ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double tx, double ty, double angle,
+                                      int mirrored, on_placement* out);

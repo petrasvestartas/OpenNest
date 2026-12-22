@@ -1,0 +1,105 @@
+#pragma once
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "on_core_capi.h"
+
+// One nesting task: sheets and part groups as the interface gives them, in world coordinates, and the
+// placements that come back. The job turns them into the arrays each engine wants and turns the engine's
+// placements into world transforms. A group is one part outline (outer ring first, then holes) with a number of
+// copies. Groups and sheets may belong to batches, which are nested one after the other on their own sheets.
+namespace on_core {
+
+struct Point3 { double x, y, z; };
+
+struct Rings {
+    std::vector<std::vector<Point3>> rings;   // as given; the last point may repeat the first one
+};
+
+struct SheetEntry : Rings { int set; };
+struct GroupEntry : Rings { int batch, copies, rotations, rank; };
+
+struct Instance { int group, sheet; on_placement at; };
+
+// A sheet of the result: position in its set, and which set.
+struct SheetRef { int set, index; };
+
+struct FlatBatch {   // input of the collision engine
+    std::vector<int> groups;   // group of every part
+    std::vector<int> part_sizes, part_rotations, part_hole_counts, part_hole_sizes;
+    std::vector<int> sheet_sizes, sheet_hole_counts, sheet_hole_sizes;
+    std::vector<double> part_xy, part_hole_xy, sheet_xy, sheet_hole_xy;
+};
+
+struct ConstructiveArrays {
+    std::vector<double> xy, angles;
+    std::vector<int> ring_starts, ring_sizes, ring_groups, ring_holes, quantities, mirrors, angle_starts, angle_counts;
+};
+
+class NestJob {
+public:
+    void add_sheet(SheetEntry sheet);
+    void add_group(GroupEntry group);
+
+    int  solve_nfp(const on_nfp_settings& settings);
+    void stop();
+    bool progress(int& batch, int& attempt, long long& generation, double& fitness);
+    int  live(int max_out, int* groups, on_placement* at);
+
+    void flatten(int batch, on_flat& out);
+    std::vector<Instance> place(int batch, const double* tx, const double* ty, const double* angle, const int* sheet) const;
+    void set_result(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, int sheets_used);
+    void assemble();
+
+    void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);
+    on_placement place_constructive(int group, int sheet, double tx, double ty, double angle, bool mirrored) const;
+
+    int batch_count() const { return batches; }
+    const std::vector<Instance>& result() const { return instances; }
+    const std::vector<SheetRef>& used_sheets() const { return used; }
+    int solved_batches() const { return solved; }
+    double fitness() const { return best_fitness; }
+
+    std::string error;
+
+private:
+    struct NfpRun {                    // one batch as nfp_nest sees it
+        std::vector<int> order;        // group of every engine part
+        std::vector<int> sheets;       // sheets[] index of every engine sheet
+        std::vector<Point3> corner;    // lowest corner of every engine sheet
+        int instance_count = 0;
+    };
+    std::vector<int> sheets_of_batch(int batch) const;
+    std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,
+                                   const std::vector<double>& angle, const std::vector<int>& sheet,
+                                   const std::vector<int>& part) const;
+    void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset);
+
+    std::vector<SheetEntry> sheets;
+    std::vector<GroupEntry> groups;
+    int batches = 0, sheet_sets = 0;
+
+    std::vector<Instance> instances;
+    std::vector<SheetRef> used;
+    int solved = 0;
+    double best_fitness = 0.0;
+
+    std::atomic<bool> stop_requested{false};
+    std::mutex live_mutex;             // guards the four below
+    bool running = false;
+    int live_batch = 0, live_attempt = 0;
+    NfpRun live_run;
+
+    struct EngineResult { std::vector<Instance> parts; int sheets_used; bool given; };
+    std::vector<EngineResult> engine_results;
+    std::vector<FlatBatch> flats;
+    ConstructiveArrays built;
+};
+
+// Gives every branch with at least one group a batch number and every group its place within the batch.
+// Returns the number of batches, or 0 when there are fewer than two and one common nest is meant.
+int batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local);
+
+} // namespace on_core

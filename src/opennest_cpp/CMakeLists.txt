@@ -86,6 +86,7 @@ set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/on_core_capi.cpp
     ${ON_CORE_DIR}/box_packing.cpp
     ${ON_CORE_DIR}/inscribed_circle.cpp
+    ${ON_CORE_DIR}/nest_job.cpp
     ${ON_CORE_DIR}/oriented_box.cpp
     ${ON_CORE_DIR}/outline_simplify.cpp
     ${ON_CORE_DIR}/quick_hull3.cpp

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ClipperLib;
 using Grasshopper2.Components;
 using Grasshopper2.Data;
 using Grasshopper2.Parameters;
@@ -87,7 +86,7 @@ namespace opennest_gh2.components
     }
 
     // Simplify: reduce a closed curve's vertex count with a containment guarantee (GH1 7B1E2C44-...).
-    // Mutates SvgNest.Config (process-global) + may read the doc tolerance -> UiSingleThreaded.
+    // May read the doc tolerance -> UiSingleThreaded.
     [IoId("7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31")]
     public class SimplifyComponent : Component
     {
