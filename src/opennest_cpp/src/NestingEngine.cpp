@@ -322,7 +322,7 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
                 for (int j = 0; j < parts[i].Quantity; j++) {
                     auto poly = std::make_shared<NFP>(cloneTree(*parts[i].Polygon));
                     poly->Id = id;
-                    poly->source = static_cast<int>(i);
+                    poly->source = (i < config.sourceAlias.size()) ? config.sourceAlias[i] : static_cast<int>(i);
                     adam.push_back(poly);
                     id++;
                 }
@@ -423,7 +423,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 for (int j = 0; j < parts[i].Quantity; j++) {
                     auto poly = std::make_shared<NFP>(cloneTree(*parts[i].Polygon));
                     poly->Id = id;
-                    poly->source = static_cast<int>(i);
+                    poly->source = (i < config.sourceAlias.size()) ? config.sourceAlias[i] : static_cast<int>(i);
                     adam.push_back(poly);
                     id++;
                 }

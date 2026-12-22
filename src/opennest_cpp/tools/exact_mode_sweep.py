@@ -1,12 +1,17 @@
 """Validity sweep in exact mode (spacing 0) on generated jobs; every layout is checked with shapely against
 the outlines as given (pairwise overlap including part holes, sheet bounds, sheet holes).
 
-    python exact_mode_sweep.py nfp_nest.so N_INSTANCES SEEDS [FAMILY]      (one thread: NFP_THREADS=1)
+    python exact_mode_sweep.py nfp_nest.so N_INSTANCES SEEDS [FAMILY] [simplified]   (one thread: NFP_THREADS=1)
+
+With `simplified` as the last argument the solve uses NfpOptions::simplifiedSearch (through NFP_X_SIMPLIFIEDSEARCH).
 
 FAMILY grid (default): grid-aligned rectangles, trapezoids, triangles, L and U shapes at quarter turns. Equal
 edge lengths and flush fits exposed the deep-overlap NFP defect (111 of 300 runs overlapped before the fix).
 FAMILY curved: open rings, bars, discs, rings with a hole, many-point blobs, combs, on a sheet that has holes
-in every second job, at 4 or 8 rotations. Covers the union of convex pair sums (holes inside per-piece unions).
+in every second job, at 4 or 8 rotations.
+FAMILY rings: a few C rings with 6 to 60 points per arc and bars, several copies of each, 4 rotations. Coarse
+rings are cut into few large convex pieces whose pair sums enclose holes: this family detects a wrong union
+of the convex pair sums (the flat levelled union gave overlaps here), which grid and curved did not.
 """
 import ctypes as C, json, math, random, sys
 from shapely.geometry import Polygon
@@ -69,24 +74,40 @@ def curved_job(rng):
     return parts, (1400, 400), holes, rng.choice([4, 8])
 
 
+def rings_job(rng):
+    r = rng.choice([60.0, 80.0, 100.0]); ri = r * rng.uniform(0.5, 0.7); gap = rng.uniform(0.25, 0.6); n = rng.choice([6, 8, 12, 20, 40, 60])
+    ring = arc(r, gap, 2 * math.pi - gap, n) + arc(ri, 2 * math.pi - gap, gap, n)
+    w = r * rng.choice([1.0, 1.5]); h = r * rng.choice([0.2, 0.3])
+    parts = [(ring, [])] * 5 + [([(0, 0), (w, 0), (w, h), (0, h)], [])] * rng.randint(3, 6)
+    return parts, (6 * r, 4 * r), [], 4          # tight: the rings have to interlock or take bars inside
+
+
 def main():
     lib = C.CDLL(sys.argv[1]); n_inst = int(sys.argv[2]); seeds = [int(s) for s in sys.argv[3].split(",")]
     family = sys.argv[4] if len(sys.argv) > 4 else "grid"
+    if "simplified" in sys.argv[5:]:
+        import os
+        os.environ["NFP_X_SIMPLIFIEDSEARCH"] = "1"
     ints = lambda v: (C.c_int * max(1, len(v)))(*v); dbl = lambda v: (C.c_double * max(1, len(v)))(*v)
     runs = bad = 0; badlist = []; in_holes = 0
     for inst in range(n_inst):
-        rng = random.Random((1000 if family == "grid" else 5000) + inst)
-        parts, (L, H), sheet_holes, rots = grid_job(rng) if family == "grid" else curved_job(rng)
+        rng = random.Random({"grid": 1000, "curved": 5000, "rings": 9000}[family] + inst)
+        parts, (L, H), sheet_holes, rots = {"grid": grid_job, "curved": curved_job, "rings": rings_job}[family](rng)
+        # copies of one part (the same object in the list) go in as one part with a quantity, as callers do
+        uniq, qty = [], []
+        for q in parts:
+            if uniq and uniq[-1] is q: qty[-1] += 1
+            else: uniq.append(q); qty.append(1)
         n = len(parts); unit = (L * H) ** 0.5
         nsheets = 1 if family == "grid" else 3
         for seed in seeds:
-            p = P(placementType=1, rotations=rots, mutationRate=10, populationSize=10 if family == "grid" else 6, seed=seed, curveTolerance=0.72,
-                  clipperScale=1e5, rotationLimit=360, useHoles=1, clipByRects=1, mode=1, generations=3 if family == "grid" else 2, edgeSamples=-1,
+            p = P(placementType=1, rotations=rots, mutationRate=10, populationSize=6 if family == "curved" else 10, seed=seed, curveTolerance=0.72,
+                  clipperScale=1e5, rotationLimit=360, useHoles=1, clipByRects=1, mode=1, generations=2 if family == "curved" else 3, edgeSamples=-1,
                   compactionPasses=-1 if inst % 2 else 0, tryAllRotations=1, exactNfp=1, stagnationGens=-1, useParallel=inst % 3 == 0)
             tx, ty, ang = dbl([0.0] * n), dbl([0.0] * n), dbl([0.0] * n); sid, idx, ns, fit = ints([-1] * n), ints([0] * n), C.c_int(), C.c_double()
-            hole_counts = [len(h) for _, h in parts]
-            rc = lib.nfp_nest(n, ints([len(q) for q, _ in parts]), dbl([c for q, _ in parts for pt in q for c in pt]), ints([1] * n), ints([0] * n),
-                              ints(hole_counts), ints([len(h) for _, hs in parts for h in hs]), dbl([c for _, hs in parts for h in hs for pt in h for c in pt]),
+            hole_counts = [len(h) for _, h in uniq]
+            rc = lib.nfp_nest(len(uniq), ints([len(q) for q, _ in uniq]), dbl([c for q, _ in uniq for pt in q for c in pt]), ints(qty), ints([0] * len(uniq)),
+                              ints(hole_counts), ints([len(h) for _, hs in uniq for h in hs]), dbl([c for _, hs in uniq for h in hs for pt in h for c in pt]),
                               nsheets, ints([4] * nsheets), dbl([0, 0, L, 0, L, H, 0, H] * nsheets),
                               ints([len(sheet_holes)] * nsheets), ints([len(h) for h in sheet_holes] * nsheets), dbl([c for h in sheet_holes for pt in h for c in pt] * nsheets),
                               C.byref(p), tx, ty, ang, sid, idx, C.byref(ns), C.byref(fit))
@@ -100,7 +121,7 @@ def main():
             runs += 1
             if worst > tol or out or in_sheet_hole or rc < 0:
                 bad += 1; badlist.append((inst, seed, round(worst, 2), out, in_sheet_hole, rc, n))
-    print(json.dumps({"lib": sys.argv[1], "family": family, "runs": runs, "invalid": bad, "parts_nested_in_part_holes": in_holes, "cases": badlist[:40]}))
+    print(json.dumps({"lib": sys.argv[1], "family": family + (" simplified" if "simplified" in sys.argv[5:] else ""), "runs": runs, "invalid": bad, "parts_nested_in_part_holes": in_holes, "cases": badlist[:40]}))
 
 
 if __name__ == "__main__":

@@ -513,6 +513,66 @@ static void test_bottom_left_fills_columns_from_the_origin() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// simplifiedSearch with COPIES (quantity above 1). Its exact pass passes every copy as its own part
+// in replay order. It used to give copies the source id of their part, and the engine groups
+// parts by source id: the instances were regrouped, so the replay order was lost and transforms
+// were written to the wrong copies (a ring got a bar's position: overlaps, parts off the sheet).
+static void test_simplified_search_with_copies_is_valid() {
+    setenv("NFP_THREADS", "1", 1);
+    Ring ring;
+    const double gap = 0.5531651009163254, ro = 80, ri = 51.671490430016746;
+    for (int k = 0; k <= 40; k++) { double a = gap + (2 * M_PI - 2 * gap) * k / 40; ring.push_back({ro * std::cos(a), ro * std::sin(a)}); }
+    for (int k = 0; k <= 40; k++) { double a = 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / 40; ring.push_back({ri * std::cos(a), ri * std::sin(a)}); }
+    const Ring bar = {{0, 0}, {120, 0}, {120, 16}, {0, 16}};
+    const std::vector<Ring> shapes = {ring, bar};
+    const int counts[] = {static_cast<int>(ring.size()), 4}, qty[] = {5, 6}, rots[] = {0, 0}, holes[] = {0, 0};
+    std::vector<double> xy;
+    for (auto& sh : shapes) for (auto& q : sh) { xy.push_back(q.first); xy.push_back(q.second); }
+    const double W = 480, H = 320;
+    const int sheetCounts[] = {4, 4, 4}, sheetHoles[] = {0, 0, 0};
+    const double sheetXy[] = {0, 0, W, 0, W, H, 0, H,  0, 0, W, 0, W, H, 0, H,  0, 0, W, 0, W, H, 0, H};
+    const int n = 11;
+    for (int seed : {1, 2}) {
+        NfpParams p;
+        std::memset(&p, 0, sizeof p);
+        p.placementType = 1; p.rotations = 4; p.mutationRate = 10; p.populationSize = 10; p.seed = seed;
+        p.curveTolerance = 0.72; p.clipperScale = 1e5; p.rotationLimit = 360; p.useHoles = 1; p.clipByRects = 1; p.mode = 1;
+        p.generations = 3; p.edgeSamples = -1; p.compactionPasses = -1; p.tryAllRotations = 1; p.exactNfp = 1;
+        p.stagnationGens = -1;
+        NfpOptions o;
+        std::memset(&o, 0, sizeof o);
+        o.structSize = static_cast<int>(sizeof o);
+        o.simplifiedSearch = 1;
+        std::vector<double> tx(n), ty(n), ang(n);
+        std::vector<int> sid(n, -1), idx(n);
+        int ns = 0;
+        double fit = 0;
+        int rc = nfp_nest_ex(2, counts, xy.data(), qty, rots, holes, nullptr, nullptr,
+                             3, sheetCounts, sheetXy, sheetHoles, nullptr, nullptr, &p, &o,
+                             tx.data(), ty.data(), ang.data(), sid.data(), idx.data(), &ns, &fit);
+        CHECK(rc == n);
+        std::vector<NFP> placed;
+        for (int i = 0; i < n; i++) {
+            CHECK(idx[i] == (i < 5 ? 0 : 1));
+            auto src = poly(shapes[i < 5 ? 0 : 1], i);
+            NFP r = NfpWorker::rotatePolygon(*src, static_cast<float>(ang[i]));
+            for (auto& pt : r.Points) {
+                pt.x += tx[i]; pt.y += ty[i];
+                if (sid[i] >= 0) CHECK(pt.x > -0.01 && pt.y > -0.01 && pt.x < W + 0.01 && pt.y < H + 0.01);
+            }
+            placed.push_back(r);
+        }
+        for (int a = 0; a < n; a++)
+            for (int b = a + 1; b < n; b++) {
+                if (sid[a] < 0 || sid[a] != sid[b]) continue;
+                const double ov = overlapArea(placed[a], placed[b], 0, 0);
+                if (ov > 1.0) std::printf("  seed %d: copies %d and %d overlap by area %.0f\n", seed, a, b, ov);
+                CHECK(ov <= 1.0);
+            }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 struct Test { const char* name; std::function<void()> fn; };
 static const Test kTests[] = {
     {"nfp_deep_overlap_fused_with_outer", test_nfp_deep_overlap_fused_with_outer},
@@ -522,6 +582,7 @@ static const Test kTests[] = {
     {"order_search_switch_and_dedup", test_order_search_switch_and_dedup},
     {"simplified_outlines_keep_the_shape", test_simplified_outlines_keep_the_shape},
     {"bottom_left_fills_columns_from_the_origin", test_bottom_left_fills_columns_from_the_origin},
+    {"simplified_search_with_copies_is_valid", test_simplified_search_with_copies_is_valid},
 };
 
 int main(int argc, char** argv) {
