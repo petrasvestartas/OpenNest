@@ -145,19 +145,11 @@ namespace opennest_gh2.components
             Brep[] breps = Brep.CreatePlanarBreps(crvClosed, tol <= 0 ? 0.01 : tol) ?? new Brep[0];
             var guidsTree = new Dictionary<int, List<Guid>>();
             for (int i = 0; i < breps.Length; i++) guidsTree.Add(i, new List<Guid>());
-            var hash = new HashSet<int>();
-            for (int i = 0; i < breps.Length; i++)
+            var lookup = new nest_rhino_lib.brep_lookup(breps, tol);
+            foreach (var c in crvsInput)
             {
-                int j = 0;
-                foreach (var c in crvsInput)
-                {
-                    if (!hash.Contains(j))
-                    {
-                        Point3d p = c.Value.PointAt(0.5);
-                        if (breps[i].ClosestPoint(p).DistanceTo(p) < tol) { hash.Add(j); guidsTree[i].Add(guids[c.Key]); }
-                    }
-                    j++;
-                }
+                int brep = lookup.first_at(c.Value.PointAt(0.5));
+                if (brep >= 0) guidsTree[brep].Add(guids[c.Key]);
             }
             return Tuple.Create(breps, guidsTree);
         }
