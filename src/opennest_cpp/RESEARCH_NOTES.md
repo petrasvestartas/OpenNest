@@ -301,7 +301,27 @@ albano -0.6).
   placement of the best order and rotations, better layout returned. Numbers: tools/simplify_bench.py.
 
 ### Placement type 3 = bottom-left (new; 0..2 unchanged)
-Leftmost free position, then lowest. See the comparison in the session report.
+Leftmost free position, then lowest; no bounding-box, gravity or contact term. Not wired in nest_job.cpp
+(it still maps 3 to squeeze). Median strip utilisation, 5 seeds, gravity / bottom-left / squeeze / box:
+albano 82.4 / 79.6 / 71.4 / 83.0, dagli 80.2 / 78.8 / 66.0 / 77.3, fu 82.6 / 79.9 / 61.0 / 75.9,
+jakobs1 61.2 / 75.4 / 33.8 / 40.8, mao 78.7 / 76.9 / 68.3 / 34.9, marques 82.4 / 78.6 / 81.1 / 35.5,
+shirts 81.8 / 81.4 / 82.2 / 81.5, swim 65.7 / 65.7 / 54.2 / 66.3, trousers 86.1 / 79.4 / 82.5 / 87.0.
+Gravity stays the best single rule; bottom-left beats squeeze on 6 of 9 and is 2 to 3 times faster.
+
+### REFUTED then fixed: flat union of the per-piece results
+The first levelled union merged the per-piece unions as one flat NonZero path list. A per-piece union can
+have a hole, and as a flat list that hole cancelled area covered by another piece, so the NFP missed
+forbidden positions (overlaps on 5 open rings + 5 bars). Groups are now merged pairwise as subject and clip.
+Guard: symmetric_and_convex_nfp_match_direct_sweep compares 507 pairs (stars, L, channel, open rings, bar,
+blob, comb) with the independent boundary sweep; tools/exact_mode_sweep.py has a `curved` family (rings,
+holes, sheet holes, blobs), which however did NOT catch this defect; tools/simplify_bench.py does.
+Lesson: an NFP speed change needs the pairwise area comparison on ring-like shapes, not only layout sweeps.
+
+### Old versus new at equal generations (strip_bench3.py, seeds 31 to 50, density points, s.e.)
+3 generations: jakobs2 +0.07 (0.07), dagli -0.02 (0.13), jakobs1 -0.01 (0.43), shapes1 -0.15 (0.21), mao and
+marques identical. 10 generations: jakobs2 -0.55 (0.56), dagli +0.15 (0.17), jakobs1 -0.30 (0.45),
+shapes1 -0.37 (0.21), mao identical, marques +0.18 (0.13). CPU time 0.6 to 0.9 of the old one on these
+small jobs. shapes1 is the only one beyond one standard error; not explained yet.
 
 ### Next
 - The GA stalls after a few generations (mao: same result at 3 and 30 generations). The order mutation is
@@ -309,3 +329,33 @@ Leftmost free position, then lowest. See the comparison in the session report.
   order before touching the placement rule again.
 - Hull-utilisation placement rule and F = sum(U^2) for bins (research/sota_2026/nfp.md items 3 and 4): not done.
 - Hand the final layout to nest_physics for compression (item 7).
+
+### BUG fixed: simplifiedSearch with copies (quantity above 1)
+The exact pass passes every copy as its own part in replay order and gave copies their part's source id;
+NestingContext groups parts by source id, so instances were regrouped: the replay order was lost and
+transforms went to other copies (overlaps, parts off the sheet; rings + bars, 4 of 60 sweep runs). Copies
+now stay separate parts and share NFPs through NestConfig::sourceAlias. Test
+simplified_search_with_copies_is_valid. Sweep: `exact_mode_sweep.py lib N seeds rings simplified`.
+The default path was not affected (the option is off).
+
+### simplifiedSearch against exact, 10 x 10, one thread (10 seeds strips, 3 seeds synthetic)
+Same layouts as exact on albano, dagli, fu, jakobs1, mao, marques, shirts, trousers (few-point outlines:
+the option falls back or replays the same result) at 1.0 to 1.6 times the time. swim (the one strip with
+many-point curves): median 63.55 against 65.63, same time. Synthetic: holes 5.4 s against 12.0 s, thin
+0.9 against 1.9, rotations 2.5 against 4.1 (and 1.249 against 1.337 sheets-equivalent), identical 0.7
+against 1.2; but mixed_sheets 26 s against 16 s and multi_sheet 32 s against 16 s (2.888 against 2.857).
+Small many-point jobs (tools/simplify_bench.py): 2 to 7 times faster than exact, same sheets.
+Verdict: not a default. Exact became fast enough that the second pass often costs more than the search
+saves; keep the option for jobs with hundreds of points per outline.
+
+### Why more generations bring little (NFP_PROFILE=2 prints the best fitness per generation)
+mao, seed 1, classic: strip density 76.05 % at 10, 30 and 100 generations. The best fitness does change
+(generations 2, 3, 8, 9) but only in the gravity term (2w + h of each sheet's bounding box), which is not
+the used length; 219 of 270 created individuals were new, so duplicates are not the main cause. Two causes:
+(1) the classic fitness does not measure what the strip result measures, (2) moves are local (adjacent
+swaps at 10 %, crossover of near-identical parents that all descend from the area-sorted order) and with 8
+or fewer rotations the rotation gene is ignored by the placement, so 100 evaluations explore a small
+neighbourhood of one order. extendedSearch (length fitness, no duplicates, insert moves, per-part rule gene)
+keeps improving: mao 78.76 (10 gen, median) / 79.76 (30) / 80.13 (100); dagli 85.57 (30) / 85.66 (100),
+with the last improvements at generations 32 and 74: still slow, since the moves stay local.
+Next: restarts from perturbed elites when the best has not changed for k generations, and block moves.

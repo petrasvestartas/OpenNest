@@ -137,6 +137,10 @@ void GeneticAlgorithm::randomSwap(PopulationItem& p) {
 
 void GeneticAlgorithm::finishChild(PopulationItem& child) {
     if (Config.faithful) return;
+    struct Count {
+        GeneticAlgorithm& g; PopulationItem& c;
+        ~Count() { g.statCreated++; if (g.statKeys.insert(g.keyOf(c)).second) g.statNew++; }
+    } count{*this, child};
     if (Config.policyGene == 1 && r.NextDouble() < 0.15)
         child.policy = std::min(NestConfig::policyCount - 1, static_cast<int>(r.NextDouble() * NestConfig::policyCount));
     if (Config.policyGene == 2 && !child.partPolicy.empty()) {

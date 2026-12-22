@@ -1,0 +1,20 @@
+<!-- Checks the built Grasshopper 2 plug-in without Rhino. It reads the types and the source, it runs no component:
+     the Grasshopper2 package has no code in it. From the repo root:
+         dotnet run -c Release (this project)
+     Exit code 0 = passed. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <NoWarn>NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\opennest_gh2\opennest_gh2.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.0" />
+    <PackageReference Include="Grasshopper2" Version="9.0.26300.9401" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="RhinoCommon" Version="9.0.26300.9401" ExcludeAssets="all" GeneratePathProperty="true" />
+    <AssemblyMetadata Include="Grasshopper2" Value="$(PkgGrasshopper2)" />
+    <AssemblyMetadata Include="RhinoCommon" Value="$(PkgRhinoCommon)" />
+  </ItemGroup>
+</Project>

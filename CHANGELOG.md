@@ -9,6 +9,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > here anytime if you want more detail.
 
 ## [Unreleased]
+- fix(collision): with a sheet margin smaller than half the spacing, parts could stand slightly closer than the margin to the corners of a sheet hole
+- fix(collision): a time limit now also covers the passes after the nest; the modes 2 and 3 can still take longer than the limit
 - **Fixed: OpenNest1, OpenNest2 and the Rhino command could place a part inside another one.** It happened mostly with
   parts whose edges fit exactly against each other and no spacing. Versions 2.91 to 2.96 are affected. Layouts can
   differ from before for the same seed.
@@ -28,6 +30,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: opening a Grasshopper 1 file in Grasshopper 2 lost the wires to Attributes of Geometry.
 - **Fixed: sheets of different sizes.** OpenNest1, OpenNest2 and the Rhino command stopped at the first sheet that took
   no part, so nothing was placed when a small sheet came first. They now go on with the next sheet of another shape.
+- Fixed: a rectangle that fits on the sheet only diagonally was never placed when all parts were rectangles
+  ([#11](https://github.com/petrasvestartas/OpenNest/issues/11)).
 - Changed: the fast outline mode (exact_nfp 0) now follows the size of the parts, so small parts keep their notches.
 - **Changed: Copies in Grasshopper 1.** A shorter Copies list now repeats as a pattern in Geometry, Geometry
   (Surfaces) and Geometry (Rhino), as in Grasshopper 2: 2, 3 over five parts gives 2, 3, 2, 3, 2. Before, the
@@ -63,6 +67,18 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: Pack Objects ignored the tolerance value. Above 0 it now tries turns in steps of that angle.
 - Changed: Box Packing uses a new packer. It fills containers better, has no size limit, and leaves out boxes
   that do not fit (with a warning) instead of returning nothing.
+- **Changed: Grasshopper 2 needs Rhino 9.** The plug-in is built for the released Grasshopper 2. The packages for Rhino 8 no
+  longer contain Grasshopper 2 files. Grasshopper 1 works in Rhino 8 and 9 as before.
+- **Changed: the options of OpenNest2 and OpenNestCollision in Grasshopper 2 are in the input panel** of the component, no
+  longer on the component. They are now saved in the file. Batch and Sheet Font are gone there, they had no effect.
+- Fixed: opening a Grasshopper 1 file in Grasshopper 2 mixed up Options and Iterations of the solvers and lost the wires
+  to Rotations, to more than one Attributes input, to more than two Merge inputs, and Nest Options.
+- **Fixed: surfaces with curved edges disappeared without a message** in Sheets (Surfaces) and Geometry (Surfaces) of
+  Grasshopper 2. Curves and surfaces that cannot be used are now named in a warning.
+- Fixed: Transform Object in Grasshopper 2 moved the object again with every solution. It now moves it once each time Run
+  turns true, and Undo takes it back. Text no longer writes to the Rhino document.
+- OpenNest1 in Grasshopper 2 can be cancelled. Merge in Grasshopper 2 has a + for more inputs.
+- Grasshopper 2 icons follow the light and dark theme.
 
 ## [2.96.0.0] - 2026-09-07
 - Add GitHub Sponsors FUNDING.yml

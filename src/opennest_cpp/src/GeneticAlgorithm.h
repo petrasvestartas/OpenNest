@@ -39,6 +39,12 @@ private:
 
     // --- non-faithful search extras (NestConfig::dedupIndividuals / insertMutationRate) ---
     std::unordered_set<uint64_t> seen;                 // keys of every individual created so far
+    // Diagnostics for NFP_PROFILE: individuals created after the first generation, and how many of
+    // them were an order / rotation / rule combination not created before.
+    std::unordered_set<uint64_t> statKeys;
+public:
+    long statCreated = 0, statNew = 0;
+private:
     uint64_t keyOf(const PopulationItem& p) const;
     bool geneMatters(const NFP& part) const;           // can this part's rotation gene change a layout?
     void insertMove(PopulationItem& p);                // order-altering

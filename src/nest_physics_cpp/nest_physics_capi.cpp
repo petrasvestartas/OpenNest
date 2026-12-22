@@ -4,6 +4,7 @@
 #include "solver/contact_skin.hpp"
 #include "solver/bin_driver.hpp"
 #include "solver/group_fill.hpp"
+#include "solver/multi_sheet.hpp"
 #include "nest_physics_capi.h"
 #include <vector>
 #include <cmath>
@@ -143,6 +144,12 @@ static f32 g_test_poke = 0.0f;
 static f32 g_test_shift = 0.0f;
 #endif
 
+// Time budgets (NP_TIME_BUDGET_TOTAL): wall-clock time at which the passes after the nest stop looking for further
+// moves. 0 = no limit (iteration budgets). Every move they commit is verified, so stopping early leaves a valid
+// layout; drop_invalid_placements and the final verification always run.
+static double g_post_deadline = 0.0;
+static bool post_expired() { return g_post_deadline > 0.0 && now_seconds() > g_post_deadline; }
+
 // Orientations a post-pass (fill_cavities, precompute_hole_pairs, fill_sheet_gaps) may try for `part`: its own
 // permitted angles when its rotation is restricted (at most `n` of them, evenly picked), `n` equal steps when it
 // rotates freely. These passes used to try `n` equal steps for every part, so a part with a fixed or limited
@@ -214,6 +221,7 @@ static void fill_cavities(Sheets& res, const std::vector<std::pair<Part, usize>>
 
     std::vector<char> relocated(N, 0);
     for (int oi = 0; oi < N; ++oi) {
+        if (post_expired()) break;
         int si = order[oi];
         if (relocated[si]) continue;
         usize sc = P[si].color_id; if (sc >= parts.size()) continue;
@@ -483,6 +491,55 @@ static std::vector<HolePair> precompute_hole_pairs(
 // space. A move is committed only if the candidate lies wholly within [0,sheet_w]x[0,sheet_h], clear of
 // every part already on that sheet AND every sheet hole (exact brute_overlap) — verified moves only, so it
 // can never create an overlap; it can only fill gaps and empty later sheets. Sheets are recounted after.
+// HOLES-FIRST pairs taken from an INCUMBENT (np_nest_multi warm start) instead of being searched: a part
+// that lies wholly inside a cut-out of another part on the same sheet rides with that host at its present
+// relative pose. The relaxation engine sees outlines as solid, so without this every such part would
+// start in collision with its host. `pose[i]` / `sheet[i]`: incumbent of solver part i (sheet < 0 = none).
+// A part whose host is itself a rider is left to the search.
+static std::vector<HolePair> seeded_hole_pairs(
+        const std::vector<std::pair<Part, usize>>& parts,
+        const std::vector<std::vector<Polygon>>& part_holes_centered,
+        const std::vector<RigidTransform>& pose, const std::vector<int>& sheet,
+        std::vector<char>& deferred) {
+    const int N = (int)parts.size();
+    deferred.assign((size_t)N, 0);
+    std::vector<HolePair> pairs;
+    std::vector<int> host_of((size_t)N, -1);
+    std::vector<RigidTransform> rel_of((size_t)N);
+    std::vector<f32> hw_of((size_t)N, 0.0f);
+    for (int s = 0; s < N; ++s) {
+        if (sheet[(size_t)s] < 0 || !parts[(size_t)s].first.collision_shape) continue;
+        const Polygon& ss = *parts[(size_t)s].first.collision_shape;
+        for (int h = 0; h < N && host_of[(size_t)s] < 0; ++h) {
+            if (h == s || sheet[(size_t)h] != sheet[(size_t)s] || (usize)h >= part_holes_centered.size()) continue;
+            const std::vector<Polygon>& holes = part_holes_centered[(usize)h];
+            if (holes.empty()) continue;
+            const AffineTransform rel_aff = pose[(size_t)s].compose().transform(pose[(size_t)h].compose().inverse());
+            const Polygon in_host = ss.transform_clone(rel_aff);
+            for (const auto& hole : holes) {
+                if (ss.area >= hole.area) continue;
+                bool inside = true;
+                for (const auto& v : in_host.vertices) if (!collides(hole, v)) { inside = false; break; }
+                if (!inside) continue;
+                bool cross = false;
+                for (usize ei = 0; ei < in_host.n_vertices() && !cross; ++ei)
+                    for (usize ej = 0; ej < hole.n_vertices(); ++ej)
+                        if (collides(in_host.edge(ei), hole.edge(ej))) { cross = true; break; }
+                if (cross) continue;
+                host_of[(size_t)s] = h; rel_of[(size_t)s] = rel_aff.decompose(); hw_of[(size_t)s] = hole.bbox.width();
+                break;
+            }
+        }
+    }
+    for (int s = 0; s < N; ++s) {
+        const int h = host_of[(size_t)s];
+        if (h < 0 || host_of[(size_t)h] >= 0) continue;
+        pairs.push_back({s, h, rel_of[(size_t)s], hw_of[(size_t)s]});
+        deferred[(size_t)s] = 1;
+    }
+    return pairs;
+}
+
 static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize>>& parts,
                             const std::vector<std::vector<Polygon>>& per_sheet_holes,
                             f32 sheet_w, f32 sheet_h, const SheetDims* dims = nullptr) {
@@ -512,6 +569,7 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
         return aa < ab; });
 
     for (int ts = 0; ts < ns; ++ts) {
+        if (post_expired()) break;
         const std::vector<Polygon>* holes = holes_for(ts);
         // the TARGET sheet's own size (pulling a part forward must respect the sheet it lands on)
         auto [tw, th] = dims_for(dims, ts, sheet_w, sheet_h);
@@ -521,6 +579,7 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
                 occ.push_back(parts[P[k].color_id].first.collision_shape->transform_clone(P[k].d_transf.compose()));
 
         for (int oi = 0; oi < N; ++oi) {
+            if (post_expired()) break;
             int si = order[oi];
             if (P[si].sheet <= ts) continue;     // only pull a part FORWARD from a later sheet
             usize sc = P[si].color_id; if (sc >= parts.size()) continue;
@@ -601,6 +660,7 @@ static void place_leftovers(Sheets& res, const std::vector<std::pair<Part, usize
         if (pl.sheet >= 0 && pl.sheet < n_try && (usize)pl.color_id < parts.size())
             occ[(usize)pl.sheet].push_back(parts[pl.color_id].first.collision_shape->transform_clone(pl.d_transf.compose()));
     for (usize sc : left) {
+        if (post_expired()) break;
         const Polygon& sshape = *parts[sc].first.collision_shape;
         const std::vector<f32> sangles = post_pass_angles(parts[sc].first, NROT);
         bool placed = false;
@@ -727,6 +787,11 @@ static std::atomic<double> g_p_offered_area{0.0};
 
 // Shared body of np_nest (part_priority == NULL: the original behaviour, byte for byte) and np_nest_prio.
 struct NpWarmSeed { const int* present; const double *tx, *ty, *angle; };
+// np_nest_multi (solver/multi_sheet.hpp): per input part a seed sheet (-1 = none) and pose. flags bit 0 =
+// the resume state is the layout holding the largest valid subset (else the least-loss one). `emit`: do
+// not search, pass the resume state of the previous search (g_ms_resume) through the output pipeline.
+struct NpMultiSeed { const int* sheet; const double *tx, *ty, *angle; int flags; bool emit; };
+static Sheets g_ms_resume;
 
 static int np_nest_impl(
     int           part_count,
@@ -748,7 +813,7 @@ static int np_nest_impl(
     double*       out_ty,
     double*       out_angle,
     int*          out_sheet_id,
-    int*          out_n_sheets, const NpWarmSeed* warm = nullptr)
+    int*          out_n_sheets, const NpWarmSeed* warm = nullptr, const NpMultiSeed* multi = nullptr)
 {
     try {
         if (out_n_sheets) *out_n_sheets = 0;
@@ -769,6 +834,7 @@ static int np_nest_impl(
         if (!params || part_count <= 0 || sheet_count <= 0) return 0;
 
         NpParams P = *params;
+        const double t_entry = now_seconds();
         ROT_N_SAMPLES = (usize)(P.num_rotations < 1 ? 1 : P.num_rotations);
         // Smart orientation candidates (dev env for A/B; off => byte-identical). Must be set before
         // build_part, which builds each part's smart set.
@@ -894,6 +960,15 @@ static int np_nest_impl(
         // stub is never reached. P.spacing is accepted for ABI stability but intentionally ignored.
         ShapeModifyConfig mc = part_modify();
         if (P.simplify_tolerance > 0.0) mc.simplify_tolerance = (f32)P.simplify_tolerance;
+        // np_nest_multi with an incumbent: the parts keep their EXACT outlines. The default simplification
+        // lets an outline stand up to g_simpl_maxdev proud of the true one, and an incumbent packed to the
+        // clearance has no room for that: its parts would start inside each other. (Asking for a tiny
+        // NP_SIMPL_MAXDEV instead reaches the same outlines through a slow tightening loop per part.)
+        // NP_MS_EXACT=0 restores the simplified outlines for seeded runs.
+        if (multi && multi->sheet) {
+            const char* e = std::getenv("NP_MS_EXACT");
+            if (!(e && std::atoi(e) == 0)) { mc.simplify_tolerance.reset(); mc.narrow_concavity_cutoff.reset(); }
+        }
 
         int fit_mode_in = P.fit_mode;
         if (const char* e = std::getenv("NP_FIT_MODE")) fit_mode_in = std::atoi(e);   // dev override
@@ -1068,11 +1143,17 @@ static int np_nest_impl(
         engine.part_surrogate_config = surrogate_config();
 
         double budget = g_iter_mode ? (double)P.iter_budget : P.time_budget_secs;
+        g_post_deadline = 0.0;
+        if (!g_iter_mode && g_time_budget_total && P.time_budget_secs > 0.0) {
+            // the user's time limit covers the passes after the nest as well: the search gets 90 % of it
+            g_post_deadline = t_entry + P.time_budget_secs;
+            budget = std::max(0.9 * P.time_budget_secs - (now_seconds() - t_entry), 0.05 * P.time_budget_secs);
+        }
         int max_bins = P.max_sheets > 0 ? P.max_sheets : 6;
         if (fit_mode == 1) max_bins = 1;   // one-sheet max-fill: never open a 2nd sheet; overflow stays unplaced
         uint64_t seed = (uint64_t)(P.seed >= 0 ? P.seed : 0);
         int n_starts = P.n_starts > 0 ? P.n_starts : 1;
-        if (warm) n_starts = 1;
+        if (warm || multi) n_starts = 1;
         const std::vector<std::vector<Polygon>> empty_holes;
         const std::vector<std::vector<Polygon>>& holes_arg = any_hole ? per_sheet_holes : empty_holes;
 
@@ -1092,7 +1173,27 @@ static int np_nest_impl(
                 oversized[(size_t)i] = 1;
         std::vector<char> hf_deferred((size_t)NP_all, 0);
         std::vector<HolePair> hf_pairs;
-        if (g_holes_first) hf_pairs = precompute_hole_pairs(parts, part_holes_centered, hf_deferred);
+        if (g_holes_first && multi && multi->sheet) {
+            // warm multi-sheet start: the riders are the parts the incumbent already keeps in cut-outs
+            std::vector<RigidTransform> pose((size_t)NP_all);
+            std::vector<int> psheet((size_t)NP_all, -1);
+            for (int ci = 0; ci < NP_all; ++ci) {
+                const int oi = orig_index[(size_t)ci];
+                if (multi->sheet[oi] < 0) continue;
+                const double a = multi->angle[oi];
+                pose[(size_t)ci] = RigidTransform((f32)a,
+                    (f32)(multi->tx[oi] + std::cos(a) * craw[(size_t)ci].x - std::sin(a) * craw[(size_t)ci].y),
+                    (f32)(multi->ty[oi] + std::sin(a) * craw[(size_t)ci].x + std::cos(a) * craw[(size_t)ci].y));
+                psheet[(size_t)ci] = multi->sheet[oi];
+            }
+            hf_pairs = seeded_hole_pairs(parts, part_holes_centered, pose, psheet, hf_deferred);
+            if (std::getenv("NP_MS_VERBOSE")) {
+                usize nh = 0; int ns = 0;
+                for (const auto& h : part_holes_centered) nh += h.size();
+                for (int v : psheet) if (v >= 0) ++ns;
+                std::fprintf(stderr, "[ms] riders taken from the incumbent: %zu (parts %d, seeded %d, cut-outs %zu)\n", hf_pairs.size(), NP_all, ns, nh);
+            }
+        } else if (g_holes_first) hf_pairs = precompute_hole_pairs(parts, part_holes_centered, hf_deferred);
         std::vector<int> hf_keep;
         std::vector<std::pair<Part, usize>> parts_reduced;
         for (int i = 0; i < NP_all; ++i)
@@ -1144,7 +1245,7 @@ static int np_nest_impl(
             std::fprintf(stderr, "[np] fit_mode 2 -> greedy fallback (%s)\n",
                          !dims_uniform(&sheet_dims) ? "mixed sheet sizes" : "preview budget");
         // fit_mode 3 = group-and-fill portfolio (solver/group_fill.hpp). Preview budgets fall back to fit 0.
-        const bool use_group_fill = fit_mode == 3 && !preview && !warm;
+        const bool use_group_fill = fit_mode == 3 && !preview && !warm && !multi;
         if (fit_mode == 3 && !use_group_fill) std::fprintf(stderr, "[np] fit_mode 3 -> greedy fallback (preview budget)\n");
         int n_threads = P.n_threads > 0 ? P.n_threads : 4;
         if (const char* e = std::getenv("NP_FM3_THREADS")) { int v = std::atoi(e); if (v > 0) n_threads = v; }
@@ -1173,6 +1274,25 @@ static int np_nest_impl(
             return o + b;
         };
         auto run_one = [&](uint64_t s, bool pub) -> Sheets {
+            if (multi) {
+                if (multi->emit) return g_ms_resume;
+                // global fixed-k search over all sheets; seeds map input part -> (sheet, pose) like the warm path
+                std::vector<MsSeed> seeds;
+                for (usize r = 0; r < nest_parts.size(); ++r) {
+                    const usize ci = reduced ? (usize)hf_keep[r] : r;
+                    const int oi = orig_index[ci];
+                    if (!multi->sheet || multi->sheet[oi] < 0) continue;
+                    const double a = multi->angle[oi];
+                    const double x = multi->tx[oi] + std::cos(a) * craw[ci].x - std::sin(a) * craw[ci].y;
+                    const double y = multi->ty[oi] + std::sin(a) * craw[ci].x + std::cos(a) * craw[ci].y;
+                    seeds.push_back({r, multi->sheet[oi], RigidTransform((f32)a, (f32)x, (f32)y)});
+                }
+                Sheets resume;
+                Sheets r = multi_sheet_search(nest_parts, engine, sheet_w, sheet_h, sheet_count, holes_arg, seeds, budget, s,
+                                              multi->flags, &resume);
+                g_ms_resume = std::move(resume);
+                return r;
+            }
             if (warm) {
                 std::vector<Placement> initial;
                 for (usize ci=0; ci<parts.size(); ++ci) {
@@ -1309,10 +1429,10 @@ static int np_nest_impl(
         // FILL-HOLES: actively pull smaller parts into larger parts' cavities (the relaxation only does
         // so under width pressure). Verified collision-free moves only — cannot create overlaps.
         // (Skipped under holes-first: the pre-pairing above already seated the smalls in their holes.)
-        if (!warm && fill_holes && !g_holes_first) fill_cavities(res, parts, part_holes_centered, holes_arg, &sheet_dims);
+        if (!warm && !multi && fill_holes && !g_holes_first) fill_cavities(res, parts, part_holes_centered, holes_arg, &sheet_dims);
         // GAP-FILL: pull smaller parts FORWARD into earlier sheets' open gaps (so a small part isn't left
         // on a later sheet / outside while it fits where a bigger part couldn't). Verified moves only.
-        if (!warm) fill_sheet_gaps(res, parts, holes_arg, sheet_w, sheet_h, &sheet_dims);
+        if (!warm && !multi) fill_sheet_gaps(res, parts, holes_arg, sheet_w, sheet_h, &sheet_dims);
 #if defined(NP_TEST_SEAMS)
         // HARNESS SEAM (NP_TEST_SHIFT, default 0 = no-op): push the RIGHT-MOST placement further right by
         // a FRACTION of its sheet's width — the same relative defect at every model scale, which is the
@@ -1337,8 +1457,12 @@ static int np_nest_impl(
 #endif  // NP_TEST_SEAMS
         // DROP INVALID: a part that doesn't actually fit (out of bounds / in a hole) is demoted to unplaced
         // (host shows it OUTSIDE the sheets) instead of wasting a fresh sheet on it.
-        drop_invalid_placements(res, parts, holes_arg, sheet_w, sheet_h, &sheet_dims);
-        if (!warm) place_leftovers(res, parts, holes_arg, sheet_w, sheet_h, &sheet_dims, max_bins);
+        // (the resume state of np_nest_multi passes as it is: overlapping, or in columns wider than the
+        // sheet. It is a state to continue from, never a result. The multi-sheet search places its own
+        // leftovers or reports them as missing, so the leftover pass is not for it either.)
+        if (!(multi && multi->emit))
+            drop_invalid_placements(res, parts, holes_arg, sheet_w, sheet_h, &sheet_dims);
+        if (!warm && !multi) place_leftovers(res, parts, holes_arg, sheet_w, sheet_h, &sheet_dims, max_bins);
 
         // FINAL VERIFICATION of what the host is about to draw. Exact brute-force overlap between parts
         // sharing a sheet, plus a bounds test and a SHEET-KEEP-OUT test against THAT sheet, on the
@@ -1594,4 +1718,225 @@ extern "C" NP_EXPORT int np_nest_warm_one(
     int missing=0;for(int i=0;i<part_count;++i) if(!warm_present[i]) ++missing;
     g_q_unplaced.store(missing);
     return rc==2?2:1;
+}
+
+// GLOBAL multi-sheet search at a fixed sheet count (solver/multi_sheet.hpp). Arguments as np_nest, plus
+//   warm_*           incumbent: warm_sheet[i] = sheet of part i's pose (tx, ty, angle in the public output
+//                    frame) or -1 for "not placed yet"; NULL = cold start;
+//   flags            bit 0: later legs continue from the layout holding the largest valid subset instead
+//                    of the least-loss one (squeeze strategy: the narrowest overlap-free one);
+//   legs             number of bounded searches run one after the other, each with the budget in `params`
+//                    and its own seed (seed + 7919 * leg), each starting from the previous one's state;
+//   checkpoint_path  optional file. If it exists (same part and sheet count) the run RESUMES from it: its
+//                    state replaces warm_*, its best layout and leg count carry on, so `legs` is the total.
+//                    It is rewritten after every leg, so a crash loses at most one leg;
+//   state_*          optional, part_count each: the state to continue from (overlaps allowed).
+// Output: the best layout over all legs = the complete overlap-free one, or else the valid subset with the
+// most placed area (then count; missing parts have sheet id -1). It is never less than the valid part of
+// the incumbent. All `sheet_count` sheets must have the same size; exactly these sheets are used.
+// rc 0 = every part placed, overlap-free (engine check); 1 = not all parts placed, or cancelled; 2 = bad
+// input. np_last_quality describes the returned layout. params->part_holes_mode 2 seats small parts in
+// part cut-outs first (they ride with their host). NP_MS_* env knobs: see multi_sheet.hpp.
+extern "C" NP_EXPORT int np_nest_multi(
+    int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations,
+    const int* warm_sheet, const double* warm_tx, const double* warm_ty, const double* warm_angle,
+    int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy,
+    const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy,
+    const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy,
+    const NpParams* params, int flags, int legs, const char* checkpoint_path,
+    double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets,
+    double* state_tx, double* state_ty, double* state_angle, int* state_sheet)
+{
+    if (part_count <= 0 || sheet_count <= 0 || !params || !part_vertex_counts || !part_xy ||
+        !sheet_outer_vertex_counts || !sheet_outer_xy || !out_tx || !out_ty || !out_angle || !out_sheet_id) return 2;
+    if (warm_sheet && (!warm_tx || !warm_ty || !warm_angle)) return 2;
+    if (warm_sheet)
+        for (int i = 0; i < part_count; ++i) {
+            if (warm_sheet[i] >= sheet_count) return 2;
+            if (warm_sheet[i] >= 0 && !(std::isfinite(warm_tx[i]) && std::isfinite(warm_ty[i]) && std::isfinite(warm_angle[i]))) return 2;
+        }
+    double w_sheet = 0.0, h_sheet = 0.0;
+    {   // uniform sheet sizes only (the columns of the wide strip are interchangeable rectangles)
+        int cur = 0;
+        double w0 = 0.0, h0 = 0.0;
+        for (int sidx = 0; sidx < sheet_count; ++sidx) {
+            double x0 = 1e300, x1 = -1e300, y0 = 1e300, y1 = -1e300;
+            for (int v = 0; v < sheet_outer_vertex_counts[sidx]; ++v, ++cur) {
+                x0 = std::min(x0, sheet_outer_xy[2 * cur]); x1 = std::max(x1, sheet_outer_xy[2 * cur]);
+                y0 = std::min(y0, sheet_outer_xy[2 * cur + 1]); y1 = std::max(y1, sheet_outer_xy[2 * cur + 1]);
+            }
+            if (sidx == 0) { w0 = x1 - x0; h0 = y1 - y0; w_sheet = w0; h_sheet = h0; }
+            else if (std::fabs((x1 - x0) - w0) > 1e-6 * w0 || std::fabs((y1 - y0) - h0) > 1e-6 * h0) return 2;
+        }
+    }
+    if ((params->iter_mode && params->iter_budget <= 0) || (!params->iter_mode && params->time_budget_secs <= 0)) return 2;
+    if (legs < 1) legs = 1;
+    const usize n = (usize)part_count;
+
+    // outline areas rank the valid subsets (shoelace on the input rings)
+    std::vector<double> area(n, 0.0);
+    {
+        usize cur = 0;
+        for (usize i = 0; i < n; ++i) {
+            const int vc = part_vertex_counts[i];
+            double a2 = 0.0;
+            for (int v = 0; v < vc; ++v) {
+                const usize a = cur + (usize)v, b = cur + (usize)((v + 1) % vc);
+                a2 += part_xy[2 * a] * part_xy[2 * b + 1] - part_xy[2 * b] * part_xy[2 * a + 1];
+            }
+            area[i] = std::fabs(a2) * 0.5;
+            cur += (usize)(vc > 0 ? vc : 0);
+        }
+    }
+    struct Lay {
+        std::vector<int> sheet; std::vector<double> tx, ty, an;
+        int q[5] = {0, 0, 0, 0, 0}; int n_sheets = 0; bool any = false;
+        explicit Lay(usize m) : sheet(m, -1), tx(m, 0.0), ty(m, 0.0), an(m, 0.0) {}
+    };
+    auto placed_area = [&](const Lay& l, int* count) {
+        double a = 0.0; int c = 0;
+        for (usize i = 0; i < n; ++i) if (l.sheet[i] >= 0) { a += area[i]; ++c; }
+        if (count) *count = c;
+        return a;
+    };
+    // A part that comes back at the pose it went in with (up to the float32 round trip of the engine) is
+    // returned at EXACTLY the input pose: an incumbent packed to the clearance has no slack for rounding.
+    auto snap_to_input = [&](Lay& out, const Lay& in) {
+        auto ulp = [](double v) { const f32 f = (f32)std::fabs(v); return (double)(std::nextafter(f, std::numeric_limits<f32>::infinity()) - f); };
+        for (usize i = 0; i < n; ++i) {
+            if (out.sheet[i] < 0 || out.sheet[i] != in.sheet[i]) continue;
+            const double tt = 4.0 * ulp(std::max({std::fabs(in.tx[i]), std::fabs(in.ty[i]), w_sheet, h_sheet}));
+            const double ta = 4.0 * ulp(std::max(std::fabs(in.an[i]), 1.0));
+            if (std::fabs(out.tx[i] - in.tx[i]) <= tt && std::fabs(out.ty[i] - in.ty[i]) <= tt && std::fabs(out.an[i] - in.an[i]) <= ta) {
+                out.tx[i] = in.tx[i]; out.ty[i] = in.ty[i]; out.an[i] = in.an[i];
+            }
+        }
+    };
+    Lay state(n), best(n);
+    int legs_done = 0;
+    bool solved = false;
+    if (warm_sheet) {
+        state.any = true;
+        for (usize i = 0; i < n; ++i) { state.sheet[i] = warm_sheet[i]; state.tx[i] = warm_tx[i]; state.ty[i] = warm_ty[i]; state.an[i] = warm_angle[i]; }
+    }
+    auto read_lay = [&](std::FILE* f, Lay& l) {
+        for (usize i = 0; i < n; ++i)
+            if (std::fscanf(f, "%d %lf %lf %lf", &l.sheet[i], &l.tx[i], &l.ty[i], &l.an[i]) != 4 || l.sheet[i] >= sheet_count) return false;
+        l.any = true;
+        return true;
+    };
+    g_ms_step_carry.clear();
+    if (checkpoint_path && *checkpoint_path) {
+        if (std::FILE* f = std::fopen(checkpoint_path, "r")) {
+            int ver = 0, np = 0, ns = 0, ld = 0, sv = 0, bn = 0;
+            Lay cs(n), cb(n);
+            if (std::fscanf(f, "opennest-multisheet-checkpoint %d parts %d sheets %d legs %d solved %d best_sheets %d",
+                            &ver, &np, &ns, &ld, &sv, &bn) == 6 && ver == 1 && np == part_count && ns == sheet_count &&
+                read_lay(f, cs) && read_lay(f, cb)) {
+                int ks = 0;   // optional: cut sizes of the squeeze, carried across legs
+                if (std::fscanf(f, " steps %d", &ks) == 1 && ks == sheet_count) {
+                    std::vector<f32> st((usize)ks);
+                    bool ok = true;
+                    for (auto& v : st) ok = ok && std::fscanf(f, "%f", &v) == 1;
+                    if (ok) g_ms_step_carry = st;
+                }
+                state = cs; best = cb; legs_done = ld; solved = sv != 0; best.n_sheets = bn;
+                int c = 0; placed_area(best, &c);
+                best.q[2] = part_count - c;
+                std::fprintf(stderr, "[ms] resumed from %s: %d legs done, best layout holds %d/%d parts\n", checkpoint_path, ld, c, part_count);
+            }
+            std::fclose(f);
+        }
+    }
+    auto write_checkpoint = [&]() {
+        if (!checkpoint_path || !*checkpoint_path) return;
+        const std::string tmp = std::string(checkpoint_path) + ".tmp";
+        std::FILE* f = std::fopen(tmp.c_str(), "w");
+        if (!f) return;
+        std::fprintf(f, "opennest-multisheet-checkpoint 1 parts %d sheets %d legs %d solved %d best_sheets %d\n",
+                     part_count, sheet_count, legs_done, solved ? 1 : 0, best.n_sheets);
+        for (const Lay* l : {&state, &best})
+            for (usize i = 0; i < n; ++i) std::fprintf(f, "%d %.17g %.17g %.17g\n", l->sheet[i], l->tx[i], l->ty[i], l->an[i]);
+        if (g_ms_step_carry.size() == (usize)sheet_count) {
+            std::fprintf(f, "steps %d", sheet_count);
+            for (f32 v : g_ms_step_carry) std::fprintf(f, " %.9g", (double)v);
+            std::fprintf(f, "\n");
+        }
+        const bool ok = std::fclose(f) == 0;
+        if (ok) std::rename(tmp.c_str(), checkpoint_path);   // replace in one step: never a half-written file
+    };
+    auto read_quality = [&](int* q) {
+        q[0] = g_q_overlap_pairs.load(); q[1] = g_q_out_of_bounds.load(); q[2] = g_q_unplaced.load();
+        q[3] = g_q_cancelled.load(); q[4] = g_q_demoted.load();
+    };
+
+    NpParams p = *params;
+    p.fit_mode = 0; p.n_starts = 1; p.max_sheets = sheet_count;
+    if (state.any && !best.any) {
+        // the incumbent's own valid part, through the same output pipeline, is the layout to beat
+        Lay inc(n);
+        NpMultiSeed ms{state.sheet.data(), state.tx.data(), state.ty.data(), state.an.data(), 4, false};
+        if (np_nest_impl(part_count, part_vertex_counts, part_xy, part_rotations, nullptr,
+                sheet_count, sheet_outer_vertex_counts, sheet_outer_xy, sheet_hole_counts, hole_vertex_counts, hole_xy,
+                part_hole_counts, part_hole_vertex_counts, part_hole_xy, &p, inc.tx.data(), inc.ty.data(), inc.an.data(),
+                inc.sheet.data(), &inc.n_sheets, nullptr, &ms) == 0) {
+            read_quality(inc.q);
+            snap_to_input(inc, state);
+            int c = 0; placed_area(inc, &c);
+            if (inc.q[0] == 0 && inc.q[1] == 0 && c > 0) { best = inc; best.any = true; }
+            if (best.any && c == part_count) solved = true;   // nothing to search for
+            std::fprintf(stderr, "[ms] incumbent: valid part holds %d/%d parts\n", c, part_count);
+        }
+        g_ms_resume = Sheets();
+    }
+    const unsigned base_seed = (unsigned)params->seed;
+    bool bad_input = false;
+    while (legs_done < legs && !solved) {
+        p.seed = (decltype(p.seed))(base_seed + 7919u * (unsigned)legs_done);
+        Lay cur(n);
+        NpMultiSeed ms{state.any ? state.sheet.data() : nullptr, state.tx.data(), state.ty.data(), state.an.data(), flags, false};
+        int rc = np_nest_impl(part_count, part_vertex_counts, part_xy, part_rotations, nullptr,
+            sheet_count, sheet_outer_vertex_counts, sheet_outer_xy, sheet_hole_counts, hole_vertex_counts, hole_xy,
+            part_hole_counts, part_hole_vertex_counts, part_hole_xy, &p, cur.tx.data(), cur.ty.data(), cur.an.data(),
+            cur.sheet.data(), &cur.n_sheets, nullptr, &ms);
+        if (rc == 2) { bad_input = true; break; }
+        read_quality(cur.q);
+        if (state.any) snap_to_input(cur, state);
+        const bool cancelled = cur.q[3] == 1;
+        int c_cur = 0, c_best = 0;
+        const double a_cur = placed_area(cur, &c_cur), a_best = placed_area(best, &c_best);
+        const bool clean = rc == 0 && cur.q[0] == 0 && cur.q[1] == 0;
+        if (clean && c_cur == part_count) solved = true;
+        if (clean && (!best.any || solved || a_cur > a_best || (a_cur == a_best && c_cur > c_best))) { best = cur; best.any = true; }
+        // the state to continue from: the search's working layout through the same output pipeline
+        Lay st(n);
+        NpMultiSeed em{nullptr, nullptr, nullptr, nullptr, flags, true};
+        NpParams pe = p;
+        if (np_nest_impl(part_count, part_vertex_counts, part_xy, part_rotations, nullptr,
+                sheet_count, sheet_outer_vertex_counts, sheet_outer_xy, sheet_hole_counts, hole_vertex_counts, hole_xy,
+                part_hole_counts, part_hole_vertex_counts, part_hole_xy, &pe, st.tx.data(), st.ty.data(), st.an.data(),
+                st.sheet.data(), &st.n_sheets, nullptr, &em) != 2) {
+            int c_st = 0; placed_area(st, &c_st);
+            if (c_st > 0) { if (state.any) snap_to_input(st, state); state = st; state.any = true; }
+        }
+        g_ms_resume = Sheets();
+        ++legs_done;
+        write_checkpoint();
+        std::fprintf(stderr, "[ms] leg %d/%d: valid layout %d/%d parts, best %d/%d%s\n", legs_done, legs, c_cur, part_count,
+                     (placed_area(best, &c_best), c_best), part_count, solved ? ", SOLVED" : "");
+        if (cancelled) { best.q[3] = 1; break; }
+    }
+    if (bad_input) return 2;
+    for (usize i = 0; i < n; ++i) {
+        out_sheet_id[i] = best.sheet[i]; out_tx[i] = best.tx[i]; out_ty[i] = best.ty[i]; out_angle[i] = best.an[i];
+        if (state_sheet) state_sheet[i] = state.sheet[i];
+        if (state_tx) state_tx[i] = state.tx[i];
+        if (state_ty) state_ty[i] = state.ty[i];
+        if (state_angle) state_angle[i] = state.an[i];
+    }
+    if (out_n_sheets) *out_n_sheets = best.n_sheets;
+    int c_best = 0; placed_area(best, &c_best);
+    g_q_overlap_pairs.store(best.q[0]); g_q_out_of_bounds.store(best.q[1]); g_q_unplaced.store(part_count - c_best);
+    g_q_cancelled.store(best.q[3]); g_q_demoted.store(best.q[4]);
+    return (best.any && c_best == part_count && best.q[0] == 0 && best.q[1] == 0) ? 0 : 1;
 }

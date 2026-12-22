@@ -121,11 +121,11 @@ hide:
 
     On Rhino 8 for Windows it loads under **both** .NET runtimes, .NET Core and .NET Framework 4.8 — you never need `_SetDotNetRuntime`.
 
--   :material-numeric-2-circle: &nbsp; __Grasshopper&nbsp;2 (Rhino&nbsp;9&nbsp;WIP)__
+-   :material-numeric-2-circle: &nbsp; __Grasshopper&nbsp;2 (Rhino&nbsp;9)__
 
     ---
 
-    Grasshopper 2 loads manually: after the install above, open Grasshopper 2 and load `opennest_gh2.rhp` from the package's `grasshopper2/` folder.
+    Needs Rhino 9. After the install above, open Grasshopper 2 and load `opennest_gh2.rhp` from the `grasshopper2` folder of the package, once.
 
     [:octicons-arrow-right-24: Step‑by‑step with screenshots](components/grasshopper2.md)
 

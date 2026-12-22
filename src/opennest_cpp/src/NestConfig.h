@@ -135,6 +135,11 @@ struct NestConfig {
     // in input order, taken as locked rotation genes. Used to place a known order and rotations
     // once more on other outlines (the exact pass after a search on simplified outlines).
     std::vector<float> seedRotations;
+    // Exact pass of simplifiedSearch: every copy comes in as its own part (so that instance i is
+    // input part i and the input order is the replay order), and entry i names the first part with
+    // the same geometry. Instances get that part's source id, so NFPs are shared between copies.
+    // Empty = every part is its own source.
+    std::vector<int> sourceAlias;
 };
 
 } // namespace nest
