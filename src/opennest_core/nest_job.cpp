@@ -78,7 +78,7 @@ struct NfpInput {
 
 NfpParams nfp_params(const on_nfp_settings& s, int attempt) {
     NfpParams p{};
-    p.placementType = std::clamp(s.placement, 0, 2);
+    p.placementType = std::clamp(s.placement, 0, 3);
     p.rotations = std::max(1, s.rotations);
     p.mutationRate = s.mutation;
     p.populationSize = std::max(1, s.population);

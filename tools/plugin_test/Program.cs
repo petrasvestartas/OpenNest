@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Rhino.Geometry;
 
 internal static class Program
 {
@@ -41,6 +44,19 @@ internal static class Program
             bool quiet = report.text("curves were") == null;
             report.left_out("{0} 1", "empty");
             return quiet && report.text("curves were") == "1 of 2 curves were left out: {0} 1 (empty).";
+        });
+        Test("Keep Order: parts in the order of the input, their geometry with them", () =>
+        {
+            var geo = new nest_rhino_lib.nest_geo();
+            foreach (int outline in new[] { 4, 0, 2 })   // largest first, as identify_groups leaves them
+            {
+                geo.boundary_sorted.Add(new List<Tuple<int, Polyline, BoundingBox, Curve>> { Tuple.Create(outline, (Polyline)null, new BoundingBox(), (Curve)null) });
+                geo.geometry_sorted.Add(new List<int> { outline, 10 + outline });
+                geo.disply_texts.Add(null);
+            }
+            geo.restore_input_order();
+            return string.Join(" ", geo.boundary_sorted.Select(g => g[0].Item1)) == "0 2 4"
+                && string.Join(" ", geo.geometry_sorted.Select(g => g[1])) == "10 12 14";
         });
         return failed;
     }

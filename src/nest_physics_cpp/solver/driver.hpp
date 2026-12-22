@@ -71,6 +71,8 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
     for (auto& p : pts) if (clean.empty() || !(clean.back() == p)) clean.push_back(p);
     if (!clean.empty() && clean.size() >= 2 && clean.front() == clean.back()) clean.pop_back();
     if (clean.size() < 3) return std::nullopt;
+    if (g_geom_fixes) clean = remove_short_edges(std::move(clean));
+    if (clean.size() < 3) return std::nullopt;
     try {
         Polygon raw = Polygon::create(clean);
         Point c = raw.centroid();
@@ -103,10 +105,44 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
     }
 }
 
+// NP_STRIP_FULL_BUDGET=1 (default off): a strip run spends its whole budget on making the strip shorter. By default
+// run_strip stops after the first of its passes whose layout fits the sheet, because fitting is the goal of a sheet
+// nest; with one sheet that is 0.65 / 3 = 22 % of the budget (a "60 s" run on a sheet everything fits on returns
+// after 13 s, a "12000 round" run after 2600 rounds). The switch is for strip benchmarks and for hosts that want
+// the remaining time spent on a tighter layout (larger offcut).
+inline bool g_strip_full_budget = false;
+// NP_TIME_BUDGET_TOTAL (default on, off under NP_LEGACY; time budgets only): greedy_fill keeps the search of all
+// sheets together within the time budget (see there). Iteration budgets are not touched: they are a unit of work
+// per sheet that hosts and the regression gates are calibrated on.
+inline bool g_time_budget_total = true;
+
+// Exact overlap test of two polygons: an edge pair that meets, or one polygon inside the other.
+// Containment is probed with the pole of inaccessibility, as the collision engine does. It used to be probed with
+// vertex 0, and the point-in-polygon test (tolerant comparisons, by design) calls a point within a rounding error of
+// an edge "outside". A part lying inside a larger one with its first vertex a few 1e-8 above the other's flush edge
+// therefore passed as "no overlap", and the final compaction, which bisects its slides with this test, could move a
+// part completely into another one (measured: blaz1, 28 parts, final_compact 1).
+// Only edges that reach the other polygon's bounding box can meet one of its edges, so the others are skipped
+// first; the edge test rejects on the same box comparison, so the result is the same as testing every pair.
+inline bool edge_misses_box(const Edge& e, const Rect& r) {
+    return max_f(min_f(e.start.x, e.end.x), r.x_min) > min_f(max_f(e.start.x, e.end.x), r.x_max) ||
+           max_f(min_f(e.start.y, e.end.y), r.y_min) > min_f(max_f(e.start.y, e.end.y), r.y_max);
+}
 inline bool brute_overlap(const Polygon& a, const Polygon& b) {
-    for (usize i = 0; i < a.n_vertices(); ++i)
-        for (usize j = 0; j < b.n_vertices(); ++j)
-            if (collides(a.edge(i), b.edge(j))) return true;
+    thread_local std::vector<Edge> near_b;
+    near_b.clear();
+    for (usize j = 0; j < b.n_vertices(); ++j) {
+        const Edge e = b.edge(j);
+        if (!edge_misses_box(e, a.bbox)) near_b.push_back(e);
+    }
+    if (!near_b.empty())
+        for (usize i = 0; i < a.n_vertices(); ++i) {
+            const Edge e = a.edge(i);
+            if (edge_misses_box(e, b.bbox)) continue;
+            for (const Edge& f : near_b)
+                if (collides(e, f)) return true;
+        }
+    if (g_robust_contain) return collides(a, b.poi.center) || collides(b, a.poi.center);
     if (collides(a, b.vertices[0]) || collides(b, a.vertices[0])) return true;
     return false;
 }
@@ -127,6 +163,15 @@ inline f32 min_bounding_height(const Polygon& p, int samples) {
         f32 h = mx - mn; if (h < best) best = h;
     }
     return best;
+}
+
+// Is this part too tall for a sheet of height h? With NP_EXACT_FIT the answer is the sampler's own (it honours fixed
+// and discrete rotations); before, only the bbox height sampled over ALL angles was compared, so a grain-locked part
+// that did not fit went into the strip and made the whole nest fail.
+inline bool too_tall(const Part& part, f32 h, int samples) {
+    if (!part.collision_shape) return false;
+    if (g_exact_fit) return !fits_strip_height(part, h);
+    return min_bounding_height(*part.collision_shape, samples) > h * 1.001f;
 }
 
 // Re-id a subset of master parts to consecutive ids 0..k-1 (StripInstance indexes by position).
@@ -214,6 +259,18 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
     for (auto& pr : parts) total_area += pr.first.area() * (f32)pr.second;
     f32 init_width = total_area / fixed_height; // 100%-density width
 
+    // A part that fits the height only exactly would have to TOUCH both strip edges, and the collision engine counts
+    // touching as a collision: give such a strip a hair of headroom (4e-6 of its height, 1/25 of bounds_tol). Strips
+    // without an exact-fit part are not changed.
+    if (g_exact_fit) {
+        const f32 h = fixed_height;
+        for (const auto& pr : parts)
+            if (!fits_strip_height(pr.first, h, 2e-6f * h) && fits_strip_height(pr.first, h)) {
+                fixed_height = h * (1.0f + 4e-6f);
+                break;
+            }
+    }
+
     Strip strip(fixed_height, collision_cfg, part_modify(), init_width);
     if (holes && !holes->empty()) strip.set_holes(*holes);
     StripInstance inst(parts, strip);
@@ -266,7 +323,7 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
                                        pass + 1, n_passes, sol.strip_width(), have ? best.strip_width() : sol.strip_width(),
                                        perp_limit, (unsigned long long)g_iter_count);
         if (!have || sol.strip_width() < best.strip_width()) { best = sol; have = true; }
-        if (best.strip_width() <= perp_limit) break; // already fits one sheet -> stop early
+        if (best.strip_width() <= perp_limit && !g_strip_full_budget) break; // already fits one sheet -> stop early
     }
     // E1: a wider feasible layout whose cut keeps more (mandatory first, then area) replaces the narrowest.
     if (rank_cut_w > 0.0f && rank.have &&
@@ -618,6 +675,7 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
     DummySolListener dummy;
     SolutionListener* listener = publish_live ? (SolutionListener*)&prog : (SolutionListener*)&dummy;
 
+    const double t_start = now_seconds();
     int sheet = 0;
     while (!remaining.empty() && sheet < max_bins) {
         bool cancel_now = g_cancel.load(std::memory_order_relaxed);
@@ -625,6 +683,21 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
         auto [cur_w, cur_h] = dims_for(per_sheet_dims, sheet, sheet_w, sheet_h);
         double b = (sheet == 0) ? total_budget * 0.65 : total_budget * 0.25;
         int passes = (sheet == 0) ? 3 : 2;
+        if (g_strip_full_budget && max_bins == 1) b = total_budget;
+        if (g_time_budget_total && !g_iter_mode) {
+            // Time budgets: the shares above add up to 0.65 + 0.25 per further sheet, so a 20 s budget on nine
+            // sheets ran for 53 s of search. Here every sheet gets its share of the time that is LEFT, by the
+            // number of sheets the remaining parts are expected to need (their area at 75 % fill), so the search
+            // of all sheets together stays within the budget. One sheet: 0.65 of the budget, as before.
+            double area_left = 0.0;
+            for (usize g : remaining) area_left += (double)parts[g].first.area();
+            const double per_sheet = 0.75 * (double)cur_w * (double)cur_h;
+            int n_est = per_sheet > 0.0 ? (int)std::ceil(area_left / per_sheet) : 1;
+            n_est = std::max(1, std::min(n_est, max_bins - sheet));
+            const double left = std::max(total_budget - (now_seconds() - t_start), 0.0);
+            b = std::min(sheet == 0 ? total_budget * 0.65 : left, 1.3 * left / (double)n_est);
+            b = std::max(b, 1e-3);
+        }
 
         // MIXED SIZES: a part whose minimum width exceeds THIS sheet's height cannot fit it at any
         // rotation. Defer it to a later (taller) sheet rather than feed it to a strip it can never
@@ -635,8 +708,7 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
         if (per_sheet_dims && !per_sheet_dims->empty()) {
             std::vector<usize> fit_now;
             for (usize g : remaining) {
-                const Polygon* cs = parts[g].first.collision_shape.get();
-                if (cs && min_bounding_height(*cs, 90) > cur_h * 1.001f) defer.push_back(g);
+                if (too_tall(parts[g].first, cur_h, 90)) defer.push_back(g);
                 else fit_now.push_back(g);
             }
             remaining.swap(fit_now);
@@ -820,9 +892,7 @@ inline Sheets prio_fill_one(const std::vector<std::pair<Part, usize>>& parts, co
     // Same deferral as greedy_fill's sheet 0 (mixed sizes only): a part too tall for this sheet stays off.
     std::vector<usize> offered0, defer;
     for (usize i = 0; i < parts.size(); ++i) {
-        const Polygon* cs = parts[i].first.collision_shape.get();
-        if (per_sheet_dims && !per_sheet_dims->empty() && cs && min_bounding_height(*cs, 90) > cur_h * 1.001f)
-            defer.push_back(i);
+        if (per_sheet_dims && !per_sheet_dims->empty() && too_tall(parts[i].first, cur_h, 90)) defer.push_back(i);
         else offered0.push_back(i);
     }
     // A cancel already pending, or nothing that fits: greedy_fill's own handling, unchanged.

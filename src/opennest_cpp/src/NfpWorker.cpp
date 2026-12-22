@@ -393,8 +393,7 @@ namespace {
                     const Point64& p = l[e.idx]; const Point64& q = l[(e.idx + 1) % l.size()];
                     if (s.x < std::min(p.x, q.x) || s.x > std::max(p.x, q.x) || s.y < std::min(p.y, q.y) || s.y > std::max(p.y, q.y)) continue;
                     if ((s.x == p.x && s.y == p.y) || (s.x == q.x && s.y == q.y)) continue;
-                    const __int128 cr = static_cast<__int128>(q.x - p.x) * (s.y - p.y) - static_cast<__int128>(q.y - p.y) * (s.x - p.x);
-                    if (cr != 0) continue;
+                    if (!Clipper2Lib::ProductsAreEqual(q.x - p.x, s.y - p.y, q.y - p.y, s.x - p.x)) continue;   // not on the edge
                     extra[e.loop][e.idx].push_back(s);
                     any = true;
                     break;

@@ -78,8 +78,14 @@ namespace opennest_gh2.upgraders
         public IDocumentObject Upgrade(IGH_Component component)
         {
             var c = new GeometryComponent();
-            // GH1 Geometry inputs now map 1:1 to GH2: 0 Parts,1 Simplify,2 Hull,3 Copies,4 Offset,5 Attributes.
-            Safe(() => component.TransferInputs(c, new[] { (0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5) }));
+            // The first five inputs are the same; the others moved between GH1 versions, so they are found by name.
+            var map = new System.Collections.Generic.List<(int, int)> { (0, 0), (1, 1), (2, 2), (3, 3), (4, 4) };
+            foreach (var (name, to) in new[] { ("Rotations", 5), ("Keep Order", 6), ("Attributes", 7) })
+            {
+                int from = component.UnderlyingObject is Grasshopper.Kernel.IGH_Component old ? old.Params.IndexOfInputParam(name) : -1;
+                if (from >= 0) map.Add((from, to));
+            }
+            Safe(() => component.TransferInputs(c, map.ToArray()));
             Safe(() => component.TransferOutputs(c, new[] { (0, 0), (1, 1) }));
             Safe(() => component.TransferInstanceId(c));
             return c;

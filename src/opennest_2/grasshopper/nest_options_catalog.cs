@@ -21,7 +21,7 @@ namespace opennest_2
         public static List<NestOption> OpenNest2() => new List<NestOption>
         {
             NestOption.Number("num_of_rotations", "Rotations", 4, 1, 3600, 0, "Orientations each part may try (360/n). Default 4 = faster; raise it (e.g. 8) for tighter packing."),
-            NestOption.Choice("placement_type", "Packing", new[] { "Box", "Gravity", "Squeeze", "Bottom Left" }, new[] { "0", "1", "2", "3" }, 1, "How parts are pulled together. Box = smallest bounding rectangle; Gravity = compact towards one side; Squeeze = smallest convex hull. Bottom Left currently works like Squeeze."),
+            NestOption.Choice("placement_type", "Packing", new[] { "Box", "Gravity", "Squeeze", "Bottom Left" }, new[] { "0", "1", "2", "3" }, 1, "How parts are pulled together. Box = smallest bounding rectangle; Gravity = compact towards one side; Squeeze = smallest convex hull. Bottom Left = every part as far left as possible, then as low as possible."),
             NestOption.Number("seed", "Seed", 30, 0, 100000, 0, "Random seed (same seed = same result)."),
             NestOption.Number("mutation", "Mutation", 10, 0, 100, 0, "GA mutation rate."),
             NestOption.Number("population", "Population", 10, 1, 100000, 0, "GA population size."),

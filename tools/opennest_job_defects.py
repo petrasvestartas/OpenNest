@@ -1,0 +1,132 @@
+"""Regression jobs for defects of the nest_physics post-passes and of opennest_job's offsets.
+
+    python -I tools/opennest_job_defects.py --binary build/opennest_job/opennest_job [--only NAME] [--keep DIR]
+
+Each case is a small synthetic job solved for several seeds. A case fails when a layout breaks spacing or margin
+(tools/opennest_job_check.py, shapely, original outlines), a part is turned to an angle it may not have, more
+parts are left out than the case allows, or the engine's own verdict disagrees with the check.
+Exit code: number of failing cases. Needs shapely.
+"""
+import argparse
+import contextlib
+import io
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import opennest_job_check  # noqa: E402
+
+
+def rect(w, h, x=0.0, y=0.0):
+    return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+
+
+def job(parts, sheet, count=1, spacing=2.0, margin=2.0, units="mm"):
+    return {"schema": "opennest.job/1", "units": units, "spacing": spacing, "margin": margin,
+            "parts": [{"id": f"p{i}", "rotations": 1, **p} for i, p in enumerate(parts)],
+            "sheets": [{"id": "s", "count": count, "outer": sheet}]}
+
+
+def star(n, r_in, r_out, phase):
+    return [[r_out + (r_out if k % 2 == 0 else r_in) * math.cos(phase + math.pi * k / n),
+             r_out + (r_out if k % 2 == 0 else r_in) * math.sin(phase + math.pi * k / n)] for k in range(2 * n)]
+
+
+def metre_job():
+    """Metres: 0.1 mm spacing, 0.2 mm margin; stars and rectangles of 10 to 40 cm, free rotation."""
+    parts = [{"outer": star(6, 0.05 + 0.004 * k, 0.1 + 0.008 * k, 0.37 * k), "rotations": 0} for k in range(12)]
+    parts += [{"outer": rect(0.3, 0.12), "qty": 6, "rotations": 0}]
+    return job(parts, rect(1.5, 1.0), 3, 0.0001, 0.0002, "m")
+
+
+# name: (what the defect was, job, seeds, parts that may be left out, tolerance of the check in job units)
+CASES = {
+    "cavity_rotation": ("filling a part's hole turned a part whose rotation is fixed",
+                        job([{"outer": rect(60, 130), "holes": [rect(30, 100, 15, 15)]}, {"outer": rect(90, 20)}],
+                            rect(200, 140)), (1, 2, 3), 0, 1e-3),
+    "gap_rotation": ("moving a part to an earlier sheet turned a part whose rotation is fixed",
+                     job([{"outer": rect(60, 90)}, {"outer": rect(90, 20)}], rect(100, 100), 2), (1, 2, 3), 0, 1e-3),
+    "limited_rotation": ("the same for parts with 2 and 4 permitted rotations",
+                         job([{"outer": rect(60, 90), "rotations": 2}, {"outer": rect(70, 20), "rotations": 2, "qty": 3},
+                              {"outer": rect(40, 25), "rotations": 4, "qty": 4}], rect(100, 100), 3), (1, 2, 3), 0, 1e-3),
+    "metre_grid": ("offsets were rounded to 1e-4 units: in metres the clearance was lost and the layout called clean",
+                   metre_job(), (1, 2, 3), 0, 1e-6),
+    "fixed_too_tall": ("a part that fits the sheet only in a rotation it may not use failed the whole job",
+                       job([{"outer": rect(20, 120)}, {"outer": rect(30, 30)}], rect(200, 100)), (1,), 1, 1e-3),
+    "corner_demotion": ("with margin < spacing / 2 a part in a sheet corner was thrown off the sheet",
+                        job([{"outer": rect(40, 40), "qty": 4}], rect(100, 100), 3, margin=0.0), (1, 2, 3, 4, 5, 6), 0, 1e-3),
+    "space_left": ("a part that fits beside the placed ones was left out",
+                   job([{"outer": rect(60, 90)}, {"outer": rect(50, 90)}, {"outer": rect(30, 90)}], rect(100, 100)),
+                   (1, 2, 3, 4, 5, 6), 1, 1e-3),
+}
+
+
+def solve(binary, j, stem):
+    jp, rp = stem.with_suffix(".job.json"), stem.with_suffix(".result.json")
+    jp.write_text(json.dumps(j))
+    rp.unlink(missing_ok=True)
+    env = {"PATH": os.environ.get("PATH", ""), "NP_WORKERS": os.environ.get("NP_WORKERS", "2")}
+    with open(stem.with_suffix(".log"), "w") as f:
+        rc = subprocess.run([str(binary), str(jp), str(rp), "--max-wall", "120"], stdout=f, stderr=f, env=env).returncode
+    if not rp.exists():
+        return jp, rp, {"status": "error", "error": f"no result, exit {rc}", "placements": []}
+    return jp, rp, json.loads(rp.read_text())
+
+
+def check(name, binary, folder):
+    _, j, seeds, may_miss, tol = CASES[name]
+    rotations = {p["id"]: int(p.get("rotations", 0)) for p in j["parts"]}
+    required = sum(int(p.get("qty", 1)) for p in j["parts"])
+    found = []
+    for seed in seeds:
+        jp, rp, res = solve(binary, {**j, "params": {"iter_mode": 1, "iter_budget": 500, "seed": seed}}, Path(folder) / f"{name}_s{seed}")
+        if res.get("status") == "error":
+            found.append(f"seed {seed}: {res.get('error')}")
+            continue
+        placed = [p for p in res["placements"] if p["sheet"] >= 0]
+        for p in placed:
+            n = rotations[p["part"]]
+            if n > 0:
+                k = p["angle"] / (2 * math.pi / n)
+                if abs(k - round(k)) * (2 * math.pi / n) > 1e-4:
+                    found.append(f"seed {seed}: {p['part']} is at {math.degrees(p['angle']):.2f} deg, {n} rotation(s) permitted")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            bad = opennest_job_check.main([str(jp), str(rp), "--tol", str(tol)])
+        q = res.get("quality", {})
+        claims = int(q.get("overlap_pairs", 0)) + int(q.get("out_of_bounds", 0))
+        if bad:
+            found.append(f"seed {seed}: " + "; ".join(out.getvalue().strip().splitlines()[2:5]) + f" (engine reports {claims} defects)")
+        elif claims:
+            found.append(f"seed {seed}: the layout passes the check but the engine reports {claims} overlapping or out-of-sheet parts")
+        if required - len(placed) > may_miss:
+            found.append(f"seed {seed}: {required - len(placed)} of {required} parts left out, {may_miss} allowed")
+    return found
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--binary", type=Path, required=True)
+    ap.add_argument("--only", choices=CASES)
+    ap.add_argument("--keep", type=Path, help="write jobs, results and logs here")
+    a = ap.parse_args()
+    failed = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = a.keep or Path(tmp)
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in [a.only] if a.only else CASES:
+            found = check(name, a.binary.resolve(), folder)
+            failed += bool(found)
+            print(f"{'FAIL' if found else 'ok  '} {name}: {CASES[name][0]}")
+            for f in found:
+                print("      ", f)
+    return failed
+
+
+if __name__ == "__main__":
+    sys.exit(main())

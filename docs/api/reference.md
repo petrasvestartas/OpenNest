@@ -44,7 +44,7 @@ Main fields of `NfpParams`:
 
 | Field | Meaning |
 | --- | --- |
-| `placementType` | 0 box, 1 gravity, 2 squeeze |
+| `placementType` | 0 box, 1 gravity, 2 squeeze, 3 bottom left |
 | `rotations` | Angles per part (360/n degree steps) |
 | `smartRotations` | 1 = also try angles that line up a part's longest edge. A limit per part (argument `part_rotations`) always wins. |
 | `generations` | Generations of the genetic algorithm |
