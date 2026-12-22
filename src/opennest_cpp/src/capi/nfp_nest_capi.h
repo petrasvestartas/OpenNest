@@ -140,6 +140,8 @@ NFP_API int nfp_offset_polygon(
 // out left-to-right; '\n' starts a new line 1.4*height lower. `font`: 0 = regular, 1 = bold.
 // `spacing` = extra gap between glyphs in em (compas_nest default 0.1; pass <0 for the default).
 //
+// `text` is UTF-8; characters the font lacks are drawn as a box.
+//
 // Output is a list of strokes (polylines): out_stroke_vertex_counts[k] = points in stroke k,
 // and out_xy holds every point x,y concatenated stroke-by-stroke. Returns the TOTAL stroke
 // count (>=0). *out_total_points (if non-NULL) receives the total point count across all
