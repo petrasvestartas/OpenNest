@@ -223,3 +223,89 @@ Grasshopper defaults; tools/input_order_test.py --quality):
 | rectangles, sheet void (53 of 54 fit) | -1.4% | +10.9% | +7.6% |
 
 Small parts first is the expensive order. Largest first costs little.
+
+## Session 2026-12-22: validity, NFP speed, search (branch nfp-solver-improve)
+
+Harness: `tools/nfp_job.py` (jobs from tools/validation/instances.py, ESICUP strips, bench3dm instances;
+every layout goes through tools/validation/layout_validator.py; clearance applied by the driver),
+`tests/nfp_tests.cpp` (ctest, `-DNFP_BUILD_TESTS=ON`), `tools/exact_mode_sweep.py`, `tools/simplify_bench.py`.
+Budgets are generations x population (Grasshopper values: 10 x 10, exact NFP, all rotations, gravity), one
+thread (`NFP_THREADS=1` caps every engine thread). Research switches without an ABI field are read from the
+environment as `NFP_X_<NAME>` (see `toConfig` / `nfp_nest_ex`).
+
+### BUG-3 FIXED: a part placed inside another part (exact mode, the Grasshopper default)
+The pair NFP is Clipper's boundary sweep of one outline along the other. Where B fits wholly inside A the
+sweep leaves a hole; the engine filtered such holes by a point test. When the hole TOUCHES the outer loop
+(flush fits: equal edge lengths, grid-aligned parts) Clipper returns hole and outline as one loop and the
+filter never sees it, so the inside counted as allowed. `minkowskiNfpLoops` unions the sweep with A - b0 and
+a0 - B (the exact filled sum). Found on jakobs1 (2 of 5 seeds), fu (5 of 10), shirts (10 of 10).
+Sweeps, exact mode, 3 generations: 13 classic instances x 10 seeds: 15 of 130 layouts overlapped, now 0;
+150 generated grid-aligned jobs x 2 seeds: 111 of 300, now 0. Tags v2.91.0.0 to v2.96.0.0 have the old code.
+Tests: nfp_deep_overlap_fused_with_outer, fu_exact_mode_layout_has_no_overlap (NFP_TEST_NOFILL=1 fails).
+
+### BUG-4 FIXED: crash and lost hole pockets for parts with holes
+Boost.Polygon's convolution with holes crashed (SIGSEGV in polygon_arbitrary_formation) for 16 of 960
+ring / disc angle pairs of the synthetic `holes` job and returned NFPs without the hole pocket for others.
+Outside faithful mode parts with holes now use the Clipper outline sum plus the inner-fit polygon of every
+hole (`computeOuterNfp`), and the inner-fit polygon is C minus sweep(C, -B) (`clipperInnerFit`).
+Test: ring_and_disc_nfp_does_not_crash (NFP_TEST_LEGACY=1 fails).
+
+### Speed (all KEPT, layouts unchanged unless noted)
+Profile first: on `concave` (34 parts, free rotation) 151.5 s of 163 s placement was pair-NFP computation.
+- Symmetric cache: NFP(A@a, B@b) = R(a) NFP(A@0, B@(b-a)), NFP(B, A) = -NFP(A, B); angles on a 1/1024 degree
+  lattice so differences are exact. One Minkowski sum per (unordered pair, relative angle).
+- Convex pieces (`ConvexDecomp.h`): each outline is cut once (ear clipping + Hertel-Mehlhorn); the pair sum
+  is the union of the pairwise convex sums (linear edge merges), unioned in levels (per piece of A, then a
+  balanced tree). A single union of all pair sums is quadratic in the pairs: 238 s for 10 pair NFPs of two
+  240-point blobs, 0.2 s levelled.
+- The sweep kept every vertex-to-vertex position a_i - b_j on the NFP outline as a vertex, and the placement
+  only tries vertices. `addVertexSumsOnBoundary` puts them back on convex-built NFPs; without them mao lost
+  3.4 pp and shirts 2.0 pp (median, 5 seeds). With them the layouts equal the sweep's.
+- Contact re-ranking skips placed parts whose box is clear of the candidate.
+Results: concave 10 x 10: 658 s -> 11 s; holes 188 s -> 12 s; mixed_sheets 372 s -> 18 s; multi_sheet
+403 s -> 20 s; blobs (240 points, exact, one generation of 10): 251.7 s -> 1.9 s.
+
+### Search (OFF by default: NfpOptions::extendedSearch)
+Per-part placement-rule gene (height weight of the gravity score: 1, 0 or 0.5), fitness by used length
+(fitnessHeightWeight 0), no individual evaluated twice, insert moves at rate 0.3. Same number of evaluations.
+10 seeds, median strip utilisation, classic -> extended: albano 82.39 -> 83.19, dagli 79.33 -> 81.87,
+fu 83.20 -> 83.64, jakobs1 61.24 -> 81.65, mao 76.55 -> 78.76, marques 83.07 -> 86.01, shirts 81.81 -> 83.33,
+swim 65.63 -> 65.97, trousers 86.47 -> 86.60. Synthetic jobs (3 seeds, sheets + used fraction of the last,
+lower is better): concave 1.253 -> 1.200, mixed_sheets 1.791 -> 1.746, multi_sheet 2.857 -> 2.831,
+identical 0.813 -> 0.792, rotations 1.337 -> 1.358 (the one loss), holes and thin equal.
+Why it works: `2w + h` keeps the layout a compact blob and leaves sheet height unused (jakobs1 used 3000 of
+4000); length-only fills the height but loses on other part mixes (dagli -4.7 pp when forced for all parts).
+Letting each part choose removes the per-instance trade-off.
+
+Measured and NOT kept (5 seeds, median change against the same build):
+- heightWeight 0 for all parts: jakobs1 +16.3, mao +2.8, but dagli -4.7, albano -1.5, fu -1.6.
+- heightWeight 0.5 for all: dagli -4.1, trousers -2.1.
+- compactionPasses 4 (Grasshopper passes 0): mixed, -1.4 .. +2.3.
+- 4 x generations: +0.0 .. +3.1; the GA stalls early (see "next").
+- cleanFitness (fitness from the final bounding box only): jakobs1 -4.1, fu -1.4.
+- duplicate avoidance alone: shirts +4.4, dagli -1.6; with insert moves: jakobs1 +4.7, dagli -2.2. Kept
+  only inside extendedSearch.
+- one placement rule per INDIVIDUAL (policyGene 1) with length fitness: jakobs1 +16.3 but dagli -2.4; the
+  per-part gene (policyGene 2) is better on 7 of 9 and is what extendedSearch uses.
+- jostle (layout-derived orders, `NestConfig::jostle`, prototype from branch sota-research): mode 2 gave
+  -4.1 .. +0.9 alone and nothing on top of the policy gene. Off.
+Under inputOrder the per-part gene gains on 7 of 9 strips (fu +2.3, jakobs1 +4.7, trousers +1.6,
+albano -0.6).
+
+### Outline simplification
+- `NfpParams::simplify` (convex hull of every part) is ignored by the C API (`NFP_X_ALLOWHULL=1` restores it).
+- Non-exact mode: Douglas-Peucker + outward offset used the absolute 4 x curveTolerance (2.88); it now also
+  obeys 0.5 % of the outline's diagonal and 5 % of the smallest part's short side. 40 L shapes of 6 x 7 on
+  30 x 20 sheets: 40 sheets before, 3 now (exact: 3). Test simplified_outlines_keep_the_shape.
+- `OuterSimplify.h` + `NfpOptions::simplifiedSearch` (off): enclosing simplifier, search on it, one exact
+  placement of the best order and rotations, better layout returned. Numbers: tools/simplify_bench.py.
+
+### Placement type 3 = bottom-left (new; 0..2 unchanged)
+Leftmost free position, then lowest. See the comparison in the session report.
+
+### Next
+- The GA stalls after a few generations (mao: same result at 3 and 30 generations). The order mutation is
+  local (adjacent swaps at 10 %); try a restart / perturbation schedule and warm-start 2-opt on the best
+  order before touching the placement rule again.
+- Hull-utilisation placement rule and F = sum(U^2) for bins (research/sota_2026/nfp.md items 3 and 4): not done.
+- Hand the final layout to nest_physics for compression (item 7).
