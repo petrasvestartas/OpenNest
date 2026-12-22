@@ -1,0 +1,20 @@
+<!-- The C# algorithms as they were before the C++ core replaced them, moved here unchanged. They are the
+     reference side of core_parity and can be deleted together with it. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>legacy</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>CS0168;CS0219;CS0162;CS0649;CS0169;CS0414;CS0660;CS0661</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Src>..\..\..\src\opennest_2\</Src>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>core_parity</_Parameter1>
+    </AssemblyAttribute>
+    <Compile Include="*.cs" />
+    <Compile Include="$(Src)nest_rhino_lib\Text\Util\Clipper.cs" />
+  </ItemGroup>
+</Project>
