@@ -772,6 +772,8 @@ static int np_nest_impl(
         if (const char* e = std::getenv("NP_EXACT_FIT")) g_exact_fit = (std::atoi(e) != 0);
         g_smart_rot = !legacy;
         if (const char* e = std::getenv("NP_SMART_ROT")) g_smart_rot = (std::atoi(e) != 0);
+        g_expl_step0 = 0.0f;     // research prototype, see solver/optimizer.hpp exploration_phase
+        if (const char* e = std::getenv("NP_EXPL_STEP0")) { float v = (float)std::atof(e); if (v > 0.0f && v <= 0.2f) g_expl_step0 = v; }
         // NP_SIMPL_MAXDEV (model units): cap the collision-outline simplification error (shape.hpp). Must be
         // set before build_part and before any container/hole is converted. Unset/<=0 => off (byte-identical).
         // Upstream-sync switches (README "Upstream sync"); all default off => byte-identical.
@@ -803,6 +805,10 @@ static int np_nest_impl(
             if (std::isfinite(diag) && diag > 0.0) g_simpl_maxdev = (float)(1e-4 * diag);
         }
         if (const char* e = std::getenv("NP_SIMPL_MAXDEV")) { float v = (float)std::atof(e); g_simpl_maxdev = v > 0.0f ? v : 0.0f; }
+        g_simpl_sym = !legacy;   // cap both directions, so that no notch deeper than the cap is closed (shape.hpp)
+        if (const char* e = std::getenv("NP_SIMPL_SYM")) g_simpl_sym = (std::atoi(e) != 0);
+        g_strip_full_budget = false;
+        if (const char* e = std::getenv("NP_STRIP_FULL_BUDGET")) g_strip_full_budget = (std::atoi(e) != 0);
         g_smart_rot_p = 0.5f;
         if (const char* e = std::getenv("NP_SMART_ROT_P")) { float v = (float)std::atof(e); if (v >= 0.0f && v <= 1.0f) g_smart_rot_p = v; }
         g_iter_mode = (P.iter_mode != 0);
@@ -950,12 +956,13 @@ static int np_nest_impl(
                 const Part& pt = parts[k].first;
                 Polygon exact = pt.source_shape->shape.transform_clone(pt.source_shape->pre_transform.compose());
                 const Polygon& cs = *pt.collision_shape;
-                f32 step = max_f(0.5f, exact.diameter * 1e-4f);
+                f32 step = exact.diameter * 1e-4f;
                 f32 dev = outline_deviation(cs, exact, step);
                 f32 exc = max_f(max_f(exact.bbox.x_min - cs.bbox.x_min, cs.bbox.x_max - exact.bbox.x_max),
                                 max_f(exact.bbox.y_min - cs.bbox.y_min, cs.bbox.y_max - exact.bbox.y_max));
-                std::fprintf(stderr, "[np] simpl part %d: verts %zu -> %zu, max outline dev %.3f, bbox excursion %.3f, area +%.4f%%\n",
-                             orig_index[k], exact.n_vertices(), cs.n_vertices(), (double)dev, (double)max_f(exc, 0.0f),
+                f32 lost = outline_deviation(exact, cs, step);   // deepest feature of the exact outline that is gone
+                std::fprintf(stderr, "[np] simpl part %d: verts %zu -> %zu, max outline dev %.4f, lost feature depth %.4f, cap %.4f, bbox excursion %.3f, area +%.4f%%\n",
+                             orig_index[k], exact.n_vertices(), cs.n_vertices(), (double)dev, (double)lost, (double)g_simpl_maxdev, (double)max_f(exc, 0.0f),
                              100.0 * ((double)cs.area - (double)exact.area) / (double)exact.area);
             }
         }

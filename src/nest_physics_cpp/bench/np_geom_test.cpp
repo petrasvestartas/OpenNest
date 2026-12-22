@@ -13,6 +13,8 @@ static Polygon poly(std::vector<Point> p) { return Polygon::create(std::move(p))
 static std::vector<Point> rect(f32 x, f32 y, f32 w, f32 h) { return {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}; }
 static bool near_eq(f32 a, f32 b, f32 tol) { return std::fabs(a - b) <= tol; }
 
+static bool g_verbose_test = false;
+
 static void geometry() {
     // (jagua-rs) cross products of absolute coordinates cancel far from the origin
     const Point c = poly(rect(4096, 4096, 1, 1)).centroid();
@@ -132,11 +134,59 @@ static void loss() {
         for (f32 s : {0.001f, 25.4f}) CHECK(near_eq(pair_loss(dx, s) / (s * s) / pair_loss(dx, 1), 1.0f, 1e-3f));
 }
 
+// Outline accuracy. The collision outline may differ from the drawn one by at most g_simpl_maxdev, in both
+// directions: a notch deeper than that is never closed, whatever its width.
+static void outline() {
+    const f32 saved = g_simpl_maxdev;
+    g_simpl_maxdev = 0.63f;   // what the C ABI sets for a 6000 x 2000 sheet (1e-4 x its diagonal)
+    // 3000 x 1500 plate with a notch 1 wide and 400 deep: its mouth is 0.03 % of the plate's diameter and its area
+    // 0.009 % of the plate's, so both area-ratio rules allow closing it.
+    Point cp, cs;
+    const Part plate = *build_part(0, {{0, 0}, {3000, 0}, {3000, 1500}, {1500.5f, 1500}, {1500.5f, 1100}, {1499.5f, 1100},
+                                       {1499.5f, 1500}, {0, 1500}}, &cp, nullptr, 1);
+    const Part strip = *build_part(1, rect(0, 0, 0.8f, 300), &cs, nullptr, 1);
+    const Polygon placed = plate.collision_shape->transform_clone(RigidTransform(0, cp.x, cp.y).compose());
+    auto strip_at = [&](f32 x, f32 y) { return strip.collision_shape->transform_clone(RigidTransform(0, x + cs.x, y + cs.y).compose()); };
+    CHECK(placed.area < 3000.0f * 1500.0f - 300.0f);            // --old: the notch (area 400) is closed
+    CHECK(!brute_overlap(placed, strip_at(1499.6f, 1150)));     // --old: the strip cannot lie in the notch
+    CHECK(brute_overlap(placed, strip_at(1490.0f, 1150)));      // beside the notch it is inside the plate
+    CHECK(outline_deviation(placed, poly(rect(0, 0, 3000, 1500)), 0.1f) > 399.0f);
+    // a dent shallower than the cap may go: 0.3 deep, 2 wide
+    const Part dent = *build_part(0, {{0, 0}, {3000, 0}, {3000, 1500}, {1501, 1500}, {1501, 1499.7f}, {1499, 1499.7f},
+                                      {1499, 1500}, {0, 1500}}, nullptr, nullptr, 1);
+    CHECK(dent.collision_shape->n_vertices() == 4);
+    g_simpl_maxdev = saved;
+
+    // Poles of a comb (back 120 x 20, three teeth 12 x 60): every tooth carries poles, most of its area is covered,
+    // and the pair loss with a square on a tooth grows with the depth of the overlap - the proxy can steer a part
+    // out of an arm. Whether two parts collide at all is decided on the exact edges (brute_overlap, the engine).
+    Point cc;
+    const Part comb = *build_part(0, {{0, 0}, {120, 0}, {120, 80}, {108, 80}, {108, 20}, {66, 20}, {66, 80}, {54, 80},
+                                      {54, 20}, {12, 20}, {12, 80}, {0, 80}}, &cc, nullptr, 1);
+    const Polygon c = comb.collision_shape->transform_clone(RigidTransform(0, cc.x, cc.y).compose());
+    for (f32 x0 : {0.0f, 54.0f, 108.0f}) {
+        int in = 0, n = 0;
+        for (f32 x = x0 + 0.5f; x < x0 + 12; x += 1)
+            for (f32 y = 20.5f; y < 80; y += 1) {
+                ++n;
+                for (const Circle& pole : c.surrogate_ref().poles)
+                    if ((x - pole.center.x) * (x - pole.center.x) + (y - pole.center.y) * (y - pole.center.y) <= pole.radius * pole.radius) { ++in; break; }
+            }
+        if (g_verbose_test) std::printf("  tooth at x=%g: %d of %d sample points inside a pole\n", (double)x0, in, n);
+        CHECK(in * 10 >= n * 6);
+    }
+    const Part sq = *build_part(1, rect(0, 0, 12, 12), &cs, nullptr, 1);
+    auto sq_loss = [&](f32 y) { return pairwise_overlap_loss(c, sq.collision_shape->transform_clone(RigidTransform(0, 54 + cs.x, y + cs.y).compose())); };
+    CHECK(sq_loss(60) > sq_loss(74) && sq_loss(74) > sq_loss(79));   // deeper on the tooth = larger loss
+    CHECK(!brute_overlap(c, sq.collision_shape->transform_clone(RigidTransform(0, 27 + cs.x, 40 + cs.y).compose())));   // between two teeth
+}
+
 // --old: run with the pre-2026-12 behaviour; the cases that then FAIL are the defects the switches fix.
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--old") == 0)
-        g_geom_fixes = g_robust_contain = g_exact_fit = g_area_loss = false;
-    geometry(); parts(); placement_limit(); containment(); loss();
+        g_geom_fixes = g_robust_contain = g_exact_fit = g_area_loss = g_simpl_sym = false;
+    for (int i = 1; i < argc; ++i) if (std::strcmp(argv[i], "-v") == 0) g_verbose_test = true;
+    geometry(); parts(); placement_limit(); containment(); loss(); outline();
     std::printf(g_failed ? "np_geom_test: %d FAILED\n" : "np_geom_test: all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

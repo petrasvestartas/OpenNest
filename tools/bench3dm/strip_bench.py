@@ -142,6 +142,7 @@ def main() -> int:
     ap.add_argument("--scale", type=float, default=1.0); ap.add_argument("--free", action="store_true")
     ap.add_argument("--variant", action="append", default=[]); ap.add_argument("--out")
     ap.add_argument("--report"); ap.add_argument("--baseline")
+    ap.add_argument("--stderr", help="append each run's stderr to this file (e.g. with NP_SIMPL_REPORT=1)")
     ap.add_argument("--layout"); ap.add_argument("--lib"); ap.add_argument("--name", default=""); ap.add_argument("--instance"); ap.add_argument("--seed", type=int)
     a = ap.parse_args()
     if a.report:
@@ -167,6 +168,9 @@ def main() -> int:
                            "--data", a.data, "--iters", str(a.iters), "--secs", str(a.secs), "--rots", str(a.rots),
                            "--scale", str(a.scale)] + (["--free"] if a.free else [])
                     p = subprocess.run(cmd, env=env, capture_output=True, text=True)
+                    if a.stderr:
+                        with open(a.stderr, "a") as e:
+                            e.write(f"## {name} {inst} s{seed}\n{p.stderr}")
                     if p.returncode:
                         print(f"FAILED {name} {inst} s{seed} rc={p.returncode}\n{p.stderr[-800:]}", flush=True)
                         continue

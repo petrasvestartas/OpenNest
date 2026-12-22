@@ -33,6 +33,7 @@ inline thread_local f32 g_expl_target = 0.0f;
 // NP_EXPL_STRIKES / NP_EXPL_NOIMPR: strike_limit / iter_no_imprv_limit of the strip-exploration separator
 // (run_strip, fit 0/1). 0 => the defaults (3 / 200), byte-identical.
 inline usize g_expl_strikes = 0, g_expl_noimpr = 0;
+inline f32 g_expl_step0 = 0.0f;   // research prototype, see exploration_phase
 
 // ===================== InitialPlacer (lbf.rs) =====================
 struct InitialPlacer {
@@ -573,6 +574,13 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
     // and the best feasible, relaxing the best feasible layout) for up to BISECT_K halvings before falling
     // through to the perturb path. OFF => cur_step stays == shrink_step and failures perturb (bit-identical).
     f32 cur_step = config.shrink_step;
+    // Research prototype NP_EXPL_STEP0=<fraction> (0 = off, byte-identical): coarse-to-fine shrinking. Start with
+    // a large step, keep it while separation succeeds, halve it on every failure (restarting from the best
+    // feasible layout, no perturbation) until it is back at the configured step; from then on the normal
+    // exploration runs. Dunnock (arXiv:2612.29492) cuts 4 % and halves down to 0.2 %; Umetani & Murakami
+    // (arXiv:2104.04525) shrink 2 % on success. sparrow's flat 0.1 % is tuned for 20-minute runs.
+    bool coarse = g_expl_step0 > config.shrink_step;
+    if (coarse) cur_step = g_expl_step0;
     int halvings = 0;
     const int BISECT_K = 6;
 
@@ -589,7 +597,7 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
                 if (g_verbose) std::fprintf(stderr, "[EXPL] feasible width %.3f dens %.2f%%\n",
                                             current_width, relaxer.prob.density() * 100.0);
             }
-            if (g_expl_bisect) { cur_step = std::min(config.shrink_step, cur_step * 2.0f); halvings = 0; }
+            if (g_expl_bisect && !coarse) { cur_step = std::min(config.shrink_step, cur_step * 2.0f); halvings = 0; }
             f32 next_width = current_width * (1.0f - cur_step);
             // NP_EXPL_TARGET: never step PAST the width the caller needs (the sheet width): a flat 0.1%
             // step from just above it overshoots by up to one step and then fights an over-tight wall.
@@ -612,7 +620,17 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
             usize cap = config.max_conseq_failed_attempts.value_or(std::numeric_limits<usize>::max());
             if (infeas_pool.size() >= cap) break;
 
-            if (g_expl_bisect && halvings < BISECT_K && !feasible_sols.empty()) {
+            if (coarse) {
+                // failed at a coarse step: halve it and retry from the best feasible layout
+                infeas_pool.clear();
+                cur_step *= 0.5f;
+                if (cur_step <= config.shrink_step) { cur_step = config.shrink_step; coarse = false; }
+                relaxer.rollback(feasible_sols.back(), nullptr);
+                f32 next_width = best_width * (1.0f - cur_step);
+                if (min_width_stop(next_width, best_width, min_w_lb)) break;
+                relaxer.change_strip_width(next_width, std::nullopt);
+                current_width = next_width;
+            } else if (g_expl_bisect && halvings < BISECT_K && !feasible_sols.empty()) {
                 // bisect the wall: halve the step and relax the BEST feasible layout at a width between the
                 // last failure and best_width (closer to best_width => more likely to re-converge). No perturb.
                 halvings++;

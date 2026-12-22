@@ -105,6 +105,13 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
     }
 }
 
+// NP_STRIP_FULL_BUDGET=1 (default off): a strip run spends its whole budget on making the strip shorter. By default
+// run_strip stops after the first of its passes whose layout fits the sheet, because fitting is the goal of a sheet
+// nest; with one sheet that is 0.65 / 3 = 22 % of the budget (a "60 s" run on a sheet everything fits on returns
+// after 13 s, a "12000 round" run after 2600 rounds). The switch is for strip benchmarks and for hosts that want
+// the remaining time spent on a tighter layout (larger offcut).
+inline bool g_strip_full_budget = false;
+
 // Exact overlap test of two polygons: an edge pair that meets, or one polygon inside the other.
 // Containment is probed with the pole of inaccessibility, as the collision engine does. It used to be probed with
 // vertex 0, and the point-in-polygon test (tolerant comparisons, by design) calls a point within a rounding error of
@@ -296,7 +303,7 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
                                        pass + 1, n_passes, sol.strip_width(), have ? best.strip_width() : sol.strip_width(),
                                        perp_limit, (unsigned long long)g_iter_count);
         if (!have || sol.strip_width() < best.strip_width()) { best = sol; have = true; }
-        if (best.strip_width() <= perp_limit) break; // already fits one sheet -> stop early
+        if (best.strip_width() <= perp_limit && !g_strip_full_budget) break; // already fits one sheet -> stop early
     }
     // E1: a wider feasible layout whose cut keeps more (mandatory first, then area) replaces the narrowest.
     if (rank_cut_w > 0.0f && rank.have &&
@@ -655,6 +662,7 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
         auto [cur_w, cur_h] = dims_for(per_sheet_dims, sheet, sheet_w, sheet_h);
         double b = (sheet == 0) ? total_budget * 0.65 : total_budget * 0.25;
         int passes = (sheet == 0) ? 3 : 2;
+        if (g_strip_full_budget && max_bins == 1) b = total_budget;
 
         // MIXED SIZES: a part whose minimum width exceeds THIS sheet's height cannot fit it at any
         // rotation. Defer it to a later (taller) sheet rather than feed it to a strip it can never
