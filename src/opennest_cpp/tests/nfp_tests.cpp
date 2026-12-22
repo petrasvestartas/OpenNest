@@ -206,6 +206,31 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
     for (int i = 0; i < 5; i++) parts.push_back(poly(star(seed, 9 + 2 * i, 30, 120), i));
     parts.push_back(poly({{0, 0}, {220, 0}, {220, 30}, {30, 30}, {30, 160}, {0, 160}}, 5));               // L
     parts.push_back(poly({{0, 0}, {200, 0}, {200, 180}, {175, 180}, {175, 25}, {25, 25}, {25, 180}, {0, 180}}, 6));   // channel
+    // an open ring: the sums of one of its pieces with the pieces of another ring enclose a hole,
+    // which a flat union of the per-piece results cancelled against the other pieces (overlaps)
+    {
+        Ring c;
+        for (int k = 0; k <= 40; k++) { double a = 0.35 + (2 * M_PI - 0.7) * k / 40; c.push_back({100 * std::cos(a), 100 * std::sin(a)}); }
+        for (int k = 0; k <= 40; k++) { double a = 2 * M_PI - 0.35 - (2 * M_PI - 0.7) * k / 40; c.push_back({60 * std::cos(a), 60 * std::sin(a)}); }
+        parts.push_back(poly(c, 7));
+        parts.push_back(poly({{0, 0}, {150, 0}, {150, 30}, {0, 30}}, 8));
+    }
+    // seeded open rings of other proportions, a five-lobed blob and a comb: shapes whose per-piece
+    // unions enclose holes, the case the union in levels has to get right
+    for (int v = 0; v < 2; v++) {
+        Ring c;
+        const double gap = 0.25 + 0.5 * v, ro = 70 + 25 * v, ri = ro * (0.5 + 0.2 * v);
+        const int n = 14 + 10 * v;
+        for (int k = 0; k <= n; k++) { double a = gap + (2 * M_PI - 2 * gap) * k / n; c.push_back({ro * std::cos(a), ro * std::sin(a)}); }
+        for (int k = 0; k <= n; k++) { double a = 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / n; c.push_back({ri * std::cos(a), ri * std::sin(a)}); }
+        parts.push_back(poly(c, 9 + v));
+    }
+    {
+        Ring b;
+        for (int k = 0; k < 60; k++) { double a = 2 * M_PI * k / 60, r = 50 * (1 + 0.25 * std::cos(5 * a)); b.push_back({r * std::cos(a), r * std::sin(a)}); }
+        parts.push_back(poly(b, 11));
+        parts.push_back(poly({{0, -15}, {80, -15}, {80, 60}, {70, 60}, {70, 0}, {50, 0}, {50, 60}, {40, 60}, {40, 0}, {20, 0}, {20, 60}, {10, 60}, {10, 0}, {0, 0}}, 12));
+    }
     const float angles[] = {0.f, 90.f, 180.f, 270.f, 45.f, 37.5f, 123.4560546875f /* 126419/1024 */, 301.7578125f};
     for (float a : angles) CHECK(NfpWorker::latticeAngle(a));
 
@@ -246,7 +271,7 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
             }
         }
     }
-    CHECK(compared == 147);
+    CHECK(compared == 507);
     CHECK(symConvex.sourcePieces.size() == parts.size());
     // the symmetric caches computed far fewer sums than (ordered pair, angle, angle) requests
     CHECK(sym.callCounter.load() < direct.callCounter.load() + 1 || direct.callCounter.load() == 0);
@@ -451,6 +476,43 @@ static void test_simplified_outlines_keep_the_shape() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// placementType 3 = bottom-left: every part goes to the leftmost free position, ties to the
+// lowest. Twelve 30 x 20 bricks (no rotation) on a 100 x 101 sheet must stack into columns from
+// the origin: five per column, x = 0, 30, 60. Types 0 to 2 keep their own rules.
+static void test_bottom_left_fills_columns_from_the_origin() {
+    setenv("NFP_THREADS", "1", 1);
+    const int counts[] = {4, 4}, qty[] = {12, 1}, rots[] = {1, 1}, holes[] = {0, 0};
+    const double xy[] = {0, 0, 30, 0, 30, 20, 0, 20,   0, 0, 31, 0, 29, 19, 0, 19};   // + one non-rectangle (no fast path)
+    const int sheetCounts[] = {4}, sheetHoles[] = {0};
+    const double sheetXy[] = {0, 0, 100, 0, 100, 101, 0, 101};
+    NfpParams p;
+    std::memset(&p, 0, sizeof p);
+    p.placementType = std::getenv("NFP_TEST_PLACEMENT") ? std::atoi(std::getenv("NFP_TEST_PLACEMENT")) : 3; p.rotations = 1; p.mutationRate = 10; p.populationSize = 1; p.seed = 1;
+    p.curveTolerance = 0.72; p.clipperScale = 1e5; p.rotationLimit = 360; p.mode = 1; p.generations = 1;
+    p.edgeSamples = -1; p.compactionPasses = 0; p.exactNfp = 1; p.stagnationGens = -1;
+    const int n = 13;
+    std::vector<double> tx(n), ty(n), ang(n);
+    std::vector<int> sid(n, -1), idx(n);
+    int ns = 0; double fit = 0;
+    int rc = nfp_nest(2, counts, xy, qty, rots, holes, nullptr, nullptr, 1, sheetCounts, sheetXy, sheetHoles, nullptr, nullptr,
+                      &p, tx.data(), ty.data(), ang.data(), sid.data(), idx.data(), &ns, &fit);
+    CHECK(rc == n);
+    std::multiset<std::pair<int, int>> cells;
+    for (int i = 0; i < n; i++) {
+        if (idx[i] != 0) continue;
+        CHECK(sid[i] == 0);
+        CHECK(std::fabs(ang[i]) < 1e-9);
+        cells.insert({static_cast<int>(std::lround(tx[i])), static_cast<int>(std::lround(ty[i]))});
+    }
+    int column0 = 0, column30 = 0, beyond = 0;
+    for (auto& c : cells) { if (c.first == 0) column0++; else if (c.first == 30 || c.first == 31) column30++; else beyond++; }
+    if (column0 != 5) for (auto& c : cells) std::printf("  brick at %d, %d\n", c.first, c.second);
+    CHECK(column0 == 5);                 // the first column is full before the second starts
+    CHECK(column30 + beyond == 7);
+    CHECK(beyond <= 2);
+}
+
+// ---------------------------------------------------------------------------------------------
 struct Test { const char* name; std::function<void()> fn; };
 static const Test kTests[] = {
     {"nfp_deep_overlap_fused_with_outer", test_nfp_deep_overlap_fused_with_outer},
@@ -459,6 +521,7 @@ static const Test kTests[] = {
     {"symmetric_and_convex_nfp_match_direct_sweep", test_symmetric_and_convex_nfp_match_direct_sweep},
     {"order_search_switch_and_dedup", test_order_search_switch_and_dedup},
     {"simplified_outlines_keep_the_shape", test_simplified_outlines_keep_the_shape},
+    {"bottom_left_fills_columns_from_the_origin", test_bottom_left_fills_columns_from_the_origin},
 };
 
 int main(int argc, char** argv) {

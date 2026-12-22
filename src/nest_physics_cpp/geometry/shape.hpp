@@ -44,6 +44,18 @@ inline f32 outline_deviation(const Polygon& mod, const Polygon& exact, f32 step)
     return dev;
 }
 
+// NP_SIMPL_SYM (default on; 0 = the one-sided measure): the cap is applied to the distance in BOTH directions.
+// One-sided (collision outline -> exact outline) the straight edge that closes a notch of width w is never
+// farther than w / 2 from the notch walls, so a notch narrower than 2 x the cap was closed however deep it was,
+// and a strip that fits into it could no longer be placed there. The reverse direction (exact outline ->
+// collision outline) sees the bottom of the notch: with it, no feature deeper than the cap can disappear.
+inline bool g_simpl_sym = true;
+inline f32 outline_deviation_capped(const Polygon& mod, const Polygon& exact, f32 step) {
+    f32 d = outline_deviation(mod, exact, step);
+    if (g_simpl_sym && d <= step) d = std::max(d, outline_deviation(exact, mod, step));
+    return d;
+}
+
 struct SourceShape {
     Polygon shape;
     RigidTransform pre_transform;
@@ -52,6 +64,10 @@ struct SourceShape {
 
     Polygon convert_to_internal() const {
         Polygon internal = shape.transform_clone(pre_transform.compose());
+        if (g_geom_fixes) {   // centering rounds the vertices: rebuild if that left (nearly) coincident ones
+            std::vector<Point> kept = remove_short_edges(internal.vertices);
+            if (kept.size() != internal.vertices.size()) internal = Polygon::create(std::move(kept));
+        }
         if (modify_config.offset && *modify_config.offset != 0.0f)
             internal = offset_shape(internal, modify_mode, *modify_config.offset);
         if (modify_config.simplify_tolerance) {
@@ -71,7 +87,7 @@ struct SourceShape {
             // the tolerance 10x at a time until the modified outline stays within g_simpl_maxdev (model
             // units) of the exact one; below 1e-7 use the exact outline unmodified. Off => untouched.
             if (g_simpl_maxdev > 0.0f) {
-                while (outline_deviation(internal, exact, g_simpl_maxdev) > g_simpl_maxdev) {
+                while (outline_deviation_capped(internal, exact, g_simpl_maxdev) > g_simpl_maxdev) {
                     tol *= 0.1f;
                     if (tol < 1e-7f) { internal = exact; break; }
                     internal = modify(exact, tol);

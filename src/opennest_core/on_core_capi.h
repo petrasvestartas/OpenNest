@@ -187,7 +187,7 @@ ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int*
 typedef struct on_nfp_settings {
     int struct_size;         // sizeof(on_nfp_settings), required
     int rotations;           // orientations for parts without their own number
-    int placement;           // 0 box, 1 gravity, 2 squeeze
+    int placement;           // 0 box, 1 gravity, 2 squeeze, 3 bottom left
     int seed;                // of the first attempt; every further attempt adds one
     int mutation, population, generations;
     int attempts;            // independent solves; the one with the lowest fitness is kept

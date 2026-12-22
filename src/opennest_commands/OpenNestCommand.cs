@@ -142,6 +142,18 @@ namespace opennest_commands
 
             nest_sheets sheetsLocal = new nest_sheets(plinesList, new List<double> { gap, gap }, new List<int>(), plinesList.Count);
 
+            // The gap is made here, as in OpenNest1: parts grow and sheets shrink by half of it, the solver gets 0.
+            // So parts also stay away from the sheet edge. The frames are baked from the sheets as drawn.
+            nest_sheets sheetFrames = sheetsLocal;
+            if (s_engine == 0 && s_nfpSpacing > 0)
+            {
+                sheetsLocal = sheetsLocal.duplicate();
+                geoLocal.offset_nesting_boundary(s_nfpSpacing * 0.5);
+                sheetsLocal.offset_sheet_boundary(s_nfpSpacing * 0.5);
+                int noGap = geoLocal.last_offset_failures + sheetsLocal.last_offset_failures;
+                if (noGap > 0) RhinoApp.WriteLine($"OpenNest: Spacing could not be applied to {noGap} outline(s) of parts or sheets. They get a smaller gap or none; try a smaller Spacing.");
+            }
+
             string engineName = s_engine == 0 ? "NFP" : "Collision";
             int holeCount = geoLocal.boundary_sorted.Count(g => g.Count > 1);
             RhinoApp.WriteLine($"OpenNest [{engineName}]: {geoLocal.boundary_sorted.Count} part(s) ({holeCount} with holes), {parts.Sum(p => p.Attrs.Count)} attribute(s), {plinesList.Count} sheet(s). Solving in the background…");
@@ -151,7 +163,7 @@ namespace opennest_commands
             opennest_2.NpRun col = null;
             if (s_engine == 0)
             {
-                var p = new List<double> { s_nfpRot, 0, s_nfpPlace, s_nfpSpacing, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
+                var p = new List<double> { s_nfpRot, 0, s_nfpPlace, 0, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
                 // InputOrder follows the order the parts were picked in; `parts` is sorted largest first.
                 var ranks = geoLocal.boundary_sorted.Select(g => parts[counterToPart[g[0].Item1]].PickIndex).ToList();
                 nfp = new nest_lib.rhino_example(ref sheetsLocal, ref geoLocal, p, s_nfpIter, ranks);
@@ -236,7 +248,7 @@ namespace opennest_commands
                     }
                 }
 
-                int sheetsUsed = AddSheetFrames(doc, sheetsLocal, sheetLayer, placedBB);
+                int sheetsUsed = AddSheetFrames(doc, sheetFrames, sheetLayer, placedBB);
                 doc.Views.Redraw();
                 RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into opennest_outlines / opennest_attributes, on {sheetsUsed} sheet(s).");
             }

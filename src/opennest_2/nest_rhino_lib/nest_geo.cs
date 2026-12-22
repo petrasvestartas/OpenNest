@@ -1156,6 +1156,15 @@ namespace nest_rhino_lib
 
         }
 
+        // identify_groups puts the largest part first. This puts the parts in the order of their outlines in the input.
+        public void restore_input_order()
+        {
+            int[] order = Enumerable.Range(0, boundary_sorted.Count).OrderBy(i => boundary_sorted[i][0].Item1).ToArray();
+            boundary_sorted = order.Select(i => boundary_sorted[i]).ToList();
+            geometry_sorted = order.Select(i => geometry_sorted[i]).ToList();
+            disply_texts = order.Select(i => disply_texts[i]).ToList();
+        }
+
         // Offset ONLY the NESTING polyline (boundary_sorted Item2, what the solver collides on): each OUTER loop
         // OUTWARD, each HOLE INWARD, so placed parts keep `distance` of clearance — while Item4 and geometry[]
         // stay the ORIGINAL curve, so the OUTPUT is the original geometry (the offset is nesting-only). Direction

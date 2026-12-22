@@ -33,7 +33,7 @@ below, and their wires are lost.
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
 | **Rotations** | Integer | 4 | 1 to 3600. Angles each part may try. |
-| **Packing** | Integer | 1 | 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left (currently works like Squeeze) |
+| **Packing** | Integer | 1 | 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left |
 | **Seed** | Integer | 30 | 0 to 100000. Same seed, same result. |
 | **Mutation** | Integer | 10 | 0 to 100. Mutation rate of the genetic algorithm. |
 | **Population** | Integer | 10 | 1 to 100000. Layouts tried per generation. |

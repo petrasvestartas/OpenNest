@@ -11,10 +11,13 @@
 budget: `120` = 120 seconds (anytime) | `3000i` = 3000 iterations (deterministic, reproducible)
 
 ## Overlap signal
-Overlaps are resolved by minimizing a per-pair overlap penalty. By default the penalty is a
-**penetration-depth** measure — how far two parts must move to separate — which handles deep, thin
-overlaps better than an area measure and packs tighter (≈44/47 vs 42/47 on the test sheet at equal
-work). Build with `-DUSE_DEPTH_PROXY=0` for the area-based baseline.
+Overlaps are resolved by minimising a per-pair overlap penalty. Since 2026-12 this is sparrow's loss: the square
+root of a pole-pair overlap AREA proxy times a size penalty (Algorithms 3 and 4 of the sparrow paper,
+`solver/overlap.hpp`). It replaced a penetration-DEPTH proxy of our own, which is still available
+(`NP_PAIR_LOSS=depth`, and under `NP_LEGACY=1`). On sparrow's 15 benchmark instances x 5 seeds at equal round
+budgets the area loss packs +1.41 percentage points denser (59 runs better, 1 equal, 15 worse) at 0.75 x the CPU
+time per round; see `EXPERIMENT_LOG_COLLISION.md` at the repository root. The depth proxy added a squared length to
+a length, so its behaviour depended on the document unit.
 
 ## Multi-sheet modes (`NpParams.fit_mode`)
 - `0` all parts, fewest sheets (default): greedy sequential fill (`solver/driver.hpp` `greedy_fill`) -
@@ -76,6 +79,27 @@ cheaper exploration stall `NP_EXPL_STRIKES=2 NP_EXPL_NOIMPR=50`. `NP_SMART_ROT_B
 still switches its lever off (`=0`) or sets a value; `NP_LEGACY=1` restores every old default at once and is
 byte-identical to the pre-change engine on every np_bench `--dump` gate.
 
+Added 2026-12 (upstream sync, section below), all ON by default and all OFF under `NP_LEGACY=1`: `NP_PAIR_LOSS=area`,
+`NP_GEOM_FIXES=1`, `NP_EXACT_FIT=1`, `NP_ROBUST_CONTAIN=1`, `NP_LOSS_GUARD=1`, `NP_SIMPL_SYM=1`, `NP_POST_FIXES=1`,
+`NP_TIME_BUDGET_TOTAL=1`. The first changes the packing (measured), the others are bug fixes. With all of them
+switched off the library is byte-identical to the 2026-10 defaults on the np_bench `--dump` gates.
+
+- `NP_SIMPL_SYM=0` measure the outline cap (`NP_SIMPL_MAXDEV`) from the collision outline to the drawn one only.
+  Default: both directions, so no notch or other feature deeper than the cap is closed, however narrow.
+  `NP_SIMPL_REPORT=1` prints per part the deviation, the deepest lost feature and the cap.
+- `NP_POST_FIXES=0` old behaviour of the passes after the nest: hole and gap filling try 16 / 24 equal angles for
+  every part (turning parts whose rotation is fixed or limited), a pair counts as overlapping when the parts only
+  touch and one of them cannot be shrunk, and a part left without a sheet is not tried again.
+- `NP_TIME_BUDGET_TOTAL=0` (time budgets, sheet-by-sheet mode) give sheet 0 65 % and every further sheet 25 % of
+  the budget again. Default: the time that is left is divided over the sheets still expected, so the search of
+  all sheets together stays within the budget. Iteration budgets are not affected.
+- `NP_EXPL_STEP0=<fraction>` (default off) coarse-to-fine strip shrink: start with this step (0.02 = 2 %), halve it
+  on every failed separation until it is back at 0.1 %. About +1.4 points of strip density at equal CPU when a
+  pass has fewer than about a thousand rounds, level with the default on longer runs, about 35 % more CPU per
+  round (`EXPERIMENT_LOG_COLLISION.md` E12).
+- `NP_STRIP_FULL_BUDGET=1` (default off) a one-sheet run spends its whole budget on a shorter layout. By default
+  it stops after the first of three passes that fits the sheet, i.e. after 0.65 / 3 = 22 % of the budget.
+
 ## Part priorities (E1, `np_nest_prio`, fit_mode 1 only)
 `np_nest_prio(...)` = `np_nest` with one extra input right after `part_rotations`: `const int* part_priority`,
 one int per input part (0 = normal, >0 = MANDATORY; NULL = exactly `np_nest`, which now forwards to it with
@@ -104,7 +128,27 @@ Mirrors: `NestPhysicsWrapper.np_nest_prio` / `np_last_prio`, `tools/bench3dm/eng
 (`flatten_np(instance, cfg, mandatory=...)` or a per-part `"priority"` key -> `inputs.prio` -> `solve_np`
 calls `np_nest_prio`).
 
-## Upstream sync (sparrow 0.3.0 / jagua-rs 1.1.0, compared Oct 2026)
+## Upstream sync (sparrow 07f8bf5 / jagua-rs 2.0.0, compared Dec 2026)
+Full side-by-side table with file references: `ALGORITHM_COMPARISON.md`; measurements and failed experiments:
+`EXPERIMENT_LOG_COLLISION.md` (both at the repository root). Regression tests: `np_geom_test`
+(`bench/np_geom_test.cpp`, built with `-DNEST_PHYSICS_BUILD_BENCH=ON`; exit code 0 = passed; `--old` runs the
+pre-2026-12 behaviour and shows the defects as failing checks). A/B bench on sparrow's instance files:
+`tools/bench3dm/strip_bench.py`.
+
+| upstream item | status | here |
+|---|---|---|
+| sparrow #190: GLS weights capped at 1e10 | PORTED, default on | `NP_LOSS_GUARD` (`=0` off), cap `NP_LOSS_GUARD_CAP` now 1e10 (was an opt-in at 1e20). Without the cap a weight reaches +inf and "best of N workers" always picks worker 0 |
+| sparrow pair loss (paper Algorithms 3 / 4) | RESTORED as default | `NP_PAIR_LOSS=area` (default) / `depth`, `solver/overlap.hpp` `pairwise_overlap_loss` |
+| sparrow #159: a sample range with equal ends is one candidate | PORTED, default on | `NP_EXACT_FIT`, `solver/sampler.hpp` `container_range`, `fits_strip_height`; a part exactly as tall as the sheet is placed instead of dropped |
+| sparrow `lbf.rs`: start placement gives up at 2 x the summed diameters | PORTED (always on) | `solver/optimizer.hpp` `InitialPlacer::place_item`, counted from the end of the last keep-out; replaces an unbounded recursion |
+| jagua-rs #138: centroid relative to vertex 0, strict hull sort, narrow-concavity area with the closing vertex, deeper pole search, optional extra poles | PORTED, default on | `NP_GEOM_FIXES`, `geometry/polygon.hpp`, `convex_hull.hpp`, `shape_ops.hpp` |
+| jagua-rs #137: minimum edge length | PORTED, default on | `NP_GEOM_FIXES`, `geometry/shape_ops.hpp` `remove_short_edges`; ratio 1e-6 x diameter (upstream 1e-5) |
+| jagua-rs #125 / #128 / #129: quadtree replaced by a sorted bbox index, edge boxes, y-monotone chains | NOT PORTED | exact either way (speed only); the quadtree engine stays |
+| jagua-rs #121 / #130: offsetting fixes | NOT APPLICABLE | the host offsets, `offset_shape` is a stub here |
+| sparrow #193: reflected poses | NOT PORTED | needs "may be mirrored" in and a mirror flag out of the C ABI; no host asks for it |
+| own defect: containment probe of `brute_overlap` | FIXED, default on | `NP_ROBUST_CONTAIN`, `solver/driver.hpp`; the final compaction could move a part completely into another one |
+
+### Earlier comparison (sparrow 0.3.0 / jagua-rs 1.1.0, Oct 2026)
 This engine is a C++ port of sparrow (strip-packing optimiser) on jagua-rs (collision engine). Items from
 sparrow 0.2.0-0.3.0 and jagua-rs 1.1.0 checked against the port; every ported item is behind an env switch
 whose default reproduces the pre-sync engine byte for byte (np_bench `--dump` gates).
@@ -114,7 +158,7 @@ whose default reproduces the pre-sync engine byte for byte (np_bench `--dump` ga
 | sparrow #156: jagua-rs `cd_threshold` 16 -> 64 | PORTED, switch | `NP_CD_THRESHOLD=<n>` (capi `engine.cd_threshold`, default 16) |
 | sparrow #156: early-exit sample evaluation | ALREADY PRESENT | `solver/evaluator.hpp` `SpecializedHazardCollector::early_terminate` |
 | sparrow #162 / issue #160: conservative minimum strip width stop | PORTED, switch | `NP_MIN_WIDTH_STOP=1` (upstream bound) / `=2` (+ continuous-rotation parts), `solver/optimizer.hpp` `strip_min_width_bound`, exploration + compression |
-| sparrow #161: loss overflow to +inf must not turn into NaN | PORTED | zero-loss x inf-weight guard always on (bit-identical on finite weights): `OverlapEntry::weighted_loss`, `calc_weighted_loss`; optional weight cap `NP_LOSS_GUARD=1` (`NP_LOSS_GUARD_CAP`, 1e20); diagnostics `NP_LOSS_TRACE=1` |
+| sparrow #161: loss overflow to +inf must not turn into NaN | PORTED | zero-loss x inf-weight guard always on (bit-identical on finite weights): `OverlapEntry::weighted_loss`, `calc_weighted_loss`; weight cap `NP_LOSS_GUARD` (default on since 2026-12, `NP_LOSS_GUARD_CAP` 1e10); diagnostics `NP_LOSS_TRACE=1` |
 | jagua-rs 1.1.0: simplified shapes stay within the original bbox | PORTED, switch | `NP_SIMPL_BBOX=1`, `geometry/shape_ops.hpp` `simplify_shape` (rejects ConvexConvex steps whose new vertex leaves the input bbox); report `NP_SIMPL_REPORT=1` |
 | jagua-rs: generic hazard entities | NOT APPLICABLE | the port keeps a fixed `ObstacleRef` kind set (part / exterior / hole / quality zone); nothing here needs user-defined hazards |
 | sparrow: orientation input format (explicit allowed-angle lists) | DEFERRED | the C ABI exposes `part_rotations` (N equal steps or free); arbitrary angle lists would need an ABI extension, no host asks for it yet |
@@ -126,8 +170,10 @@ Dev env knobs (read per solve):
 - `NP_MIN_WIDTH_STOP=1|2` stop exploration / compression before a width below a provable lower bound:
   1 = max(total collision area / strip height, widest narrowest-fitting orientation of discrete-rotation
   parts); 2 = also continuous-rotation parts (3600 sampled angles, Lipschitz slack). Relative 1e-4 slack.
-- `NP_LOSS_GUARD=1` cap GLS weights at `NP_LOSS_GUARD_CAP` (default 1e20); `NP_LOSS_TRACE=1` prints how
+- `NP_LOSS_GUARD=0` do not cap GLS weights (default: capped at `NP_LOSS_GUARD_CAP`, 1e10); `NP_LOSS_TRACE=1` prints how
   many weight updates ended at +inf and how many of those had zero loss (NaN without the always-on guard).
+- `NP_PAIR_LOSS=area|depth` pair loss (default `area`, see "Overlap signal").
+- `NP_GEOM_FIXES=0` / `NP_EXACT_FIT=0` / `NP_ROBUST_CONTAIN=0` switch the 2026-12 fixes off one by one (table above).
 - `NP_SIMPL_BBOX=1` collision-outline simplification never leaves the exact outline's bbox;
   `NP_SIMPL_REPORT=1` prints per part vertex counts, max outline deviation, bbox excursion, area change.
 - `NP_PRIO_AREA=1` forces the fit-1 priority path (area objective, no mandatory parts) on plain `np_nest`.

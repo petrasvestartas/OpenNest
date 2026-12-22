@@ -459,6 +459,22 @@ def nfp():
           all(abs(a[4] - (10, 70)[s]) < 6 for s, a in zip(job.result()[1], job.result()[2])),
           "NFP lists the sheets that hold parts, and ids point into that list")
 
+    # Packing 3 is Bottom Left, no longer the same as 2 (Squeeze).
+    layouts = {}
+    for placement in (2, 3):
+        layouts[placement] = []
+        for seed in range(3):
+            pick, parts = random.Random(seed), []
+            for i in range(7):
+                w, h = pick.randint(12, 45), pick.randint(10, 35)
+                parts.append((0, [[(0, 0, 0), (w, 0, 0), (w - pick.randint(2, 9), h, 0), (0, h, 0), (0, 0, 0)]], 1, 1, 0))
+            job = Job([[[rect(0, 0, 150, 80)]]], parts)
+            job.solve(placement=placement, rotations=1, all_rotations=0, population=1, generations=1, curve_tolerance=0)
+            group, sheet, at = job.result()
+            layouts[placement].append(sorted((g, round(a[4], 1), round(a[5], 1)) for g, a in zip(group, at)))
+            check(sheet == [0] * 7, f"packing {placement}: all parts on the sheet")
+    check(all(a != b for a, b in zip(*layouts.values())), "Bottom Left gives another layout than Squeeze")
+
     # Three Ls nest into each other on 82 x 82. Their hulls (3 x 2350) are larger than the sheet (6724).
     ell = [(x, y, 0) for x, y in ((0, 0), (60, 0), (60, 10), (10, 10), (10, 60), (0, 60), (0, 0))]
     for exact in (1, 0):

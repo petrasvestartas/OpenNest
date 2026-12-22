@@ -406,9 +406,12 @@ Ring to_ring(const Clipper2Lib::Path64& q, double scale) {
     return c;
 }
 
+// Integer grid for Clipper: 1e12 steps across the largest coordinate, so the grid follows the size of the job
+// (a 6 m sheet in metres gets a 1e-11 m grid, in millimetres a 1e-8 mm grid) and stays far inside int64.
+// It used to be a fixed 1e-4 units: 0.1 mm in a job drawn in metres, which rounded a 0.1 mm clearance away.
 double grid_scale(double ext) {
-    double scale = 1e4;   // integer grid, well inside Clipper's int64 range
-    while (scale > 1.0 && ext * scale > 4e15) scale /= 10.0;
+    double scale = 1e12;
+    while (scale > 1.0 && ext * scale > 1e12) scale /= 10.0;
     return scale;
 }
 
@@ -424,7 +427,12 @@ double ring_extent(const Ring& r) {
 std::vector<Ring> offset_ring(const Ring& r, double delta, bool obstacle, double tol, double eps) {
     const double scale = grid_scale(ring_extent(r) + std::fabs(delta) + tol + eps + 1.0);
     Clipper2Lib::ClipperOffset co(2.0, std::max(tol * scale, 1.0));   // arc tolerance in grid units
-    co.AddPath(to_path64(r, scale), Clipper2Lib::JoinType::Round, Clipper2Lib::EndType::Polygon);
+    // A free region that GROWS (a sheet with margin < spacing / 2) keeps its corners sharp: the parts were grown by
+    // spacing / 2 with round joins, so a part in a square corner of the sheet needs the square corner of the grown
+    // sheet. With round joins the grown sheet lost its corners and such a part was thrown off the sheet. Corners
+    // sharper than 60 degrees are cut off by the miter limit, which only makes the region smaller.
+    const bool grows = !obstacle && delta > 0.0;
+    co.AddPath(to_path64(r, scale), grows ? Clipper2Lib::JoinType::Miter : Clipper2Lib::JoinType::Round, Clipper2Lib::EndType::Polygon);
     Clipper2Lib::Paths64 sol;
     co.Execute((delta + (obstacle ? 1.0 : -1.0) * (tol + eps)) * scale, sol);
     std::vector<Ring> out;

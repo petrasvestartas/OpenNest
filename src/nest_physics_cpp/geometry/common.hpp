@@ -32,6 +32,14 @@ inline constexpr f32 F32_MAX = std::numeric_limits<f32>::max();
 inline constexpr f32 F32_MIN = std::numeric_limits<f32>::lowest(); // Rust f32::MIN == most negative
 inline constexpr f32 PI_F = 3.14159265358979323846f;
 
+// NP_GEOM_FIXES (default ON; NP_LEGACY=1 or NP_GEOM_FIXES=0 restores the old arithmetic byte for byte): the
+// jagua-rs 2.0.0 shape-preprocessing fixes (#137, #138) - centroid relative to the first vertex, convex hull with
+// a strict (x, y) sort, narrow-concavity area including the closing vertex, no near-zero-length edges.
+// Set per solve by the C ABI before any shape is built.
+inline bool g_geom_fixes = true;
+// NP_ROBUST_CONTAIN (default ON; NP_LEGACY=1 or =0 switches it off): see brute_overlap (solver/driver.hpp).
+inline bool g_robust_contain = true;
+
 // nest-rs geometry/geo_enums.rs
 enum class GeoPosition { Exterior, Interior };
 enum class GeoRelation { Intersecting, Enclosed, Surrounding, Disjoint };

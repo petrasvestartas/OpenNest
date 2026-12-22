@@ -1,4 +1,7 @@
 #include "NfpWorker.h"
+#include <climits>
+#include <cstdint>
+#include <array>
 #include "ConvexDecomp.h"
 #include <algorithm>
 #include <iostream>
@@ -220,19 +223,37 @@ namespace {
     }
 
     /// Contact length of `part` shifted by (sx,sy) against all placed parts + the sheet.
+    /// `placedBox` (optional): bounding boxes of the placed parts at their positions, as
+    /// {minx, miny, maxx, maxy}; parts whose box is clear of the shifted part are skipped (same
+    /// result: their segments would all be rejected one by one).
     double contactLength(const NFP& part, double sx, double sy,
                          const std::vector<std::shared_ptr<NFP>>& placed,
                          const std::vector<PlacementItem>& placements,
-                         const NFP& sheet, double tol) {
+                         const NFP& sheet, double tol,
+                         const std::vector<std::array<double, 4>>* placedBox = nullptr,
+                         const std::array<double, 4>* partBox = nullptr) {
         double contact = 0;
         const int pn = part.length();
+        std::vector<size_t> near;
+        const bool filtered = placedBox && partBox && placedBox->size() == placed.size();
+        if (filtered) {
+            const double x0 = (*partBox)[0] + sx - tol, y0 = (*partBox)[1] + sy - tol;
+            const double x1 = (*partBox)[2] + sx + tol, y1 = (*partBox)[3] + sy + tol;
+            for (size_t m = 0; m < placed.size(); m++) {
+                const auto& b = (*placedBox)[m];
+                if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
+                near.push_back(m);
+            }
+        }
+        const size_t nearCount = filtered ? near.size() : placed.size();
         for (int i = 0, ip = pn - 1; i < pn; ip = i++) {
             Point a1(part[ip].x + sx, part[ip].y + sy);
             Point a2(part[i].x + sx, part[i].y + sy);
             const double aMinX = std::min(a1.x, a2.x) - tol, aMaxX = std::max(a1.x, a2.x) + tol;
             const double aMinY = std::min(a1.y, a2.y) - tol, aMaxY = std::max(a1.y, a2.y) + tol;
 
-            for (size_t m = 0; m < placed.size(); m++) {
+            for (size_t q = 0; q < nearCount; q++) {
+                const size_t m = filtered ? near[q] : q;
                 const NFP& ob = *placed[m];
                 const double ox = placements[m].x, oy = placements[m].y;
                 const int on = ob.length();
@@ -315,6 +336,78 @@ namespace {
     /// A then every vertex of B + t does, so t is in A - b0; likewise t is in a0 - B when A lies in
     /// B + t. Both sets are subsets of the true sum, so adding them fills exactly the missing
     /// region and nothing else: what is left of the holes are genuine pockets.
+    // The placement only tries the VERTICES of the feasible region. The boundary sweep left every
+    // vertex-to-vertex position (a_i - b_j) that lies on the NFP outline as a vertex, also in the
+    // middle of a straight run (two corners meeting, flush edges of equal length); the union of
+    // convex sums keeps only the corners. Put those positions back so both constructions offer the
+    // same candidates.
+    void addVertexSumsOnBoundary(Clipper2Lib::Paths64& loops, const Clipper2Lib::Path64& Ac, const Clipper2Lib::Path64& negBc) {
+        using Clipper2Lib::Point64;
+        if (loops.empty() || Ac.empty() || negBc.empty()) return;
+        if (static_cast<double>(Ac.size()) * negBc.size() > 4e6) return;
+        int64_t minx = INT64_MAX, miny = INT64_MAX, maxx = INT64_MIN, maxy = INT64_MIN;
+        size_t edges = 0;
+        for (auto& l : loops) {
+            edges += l.size();
+            for (auto& p : l) { minx = std::min(minx, p.x); miny = std::min(miny, p.y); maxx = std::max(maxx, p.x); maxy = std::max(maxy, p.y); }
+        }
+        if (edges == 0 || maxx <= minx || maxy <= miny) return;
+        const int G = std::max(1, std::min(256, static_cast<int>(std::sqrt(static_cast<double>(edges)))));
+        const double cw = static_cast<double>(maxx - minx) / G, ch = static_cast<double>(maxy - miny) / G;
+        auto cellX = [&](int64_t x) { return std::max(0, std::min(G - 1, static_cast<int>((x - minx) / cw))); };
+        auto cellY = [&](int64_t y) { return std::max(0, std::min(G - 1, static_cast<int>((y - miny) / ch))); };
+        struct EdgeRef { int loop, idx; };
+        std::vector<std::vector<EdgeRef>> grid(static_cast<size_t>(G) * G);
+        for (size_t li = 0; li < loops.size(); li++) {
+            auto& l = loops[li];
+            for (size_t i = 0; i < l.size(); i++) {
+                const Point64& p = l[i]; const Point64& q = l[(i + 1) % l.size()];
+                const int x0 = cellX(std::min(p.x, q.x)), x1 = cellX(std::max(p.x, q.x));
+                const int y0 = cellY(std::min(p.y, q.y)), y1 = cellY(std::max(p.y, q.y));
+                if (static_cast<long long>(x1 - x0 + 1) * (y1 - y0 + 1) > 4 * (G + 1)) continue;   // long diagonal: skip
+                for (int gy = y0; gy <= y1; gy++)
+                    for (int gx = x0; gx <= x1; gx++) grid[static_cast<size_t>(gy) * G + gx].push_back({static_cast<int>(li), static_cast<int>(i)});
+            }
+        }
+        // extra points per edge, keyed by (loop, edge index)
+        std::vector<std::vector<std::vector<Point64>>> extra(loops.size());
+        for (size_t li = 0; li < loops.size(); li++) extra[li].resize(loops[li].size());
+        bool any = false;
+        for (auto& a : Ac) {
+            for (auto& b : negBc) {
+                const Point64 s(a.x + b.x, a.y + b.y);
+                if (s.x < minx || s.x > maxx || s.y < miny || s.y > maxy) continue;
+                for (auto& e : grid[static_cast<size_t>(cellY(s.y)) * G + cellX(s.x)]) {
+                    auto& l = loops[e.loop];
+                    const Point64& p = l[e.idx]; const Point64& q = l[(e.idx + 1) % l.size()];
+                    if (s.x < std::min(p.x, q.x) || s.x > std::max(p.x, q.x) || s.y < std::min(p.y, q.y) || s.y > std::max(p.y, q.y)) continue;
+                    if ((s.x == p.x && s.y == p.y) || (s.x == q.x && s.y == q.y)) continue;
+                    if (!Clipper2Lib::ProductsAreEqual(q.x - p.x, s.y - p.y, q.y - p.y, s.x - p.x)) continue;   // not on the edge
+                    extra[e.loop][e.idx].push_back(s);
+                    any = true;
+                    break;
+                }
+            }
+        }
+        if (!any) return;
+        for (size_t li = 0; li < loops.size(); li++) {
+            auto& l = loops[li];
+            Clipper2Lib::Path64 out;
+            out.reserve(l.size() + 8);
+            for (size_t i = 0; i < l.size(); i++) {
+                out.push_back(l[i]);
+                auto& ex = extra[li][i];
+                if (ex.empty()) continue;
+                const Point64 p = l[i];
+                std::sort(ex.begin(), ex.end(), [&p](const Point64& u, const Point64& v) {
+                    return std::llabs(u.x - p.x) + std::llabs(u.y - p.y) < std::llabs(v.x - p.x) + std::llabs(v.y - p.y); });
+                for (size_t k = 0; k < ex.size(); k++)
+                    if (k == 0 || ex[k].x != ex[k - 1].x || ex[k].y != ex[k - 1].y) out.push_back(ex[k]);
+            }
+            l.swap(out);
+        }
+    }
+
     Clipper2Lib::Paths64 minkowskiNfpLoops(const Clipper2Lib::Path64& Ac, const Clipper2Lib::Path64& negBc) {
         Clipper2Lib::Paths64 sweep = Clipper2Lib::MinkowskiSum(Ac, negBc, true);
         if (Ac.size() < 3 || negBc.size() < 3 || !NfpWorker::SweepFill) return sweep;
@@ -1109,15 +1202,41 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B,
                 q = convexdecomp::hull(std::move(q));
                 if (q.size() >= 3) hb.push_back(std::move(q));
             }
-            Clipper2Lib::Paths64 sums;
-            sums.reserve(ha.size() * hb.size());
-            for (auto& pa : ha)
+            // Union in two levels: one piece of A against all of B first (their sums overlap in a
+            // chain, not all at once), then the per-piece results. A single union of all pair sums
+            // has to resolve every mutual crossing, which is quadratic in the number of pairs.
+            // Every group is a region with its own holes, so two groups are always merged as
+            // subject and clip: as one flat path list a hole of one would cancel the other's fill.
+            std::vector<Clipper2Lib::Paths64> groups;
+            bool ok = !ha.empty() && !hb.empty();
+            for (auto& pa : ha) {
+                Clipper2Lib::Paths64 sums;
+                sums.reserve(hb.size());
                 for (auto& pb : hb) sums.push_back(convexdecomp::minkowskiConvex(pa, pb));
-            Clipper2Lib::Clipper64 c;
-            c.AddSubject(sums);
-            fromPieces = !sums.empty() &&
-                         c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, solution) &&
-                         !solution.empty();
+                if (hb.size() == 1) { groups.push_back(std::move(sums)); continue; }
+                Clipper2Lib::Clipper64 c;
+                c.AddSubject(sums);                 // convex, positive: a flat list is right here
+                Clipper2Lib::Paths64 part;
+                if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, part)) { ok = false; break; }
+                groups.push_back(std::move(part));
+            }
+            // merge the per-piece results pairwise (a balanced tree keeps the operands small)
+            while (ok && groups.size() > 1) {
+                std::vector<Clipper2Lib::Paths64> next;
+                for (size_t i = 0; i < groups.size(); i += 2) {
+                    if (i + 1 == groups.size()) { next.push_back(std::move(groups[i])); break; }
+                    Clipper2Lib::Clipper64 c;
+                    c.AddSubject(groups[i]);
+                    c.AddClip(groups[i + 1]);
+                    Clipper2Lib::Paths64 out;
+                    if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, out)) { ok = false; break; }
+                    next.push_back(std::move(out));
+                }
+                groups.swap(next);
+            }
+            if (ok && groups.size() == 1) solution = std::move(groups[0]);
+            fromPieces = ok && !solution.empty();
+            if (fromPieces) addVertexSumsOnBoundary(solution, Ac, Bc);
         }
     }
     // MinkowskiSum(A, -B), pattern = A (see process()): boundary sweep of the two outlines.
@@ -1837,7 +1956,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             PolygonBounds allbounds;
             bool useHull = false;
             std::vector<HullPt> sortedAllPts;   // squeeze: layout hull, pre-sorted once per part
-            if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::box) {
+            if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::box ||
+                config.placementType == PlacementTypeEnum::bottomLeft) {
                 allbounds = GeometryUtil::getPolygonBounds(allpoints);
             } else {
                 auto hullResult = getHull(allpoints);
@@ -1972,7 +2092,9 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 std::optional<double> localMinY;
 
                 const bool bboxScoring = (config.placementType == PlacementTypeEnum::gravity ||
-                                          config.placementType == PlacementTypeEnum::box);
+                                          config.placementType == PlacementTypeEnum::box ||
+                                          config.placementType == PlacementTypeEnum::bottomLeft);
+                const bool bottomLeft = config.placementType == PlacementTypeEnum::bottomLeft;
                 // Hoisted scalar bounds of the placed-parts layout (box/gravity scoring is
                 // pure min/max arithmetic — no per-candidate polygon allocation).
                 const double abMinX = allbounds.x, abMinY = allbounds.y;
@@ -1993,7 +2115,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 // Contact re-ranking (non-faithful, bbox modes): collect every candidate,
                 // then among near-ties of the primary score pick the max contact length.
                 struct CandPos { double sx, sy, area, width; };
-                const bool useContact = bboxScoring && !config.faithful;
+                const bool useContact = bboxScoring && !config.faithful && !bottomLeft;
                 std::vector<CandPos> contactCands;
                 if (useContact) contactCands.reserve(256);
 
@@ -2014,13 +2136,15 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                             rectWidth = cmaxx - cminx;
                             const double rectHeight = cmaxy - cminy;
 
-                            if (config.placementType == PlacementTypeEnum::gravity) {
+                            if (bottomLeft) {
+                                area = partbounds.x + sx;          // left edge; ties: lowest (below)
+                            } else if (config.placementType == PlacementTypeEnum::gravity) {
                                 area = 2.0 * rectWidth + partHeightWeight * rectHeight;
                             } else {
                                 area = rectWidth * rectHeight;
                             }
 
-                            if (config.gravityWeight > 0) {
+                            if (config.gravityWeight > 0 && !bottomLeft) {
                                 double partCx = partbounds.x + partbounds.width / 2.0 + sx;
                                 double partCy = partbounds.y + partbounds.height / 2.0 + sy;
                                 double dist = std::sqrt((partCx - gravityCx) * (partCx - gravityCx) +
@@ -2064,6 +2188,16 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     for (auto& c : contactCands) minArea = std::min(minArea, c.area);
                     const double tieTol = 0.01 * std::max(1.0, std::fabs(minArea));
 
+                    // boxes of the placed parts, once per rotation candidate
+                    std::vector<std::array<double, 4>> placedBox(placed.size());
+                    for (size_t m = 0; m < placed.size(); m++) {
+                        auto bb = GeometryUtil::getPolygonBounds(*placed[m]);
+                        placedBox[m] = {bb.x + placements[m].x, bb.y + placements[m].y,
+                                        bb.x + bb.width + placements[m].x, bb.y + bb.height + placements[m].y};
+                    }
+                    const std::array<double, 4> partBox = {partbounds.x, partbounds.y,
+                                                           partbounds.x + partbounds.width, partbounds.y + partbounds.height};
+                    ProfTimer ptContact(prof(3));
                     const CandPos* best = nullptr;
                     double bestContact = -1;
                     int evals = 0;
@@ -2071,7 +2205,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         if (c.area > minArea + tieTol) continue;
                         double ct = (evals++ < 64)
                                         ? contactLength(*candPart, c.sx, c.sy, placed,
-                                                        placements, *sheet, 1e-3)
+                                                        placements, *sheet, 1e-3, &placedBox, &partBox)
                                         : 0;   // cap: degenerate flush runs stay bounded
                         if (!best || ct > bestContact + 1e-9 ||
                             (std::fabs(ct - bestContact) <= 1e-9 &&
@@ -2264,7 +2398,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
         // Recompute minwidth/minarea after compaction
         const bool ownFitnessWeight = !std::isnan(config.fitnessHeightWeight) && !config.faithful;
-        if (!placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful))) {
+        if (!placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful) ||
+                                config.placementType == PlacementTypeEnum::bottomLeft)) {
             // Recompute minwidth/minarea from compacted layout
             NFP allPtsFinal;
             for (i = 0; i < static_cast<int>(placed.size()); i++) {
@@ -2276,7 +2411,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             }
             auto bounds = GeometryUtil::getPolygonBounds(allPtsFinal);
             minwidth = bounds.width;
-            if (config.placementType == PlacementTypeEnum::gravity) {
+            if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::bottomLeft) {
                 minarea = 2.0 * bounds.width + (ownFitnessWeight ? config.fitnessHeightWeight : config.heightWeight) * bounds.height;
             } else {
                 minarea = bounds.width * bounds.height;
@@ -2430,7 +2565,9 @@ void NfpWorker::compactPlacements(
             bool foundBetter = false;
 
             const bool bboxScoring = (config.placementType == PlacementTypeEnum::gravity ||
-                                      config.placementType == PlacementTypeEnum::box);
+                                      config.placementType == PlacementTypeEnum::box ||
+                                      config.placementType == PlacementTypeEnum::bottomLeft);
+            const bool bottomLeft = config.placementType == PlacementTypeEnum::bottomLeft;
             const double abMinX = allbounds.x, abMinY = allbounds.y;
             const double abMaxX = allbounds.x + allbounds.width;
             const double abMaxY = allbounds.y + allbounds.height;
@@ -2459,10 +2596,11 @@ void NfpWorker::compactPlacements(
                     const double cmaxx = std::max(abMaxX, partbounds.x + partbounds.width + sx);
                     const double cmaxy = std::max(abMaxY, partbounds.y + partbounds.height + sy);
                     const double rw = cmaxx - cminx, rh = cmaxy - cminy;
-                    area = (config.placementType == PlacementTypeEnum::gravity)
+                    area = bottomLeft ? (partbounds.x + sx) + 1e-6 * (partbounds.y + sy)
+                           : (config.placementType == PlacementTypeEnum::gravity)
                                ? 2.0 * rw + config.heightWeight * rh
                                : rw * rh;
-                    if (config.gravityWeight > 0) {
+                    if (config.gravityWeight > 0 && !bottomLeft) {
                         double partCx = partbounds.x + partbounds.width / 2.0 + sx;
                         double partCy = partbounds.y + partbounds.height / 2.0 + sy;
                         double dist = std::sqrt((partCx - gravityCx) * (partCx - gravityCx) +
