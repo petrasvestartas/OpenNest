@@ -792,7 +792,7 @@ NFP_API int nfp_nest_ex(
             "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
             wallMs, placeMsTotal, 100.0 * placeMsTotal / (wallMs > 0 ? wallMs : 1),
             ctx.Nest.background.callCounter.load(), genParallel ? "gen-parallel" : "serial");
-        std::fprintf(stderr, "[NFP_PROFILE] outerNfp+shift=%.0fms union=%.0fms diff+score=%.0fms compaction=%.0fms innerNfp=%.0fms\n",
+        std::fprintf(stderr, "[NFP_PROFILE] outerNfp+shift=%.0fms union=%.0fms diff+score=%.0fms (contact %.0fms) innerNfp=%.0fms\n",
             NfpWorker::ProfNs[0].load() / 1e6, NfpWorker::ProfNs[1].load() / 1e6, NfpWorker::ProfNs[2].load() / 1e6,
             NfpWorker::ProfNs[3].load() / 1e6, NfpWorker::ProfNs[4].load() / 1e6);
     }

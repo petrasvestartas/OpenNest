@@ -1,4 +1,5 @@
 #include "NfpWorker.h"
+#include <array>
 #include "ConvexDecomp.h"
 #include <iostream>
 #include <cmath>
@@ -219,19 +220,37 @@ namespace {
     }
 
     /// Contact length of `part` shifted by (sx,sy) against all placed parts + the sheet.
+    /// `placedBox` (optional): bounding boxes of the placed parts at their positions, as
+    /// {minx, miny, maxx, maxy}; parts whose box is clear of the shifted part are skipped (same
+    /// result: their segments would all be rejected one by one).
     double contactLength(const NFP& part, double sx, double sy,
                          const std::vector<std::shared_ptr<NFP>>& placed,
                          const std::vector<PlacementItem>& placements,
-                         const NFP& sheet, double tol) {
+                         const NFP& sheet, double tol,
+                         const std::vector<std::array<double, 4>>* placedBox = nullptr,
+                         const std::array<double, 4>* partBox = nullptr) {
         double contact = 0;
         const int pn = part.length();
+        std::vector<size_t> near;
+        const bool filtered = placedBox && partBox && placedBox->size() == placed.size();
+        if (filtered) {
+            const double x0 = (*partBox)[0] + sx - tol, y0 = (*partBox)[1] + sy - tol;
+            const double x1 = (*partBox)[2] + sx + tol, y1 = (*partBox)[3] + sy + tol;
+            for (size_t m = 0; m < placed.size(); m++) {
+                const auto& b = (*placedBox)[m];
+                if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
+                near.push_back(m);
+            }
+        }
+        const size_t nearCount = filtered ? near.size() : placed.size();
         for (int i = 0, ip = pn - 1; i < pn; ip = i++) {
             Point a1(part[ip].x + sx, part[ip].y + sy);
             Point a2(part[i].x + sx, part[i].y + sy);
             const double aMinX = std::min(a1.x, a2.x) - tol, aMaxX = std::max(a1.x, a2.x) + tol;
             const double aMinY = std::min(a1.y, a2.y) - tol, aMaxY = std::max(a1.y, a2.y) + tol;
 
-            for (size_t m = 0; m < placed.size(); m++) {
+            for (size_t q = 0; q < nearCount; q++) {
+                const size_t m = filtered ? near[q] : q;
                 const NFP& ob = *placed[m];
                 const double ox = placements[m].x, oy = placements[m].y;
                 const int on = ob.length();
@@ -1108,15 +1127,50 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B,
                 q = convexdecomp::hull(std::move(q));
                 if (q.size() >= 3) hb.push_back(std::move(q));
             }
-            Clipper2Lib::Paths64 sums;
-            sums.reserve(ha.size() * hb.size());
-            for (auto& pa : ha)
+            // Union in two levels: one piece of A against all of B first (their sums overlap in a
+            // chain, not all at once), then the per-piece results. A single union of all pair sums
+            // has to resolve every mutual crossing, which is quadratic in the number of pairs.
+            Clipper2Lib::Paths64 level;
+            bool ok = !ha.empty() && !hb.empty();
+            for (auto& pa : ha) {
+                Clipper2Lib::Paths64 sums;
+                sums.reserve(hb.size());
                 for (auto& pb : hb) sums.push_back(convexdecomp::minkowskiConvex(pa, pb));
-            Clipper2Lib::Clipper64 c;
-            c.AddSubject(sums);
-            fromPieces = !sums.empty() &&
-                         c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, solution) &&
-                         !solution.empty();
+                if (hb.size() == 1) { level.push_back(std::move(sums[0])); continue; }
+                Clipper2Lib::Clipper64 c;
+                c.AddSubject(sums);
+                Clipper2Lib::Paths64 part;
+                if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, part)) { ok = false; break; }
+                for (auto& q : part) level.push_back(std::move(q));
+            }
+            // merge the per-piece results pairwise (a balanced tree keeps the operands small)
+            std::vector<Clipper2Lib::Paths64> groups;
+            if (ok) {
+                const size_t per = std::max<size_t>(1, level.size() / std::max<size_t>(1, ha.size()));
+                const size_t chunk = per * 4;
+                for (size_t i = 0; i < level.size(); i += chunk) {
+                    Clipper2Lib::Clipper64 c;
+                    c.AddSubject(Clipper2Lib::Paths64(level.begin() + i, level.begin() + std::min(level.size(), i + chunk)));
+                    Clipper2Lib::Paths64 out;
+                    if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, out)) { ok = false; break; }
+                    groups.push_back(std::move(out));
+                }
+            }
+            while (ok && groups.size() > 1) {
+                std::vector<Clipper2Lib::Paths64> next;
+                for (size_t i = 0; i < groups.size(); i += 2) {
+                    if (i + 1 == groups.size()) { next.push_back(std::move(groups[i])); break; }
+                    Clipper2Lib::Clipper64 c;
+                    c.AddSubject(groups[i]);
+                    c.AddSubject(groups[i + 1]);
+                    Clipper2Lib::Paths64 out;
+                    if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, out)) { ok = false; break; }
+                    next.push_back(std::move(out));
+                }
+                groups.swap(next);
+            }
+            if (ok && groups.size() == 1) solution = std::move(groups[0]);
+            fromPieces = ok && !solution.empty();
         }
     }
     // MinkowskiSum(A, -B), pattern = A (see process()): boundary sweep of the two outlines.
@@ -2047,6 +2101,16 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     for (auto& c : contactCands) minArea = std::min(minArea, c.area);
                     const double tieTol = 0.01 * std::max(1.0, std::fabs(minArea));
 
+                    // boxes of the placed parts, once per rotation candidate
+                    std::vector<std::array<double, 4>> placedBox(placed.size());
+                    for (size_t m = 0; m < placed.size(); m++) {
+                        auto bb = GeometryUtil::getPolygonBounds(*placed[m]);
+                        placedBox[m] = {bb.x + placements[m].x, bb.y + placements[m].y,
+                                        bb.x + bb.width + placements[m].x, bb.y + bb.height + placements[m].y};
+                    }
+                    const std::array<double, 4> partBox = {partbounds.x, partbounds.y,
+                                                           partbounds.x + partbounds.width, partbounds.y + partbounds.height};
+                    ProfTimer ptContact(prof(3));
                     const CandPos* best = nullptr;
                     double bestContact = -1;
                     int evals = 0;
@@ -2054,7 +2118,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         if (c.area > minArea + tieTol) continue;
                         double ct = (evals++ < 64)
                                         ? contactLength(*candPart, c.sx, c.sy, placed,
-                                                        placements, *sheet, 1e-3)
+                                                        placements, *sheet, 1e-3, &placedBox, &partBox)
                                         : 0;   // cap: degenerate flush runs stay bounded
                         if (!best || ct > bestContact + 1e-9 ||
                             (std::fabs(ct - bestContact) <= 1e-9 &&
