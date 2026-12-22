@@ -17,14 +17,7 @@ namespace OpenNestCore
     // done in C++ (src/opennest_core/nest_job.h). Only Stop, Progress and Live may be called during a solve.
     public sealed class NestJob
     {
-        internal sealed class Handle : SafeHandle
-        {
-            private Handle() : base(IntPtr.Zero, true) { }
-            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
-            protected override bool ReleaseHandle() { CoreNative.on_nest_destroy(handle); return true; }
-        }
-
-        internal readonly Handle handle = CoreNative.on_nest_create();
+        private readonly CoreNative.JobHandle handle = CoreNative.on_nest_create();
 
         // Groups of the branches get a batch and a position within it; branches without groups are skipped. Returns
         // the number of batches, or 0 when all parts belong into one nest.

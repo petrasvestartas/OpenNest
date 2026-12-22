@@ -94,6 +94,13 @@ namespace OpenNestCore
 
         // ---- nesting jobs, see NestJob ----
 
+        internal sealed class JobHandle : SafeHandle
+        {
+            private JobHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_nest_destroy(handle); return true; }
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         public struct Placement { public double m00, m01, m10, m11, tx, ty, tz; }
 
@@ -125,49 +132,49 @@ namespace OpenNestCore
         }
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern NestJob.Handle on_nest_create();
+        public static extern JobHandle on_nest_create();
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern void on_nest_destroy(IntPtr job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern IntPtr on_nest_error(NestJob.Handle job);
+        public static extern IntPtr on_nest_error(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_batch_ranges(int branch_count, int[] groups_per_branch, int[] out_batch, int[] out_local);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_add_sheet(NestJob.Handle job, int set, int ring_count, int[] ring_sizes, double[] xyz);
+        public static extern int on_nest_add_sheet(JobHandle job, int set, int ring_count, int[] ring_sizes, double[] xyz);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_add_group(NestJob.Handle job, int batch, int ring_count, int[] ring_sizes,
+        public static extern int on_nest_add_group(JobHandle job, int batch, int ring_count, int[] ring_sizes,
                                                    double[] xyz, int copies, int rotations, int rank);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_solve_nfp(NestJob.Handle job, ref NfpSettings settings);
+        public static extern int on_nest_solve_nfp(JobHandle job, ref NfpSettings settings);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern void on_nest_stop(NestJob.Handle job);
+        public static extern void on_nest_stop(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_progress(NestJob.Handle job, out int batch, out int attempt,
+        public static extern int on_nest_progress(JobHandle job, out int batch, out int attempt,
                                                   out long generation, out double fitness);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_live(NestJob.Handle job, int max_out, int[] out_group, [Out] Placement[] out_at);
+        public static extern int on_nest_live(JobHandle job, int max_out, int[] out_group, [Out] Placement[] out_at);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_result(NestJob.Handle job, int max_out, int[] out_group, int[] out_sheet,
+        public static extern int on_nest_result(JobHandle job, int max_out, int[] out_group, int[] out_sheet,
                                                 [Out] Placement[] out_at);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_result_sheets(NestJob.Handle job, int max_out, int[] out_set_index);
+        public static extern int on_nest_result_sheets(JobHandle job, int max_out, int[] out_set_index);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern double on_nest_fitness(NestJob.Handle job);
+        public static extern double on_nest_fitness(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_flatten(NestJob.Handle job, int batch, out Flat flat);
+        public static extern int on_nest_flatten(JobHandle job, int batch, out Flat flat);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_place(NestJob.Handle job, int batch, double[] tx, double[] ty, double[] angle,
+        public static extern int on_nest_place(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
                                                int[] sheet, int max_out, int[] out_group, [Out] Placement[] out_at);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_set_result(NestJob.Handle job, int batch, double[] tx, double[] ty,
+        public static extern int on_nest_set_result(JobHandle job, int batch, double[] tx, double[] ty,
                                                     double[] angle, int[] sheet, int sheets_used);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_assemble(NestJob.Handle job);
+        public static extern int on_nest_assemble(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_constructive(NestJob.Handle job, int angle_count, double[] degrees, int mirror,
+        public static extern int on_nest_constructive(JobHandle job, int angle_count, double[] degrees, int mirror,
                                                       int max_sheets, out ConstructiveInput input);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_place_constructive(NestJob.Handle job, int group, int sheet, double tx, double ty,
+        public static extern int on_nest_place_constructive(JobHandle job, int group, int sheet, double tx, double ty,
                                                             double angle, int mirrored, out Placement at);
 
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
