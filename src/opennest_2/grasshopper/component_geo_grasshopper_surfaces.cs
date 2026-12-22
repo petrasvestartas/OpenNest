@@ -157,30 +157,27 @@ namespace opennest_2
             List<GeometryBase[]> attributes_geometries = new List<GeometryBase[]>();
             for (int j = 0; j < geo_current.Count; j++)
             {
+                if (geo_current[j] == null || geo_current[j].Faces.Count == 0)
+                {
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + j + " is empty and was left out.");
+                    curves.Add(new Curve[0]);   // keeps the other parts in step with Copies, Rotations and Attributes
+                    continue;
+                }
 
                 if (geo_current[j].Faces.Count != 1)
                     this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Brep must contain only one face, current face count: " + geo_current[j].Faces.Count.ToString());
-                if (geo_current[j].Faces[0].IsPlanar(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance*2) == false)
+                if (geo_current[j].Faces[0].IsPlanar(nest_rhino_lib.outline_input.tolerance()*2) == false)
                     this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Input must be a planar surface");
 
-                List<Curve> boundary_curves_exploded = new List<Curve>();
-                foreach (BrepEdge edge in geo_current[j].Edges)
-                {
-                    // Find only the naked edges 
-                    if (edge.Valence == EdgeAdjacency.Naked)
-                    {
-                        Curve crv = edge.DuplicateCurve();
-                        if (null != crv)
-                        boundary_curves_exploded.Add(crv);
-                    }
-                }
-
-                double tol = 2.1 * Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
-                Curve[] boundary_curves = Curve.JoinCurves(boundary_curves_exploded, tol);
-
+                Curve[] boundary_curves = nest_rhino_lib.outline_input.surface_loops(geo_current[j]);
+                if (boundary_curves.Length == 0)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + j + " has no boundary (a closed solid?) and was left out.");
                 curves.Add(boundary_curves);
-
-
+            }
+            if (curves.Sum(c => c.Length) == 0)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No outline to nest. Surfaces need planar surfaces.");
+                return;
             }
 
             // Attribute matching. Surfaces is LIST access, so a DATA-TREE of surfaces (BATCHED nesting) makes GH

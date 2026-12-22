@@ -73,42 +73,20 @@ namespace opennest_2
 
             for (int i = 0; i < breps.Count; i++){
 
+                if (breps[i] == null || breps[i].Faces.Count == 0)
+                {
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + i + " is empty and was left out.");
+                    continue;
+                }
 
                 if (breps[i].Faces.Count != 1)
                     this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Brep must contain only one face, current face count: " + breps[i].Faces.Count.ToString());
-                if (breps[i].Faces[0].IsPlanar(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance*2) == false)
+                if (breps[i].Faces[0].IsPlanar(nest_rhino_lib.outline_input.tolerance()*2) == false)
                     this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Input must be a planar surface");
 
-                List<Curve> boundary_curves_exploded = new List<Curve>();
-                foreach (BrepEdge edge in breps[i].Edges)
-                {
-                    // Find only the naked edges 
-                    if (edge.Valence == EdgeAdjacency.Naked)
-                    {
-                        Curve crv = edge.DuplicateCurve();
-                        if (null != crv)
-                        boundary_curves_exploded.Add(crv);
-                    }
-                }
-
-                double tol = 2.1 * Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
-                Curve[] boundary_curves = Curve.JoinCurves(boundary_curves_exploded, tol);
-
-                List<Polyline> surface_polylines = new List<Polyline>();
-                for (int j = 0; j < boundary_curves.Length; j++)
-                {
-                    if (boundary_curves[j].TryGetPolyline(out Polyline pline))
-                    {
-                        surface_polylines.Add(pline);
-                    }
-                    else
-                    {
-                        AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Input curves must be polylines!");
-                        return;
-                    }
-                }
-
-                plines_list.Add(surface_polylines);
+                List<Polyline> surface_polylines = nest_rhino_lib.outline_input.sheet_loops(nest_rhino_lib.outline_input.surface_loops(breps[i]), out _);
+                if (surface_polylines.Count > 0) plines_list.Add(surface_polylines);
+                else AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + i + " has no boundary (a closed solid?) and was left out.");
 
             }
             
@@ -120,11 +98,17 @@ namespace opennest_2
 
             
 
+            if (plines_list.Count == 0)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No sheet outline. Sheets need planar surfaces.");
+                return;
+            }
+
             // Offset each sheet's outline ONCE (margin: outer shrinks, holes grow) BEFORE the copies are made,
             // so the copies just follow the offset base (fast — no per-copy offsetting).
             if (sheet_margin != 0)
             {
-                double mtol = Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
+                double mtol = nest_rhino_lib.outline_input.tolerance();
                 foreach (var sheet in plines_list)
                 {
                     int outerIdx = 0; double maxd = -1;

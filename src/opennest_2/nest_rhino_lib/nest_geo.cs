@@ -84,6 +84,9 @@ namespace nest_rhino_lib
 
         private int current_id = -1;
 
+        // Referenced objects that are not in the document (deleted, or from another file); set by guid_to_nest_geo.
+        public int missing_objects;
+
         public nest_geo()
         {
             this.indices = new List<int>();
@@ -681,8 +684,8 @@ namespace nest_rhino_lib
             Point3d[] point3dArray1 = null;
             Point3d[] point3dArray2 = null;
             Point3d[] point3dArray3 = null;
-            double modelAbsoluteTolerance = RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
-            double modelAngleToleranceRadians = RhinoDoc.ActiveDoc.ModelAngleToleranceRadians;
+            double modelAbsoluteTolerance = outline_input.tolerance();
+            double modelAngleToleranceRadians = outline_input.angle_tolerance();
             Curve curve1 = curve.Simplify(CurveSimplifyOptions.All, modelAbsoluteTolerance * 10, modelAngleToleranceRadians * 2) ?? curve;
             Curve[] segments = curve_explode.GetSegments(curve1, true, 1);
             Polyline polyline = new Polyline((int)segments.Length + 1);
@@ -921,7 +924,7 @@ namespace nest_rhino_lib
                     this.curve_to_polyline(boundary_curves_non_sorted[ids[i]], segment_division_length, hull, false, ring_diag_ref) :
                     this.curve_to_polyline_unfillet(boundary_curves_non_sorted[ids[i]], segment_division_length, hull);
                 BoundingBox bbox = pline.Count == 2 ? new BoundingBox(pline[0], pline[1]) : pline.BoundingBox;
-                bbox.Inflate(RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * 2);
+                bbox.Inflate(outline_input.tolerance() * 2);
                 // Use the GLOBAL index ids[i] (not the local loop index i) for the source index and the original
                 // curve — matching the curve read above (boundary_curves_non_sorted[ids[i]]). With local i, every
                 // group's rings took the first global curves' index/curve, corrupting per-part source/Item4.
@@ -976,7 +979,7 @@ namespace nest_rhino_lib
                     curve_to_polyline(boundary_curves_non_sorted[i], segment_division_length, hull, false, diagRef) :
                     curve_to_polyline_unfillet(boundary_curves_non_sorted[i], segment_division_length, hull);
                 BoundingBox bbox = pline.Count == 2 ? new BoundingBox(pline[0], pline[1]) : pline.BoundingBox;
-                bbox.Inflate(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * 2);
+                bbox.Inflate(outline_input.tolerance() * 2);
                 plines_simplified[i] = (Tuple.Create(boudary_indices_non_sorted[i], pline, bbox, boundary_curves_non_sorted[i]));
                 double_lengths[i] = (bbox.Diagonal.Length);
             }
@@ -1102,8 +1105,8 @@ namespace nest_rhino_lib
                     switch (object_type)
                     {
                         case ("Annotation"):
-                            TextEntity textObj = geometry[id] as TextEntity;
-                            check_point = textObj.Plane.Origin;
+                            // text, dimensions and leaders
+                            check_point = (geometry[id] as AnnotationBase)?.Plane.Origin ?? Point3d.Unset;
                             break;
 
                         case ("TextDot"):
@@ -1123,12 +1126,12 @@ namespace nest_rhino_lib
 
                         case ("Mesh"):
                             Mesh m = geometry[id] as Mesh;
-                            check_point = m.Vertices[i];
+                            if (m.Vertices.Count > 0) check_point = m.Vertices[0];
                             break;
 
                         case ("Brep"):
                             Brep b = geometry[id] as Brep;
-                            check_point = b.Vertices[0].Location;
+                            if (b.Vertices.Count > 0) check_point = b.Vertices[0].Location;
                             break;
 
                         case ("Extrusion"):
@@ -1176,7 +1179,7 @@ namespace nest_rhino_lib
             this.last_offset_failures = 0;
             this.last_offset_rings = 0;
             if (System.Math.Abs(distance) < 1e-9) return;
-            double tol = RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
+            double tol = outline_input.tolerance();
             for (int i = 0; i < this.boundary_sorted.Count; i++)
                 for (int j = 0; j < this.boundary_sorted[i].Count; j++)
                 {

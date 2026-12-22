@@ -616,6 +616,7 @@ namespace opennest_2
                 if (goo == null || !goo.IsValid) continue;
                 var loops = new List<Polyline>();
                 string tn = goo.TypeName;
+                if (tn != "Mesh" && !(goo.CastTo<Curve>(out Curve outline) && outline != null)) tn = "Brep";   // also extrusions and SubDs
                 if (tn == "Brep" || tn == "Surface")
                 {
                     if (goo.CastTo<Brep>(out Brep brep) && brep != null)
@@ -768,11 +769,16 @@ namespace opennest_2
             var attributes_geometries = new List<GeometryBase[]>();
             var copies = new List<int>();
 
-            foreach (IGH_GeometricGoo goo in geo_)
+            var report = new nest_rhino_lib.input_report();
+            for (int i = 0; i < geo_.Count; i++)
             {
-                if (goo == null || !goo.IsValid) continue;
+                IGH_GeometricGoo goo = geo_[i];
+                if (goo == null || !goo.IsValid) { report.left_out(i.ToString(), "invalid"); continue; }
                 Curve[] ring = null;
                 string typeName = goo.TypeName;
+                // Circles, rectangles, arcs and the like are curves too; extrusions, boxes and SubDs are breps.
+                if (typeName != "Brep" && typeName != "Surface" && typeName != "Mesh" && typeName != "Curve")
+                    typeName = goo.CastTo<Curve>(out Curve asCurve) && asCurve != null ? "Curve" : "Brep";
 
                 if (typeName == "Brep" || typeName == "Surface")
                 {
@@ -801,8 +807,6 @@ namespace opennest_2
                             PolylineCurve pc = curve.ToPolyline(20, 1, 0, 0, 0, 0.01, 0, 0, true);
                             if (pc != null && pc.TryGetPolyline(out polyline) && polyline != null && polyline.IsValid && polyline.Count > 2)
                                 ring = new Curve[] { polyline.ToNurbsCurve() };
-                            else
-                                RhinoApp.WriteLine("wrongCurve");
                         }
                         else if (polyline.IsValid && polyline.Count > 2 && FastDistance(polyline[0], polyline[polyline.Count - 1]) < 0.01)
                         {
@@ -811,16 +815,20 @@ namespace opennest_2
                     }
                 }
 
-                if (ring == null || ring.Length == 0) continue;
-                bool ok = true;
-                foreach (var c in ring) if (c == null) { ok = false; break; }
-                if (!ok) continue;
+                if (ring == null || ring.Length == 0 || ring.Any(c => c == null))
+                {
+                    report.left_out(i.ToString(), typeName == "Curve" ? "not a closed curve" : "no outline");
+                    continue;
+                }
+                report.used();
 
                 curves.Add(ring);
                 attributes_geometries.Add(new GeometryBase[] { Grasshopper.Kernel.GH_Convert.ToGeometryBase(goo.DuplicateGeometry()) });
                 copies.Add(1);
             }
 
+            string left_out = report.text("Geo items were");
+            if (left_out != null) NoteOffsetFailure(left_out);
             return (curves, attributes_geometries, copies);
         }
 
