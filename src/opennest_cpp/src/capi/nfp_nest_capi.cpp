@@ -114,6 +114,11 @@ NestConfig toConfig(const NfpParams* p) {
     return c;
 }
 
+std::vector<int> g_sourceAlias;        // see buildInputs; set only around the exact pass
+std::vector<int> g_lastOrder;          // see readOutputs
+std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
+bool g_inStage = false;                // true while simplifiedSearch runs its two solves
+
 // Build the part/sheet NFPs into the context from the flat C arrays. Returns the
 // instance->part-index map (one entry per emitted instance, expansion order).
 std::vector<int> buildInputs(
@@ -162,7 +167,10 @@ std::vector<int> buildInputs(
             // so an all-rectangle job came back with every part on sheet 0 (multi-sheet layouts
             // collapsed onto one sheet, stacked). Number them here, where they are created.
             poly->Id = static_cast<int>(ctx.Polygons.size());
-            poly->source = i;
+            // Same source = same geometry: the NFP cache and the per-source preparation are shared.
+            // The exact pass of simplifiedSearch passes every copy as its own part, in replay
+            // order, and names the part it is a copy of here.
+            poly->source = (static_cast<int>(g_sourceAlias.size()) == part_count) ? g_sourceAlias[i] : i;
             poly->rotationCount = (prot && prot[i] > 0) ? prot[i] : 0;   // per-part rotation override
             poly->Points = outer;
             for (auto& hp : holes) {
@@ -201,10 +209,6 @@ std::vector<int> buildInputs(
 
     return instancePart;
 }
-
-std::vector<int> g_lastOrder;          // see readOutputs
-std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
-bool g_inStage = false;                // true while simplifiedSearch runs its two solves
 
 // Read placement from a solved context into caller output arrays.
 // Returns the number of placed instances; sets nSheetsOut.
@@ -449,7 +453,7 @@ static int simplifiedSearchSolve(
     }
     if (after * 10 > before * 8) return -2;        // under 20 % fewer vertices: not worth two passes
 
-    struct StageGuard { StageGuard() { g_inStage = true; } ~StageGuard() { g_inStage = false; g_seedRotations.clear(); } } guard;
+    struct StageGuard { StageGuard() { g_inStage = true; } ~StageGuard() { g_inStage = false; g_seedRotations.clear(); g_sourceAlias.clear(); } } guard;
 
     // --- stage 1: the search, on the enclosing outlines, without further vertex reduction ---
     NfpParams p1 = *params;
@@ -485,6 +489,7 @@ static int simplifiedSearchSolve(
     std::vector<int> vc2, qty2(n, 1), rot2, hc2, hvc2;
     std::vector<double> xy2, hxy2;
     g_seedRotations.clear();
+    g_sourceAlias.clear();
     for (int k : seq) {
         const int i = instPart[k];
         vc2.push_back(pvc[i]);
@@ -499,6 +504,7 @@ static int simplifiedSearchSolve(
             hxy2.insert(hxy2.end(), phxy + hxy, phxy + hxy + static_cast<size_t>(hv) * 2);
             hxy += static_cast<size_t>(hv) * 2;
         }
+        g_sourceAlias.push_back(i);
         g_seedRotations.push_back(out_sheet_id[k] >= 0 ? static_cast<float>(out_angle[k]) : std::numeric_limits<float>::quiet_NaN());
     }
     NfpParams p2 = *params;
