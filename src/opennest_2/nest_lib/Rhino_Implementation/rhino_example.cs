@@ -5,7 +5,6 @@ using System.Diagnostics;
 using Rhino.Geometry;
 using Rhino;
 using Eto.Forms;
-using Sharp3DBinPacking.Internal;
 using Rhino.Commands;
 using System.Drawing;
 using Rhino.UI;

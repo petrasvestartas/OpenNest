@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "box_packing.h"
 #include "inscribed_circle.h"
 #include "oriented_box.h"
 #include "ring_math.h"
@@ -159,4 +160,24 @@ ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int pl
     for (const Vec3& c : oriented_box(n, xyz, {axis(0), axis(1), axis(2), axis(3)}, plane_ok != 0))
         out_xyz = std::copy(c.begin(), c.end(), out_xyz);
     return 0;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int* out_bin,
+                         double* out_placed) try {
+    if (!bin || n < 0 || !boxes || shuffles < 0 || !out_bin || !out_placed) return ON_ERR_INPUT;
+    const auto dec = [](double v) { return Decimal::from_double(v); };
+    std::vector<Cuboid> cuboids(n);
+    for (int i = 0; i < n; i++, boxes += 4) {
+        Cuboid& c = cuboids[i];
+        c.width = dec(boxes[0]); c.height = dec(boxes[1]); c.depth = dec(boxes[2]); c.weight = dec(boxes[3]);
+        c.index = i;
+    }
+    const auto bins = pack_boxes({dec(bin[0]), dec(bin[1]), dec(bin[2]), dec(bin[3])}, std::move(cuboids), tilt != 0, shuffles);
+    for (size_t k = 0; k < bins.size(); k++)
+        for (const Cuboid& c : bins[k]) {
+            out_bin[c.index] = static_cast<int>(k);
+            double* o = out_placed + 6 * c.index;
+            for (const Decimal* v : {&c.x, &c.y, &c.z, &c.width, &c.height, &c.depth}) *o++ = v->to_double();
+        }
+    return static_cast<int>(bins.size());
 } catch (...) { return ON_ERR_SOLVE; }

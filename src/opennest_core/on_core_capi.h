@@ -124,3 +124,11 @@ ON_API int on_sheet_grid(int source_count, const double* widths, const double* h
 // the plane get the minimum-area rectangle, others the least volume over boxes flush with a face of their
 // convex hull. out_xyz receives 8 corners; corner i is on the far side of axis k when bit k of i is set.
 ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz);
+
+// Packs n boxes into as few equal bins as possible. bin and every box hold width, height, depth, weight;
+// height is vertical, and boxes only turn about the vertical axis unless tilt = 1. shuffles is the number
+// of random orders to try on top of the three fixed ones (fixed seed). out_bin receives the bin of every
+// box, out_placed its x, y, z (y up) and its width, height, depth as placed. Lengths keep 15 significant
+// digits. Returns the number of bins, or ON_ERR_SOLVE when a box fits no bin.
+ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int* out_bin,
+                         double* out_placed);

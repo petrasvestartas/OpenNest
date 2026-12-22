@@ -7,7 +7,7 @@ using Grasshopper2.Parameters;
 using Grasshopper2.UI;
 using GrasshopperIO;
 using Rhino.Geometry;
-using Sharp3DBinPacking;
+using OpenNestCore;
 
 namespace opennest_gh2.components
 {
@@ -124,7 +124,7 @@ namespace opennest_gh2.components
             {
                 if (con == null) continue;
                 var b0_U = new double[n]; var b0_V = new double[n]; var b0_C = new Point3d[n];
-                var cuboids = new Cuboid[n];
+                var cuboids = new PackBox[n];
                 decimal[] size = GeoToBox(con);
 
                 for (int i = 0; i < n; i++)
@@ -138,26 +138,21 @@ namespace opennest_gh2.components
                     decimal d1 = (decimal)boxPlanar.PointAt(0, 0, 0).DistanceTo(boxPlanar.PointAt(0, 1, 0));
                     b0[i] = box;
                     if (d0 > size[3] || d1 > size[4]) continue;
-                    cuboids[i] = new Cuboid((decimal)box.X.Length, (decimal)box.Z.Length, (decimal)box.Y.Length, (decimal)box.Volume, i);
+                    cuboids[i] = new PackBox(box.X.Length, box.Z.Length, box.Y.Length, box.Volume, i);
                     b0_U[i] = box.PointAt(0, 0, 0).DistanceToSquared(box.PointAt(0, 1, 0));
                     b0_V[i] = box.PointAt(0, 0, 0).DistanceToSquared(box.PointAt(1, 0, 0));
                     b0_C[i] = box.Center;
                 }
 
                 var cuboidsClean = cuboids.Where(c => c != null).ToList();
-                var parameter = new BinPackParameter(size[0], size[1], size[2], (decimal)1000000000, false, cuboidsClean);
-                var binPacker = BinPacker.GetDefault(BinPackerVerifyOption.BestOnly);
-                var result = binPacker.Pack(parameter);
-                double dist = 0;
-                foreach (IList<Cuboid> bins in result.BestResult)
+                BoxPacking.Pack((double)size[0], (double)size[1], (double)size[2], 1e9, cuboidsClean);
+                // Only the first bin is used; the next container takes what is left.
+                foreach (PackBox p in cuboidsClean)
                 {
-                    foreach (Cuboid cuboid in bins)
-                    {
-                        b0[(int)cuboid.Tag] = new Box(new Plane(new Point3d((double)cuboid.X + dist, (double)cuboid.Z, (double)cuboid.Y), Vector3d.ZAxis),
-                            new Interval(0, (double)cuboid.Width), new Interval(0, (double)cuboid.Depth), new Interval(0, (double)cuboid.Height));
-                        nested[(int)cuboid.Tag] = true;
-                    }
-                    break;
+                    if (p.Bin != 0) continue;
+                    b0[p.Tag] = new Box(new Plane(new Point3d(p.X, p.Z, p.Y), Vector3d.ZAxis),
+                                        new Interval(0, p.Width), new Interval(0, p.Depth), new Interval(0, p.Height));
+                    nested[p.Tag] = true;
                 }
 
                 for (int i = 0; i < n; i++)

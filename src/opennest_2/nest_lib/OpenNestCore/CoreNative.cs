@@ -78,6 +78,9 @@ namespace OpenNestCore
                                                double[] out_dy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_oriented_box(int n, double[] xyz, double[] plane, int plane_ok, double[] out_xyz);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_pack_boxes(double[] bin, int n, double[] boxes, int tilt, int shuffles,
+                                               int[] out_bin, double[] out_placed);
 
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.
