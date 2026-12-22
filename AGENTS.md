@@ -18,7 +18,8 @@ baking, and the compas_nest bindings.
 - Do not copy an algorithm between Grasshopper 1, Grasshopper 2 and the Rhino
   command. Call the core from all of them.
 - When moving code from C# or Python, compare old and new output first, on
-  ordinary and degenerate input. `tools/core_parity` does this.
+  ordinary and degenerate input. Then add the piece to `src/opennest_core/tests/core_test.py`, which checks
+  the core against rules and stored results.
 
 # Provenance
 

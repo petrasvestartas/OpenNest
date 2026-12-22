@@ -17,6 +17,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
 - Fixed: OpenNest1 with Tolerance 0 nested the convex hull of every part, so notches were lost. 0 now means outlines
   as drawn. Layouts made with 0 change.
+- Fixed: ESC during a batch nest with OpenNestCollision ended only the running batch. It now stops all of them.
 - Fixed: Pack Objects ignored the tolerance value. Above 0 it now tries turns in steps of that angle.
 - Changed: Box Packing uses a new packer. It fills containers better, has no size limit, and leaves out boxes
   that do not fit (with a warning) instead of returning nothing.
