@@ -12,6 +12,23 @@ namespace nest {
 
 // Fast hash combining for integer cache keys (replaces string concatenation)
 namespace {
+    // Env-gated section timers (NFP_PROFILE): accumulated ns per section, printed by the C API.
+    struct ProfTimer {
+        std::atomic<long long>* acc;
+        std::chrono::steady_clock::time_point t0;
+        explicit ProfTimer(std::atomic<long long>* a) : acc(a) {
+            if (acc) t0 = std::chrono::steady_clock::now();
+        }
+        ~ProfTimer() {
+            if (acc) acc->fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                        std::chrono::steady_clock::now() - t0).count());
+        }
+    };
+    inline std::atomic<long long>* prof(int i) {
+        static const bool on = std::getenv("NFP_PROFILE") != nullptr;
+        return on ? &nest::NfpWorker::ProfNs[i] : nullptr;
+    }
+
     inline uint64_t hashCombine(uint64_t seed, uint64_t v) {
         return seed ^ (v + 0x9e3779b97f4a7c15ULL + (seed << 12) + (seed >> 4));
     }
@@ -302,10 +319,26 @@ namespace {
 } // anonymous namespace
 
 // --- Static member initialization ---
+std::atomic<long long> NfpWorker::ProfNs[8];
 bool NfpWorker::EnableCaches = true;
 bool NfpWorker::UseParallel = false;
 std::atomic<bool> NfpWorker::Abort{false};
 std::atomic<long long> NfpWorker::DeadlineSteadyMs{0};
+
+int NfpWorker::maxThreads() {
+    // One cap for every thread fan-out of the engine. NFP_THREADS (>0) limits it, e.g. on a shared
+    // machine; the thread count never changes a result (see launchWorkersParallel).
+    static const int cap = []() {
+        int hw = static_cast<int>(std::thread::hardware_concurrency());
+        if (hw < 1) hw = 1;
+        if (const char* e = std::getenv("NFP_THREADS")) {
+            int t = std::atoi(e);
+            if (t > 0) hw = t;
+        }
+        return hw;
+    }();
+    return cap;
+}
 
 bool NfpWorker::aborted() {
     if (Abort.load(std::memory_order_relaxed)) return true;
@@ -1506,6 +1539,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 }
 
                 for (int jj = startIndex; jj < static_cast<int>(placed.size()); jj++) {
+                    ProfTimer ptNfp(prof(0));
                     auto nfpRaw = getOuterNfp(*placed[jj], *candPart, 0);
                     if (!nfpRaw) {
                         localError = true;
@@ -1518,9 +1552,13 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 if (localError) return;
 
                 Clipper2Lib::Paths64 unionResult;
-                if (!clipperOp.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, unionResult)) {
-                    return;
+                {
+                    ProfTimer ptU(prof(1));
+                    if (!clipperOp.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, unionResult)) {
+                        return;
+                    }
                 }
+                ProfTimer ptRest(prof(2));
 
                 // Difference with sheet polygon
                 Clipper2Lib::Clipper64 clipper2;
@@ -1693,14 +1731,20 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
             // Evaluate rotation candidates in parallel
             if (UseParallel && numCands > 1) {
-                int numThreads = std::min(static_cast<int>(std::thread::hardware_concurrency()), numCands);
+                int numThreads = std::min(maxThreads(), numCands);
                 if (numThreads < 1) numThreads = 1;
 
+                std::atomic<int> nextCand{0};
+                auto candWorker = [&]() {
+                    for (;;) {
+                        int ci = nextCand.fetch_add(1);
+                        if (ci >= numCands) break;
+                        evalCandidate(ci);
+                    }
+                };
                 std::vector<std::thread> threads;
-                for (int ci = 1; ci < numCands; ci++) {
-                    threads.emplace_back(evalCandidate, ci);
-                }
-                evalCandidate(0);
+                for (int t = 1; t < numThreads; t++) threads.emplace_back(candWorker);
+                candWorker();
                 for (auto& t : threads) t.join();
             } else {
                 for (int ci = 0; ci < numCands; ci++) {
@@ -2349,7 +2393,7 @@ void NfpWorker::thenIterate(NfpPair& processed, const std::vector<std::shared_pt
 void NfpWorker::thenDeepNest(std::vector<NfpPair>& processed, const std::vector<std::shared_ptr<NFP>>& parts) {
     if (UseParallel && processed.size() > 1) {
         int n = static_cast<int>(processed.size());
-        int numThreads = std::min(static_cast<int>(std::thread::hardware_concurrency()), n);
+        int numThreads = std::min(maxThreads(), n);
         if (numThreads < 1) numThreads = 1;
 
         auto worker = [&](int threadId) {
@@ -2384,7 +2428,7 @@ std::vector<NfpPair> NfpWorker::pmapDeepNest(std::vector<NfpPair>& pairs) {
 
     if (UseParallel && pairs.size() > 1) {
         int n = static_cast<int>(pairs.size());
-        int numThreads = std::min(static_cast<int>(std::thread::hardware_concurrency()), n);
+        int numThreads = std::min(maxThreads(), n);
         if (numThreads < 1) numThreads = 1;
 
         auto worker = [&](int threadId) {

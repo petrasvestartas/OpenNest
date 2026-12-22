@@ -96,7 +96,10 @@ public:
     // parts end up unplaced, never overlapping.
     static std::atomic<bool> Abort;
     static std::atomic<long long> DeadlineSteadyMs;
+    static std::atomic<long long> ProfNs[8];   // NFP_PROFILE section timers (ns)
     static bool aborted();
+    // Upper bound on worker threads for every parallel section (hardware threads, or NFP_THREADS).
+    static int maxThreads();
 
     // --- Instance caches (per-NfpWorker, protected by cacheMutex_) ---
     std::unordered_map<uint64_t, std::vector<std::shared_ptr<NFP>>> cacheProcess;

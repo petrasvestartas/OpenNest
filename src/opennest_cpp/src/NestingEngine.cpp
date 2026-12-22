@@ -464,12 +464,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         NfpWorker::UseParallel = false;                   // no nested threads inside a candidate
         int total = static_cast<int>(datas.size());
         std::atomic<int> nextIdx{0};
-        int hw = static_cast<int>(std::thread::hardware_concurrency());
-        int nthreads = std::min(hw > 0 ? hw : 1, total);
-        if (const char* tEnv = std::getenv("NFP_THREADS")) {   // experimentation knob
-            int t = std::atoi(tEnv);
-            if (t > 0) nthreads = std::min(t, total);
-        }
+        int nthreads = std::min(NfpWorker::maxThreads(), total);
         if (nthreads < 1) nthreads = 1;
 
         auto worker = [&]() {
