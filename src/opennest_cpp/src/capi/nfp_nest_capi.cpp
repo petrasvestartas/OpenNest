@@ -116,7 +116,7 @@ NestConfig toConfig(const NfpParams* p) {
     return c;
 }
 
-std::vector<int> g_sourceAlias;        // see buildInputs; set only around the exact pass
+std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
 std::vector<int> g_lastOrder;          // see readOutputs
 std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
 bool g_inStage = false;                // true while simplifiedSearch runs its two solves
@@ -170,9 +170,7 @@ std::vector<int> buildInputs(
             // collapsed onto one sheet, stacked). Number them here, where they are created.
             poly->Id = static_cast<int>(ctx.Polygons.size());
             // Same source = same geometry: the NFP cache and the per-source preparation are shared.
-            // The exact pass of simplifiedSearch passes every copy as its own part, in replay
-            // order, and names the part it is a copy of here.
-            poly->source = (static_cast<int>(g_sourceAlias.size()) == part_count) ? g_sourceAlias[i] : i;
+            poly->source = i;
             poly->rotationCount = (prot && prot[i] > 0) ? prot[i] : 0;   // per-part rotation override
             poly->Points = outer;
             for (auto& hp : holes) {
@@ -506,7 +504,11 @@ static int simplifiedSearchSolve(
             hxy2.insert(hxy2.end(), phxy + hxy, phxy + hxy + static_cast<size_t>(hv) * 2);
             hxy += static_cast<size_t>(hv) * 2;
         }
-        g_sourceAlias.push_back(i);
+        {   // copies of one part share NFPs: name the first instance with the same geometry
+            int first = static_cast<int>(g_sourceAlias.size());
+            for (int j = 0; j < first; j++) if (instPart[seq[j]] == i) { first = j; break; }
+            g_sourceAlias.push_back(first);
+        }
         g_seedRotations.push_back(out_sheet_id[k] >= 0 ? static_cast<float>(out_angle[k]) : std::numeric_limits<float>::quiet_NaN());
     }
     NfpParams p2 = *params;
@@ -614,6 +616,8 @@ NFP_API int nfp_nest_ex(
     NestConfig cfg = toConfig(params);
     cfg.inputOrder = (options && options->inputOrder != 0) || envNumber("NFP_X_INPUTORDER", 0) != 0;   // env: benchmarks only
     if (cfg.inputOrder && !g_seedRotations.empty()) cfg.seedRotations = g_seedRotations;
+    if (cfg.inputOrder && static_cast<int>(g_sourceAlias.size()) == part_count) cfg.sourceAlias = g_sourceAlias;
+    g_sourceAlias.clear();
     g_seedRotations.clear();
     {
         auto has = [&](size_t offset) { return options && options->structSize >= static_cast<int>(offset + sizeof(int)); };
