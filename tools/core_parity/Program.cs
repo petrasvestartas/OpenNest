@@ -8,6 +8,7 @@ namespace core_parity
             LayoutChecks.Run();
             BoxChecks.Run();
             PackingChecks.Run();
+            SimplifyChecks.Run();
             return Check.Report();
         }
     }

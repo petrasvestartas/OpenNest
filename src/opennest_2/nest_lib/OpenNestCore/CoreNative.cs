@@ -68,6 +68,9 @@ namespace OpenNestCore
                                                   out int probes);
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_simplify_outline(int n, double[] xy, double amount, int max_out, double[] out_xy,
+                                                     out double offset);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_inscribed_circle(int outline_count, int[] point_counts, double[] xyz, double scale,
                                                      double[] result);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]

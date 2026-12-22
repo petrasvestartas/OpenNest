@@ -27,6 +27,26 @@ namespace OpenNestCore
             return CoreNative.on_ring_area(n, FlattenXY(ring, n));
         }
 
+        // Outline with fewer vertices that still holds every vertex of the original; `offset` is how far it had to
+        // grow for that. Closed, at Z = 0. Null when there is no outline left.
+        public static Polyline simplify(Polyline outline, double amount, out double offset)
+        {
+            offset = 0.0;
+            int n = outline.Count;
+            if (n >= 2 && outline[0].DistanceTo(outline[n - 1]) < 1e-9) n--;
+            if (n < 3) return null;
+            double[] xy = FlattenXY(outline, n);
+            double grown = 0.0;
+            double[] ring = CoreNative.Buffer<double>(2 * n + 16, 2, (max, buf) =>
+                CoreNative.on_simplify_outline(n, xy, amount, max, buf, out grown));
+            if (ring == null) return null;
+            offset = grown;
+            var result = new Polyline();
+            for (int i = 0; i < ring.Length; i += 2) result.Add(new Point3d(ring[i], ring[i + 1], 0));
+            if (result.Count > 0) result.Add(result[0]);
+            return result;
+        }
+
         // Pieces that tile "bounding box minus outline", at the outline's elevation. Not closed.
         public static List<Polyline> frame_keepouts(Polyline outline)
         {

@@ -97,6 +97,13 @@ ON_API double on_max_escape(int n, const double* xy, on_curve_point at, void* us
                             const double* seeds, int outside, int probes_per_chord, int budget,
                             int* out_probes);
 
+// Drops vertices from an outline so that every original vertex stays inside or on the result: reduces by
+// `amount` (Douglas-Peucker distance), then grows the outline by the largest escape. out_offset receives
+// that distance. amount 0 only removes self-intersections and redundant vertices. The result is
+// counter-clockwise. Returns the number of points, or the negated number when max_out is too small.
+ON_API int on_simplify_outline(int n, const double* xy, double amount, int max_out, double* out_xy,
+                               double* out_offset);
+
 // ---- circles, sheets ---------------------------------------------------------------------------------
 
 // Largest circle inside a set of closed outlines. xyz holds the outlines one after the other, each one

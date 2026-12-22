@@ -17,5 +17,6 @@
     <Compile Include="*.cs;ConvexHull\**\*.cs;BinPacking2\**\*.cs" />
     <Compile Include="..\RhinoStub.cs" />
     <Compile Include="$(Src)nest_rhino_lib\Text\Util\Clipper.cs" />
+    <Compile Include="$(Src)nest_lib\Clipper\clipper.cs" />
   </ItemGroup>
 </Project>

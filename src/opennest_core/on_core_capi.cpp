@@ -6,6 +6,7 @@
 #include "box_packing.h"
 #include "inscribed_circle.h"
 #include "oriented_box.h"
+#include "outline_simplify.h"
 #include "ring_math.h"
 #include "sheet_layout.h"
 
@@ -116,6 +117,16 @@ ON_API double on_max_escape(int n, const double* xy, on_curve_point at, void* us
     if (out_probes) *out_probes = probes;
     return worst;
 } catch (...) { return -1.0; }
+
+ON_API int on_simplify_outline(int n, const double* xy, double amount, int max_out, double* out_xy,
+                               double* out_offset) try {
+    if (n < 3 || !xy || !out_xy || !out_offset) return ON_ERR_INPUT;
+    const auto ring = simplify_outline({n, xy}, amount, *out_offset);
+    const int count = static_cast<int>(ring.size() / 2);
+    if (count > max_out) return -count;
+    std::copy(ring.begin(), ring.end(), out_xy);
+    return count;
+} catch (...) { return ON_ERR_SOLVE; }
 
 ON_API int on_inscribed_circle(int outline_count, const int* point_counts, const double* xyz, double scale,
                                double* out) try {
