@@ -898,6 +898,7 @@ static int np_nest_impl(
         g_iter_count = 0;
         g_iter_pub.store(0, std::memory_order_relaxed);   // reset the host-facing progress sum
         g_cancel.store(false);   // clear any stale cancel from a previous (cancelled) run
+        g_time_limit_at.store(0.0);   // and a time limit a failed run may have left behind
 
         // Adaptive preview vs quality (the C ABI owns these globals; set them every call). A tiny
         // iteration budget runs a FAST rough look — few best-of-N workers + lean poles, ~sub-second —
@@ -1308,9 +1309,9 @@ static int np_nest_impl(
             }
 
             if (use_group_fill) {
-                auto base = [&]() -> Sheets {
-                    if (dims_uniform(&sheet_dims)) return bin_pack_columns(nest_parts, engine, sheet_w, sheet_h, budget, max_bins, holes_arg, s, pub);
-                    return greedy_fill(nest_parts, engine, sheet_w, sheet_h, budget, max_bins, holes_arg, s, pub, &sheet_dims);
+                auto base = [&](double base_budget) -> Sheets {
+                    if (dims_uniform(&sheet_dims)) return bin_pack_columns(nest_parts, engine, sheet_w, sheet_h, base_budget, max_bins, holes_arg, s, pub);
+                    return greedy_fill(nest_parts, engine, sheet_w, sheet_h, base_budget, max_bins, holes_arg, s, pub, &sheet_dims);
                 };
                 return group_fill(nest_parts, engine, gf_dims, gf_holes, budget, s, n_threads, g_iter_mode,
                                   fill_holes ? &gf_part_holes : nullptr, base, gf_defects,

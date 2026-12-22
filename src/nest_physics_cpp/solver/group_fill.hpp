@@ -809,15 +809,15 @@ inline Sheets gf_to_sheets(const GfEnv& E, const GfLayout& L) {
     return out;
 }
 
-// Entry point. `slots_in` = every sheet the job may use (size + sheet-local keep-outs). `baseline` runs the plain
-// fit 2 / fit 0 solve (called on this thread with all n_threads workers); `defects` = the C ABI's exact final
+// Entry point. `slots_in` = every sheet the job may use (size + sheet-local keep-outs). `baseline(budget)` runs the
+// plain fit 2 / fit 0 solve with that budget (called on this thread with all n_threads workers); `defects` = the C ABI's exact final
 // verification (overlap pairs + out-of-bounds) of a candidate in this part index space.
 inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const CollisionConfig& engine,
                          const std::vector<std::pair<f32, f32>>& slot_dims,
                          const std::vector<std::vector<Polygon>>& slot_holes,
                          double budget, uint64_t seed, int n_threads, bool iter_mode,
                          const std::vector<std::vector<Polygon>>* part_holes,
-                         const std::function<Sheets()>& baseline,
+                         const std::function<Sheets(double)>& baseline,
                          const std::function<int(const Sheets&)>& defects,
                          const std::function<std::optional<Polygon>(const Polygon&)>& shrink = {}) {
     const double t0 = now_seconds();
@@ -864,8 +864,14 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
     double max_usable = 0.0; f32 max_dim = 0.0f;
     for (const auto& S : E.slots) { max_usable = std::max(max_usable, S.usable); max_dim = max_f(max_dim, max_f(S.W, S.H)); }
     const int k_lb = std::max(1, (int)std::ceil(E.total_area / max_usable - 1e-9));
+    // The chains used to get the whole time and the baseline member the whole time once more, and a pack that began
+    // before the deadline ran its retries to their end: a 10 s request took 22 s. Now the chains get
+    // NP_FM3_CHAIN_FRAC (0.5) of the seconds when a baseline member follows, the baseline gets what is left, and
+    // g_time_limit_at stops every strip run of a phase at the end of that phase.
+    const double chain_secs = budget * (baseline && gf_env_i("NP_FM3_BASELINE", 1) != 0
+                                            ? std::min(1.0, std::max(0.05, gf_env_d("NP_FM3_CHAIN_FRAC", 0.5))) : 1.0);
     if (iter_mode) E.B = budget * gf_env_d("NP_FM3_PACK_FRAC", 1.0);
-    else { E.deadline = t0 + budget; E.B = budget / (double)(3 * k_lb + 10); }
+    else { E.deadline = t0 + chain_secs; E.B = chain_secs / (double)(3 * k_lb + 10); g_time_limit_at.store(E.deadline); }
     E.prio_retries = std::max(0, gf_env_i("NP_FM3_PRIO_RETRIES", 2));
     E.target = gf_env_d("NP_FM3_TARGET", 0.90);
     E.knap_max = std::max(1, gf_env_i("NP_FM3_KNAP_MAX", 24));
@@ -938,13 +944,15 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
     if (want_base) {
         unsigned saved = g_n_workers;
         g_n_workers = (unsigned)n_threads;
-        Sheets b = baseline();
+        if (!iter_mode) g_time_limit_at.store(t0 + budget);
+        Sheets b = baseline(iter_mode ? budget : std::max(0.05, t0 + budget - now_seconds()));
         g_n_workers = saved;
         ran_base = true;
         int d = defects ? defects(b) : 0;
         base_rank = gf_rank_sheets(b, N, E.area, dims_of);
         if (d == 0 && (!have || gf_rank_better(base_rank, best_rank))) { best = std::move(b); best_rank = base_rank; best_tag = "baseline"; have = true; }
     }
+    if (!iter_mode) g_time_limit_at.store(0.0);
     if (!have) { best = Sheets(); best.ok = false; }
     std::fprintf(stderr, "[np] fit_mode 3: winner %s: %d sheet(s), unplaced %d | plates %zu long %d, tests %d+%d (%d feasible), covers %zu, chains %d, baseline %s | %.1fs (tests %.1fs, chains %.1fs)\n",
                  have ? best_tag.c_str() : "none", best_rank.sheets, best_rank.unplaced, E.plates.size(), n_long, T.n_tests, T.n_upgrades, T.n_feasible,
