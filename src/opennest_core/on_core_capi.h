@@ -108,9 +108,9 @@ ON_API int on_simplify_outline(int n, const double* xy, double amount, int max_o
 
 // Largest circle inside a set of closed outlines. xyz holds the outlines one after the other, each one
 // repeating its first point at the end; the outline with the largest bounding box is the container, the
-// others are holes. x,y are the plane coordinates. `scale` raises the precision above one model unit.
-// Coordinates are cut to whole model units first. out receives centre x, centre y, radius (negative when
-// there is no inside). Returns 0, or ON_ERR_SOLVE when the container has no width.
+// others are holes. x,y are the plane coordinates. The radius is at most 1/scale units or 0.1 % of the
+// container's width too small, whichever is finer (scale <= 0 counts as 1). out receives centre x, centre y,
+// radius (negative when there is no inside). Returns 0, or ON_ERR_SOLVE when the container has no width.
 ON_API int on_inscribed_circle(int outline_count, const int* point_counts, const double* xyz, double scale,
                                double* out);
 
@@ -146,10 +146,10 @@ ON_API int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut
 // convex hull. out_xyz receives 8 corners; corner i is on the far side of axis k when bit k of i is set.
 ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz);
 
-// Packs n boxes into as few equal bins as possible. bin and every box hold width, height, depth, weight;
-// height is vertical, and boxes only turn about the vertical axis unless tilt = 1. shuffles is the number
-// of random orders to try on top of the three fixed ones (fixed seed). out_bin receives the bin of every
-// box, out_placed its x, y, z (y up) and its width, height, depth as placed. Lengths keep 15 significant
-// digits. Returns the number of bins, or ON_ERR_SOLVE when a box fits no bin.
-ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int* out_bin,
-                         double* out_placed);
+// Packs n boxes into up to max_bins equal bins, filling each as full as it can. bin and every box hold
+// width, height, depth (above 0 for the bin); height is vertical, and boxes only turn about the vertical axis unless
+// tilt = 1. shuffles is the number of random orders to try on top of the fixed ones (fixed seed). out_bin
+// receives the bin of every box, or -1 for a box that does not fit or found no room; out_placed its
+// x, y, z (y up) and its width, height, depth as placed. Returns the number of bins used.
+ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int max_bins,
+                         int* out_bin, double* out_placed);

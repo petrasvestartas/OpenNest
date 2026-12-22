@@ -18,7 +18,7 @@ Finds the largest circle that fits inside each closed polyline.
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Polylines** (P) | Curve | list | Closed polylines to inscribe a circle in; smooth curves must be converted to polylines first |
-| **Tolerance** (T) | Number | item | Precision of the fit _Default: 10._ |
+| **Tolerance** (T) | Number | item | Fineness of the search: higher is finer. The radius is at most 1/T units or 0.1 % of the outline's width too small. _Default: 10._ |
 
 ## Outputs
 

@@ -1,5 +1,6 @@
 #include "on_core_capi.h"
 
+#include <cmath>
 #include <algorithm>
 #include <vector>
 
@@ -173,24 +174,22 @@ ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int pl
     return 0;
 } catch (...) { return ON_ERR_SOLVE; }
 
-ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int* out_bin,
-                         double* out_placed) try {
-    if (!bin || n < 0 || !boxes || shuffles < 0 || !out_bin || !out_placed) return ON_ERR_INPUT;
-    const auto dec = [](double v) { return Decimal::from_double(v); };
-    std::vector<Cuboid> cuboids(n);
-    for (int i = 0; i < n; i++, boxes += 4) {
-        Cuboid& c = cuboids[i];
-        c.width = dec(boxes[0]); c.height = dec(boxes[1]); c.depth = dec(boxes[2]); c.weight = dec(boxes[3]);
-        c.index = i;
+ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int max_bins,
+                         int* out_bin, double* out_placed) try {
+    if (!bin || n < 0 || !boxes || shuffles < 0 || max_bins < 1 || !out_bin || !out_placed) return ON_ERR_INPUT;
+    for (int k = 0; k < 3; k++) if (!(bin[k] > 0) || !std::isfinite(bin[k])) return ON_ERR_INPUT;
+    std::vector<PackItem> items(n);
+    for (int i = 0; i < n; i++, boxes += 3) {
+        for (int k = 0; k < 3; k++) if (!(boxes[k] >= 0) || !std::isfinite(boxes[k])) return ON_ERR_INPUT;
+        items[i].width = boxes[0]; items[i].height = boxes[1]; items[i].depth = boxes[2];
     }
-    const auto bins = pack_boxes({dec(bin[0]), dec(bin[1]), dec(bin[2]), dec(bin[3])}, std::move(cuboids), tilt != 0, shuffles);
-    for (size_t k = 0; k < bins.size(); k++)
-        for (const Cuboid& c : bins[k]) {
-            out_bin[c.index] = static_cast<int>(k);
-            double* o = out_placed + 6 * c.index;
-            for (const Decimal* v : {&c.x, &c.y, &c.z, &c.width, &c.height, &c.depth}) *o++ = v->to_double();
-        }
-    return static_cast<int>(bins.size());
+    const int bins = pack_boxes(bin[0], bin[1], bin[2], items, tilt != 0, shuffles, max_bins);
+    for (int i = 0; i < n; i++) {
+        const PackItem& p = items[i];
+        out_bin[i] = p.bin;
+        for (const double v : {p.x, p.y, p.z, p.width, p.height, p.depth}) *out_placed++ = v;
+    }
+    return bins;
 } catch (...) { return ON_ERR_SOLVE; }
 
 ON_API int on_sheet_copies(double part_area, double sheet_area) { return sheet_copies(part_area, sheet_area); }

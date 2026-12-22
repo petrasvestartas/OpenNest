@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Collections.Generic;
 using Grasshopper.Kernel;
 using Rhino.Geometry;
@@ -80,7 +81,7 @@ namespace opennest_2
 
                             if ((d0 > size[3]) || (d1 > size[4]))
                                 continue;
-                            cuboids[i] = (new PackBox(box.X.Length, box.Z.Length, box.Y.Length, box.Volume, i));
+                            cuboids[i] = new PackBox(box.X.Length, box.Z.Length, box.Y.Length, i);
 
                             b0_U[i] = (box.PointAt(0, 0, 0).DistanceToSquared(box.PointAt(0, 1, 0)));
                             b0_V[i] = (box.PointAt(0, 0, 0).DistanceToSquared(box.PointAt(1, 0, 0)));
@@ -99,9 +100,9 @@ namespace opennest_2
                         }
 
                         // Define the cuboids to pack
-                        BoxPacking.Pack((double)size[0], (double)size[1], (double)size[2], 1e9, cuboidsClean);
+                        BoxPacking.Pack((double)size[0], (double)size[1], (double)size[2], cuboidsClean);
 
-                        // Only the first bin is used; the next container takes what is left.
+                        // The next container takes what is left.
                         foreach (PackBox p in cuboidsClean)
                         {
                             if (p.Bin != 0) continue;
@@ -168,6 +169,10 @@ namespace opennest_2
 
 
                     
+                    int left_out = nested.Count(done => !done);
+                    if (left_out > 0)
+                        AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, left_out + " box(es) do not fit into the containers and were left where they are.");
+
                     //Output
                     DA.SetDataList(0, b0);
                     DA.SetDataList(1, xforms);
@@ -178,7 +183,7 @@ namespace opennest_2
 
                 }//if there are more than one object
             }catch(Exception e) {
-                Rhino.RhinoApp.WriteLine(e.ToString());
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, e.Message);
             }
 
         }

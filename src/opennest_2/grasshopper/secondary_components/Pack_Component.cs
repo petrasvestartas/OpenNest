@@ -24,7 +24,7 @@ namespace opennest_2
             pManager.AddPlaneParameter("Plane", "P", "Base plane to orient from 3D to 2D", GH_ParamAccess.tree);
             pManager.AddNumberParameter("X", "X", "Offset Distance, negative number will not include bbox", GH_ParamAccess.item, 1);
             pManager.AddNumberParameter("Y", "Y", "Offset Distance, negative number will not include bbox", GH_ParamAccess.item, 1);
-            pManager.AddNumberParameter("tolerance", "t", "Rotates objects by t in radians until Math.Pi and takes one with min bounding box", GH_ParamAccess.item, 0);
+            pManager.AddNumberParameter("tolerance", "t", "0 = keep the orientation. Above 0 = try turns in steps of t radians (0.01 or more) and keep the one with the smallest bounding rectangle, long side along X.", GH_ParamAccess.item, 0);
             pManager[2].Optional = true;
             pManager[3].Optional = true;
             pManager[4].Optional = true;
@@ -47,8 +47,7 @@ namespace opennest_2
 
             double x = 1;
             double y = 1;
-            double max = 3.14;
-            double t = 3.14;
+            double t = 0;
 
            
 
@@ -60,8 +59,9 @@ namespace opennest_2
             DA.GetData(3, ref y);
             DA.GetData(4, ref t);
             bool noRotation = (t == 0);
-            t = 3.14;
-           t = Math.Max(t, 0.01);
+            // The bounding rectangle repeats every quarter turn.
+            double max = noRotation ? 0 : Math.PI * 0.5;
+            t = Math.Max(Math.Abs(t), 0.01);
 
           
 
@@ -98,7 +98,7 @@ namespace opennest_2
                         BoundingBox bbox = g1.Boundingbox;
                         double vol = 0.0;
                         Transform rotation_ =new Transform();
-                        for (double k = 0.0; k < max; k += t) {
+                        for (double k = 0.0; k == 0.0 || k < max; k += t) {
 
                             Transform rotation = (noRotation) ? Transform.Rotation(0, bbox.Center) : Transform.Rotation(k, bbox.Center);
 
@@ -109,7 +109,7 @@ namespace opennest_2
                             BoundingBox tempBox = g1Temp.Boundingbox;
                             Box bb;
                         
-                            double tempVol = new Box(tempBox).Volume;
+                            double tempVol = tempBox.Diagonal.X * tempBox.Diagonal.Y;   // turns keep the height
                             //Line[] edges = tempBox.GetEdges();
 
                             if (k == 0.0) {
@@ -118,7 +118,7 @@ namespace opennest_2
                                 rotation_ = rotation;
                                 bbox = tempBox;
                             } else {
-                                if (vol > tempVol) {
+                                if (vol * (1 - 1e-9) > tempVol) {
                                     vol = tempVol;
                                     g1_ = g1Temp;
                                     rotation_ = rotation;

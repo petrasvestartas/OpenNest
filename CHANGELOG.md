@@ -8,6 +8,17 @@ GitHub Releases. Each entry describes what the release actually changed.
 > the previous tag), so a clear commit subject per push becomes the changelog line — refine an entry
 > here anytime if you want more detail.
 
+## [Unreleased]
+- **Changed: Copies in Grasshopper 1.** A shorter Copies list now repeats as a pattern in Geometry, Geometry
+  (Surfaces) and Geometry (Rhino), as in Grasshopper 2: 2, 3 over five parts gives 2, 3, 2, 3, 2. Before, the
+  missing parts got the first value (2, 3, 2, 2, 2) or, in Geometry (Rhino), every part got 1. **Definitions
+  with a list shorter or longer than the number of parts can nest different quantities.** One value, or one
+  per part, works as before (in Geometry (Rhino) one value now applies to all parts).
+- Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
+- Fixed: Pack Objects ignored the tolerance value. Above 0 it now tries turns in steps of that angle.
+- Changed: Box Packing uses a new packer. It fills containers better, has no size limit, and leaves out boxes
+  that do not fit (with a warning) instead of returning nothing.
+
 ## [2.96.0.0] - 2026-09-07
 - Add GitHub Sponsors FUNDING.yml
 

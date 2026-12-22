@@ -55,7 +55,7 @@ namespace opennest_2
             pManager.AddGeometryParameter( "Outlines", "Outlines", "Closed curves OR planar surfaces (cast per type internally).\nIf geometries have holes, create a data-tree first. \nPlace each element into indivdual branch. \nOtherwise the algoritm will try to order polylines by checking possible holes.", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Simplify", "Simplify", "segment divisions \n0 = KEEP ALL vertices (no simplification - best for nesting fine outlines) \nx>0 divides by distance \nx<0 max 3 points per sub-segment (merges colinear within 10deg)", GH_ParamAccess.item,  -100);
             pManager.AddBooleanParameter("Hull", "Hull", "Replace each outline with its convex hull", GH_ParamAccess.item, false );
-            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part", GH_ParamAccess.list);
+            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part: one value for all parts, or one per part (a shorter list repeats). Empty = 1.", GH_ParamAccess.list);
             pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nParts: outer grows / holes shrink so placed parts keep this gap.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
             pManager.AddIntegerParameter("Rotations", "Rotations",
                 "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
@@ -223,8 +223,6 @@ namespace opennest_2
                 curves.Add(curve_list.ToArray());
 
 
-                if (copies.Count == 0)
-                    copies.Add(1);
             }
 
             // If user gives a FLAT LIST of curves, each curve becomes its own item AND holes are
@@ -270,10 +268,6 @@ namespace opennest_2
 
 
 
-            for (int i = copies.Count; i< curves.Count; i++)
-            {
-                copies.Add(copies[i%copies.Count]);
-            }
 
             // Rotations are repeated over the parts inside geo_to_nest_geo (expand_rotations).
 

@@ -82,7 +82,7 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_oriented_box(int n, double[] xyz, double[] plane, int plane_ok, double[] out_xyz);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_pack_boxes(double[] bin, int n, double[] boxes, int tilt, int shuffles,
+        public static extern int on_pack_boxes(double[] bin, int n, double[] boxes, int tilt, int shuffles, int max_bins,
                                                int[] out_bin, double[] out_placed);
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]

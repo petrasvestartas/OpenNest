@@ -118,21 +118,21 @@ bool inscribed_circle(const Rings& outlines, double scale, Circle2& out) {
     std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     std::reverse(order.begin(), order.end());
 
-    // KNOWN BUG, kept so existing definitions give the same circle: coordinates are cut to whole model
-    // units BEFORE scaling, so the result is up to a unit off and outlines smaller than a unit fail.
     Rings rings;
     for (const auto& [surface, i] : order) {
         std::vector<double> ring;
         for (size_t k = 0; k + 5 < outlines[i].size(); k += 3) {
-            ring.push_back(std::trunc(outlines[i][k]) * scale);
-            ring.push_back(std::trunc(outlines[i][k + 1]) * scale);
+            ring.push_back(outlines[i][k]);
+            ring.push_back(outlines[i][k + 1]);
         }
         rings.push_back(std::move(ring));
     }
-    if (!pole_of_inaccessibility(rings, 1.0, out)) return false;
-    const double back = 1 / scale;
-    out = {out.x * back, out.y * back, out.r * back};
-    return true;
+    if (rings.empty()) return false;
+    Box box;
+    for (size_t i = 0; i < rings[0].size(); i += 2) box.add(rings[0][i], rings[0][i + 1], 0);
+    // Relative as well, so an outline of a few units or less gets a good circle too.
+    const double relative = 0.001 * std::min(box.x1 - box.x0, box.y1 - box.y0);
+    return pole_of_inaccessibility(rings, std::min(1 / (scale > 0 ? scale : 1.0), relative), out);
 }
 
 } // namespace on_core
