@@ -74,6 +74,7 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
     if (g_geom_fixes) clean = remove_short_edges(std::move(clean));
     if (clean.size() < 3) return std::nullopt;
     try {
+        NP_COUNT(parts_built);
         Polygon raw = Polygon::create(clean);
         Point c = raw.centroid();
         // centroid of the original input = min-corner offset + centroid of the shifted shape.
@@ -478,11 +479,12 @@ inline LiveLayout g_live;
 
 // Optimizer listener that snapshots the running strip layout into g_live on every report.
 struct ProgressListener : SolutionListener {
+    // Reads the snapshot itself. It used to rebuild a whole Layout from it first (a new collision engine with every
+    // part entered into the quadtree) only to read the same three values per part, in the same order.
     void report(ReportType, const StripSolution& sol, const StripInstance&) override {
-        Layout live = Layout::from_snapshot(sol.layout_snapshot);
         std::lock_guard<std::mutex> lk(g_live.mtx);
         g_live.items.clear();
-        live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
+        sol.layout_snapshot.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
             usize gid = (pi.part_id < g_live.sub2glob.size()) ? g_live.sub2glob[pi.part_id] : pi.part_id;
             g_live.items.push_back({ gid, pi.d_transf, pi.shape->bbox.x_min });
         });
