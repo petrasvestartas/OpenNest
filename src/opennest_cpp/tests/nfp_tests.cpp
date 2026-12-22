@@ -479,6 +479,32 @@ static void test_simplified_outlines_keep_the_shape() {
 // placementType 3 = bottom-left: every part goes to the leftmost free position, ties to the
 // lowest. Twelve 30 x 20 bricks (no rotation) on a 100 x 101 sheet must stack into columns from
 // the origin: five per column, x = 0, 30, 60. Types 0 to 2 keep their own rules.
+// NestConfig::skipEquivalentRotations: the symmetry order decides which angles are skipped, so a
+// wrong "symmetric" verdict would lose real orientations.
+static void test_rotational_symmetry_order() {
+    auto ring = [](std::initializer_list<std::pair<double, double>> pts) {
+        nest::NFP p;
+        for (auto& q : pts) p.AddPoint(nest::Point(q.first, q.second));
+        return p;
+    };
+    const double tol = 3e-5;
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {40, 0}, {40, 10}, {0, 10}}), tol) == 2);      // rectangle
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{5, 5}, {25, 5}, {25, 25}, {5, 25}}), tol) == 4);      // square
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {30, 0}, {30, 10}, {10, 10}, {10, 30}, {0, 30}}), tol) == 1);   // L
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {40, 0}, {40, 10}, {0, 10.001}}), tol) == 1);  // almost a rectangle
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {30, 0}, {40, 10}, {10, 10}}), tol) == 2);     // parallelogram
+    nest::NFP disc;
+    for (int i = 0; i < 12; i++) disc.AddPoint(nest::Point(7 + 20 * std::cos(i * M_PI / 6), 3 + 20 * std::sin(i * M_PI / 6)));
+    CHECK(nest::NfpWorker::rotationalSymmetry(disc, tol) == 12);
+    // holes count: one hole off centre breaks the symmetry, two opposite ones keep the half turn
+    auto hole = [&](double x) { return std::make_shared<nest::NFP>(ring({{x, 4}, {x + 2, 4}, {x + 2, 6}, {x, 6}})); };
+    nest::NFP plate = ring({{0, 0}, {40, 0}, {40, 10}, {0, 10}});
+    plate.children.push_back(hole(5));
+    CHECK(nest::NfpWorker::rotationalSymmetry(plate, tol) == 1);
+    plate.children.push_back(hole(33));
+    CHECK(nest::NfpWorker::rotationalSymmetry(plate, tol) == 2);
+}
+
 static void test_bottom_left_fills_columns_from_the_origin() {
     setenv("NFP_THREADS", "1", 1);
     const int counts[] = {4, 4}, qty[] = {12, 1}, rots[] = {1, 1}, holes[] = {0, 0};
@@ -582,6 +608,7 @@ static const Test kTests[] = {
     {"order_search_switch_and_dedup", test_order_search_switch_and_dedup},
     {"simplified_outlines_keep_the_shape", test_simplified_outlines_keep_the_shape},
     {"bottom_left_fills_columns_from_the_origin", test_bottom_left_fills_columns_from_the_origin},
+    {"rotational_symmetry_order", test_rotational_symmetry_order},
     {"simplified_search_with_copies_is_valid", test_simplified_search_with_copies_is_valid},
 };
 
