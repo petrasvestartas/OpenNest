@@ -29,7 +29,8 @@ The simpler outline is then moved outward a little, and holes inward, until the 
 overlap, but the gap between curved edges can be a little larger than you asked for. If a notch only just fits another
 part, a large value makes the notch too narrow.
 
-The [Simplify](simplify.md) component does a similar job on curves and shows the number of vertices that remain. The figure
+The [Simplify](simplify.md) component does a similar job on curves and shows the number of vertices that remain. It outputs
+the simplified curve, so a solver behind it returns that curve and not your original. The figure
 above was made with it.
 
 ## Hull
