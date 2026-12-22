@@ -15,7 +15,7 @@ pocketfft in `nest_spectral_cpp`).
 | `nest_constructive_cpp/` | The **`nest_constructive`** engine (C++): constructive search on identical rectangular sheets (the `OpenNest Constructive` component). Not built or shipped by `publish.yml` yet. | `nest_constructive.dll` / `nest_constructive.dylib` |
 | `opennest_2/` | The **Grasshopper 1 plugin** (C#): the components, the UI, geometry intake, and the wrappers that drive the engines. | `opennest_2.gha` |
 | `opennest_commands/` | The **Rhino command** plug‑in (`OpenNest`). Reuses `opennest_2` via a project reference. | `opennest_commands.rhp` |
-| `opennest_gh2/` | The **Grasshopper 2** plug‑in (Rhino 9 WIP only). | `opennest_gh2.rhp` |
+| `opennest_gh2/` | The **Grasshopper 2** plug‑in (Rhino 9 only). | `opennest_gh2.rhp` |
 | `opennest_job/` | Command-line worker on top of `nest_physics`: JSON job in, JSON result out. | `opennest_job` (exe) |
 | `opennest_service/` | Web page, HTTP API and job queue (Rust) that run `opennest_job`. | `opennest_service` (exe) |
 | `opennest_console/` | Standalone console harness (`net9.0`) for driving the engines outside Rhino. | `opennest_console` (exe) |

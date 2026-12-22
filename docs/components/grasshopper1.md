@@ -6,7 +6,7 @@ Rhino 9. Each component has its own tutorial with a downloadable example — see
 [NestOptions](nest_options.md), [OpenNest Constructive](opennest_constructive.md), [OpenNest3D](opennest3d.md)),
 **Geometry & sheets**, and **Utilities** in the navigation.
 
-Most components also run in [Grasshopper 2](grasshopper2.md), the new editor in Rhino 9 WIP. That page lists the
+Most components also run in [Grasshopper 2](grasshopper2.md), the new editor in Rhino 9. That page lists the
 differences.
 
 !!! note "Rhino 6 and 7 are not supported"

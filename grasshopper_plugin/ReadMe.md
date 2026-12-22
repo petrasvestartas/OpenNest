@@ -41,8 +41,8 @@ Three rules, all easy to break silently:
 ## What is inside a package
 
 The macOS packages and the Rhino-9 Windows package are flat: `manifest.yml`, `icon.png`, `opennest_2.gha`
-with its managed dependencies, the three native engines, `opennest_commands.rhp`, and the manual-load
-`grasshopper2/` subfolder.
+with its managed dependencies, the three native engines, `opennest_commands.rhp`. The
+Rhino 9 packages also have the `grasshopper2/` subfolder with the Grasshopper 2 files, which are loaded by hand.
 
 From the **next** release onwards the **Rhino-8 Windows** package is .NET **multi-targeted** instead, because
 Rhino 8 on Windows runs on either .NET Core or .NET Framework 4.8 (`_SetDotNetRuntime`) and a .NET Core
@@ -53,8 +53,7 @@ opennest-<next version>-rh8_0-win.yak
 ├── manifest.yml     <- ROOT, outside the framework folders (required)
 ├── icon.png
 ├── net48/           <- complete .NET Framework 4.8 payload
-├── net7.0/          <- complete .NET Core payload
-└── grasshopper2/    <- manual-load GH2 download (not a framework name; Rhino ignores it)
+└── net7.0/          <- complete .NET Core payload
 ```
 
 > **Note** — that layout does **not** describe the `.yak` files committed next to this ReadMe. Unzip

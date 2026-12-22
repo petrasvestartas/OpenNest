@@ -43,7 +43,7 @@ do not change or remove existing ones.
 | `src/opennest_service` | Web page, HTTP API and job queue (Rust) that run `opennest_job`. |
 | `src/opennest_2` | `opennest_2.gha` — the C# **Grasshopper 1** plug-in (components) + the shared nesting/`nest_geo`/`nest_sheets` logic the other managed projects reuse. |
 | `src/opennest_commands` | `opennest_commands.rhp` — the **Rhino command** plug-in (`OpenNest` command). Reuses `opennest_2` via a project reference. |
-| `src/opennest_gh2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 WIP only). Built against the Rhino-9 GH2 SDK. |
+| `src/opennest_gh2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 only). Built against the released Grasshopper 2 SDK. |
 | `src/opennest_console` | Console program (`net9.0`) for trying the engines without Rhino. |
 | `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `derive_ghx.py` (the script-made Grasshopper examples), `check_docs.py` (links and example files). |
 | `examples/downloads/{cpp,csharp,python}` | Self-contained, runnable example projects (one per API example) that are zipped into `docs/api/*/downloads/`. |
@@ -143,7 +143,7 @@ dotnet build src/opennest_gh2/opennest_gh2.csproj          -c Release   # Grassh
 |---|---|---|---|
 | `opennest_2` | `opennest_2.gha` | `net7.0-windows`, `net7.0`, `net48` | Grasshopper 1 (Rhino 8, and classic GH in Rhino 9). All three TFMs build against the **Grasshopper 8** SDK — `net48` is the Rhino-8/.NET-Framework build, **not** a Rhino 7 build |
 | `opennest_commands` | `opennest_commands.rhp` | `net8.0-windows`, `net8.0`, `net7.0-windows`, `net7.0`, `net48` | Rhino's command line (the `net8`/RhinoCommon-9 flavor is what loads on Rhino 9) |
-| `opennest_gh2` | `opennest_gh2.rhp` | `net8.0-windows`, `net8.0` | Grasshopper 2 (Rhino 9 WIP only), against the R9 GH2 SDK |
+| `opennest_gh2` | `opennest_gh2.rhp` | `net8.0`, `net48` | Grasshopper 2 (Rhino 9 only). The packages contain the `net8.0` build |
 
 A `PostBuild` target copies each native engine library next to the `.gha`, straight out of its CMake build directory (guarded by `Exists(...)`, so a missing source is skipped — with a build warning, see below):
 
@@ -166,9 +166,23 @@ Run `_PackageManager`, search **OpenNest**, install. The Package Manager picks t
 !!! note "Both Rhino 8 .NET runtimes are covered"
     Rhino 8 on Windows runs on either .NET Core or .NET Framework 4.8 (`_SetDotNetRuntime`), and a .NET Core `.gha` cannot load under .NET Framework. The `rh8_0-win` package therefore ships **both** builds in per-framework folders (`net48/` and `net7.0/`), so the components appear whichever runtime Rhino is on — **no manual runtime switch**. See [§7](#7-how-publishing-works).
 
-### Grasshopper 2 (Rhino 9 WIP) — manual load
+### Grasshopper 2 (Rhino 9) — manual load
 
-GH2 is **not** auto-registered (a Yak-registered GH2 `.rhp` crashes Rhino's plug-in manager). The package drops the GH2 files in a `grasshopper2/` subfolder; you **load `opennest_gh2.rhp` by hand inside Grasshopper 2**. See the [Grasshopper 2 page](components/grasshopper2.md) for the walkthrough.
+The Rhino 9 packages have the Grasshopper 2 files in the subfolder `grasshopper2/`. Load `opennest_gh2.rhp` from there once, inside Grasshopper 2. See the [Grasshopper 2 page](components/grasshopper2.md).
+
+!!! note "To try in Rhino 9: loading without this step"
+    Grasshopper 2 looks for plug-ins in the folders of installed packages, so `opennest_gh2.rhp` could be in the root of the
+    package. In the Rhino 9 WIP this crashed Rhino at the start. Try it before you change the packages, on Windows and on a Mac:
+
+    1. Take a Rhino 9 without OpenNest. Put `opennest_gh2.rhp`, `opennest_2.gha`, `opennest_commands.rhp` and the engines in
+       one folder and start Rhino with the environment variable `RHINO_PACKAGE_DIRS` set to it.
+    2. Rhino starts without "initialization failed". On a Mac use Rhino 9 SR2 or newer: older ones show this message for
+       every Grasshopper 2 plug-in (RH-99884).
+    3. The OpenNest tab is there in Grasshopper 1 and in Grasshopper 2, also when both are open, and each nests an example.
+    4. The command `OpenNest` works before Grasshopper was opened.
+    5. Do the same with a package installed from a local `.yak` file.
+
+    If all of this works, copy the files to the root in `Build-Pkg` (`publish.yml`) and delete the manual step from the docs.
 
 ### Developers — load your local build
 
@@ -189,6 +203,7 @@ path of the library you built, for example `build/nfp/nfp_nest.so`. The Python t
 | Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
 | `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |
 | Web service (Rust) | `cargo test --manifest-path src/opennest_service/Cargo.toml` |
+| Grasshopper 2 plug-in: ids, icons, rules for opening Grasshopper 1 files | `dotnet run -c Release --project tools/gh2_test/gh2_test.csproj` |
 | Documentation | `python tools/check_docs.py`, then `mkdocs build --strict` |
 
 Test the command-line worker with an example job, then check the layout it wrote. The check measures the real gaps
@@ -213,7 +228,7 @@ The web service has an end-to-end test, `src/opennest_service/tests/e2e.py`. It 
 [Command line and web service](api/web_service.md).
 
 !!! warning "What the tests do not cover"
-    The Grasshopper components and the Rhino command have no automatic tests. Try them in Rhino with real geometry before
+    No automatic test runs the Grasshopper components or the Rhino command. Try them in Rhino with real geometry before
     you open a pull request.
 
 ## 7. How publishing works
@@ -232,8 +247,7 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
     ├── manifest.yml          # at the ROOT, outside the framework folders
     ├── icon.png
     ├── net48/                # .NET Framework 4.8 payload  — .gha + managed deps + 3 engines + .rhp
-    ├── net7.0/               # .NET Core payload           — .gha + deps.json/runtimeconfig + 3 engines + .rhp
-    └── grasshopper2/         # unchanged manual-load download (not a framework name, so Rhino skips it)
+    └── net7.0/               # .NET Core payload           — .gha + deps.json/runtimeconfig + 3 engines + .rhp
     ```
 
     !!! note "The committed 2.93.0 packages are still flat"
@@ -244,7 +258,7 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
 
     Rhino picks the folder matching the running runtime. **The package root must contain no `.rhp`/`.gha`** — a single loadable file there switches Rhino back to root-only probing and the `net48/` build is ignored again. The workflow asserts this after staging. `net7.0` is the folder name from McNeel's own guide and rolls forward to newer .NET (the payload is the `net7.0-windows` build).
 - **The other three stay flat, on purpose:** `rh9_0-win` because `opennest_commands` has no RhinoCommon-**9** `net48` build — its `net48` TFM resolves RhinoCommon through the `Grasshopper 8.0.x` package, so a `net48/` folder there would ship a `.rhp` built against RhinoCommon 8, which Rhino 9 refuses to load (a `.rhp`'s load is gated on the SDK it was built against, unlike a `.gha`). Rhino 9's `/netfx` path is deprecated by McNeel anyway. `rh8_0-mac` / `rh9_0-mac` are flat because macOS has no .NET Framework at all — Rhino for Mac is .NET Core only, so there is no second runtime to target.
-- **Grasshopper 2 rides along, never auto-loaded:** `opennest_gh2.rhp` is staged into each package's `grasshopper2/` subfolder (a plain download), so Rhino's plug-in manager never registers it — the user loads it manually in GH2 (Rhino 9 only). There is **no separate `OpenNest_GH2` Yak package**; a GH2 `.rhp` registered as a Yak plug-in makes Rhino's plug-in manager crash on startup.
+- **Grasshopper 2 only in the Rhino 9 packages:** `rh9_0-win` and `rh9_0-mac` have `opennest_gh2.rhp` in the subfolder `grasshopper2/`; the user loads it by hand. There is no separate package for Grasshopper 2. Why it is not in the package root yet: see [§5](#5-run-it-locally).
 - **The guid keywords are hand-written:** `yak build` derives its guid keyword by inspecting the package **root** only, and the multi-targeted `rh8_0-win` root is empty by design — so yak emits `keywords: []`, warns once and still exits 0. Grasshopper's [Package Restore](https://developer.rhino3d.com/guides/yak/package-restore-in-grasshopper/) matches a missing component by plug-in name and then plug-in ID, and our name (`opennest_2`) never matches the package name (`OpenNest`), so those ids are the only restore path. They are declared by hand in both `grasshopper_plugin/*/manifest.yml`, and the **Verify Yak package contents** step re-reads them out of each built `.yak` and fails the release if either is gone.
 - **Every shipped package is re-opened and checked before it is pushed.** Releases up to and including 2.93.0.0 shipped an `rh8_0-win` package with a *single* .NET Core payload in a flat root — `opennest_2.gha` and `opennest_commands.rhp` both carrying `TargetFrameworkAttribute .NETCoreApp,Version=v7.0`, and no `net48/` anywhere — which is why Rhino 8 Windows users left on the .NET Framework runtime saw the package install but no components, and had to run `_SetDotNetRuntime`. Nothing in the release failed while producing it. So **Verify Yak package contents** now unzips each `.yak` and, for every framework payload the workflow staged, asserts: the `.gha`, the `.rhp` and all three native engines are present; the assembly's own `TargetFrameworkAttribute` matches the folder it sits in (a `net48/` folder holding a .NET Core build is rejected, as is a `net48/` folder containing a `runtimeconfig.json`); the `net48/` payload carries the six BCL assemblies .NET Framework 4.8 does not provide (`System.Buffers`, `System.Memory`, `System.Numerics.Vectors`, `System.Runtime.CompilerServices.Unsafe`, `System.Drawing.Common`, `System.Resources.Extensions`) — without them the `.gha` throws `FileNotFoundException` on load, which fails exactly as visibly as shipping no `net48/` at all; and that every file the build emitted for that TFM survived into the zip. A hard-coded policy list additionally requires `rh8_0-win` to be multi-targeted, so *deleting* the framework-folder arguments from its `Build-Pkg` call fails the release instead of quietly reintroducing the bug.
 - **Release + tag:** the run prepends this version's entry to `CHANGELOG.md` (the commit subjects since the previous tag — so don't hand-maintain that file, just write clear commit subjects), commits the bumped manifests + refreshed `.yak` binaries + the changelog, tags `v<version>`, and creates a GitHub Release with the `.yak` files attached. The Yak **push** is skipped when `YAK_TOKEN` is absent; everything else still runs.
