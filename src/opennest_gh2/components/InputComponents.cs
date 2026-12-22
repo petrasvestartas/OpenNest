@@ -4,6 +4,8 @@ using System.Linq;
 using Grasshopper2.Components;
 using Grasshopper2.Data;
 using Grasshopper2.Parameters;
+using Grasshopper2.Parameters.Standard;
+using Grasshopper2.Undo;
 using Grasshopper2.UI;
 using GrasshopperIO;
 using Rhino.Geometry;
@@ -17,7 +19,7 @@ namespace opennest_gh2.components
     {
         public MergeComponent() : base(new Nomen("Merge", "Merge several OpenNest Geometry streams.", "OpenNest", "Input")) { }
         public MergeComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("merge.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("merge");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -29,10 +31,20 @@ namespace opennest_gh2.components
         protected override void Process(IDataAccess access)
         {
             var list = new List<nest_geo>();
-            if (access.GetTree(0, out Tree<nest_geo> a) && a != null) list.AddRange(a.NonNullItems.Where(x => x != null));
-            if (access.GetTree(1, out Tree<nest_geo> b) && b != null) list.AddRange(b.NonNullItems.Where(x => x != null));
+            for (int i = 0; i < Parameters.InputCount; i++)
+                if (access.GetTree(i, out Tree<nest_geo> tree) && tree != null) list.AddRange(tree.NonNullItems.Where(g => g != null));
             if (list.Count == 0) { access.AddWarning("No geometry", "Connect Geometry streams."); return; }
             access.SetItem(0, nest_geo.Merge(list));
+        }
+
+        // The + adds inputs after the first two.
+        public override bool CanCreateParameter(Side side, int index) => side == Side.Input && index >= 2;
+        public override bool CanRemoveParameter(Side side, int index) => side == Side.Input && index >= 2;
+        public override void DoCreateParameter(Side side, int index, ActionList undo)
+            => Parameters.AddInput(new GenericParameter("Geometry", "G", "OpenNest Geometry.", Access.Tree) { Requirement = Requirement.MayBeMissing }, index, undo);
+        public override void VariableParameterMaintenance()
+        {
+            for (int i = 2; i < Parameters.InputCount; i++) Parameters.Input(i).ModifyNameAndInfo("Geometry " + (char)('A' + i), "OpenNest Geometry.");
         }
     }
 
@@ -42,7 +54,7 @@ namespace opennest_gh2.components
     {
         public SheetsSurfacesComponent() : base(new Nomen("Sheets (Surfaces)", "Define nesting sheets from planar surfaces.", "OpenNest", "Input")) { }
         public SheetsSurfacesComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("sheet_surface.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("sheet_surface");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -94,7 +106,7 @@ namespace opennest_gh2.components
     {
         public GeometrySurfacesComponent() : base(new Nomen("Geometry (Surfaces)", "Prepare parts for nesting from planar surfaces.", "OpenNest", "Input")) { }
         public GeometrySurfacesComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("element_surface.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("element_surface");
 
         // First 7 inputs are FIXED (mirror the main Geometry component); +/- only adds extra Attributes ports after.
         private const int FIXED_INPUTS = 7;
@@ -190,7 +202,7 @@ namespace opennest_gh2.components
             var p = new Grasshopper2.Parameters.Standard.GenericParameter(
                 "Attributes", "A", "Extra geometry carried with the matching part branch.", Access.Tree);
             try { p.Requirement = Requirement.MayBeMissing; } catch { }
-            Parameters.AddInput(p, index);
+            Parameters.AddInput(p, index, undo);
         }
         public override void VariableParameterMaintenance()
         {

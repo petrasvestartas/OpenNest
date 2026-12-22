@@ -20,7 +20,7 @@ namespace opennest_gh2.components
 
         public GeometryComponent(IReader reader) : base(reader) { }
 
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => opennest_gh2.icons.SvgVectorIcon.Load("element.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("element");
 
         // The first 8 inputs are fixed; +/- only adds/removes extra Attributes ports after them. Components saved
         // before Keep Order existed have 7: Attributes is at index 6 there, so Keep Order is found by name.
@@ -181,7 +181,7 @@ namespace opennest_gh2.components
             var p = new Grasshopper2.Parameters.Standard.GenericParameter(
                 "Attributes", "A", "Extra geometry carried with the matching part branch.", Access.Tree);
             try { p.Requirement = Requirement.MayBeMissing; } catch { }
-            Parameters.AddInput(p, index);
+            Parameters.AddInput(p, index, undo);
         }
 
         // Keep the extra ports consistently named Attributes 2, Attributes 3, … .

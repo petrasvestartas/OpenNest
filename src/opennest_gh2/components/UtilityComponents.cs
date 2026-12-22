@@ -15,7 +15,7 @@ namespace opennest_gh2.components
     {
         public ProjectComponent() : base(new Nomen("Project to Plane", "Project a polyline onto its best-fit plane.", "OpenNest", "Util")) { }
         public ProjectComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("project.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("project");
 
         protected override void AddInputs(InputAdder inputs) => inputs.AddCurve("Polyline", "P", "Curve to project.");
         protected override void AddOutputs(OutputAdder outputs)

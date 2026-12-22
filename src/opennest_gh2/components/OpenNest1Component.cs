@@ -21,7 +21,7 @@ namespace opennest_gh2.components
             Threading = ThreadingState.SingleThreaded;
         }
         public OpenNest1Component(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("opennest.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("opennest");
 
         protected override void AddInputs(InputAdder inputs)
         {

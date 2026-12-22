@@ -19,7 +19,7 @@ namespace opennest_gh2.components
     {
         public InscribeCircleComponent() : base(new Nomen("Inscribed Circle", "Largest circle that fits inside closed polylines.", "OpenNest", "Util")) { }
         public InscribeCircleComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("inscribe_circle.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("inscribe_circle");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -45,7 +45,7 @@ namespace opennest_gh2.components
     {
         public RegionSlitsComponent() : base(new Nomen("Region Slits", "Cut interlocking slits where planar regions meet.", "OpenNest", "Util")) { }
         public RegionSlitsComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("region_slits.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("region_slits");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -96,7 +96,7 @@ namespace opennest_gh2.components
     {
         public BinPackingComponent() : base(new Nomen("Box Packing", "Pack 3D boxes into a container.", "OpenNest", "Util")) { }
         public BinPackingComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("packing_boxes.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("packing_boxes");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -202,7 +202,7 @@ namespace opennest_gh2.components
     {
         public PcaComponent() : base(new Nomen("Principal Component Analysis", "Edge-aligned oriented bounding box.", "OpenNest", "Util")) { }
         public PcaComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("pca.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("pca");
 
         protected override void AddInputs(InputAdder inputs) => inputs.AddPoint("Points", "P", "Point set to analyze.", Access.Twig);
         protected override void AddOutputs(OutputAdder outputs)

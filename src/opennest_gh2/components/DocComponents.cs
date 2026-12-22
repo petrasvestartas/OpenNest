@@ -20,7 +20,7 @@ namespace opennest_gh2.components
         public TextComponent() : base(new Nomen("Text", "Text outlines as curves for laser/milling.", "OpenNest", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public TextComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("text.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("text");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -73,7 +73,7 @@ namespace opennest_gh2.components
         public TransformGuidComponent() : base(new Nomen("Transform Object", "Transform a referenced Rhino object in place.", "OpenNest", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public TransformGuidComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("transform_element_rhino.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("transform_element_rhino");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -101,7 +101,7 @@ namespace opennest_gh2.components
         public RhinoObjectsComponent() : base(new Nomen("Rhino Objects", "Referenced Rhino objects -> planar Breps for nesting.", "OpenNest", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public RhinoObjectsComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("element_rhino.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("element_rhino");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -170,7 +170,7 @@ namespace opennest_gh2.components
         public UnrollComponent() : base(new Nomen("Unroll", "Unroll a developable Brep/mesh to flat.", "OpenNest", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public UnrollComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("unroll.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("unroll");
 
         protected override void AddInputs(InputAdder inputs)
         {

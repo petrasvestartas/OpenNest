@@ -293,7 +293,7 @@ namespace opennest_gh2.icons
             var runs = new List<List<PointF>>();
             if (string.IsNullOrEmpty(d)) return runs;
             var toks = Regex.Matches(d, @"[MmLlHhVvCcSsQqTtAaZz]|-?\d*\.?\d+(?:e-?\d+)?")
-                            .Select(x => x.Value).ToList();
+                            .Cast<Match>().Select(x => x.Value).ToList();
             int i = 0; double cx = 0, cy = 0, sx = 0, sy = 0; char cmd = ' ';
             List<PointF> cur = null;
             // Last cubic control point, for S/s smooth reflection. Kept EQUAL to the current point after any

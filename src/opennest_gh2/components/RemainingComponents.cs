@@ -19,7 +19,7 @@ namespace opennest_gh2.components
         public GeometryRhinoComponent() : base(new Nomen("Geometry (Rhino)", "Nesting parts from referenced Rhino objects.", "OpenNest", "Input"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public GeometryRhinoComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("nest_rhino_geo.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("nest_rhino_geo");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -93,7 +93,7 @@ namespace opennest_gh2.components
         public SimplifyComponent() : base(new Nomen("Simplify", "Reduce vertex count, auto-offset so the original stays inside.", "OpenNest", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public SimplifyComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("simplify.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("simplify");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -155,7 +155,7 @@ namespace opennest_gh2.components
     {
         public PackComponent() : base(new Nomen("Pack Objects", "Lay objects out in rows (one per branch), oriented from 3D to 2D.", "OpenNest", "Util")) { }
         public PackComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("pack_objects.svg");
+        protected override Grasshopper2.UI.Icon.IIcon IconInternal => NestIcon.Load("pack_objects");
 
         protected override void AddInputs(InputAdder inputs)
         {
