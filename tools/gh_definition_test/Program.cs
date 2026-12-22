@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Xml.Linq;
+using GH_IO.Serialization;
+using Grasshopper.Kernel;
+using Grasshopper.Kernel.Attributes;
+using Grasshopper.Kernel.Parameters;
+using opennest_2;
+
+// A definition saved by an older version must not change how Geometry Srf reads its Attributes, which went from
+// list to tree (forum topic 225628). The inputs of +/- components are built from the file, as done here.
+internal static class Program
+{
+    private static readonly Guid GeometrySrf = new Guid("D5A5685A-5BF3-45A2-1C32-1A54A0D1A10E");
+
+    private static int Main(string[] args)
+    {
+        string root = args.Length > 0 ? args[0] : Path.Combine(Directory.GetCurrentDirectory(), "docs", "components", "files");
+        int components = 0, changedByFile = 0, wrong = 0;
+        foreach (string path in Directory.GetFiles(root, "*.ghx", SearchOption.AllDirectories))
+        {
+            var archive = new GH_Archive();
+            if (!archive.Deserialize_Xml(WithoutBitmaps(path))) throw new Exception("cannot read " + path);
+            var objects = archive.GetRootNode.FindChunk("Definition")?.FindChunk("DefinitionObjects");
+            if (objects == null) continue;
+            for (int i = 0; i < objects.GetInt32("ObjectCount"); i++)
+            {
+                var o = objects.FindChunk("Object", i);
+                if (o == null || o.GetGuid("GUID") != GeometrySrf) continue;
+                components++;
+                var registered = SavedInputs.Access(new[] { Input("Surfaces", GH_ParamAccess.list), Input("Attributes", GH_ParamAccess.tree) });
+                var read = Inputs(o.FindChunk("Container")).ToList();
+                var attributes = read.Single(p => p.Name == "Attributes");
+                if (attributes.Access != GH_ParamAccess.tree) changedByFile++;
+                SavedInputs.PutBack(registered, read);
+                if (attributes.Access == GH_ParamAccess.tree && read[0].Access == GH_ParamAccess.list) continue;
+                wrong++;
+                Console.WriteLine("FAIL " + Path.GetFileName(path) + ": Attributes is " + attributes.Access + ", Surfaces is " + read[0].Access);
+            }
+        }
+        Console.WriteLine(components + " Geometry Srf components read, access changed by the file in " + changedByFile + ", still wrong in " + wrong);
+        // without a file that changes the access the test would prove nothing
+        return wrong == 0 && changedByFile > 0 ? 0 : 1;
+    }
+
+    private static IEnumerable<IGH_Param> Inputs(GH_IReader container)
+    {
+        var data = container.FindChunk("ParameterData");
+        for (int i = 0; i < data.GetInt32("InputCount"); i++)
+        {
+            var p = Input("", GH_ParamAccess.item);
+            try { p.Read(data.FindChunk("InputParam", i)); }
+            catch (FileNotFoundException) { }   // connecting wires needs a document window; the access is read before
+            yield return p;
+        }
+    }
+
+    private static IGH_Param Input(string name, GH_ParamAccess access)
+    {
+        return new Param_GenericObject
+        {
+            Name = name,
+            Access = access,
+            // the reader needs attributes, their constructor needs a window
+            Attributes = (IGH_Attributes)RuntimeHelpers.GetUninitializedObject(typeof(GH_LinkedParamAttributes)),
+        };
+    }
+
+    // Icons and thumbnails cannot be decoded outside Windows and do not matter here.
+    private static string WithoutBitmaps(string path)
+    {
+        var xml = XDocument.Load(path);
+        foreach (var items in xml.Descendants("items").ToList())
+        {
+            items.Elements("item").Where(e => (string)e.Attribute("type_name") == "gh_drawing_bitmap").Remove();
+            items.SetAttributeValue("count", items.Elements("item").Count());
+        }
+        return xml.ToString();
+    }
+}

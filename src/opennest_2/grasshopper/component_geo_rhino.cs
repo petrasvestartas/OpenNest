@@ -70,6 +70,9 @@ namespace opennest_2
             pManager[0].Optional = true;
         }
 
+        // Definitions saved by older versions get the input access registered above, see SavedInputs.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => SavedInputs.Read(this, reader, base.Read);
+
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
             pManager.AddGenericParameter("Geometry", "Geometry", "Assembled nesting geometry to feed the solver", GH_ParamAccess.list);

@@ -14,6 +14,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   missing parts got the first value (2, 3, 2, 2, 2) or, in Geometry (Rhino), every part got 1. **Definitions
   with a list shorter or longer than the number of parts can nest different quantities.** One value, or one
   per part, works as before (in Geometry (Rhino) one value now applies to all parts).
+- Fixed: Geometry (Surfaces) in definitions from older versions, including the example file, stopped with
+  "GetDataTree() can only be called on a parameter with access set to GH_ParamAccess.tree".
 - Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
 - Fixed: Pack Objects ignored the tolerance value. Above 0 it now tries turns in steps of that angle.
 - Changed: Box Packing uses a new packer. It fills containers better, has no size limit, and leaves out boxes
