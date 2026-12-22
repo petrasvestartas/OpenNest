@@ -18,7 +18,7 @@ namespace opennest_2 {
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
 
             pManager.AddCurveParameter("Polylines", "P", "Closed polylines to inscribe circles in",GH_ParamAccess.list);
-            pManager.AddNumberParameter("Tolerance","T","Precision of the fit",GH_ParamAccess.item,10);
+            pManager.AddNumberParameter("Tolerance","T","Fineness of the search: higher is finer. The radius is at most 1/T units or 0.1 % of the outline's width too small.",GH_ParamAccess.item,10);
         }
 
      
@@ -34,9 +34,11 @@ namespace opennest_2 {
             DA.GetDataList(0, curves);
             List<Polyline> plines = new List<Polyline>();
             foreach(Curve c in curves) {
-                c.TryGetPolyline(out Polyline p);
-                plines.Add(p);
+                if (c != null && c.TryGetPolyline(out Polyline p) && p != null) plines.Add(p);
             }
+            if (plines.Count < curves.Count)
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Only closed polylines are used; other curves were skipped.");
+            if (plines.Count == 0) return;
            DA.SetData(0, nest_rhino_lib.InscribeCircle.Compute(plines, tolerance));
         }
 

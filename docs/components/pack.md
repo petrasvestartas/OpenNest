@@ -21,7 +21,7 @@ Lays objects out in a row, orienting each from 3D to 2D with a chosen spacing.
 | **Plane** (P) | Plane | tree | Plane of each object, one per object in matching branches; it is laid flat onto XY |
 | **X** | Number | item | Offset Distance, negative number will not include bbox _Default: 1._ |
 | **Y** | Number | item | Offset Distance, negative number will not include bbox _Default: 1._ |
-| **tolerance** (t) | Number | item | 0 = keep the orientation. Any other value turns objects by 90 degrees where needed so that their long side lies along X. _Default: 0._ |
+| **tolerance** (t) | Number | item | 0 = keep the orientation. Above 0 = try turns in steps of t radians (0.01 or more; 0.0175 is 1 degree) and keep the one with the smallest bounding rectangle, long side along X. _Default: 0._ |
 
 ## Outputs
 

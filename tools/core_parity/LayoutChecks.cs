@@ -18,7 +18,6 @@ namespace core_parity
             HullAndArea();
             Keepouts();
             Grid();
-            Circles();
             Decisions();
         }
 
@@ -121,35 +120,6 @@ namespace core_parity
                 List<Vector3d> b = CoreGeometry.overflow_row(new BoundingBox(sheets), parts.Select(p => new BoundingBox(p)).ToList());
                 for (int i = 0; i < parts.Count; i++) row.Within(Math.Max(Math.Abs(a[i][0] - b[i].X), Math.Abs(a[i][1] - b[i].Y)), "case " + k);
             }
-        }
-
-        static void Circles()
-        {
-            var c = new Check("inscribed circle, model units", 1e-9);
-            var copies = new Check("the two old copies agree", 0);
-            var fails = new Check("inscribed circle, same inputs rejected", 0);
-            var cases = Shapes.Rings().Select(s => new KeyValuePair<string, List<Polyline>>(s.Key, new List<Polyline> { Closed(s.Value, 0) })).ToList();
-            cases.Add(new KeyValuePair<string, List<Polyline>>("with holes, hole first", new List<Polyline> {
-                Closed(new double[] { 40, 20, 60, 20, 60, 40, 40, 40 }, 0), Closed(new double[] { 0, 0, 100, 0, 100, 60, 0, 60 }, 0),
-                Closed(new double[] { 5, 5, 9, 5, 9, 9, 5, 9 }, 0) }));
-            var tilted = new Polyline(Closed(new double[] { 0, 0, 90, 0, 90, 50, 30, 80, 0, 50 }, 0).Select(p => new Point3d(p.X * 0.8 + 3, p.Y, p.X * 0.6 - 7)));
-            cases.Add(new KeyValuePair<string, List<Polyline>>("tilted plane", new List<Polyline> { tilted }));
-            foreach (var k in cases)
-                foreach (double scale in new double[] { 1, 10, 0.1, 0 })
-                {
-                    if (k.Key == "huge" && scale > 1) continue;
-                    string what = k.Key + " scale=" + scale;
-                    legacy::Rhino.Geometry.Circle a = default, a2 = default;
-                    Circle b = default;
-                    bool okA = true, okB = true;
-                    try { a = OldCircle.Compute(k.Value.Select(Old).ToList(), scale); a2 = OldCircleCopy.Compute(k.Value.Select(Old).ToList(), scale); }
-                    catch (IndexOutOfRangeException) { okA = false; }
-                    try { b = nest_rhino_lib.InscribeCircle.Compute(k.Value, scale); } catch (InvalidOperationException) { okB = false; }
-                    fails.Same(okA == okB, what);
-                    if (!okA || !okB) continue;
-                    copies.Same(a.Radius == a2.Radius && a.Center.X == a2.Center.X && a.Center.Y == a2.Center.Y, what);
-                    c.Within(Math.Max(Math.Abs(a.Radius - b.Radius), Gap(new OldPoint[] { a.Center }, new Point3d[] { b.Center })), what);
-                }
         }
     }
 }

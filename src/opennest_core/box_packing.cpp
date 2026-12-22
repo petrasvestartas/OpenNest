@@ -1,280 +1,156 @@
 #include "box_packing.h"
 
-#include <memory>
+#include <algorithm>
+#include <array>
+#include <numeric>
 #include <random>
-#include <stdexcept>
+#include <tuple>
 
 namespace on_core {
+
 namespace {
 
-enum class Split { ShorterLeftover, LongerLeftover };
+using Size = std::array<double, 3>;                 // width, height, depth
+struct Space { Size lo, hi; };                      // an empty block
+struct Spot { int item; Size at, size; };           // where an item went
 
-bool splits_horizontally(Split split, const Decimal& w, const Decimal& h) {
-    return split == Split::ShorterLeftover ? w <= h : w > h;
+bool contains(const Space& a, const Space& b) {
+    for (int k = 0; k < 3; k++) if (b.lo[k] < a.lo[k] || b.hi[k] > a.hi[k]) return false;
+    return true;
 }
 
-[[noreturn]] void broken(const char* what) { throw std::runtime_error(what); }
+std::vector<Size> turns(const PackItem& p, bool tilt) {
+    const double w = p.width, h = p.height, d = p.depth;
+    std::vector<Size> all = {{w, h, d}, {d, h, w}};
+    if (tilt) all.insert(all.end(), {{w, d, h}, {h, d, w}, {h, w, d}, {d, w, h}});
+    return all;
+}
 
-struct Rect {
-    Decimal width, height, x, y;
-    bool placed = false;
-};
+bool fits(const Size& s, const Size& room, double eps) {
+    return s[0] <= room[0] + eps && s[1] <= room[1] + eps && s[2] <= room[2] + eps;
+}
 
-// Guillotine packing of rectangles into the floor of a shelf, best area fit.
-class Floor {
+class OpenBin {
 public:
-    Floor(const Decimal& width, const Decimal& height) : width_(width), height_(height) { add({width, height, 0, 0}); }
+    OpenBin(const Size& bin, double eps) : spaces_{{{0, 0, 0}, bin}}, eps_(eps) {}
 
-    void insert(Rect& r) {
-        const int at = find(r);
-        if (at < 0) return;
-        const Rect f = free_[at];
-        const bool horizontal = splits_horizontally(Split::LongerLeftover, f.width - r.width, f.height - r.height);
-        Rect bottom{horizontal ? f.width : r.width, f.height - r.height, f.x, f.y + r.height};
-        Rect right{f.width - r.width, horizontal ? r.height : f.height, f.x + r.width, f.y};
-        if (bottom.width > 0 && bottom.height > 0) add(bottom);
-        if (right.width > 0 && right.height > 0) add(right);
-        free_.erase(free_.begin() + at);
-    }
-
-private:
-    Decimal width_, height_;
-    std::vector<Rect> free_;
-
-    void add(const Rect& r) {
-        if (r.x < 0 || r.y < 0 || r.x + r.width > width_ || r.y + r.height > height_) broken("free area outside the bin");
-        free_.push_back(r);
-    }
-
-    int find(Rect& r) const {
-        const Decimal w = r.width, h = r.height, area = w * h;
-        Decimal best;
-        int found = -1;
-        for (int i = 0; i < static_cast<int>(free_.size()); i++) {
-            const Rect& f = free_[i];
-            const auto take = [&](const Decimal& rw, const Decimal& rh) { r = {rw, rh, f.x, f.y, true}; found = i; };
-            if (w == f.width && h == f.height) { take(w, h); break; }
-            if (h == f.width && w == f.height) { take(h, w); break; }
-            const bool upright = w <= f.width && h <= f.height, turned = h <= f.width && w <= f.height;
-            if (!upright && !turned) continue;
-            const Decimal score = f.width * f.height - area;
-            if (found >= 0 && !(score < best)) continue;
-            best = score;
-            if (upright) take(w, h); else take(h, w);
-        }
-        return found;
-    }
-};
-
-class Packer {
-public:
-    virtual ~Packer() = default;
-    void insert(Cuboid& c) {
-        if (c.weight + weight_ > bin_.weight) return;
-        place(c);
-        if (c.placed) weight_ = weight_ + c.weight;
-    }
-
-protected:
-    Packer(const Bin& bin, bool tilt) : bin_(bin), tilt_(tilt) {}
-    virtual void place(Cuboid& c) = 0;
-    const Bin bin_;
-    const bool tilt_;
-
-private:
-    Decimal weight_;
-};
-
-class ShelfPacker : public Packer {
-public:
-    ShelfPacker(const Bin& bin, bool tilt, bool first_fit) : Packer(bin, tilt), first_fit_(first_fit) { start_shelf(0); }
-
-protected:
-    void place(Cuboid& c) override {
-        for (size_t i = first_fit_ ? 0 : shelves_.size() - 1; i < shelves_.size(); i++)
-            if (put(shelves_[i], c)) return;
-
-        const auto [lo, mid, hi] = sorted_edges(c);
-        const Decimal options[3][3] = {{mid, hi, lo}, {hi, mid, lo}, {mid, lo, hi}};
-        for (const auto& o : options) {
-            if (!tilt_ && !(c.height == o[1])) continue;
-            c.width = o[0];
-            c.height = o[1];
-            c.depth = o[2];
-            const Shelf& last = shelves_.back();
-            if (last.start + last.height + c.height > bin_.height) continue;
-            start_shelf(c.height);
-            if (put(shelves_.back(), c)) return;
-        }
-    }
-
-private:
-    struct Shelf { Decimal start, height; Floor floor; };
-    std::vector<Shelf> shelves_;
-    Decimal current_;
-    bool first_fit_;
-
-    static std::array<Decimal, 3> sorted_edges(const Cuboid& c) {
-        std::array<Decimal, 3> e{c.width, c.height, c.depth};
-        std::sort(e.begin(), e.end());
-        return e;
-    }
-
-    void start_shelf(const Decimal& height) {
-        if (!shelves_.empty()) current_ = current_ + shelves_.back().height;
-        shelves_.push_back({current_, height, Floor(bin_.width, bin_.depth)});
-    }
-
-    bool put(Shelf& shelf, Cuboid& c) {
-        const auto [lo, mid, hi] = sorted_edges(c);
-        // Vertical edge first, then the two on the floor; tallest first.
-        const Decimal options[3][3] = {{hi, mid, lo}, {mid, lo, hi}, {lo, mid, hi}};
-        for (const auto& o : options) {
-            if (o[0] > shelf.height || (!tilt_ && !(o[0] == c.height))) continue;
-            Rect r{o[1], o[2], 0, 0};
-            shelf.floor.insert(r);
-            if (!r.placed) continue;
-            c.placed = true;
-            c.width = r.width;
-            c.height = o[0];
-            c.depth = r.height;
-            c.x = r.x;
-            c.y = shelf.start;
-            c.z = r.y;
-            return true;
-        }
-        return false;
-    }
-};
-
-class GuillotinePacker : public Packer {
-public:
-    GuillotinePacker(const Bin& bin, bool tilt, Split split) : Packer(bin, tilt), split_(split) {
-        add({bin.width, bin.height, bin.depth, 0, 0, 0, 0});
-    }
-
-protected:
-    void place(Cuboid& c) override {
-        const int at = find(c);
-        if (at < 0) return;
-        const Cuboid f = free_[at];
-        const bool horizontal = splits_horizontally(split_, f.width - c.width, f.depth - c.depth);
-        add({horizontal ? f.width : c.width, c.height, f.depth - c.depth, 0, f.x, f.y, f.z + c.depth});
-        add({f.width - c.width, c.height, horizontal ? c.depth : f.depth, 0, f.x + c.width, f.y, f.z});
-        add({f.width, f.height - c.height, f.depth, 0, f.x, f.y + c.height, f.z});
-        free_.erase(free_.begin() + at);
-    }
-
-private:
-    std::vector<Cuboid> free_;
-    Split split_;
-
-    void add(const Cuboid& f) {
-        if (!(f.width > 0 && f.height > 0 && f.depth > 0) && !free_.empty()) return;
-        if (f.x < 0 || f.y < 0 || f.z < 0 || f.x + f.width > bin_.width || f.y + f.height > bin_.height ||
-            f.z + f.depth > bin_.depth) broken("free space outside the bin");
-        free_.push_back(f);
-    }
-
-    // The free space whose floor plus the box's current height is lowest. The height compared is the one of
-    // the best orientation so far, not of the one being tried, as in the original.
-    int find(Cuboid& c) const {
-        const Decimal w = c.width, h = c.height, d = c.depth;
-        const Decimal options[6][3] = {{w, h, d}, {w, d, h}, {d, h, w}, {d, w, h}, {h, w, d}, {h, d, w}};
-        const bool tilted[6] = {false, true, false, true, true, true};
-        Decimal best;
-        int found = -1;
-        for (int i = 0; i < static_cast<int>(free_.size()); i++) {
-            const Cuboid& f = free_[i];
-            for (int k = 0; k < 6; k++) {
-                const auto& o = options[k];
-                if ((tilted[k] && !tilt_) || o[0] > f.width || o[1] > f.height || o[2] > f.depth) continue;
-                const Decimal score = f.y + c.height;
-                if (found >= 0 && !(score < best)) continue;
-                best = score;
-                found = i;
-                c.width = o[0]; c.height = o[1]; c.depth = o[2];
-                c.x = f.x; c.y = f.y; c.z = f.z;
-                c.placed = true;
+    // tight = false: lowest, then furthest back, then furthest left. tight = true: lowest, then the spot that
+    // leaves the least floor beside the box.
+    bool place(int item, const std::vector<Size>& sizes, bool tight) {
+        using Key = std::tuple<double, double, double, double>;
+        bool found = false;
+        Key best;
+        Spot spot{item, {}, {}};
+        for (const Space& e : spaces_) {
+            const Size room = {e.hi[0] - e.lo[0], e.hi[1] - e.lo[1], e.hi[2] - e.lo[2]};
+            for (const Size& s : sizes) {
+                if (!fits(s, room, eps_)) continue;
+                const double side = std::min(room[0] - s[0], room[2] - s[2]);
+                const Key key = tight ? Key{e.lo[1], side, e.lo[2], e.lo[0]}
+                                      : Key{e.lo[1], e.lo[2], e.lo[0], side};
+                if (found && !(key < best)) continue;
+                found = true;
+                best = key;
+                spot.at = e.lo;
+                spot.size = s;
             }
         }
-        return found;
+        if (!found) return false;
+        cut(spot);
+        spots.push_back(spot);
+        return true;
     }
-};
 
-std::unique_ptr<Packer> make_packer(int kind, const Bin& bin, bool tilt) {
-    if (kind < 2) return std::make_unique<ShelfPacker>(bin, tilt, kind == 0);
-    return std::make_unique<GuillotinePacker>(bin, tilt, kind == 2 ? Split::LongerLeftover : Split::ShorterLeftover);
-}
+    std::vector<Spot> spots;
 
-Decimal volume(const Cuboid& c) { return c.width * c.height * c.depth; }
-
-template <class Key>
-std::vector<Cuboid> sorted_down(std::vector<Cuboid> boxes, Key key) {
-    std::stable_sort(boxes.begin(), boxes.end(), [&](const Cuboid& a, const Cuboid& b) { return key(a) > key(b); });
-    return boxes;
-}
-
-void verify(const Bin& bin, const std::vector<Cuboid>& boxes) {
-    Decimal weight;
-    const auto apart = [](const Decimal& a, const Decimal& alen, const Decimal& b, const Decimal& blen) {
-        return !(a < b + blen) || !(b < a + alen);
-    };
-    for (size_t i = 0; i < boxes.size(); i++) {
-        const Cuboid& a = boxes[i];
-        weight = weight + a.weight;
-        if (a.x < 0 || a.y < 0 || a.z < 0 || a.x + a.width > bin.width || a.y + a.height > bin.height ||
-            a.z + a.depth > bin.depth) broken("box outside the bin");
-        for (size_t j = i + 1; j < boxes.size(); j++) {
-            const Cuboid& b = boxes[j];
-            if (!apart(a.x, a.width, b.x, b.width) && !apart(a.y, a.height, b.y, b.height) &&
-                !apart(a.z, a.depth, b.z, b.depth)) broken("boxes overlap");
+private:
+    void cut(const Spot& b) {
+        std::vector<Space> kept, pieces;
+        for (const Space& e : spaces_) {
+            bool apart = false;
+            for (int k = 0; k < 3; k++)
+                apart |= b.at[k] >= e.hi[k] - eps_ || b.at[k] + b.size[k] <= e.lo[k] + eps_;
+            if (apart) { kept.push_back(e); continue; }
+            for (int k = 0; k < 3; k++) {
+                Space below = e, above = e;
+                below.hi[k] = b.at[k];
+                above.lo[k] = b.at[k] + b.size[k];
+                if (below.hi[k] - below.lo[k] > eps_) pieces.push_back(below);
+                if (above.hi[k] - above.lo[k] > eps_) pieces.push_back(above);
+            }
         }
+        // Kept blocks never contain each other, so only the new pieces need a check.
+        for (size_t i = 0; i < pieces.size(); i++) {
+            bool inside = false;
+            for (const Space& e : kept) if ((inside = contains(e, pieces[i]))) break;
+            for (size_t j = 0; j < pieces.size() && !inside; j++)
+                inside = j != i && contains(pieces[j], pieces[i]) && (j < i || !contains(pieces[i], pieces[j]));
+            if (!inside) kept.push_back(pieces[i]);
+        }
+        spaces_ = std::move(kept);
     }
-    if (weight > bin.weight) broken("bin too heavy");
-}
+
+    std::vector<Space> spaces_;
+    double eps_;
+};
 
 } // namespace
 
-std::vector<std::vector<Cuboid>> pack_boxes(const Bin& bin, std::vector<Cuboid> pending, bool tilt, int shuffles) {
-    std::vector<std::vector<Cuboid>> bins;
-    std::mt19937 random(1);
-    while (!pending.empty()) {
-        std::vector<Cuboid> best, remaining;
-        Decimal best_rate;
-        for (int kind = 0; kind < 4; kind++) {
-            for (int order = 0; order < 3 + shuffles; order++) {
-                std::vector<Cuboid> boxes = pending;
-                if (order == 1) {
-                    boxes = sorted_down(boxes, [](const Cuboid& c) { return std::max(std::max(c.width, c.height), c.depth); });
-                } else if (order == 2) {
-                    boxes = sorted_down(boxes, volume);
-                } else if (order > 2) {
-                    for (size_t i = boxes.size(); i > 1; i--) std::swap(boxes[i - 1], boxes[random() % i]);
-                }
-                const auto packer = make_packer(kind, bin, tilt);
-                for (Cuboid& c : boxes) packer->insert(c);
+int pack_boxes(double width, double height, double depth, std::vector<PackItem>& items, bool tilt, int shuffles,
+               int max_bins) {
+    const Size bin = {width, height, depth};
+    const double eps = 1e-9 * std::max({width, height, depth});
+    const auto volume = [&](int i) { return items[i].width * items[i].height * items[i].depth; };
+    const auto longest = [&](int i) { return std::max({items[i].width, items[i].height, items[i].depth}); };
+    const auto floor_area = [&](int i) { return items[i].width * items[i].depth; };
 
-                std::vector<Cuboid> packed, rest;
-                Decimal sum;
-                for (const Cuboid& c : boxes) {
-                    (c.placed ? packed : rest).push_back(c);
-                    if (c.placed) sum = sum + volume(c);
+    std::vector<std::vector<Size>> sizes;
+    std::vector<int> pending;
+    for (size_t i = 0; i < items.size(); i++) {
+        items[i].bin = -1;
+        sizes.push_back(turns(items[i], tilt));
+        auto& own = sizes.back();
+        own.erase(std::remove_if(own.begin(), own.end(), [&](const Size& s) { return !fits(s, bin, eps); }), own.end());
+        if (!own.empty()) pending.push_back(static_cast<int>(i));
+    }
+
+    std::mt19937 random(1);
+    int bins = 0;
+    while (!pending.empty() && bins < max_bins) {
+        std::vector<Spot> best;
+        double best_volume = -1;
+        for (int k = 0; k < 5 + shuffles; k++) {
+            std::vector<int> order = pending;
+            const auto largest_first = [&](auto key) {
+                std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return key(a) > key(b); });
+            };
+            if (k == 1) largest_first(volume);
+            else if (k == 2) largest_first(longest);
+            else if (k == 3) largest_first(floor_area);
+            else if (k == 4) largest_first([&](int i) { return items[i].height; });
+            else if (k > 4) for (size_t i = order.size(); i > 1; i--) std::swap(order[i - 1], order[random() % i]);
+
+            for (const bool tight : {false, true}) {
+                OpenBin open(bin, eps);
+                double filled = 0;
+                for (int i : order) if (open.place(i, sizes[i], tight)) filled += volume(i);
+                const bool more = open.spots.size() > best.size();
+                if (filled > best_volume * (1 + 1e-12) || (filled == best_volume && more)) {
+                    best_volume = filled;
+                    best = std::move(open.spots);
                 }
-                if (packed.empty()) break;
-                const Decimal rate = sum / (bin.width * bin.height * bin.depth);
-                if (best.empty() || rate > best_rate) {
-                    best = std::move(packed);
-                    remaining = std::move(rest);
-                    best_rate = rate;
-                }
+                if (best.size() == pending.size()) break;   // everything is in, no fuller bin exists
             }
+            if (best.size() == pending.size()) break;
         }
-        if (best.empty()) broken("a box does not fit the bin");
-        verify(bin, best);
-        bins.push_back(std::move(best));
-        // A box that was not placed may have been turned while trying; the original keeps that.
-        pending = std::move(remaining);
+        for (const Spot& s : best) {
+            PackItem& p = items[s.item];
+            p.bin = bins;
+            p.x = s.at[0]; p.y = s.at[1]; p.z = s.at[2];
+            p.width = s.size[0]; p.height = s.size[1]; p.depth = s.size[2];
+        }
+        pending.erase(std::remove_if(pending.begin(), pending.end(), [&](int i) { return items[i].bin >= 0; }), pending.end());
+        bins++;
     }
     return bins;
 }

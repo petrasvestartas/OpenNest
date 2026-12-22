@@ -18,7 +18,7 @@ Builds nesting parts from referenced Rhino objects, separating outlines from att
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Layer** | Text | item | Name of the Rhino layer that holds the part outlines. Objects on other layers become attributes. |
-| **Copies** | Integer | list | Copies per part, exactly one value per Guid branch. If the number of values differs from the number of parts, every part gets 1 copy. _Default: 1._ |
+| **Copies** | Integer | list | Copies per part (each Guid branch is one part): one value for all parts, or one per part. A shorter list repeats (2, 3 = 2, 3, 2, 3, …); empty = 1. |
 | **Simplify** | Number | list | Optional [divisions, hull].<br>divisions: 0 = keep polyline vertices as-is (no simplification, DEFAULT); x>0 divides curved segments by distance; x<0 max 3 points per sub-segment.<br>hull (2nd value, 0/1): replace each part with its convex hull. One value is fine (hull defaults 0). _Default: 0, 0._ |
 | **Sort** | Number | item | Order of the geometry inside each part: 0 = as supplied, 1 = sorted by containment with open and closed curves separated, any other value = sorted by containment only. _Default: 1._ |
 | **Offset** | Number | item | Clearance offset for NESTING only (model units; 0 = OFF, fast).<br>Each part outline grows by this value and its holes shrink by it. The gap between two parts is **twice** this value, because both grow. See [Clearance](sheets_and_clearance.md#clearance).<br>The original curves are what you get back. _Default: 0._ |

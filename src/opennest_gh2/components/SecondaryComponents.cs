@@ -24,7 +24,7 @@ namespace opennest_gh2.components
         protected override void AddInputs(InputAdder inputs)
         {
             inputs.AddCurve("Polylines", "P", "Closed polylines to inscribe a circle in.", Access.Twig);
-            inputs.AddNumber("Tolerance", "T", "Precision of the fit.", Access.Item, Requirement.MayBeMissing).Set(10.0);
+            inputs.AddNumber("Tolerance", "T", "Fineness of the search: higher is finer. The radius is at most 1/T units or 0.1 % of the outline's width too small.", Access.Item, Requirement.MayBeMissing).Set(10.0);
         }
         protected override void AddOutputs(OutputAdder outputs) => outputs.AddCircle("Circle", "C", "Largest inscribed circle.");
 
@@ -138,15 +138,15 @@ namespace opennest_gh2.components
                     decimal d1 = (decimal)boxPlanar.PointAt(0, 0, 0).DistanceTo(boxPlanar.PointAt(0, 1, 0));
                     b0[i] = box;
                     if (d0 > size[3] || d1 > size[4]) continue;
-                    cuboids[i] = new PackBox(box.X.Length, box.Z.Length, box.Y.Length, box.Volume, i);
+                    cuboids[i] = new PackBox(box.X.Length, box.Z.Length, box.Y.Length, i);
                     b0_U[i] = box.PointAt(0, 0, 0).DistanceToSquared(box.PointAt(0, 1, 0));
                     b0_V[i] = box.PointAt(0, 0, 0).DistanceToSquared(box.PointAt(1, 0, 0));
                     b0_C[i] = box.Center;
                 }
 
                 var cuboidsClean = cuboids.Where(c => c != null).ToList();
-                BoxPacking.Pack((double)size[0], (double)size[1], (double)size[2], 1e9, cuboidsClean);
-                // Only the first bin is used; the next container takes what is left.
+                BoxPacking.Pack((double)size[0], (double)size[1], (double)size[2], cuboidsClean);
+                // The next container takes what is left.
                 foreach (PackBox p in cuboidsClean)
                 {
                     if (p.Bin != 0) continue;
@@ -173,6 +173,9 @@ namespace opennest_gh2.components
                     b0[i].Transform(Transform.Translation(new Vector3d((double)size[5], (double)size[6], (double)size[7])));
                 }
             }
+            int leftOut = 0;
+            for (int i = 0; i < n; i++) if (geos[i] != null && !nested[i]) leftOut++;
+            if (leftOut > 0) access.AddWarning("Boxes left out", leftOut + " box(es) do not fit into the containers and were left where they are.");
             access.SetTwig(0, b0);
             access.SetTwig(1, xforms);
         }

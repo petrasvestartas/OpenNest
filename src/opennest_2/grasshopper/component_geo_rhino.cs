@@ -52,7 +52,7 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddTextParameter("Layer", "Layer", "Boundary layer in Rhino you need to create to select objects. ", GH_ParamAccess.item);
-            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies must be equal to tree branches, number of guids inputs is treated as a separate branch", GH_ParamAccess.list, new List<int> { 1 });
+            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part (each guid branch is one part): one value for all parts, or one per part (a shorter list repeats). Empty = 1.", GH_ParamAccess.list, new List<int> { 1 });
             pManager.AddNumberParameter("Simplify", "Simplify", "Optional [divisions, hull].\ndivisions: 0 = keep polyline vertices as-is (no simplification, DEFAULT); x>0 divides curved segments by distance; x<0 max 3 points per sub-segment.\nhull (2nd value, 0/1): replace each part with its convex hull. One value is fine (hull defaults 0).", GH_ParamAccess.list, new List<double> { 0, 0 });
             pManager.AddNumberParameter("Sort", "Sort", "Sort polylines.", GH_ParamAccess.item, 1);
             pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nParts: outer grows / holes shrink so placed parts keep this gap.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);

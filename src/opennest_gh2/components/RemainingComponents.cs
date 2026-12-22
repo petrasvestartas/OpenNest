@@ -164,7 +164,7 @@ namespace opennest_gh2.components
             inputs.AddPlane("Plane", "P", "Base plane per object to orient from 3D to 2D (matched per branch/item).", Access.Tree);
             inputs.AddNumber("X", "X", "Spacing between objects along a row (negative = pack tight by -X).", Access.Tree, Requirement.MayBeMissing).Set(1.0);
             inputs.AddNumber("Y", "Y", "Spacing between rows (negative = -Y).", Access.Tree, Requirement.MayBeMissing).Set(1.0);
-            inputs.AddNumber("tolerance", "t", "0 = no rotation; non-zero = allow the orientation flip to the smaller footprint.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddNumber("tolerance", "t", "0 = keep the orientation. Above 0 = try turns in steps of t radians (0.01 or more) and keep the one with the smallest bounding rectangle, long side along X.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
@@ -179,7 +179,7 @@ namespace opennest_gh2.components
             access.GetTree(2, out Tree<double> xT); double x = NestGh2Util.First(xT, 1.0);
             access.GetTree(3, out Tree<double> yT); double y = NestGh2Util.First(yT, 1.0);
             access.GetTree(4, out Tree<double> tT); double tol = NestGh2Util.First(tT, 0.0);
-            bool noRotation = (tol == 0);   // GH1 forces a single orientation test; tolerance only toggles the flip
+            bool noRotation = (tol == 0);
 
             geoTree.ToArrays(out GeometryBase[][] geoBr);
             Plane[][] planeBr = null; if (planeTree != null) planeTree.ToArrays(out planeBr);
@@ -202,6 +202,18 @@ namespace opennest_gh2.components
 
                     BoundingBox bbox = g.GetBoundingBox(true);
                     var gBest = g;
+                    // Try turns in steps of the tolerance; the bounding rectangle repeats every quarter turn.
+                    double area = bbox.Diagonal.X * bbox.Diagonal.Y, step = Math.Max(Math.Abs(tol), 0.01);
+                    Point3d pivot = bbox.Center; Transform turn = Transform.Identity;
+                    for (double k = step; !noRotation && k < Math.PI * 0.5; k += step)
+                    {
+                        Transform r = Transform.Rotation(k, pivot);
+                        var t = g.Duplicate(); t.Transform(r);
+                        BoundingBox b = t.GetBoundingBox(true);
+                        double a = b.Diagonal.X * b.Diagonal.Y;
+                        if (a < area * (1 - 1e-9)) { area = a; gBest = t; bbox = b; turn = r; }
+                    }
+                    all = turn * all;
                     // Orientation flip to the smaller footprint (width < height -> rotate 90°), like GH1.
                     Point3d[] corners = bbox.GetCorners();
                     if (!noRotation && corners[1].DistanceTo(corners[0]) < corners[1].DistanceTo(corners[2]))
