@@ -1,7 +1,7 @@
-"""Export a bench3dm instance to NestFab command-line inputs: one DXF per part (closed LWPOLYLINEs, outer + holes,
-UN-offset rings in model units) and a parts CSV (Type=File rows), so NestFab can be benchmarked headlessly:
-  NestFab.exe -s W:H:N -i parts.csv -a -n gap:edge:rot -c seconds -o result.dxf result.csv
-Usage: python -I instance_to_nestfab.py --instance <instance.json> --out <dir> [--rotation 1] [--tilt 0] [--qty-from-instance]"""
+"""Export a bench3dm instance to command-line inputs for an external nesting program: one DXF per part (closed LWPOLYLINEs, outer + holes,
+UN-offset rings in model units) and a parts CSV (Type=File rows), so that program can be benchmarked headlessly:
+  <nester.exe> -s W:H:N -i parts.csv -a -n gap:edge:rot -c seconds -o result.dxf result.csv
+Usage: python -I instance_to_external_nester.py --instance <instance.json> --out <dir> [--rotation 1] [--tilt 0] [--qty-from-instance]"""
 import argparse, json, csv
 from pathlib import Path
 
@@ -33,7 +33,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--instance", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--rotation", type=int, default=1, help="NestFab rotation increment (deg); -1 = Any (Ultra)")
+    ap.add_argument("--rotation", type=int, default=1, help="external nester rotation increment (deg); -1 = Any (Ultra)")
     ap.add_argument("--tilt", type=float, default=0.0, help="Ultra tilt tolerance (deg)")
     ap.add_argument("--mirror", type=int, default=0)
     a = ap.parse_args()

@@ -27,9 +27,9 @@ run("C insert 43 into frozen sheet4", [43], 4000, 2, 100, 240, fixed=fixed)
 # A: plates + the two long strips jointly
 for seed in (100, 101):
     run("A joint plates+strips", G + [7, 8], 8000, 2, seed, 400)
-# B: NestFab's sheet-0 composition exactly (plates + strips + 4 smalls)
+# B: the reference layout's sheet-0 composition exactly (plates + strips + 4 smalls)
 for seed in (100, 101):
-    run("B NestFab sheet0 set", G + [7, 8, 35, 42, 43, 56], 8000, 2, seed, 400)
+    run("B reference sheet0 set", G + [7, 8, 35, 42, 43, 56], 8000, 2, seed, 400)
 # D: plates + strips + 2 more strips (the other leftovers)
 run("D plates+4 strips", G + [7, 8, 18, 21], 8000, 2, 100, 400)
 print("done")

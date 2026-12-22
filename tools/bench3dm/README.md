@@ -158,8 +158,8 @@ Benchmark instance: `out/job1_fixed_round/instance.json` (round clearance offset
   joint-packed in parallel worker processes with plates mandatory; exact-cover ILP over feasible candidate sheets;
   leftover repack, hole fill, remnant compaction, evaluation. `--cover-only` re-solves the cover on an existing
   `candidates.json`; `--extra-cands` merges candidate files.
-* `instance_to_nestfab.py`: exports the instance to DXF parts + a NestFab parts CSV for the NestFab command line
-  (black-box benchmark only; the NestFab licence forbids decompiling).
+* `instance_to_external_nester.py`: exports the instance to DXF parts + a parts CSV for an external nester's command line
+  (black-box benchmark only; its licence forbids decompiling).
 * `render_png.py`: matplotlib renderer for placements (used for the reference layout and diagnostics).
 * `evaluate.py` now also reports `used_height`, `bbox_frac` per sheet, `remnant_bbox` and draws the used bounding box
   (dashed red) in `result.svg`.

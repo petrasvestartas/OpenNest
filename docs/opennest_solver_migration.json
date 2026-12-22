@@ -247,9 +247,9 @@
   ],
   "reference_archive_map": [
     {
-      "current": "tools/bench3dm/instance_to_nestfab.py",
-      "proposed_archive": "third_party_benchmark_adapters/instance_to_nestfab.py",
-      "reason": "External proprietaryformat adapter; preserve true vendorname rather than relabel its output asOpenNest."
+      "current": "tools/bench3dm/instance_to_external_nester.py",
+      "proposed_archive": "third_party_benchmark_adapters/instance_to_external_nester.py",
+      "reason": "External proprietaryformat adapter; renamed to a neutral name at the owner's request (2026-12-22); its output is not OpenNest output."
     },
     {
       "current": "tools/bench3dm/reference_eval.py, research5 REA_SOLVER_HANDOFF.txt/RESEARCH_5SHEETS.md/exp_nfp.py/exp_joint.py/groupfill_nfp.py reference-only branches",
