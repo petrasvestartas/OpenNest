@@ -54,7 +54,7 @@ namespace opennest_2
         private int[] _pendingGroupBatch;                        // merged group i -> batch index (null = combined)
         private int[] _pendingGroupLocal;                        // merged group i -> its index WITHIN its batch
         private List<double> _pendingParams;                     // engine parameters[0..], shared by every batch
-        private int _pendingAllRot, _pendingExactNfp, _pendingUseHoles, _pendingBatchIter;
+        private int _pendingAllRot, _pendingExactNfp, _pendingUseHoles, _pendingBatchIter, _pendingInputOrder;
         private volatile int _batchCur = 0, _batchCount = 0;     // progress (label only)
         private volatile bool _batchCancel = false;
         private volatile List<Polyline> _previewBorders = new List<Polyline>();  // live tightening preview (swapped, never mutated)
@@ -470,6 +470,8 @@ namespace opennest_2
                 // positional parameters[0..8] are untouched).
                 int batchOn = OptChoiceIndex("batch", 1);              // 0=Off, 1=On (default On)
 
+                int inputOrder = OptChoiceIndex("input_order", 0);     // 0=Off, 1=On (default Off)
+
                 int max_iterations = 10;
                 DA.GetData(3, ref max_iterations);   // Iterations shifted to index 3 (Options inserted at 2)
                 if (max_iterations < 1) max_iterations = 1;
@@ -512,7 +514,7 @@ namespace opennest_2
                     _pendingBatchSheets = batchSheets;
                     _pendingParams = parameters;
                     _pendingAllRot = allRotations; _pendingExactNfp = exactNfp; _pendingUseHoles = useHoles;
-                    _pendingBatchIter = max_iterations;
+                    _pendingBatchIter = max_iterations; _pendingInputOrder = inputOrder;
                     _pendingNestGeo = merged;
                     _pendingNest = null;
                     _batchCur = 0; _batchCount = batches.Count;
@@ -535,6 +537,7 @@ namespace opennest_2
                     _pendingNest.TryAllRotations = allRotations;
                     _pendingNest.ExactNfp = exactNfp;
                     _pendingNest.UseHoles = useHoles;
+                    _pendingNest.InputOrder = inputOrder;
                 }
                 catch (Exception ex)
                 {
@@ -809,6 +812,7 @@ namespace opennest_2
                     TryAllRotations = _pendingAllRot,
                     ExactNfp = _pendingExactNfp,
                     UseHoles = _pendingUseHoles,
+                    InputOrder = _pendingInputOrder,
                     StopRequested = _batchCancel
                 };
                 _pendingNest = nest;   // lets OnTick show this batch's generation counter
@@ -992,6 +996,7 @@ namespace opennest_2
             // the signature explicitly — otherwise a live batch toggle wouldn't re-solve.
             var toks = BuildOptionStrings();
             toks.Add("batch " + OptChoiceIndex("batch", 1));
+            toks.Add("input_order " + OptChoiceIndex("input_order", 0));
             _pendingSig = SigOfTrees(DA, it, toks);
             _pendingIter = it;
             return _pendingSig != _solvedSig;

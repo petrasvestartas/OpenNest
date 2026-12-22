@@ -44,6 +44,19 @@ namespace NfpNest
         public double rotationTiltDeg;  // smartRotations only: also try own angle +/- tilt (0 = off)
     }
 
+    // Mirrors `struct NfpOptions` in nfp_nest_capi.h: options added after NfpParams was frozen.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NfpOptions
+    {
+        public int    structSize;       // = Marshal.SizeOf<NfpOptions>()
+        // Keep input order (default: false). True: parts are placed one after another in the order they are
+        // supplied, copies of one part together; only rotation and position are optimised. A later part may
+        // still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits
+        // nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses
+        // the order.
+        public int    inputOrder;       // bool
+    }
+
     // P/Invoke into nfp_nest.dll (the C++ Boost.Polygon NFP/SvgNest GA nester). The DLL is copied next to
     // the .gha by the project's post-build step (same mechanism as minkowski.dll / nest_physics.dll), so it
     // is found in the plugin directory at load time.
@@ -72,6 +85,33 @@ namespace NfpNest
             int[]        sheet_hole_vertex_counts,
             double[]     sheet_hole_xy,
             ref NfpParams parameters,
+            double[]     out_tx,
+            double[]     out_ty,
+            double[]     out_angle,
+            int[]        out_sheet_id,
+            int[]        out_part_index,
+            out int      out_n_sheets,
+            out double   out_fitness);
+
+        // nfp_nest plus NfpOptions. Missing from a native library older than this file.
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int nfp_nest_ex(
+            int          part_count,
+            int[]        part_vertex_counts,
+            double[]     part_xy,
+            int[]        part_quantities,
+            int[]        part_rotations,
+            int[]        part_hole_counts,
+            int[]        part_hole_vertex_counts,
+            double[]     part_hole_xy,
+            int          sheet_count,
+            int[]        sheet_vertex_counts,
+            double[]     sheet_xy,
+            int[]        sheet_hole_counts,
+            int[]        sheet_hole_vertex_counts,
+            double[]     sheet_hole_xy,
+            ref NfpParams parameters,
+            ref NfpOptions options,
             double[]     out_tx,
             double[]     out_ty,
             double[]     out_angle,

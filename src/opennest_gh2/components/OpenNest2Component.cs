@@ -98,6 +98,7 @@ namespace opennest_gh2.components
             nest.ExactNfp = 1;
             nest.TryAllRotations = OptToken("all_rotations", 1);
             nest.UseHoles = OptToken("element_holes", 1);
+            nest.InputOrder = OptToken("input_order", 0);
             _sheets = sheets; _geo = geo; _activeNest = nest;
             // Live per-generation progress + tightening preview (orange borders) from the managed GA solver.
             SetPoll(() => new NestTick

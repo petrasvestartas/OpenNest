@@ -30,6 +30,14 @@ namespace nest_lib
         // 1 => allow smaller parts to nest INSIDE larger parts' holes (NfpParams.useHoles -> NestConfig.fillHoles).
         public int UseHoles = 1;
 
+        // 0/1. Keep input order (default: false). True: parts are placed one after another in the order they are
+        // supplied, copies of one part together; only rotation and position are optimised. A later part may
+        // still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits
+        // nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses
+        // the order.
+        public int InputOrder = 0;
+        private int[] _inputRank;   // per boundary_sorted group: index of its outer ring in the user's input
+
 
 
 
@@ -155,6 +163,9 @@ namespace nest_lib
                 Plane plane = new Plane(geometry.boundary_sorted[i][0].Item2[0], Vector3d.XAxis, Vector3d.YAxis);//nest_lib.rhino_conversions.AverageNormal(geometry.boundary_sorted[i][0].Item2)
                 to_xy[i] = Transform.PlaneToPlane(plane, Plane.WorldXY);
             }
+
+            // boundary_sorted is largest-first when nest_geo.identify_groups built it; Item1 keeps the input index.
+            _inputRank = geometry.boundary_sorted.Select(g => g[0].Item1).ToArray();
 
             context.partsLocal = new List<NestItem>();
             context.load_sample_data(ref nest_sheets, ref geometry, ref to_xy);

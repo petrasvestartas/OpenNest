@@ -112,6 +112,17 @@ class NfpParams(ctypes.Structure):
         ("smartRotations", c_int),
         ("rotationTiltDeg", c_double),
     ]
+    # Keep input order (default: false). True: parts are placed one after another in the order they are
+    # supplied, copies of one part together; only rotation and position are optimised. A later part may still
+    # fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
+    # left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
+    # (Not a struct field: 1 solves through nfp_nest_ex with NfpOptions.inputOrder.)
+    inputOrder = 0
+
+
+class NfpOptions(ctypes.Structure):
+    """Mirror of `struct NfpOptions` (nfp_nest_capi.h)."""
+    _fields_ = [("structSize", c_int), ("inputOrder", c_int)]
 
 
 # Expected x64 offsets, derived by hand from the C headers (natural alignment).
@@ -152,7 +163,7 @@ def check_struct_layout() -> list:
 def params_struct(engine: str, values: dict):
     cls = NpParams if engine == ENGINE_NP else NfpParams
     p = cls()
-    known = {f[0] for f in cls._fields_}
+    known = {f[0] for f in cls._fields_} | ({"inputOrder"} if cls is NfpParams else set())
     for k, v in values.items():
         if k not in known:
             raise KeyError(f"unknown {cls.__name__} field '{k}'")
@@ -161,7 +172,10 @@ def params_struct(engine: str, values: dict):
 
 
 def struct_to_dict(p) -> dict:
-    return {f[0]: getattr(p, f[0]) for f in p._fields_}
+    d = {f[0]: getattr(p, f[0]) for f in p._fields_}
+    if getattr(p, "inputOrder", 0):
+        d["inputOrder"] = p.inputOrder
+    return d
 
 
 # ----------------------------------------------------------------------------------------------------
@@ -271,6 +285,10 @@ def load_nfp(dll_path: str) -> ctypes.CDLL:
         _D, _D, _D, _I, _I, _I, _D,         # tx, ty, angle(deg), sheet_id, part_index, n_sheets, fitness
     ]
     lib.nfp_nest.restype = c_int
+    if hasattr(lib, "nfp_nest_ex"):         # missing from older libraries
+        a = lib.nfp_nest.argtypes
+        lib.nfp_nest_ex.argtypes = a[:15] + [POINTER(NfpOptions)] + a[15:]
+        lib.nfp_nest_ex.restype = c_int
     lib.nfp_cancel.argtypes = []
     lib.nfp_cancel.restype = None
     lib.nfp_cancel_reset.argtypes = []
@@ -323,6 +341,8 @@ def apply_overrides(cfg: dict, sets) -> dict:
     """--set key=value: params struct field (typed from the ctypes field) or 'sheets'."""
     cls = NpParams if cfg["engine"] == ENGINE_NP else NfpParams
     types = {f[0]: f[1] for f in cls._fields_}
+    if cls is NfpParams:
+        types["inputOrder"] = c_int
     for s in sets or []:
         if "=" not in s:
             raise ValueError(f"--set expects key=value, got '{s}'")
@@ -617,12 +637,15 @@ def solve_nfp(lib, inputs: NfpInputs, params: NfpParams, cap_s: float, progress:
     lib.nfp_cancel_reset()
     with _CapTimer(cap_s, lib.nfp_cancel) as timer, _Progress(progress, lib.nfp_progress, "nfp"):
         t0 = time.perf_counter()
-        placed = lib.nfp_nest(inputs.part_count, _pi(inputs.pvc), _pd(inputs.pxy), _pi(inputs.pq),
-                              _pi(inputs.prot), _pi(inputs.phc), _pi(inputs.phvc), _pd(inputs.phxy),
-                              inputs.sheet_count, _pi(inputs.svc), _pd(inputs.sxy), _pi(inputs.shc),
-                              _pi(inputs.shvc), _pd(inputs.shxy),
-                              ctypes.byref(params),
-                              _pd(tx), _pd(ty), _pd(ang), _pi(sid), _pi(pidx), _pi(nsh), _pd(fit))
+        nest, options = lib.nfp_nest, []
+        if params.inputOrder:
+            nest, options = lib.nfp_nest_ex, [ctypes.byref(NfpOptions(ctypes.sizeof(NfpOptions), 1))]
+        placed = nest(inputs.part_count, _pi(inputs.pvc), _pd(inputs.pxy), _pi(inputs.pq),
+                      _pi(inputs.prot), _pi(inputs.phc), _pi(inputs.phvc), _pd(inputs.phxy),
+                      inputs.sheet_count, _pi(inputs.svc), _pd(inputs.sxy), _pi(inputs.shc),
+                      _pi(inputs.shvc), _pd(inputs.shxy),
+                      ctypes.byref(params), *options,
+                      _pd(tx), _pd(ty), _pd(ang), _pi(sid), _pi(pidx), _pi(nsh), _pd(fit))
         wall = time.perf_counter() - t0
     gens = int(lib.nfp_progress())
     lib.nfp_cancel_reset()
