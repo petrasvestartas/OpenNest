@@ -133,8 +133,9 @@ struct QuadtreePartial {
 
     template <class T>
     bool collides_with(const T& entity) const {
+        NP_COUNT(leaf_tests);
         if (!collides(entity, ff_bbox)) return false;
-        for (const auto& e : edges) if (collides(entity, e)) return true;
+        for (const auto& e : edges) { NP_COUNT(edge_tests); if (collides(entity, e)) return true; }
         return false;
     }
 };
@@ -163,6 +164,7 @@ struct QuadtreeObstacle {
     std::array<QuadtreeObstacle, 4> constrict(const std::array<Rect, 4>& quadrants, const SlotMap<Obstacle>& haz_map) const {
         if (presence == QuadtreePresence::Entire) return {*this, *this, *this, *this};
         // Partial:
+        NP_COUNT(constricts);
         const Polygon& haz_shape = *haz_map[okey].shape;
 
         int enclosed = -1;
@@ -309,7 +311,7 @@ struct QuadtreeNode {
             auto child_hazards = qt_hazard.constrict(child_bboxes, haz_map);
             for (int i = 0; i < 4; ++i)
                 if (child_hazards[i].presence != QuadtreePresence::None)
-                    kids[i].register_obstacle(child_hazards[i], haz_map);
+                    kids[i].register_obstacle(std::move(child_hazards[i]), haz_map);   // moved: it owns an edge list
         };
 
         if (!children && level > 0 && new_qt_haz.presence == QuadtreePresence::Partial) {
@@ -336,6 +338,9 @@ struct QuadtreeNode {
             }
         }
     }
+
+    static void count_node_visit(const Edge&) { NP_COUNT(qt_nodes_edge); }
+    static void count_node_visit(const Circle&) { NP_COUNT(qt_nodes_pole); }
 
     template <class T, class Filter>
     const ObstacleRef* detect_collision(const T& entity, const Filter& filter) const {
@@ -368,6 +373,7 @@ struct QuadtreeNode {
 
     template <class T, class Collector>
     void collect_collisions(const T& entity, Collector& collector) const {
+        count_node_visit(entity);
         bool perform_cd_now = obstacles.n_active_edges() <= static_cast<usize>(cd_threshold);
         if (children && !perform_cd_now) {
             auto col = collides_with_quadrants(entity, bbox, child_bboxes);
