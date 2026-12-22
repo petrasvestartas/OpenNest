@@ -102,6 +102,8 @@ namespace opennest_2
         // wipes runtime messages on every expire and the result publishes one or two passes later, so it is
         // held here and re-raised by RaiseOffsetWarning in the Computing and PASS-2 passes.
         private string _offsetWarning;
+        private volatile Exception _failure;   // set by the background solve
+        private string _error, _leftOut;       // about the last solve; shown again on every pass until the next one
         private int placement = 1;
         private double tolerance = 0.1;
         private int rotations = 2;
@@ -246,7 +248,7 @@ namespace opennest_2
         // Wipe the whole runtime state (used by Reset).
         private void HardClear()
         {
-            nest = null; nest_geo = null; sheets_unoffset = null; _offsetWarning = null;
+            nest = null; nest_geo = null; sheets_unoffset = null; _offsetWarning = null; _error = null; _leftOut = null;
             _hasResult = false; _lastSig = null;
             _out_sheets = null; _out_borders = null; _out_elemid = null; _out_xforms = null; _out_sheetid = null;
             _previewBorders = new List<Polyline>();
@@ -290,6 +292,8 @@ namespace opennest_2
         {
             if (!string.IsNullOrEmpty(_offsetWarning))
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, _offsetWarning);
+            if (_leftOut != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, _leftOut);
+            if (_error != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Error, _error);
         }
 
         private void StartClocks() { try { _timer.Start(); } catch { } }
@@ -353,17 +357,21 @@ namespace opennest_2
                 // Superseded by a Reset (or removal) after the worker committed -> drop it, stay cleared.
                 if (_readyGen != _solveGen) return;
 
-                RaiseOffsetWarning();   // the launch pass computed it; this is the pass the user reads
                 nest = _bestNest; nest_geo = _bestGeo;
                 ResetDisplayLists();
                 if (nest != null && nest_geo != null)
                 {
                     nest_geos.Add(nest_geo);   // so BakeGeometry can bake the placed parts
-                    try { AssembleOutputs(DA); _hasResult = true; }
-                    catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); _hasResult = false; }
+                    try { AssembleOutputs(DA); _hasResult = true; _leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids); }
+                    catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); _hasResult = false; _error = nest_lib.NestMessages.Failure(ex); }
                     this.Message = (_snapTries > 1 ? ("best of " + _snapTries + "   ") : "") + "fit " + _bestFitness.ToString("F3");
                 }
-                else { _hasResult = false; this.Message = "no result"; }
+                else
+                {
+                    _hasResult = false; this.Message = "no result";
+                    if (_failure != null) _error = nest_lib.NestMessages.Failure(_failure);
+                }
+                RaiseOffsetWarning();   // the launch pass computed it; this is the pass the user reads
 
                 // An input changed while we were solving -> re-solve with the new inputs.
                 if (_restartRequested && this.run)
@@ -428,6 +436,7 @@ namespace opennest_2
             _lastSig = sig;
             _restartRequested = false;
             _bestNest = null; _bestGeo = null; _bestFitness = 0;
+            _failure = null; _error = null; _leftOut = null;
             _totalGenerations = _snapIterations;
             _previewBorders = new List<Polyline>();
             _previewSheets = new List<Polyline>();
@@ -472,7 +481,7 @@ namespace opennest_2
                 solver.static_solver(ref geo);
                 _bestNest = solver; _bestGeo = geo; _bestFitness = solver.CurrentFitness;
             }
-            catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
+            catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngineIfHeld(); }   // free the engine + wake the next queued component (even if dropped)
 
             if (myGen != _solveGen) return;       // superseded -> never publish
@@ -601,6 +610,7 @@ namespace opennest_2
                 if (goo == null || !goo.IsValid) continue;
                 var loops = new List<Polyline>();
                 string tn = goo.TypeName;
+                if (tn != "Mesh" && nest_rhino_lib.outline_input.as_curve(goo) == null) tn = "Brep";   // also extrusions and SubDs
                 if (tn == "Brep" || tn == "Surface")
                 {
                     if (goo.CastTo<Brep>(out Brep brep) && brep != null)
@@ -617,7 +627,8 @@ namespace opennest_2
                 }
                 else
                 {
-                    if (goo.CastTo<Curve>(out Curve crv) && crv != null) { var pl = CurveToClosedPolyline(crv); if (pl != null) loops.Add(pl); }
+                    Curve crv = nest_rhino_lib.outline_input.as_curve(goo);
+                    if (crv != null) { var pl = CurveToClosedPolyline(crv); if (pl != null) loops.Add(pl); }
                 }
                 if (loops.Count > 0) sheetSets.Add(loops);
             }
@@ -753,11 +764,16 @@ namespace opennest_2
             var attributes_geometries = new List<GeometryBase[]>();
             var copies = new List<int>();
 
-            foreach (IGH_GeometricGoo goo in geo_)
+            var report = new nest_rhino_lib.input_report();
+            for (int i = 0; i < geo_.Count; i++)
             {
-                if (goo == null || !goo.IsValid) continue;
+                IGH_GeometricGoo goo = geo_[i];
+                if (goo == null || !goo.IsValid) { report.left_out(i.ToString(), "invalid"); continue; }
                 Curve[] ring = null;
                 string typeName = goo.TypeName;
+                // Circles, rectangles, arcs and the like are curves too; extrusions, boxes and SubDs are breps.
+                if (typeName != "Brep" && typeName != "Surface" && typeName != "Mesh" && typeName != "Curve")
+                    typeName = nest_rhino_lib.outline_input.as_curve(goo) != null ? "Curve" : "Brep";
 
                 if (typeName == "Brep" || typeName == "Surface")
                 {
@@ -778,7 +794,8 @@ namespace opennest_2
                 }
                 else if (typeName == "Curve")
                 {
-                    if (goo.CastTo<Curve>(out Curve curve) && curve != null && curve.IsValid)
+                    Curve curve = nest_rhino_lib.outline_input.as_curve(goo);
+                    if (curve != null && curve.IsValid)
                     {
                         Polyline polyline;
                         if (!curve.TryGetPolyline(out polyline))
@@ -786,8 +803,6 @@ namespace opennest_2
                             PolylineCurve pc = curve.ToPolyline(20, 1, 0, 0, 0, 0.01, 0, 0, true);
                             if (pc != null && pc.TryGetPolyline(out polyline) && polyline != null && polyline.IsValid && polyline.Count > 2)
                                 ring = new Curve[] { polyline.ToNurbsCurve() };
-                            else
-                                RhinoApp.WriteLine("wrongCurve");
                         }
                         else if (polyline.IsValid && polyline.Count > 2 && FastDistance(polyline[0], polyline[polyline.Count - 1]) < 0.01)
                         {
@@ -796,16 +811,20 @@ namespace opennest_2
                     }
                 }
 
-                if (ring == null || ring.Length == 0) continue;
-                bool ok = true;
-                foreach (var c in ring) if (c == null) { ok = false; break; }
-                if (!ok) continue;
+                if (ring == null || ring.Length == 0 || ring.Any(c => c == null))
+                {
+                    report.left_out(i.ToString(), typeName == "Curve" ? "not a closed curve" : "no outline");
+                    continue;
+                }
+                report.used();
 
                 curves.Add(ring);
                 attributes_geometries.Add(new GeometryBase[] { Grasshopper.Kernel.GH_Convert.ToGeometryBase(goo.DuplicateGeometry()) });
                 copies.Add(1);
             }
 
+            string left_out = report.text("Geo items were");
+            if (left_out != null) NoteOffsetFailure(left_out);
             return (curves, attributes_geometries, copies);
         }
 

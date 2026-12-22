@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Grasshopper;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
@@ -69,6 +70,9 @@ namespace opennest_2
                 pManager[i].Optional = true;
             pManager[0].Optional = true;
         }
+
+        // Definitions saved by older versions get the input access registered above, see SavedInputs.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => SavedInputs.Read(this, reader, base.Read);
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
@@ -145,10 +149,7 @@ namespace opennest_2
                 for (int j = 0; j < guids_current.PathCount; j++)
                 {
                     //get current branch guids
-                    Guid[] guids_branch = new Guid[guids_current[guids_current.Paths[j]].Count];
-                    for (int k = 0; k < guids_branch.Length; k++)
-                        guids_branch[k] = guids_current[guids_current.Paths[j]][k].Value;
-                    guids.Add(guids_branch);
+                    guids.Add(guids_current[guids_current.Paths[j]].Where(g => g != null).Select(g => g.Value).ToArray());
                 }
             }
 
@@ -156,6 +157,13 @@ namespace opennest_2
 
             //Solution
             nest_geo = nest_rhino_lib.nest_geo_util.guid_to_nest_geo(guids, layer, copies, simplify_parameters, rotations);
+            if (nest_geo.missing_objects > 0)
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, nest_geo.missing_objects + " object(s) are not in the Rhino document (deleted, or from another file) and were left out.");
+            if (nest_geo.boundary_sorted.Count == 0)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No outline to nest: none of the objects is a curve on the layer \"" + layer + "\" (the Layer input is the layer's own name, without its parents).");
+                return;
+            }
             if (offset_distance != 0) nest_geo.offset_nesting_boundary(offset_distance);   // 0 = skip entirely (fast)
 
             //if (extend != 0)

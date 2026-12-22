@@ -53,6 +53,8 @@ namespace opennest_2
         // Cached last-completed result so a no-Run re-expire (e.g. fed by another OpenNest whose output settled)
         // RE-EMITS it instead of wiping — fixes a downstream OpenNest "results erase after the solve" in A->B chains.
         private bool _hasResult = false;
+        private volatile Exception _failure;   // set by the background solve, shown by the pass that publishes
+        private readonly List<Tuple<GH_RuntimeMessageLevel, string>> _messages = new List<Tuple<GH_RuntimeMessageLevel, string>>();
         private List<Polyline> _out_sheets;
         private GH_Structure<GH_Curve> _out_borders, _out_sheettxt;
         private GH_Structure<IGH_GeometricGoo> _out_allgeo, _out_geomattr;
@@ -283,10 +285,25 @@ namespace opennest_2
             simplified_borders = new List<Polyline>();
         }
 
+        // Grasshopper drops messages whenever the component is expired, and the solve finishes in a later pass
+        // than it starts, so the ones about the last solve are kept and shown again.
+        private void Tell(GH_RuntimeMessageLevel level, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            _messages.Add(Tuple.Create(level, text));
+            AddRuntimeMessage(level, text);
+        }
+
+        private void ShowMessages()
+        {
+            foreach (var m in _messages) AddRuntimeMessage(m.Item1, m.Item2);
+        }
+
         // Re-emit the last completed result's outputs (used on a no-Run re-expire so a chained/downstream OpenNest
         // holds its data and the viewport keeps showing the layout instead of erasing it).
         private void EmitCachedOutputs(IGH_DataAccess DA)
         {
+            ShowMessages();
             if (!_hasResult) return;
             if (_out_sheets   != null) DA.SetDataList(0, _out_sheets);
             if (_out_borders  != null) DA.SetDataTree(1, _out_borders);
@@ -302,6 +319,7 @@ namespace opennest_2
         private void ClearOutputsAndPreview()
         {
             _hasResult = false;
+            _messages.Clear();
             _out_sheets = null; _out_borders = null; _out_allgeo = null;
             _out_xforms = null; _out_sheetid = null; _out_sheettxt = null; _out_geomattr = null;
             nest_geos = new List<nest_rhino_lib.nest_geo>();
@@ -419,6 +437,8 @@ namespace opennest_2
                 _previewBorders = new List<Polyline>();
                 _previewSheets = new List<Polyline>();
                 _hasResult = false;
+                _messages.Clear();
+                _failure = null;
 
                 // Read the Sheets + Geometry TREES. Each Geometry OBJECT is a potential batch; `merged` is the
                 // combined nest_geo PASS 2 consumes, `batchGeos` the per-object pieces (for the batch partition).
@@ -427,6 +447,7 @@ namespace opennest_2
                 {
                     ReleaseEngine();   // release — no solve was started; wake the next queued component
                     this.Message = "missing Sheets/Geometry";
+                    Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.MissingInput);
                     return;
                 }
                 // nest_sheets is already a combined duplicate (see CombineSheets); merged/batchGeos are dups too.
@@ -504,6 +525,7 @@ namespace opennest_2
                     Rhino.RhinoApp.WriteLine(ex.ToString());
                     ReleaseEngine();
                     this.Message = "input error";
+                    Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Failure(ex));
                     return;
                 }
 
@@ -538,6 +560,12 @@ namespace opennest_2
             }
 
             ResetDisplayLists();
+            if (_failure != null)
+            {
+                _phase = Phase.Idle; StopClocks(); this.Message = "failed";
+                Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Failure(_failure));
+                return;
+            }
             try
             {
                 nest_lib.rhino_example nest = _pendingNest;
@@ -712,10 +740,13 @@ namespace opennest_2
                 _out_sheets = output_sheets; _out_borders = borders; _out_allgeo = all_geo_groups;
                 _out_xforms = xforms; _out_sheetid = sheet_id; _out_sheettxt = sheet_txt; _out_geomattr = geometry_attributes;
                 _hasResult = true;
+                Tell(GH_RuntimeMessageLevel.Warning, nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids));
             }
             catch (Exception ex)
             {
                 Rhino.RhinoApp.WriteLine(ex.ToString());
+                this.Message = "failed";
+                Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Failure(ex));
             }
             _phase = Phase.Idle;
             StopClocks();
@@ -736,7 +767,7 @@ namespace opennest_2
         private void RunSolve()
         {
             try { _pendingNest.static_solver(ref _pendingNestGeo); }
-            catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
+            catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
             _phase = Phase.Ready;
             // marshal the re-solve onto the UI thread; NEVER call ExpireSolution from a worker thread.

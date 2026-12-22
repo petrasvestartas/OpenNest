@@ -146,11 +146,14 @@ namespace opennest_gh2.components
             var attrByPath = new Dictionary<(int, int), List<GeometryBase>>();
             bool attrUseSub = geo.attribute_port_count >= 2;
 
+            // A part that was not placed stays where it was drawn, which can be inside a sheet: only the solver knows.
+            var solverIds = _activeNest.output_polygon_sheet_ids ?? new List<List<int>>();
             int nGroups = geo.boundary_sorted.Count;
             for (int i = 0; i < nGroups; i++)
             {
                 var tlist = (geo.xforms != null && i < geo.xforms.Count) ? geo.xforms[i] : null;
                 if (tlist == null) continue;
+                var slist = i < solverIds.Count ? solverIds[i] : null;
                 for (int j = 0; j < tlist.Count; j++)
                 {
                     Transform x = tlist[j];
@@ -166,7 +169,7 @@ namespace opennest_gh2.components
                         crv.Transform(x); borders.Add(crv);
                         if (firstBorder == null) firstBorder = crv;
                     }
-                    ids.Add(SheetOf(firstBorder, sheetBox));
+                    ids.Add(slist != null && j < slist.Count && slist[j] < 0 ? -1 : SheetOf(firstBorder, sheetBox));
                     foreach (var gi in geo.geometry_sorted[i])
                     {
                         var g = geo.geometry[gi].Duplicate(); g.Transform(x); placed.Add(g);
@@ -204,8 +207,10 @@ namespace opennest_gh2.components
             var attrDataArr = new GeometryBase[attrPairs.Count][];
             for (int q = 0; q < attrPairs.Count; q++) { attrPathArr[q] = attrPairs[q].Key; attrDataArr[q] = attrPairs[q].Value; }
             ITree attrTree = Grasshopper2.Data.Garden.ITreeFromArrays(new Grasshopper2.Data.Paths(attrPathArr), attrDataArr, null, null);
+            string leftOut = nest_lib.NestMessages.LeftOut(solverIds);
             Action<IDataAccess> emit = a =>
             {
+                if (leftOut != null) a.AddWarning("Parts left out", leftOut);
                 a.SetTwig(0, sheetArr);
                 a.SetTwig(1, borderArr);
                 a.SetTwig(2, placedArr);

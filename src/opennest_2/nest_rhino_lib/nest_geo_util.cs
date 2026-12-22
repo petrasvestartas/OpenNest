@@ -58,6 +58,8 @@ namespace nest_rhino_lib
             int counter = 0;
             for (int i = 0; i < curves.Count; i++)
             {
+                // A part without an outline is left out here, not before: Copies, Rotations and Attributes follow i.
+                if (curves[i] == null || curves[i].Length == 0) continue;
 
                 var ids = new List<int>();
                 for (int j = 0; j < curves[i].Length; j++)
@@ -133,7 +135,8 @@ namespace nest_rhino_lib
             {
                 for (int j = 0; j < (int)guids[i].Length; j++)
                 {
-                    RhinoObject rhinoObject = RhinoDoc.ActiveDoc.Objects.Find(guids[i][j]);
+                    RhinoObject rhinoObject = RhinoDoc.ActiveDoc?.Objects.Find(guids[i][j]);
+                    if (rhinoObject == null) { nestGeo.missing_objects++; continue; }
                     ObjectAttributes attributes = rhinoObject.Attributes;
                     GeometryBase geometry = rhinoObject.Geometry;
                     nestGeo.geometry.Add(geometry);

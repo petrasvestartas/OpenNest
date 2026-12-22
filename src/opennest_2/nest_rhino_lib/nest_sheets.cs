@@ -74,9 +74,7 @@ namespace nest_rhino_lib
             //Check inputs
             var gap_xy_checked = new List<double>();
             for (int i = 0; i < 2; i++)
-                gap_xy_checked.Add(gap_xy[i % gap_xy.Count]);
-            if (gap_xy_checked.Count == 0)
-                gap_xy_checked = new List<double> { 1, 1 };
+                gap_xy_checked.Add(gap_xy.Count == 0 ? 1 : gap_xy[i % gap_xy.Count]);
 
             if (row_count.Count == 0)
                 row_count = new List<int> { sheets.Length };
@@ -230,7 +228,7 @@ namespace nest_rhino_lib
             this.last_offset_failures = 0;
             this.last_offset_rings = 0;
             if (System.Math.Abs(margin) < 1e-9) return;
-            double tol = Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
+            double tol = outline_input.tolerance();
             for (int s = 0; s < this.sheets.Length; s++)
             {
                 if (this.sheets[s] == null) continue;

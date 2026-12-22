@@ -181,10 +181,12 @@ namespace opennest_commands
             }
             if (solveError != null)
             {
-                RhinoApp.WriteLine("OpenNest: solve failed — " + (solveError is DllNotFoundException ? "native solver DLL not found. " : "") + solveError.Message);
+                RhinoApp.WriteLine("OpenNest: " + nest_lib.NestMessages.Failure(solveError));
                 return Result.Failure;
             }
             if (col != null) col.Assemble();
+            string leftOut = nest_lib.NestMessages.LeftOut(nfp != null ? nfp.output_polygon_sheet_ids : col.output_polygon_sheet_ids);
+            if (leftOut != null) RhinoApp.WriteLine("OpenNest: " + leftOut);
 
             // 7) BAKE into layers, preserving Rhino object data (UI thread, one undo record).
             uint undo = doc.BeginUndoRecord("OpenNest");
