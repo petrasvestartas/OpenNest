@@ -1718,7 +1718,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         r->Rotation = std::fmod(r->Rotation, 360.0f);
                     }
                     if (config.inputOrder) {   // from the unrotated part, not step by step
-                        r->Rotation = canonicalAngle(part->Rotation + (j + 1) * rotStep, part->rotationCount);
+                        r->Rotation = canonicalAngle(r->Rotation, part->rotationCount);
                         const NFP fresh = rotatePolygon(*unrotatedById[part->Id], r->Rotation);
                         r->Points = fresh.Points;
                         r->children = fresh.children;

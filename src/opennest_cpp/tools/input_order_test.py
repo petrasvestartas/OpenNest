@@ -100,6 +100,9 @@ def cases(big=False):
     r = random.Random(8)
     out["small_sheet_first"] = dict(parts=[dict(outer=ell(200, 180, 50), qty=3)] + mixed(r, 5 * k, 2)[:5 * k],
                                     sheets=[dict(outer=rect(30, 25), count=1), dict(outer=rect(700, 500), count=5 * k)])
+    r = random.Random(10)
+    out["limited_angles"] = dict(parts=[dict(q, rotations=n) for q, n in zip(mixed(r, 8 * k, 2), [18, 1, 12, 2, 36, 0, 4, 9] * k)],
+                                 sheets=[dict(outer=rect(700, 500), count=6 * k)])
     r = random.Random(9)
     out["rects"] = dict(parts=[dict(outer=rect(r.randint(60, 420), r.randint(60, 300)), qty=r.randint(1, 3))
                                for _ in range(14 * k)], sheets=[dict(outer=rect(1000, 700), count=8 * k)])
@@ -236,6 +239,10 @@ def test_repeat(lib):
         b, _ = run(lib, jobs)
         check(a == b, f"repeat {name}: 6 runs identical")
         check(all(r["idx"] == want and r["rc"] == sum(s >= 0 for s in r["sheet"]) for r in a), f"repeat {name}: index mapping")
+        grid = [case["parts"][i].get("rotations", 0) for i in want]
+        off = [abs(v * n / 360 - round(v * n / 360)) for r in a for v, n in
+               zip(map(float.fromhex, r["angle"]), grid) if n]
+        check(max(off, default=0) < 1e-4, f"repeat {name}: per-part angle limits hold")
 
 
 def close(a, b):
