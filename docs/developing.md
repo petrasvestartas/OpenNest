@@ -59,7 +59,7 @@ do not change or remove existing ones.
 Each engine is its own standalone CMake project, so you *can* configure and build them **one folder at a time**. Each produces a self-contained shared library (no `lib` prefix, to match the P/Invoke names). Build **all of them** — the `.gha` copies whichever ones it finds and warns about the rest (see [§4](#4-build-the-managed-plug-ins)).
 
 !!! tip "Or build them all at once"
-    The repo-root `CMakeLists.txt` is an `ExternalProject` superbuild over the four standalone projects (their own `CMakeLists.txt` files are used unchanged), and it drops each library in exactly the `src/<engine>/build/Release/` path §4 expects:
+    The repo-root `CMakeLists.txt` is an `ExternalProject` superbuild over the four standalone projects (their own `CMakeLists.txt` files are used unchanged), and it puts each library where §4 expects it: `src/<engine>/build/Release/` on Windows, `src/<engine>/build/` on macOS and Linux:
 
     ```powershell
     cmake -S . -B build -A x64
