@@ -119,8 +119,7 @@ cmake -S src/nest_physics_cpp -B build/physics -DCMAKE_BUILD_TYPE=Release
 cmake --build build/physics --target nest_physics -j2  # build/physics/nest_physics.so
 ```
 
-`nest_spectral` builds the same way. `nest_constructive` does not compile with GCC on Linux at the moment, because a helper
-called `finite` clashes with a function of the system library.
+`nest_spectral` and `nest_constructive` build the same way.
 
 !!! note "Optional flags"
     `nfp_nest` vendors a minimal Boost.Polygon at `src/opennest_cpp/third_party/boost_min`; override it with `-DBOOST_MIN_INCLUDE_DIR=<dir>` to point at a full Boost install. `nest_physics` can additionally build a standalone CLI with `-DNEST_PHYSICS_BUILD_CLI=ON`. `nest_spectral` builds CPU-only by default; `-DNEST_SPECTRAL_CUDA=ON` adds the cuFFT backend (needs the CUDA toolkit to build, but not to run — the DLL still loads and falls back to the CPU path on machines without a GPU).

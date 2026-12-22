@@ -25,6 +25,14 @@ ctest --test-dir src/nest_constructive_cpp/build -C Release --output-on-failure
 
 The outputs are `build/Release/nest_constructive.dll` and `build/Release/constructive_bench.exe`. The public ABI is in `include/nest_constructive.h`. Geometry passed to the ABI is already offset for the required spacing; the DLL does not silently add another part offset.
 
+## Search options
+
+`NcParams.flags` selects optional behaviour; the values are listed in `include/nest_constructive.h`. With no
+flag set the search places the same parts in the same positions as before these options existed, only faster.
+`16` (priority feedback) and `1024` (completion guide) are the two that paid off in measurements.
+`tools/bench3dm/constructive_suite.py` generates seeded synthetic jobs, runs the benchmark binary on them and
+checks each layout with the independent validator.
+
 ## Benchmark
 
 Export an instance with `tools/bench3dm/export_constructive.py`. Its `--smart` option adds native edge-aligned orientations only where an explicit angle list is absent. `--conservative-proxies` enables containment-verified outer contour approximations for faster no-fit construction. These approximations can miss feasible placements; accepted placements still undergo full material intersection checks. Holes have a separate, bounded contact search.

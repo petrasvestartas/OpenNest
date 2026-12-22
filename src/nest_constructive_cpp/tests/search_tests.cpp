@@ -3,6 +3,7 @@
 #include "variant_sampling.hpp"
 #include "prefix_archive.hpp"
 #include "sheet_patterns.hpp"
+#include "search_extensions.hpp"
 #include <atomic>
 #include <cmath>
 #include <iostream>
@@ -206,6 +207,63 @@ int main() {
             Problem p;p.width=40;p.height=20;p.parts={rectangle(10,10)};p.quantities={6};
             auto c=cfg();c.workers=2;c.restarts=4;auto r=solve(p,c,cancel);
             require(r.placements.size()==6,"shared-cache parallel result");verify(p,c,r);
+        }
+        {
+            std::vector<double> rank{5,3,1};
+            detail::boost_rank(rank,{0,0,2},.5);
+            require(rank[0]==5&&rank[1]==3&&rank[2]==6,"blamed part did not move ahead in proportion to its blame");
+            detail::boost_rank(rank,{0,0,2},0);
+            require(rank[2]==6,"zero feedback strength changed the order");
+            auto label=detail::keep_densest({.9,.2,.9,.5},2);
+            require(label==std::vector<int>({0,-1,1,-1}),"densest sheets not kept in stable order");
+            require(detail::keep_densest({.1,.2},5)==std::vector<int>({-1,-1}),"destroy count not clamped");
+        }
+        {
+            // A part that finds no position on a filling sheet is not asked again: same layout, fewer queries.
+            Problem p;p.width=p.height=20;p.parts={rectangle(15,15),rectangle(12,12),rectangle(5,5)};
+            p.quantities={1,3,6};p.angles={{0},{0},{0}};
+            auto c=cfg();c.max_sheets=1;c.restarts=1;c.beam_width=2;c.branch_parts=2;c.skip_known_failures=false;
+            auto plain=solve(p,c,cancel);c.skip_known_failures=true;auto skipped=solve(p,c,cancel);
+            require(plain.placements.size()==skipped.placements.size()&&plain.placements.size()>=5,"failure memo changed the count");
+            for(std::size_t i=0;i<plain.placements.size();++i) {
+                const auto& a=plain.placements[i];const auto& b=skipped.placements[i];
+                require(a.part==b.part&&a.variant==b.variant&&a.x==b.x&&a.y==b.y,"failure memo changed the layout");
+            }
+            require(skipped.geometry.hits+skipped.geometry.misses<plain.geometry.hits+plain.geometry.misses,
+                    "known failures were retried");
+            verify(p,c,skipped);
+        }
+        {
+            // Ruin and recreate keeps whole sheets intact and returns a valid layout with unique copies.
+            Problem p;p.width=20;p.height=10;p.parts={rectangle(12,10),rectangle(8,5),rectangle(4,5)};
+            p.quantities={3,3,5};p.angles={{0},{0},{0}};
+            auto c=cfg();c.max_sheets=3;c.restarts=8;c.rebuild_worst=true;c.priority_feedback=.5;
+            auto r=solve(p,c,cancel);verify(p,c,r);
+            auto plain=cfg();plain.max_sheets=3;plain.restarts=8;auto before=solve(p,plain,cancel);
+            require(r.placements.size()>=before.placements.size(),"ruin and recreate lost parts on a small job");
+            require(r.tail_rebuilds>0,"no sheet was rebuilt");
+        }
+        {
+            // Completion guide: children are chosen by what a greedy completion of the sheet reaches,
+            // and the best completion is itself the sheet. Deterministic, valid, and here it finds the
+            // full sheet that the plain order-first beam of width one misses or matches.
+            Problem p;p.width=p.height=20;p.parts={rectangle(12,12),rectangle(8,20),rectangle(12,8),rectangle(6,6)};
+            p.quantities={1,1,1,2};p.angles={{0},{0},{0},{0}};
+            auto c=cfg();c.max_sheets=1;c.restarts=1;c.beam_width=1;c.branch_parts=4;c.position_limit=4;
+            c.area_first=true; // five parts cannot fit; compare what is covered, not how many small parts
+            auto plain=solve(p,c,cancel);c.completion_guide=true;
+            auto guided=solve(p,c,cancel);auto again=solve(p,c,cancel);
+            verify(p,c,guided);
+            double plain_area=0,guided_area=0;
+            Geometry g(p,c);
+            for(const auto& v:plain.placements)plain_area+=g.variants()[v.variant].area;
+            for(const auto& v:guided.placements)guided_area+=g.variants()[v.variant].area;
+            require(guided_area>=plain_area,"completion guide placed less area than the plain beam");
+            require(guided_area>=400-1e-9,"completion guide missed the exact cover of the sheet");
+            require(guided.placements.size()==again.placements.size(),"completion guide not deterministic");
+            for(std::size_t i=0;i<guided.placements.size();++i)
+                require(guided.placements[i].x==again.placements[i].x&&guided.placements[i].y==again.placements[i].y&&
+                        guided.placements[i].variant==again.placements[i].variant,"completion guide not deterministic");
         }
         std::cout<<"constructive search contracts passed\n";
     } catch(const std::exception& e) { std::cerr<<e.what()<<"\n";return 1; }

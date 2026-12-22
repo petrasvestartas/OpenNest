@@ -28,6 +28,10 @@ int main() {
         p.scan_step=0;CHECK(call()==-1);p.scan_step=2;
         part=2;CHECK(call()==-1);part=0;
         mirror=7;CHECK(call()==-1);mirror=0;
+        // Every documented option flag solves this job; reserved and unknown bits are rejected.
+        for(int flag:{1,2,16,64,256,512,1024,16|64|256|512|1024}){p.flags=flag;CHECK(call()==0);CHECK(stats.placed==2);}
+        for(int flag:{4,8,32,128,2048}){p.flags=flag;CHECK(call()==-1);}
+        p.flags=0;
         qty=0;CHECK(call()==0);CHECK(stats.placed==0&&stats.requested==0);
         CHECK(std::string(nc_version()).find("Constructive")!=std::string::npos);
         std::cout<<"C API validation, quantity, deterministic solve and ABI checks passed\n";
