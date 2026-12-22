@@ -31,6 +31,9 @@ public:
 
     // Set per candidate from PopulationItem::rotationLocked (NestConfig::inputOrder only).
     bool rotationLocked = false;
+    // Set per candidate from PopulationItem::partPolicy (NestConfig::policyGene == 2): index into
+    // NestConfig::policyHeightWeight for this part's placement score, -1 = the configured weight.
+    int placePolicy = -1;
 
     std::vector<Point> Points;
     std::vector<bool> exactFlags;  // per-vertex "exact" flag (lazy: empty = all exact)

@@ -219,7 +219,9 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     const int n = run.instance_count;
     std::vector<Instance> best;
     double best_fit = 0.0;
-    const NfpOptions options{static_cast<int>(sizeof(NfpOptions)), settings.input_order != 0};
+    NfpOptions options{};                       // fields appended later keep their default (0)
+    options.structSize = static_cast<int>(sizeof(NfpOptions));
+    options.inputOrder = settings.input_order != 0;
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
         if (attempt > 0 && stop_requested) break;
         const NfpParams params = nfp_params(settings, attempt);

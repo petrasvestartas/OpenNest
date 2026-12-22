@@ -1,4 +1,5 @@
 #include "NestingEngine.h"
+#include <cmath>
 #include <iostream>
 #include <thread>
 #include <atomic>
@@ -93,10 +94,23 @@ std::vector<NFP> NestingEngine::polygonOffsetDeepNest(const NFP& polygon, double
 
 
 NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestConfig& config) {
+    // Vertex-reduction tolerance of the non-exact path. 4 x curveTolerance is an ABSOLUTE length
+    // (2.88 at the default), which fills the notches of small parts and of models drawn in metres,
+    // so it is capped by the outline's own size (0.5 % of its bounding-box diagonal) and by the
+    // job (NestConfig::simplifyCap: a fraction of the smallest part, so a notch that another part
+    // can enter stays open). Parts in millimetres with a diagonal above 576 are unchanged.
     double tolerance = 4 * config.curveTolerance;
-    double fixedTolerance = 40 * config.curveTolerance * 40 * config.curveTolerance;
+    if (!config.absoluteSimplifyTolerance) {
+        auto bb = GeometryUtil::getPolygonBounds(polygon);
+        const double diag = std::sqrt(bb.width * bb.width + bb.height * bb.height);
+        if (diag > 0) tolerance = std::min(tolerance, 0.005 * diag);
+        if (config.simplifyCap > 0) tolerance = std::min(tolerance, config.simplifyCap);
+    }
+    double fixedTolerance = 10 * tolerance * 10 * tolerance;
 
-    auto hull = NfpWorker::getHull(polygon);
+    // Whole-part convex hull: only when the caller asks for it explicitly (NestConfig::simplify).
+    // Never set by a search option or a speed shortcut; the C API ignores the legacy field.
+    auto hull = config.simplify ? NfpWorker::getHull(polygon) : nullptr;
     if (config.simplify) {
         if (hull && hull->length() > 0) {
             return *hull;
@@ -197,6 +211,92 @@ NFP NestingEngine::cloneTree(const NFP& tree) {
     return newtree;
 }
 
+// Jostle-style resequencing (research prototype, NestConfig::jostle, off by default).
+// Idea: Dowsland, Vaid & Dowsland, "An algorithm for polygon placement using a bottom-left strategy" (EJOR 1998),
+// and Abeysooriya, Bennell & Martinez-Sykora, "Jostle heuristics for the 2D-irregular shapes bin packing problems
+// with free rotation" (IJPE 2018): the next packing order is read off the previous LAYOUT (parts sorted by their
+// position along the packing direction), alternating direction. Here the placement rule always packs toward the
+// sheet origin, so the "other direction" is the reversed order. Whenever the GA finds a new best layout, the
+// unevaluated tail of the new generation is overwritten with individuals whose order is that layout's parts
+// sorted by (sheet, left edge) and whose rotations are the PLACED rotations (tryAllRotations may have changed
+// them). jostle = 1: one individual (left to right), 2 adds the reversed order, 3 adds a (sheet, bottom edge)
+// order as well. Written from the published descriptions; no third-party code.
+void NestingEngine::injectJostle() {
+    const int mode = Config.jostle;
+    if (Config.inputOrder || Config.faithful) return;      // order-deciding step
+    if (mode <= 0 || !ga || nests.empty() || !nests[0].fitness.has_value()) return;
+    if (ga->population.size() < 5) return;
+    const double best = nests[0].fitness.value();
+    if (jostleSeen_ && best == jostleLastFitness_) return;
+    jostleSeen_ = true;
+    jostleLastFitness_ = best;
+
+    std::vector<std::shared_ptr<NFP>> all = ga->population[0].placements;
+    struct Key { int sheet; double x, y; std::shared_ptr<NFP> part; float rot; };
+    std::vector<Key> keys;
+    std::vector<char> used(all.size(), 0);
+    int sheetOrder = 0;
+    for (auto& group : nests[0].placements) {
+        for (auto& sheet : group) {
+            for (auto& pl : sheet.sheetplacements) {
+                for (size_t i = 0; i < all.size(); i++) {
+                    if (used[i] || all[i]->Id != pl.id) continue;
+                    used[i] = 1;
+                    auto rb = GeometryUtil::rotatePolygon(*all[i], pl.rotation);
+                    keys.push_back({sheetOrder, pl.x + rb.bx, pl.y + rb.by, all[i], pl.rotation});
+                    break;
+                }
+            }
+            sheetOrder++;
+        }
+    }
+    if (keys.size() < 3) return;
+    // Parts the best layout could not place go first: they are the hard ones.
+    std::vector<std::shared_ptr<NFP>> head;
+    std::vector<float> headRot;
+    for (size_t i = 0; i < all.size(); i++)
+        if (!used[i]) { head.push_back(all[i]); headRot.push_back(ga->population[0].Rotation[i]); }
+
+    auto make = [&](int variant) {
+        std::vector<Key> k = keys;
+        if (variant == 2)
+            std::stable_sort(k.begin(), k.end(), [](const Key& a, const Key& b) {
+                return a.sheet != b.sheet ? a.sheet < b.sheet : a.y < b.y; });
+        else
+            std::stable_sort(k.begin(), k.end(), [](const Key& a, const Key& b) {
+                return a.sheet != b.sheet ? a.sheet < b.sheet : a.x < b.x; });
+        if (variant == 1) {   // reverse inside every sheet
+            size_t i = 0;
+            while (i < k.size()) {
+                size_t j = i;
+                while (j < k.size() && k[j].sheet == k[i].sheet) j++;
+                std::reverse(k.begin() + i, k.begin() + j);
+                i = j;
+            }
+        }
+        PopulationItem it;
+        it.placements = head;
+        it.Rotation = headRot;
+        for (auto& e : k) { it.placements.push_back(e.part); it.Rotation.push_back(e.rot); }
+        it.rotationLocked.assign(it.placements.size(), 0);
+        it.policy = ga->population[0].policy;
+        if (!ga->population[0].partPolicy.empty()) {       // each part keeps the rule it was placed with
+            const auto& src = ga->population[0];
+            for (auto& part : it.placements)
+                for (size_t q = 0; q < src.placements.size(); q++)
+                    if (src.placements[q]->Id == part->Id) { it.partPolicy.push_back(src.partPolicy[q]); break; }
+            if (it.partPolicy.size() != it.placements.size()) it.partPolicy.clear();
+        }
+        return it;
+    };
+    const int n = std::min(mode, 3);
+    for (int v = 0; v < n; v++) {
+        size_t slot = ga->population.size() - 1 - static_cast<size_t>(v);
+        if (slot == 0 || ga->population[slot].fitness.has_value() || ga->population[slot].processing) continue;
+        ga->population[slot] = make(v);
+    }
+}
+
 void NestingEngine::ResponseProcessor(SheetPlacement payload) {
     if (!ga) return;
 
@@ -247,6 +347,7 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
     }
     if (finished) {
         ga->generation();
+        injectJostle();
     }
 
     int running = 0;
@@ -298,6 +399,10 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
             data.sheetchildren = sheetchildren;
             data.individual = ga->population[i];
             data.config = config;
+            if (config.policyGene && !config.faithful && (data.individual.policy >= 0 || !data.individual.partPolicy.empty())) {
+                data.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
+                if (data.individual.policy >= 0) data.config.heightWeight = config.policyHeightWeight(data.individual.policy);
+            }
             data.ids = ids;
             data.sources = sources;
             data.children = children;
@@ -334,7 +439,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
     for (size_t i = 0; i < ga->population.size(); i++) {
         if (!ga->population[i].fitness.has_value()) { finished = false; break; }
     }
-    if (finished) ga->generation();
+    if (finished) { ga->generation(); injectJostle(); }
 
     // ---- Build sheet clones ONCE; assign Id/source/children once (read-only during eval) ----
     std::vector<std::shared_ptr<NFP>> sheets;
@@ -383,8 +488,13 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         d.sheetsources = sheetsources;
         d.sheetchildren = sheetchildren;
         d.config = config;
+        if (config.policyGene && !config.faithful && (srcInd.policy >= 0 || !srcInd.partPolicy.empty())) {
+            d.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
+            if (srcInd.policy >= 0) d.config.heightWeight = config.policyHeightWeight(srcInd.policy);
+        }
         d.individual.Rotation = srcInd.Rotation;
         d.individual.rotationLocked = srcInd.rotationLocked;
+        d.individual.partPolicy = srcInd.partPolicy;
         d.individual.placements.reserve(srcInd.placements.size());
         for (size_t j = 0; j < srcInd.placements.size(); j++) {
             auto cl = std::make_shared<NFP>(cloneTree(*srcInd.placements[j]));
@@ -418,12 +528,22 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             mix(static_cast<uint32_t>(static_cast<int32_t>(std::lround(br * 10000))));
             return k;
         };
+        std::vector<NfpWorker::PairRequest> symRequests;
+        if (NfpWorker::SymmetricNfp && !config.faithful && !datas.empty())
+            background.registerSources(datas[0].individual.placements);
         for (auto& d : datas) {
             int n = static_cast<int>(d.individual.placements.size());
             for (int i = 0; i < n; i++) {
                 for (int j = 0; j < i; j++) {
                     int as = d.sources[j], bs = d.sources[i];
                     float ar = d.individual.Rotation[j], br = d.individual.Rotation[i];
+                    if (NfpWorker::SymmetricNfp && !config.faithful &&
+                        NfpWorker::latticeAngle(ar) && NfpWorker::latticeAngle(br)) {
+                        symRequests.push_back({as, bs, ar, br,
+                            d.individual.placements[j]->children.empty() &&
+                            d.individual.placements[i]->children.empty()});
+                        continue;
+                    }
                     uint64_t key = mkKey(as, bs, ar, br);
                     if (!seen.insert(key).second) continue;
                     DbCacheKey doc;
@@ -439,6 +559,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             }
         }
 
+        if (!symRequests.empty()) background.prewarmSymmetric(symRequests);
         if (!unionPairs.empty()) {
             NfpWorker::UseParallel = true;                 // saturate all cores for the batch
             auto computed = background.pmapDeepNest(unionPairs);
@@ -465,12 +586,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         NfpWorker::UseParallel = false;                   // no nested threads inside a candidate
         int total = static_cast<int>(datas.size());
         std::atomic<int> nextIdx{0};
-        int hw = static_cast<int>(std::thread::hardware_concurrency());
-        int nthreads = std::min(hw > 0 ? hw : 1, total);
-        if (const char* tEnv = std::getenv("NFP_THREADS")) {   // experimentation knob
-            int t = std::atoi(tEnv);
-            if (t > 0) nthreads = std::min(t, total);
-        }
+        int nthreads = std::min(NfpWorker::maxThreads(), total);
         if (nthreads < 1) nthreads = 1;
 
         auto worker = [&]() {
