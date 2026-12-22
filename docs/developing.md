@@ -193,8 +193,22 @@ Close Rhino, then copy the built `.gha` + the native DLLs into the Grasshopper *
 
 ## 6. Run the tests
 
-None of these need Rhino. Build the engines first ([section 3](#3-build-the-native-engines)); replace `<nfp_nest>` by the
-path of the library you built, for example `build/nfp/nfp_nest.so`. The Python tests need only a standard Python 3.
+None of these need Rhino. One command builds the engines into `build/tests` and runs the tests of all engines:
+
+```bash
+python tools/run_tests.py                 # after every change, about a minute plus the build
+python tools/run_tests.py --full          # before a release: more seeds and jobs, about ten minutes
+python tools/run_tests.py --base main     # also: the layouts are the same as in main
+```
+
+Run it with a Python that has `numpy`, `scipy`, `shapely` and `rhino3dm`. A test that lacks something is listed as
+`NOT RUN`, and then `--full` does not pass. `--only NAME` runs a part of the tests.
+
+After a change that must only make things faster, use `--base`: it compares the layouts of the NFP and 3D engines bit
+for bit with the other version. A change that is meant to give other layouts fails this comparison.
+
+To run a single test by hand, build its engine first ([section 3](#3-build-the-native-engines)) and replace `<nfp_nest>`
+by the path of the library, for example `build/nfp/nfp_nest.so`:
 
 | What | Command |
 | --- | --- |
