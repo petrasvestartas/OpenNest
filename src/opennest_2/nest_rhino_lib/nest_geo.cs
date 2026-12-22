@@ -892,7 +892,7 @@ namespace nest_rhino_lib
                     if (this.geometry[item].ObjectType.ToString() == "Curve")
                     {
                         Curve curve = this.geometry[item] as Curve;
-                        if (curve.PointAtStart.DistanceToSquared(curve.PointAtEnd) > RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * RhinoDoc.ActiveDoc.ModelAbsoluteTolerance)
+                        if (curve.PointAtStart.DistanceToSquared(curve.PointAtEnd) > outline_input.tolerance() * outline_input.tolerance())
                         {
                             Curve curve1 = distance < 0 ? curve.Trim(3, -distance) : curve.Extend(CurveEnd.Both, distance, CurveExtensionStyle.Smooth);
 

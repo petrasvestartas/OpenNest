@@ -24,7 +24,7 @@ namespace opennest_2
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddBrepParameter("Surfaces", "Surfaces", "Planar surfaces with straight edges and optional holes.", GH_ParamAccess.list);
+            pManager.AddBrepParameter("Surfaces", "Surfaces", "Planar surfaces with optional holes. Curved edges become polylines that stay inside the sheet.", GH_ParamAccess.list);
             pManager.AddNumberParameter("Gap", "Gap", "Gap between sheets.", GH_ParamAccess.list, new List<double>(){0.1});
             pManager.AddNumberParameter("Rows", "Rows", "Number of sheets per row; a list sets each row in turn. Empty = one row.", GH_ParamAccess.list);
             pManager.AddNumberParameter("Count", "Count", "TOTAL number of sheets, not copies of each; only the first value is used. Empty = 1.", GH_ParamAccess.list);

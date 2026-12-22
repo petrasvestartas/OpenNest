@@ -68,6 +68,10 @@ namespace opennest_2
 
                 if (!string.IsNullOrEmpty(font) && size > 0 && !string.IsNullOrEmpty(text) && location.IsValid) {
 
+                    if (Rhino.RhinoDoc.ActiveDoc == null) {
+                        AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Text needs an open Rhino document; there is none here.");
+                        return;
+                    }
                     var te = Rhino.RhinoDoc.ActiveDoc.Objects.AddText(text, location, size, font, Bold, Italic);
                     Rhino.DocObjects.TextObject txt = Rhino.RhinoDoc.ActiveDoc.Objects.Find(te) as Rhino.DocObjects.TextObject;
 

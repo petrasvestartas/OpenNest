@@ -24,7 +24,7 @@ namespace opennest_2
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddCurveParameter("Polylines", "Polylines", "Closed sheet outlines made of straight segments (polylines). A curve inside another one in the same branch is a hole.", GH_ParamAccess.tree);
+            pManager.AddCurveParameter("Polylines", "Polylines", "Closed sheet outlines. Curved ones become polylines that stay inside the sheet. A curve inside another one in the same branch is a hole.", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Gap", "Gap", "Gap between sheets.", GH_ParamAccess.list, new List<double>(){0.1});
             pManager.AddNumberParameter("Rows", "Rows", "Number of sheets per row; a list sets each row in turn. Empty = one row.", GH_ParamAccess.list);
             pManager.AddNumberParameter("Copies", "Copies", "TOTAL number of sheets, not copies of each: several different sheets are repeated in turn until this number is reached. Empty = 100.", GH_ParamAccess.item);

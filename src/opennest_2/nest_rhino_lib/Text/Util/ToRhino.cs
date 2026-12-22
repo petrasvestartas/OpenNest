@@ -37,7 +37,7 @@ namespace nest_rhino_lib
                 if (size == 0)
                     size = 1;
 
-                if (!string.IsNullOrEmpty(font) && size > 0 && !string.IsNullOrEmpty(text) && location.IsValid)
+                if (!string.IsNullOrEmpty(font) && size > 0 && !string.IsNullOrEmpty(text) && location.IsValid && Rhino.RhinoDoc.ActiveDoc != null)
                 {
                     var te = Rhino.RhinoDoc.ActiveDoc.Objects.AddText(text, location, size, font, Bold, Italic, TextJustification.MiddleCenter);
                     Rhino.DocObjects.TextObject txt = Rhino.RhinoDoc.ActiveDoc.Objects.Find(te) as Rhino.DocObjects.TextObject;
