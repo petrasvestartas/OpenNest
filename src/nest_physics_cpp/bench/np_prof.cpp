@@ -7,6 +7,9 @@
 // a host does and prints one line: CPU seconds, wall seconds, relaxation rounds, moves and sample evaluations.
 //   --layout  writes every output double as a hexadecimal bit pattern: two builds give the same layout if and only if
 //             these files are equal (`cmp`). Use it with --iters (fixed work) to check a pure speed change.
+//   --cancel-at S  calls np_cancel after S seconds, like a host's stop button or a wall limit, and prints how long the
+//             solver went on after it. With --prof the samples taken before the cancel are thrown away, so the
+//             profile shows only what runs after a stop.
 //   --prof    samples the program counter and the frame-pointer chain on SIGPROF (CPU time of all threads) and writes
 //             one stack per line; tools/bench3dm/np_prof_report.py turns that into a table with addr2line. `perf` is
 //             not needed. Build with -g -fno-omit-frame-pointer -no-pie for readable stacks.
@@ -15,8 +18,8 @@
 // (rotations: 0 = free, k = k equal steps). tools/bench3dm/np_prof_instance.py writes these files from sparrow's
 // JSON instances or as synthetic jobs.
 //
-// Build:  g++ -std=c++20 -O3 -g -fno-omit-frame-pointer -no-pie -pthread -I src/nest_physics_cpp \
-//             src/nest_physics_cpp/bench/np_prof.cpp -o np_prof
+// Build (one line):  g++ -std=c++20 -O3 -g -fno-omit-frame-pointer -no-pie -pthread -I src/nest_physics_cpp
+//                    src/nest_physics_cpp/bench/np_prof.cpp -o np_prof
 #include "../nest_physics_capi.cpp"
 
 #include <cinttypes>
@@ -26,6 +29,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if defined(__linux__) && defined(__x86_64__)
@@ -170,11 +174,29 @@ int main(int argc, char** argv) {
 #ifdef NP_PROF_SAMPLER
     if (prof) start_sampler(std::atoi(arg_of(argc, argv, "--hz", "997")));
 #endif
+    const double cancel_at = std::atof(arg_of(argc, argv, "--cancel-at", "0"));
+    std::atomic<bool> nest_done{false};
+    std::atomic<double> cancelled_at{0.0};
+    std::thread canceller;
+    if (cancel_at > 0.0)
+        canceller = std::thread([&] {
+            const double until = nest::now_seconds() + cancel_at;
+            while (!nest_done.load() && nest::now_seconds() < until) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            if (nest_done.load()) return;
+#ifdef NP_PROF_SAMPLER
+            g_n_samples.store(0);
+#endif
+            cancelled_at.store(nest::now_seconds());
+            np_cancel();
+        });
     const double c0 = cpu_seconds(), w0 = nest::now_seconds();
     const int rc = np_nest(n_parts, counts.data(), xy.data(), rots.data(), n_sheets, sheet_counts.data(), sheet_xy.data(),
                            hole_counts.data(), hole_vc.empty() ? nullptr : hole_vc.data(), hole_xy.empty() ? nullptr : hole_xy.data(),
                            nullptr, nullptr, nullptr, &P, tx.data(), ty.data(), ang.data(), sid.data(), &used);
     const double cpu = cpu_seconds() - c0, wall = nest::now_seconds() - w0;
+    nest_done.store(true);
+    if (canceller.joinable()) canceller.join();
+    if (cancelled_at.load() > 0.0) std::printf("after_cancel_s=%.2f ", nest::now_seconds() - cancelled_at.load());
 #ifdef NP_PROF_SAMPLER
     if (prof) stop_sampler(prof);
 #endif
