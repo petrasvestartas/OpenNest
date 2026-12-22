@@ -379,18 +379,21 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         items.push_back({ b.width + spacing, b.height + spacing, k, quarterTurn, ownQuarterTurn });
     }
 
-    // A free rectangle that fits a sheet only when tilted needs the general solver, which searches that angle.
+    // A rectangle that fits a sheet only when tilted needs the general solver, which searches that angle: any angle
+    // for a free part, one of its own 360 / N steps for a limited one.
     auto fits = [](const PInfo& r, double W, double H, double degrees) {
-        const double c = std::cos(degrees * 3.14159265358979323846 / 180.0), s = std::sin(degrees * 3.14159265358979323846 / 180.0);
+        const double c = std::fabs(std::cos(degrees * 3.14159265358979323846 / 180.0)), s = std::fabs(std::sin(degrees * 3.14159265358979323846 / 180.0));
         return r.w * c + r.h * s <= W + 1e-6 && r.w * s + r.h * c <= H + 1e-6;
     };
     for (size_t k = 0; k < pinfo.size(); k++) {
-        if (ctx.Polygons[k]->rotationCount > 0 || cfg.rotations < 2) continue;
+        const int own = ctx.Polygons[k]->rotationCount;
+        if (own == 1 || own == 2 || own == 4 || (own <= 0 && cfg.rotations < 2)) continue;   // no tilted angle allowed
+        const double step = own > 0 ? 360.0 / own : 0.25, end = own > 0 ? 360.0 - 0.5 * step : 90.0;
         bool straight = false, tilted = false;
         for (const auto& bin : binDims) {
             const double W = bin[2] - spacing, H = bin[3] - spacing;
-            straight = straight || fits(pinfo[k], W, H, 0) || fits(pinfo[k], W, H, 90);
-            for (double a = 0.25; a < 90 && !straight && !tilted; a += 0.25) tilted = fits(pinfo[k], W, H, a);
+            straight = straight || fits(pinfo[k], W, H, 0) || ((own <= 0 || own % 4 == 0) && fits(pinfo[k], W, H, 90));
+            for (double a = step; a < end && !straight && !tilted; a += step) tilted = fits(pinfo[k], W, H, a);
         }
         if (tilted && !straight) return -1;
     }

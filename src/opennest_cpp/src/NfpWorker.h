@@ -156,6 +156,12 @@ public:
     // intervals (at most maxAngles, widest first, normalised). Empty when the bbox fits at no
     // angle, or at every angle. Exact containment is still decided by the sheet IFP.
     static std::vector<float> computeFitAngles(const NFP& part, const NFP& sheet, int maxAngles = 4);
+    // The same for a part limited to steps of 360 / steps degrees, of which the All Rotations cap tried
+    // only a few (`tried`): the other steps at which the bounding box fits the sheet's, at most maxAngles,
+    // evenly spread. Empty when a tried angle fits the bounding box of any of `sheets` (width, height).
+    static std::vector<float> computeFitSteps(const NFP& part, int steps, const std::vector<float>& tried,
+                                              const NFP& sheet, const std::vector<std::pair<double, double>>& sheets,
+                                              int maxAngles = 8);
 
     // --- Coordinate conversion (pure, no mutable state) ---
     static std::vector<Clipper2Lib::Path64> nfpToClipperCoordinates(NFP& nfp, double clipperScale = 10000000);
