@@ -133,7 +133,7 @@ Behaviour is kept unless stated otherwise in the commit that ports the piece.
 | `nest_sheets` constructor | the tallest sheet is carried over to later rows |
 | `NestingContext.init` | clones and offsets every part into `partsLocal`, which nobody reads |
 | Ring offset | an inset of exactly half the width of a bridge left two lobes joined by a zero-width line; the C++ keeps the larger lobe |
-| GH2 `RegionSlits`, `OpenNest2`, `Collision` | lack the Topology output, and some sheet text outputs, of GH1 |
+| GH2 components | `RegionSlits` lacks the Topology output of GH1; `OpenNest2` and `Collision` have fewer outputs, the sheet text one being a placeholder |
 | `OpenNestCommand.cs` line 161 | does not compile (CS1503, `bool` passed as `int`); fixed on `nfp-input-order` |
 | `nfp_text_to_polylines` | read text byte by byte, so non-ASCII letters came out as two wrong glyphs. Fixed: it reads UTF-8 |
 
