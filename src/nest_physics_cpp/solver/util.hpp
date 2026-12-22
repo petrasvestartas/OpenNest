@@ -20,9 +20,21 @@ struct Terminator {
     virtual std::optional<double> timeout_at() const = 0;
 };
 
+// Absolute wall time (now_seconds) after which every strip run with a TIME budget stops at its next round, whatever
+// share of the budget its caller gave it; 0 = no such limit. A driver that runs several strip runs for one request
+// (solver/group_fill.hpp) sets it so that their sum cannot pass the caller's seconds. Iteration budgets never read
+// it (IterationTerminator), so their results do not change.
+inline std::atomic<double> g_time_limit_at{0.0};
+
 struct BasicTerminator : Terminator {
     std::optional<double> timeout;
-    bool kill() const override { return g_cancel.load(std::memory_order_relaxed) || (timeout.has_value() && now_seconds() > *timeout); }
+    bool kill() const override {
+        if (g_cancel.load(std::memory_order_relaxed)) return true;
+        const double limit = g_time_limit_at.load(std::memory_order_relaxed);
+        if (!timeout.has_value() && limit <= 0.0) return false;
+        const double now = now_seconds();
+        return (timeout.has_value() && now > *timeout) || (limit > 0.0 && now > limit);
+    }
     void new_timeout(double timeout_secs) override { timeout = now_seconds() + timeout_secs; }
     std::optional<double> timeout_at() const override { return timeout; }
 };

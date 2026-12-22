@@ -16,7 +16,13 @@ using namespace nest;
 //   * no branch: max(pd, eps^2 / (2 eps - min(pd, eps))) IS the paper's decay. For pd >= eps the quotient is eps, for
 //     pd < eps it is >= pd because (eps - pd)^2 >= 0.
 //   * the sum runs over four fixed lanes, so its order (and the result) does not depend on the compiler's choice.
-inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon) {
+//
+// `enough(partial)` is asked after rows 1, 2, 4, 8, ... of sp1 with the value the function would return if the
+// remaining rows added nothing. Every term is positive and float addition never decreases a sum when a positive
+// number is added, so `partial` is a lower bound of the final value: a caller that only needs to know whether the
+// result exceeds a limit can stop here. If `enough` never says so, the result is the same, bit for bit, as without it.
+template <class Enough>
+inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon, Enough enough) {
     constexpr usize CAP = 128; // >= max poles generated (the pole-limit caps generation below this)
     f32 x2[CAP], y2[CAP], r2[CAP], v[CAP + 4];
     const usize n2 = std::min(sp2.poles.size(), CAP);
@@ -27,7 +33,10 @@ inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 ep
     }
     const f32 two_eps = 2.0f * epsilon, eps2 = epsilon * epsilon;
     f32 lane[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    NP_COUNT(pair_loss);
+    usize rows_done = 0, next_check = 1;
     for (const auto& p1 : sp1.poles) {
+        NP_COUNT(pole_rows);
         const f32 x1 = p1.center.x, y1 = p1.center.y, r1 = p1.radius;
         for (usize j = 0; j < n2; ++j) {
             const f32 dx = x1 - x2[j], dy = y1 - y2[j];
@@ -38,8 +47,16 @@ inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 ep
         for (usize j = n2; j < n2 + 4; ++j) v[j] = 0.0f;
         for (usize j = 0; j < n2; j += 4)
             for (usize l = 0; l < 4; ++l) lane[l] += v[j + l];
+        if (++rows_done == next_check) {
+            next_check *= 2;
+            const f32 partial = ((lane[0] + lane[1]) + (lane[2] + lane[3])) * PI_F;
+            if (enough(partial)) return partial;
+        }
     }
     return ((lane[0] + lane[1]) + (lane[2] + lane[3])) * PI_F;
+}
+inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon) {
+    return overlap_area_proxy(sp1, sp2, epsilon, [](f32) { return false; });
 }
 
 // Penetration-depth proxy, the default until 2026-12 (NP_PAIR_LOSS=depth, NP_LEGACY=1): aggregates the same
@@ -102,6 +119,20 @@ inline f32 pairwise_overlap_loss(const Polygon& s1, const Polygon& s2) {
                shape_size_penalty(s1, s2);
     f32 p = overlap_depth_proxy(s1.surrogate_ref(), s2.surrogate_ref(), epsilon) + epsilon * epsilon;
     return p * std::sqrt(shape_size_penalty(s1, s2));
+}
+
+// pairwise_overlap_loss for a caller that only needs the loss while it is acceptable: `too_much(loss)` is asked with
+// lower bounds of the loss, and once it answers yes that lower bound is returned in place of the loss (see
+// overlap_area_proxy). The square root and the products are monotone, so a lower bound of the proxy gives a lower
+// bound of the loss. Most sampled poses are rejected against the best pose so far after a few rows of poles.
+template <class TooMuch>
+inline f32 pairwise_overlap_loss_capped(const Polygon& s1, const Polygon& s2, TooMuch too_much) {
+    if (!g_area_loss) return pairwise_overlap_loss(s1, s2);
+    const f32 epsilon = max_f(s1.diameter, s2.diameter) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
+    const f32 penalty = shape_size_penalty(s1, s2);
+    auto loss_of = [&](f32 proxy) { return std::sqrt(proxy + epsilon * epsilon) * penalty; };
+    return loss_of(overlap_area_proxy(s1.surrogate_ref(), s2.surrogate_ref(), epsilon,
+                                      [&](f32 partial) { return too_much(loss_of(partial)); }));
 }
 
 inline f32 containment_overlap_loss(const Polygon& s, Rect c_bbox) {
@@ -179,6 +210,7 @@ struct OverlapTracker {
         for (usize i = 0; i < size; ++i) pair_collisions.at(idx, i).loss = 0.0f;
         container_collisions[idx].loss = 0.0f;
         hole_collisions[idx].loss = 0.0f;
+        NP_COUNT(tracker_updates);
 
         ObstacleCollector collector;
         l.engine_ref().collect_poly_collisions(shape, collector);
@@ -251,7 +283,7 @@ struct OverlapTracker {
         for (usize i = 0; i < hole_collisions.size(); ++i) hole_collisions[i].loss = cts.hole_collisions[i].loss;
     }
 
-    OverlapTracker save() const { return *this; }
+    OverlapTracker save() const { NP_COUNT(tracker_copies); return *this; }
 
     void register_part_move(const Layout& l, PartKey old_pk, PartKey new_pk) {
         usize idx = *pk_idx_map.get(old_pk);
@@ -311,6 +343,18 @@ struct OverlapTracker {
         if (hole_collisions[idx].loss > 0.0f) return true;
         for (usize i = 0; i < size; ++i) if (pair_collisions.at(idx, i).loss > 0.0f) return true;
         return false;
+    }
+    // has_loss for every part at once, by tracker index: one pass over the pair matrix. Asking has_loss part by
+    // part reads every pair twice and computes its index each time, which showed with some hundred parts.
+    std::vector<char> parts_with_loss() const {
+        std::vector<char> flagged(size, 0);
+        usize k = 0;                                   // data index of (row, col), col >= row, as calc_idx
+        for (usize row = 0; row < size; ++row)
+            for (usize col = row; col < size; ++col, ++k)
+                if (pair_collisions.data[k].loss > 0.0f) flagged[row] = flagged[col] = 1;
+        for (usize i = 0; i < size; ++i)
+            if (container_collisions[i].loss > 0.0f || hole_collisions[i].loss > 0.0f) flagged[i] = 1;
+        return flagged;
     }
     f32 get_weighted_loss(PartKey pk) const {
         usize idx = idx_of(pk);

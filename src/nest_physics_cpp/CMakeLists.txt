@@ -74,6 +74,17 @@ if(NEST_PHYSICS_BUILD_BENCH)
     if(NOT MSVC)
         target_link_libraries(np_geom_test PRIVATE Threads::Threads)
     endif()
+    # Speed short cuts against the plain code they replace (randomised), exit code 0 = all equal.
+    add_executable(np_speed_equiv_test bench/np_speed_equiv_test.cpp)
+    target_include_directories(np_speed_equiv_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    # Profiling and bit-identity harness (bench/np_prof.cpp); NP_COUNTERS adds the operation counters.
+    add_executable(np_prof bench/np_prof.cpp)
+    target_include_directories(np_prof PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_definitions(np_prof PRIVATE NP_COUNTERS)
+    if(NOT MSVC)
+        target_link_libraries(np_speed_equiv_test PRIVATE Threads::Threads)
+        target_link_libraries(np_prof PRIVATE Threads::Threads)
+    endif()
 endif()
 
 # Optional standalone CLI (the original `g++ nest_physics.cpp -o nest_physics`); off by default.

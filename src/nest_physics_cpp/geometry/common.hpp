@@ -3,6 +3,7 @@
 //
 // Original: nest-rs/src/util/fpa.rs, geometry/geo_enums.rs
 #pragma once
+#include "counters.hpp"
 #include <cstdint>
 #include <cmath>
 #include <cstring>

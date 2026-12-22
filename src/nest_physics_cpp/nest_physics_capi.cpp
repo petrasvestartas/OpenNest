@@ -13,6 +13,9 @@
 #include <cstdlib>
 #include <atomic>
 #include <optional>
+#include <map>
+#include <cstring>
+#include <cstdint>
 
 using namespace nest;
 
@@ -62,6 +65,21 @@ static std::vector<Point> clean_ring(std::vector<Point> pts) {
     for (auto& p : pts) if (clean.empty() || !(clean.back() == p)) clean.push_back(p);
     if (!clean.empty() && clean.size() >= 2 && clean.front() == clean.back()) clean.pop_back();
     return clean;
+}
+
+// Exact identity of a part's input: its rotation setting and the bit pattern of every coordinate.
+static std::vector<uint32_t> outline_bits(const std::vector<Point>& pts, int rotation_count) {
+    std::vector<uint32_t> key;
+    key.reserve(1 + 2 * pts.size());
+    key.push_back((uint32_t)rotation_count);
+    for (const Point& p : pts) {
+        uint32_t bx, by;
+        std::memcpy(&bx, &p.x, sizeof bx);
+        std::memcpy(&by, &p.y, sizeof by);
+        key.push_back(bx);
+        key.push_back(by);
+    }
+    return key;
 }
 
 static std::vector<Point> read_poly(const double* xy, int nverts, int& cursor) {
@@ -130,7 +148,12 @@ static f32 g_test_shift = 0.0f;
 // moves. 0 = no limit (iteration budgets). Every move they commit is verified, so stopping early leaves a valid
 // layout; drop_invalid_placements and the final verification always run.
 static double g_post_deadline = 0.0;
-static bool post_expired() { return g_post_deadline > 0.0 && now_seconds() > g_post_deadline; }
+// A cancel (the host's stop button, a wall limit) ends them in the same way: on 1000 parts the gap filling alone
+// went on for 10 to 20 s after the stop.
+static bool post_expired() {
+    if (g_cancel.load(std::memory_order_relaxed)) return true;
+    return g_post_deadline > 0.0 && now_seconds() > g_post_deadline;
+}
 
 // Orientations a post-pass (fill_cavities, precompute_hole_pairs, fill_sheet_gaps) may try for `part`: its own
 // permitted angles when its rotation is restricted (at most `n` of them, evenly picked), `n` equal steps when it
@@ -522,6 +545,22 @@ static std::vector<HolePair> seeded_hole_pairs(
     return pairs;
 }
 
+// One number per part so that two parts get the same number exactly when fill_sheet_gaps would search the same
+// positions for them: the same outline (bit for bit) and the same angles to try.
+static std::vector<int> gap_search_kinds(const std::vector<std::pair<Part, usize>>& parts, int n_rot) {
+    std::map<std::vector<f32>, int> known;
+    std::vector<int> kind(parts.size(), -1);
+    for (usize i = 0; i < parts.size(); ++i) {
+        const Part& part = parts[i].first;
+        if (!part.collision_shape) continue;
+        std::vector<f32> key = post_pass_angles(part, n_rot);
+        key.push_back((f32)key.size());                 // keeps angles and coordinates apart
+        for (const Point& p : part.collision_shape->vertices) { key.push_back(p.x); key.push_back(p.y); }
+        kind[i] = known.emplace(std::move(key), (int)known.size()).first->second;
+    }
+    return kind;
+}
+
 static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize>>& parts,
                             const std::vector<std::vector<Polygon>>& per_sheet_holes,
                             f32 sheet_w, f32 sheet_h, const SheetDims* dims = nullptr) {
@@ -550,8 +589,15 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
         f32 aa = pa ? pa->area : 0.0f, ab = pb ? pb->area : 0.0f;
         return aa < ab; });
 
+    // Copies of a part: when the search found no place on a sheet for one of them, it finds none for the next one
+    // either, because it tries the same positions and the sheet has only become fuller. Such a search is skipped.
+    // With 5 copies of each part this is most of the searches, and nearly all of them fail on a full sheet.
+    const std::vector<int> kind = gap_search_kinds(parts, NROT);
+    std::vector<char> no_place_for_kind;
+
     for (int ts = 0; ts < ns; ++ts) {
         if (post_expired()) break;
+        no_place_for_kind.assign(parts.size(), 0);
         const std::vector<Polygon>* holes = holes_for(ts);
         // the TARGET sheet's own size (pulling a part forward must respect the sheet it lands on)
         auto [tw, th] = dims_for(dims, ts, sheet_w, sheet_h);
@@ -565,6 +611,8 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
             int si = order[oi];
             if (P[si].sheet <= ts) continue;     // only pull a part FORWARD from a later sheet
             usize sc = P[si].color_id; if (sc >= parts.size()) continue;
+            const int search_kind = kind[sc];
+            if (search_kind >= 0 && no_place_for_kind[(usize)search_kind]) continue;
             const Polygon& sshape = *parts[sc].first.collision_shape;
             bool placed = false;
             const std::vector<f32> sangles = post_pass_angles(parts[sc].first, NROT);
@@ -598,6 +646,7 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
                         placed = true;
                     }
             }
+            if (!placed && search_kind >= 0) no_place_for_kind[(usize)search_kind] = 1;
         }
     }
 
@@ -880,6 +929,7 @@ static int np_nest_impl(
         g_iter_count = 0;
         g_iter_pub.store(0, std::memory_order_relaxed);   // reset the host-facing progress sum
         g_cancel.store(false);   // clear any stale cancel from a previous (cancelled) run
+        g_time_limit_at.store(0.0);   // and a time limit a failed run may have left behind
 
         // Adaptive preview vs quality (the C ABI owns these globals; set them every call). A tiny
         // iteration budget runs a FAST rough look — few best-of-N workers + lean poles, ~sub-second —
@@ -985,6 +1035,7 @@ static int np_nest_impl(
         g_holes_first = (P.part_holes_mode >= 2) && have_part_holes;
         if (const char* e = std::getenv("NP_HOLES_FIRST")) g_holes_first = (std::atoi(e) != 0) && have_part_holes;
         int phvcur = 0, phcur = 0;
+        std::map<std::vector<uint32_t>, std::pair<Part, Point>> prepared;   // outline bits -> (part, input centroid)
         for (int i = 0; i < part_count; ++i) {
             std::vector<Point> pts = read_poly(part_xy, part_vertex_counts[i], pcur);
             std::vector<std::vector<Point>> phs;
@@ -1000,7 +1051,20 @@ static int np_nest_impl(
             // Per-part rotation override: N>0 restricts this part to N discrete orientations
             // (RotationRange::discrete_of); 0/NULL keeps free continuous rotation as before.
             int rot_n = (part_rotations && part_rotations[i] > 0) ? part_rotations[i] : 0;
-            auto p = build_part(parts.size(), std::move(pts), &cc, &mc, rot_n);
+            // Equal outlines are prepared once. The host's Copies input sends the same outline n times, and
+            // cleaning, simplifying and covering an outline with poles is the costly part of the set-up (a quarter
+            // of a short run with 300 parts). The key is the exact bit pattern of the input, so a reused part is
+            // the part build_part would have returned; its shapes are shared, they are never changed afterwards.
+            std::vector<uint32_t> outline_key = outline_bits(pts, rot_n);
+            std::optional<Part> p;
+            if (auto hit = prepared.find(outline_key); hit != prepared.end()) {
+                p = hit->second.first;
+                p->id = parts.size();
+                cc = hit->second.second;
+            } else {
+                p = build_part(parts.size(), std::move(pts), &cc, &mc, rot_n);
+                if (p) prepared.emplace(std::move(outline_key), std::make_pair(*p, cc));
+            }
             // E1: mandatory flag (np_nest_prio). Only the fit-1 priority path reads it (see prio_mode below);
             // set only there, so fit modes 0 / 2 never see a non-zero priority.
             if (p && part_priority && part_priority[i] > 0 && prio_fit1) p->priority = 1;
@@ -1276,9 +1340,9 @@ static int np_nest_impl(
             }
 
             if (use_group_fill) {
-                auto base = [&]() -> Sheets {
-                    if (dims_uniform(&sheet_dims)) return bin_pack_columns(nest_parts, engine, sheet_w, sheet_h, budget, max_bins, holes_arg, s, pub);
-                    return greedy_fill(nest_parts, engine, sheet_w, sheet_h, budget, max_bins, holes_arg, s, pub, &sheet_dims);
+                auto base = [&](double base_budget) -> Sheets {
+                    if (dims_uniform(&sheet_dims)) return bin_pack_columns(nest_parts, engine, sheet_w, sheet_h, base_budget, max_bins, holes_arg, s, pub);
+                    return greedy_fill(nest_parts, engine, sheet_w, sheet_h, base_budget, max_bins, holes_arg, s, pub, &sheet_dims);
                 };
                 return group_fill(nest_parts, engine, gf_dims, gf_holes, budget, s, n_threads, g_iter_mode,
                                   fill_holes ? &gf_part_holes : nullptr, base, gf_defects,

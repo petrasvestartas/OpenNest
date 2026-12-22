@@ -158,6 +158,14 @@ inline bool collides(const Polygon& poly, const Point& point) {
     usize n = poly.n_vertices();
     for (usize i = 0; i < n; ++i) {
         Edge e = poly.edge(i);
+        // An edge that lies clearly above or clearly below the ray cannot count: neither end is "equal" to the
+        // ray's height in the tolerant comparison below (that needs a difference of at most 1.2e-7 or 4 float
+        // steps, under 5e-7 of the larger value), and the ray misses its bounding box. Most edges end here.
+        {
+            const f32 lo = min_f(e.start.y, e.end.y), hi = max_f(e.start.y, e.end.y);
+            const f32 clear = 2e-6f * max_f(max_f(std::fabs(lo), std::fabs(hi)), std::fabs(point.y)) + 1e-6f;
+            if (lo - point.y > clear || point.y - hi > clear) continue;
+        }
         FPA s_x(e.start.x), s_y(e.start.y), e_x(e.end.x), e_y(e.end.y);
         FPA p_x(point.x), p_y(point.y);
         if ((s_y == p_y && s_x > p_x) || (e_y == p_y && e_x > p_x)) {
@@ -220,9 +228,12 @@ struct POINode {
             for (const auto& c : poles)
                 if (collides(c, ctr)) { centroid_inside = false; break; }
 
-        f32 dist_to_border = F32_MAX;
+        // Smallest distance to an edge: one square root of the smallest squared distance. The square root is
+        // monotone and correctly rounded, so this is the value the smallest of the single roots would be.
+        f32 sq_dist_to_border = F32_MAX;
         for (usize i = 0; i < poly.n_vertices(); ++i)
-            dist_to_border = min_f(dist_to_border, distance_to(poly.edge(i), ctr));
+            sq_dist_to_border = min_f(sq_dist_to_border, sq_distance_to(poly.edge(i), ctr));
+        f32 dist_to_border = min_f(F32_MAX, std::sqrt(sq_dist_to_border));
         for (const auto& c : poles)
             dist_to_border = min_f(dist_to_border, separation_distance(c, ctr).second);
 

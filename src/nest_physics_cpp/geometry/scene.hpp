@@ -239,6 +239,7 @@ struct LayoutSnapshot {
 };
 
 inline LayoutSnapshot Layout::save() const {
+    NP_COUNT(layout_saves);
     LayoutSnapshot ls;
     ls.container = container;
     ls.placed_parts = placed_parts;
@@ -247,6 +248,7 @@ inline LayoutSnapshot Layout::save() const {
 }
 inline void Layout::restore(const LayoutSnapshot& ls) {
     assert(container.id == ls.container.id);
+    NP_COUNT(layout_restores);
     placed_parts = ls.placed_parts;
     engine.restore(ls.collision_snapshot);
 }

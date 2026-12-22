@@ -1034,6 +1034,7 @@ int main(int argc, char** argv) {
 
     int last_rc = 0;
     bool stopped = false;   // a global cancel (cap, file, signal) ends the run after the current stage
+    const double t_stages = elapsed();
     for (size_t si = 0; si < stages.size() && !stopped; ++si) {
         const Stage& st = stages[si];
         if (st.cap_end > 0 && elapsed() >= st.cap_end) continue;   // stage 1 used everything: no time left
@@ -1042,6 +1043,12 @@ int main(int argc, char** argv) {
         stage_timeout.store(false);
         NpParams p = job.params;
         p.fit_mode = st.fit_mode;
+        // A time budget is for the whole job: stage 1 gets 40 % of it (the share it has of a wall cap) and stage 2
+        // what is left. Each stage used to get all of it, so "10 s" took 19 s. Iteration budgets stay per stage.
+        if (p.iter_mode == 0 && stages.size() == 2) {
+            const double total = job.params.time_budget_secs;
+            p.time_budget_secs = si == 0 ? 0.4 * total : std::max(0.05 * total, total - (elapsed() - t_stages));
+        }
         std::fill(tx.begin(), tx.end(), 0.0); std::fill(ty.begin(), ty.end(), 0.0); std::fill(ang.begin(), ang.end(), 0.0);
         std::fill(sid.begin(), sid.end(), -1);
         n_sheets = 0;
