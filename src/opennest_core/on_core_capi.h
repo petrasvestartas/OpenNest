@@ -126,6 +126,20 @@ ON_API int on_sheet_grid(int source_count, const double* widths, const double* h
                          int row_count_count, const int* row_counts, int count, double* out_dx,
                          double* out_dy);
 
+// How often to repeat the user's sheets so that the parts are sure to fit (3..40), from the summed
+// bounding-box areas.
+ON_API int on_sheet_copies(double part_area, double sheet_area);
+
+// Moves that line unplaced parts up in a row to the right of the sheets. sheets_box holds min x,y,z,
+// max x,y,z of all sheets, or is null without sheets; part_boxes holds min x,y, max x,y per part;
+// out_moves receives dx,dy per part. Returns `count`.
+ON_API int on_overflow_row(const double* sheets_box, int count, const double* part_boxes, double* out_moves);
+
+// Slits for two crossing plates that cover [p0, p1] and [q0, q1] on their common line. Each cut is 0 = none,
+// 1 / -1 = from the middle of the common part forwards / backwards, 2 = the whole common part. Returns 1, or
+// 0 when the plates do not meet.
+ON_API int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut_p, int* out_cut_q);
+
 // Smallest oriented box around n points. plane holds origin, x axis, y axis, normal (12 numbers) of the
 // plane the caller fitted to the points, or the world plane with plane_ok = 0 when that failed. Points on
 // the plane get the minimum-area rectangle, others the least volume over boxes flush with a face of their

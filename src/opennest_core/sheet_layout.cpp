@@ -112,4 +112,35 @@ void sheet_grid(const std::vector<double>& widths, const std::vector<double>& he
     }
 }
 
+int sheet_copies(double part_area, double sheet_area) {
+    const double wanted = std::ceil(part_area * 1.8 / std::max(1.0, sheet_area)) + 2.0;
+    return static_cast<int>(std::min(40.0, std::max(3.0, wanted)));
+}
+
+void overflow_row(const double* sheets_box, int count, const double* part_boxes, double* moves) {
+    double gap = 1.0, x = 0.0, y = 0.0;
+    if (sheets_box) {
+        const double* b = sheets_box;
+        gap = 0.03 * std::sqrt((b[3] - b[0]) * (b[3] - b[0]) + (b[4] - b[1]) * (b[4] - b[1]) + (b[5] - b[2]) * (b[5] - b[2]));
+        x = b[3] + gap;
+        y = b[1];
+    }
+    for (int i = 0; i < count; i++, part_boxes += 4, moves += 2) {
+        moves[0] = x - part_boxes[0];
+        moves[1] = y - part_boxes[1];
+        x += (part_boxes[2] - part_boxes[0]) + gap;
+    }
+}
+
+bool slit_cuts(double p0, double p1, double q0, double q1, SlitCut& cut_p, SlitCut& cut_q) {
+    cut_p = cut_q = SlitCut::None;
+    if (!(p0 <= q1 && q0 <= p1)) return false;
+    if (p0 < q0 && p1 > q1) { cut_p = SlitCut::Through; return true; }  // Q lies within P
+    if (q0 < p0 && q1 > p1) { cut_q = SlitCut::Through; return true; }
+    const bool p_after = q0 <= p0 && p1 >= q1;
+    cut_p = p_after ? SlitCut::Forward : SlitCut::Backward;
+    cut_q = p_after ? SlitCut::Backward : SlitCut::Forward;
+    return true;
+}
+
 } // namespace on_core

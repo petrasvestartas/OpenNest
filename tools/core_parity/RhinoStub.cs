@@ -112,6 +112,7 @@ namespace Rhino.Geometry
                 Max = new Point3d(Math.Max(Max.X, p.X), Math.Max(Max.Y, p.Y), Math.Max(Max.Z, p.Z));
             }
         }
+        public bool IsValid { get { return Min.X <= Max.X; } }
         public Vector3d Diagonal { get { return Max - Min; } }
         public double Area { get { Vector3d d = Diagonal; return 2.0 * (d.X * d.Y + d.Y * d.Z + d.Z * d.X); } }
     }

@@ -192,3 +192,19 @@ ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt
         }
     return static_cast<int>(bins.size());
 } catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_sheet_copies(double part_area, double sheet_area) { return sheet_copies(part_area, sheet_area); }
+
+ON_API int on_overflow_row(const double* sheets_box, int count, const double* part_boxes, double* out_moves) {
+    if (count < 0 || !part_boxes || !out_moves) return ON_ERR_INPUT;
+    overflow_row(sheets_box, count, part_boxes, out_moves);
+    return count;
+}
+
+ON_API int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut_p, int* out_cut_q) {
+    SlitCut p, q;
+    const bool meet = slit_cuts(p0, p1, q0, q1, p, q);
+    if (out_cut_p) *out_cut_p = static_cast<int>(p);
+    if (out_cut_q) *out_cut_q = static_cast<int>(q);
+    return meet ? 1 : 0;
+}

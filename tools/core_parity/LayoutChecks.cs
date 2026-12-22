@@ -19,6 +19,7 @@ namespace core_parity
             Keepouts();
             Grid();
             Circles();
+            Decisions();
         }
 
         public static Polyline Closed(double[] xy, double z)
@@ -88,6 +89,37 @@ namespace core_parity
                 legacy::nest_rhino_lib.nest_sheets_grid.grid(w, h, new double[] { 7, 7 }, rows, new object[count], out ax, out ay);
                 CoreGeometry.sheet_grid(w, h, 7, rows, count, out bx, out by);
                 c.Same(ax.SequenceEqual(bx) && ay.SequenceEqual(by), "case " + k + " rows " + string.Join(",", rows) + " count " + count);
+            }
+        }
+
+        static void Decisions()
+        {
+            var slit = new Check("slit sides", 0);
+            var copies = new Check("sheet copies", 0);
+            var row = new Check("overflow row", 0);
+            for (int k = 0; k < 6 * 6 * 6 * 6; k++)   // every order of the four ends, ties included
+            {
+                double p0 = k % 6, p1 = k / 6 % 6, q0 = k / 36 % 6, q1 = k / 216;
+                if (p0 > p1 || q0 > q1) continue;
+                int ap, aq, bp, bq;
+                bool a = legacy::opennest_2.LayoutDecisions.Slit(p0, p1, q0, q1, out ap, out aq), b = CoreGeometry.slit_cuts(p0, p1, q0, q1, out bp, out bq);
+                slit.Same(a == b && ap == bp && aq == bq, p0 + ".." + p1 + " and " + q0 + ".." + q1);
+            }
+            var rnd = new Random(2);
+            for (int k = 0; k < 3000; k++)
+            {
+                double part = k % 20 == 0 ? 0 : Math.Pow(10, rnd.NextDouble() * 9), sheet = k % 30 == 0 ? 0 : Math.Pow(10, rnd.NextDouble() * 8);
+                copies.Same(legacy::opennest_2.LayoutDecisions.SheetCopies(part, sheet) == CoreGeometry.sheet_copies(part, sheet), part + " / " + sheet);
+            }
+            for (int k = 0; k < 300; k++)
+            {
+                Func<List<Point3d>> two = () => Enumerable.Range(0, 2).Select(_ => new Point3d(rnd.NextDouble() * 900 - 400, rnd.NextDouble() * 900 - 400, k % 3 * rnd.NextDouble())).ToList();
+                Func<List<Point3d>, legacy::Rhino.Geometry.BoundingBox> old = p => new legacy::Rhino.Geometry.BoundingBox(p.Select(q => new OldPoint(q.X, q.Y, q.Z)));
+                List<Point3d> sheets = k % 10 == 0 ? new List<Point3d>() : two();
+                List<List<Point3d>> parts = Enumerable.Range(0, rnd.Next(9)).Select(_ => two()).ToList();
+                var a = legacy::opennest_2.LayoutDecisions.OverflowRow(sheets.Count > 0, old(sheets), parts.Select(old).ToList());
+                List<Vector3d> b = CoreGeometry.overflow_row(new BoundingBox(sheets), parts.Select(p => new BoundingBox(p)).ToList());
+                for (int i = 0; i < parts.Count; i++) row.Within(Math.Max(Math.Abs(a[i][0] - b[i].X), Math.Abs(a[i][1] - b[i].Y)), "case " + k);
             }
         }
 

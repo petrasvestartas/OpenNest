@@ -85,6 +85,13 @@ namespace OpenNestCore
         public static extern int on_pack_boxes(double[] bin, int n, double[] boxes, int tilt, int shuffles,
                                                int[] out_bin, double[] out_placed);
 
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_copies(double part_area, double sheet_area);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_overflow_row(double[] sheets_box, int count, double[] part_boxes, double[] out_moves);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_slit_cuts(double p0, double p1, double q0, double q1, out int cut_p, out int cut_q);
+
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.
         public static T[] Buffer<T>(int guess, int stride, Func<int, T[], int> call)

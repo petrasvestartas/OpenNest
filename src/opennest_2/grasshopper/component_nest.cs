@@ -1425,6 +1425,19 @@ namespace opennest_2
             return list;
         }
 
+        private Transform FirstVertexToOrigin(int group)
+        {
+            Plane at = new Plane(_geo.boundary_sorted[group][0].Item2[0], Vector3d.XAxis, Vector3d.YAxis);
+            return Transform.PlaneToPlane(at, Plane.WorldXY);
+        }
+
+        private BoundingBox LocalBox(int group, Transform to_local)
+        {
+            Polyline outer = new Polyline(_geo.boundary_sorted[group][0].Item2);
+            outer.Transform(to_local);
+            return outer.BoundingBox;
+        }
+
         // ONE BATCH PER SHEET: batch b is assigned to sheet (b % nsheet), so with at least as many sheets as
         // batches each batch gets its OWN sheet (branch 0 -> sheet 0, branch 1 -> sheet 1, ...). With more
         // batches than sheets the extra ones wrap round-robin and shelf-tile onto the sheets. Each batch stays
@@ -1441,9 +1454,11 @@ namespace opennest_2
             BoundingBox sheetsBB = BoundingBox.Empty;
             for (int s = 0; s < nsheet; s++)
                 if (_sheets.sheets[s] != null && _sheets.sheets[s].Length > 0) sheetsBB.Union(_sheets.sheets[s][0].BoundingBox);
-            double ovGap = sheetsBB.IsValid ? 0.03 * sheetsBB.Diagonal.Length : 1.0;
-            double ovX = sheetsBB.IsValid ? sheetsBB.Max.X + ovGap : 0.0;
-            double ovY = sheetsBB.IsValid ? sheetsBB.Min.Y : 0.0;
+            var ovBoxes = new List<BoundingBox>();
+            foreach (var batch in _batches)
+                foreach (var p in batch.GetPlacedParts())
+                    if (!p.placed) ovBoxes.Add(LocalBox(p.group, FirstVertexToOrigin(p.group)));
+            List<Vector3d> ovMoves = OpenNestCore.CoreGeometry.overflow_row(sheetsBB, ovBoxes);
             int unplaced = 0;
 
             for (int b = 0; b < nb; b++)
@@ -1459,13 +1474,7 @@ namespace opennest_2
                     }
                     else
                     {
-                        Polyline loc = new Polyline(_geo.boundary_sorted[p.group][0].Item2);
-                        Transform toxy = Transform.PlaneToPlane(
-                            new Plane(_geo.boundary_sorted[p.group][0].Item2[0], Vector3d.XAxis, Vector3d.YAxis), Plane.WorldXY);
-                        loc.Transform(toxy);
-                        BoundingBox lb = loc.BoundingBox;
-                        full = Transform.Translation(ovX - lb.Min.X, ovY - lb.Min.Y, 0.0) * toxy;
-                        ovX += (lb.Max.X - lb.Min.X) + ovGap;
+                        full = Transform.Translation(ovMoves[unplaced]) * FirstVertexToOrigin(p.group);
                         sid = -1; unplaced++;
                     }
                     output_transforms[p.group].Add(full);
@@ -1598,9 +1607,10 @@ namespace opennest_2
             for (int s = 0; s < nsheet; s++)
                 if (_sheets.sheets[s] != null && _sheets.sheets[s].Length > 0)
                     sheetsBB.Union(_sheets.sheets[s][0].BoundingBox);
-            double ovGap = sheetsBB.IsValid ? 0.03 * sheetsBB.Diagonal.Length : 1.0;
-            double ovX = sheetsBB.IsValid ? sheetsBB.Max.X + ovGap : 0.0;
-            double ovY = sheetsBB.IsValid ? sheetsBB.Min.Y : 0.0;
+            var ovBoxes = new List<BoundingBox>();
+            for (int f = 0; f < F; f++)
+                if (_out_sheet[f] < 0 || _out_sheet[f] >= nsheet) ovBoxes.Add(LocalBox(_flatGroup[f], _to_xy[_flatGroup[f]]));
+            List<Vector3d> ovMoves = OpenNestCore.CoreGeometry.overflow_row(sheetsBB, ovBoxes);
             int unplaced = 0;
 
             for (int f = 0; f < F; f++)
@@ -1615,11 +1625,7 @@ namespace opennest_2
                 else
                 {
                     // unplaced -> next slot in the overflow row outside the sheets
-                    Polyline loc = new Polyline(_geo.boundary_sorted[g][0].Item2);
-                    loc.Transform(_to_xy[g]);                       // into the part's local frame
-                    BoundingBox lb = loc.BoundingBox;
-                    full = Transform.Translation(ovX - lb.Min.X, ovY - lb.Min.Y, 0.0) * _to_xy[g];
-                    ovX += (lb.Max.X - lb.Min.X) + ovGap;
+                    full = Transform.Translation(ovMoves[unplaced]) * _to_xy[g];
                     unplaced++;
                 }
                 output_transforms[g].Add(full);

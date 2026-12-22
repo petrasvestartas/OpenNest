@@ -85,6 +85,32 @@ namespace OpenNestCore
                                              row_counts.Count, row_counts.ToArray(), count, right, down));
         }
 
+        // How often to repeat the user's sheets so that the parts are sure to fit. Bounding-box areas.
+        public static int sheet_copies(double part_area, double sheet_area)
+        { return CoreNative.on_sheet_copies(part_area, sheet_area); }
+
+        // Moves that line unplaced parts up in a row to the right of all sheets.
+        public static List<Vector3d> overflow_row(BoundingBox sheets, List<BoundingBox> parts)
+        {
+            double[] s = sheets.IsValid ? Flatten(new Point3d[] { sheets.Min, sheets.Max }) : null;
+            var boxes = new double[4 * parts.Count];
+            for (int i = 0; i < parts.Count; i++)
+            {
+                boxes[4 * i] = parts[i].Min.X; boxes[4 * i + 1] = parts[i].Min.Y;
+                boxes[4 * i + 2] = parts[i].Max.X; boxes[4 * i + 3] = parts[i].Max.Y;
+            }
+            var moves = new double[2 * parts.Count];
+            Require(CoreNative.on_overflow_row(s, parts.Count, boxes, moves));
+            var result = new List<Vector3d>(parts.Count);
+            for (int i = 0; i < parts.Count; i++) result.Add(new Vector3d(moves[2 * i], moves[2 * i + 1], 0.0));
+            return result;
+        }
+
+        // Slits for two crossing plates covering [p0, p1] and [q0, q1] on their common line. Cuts: 0 = none,
+        // 1 / -1 = from the middle of the common part forwards / backwards, 2 = the whole common part.
+        public static bool slit_cuts(double p0, double p1, double q0, double q1, out int cut_p, out int cut_q)
+        { return CoreNative.on_slit_cuts(p0, p1, q0, q1, out cut_p, out cut_q) != 0; }
+
         // Corners of the smallest oriented box; corner i is on the far side of axis k when bit k of i is set.
         // Flat input gives a flat box in its own plane.
         public static List<Point3d> oriented_box(IList<Point3d> points)
