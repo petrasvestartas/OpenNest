@@ -101,7 +101,7 @@ namespace nest_rhino_lib.sort_2d
             {
                 int cc = closed_crvs_ids[i];
                 BoundingBox bbox = crvs[cc].GetBoundingBox(true);
-                bbox.Inflate(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * 100);
+                bbox.Inflate(outline_input.tolerance() * 100);
 
 
                 List<int> cc_and_oc = new List<int>() { cc };
@@ -117,7 +117,7 @@ namespace nest_rhino_lib.sort_2d
                         if (!bbox.Contains(crvs[oc].PointAt(crvs[oc].Domain.Mid))) continue;
 
 
-                        PointContainment result = crvs[cc].Contains(crvs[oc].PointAt(crvs[oc].Domain.Mid), Plane.WorldXY, Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * 1000);
+                        PointContainment result = crvs[cc].Contains(crvs[oc].PointAt(crvs[oc].Domain.Mid), Plane.WorldXY, outline_input.tolerance() * 1000);
                         if (result == PointContainment.Inside || result == PointContainment.Coincident)
                         {
                             visited.Add(oc);
@@ -324,7 +324,7 @@ namespace nest_rhino_lib.sort_2d
                 if (curves_in_curves_cleaned.Count < 1) continue;
                 int hole = curves_in_curves_cleaned[i][0];
                 BoundingBox bbox = crvs[hole].GetBoundingBox(true);
-                bbox.Inflate(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * 100);
+                bbox.Inflate(outline_input.tolerance() * 100);
                 if (visited.Count == cc.Count) break;
 
                 //check if curves are inside holes
@@ -333,7 +333,7 @@ namespace nest_rhino_lib.sort_2d
                     if (visited.Contains(cc[j])) continue;
                     if (!bbox.Contains(crvs[cc[j]].PointAt(crvs[cc[j]].Domain.Mid))) continue;
 
-                    PointContainment result = crvs[hole].Contains(crvs[cc[j]].PointAt(crvs[cc[j]].Domain.Mid), Plane.WorldXY, Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance);
+                    PointContainment result = crvs[hole].Contains(crvs[cc[j]].PointAt(crvs[cc[j]].Domain.Mid), Plane.WorldXY, outline_input.tolerance());
 
                     if (result == PointContainment.Inside || result == PointContainment.Coincident)
                     {

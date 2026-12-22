@@ -619,9 +619,9 @@ namespace nest_lib
 
         public static Polyline ToPolyline(this Curve curve, bool collapseShortSegments = true)
         {
-            curve.TryGetPolyline(out Polyline polyline);
+            if (curve == null || !curve.TryGetPolyline(out Polyline polyline)) return null;
             if (collapseShortSegments)
-                polyline.CollapseShortSegments(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance);
+                polyline.CollapseShortSegments(nest_rhino_lib.outline_input.tolerance());
             return polyline;
         }
 

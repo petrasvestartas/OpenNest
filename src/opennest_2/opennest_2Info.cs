@@ -3,6 +3,8 @@ using System.Drawing;
 using Grasshopper;
 using Grasshopper.Kernel;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("plugin_test")]   // tools/plugin_test
+
 namespace opennest_2
 {
   public class opennest_2Info : GH_AssemblyInfo

@@ -18,7 +18,7 @@ Prepares parts for nesting: separates outlines (with holes) from attached attrib
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Outlines** | Geometry | tree | Closed curves OR planar surfaces (cast per type internally).<br>For parts with holes, put each part (outline and its holes) in its own data-tree branch; the largest curve is the outline.<br>With a flat list, a curve inside another curve is taken as its hole. |
+| **Outlines** | Geometry | tree | Closed curves OR planar surfaces (cast per type internally).<br>For parts with holes, put each part (outline and its holes) in its own data-tree branch; the largest curve is the outline.<br>With a flat list, a curve inside another curve is taken as its hole, and the parts come out in **another order**. Graft the list to keep your order.<br>Empty and invalid items are left out with a warning. |
 | **Simplify** | Number | item | How curves become polygons for nesting; your original curves are returned.<br>0 = keep every vertex, curves are sampled finely.<br>Above 0 = simplify: curves are divided into pieces of about this length. Faster; keep it small compared with the notches other parts must fit into.<br>Below 0 = automatic: curves are sampled finely, straight runs are merged. The size of the number has no effect.<br>See [Speed and outline detail](outline_detail.md). _Default: -100._ |
 | **Hull** | Boolean | item | Replace each outline with its convex hull for nesting. Faster, but it closes all notches: see [Speed and outline detail](outline_detail.md#hull). _Default: false._ |
 | **Copies** | Integer | list | Copies per part: one value for all parts, or one per part. A shorter list repeats (2, 3 = 2, 3, 2, 3, …); empty = 1. |

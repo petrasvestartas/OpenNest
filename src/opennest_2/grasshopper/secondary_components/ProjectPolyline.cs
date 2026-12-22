@@ -31,9 +31,9 @@ namespace opennest_2
 
         public Polyline ToPolyline(Curve curve, bool collapseShortSegments = true)
         {
-            curve.TryGetPolyline(out Polyline polyline);
+            if (curve == null || !curve.TryGetPolyline(out Polyline polyline)) return null;
             if (collapseShortSegments)
-                polyline.CollapseShortSegments(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance);
+                polyline.CollapseShortSegments(nest_rhino_lib.outline_input.tolerance());
             return polyline;
         }
 
@@ -84,6 +84,11 @@ namespace opennest_2
             DA.GetData(0, ref curve);
 
             Polyline polyline = ToPolyline(curve, true);
+            if (polyline == null || polyline.Count < 4)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Needs a closed polyline with at least three corners. Convert a curve with the Curve To Polyline component first.");
+                return;
+            }
             var fitPoly = FitPolylineToPlane2(polyline);
  
             DA.SetData(0, fitPoly.Item1);

@@ -94,9 +94,6 @@ namespace opennest_commands
             }
             if (skipped > 0) RhinoApp.WriteLine($"OpenNest: {skipped} markup object(s) were inside no part and were skipped.");
 
-            // InputOrder: back from largest-first to the order the parts were picked in.
-            if (s_engine == 0 && s_nfpInputOrder) parts = parts.OrderBy(p => p.PickIndex).ToList();
-
             // 5) Build nest_geo (boundaries only; identify_groups pairs holes by containment). Track ring counter
             //    -> part index so we can map a solved part back to its source object + attributes after sorting.
             var curvesGrouped = parts.Select(p => p.Rings).ToList();
@@ -184,10 +181,12 @@ namespace opennest_commands
             }
             if (solveError != null)
             {
-                RhinoApp.WriteLine("OpenNest: solve failed — " + (solveError is DllNotFoundException ? "native solver DLL not found. " : "") + solveError.Message);
+                RhinoApp.WriteLine("OpenNest: " + nest_lib.NestMessages.Failure(solveError));
                 return Result.Failure;
             }
             if (col != null) col.Assemble();
+            string leftOut = nest_lib.NestMessages.LeftOut(nfp != null ? nfp.output_polygon_sheet_ids : col.output_polygon_sheet_ids);
+            if (leftOut != null) RhinoApp.WriteLine("OpenNest: " + leftOut);
 
             // 7) BAKE into layers, preserving Rhino object data (UI thread, one undo record).
             uint undo = doc.BeginUndoRecord("OpenNest");

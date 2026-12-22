@@ -34,7 +34,7 @@ typedef struct NfpParams {
     int    exploreConcave;  // bool
     int    clipByHull;      // bool
     int    clipByRects;     // bool
-    int    simplify;        // bool: convex-hull simplify
+    int    simplify;        // ignored: parts are never nested as convex hulls
     int    mode;            // 0=faithful (parity, single-thread), 1=default, 2=turbo (multi-seed)
     int    generations;     // GA generations (== component "Iterations")
     int    numSeeds;        // turbo: parallel independent seeds

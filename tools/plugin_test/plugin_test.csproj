@@ -1,0 +1,27 @@
+<!-- Tests the built plug-in without Rhino: only the parts that need no Rhino geometry kernel and no window.
+     Build src/opennest_cpp first, then from the repo root:
+         dotnet run -c Release (this project) -p:NfpNest=<path to nfp_nest.dll/.dylib/.so>
+     MixedSheetsTest also needs rhino_stub.c built into the output folder as rhcommon_c.so (.dylib on a Mac).
+     Exit code 0 = passed. Not part of the plug-in or of CI. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <NoWarn>NU1701;CA1416</NoWarn>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <NfpNest Condition="'$(NfpNest)' == '' AND '$(OS)' == 'Windows_NT'">..\..\src\opennest_cpp\build\Release\nfp_nest.dll</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == '' AND Exists('..\..\src\opennest_cpp\build\nfp_nest.dylib')">..\..\src\opennest_cpp\build\nfp_nest.dylib</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == ''">..\..\src\opennest_cpp\build\nfp_nest.so</NfpNest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\opennest_2\opennest_2.csproj" Private="false" />
+    <PackageReference Include="Grasshopper" Version="8.0.23304.9001" GeneratePathProperty="true" />
+    <PackageReference Include="RhinoCommon" Version="8.0.23304.9001" GeneratePathProperty="true" />
+    <PackageReference Include="System.Drawing.Common" Version="7.0.0" />
+    <!-- the packages are compile-only; copy the assemblies so the tests can run -->
+    <None Include="$(PkgGrasshopper)\lib\net48\*.dll;$(PkgRhinoCommon)\lib\net48\*.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- not next to the test program, so that only the plug-in's own search can find the library -->
+    <None Include="..\..\src\opennest_2\bin\Release\net7.0\opennest_2.gha;$(NfpNest)" CopyToOutputDirectory="PreserveNewest" Link="plugin/%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+</Project>
