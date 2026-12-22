@@ -55,6 +55,24 @@ struct NestConfig {
     // feasible-region vertices, the per-ray optimum is usually mid-edge.
     bool slideCompaction = true;
 
+    // ---- Search (all off in faithful mode) ----
+    // Master switch for everything that REORDERS parts: the initial area sort is the caller's
+    // order here, and the GA's swap / insert mutations and order crossover are what change it.
+    // false = parts are always placed in the order they were given (the GA then only varies
+    // rotation genes). Every order-altering step added to the engine must test this flag.
+    bool orderSearch = true;
+    // Never evaluate the same individual twice: two individuals are the same when their sequences
+    // of SOURCE parts agree and so do the rotation genes that can change a placement (with
+    // tryAllRotations a part limited to <= 8 orientations tries all of them whatever its gene).
+    // A duplicate child is mutated again (a random swap of two different parts) instead.
+    bool dedupIndividuals = false;
+    // Per child, probability of an INSERT move (take one part out, put it back at a random place)
+    // on top of the canonical adjacent swaps. 0 = canonical mutation only.
+    double insertMutationRate = 0.0;
+    // Fitness of a sheet = its layout's bounding box measure, not the score of the last part
+    // placed (which includes that part's gravity distance, i.e. noise between equal layouts).
+    bool cleanFitness = false;
+
     // Evaluate a whole GA generation's candidates concurrently on a shared (thread-safe) NFP cache,
     // instead of one candidate per NestIterate. Candidate 0 warms the cache (its NFP precompute is
     // internally parallel), then the rest run in parallel reading the warm cache -> big first-run

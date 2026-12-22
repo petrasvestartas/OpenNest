@@ -2223,7 +2223,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         }
 
         // Recompute minwidth/minarea after compaction
-        if (!placed.empty() && config.compactionPasses > 0) {
+        if (!placed.empty() && (config.compactionPasses > 0 || (config.cleanFitness && !config.faithful))) {
             // Recompute minwidth/minarea from compacted layout
             NFP allPtsFinal;
             for (i = 0; i < static_cast<int>(placed.size()); i++) {

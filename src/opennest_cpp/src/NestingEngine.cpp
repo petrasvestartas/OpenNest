@@ -230,6 +230,7 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
         }
 
         // Sort by area descending
+        if (config.orderSearch)   // order-deciding: largest first; off = keep the caller's order
         std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
             return std::fabs(GeometryUtil::polygonArea(*a)) > std::fabs(GeometryUtil::polygonArea(*b));
         });
@@ -324,6 +325,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 }
             }
         }
+        if (config.orderSearch)   // order-deciding: largest first; off = keep the caller's order
         std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
             return std::fabs(GeometryUtil::polygonArea(*a)) > std::fabs(GeometryUtil::polygonArea(*b));
         });

@@ -1,5 +1,6 @@
 #include "GeneticAlgorithm.h"
 #include <limits>
+#include <cmath>
 
 namespace nest {
 
@@ -26,8 +27,75 @@ GeneticAlgorithm::GeneticAlgorithm(const std::vector<std::shared_ptr<NFP>>& adam
     population.push_back(first);
 
     // Canonical: fill the rest of the population by mutating the seed.
-    while (static_cast<int>(population.size()) < config.populationSize)
-        population.push_back(this->mutate(population[0]));
+    seen.insert(keyOf(population[0]));
+    while (static_cast<int>(population.size()) < config.populationSize) {
+        PopulationItem child = this->mutate(population[0]);
+        finishChild(child);
+        population.push_back(child);
+    }
+}
+
+bool GeneticAlgorithm::geneMatters(const NFP& part) const {
+    if (!Config.tryAllRotations) return true;
+    if (Config.smartRotations && part.rotationCount == 0 && !part.ownAngles.empty()) return true;
+    const int n = part.rotationCount > 0 ? part.rotationCount : Config.rotations;
+    return n > 8;          // <= 8: placement tries every orientation of the grid
+}
+
+uint64_t GeneticAlgorithm::keyOf(const PopulationItem& p) const {
+    uint64_t k = 1469598103934665603ULL;
+    auto mix = [&k](uint64_t v) { k ^= v + 0x9e3779b97f4a7c15ULL + (k << 6) + (k >> 2); k *= 1099511628211ULL; };
+    for (size_t i = 0; i < p.placements.size(); i++) {
+        const NFP& part = *p.placements[i];
+        mix(static_cast<uint64_t>(part.source.value_or(part.Id)) + 1);
+        if (geneMatters(part)) mix(static_cast<uint64_t>(std::llround(p.Rotation[i] * 1024.0)) + 7919);
+    }
+    return k;
+}
+
+// Order-altering: one part leaves its place and re-enters at a random one (its gene travels along).
+void GeneticAlgorithm::insertMove(PopulationItem& p) {
+    const size_t n = p.placements.size();
+    if (n < 2) return;
+    size_t from = static_cast<size_t>(r.NextDouble() * n);
+    size_t to = static_cast<size_t>(r.NextDouble() * n);
+    if (from >= n) from = n - 1;
+    if (to >= n) to = n - 1;
+    if (from == to) return;
+    auto part = p.placements[from];
+    float rot = p.Rotation[from];
+    p.placements.erase(p.placements.begin() + from);
+    p.Rotation.erase(p.Rotation.begin() + from);
+    p.placements.insert(p.placements.begin() + to, part);
+    p.Rotation.insert(p.Rotation.begin() + to, rot);
+}
+
+// Order-altering: exchange two parts of different sources (genes travel along).
+void GeneticAlgorithm::randomSwap(PopulationItem& p) {
+    const size_t n = p.placements.size();
+    if (n < 2) return;
+    for (int attempt = 0; attempt < 8; attempt++) {
+        size_t a = static_cast<size_t>(r.NextDouble() * n), b = static_cast<size_t>(r.NextDouble() * n);
+        if (a >= n) a = n - 1;
+        if (b >= n) b = n - 1;
+        if (a == b) continue;
+        if (p.placements[a]->source.value_or(-1 - p.placements[a]->Id) ==
+            p.placements[b]->source.value_or(-1 - p.placements[b]->Id)) continue;
+        std::swap(p.placements[a], p.placements[b]);
+        std::swap(p.Rotation[a], p.Rotation[b]);
+        return;
+    }
+}
+
+void GeneticAlgorithm::finishChild(PopulationItem& child) {
+    if (Config.faithful) return;
+    if (Config.orderSearch && Config.insertMutationRate > 0 && r.NextDouble() < Config.insertMutationRate)
+        insertMove(child);
+    if (!Config.dedupIndividuals) return;
+    if (Config.orderSearch) {
+        for (int attempt = 0; attempt < 12 && seen.count(keyOf(child)); attempt++) randomSwap(child);
+    }
+    seen.insert(keyOf(child));
 }
 
 float GeneticAlgorithm::drawAngle(const NFP& part) {
@@ -55,7 +123,7 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
     for (size_t i = 0; i < clone.placements.size(); i++) {
         if (r.NextDouble() < rate) {
             size_t j = i + 1;
-            if (j < clone.placements.size())
+            if (j < clone.placements.size() && Config.orderSearch)
                 std::swap(clone.placements[i], clone.placements[j]);
         }
         if (r.NextDouble() < rate) {
@@ -69,6 +137,17 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
 }
 
 std::vector<PopulationItem> GeneticAlgorithm::mate(const PopulationItem& male, const PopulationItem& female) {
+    if (!Config.orderSearch) {
+        // Order is fixed: every individual has the same sequence, so cross the rotation genes only.
+        PopulationItem c1 = male, c2 = female;
+        c1.fitness.reset(); c2.fitness.reset();
+        c1.processing = c2.processing = false;
+        int cut = static_cast<int>(std::round(
+            std::min(std::max(r.NextDouble(), 0.1), 0.9) * (static_cast<int>(male.placements.size()) - 1)));
+        for (size_t i = static_cast<size_t>(std::max(cut, 0)); i < male.Rotation.size() && i < female.Rotation.size(); i++)
+            std::swap(c1.Rotation[i], c2.Rotation[i]);
+        return {c1, c2};
+    }
     int cutpoint = static_cast<int>(std::round(
         std::min(std::max(r.NextDouble(), 0.1), 0.9) * (static_cast<int>(male.placements.size()) - 1)));
 
@@ -147,9 +226,14 @@ void GeneticAlgorithm::generation() {
         int maleIdx = pickIndex(-1);
         int femaleIdx = pickIndex(maleIdx);
         auto children = mate(population[maleIdx], population[femaleIdx]);
-        newpop.push_back(this->mutate(children[0]));
-        if (static_cast<int>(newpop.size()) < Config.populationSize)
-            newpop.push_back(this->mutate(children[1]));
+        PopulationItem c0 = this->mutate(children[0]);
+        finishChild(c0);
+        newpop.push_back(c0);
+        if (static_cast<int>(newpop.size()) < Config.populationSize) {
+            PopulationItem c1 = this->mutate(children[1]);
+            finishChild(c1);
+            newpop.push_back(c1);
+        }
     }
     population = newpop;
 }

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <cstdint>
+#include <unordered_set>
 
 #include "NFP.h"
 #include "HelperTypes.h"
@@ -34,6 +36,15 @@ private:
     // rotationCount override, else Config.rotations). Smart rotations (unconstrained parts with an
     // own-angle set): with probability 0.5 one of the part's own angles, else the grid draw.
     float drawAngle(const NFP& part);
+
+    // --- non-faithful search extras (NestConfig::dedupIndividuals / insertMutationRate) ---
+    std::unordered_set<uint64_t> seen;                 // keys of every individual created so far
+    uint64_t keyOf(const PopulationItem& p) const;
+    bool geneMatters(const NFP& part) const;           // can this part's rotation gene change a layout?
+    void insertMove(PopulationItem& p);                // order-altering
+    void randomSwap(PopulationItem& p);                // order-altering
+    // Apply the extras to a freshly mutated child and register it. No-op in faithful mode.
+    void finishChild(PopulationItem& child);
 };
 
 } // namespace nest

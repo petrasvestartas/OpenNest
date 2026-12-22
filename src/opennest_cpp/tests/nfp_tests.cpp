@@ -3,10 +3,12 @@
 // `nfp_tests` (all) or `nfp_tests <name>`; `ctest` runs each test separately.
 #include "NfpWorker.h"
 #include "NestingEngine.h"
+#include "GeneticAlgorithm.h"
 #include "ConvexDecomp.h"
 #include "capi/nfp_nest_capi.h"
 
 #include <algorithm>
+#include <set>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
@@ -250,11 +252,73 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// NestConfig::orderSearch = false: no GA operator may change the sequence of parts (the hook for a
+// "keep input order" option). With it on, and dedupIndividuals, no two individuals of a run repeat.
+static void test_order_search_switch_and_dedup() {
+    std::vector<std::shared_ptr<NFP>> adam;
+    for (int i = 0; i < 12; i++) {
+        auto p = poly({{0, 0}, {10.0 + i, 0}, {10.0 + i, 5}, {0, 5}}, i);
+        p->Id = i;
+        adam.push_back(p);
+    }
+    auto ids = [](const PopulationItem& p) {
+        std::vector<int> v;
+        for (auto& q : p.placements) v.push_back(q->Id);
+        return v;
+    };
+    NestConfig cfg;
+    cfg.populationSize = 10;
+    cfg.mutationRate = 30;
+    cfg.rotations = 4;
+    cfg.seed = 7;
+    for (bool extras : {false, true}) {
+        cfg.orderSearch = false;
+        cfg.dedupIndividuals = extras;
+        cfg.insertMutationRate = extras ? 1.0 : 0.0;
+        GeneticAlgorithm fixed(adam, cfg);
+        const auto first = ids(fixed.population[0]);
+        for (int gen = 0; gen < 6; gen++) {
+            for (auto& ind : fixed.population) {
+                CHECK(ids(ind) == first);
+                CHECK(ind.Rotation.size() == ind.placements.size());
+                if (!ind.fitness) ind.fitness = static_cast<double>(gen + ind.Rotation[0]);
+            }
+            fixed.generation();
+        }
+    }
+    cfg.orderSearch = true;
+    cfg.dedupIndividuals = true;
+    cfg.insertMutationRate = 0.3;
+    cfg.tryAllRotations = true;       // 4 orientations all tried: genes do not distinguish individuals
+    GeneticAlgorithm ga(adam, cfg);
+    std::set<std::vector<int>> orders;
+    int individuals = 0, changed = 0;
+    const auto first = ids(ga.population[0]);
+    for (int gen = 0; gen < 6; gen++) {
+        for (size_t i = (gen == 0 ? 0 : 1); i < ga.population.size(); i++) {   // [0] is the elite afterwards
+            auto v = ids(ga.population[i]);
+            auto sorted = v;
+            std::sort(sorted.begin(), sorted.end());
+            for (int k = 0; k < 12; k++) CHECK(sorted[k] == k);          // still a permutation
+            orders.insert(v);
+            individuals++;
+            if (v != first) changed++;
+        }
+        double f = 100;
+        for (auto& ind : ga.population) if (!ind.fitness) ind.fitness = f++;
+        ga.generation();
+    }
+    CHECK(changed > individuals / 2);
+    CHECK(static_cast<int>(orders.size()) == individuals);
+}
+
+// ---------------------------------------------------------------------------------------------
 struct Test { const char* name; std::function<void()> fn; };
 static const Test kTests[] = {
     {"nfp_deep_overlap_fused_with_outer", test_nfp_deep_overlap_fused_with_outer},
     {"ring_and_disc_nfp_does_not_crash", test_ring_and_disc_nfp_does_not_crash},
     {"symmetric_and_convex_nfp_match_direct_sweep", test_symmetric_and_convex_nfp_match_direct_sweep},
+    {"order_search_switch_and_dedup", test_order_search_switch_and_dedup},
 };
 
 int main(int argc, char** argv) {
