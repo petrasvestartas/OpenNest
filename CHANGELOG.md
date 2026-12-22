@@ -28,6 +28,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: opening a Grasshopper 1 file in Grasshopper 2 lost the wires to Attributes of Geometry.
 - **Fixed: sheets of different sizes.** OpenNest1, OpenNest2 and the Rhino command stopped at the first sheet that took
   no part, so nothing was placed when a small sheet came first. They now go on with the next sheet of another shape.
+- Fixed: a rectangle that fits on the sheet only diagonally was never placed when all parts were rectangles
+  ([#11](https://github.com/petrasvestartas/OpenNest/issues/11)).
 - Changed: the fast outline mode (exact_nfp 0) now follows the size of the parts, so small parts keep their notches.
 - **Changed: Copies in Grasshopper 1.** A shorter Copies list now repeats as a pattern in Geometry, Geometry
   (Surfaces) and Geometry (Rhino), as in Grasshopper 2: 2, 3 over five parts gives 2, 3, 2, 3, 2. Before, the
