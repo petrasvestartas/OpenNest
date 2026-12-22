@@ -1090,7 +1090,9 @@ int main(int argc, char** argv) {
     }
     double wall = elapsed();
 
-    if (!best.have) return fail_result("np_nest returned " + std::to_string(last_rc));
+    if (!best.have)
+        return fail_result(last_rc == 0 ? "stopped before there was a layout; allow more wall time"
+                                        : "np_nest returned " + std::to_string(last_rc));
     const bool cancelled = stopped;
     std::string status = cancelled ? "cancelled" : (best.unplaced > 0 ? "partial" : "ok");
     std::string reason = !cancelled ? "" : g_signal_stop.load() ? "signal" : file_stop.load() ? "cancel_file" : "wall_cap";

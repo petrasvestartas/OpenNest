@@ -78,27 +78,27 @@ NS_EXPORT int nest_spectral(
         (params && params->clearance > 0.0) ? (int)std::ceil(params->clearance / pitch) : 0;
 
     // Voxelize every part once; remember its bbox-min origin and tight-crop offset for the pose math.
-    struct PartInfo { double o[3]; int crop[3]; Grid tight; };
+    struct PartInfo { double o[3]; int crop[3]; };
     std::vector<PartInfo> parts(part_count);
+    std::vector<Grid> grids(part_count);
     size_t voff = 0, toff = 0;
     for (int p = 0; p < part_count; p++) {
         int nv = part_vertex_counts[p], nt = part_tri_counts[p];
         VoxelizeResult vr = voxelize_mesh(part_xyz + voff * 3, nv, part_tris + toff * 3, nt, pitch);
         int crop[3];
-        parts[p].tight = make_tight(vr.grid, crop);
+        grids[p] = make_tight(vr.grid, crop);
         for (int d = 0; d < 3; d++) { parts[p].o[d] = vr.origin[d]; parts[p].crop[d] = crop[d]; }
         voff += (size_t)nv;
         toff += (size_t)nt;
     }
 
     // Expand by quantity into a flat instance list (matches the host's output buffer ordering).
-    std::vector<Grid> items;
-    std::vector<int>  inst_part;
+    std::vector<int> inst_part;
     for (int p = 0; p < part_count; p++) {
         int q = part_quantities ? std::max(0, part_quantities[p]) : 1;
-        for (int k = 0; k < q; k++) { items.push_back(parts[p].tight); inst_part.push_back(p); }
+        inst_part.insert(inst_part.end(), q, p);
     }
-    const int inst_count = (int)items.size();
+    const int inst_count = (int)inst_part.size();
     if (inst_count == 0) return 0;
 
     SpectralParams sp;
@@ -110,7 +110,7 @@ NS_EXPORT int nest_spectral(
 
     Grid tray;
     bool used_gpu = false;
-    std::vector<ItemPlacement> places = pack(items, TX, TY, TZ, sp, tray, &used_gpu);
+    std::vector<ItemPlacement> places = pack(grids, inst_part, TX, TY, TZ, sp, tray, &used_gpu);
     if (out_used_gpu) *out_used_gpu = used_gpu ? 1 : 0;
 
     int placed = 0;

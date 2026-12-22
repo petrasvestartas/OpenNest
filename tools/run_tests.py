@@ -1,0 +1,175 @@
+"""Builds the engines and runs the tests: a quick set for every change, everything before a release.
+
+    python tools/run_tests.py                 quick: about a minute after the build
+    python tools/run_tests.py --full          every test with all its seeds
+    python tools/run_tests.py --base REF      also: the NFP and 3D engines give the layouts of git version REF
+    python tools/run_tests.py --only NAME     only the tests whose name contains NAME; --list shows the names
+
+The quick set runs the same tests with fewer seeds and instances. Builds go to build/tests and are reused. A test
+that needs something missing (shapely, numpy, the .NET SDK) is listed as NOT RUN, and --full then fails: a release
+must not pass because tests were left out. Exit code 0 = passed.
+"""
+import argparse
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / "build" / "tests"
+PY = [sys.executable, "-B"]
+EXE = ".exe" if os.name == "nt" else ""
+LIB = {"nt": ".dll"}.get(os.name, ".dylib" if sys.platform == "darwin" else ".so")
+
+# name: source folder, CMake options
+ENGINES = {
+    "nfp": ("src/opennest_cpp", ["-DNFP_BUILD_TESTS=ON"]),
+    "physics": ("src/nest_physics_cpp", []),
+    "job": ("src/opennest_job", []),
+    "spectral": ("src/nest_spectral_cpp", ["-DNEST_SPECTRAL_BUILD_CLI=ON"]),
+    "constructive": ("src/nest_constructive_cpp", ["-DBUILD_TESTING=ON"]),
+}
+
+
+def built(engine, file, base=False):
+    """Path of a built file; Visual Studio puts it into a Release folder."""
+    folder = BUILD / (engine + "_base" if base else engine)
+    return next((p for p in (folder / "Release" / file, folder / file) if p.exists()), folder / file)
+
+
+def tests(full, base):
+    """(name, commands, engines, Python packages or programs it needs)"""
+    nfp, job = str(built("nfp", "nfp_nest" + LIB)), str(built("job", "opennest_job" + EXE))
+    spectral = str(built("spectral", "nest_spectral" + LIB))
+    quick = [] if full else ["--quick"]
+    order = [*PY, "src/opennest_cpp/tools/input_order_test.py", nfp, *quick]
+    sweep = [*PY, "src/opennest_cpp/tools/exact_mode_sweep.py", nfp]
+    yield "core", [[*PY, "src/opennest_core/tests/core_test.py", nfp]], ["nfp"], []
+    yield "part rotations", [[*PY, "src/opennest_cpp/tests/part_rotations_test.py", nfp]], ["nfp"], []
+    yield "mixed sheets", [[*PY, "src/opennest_cpp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []
+    yield "nfp regressions", [[str(built("nfp", "nfp_tests" + EXE))]], ["nfp"], []
+    for part in ("sequence", "trace", "repeat"):
+        yield "input order, " + part, [[*order, "--only", part]], ["nfp"], []
+    yield "nfp layouts are valid", [[*sweep, *(("60", "3") if full else ("20", "2"))],
+                                    [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
+    yield "collision defects", [[*PY, "tools/opennest_job_defects.py", "--binary", job]], ["job"], ["shapely"]
+    yield "3D against plain loops", [[str(built("spectral", "correlator_test" + EXE))]], ["spectral"], []
+    yield "3D jobs", [[*PY, "src/nest_spectral_cpp/tools/pack_bench.py", spectral, *quick]], ["spectral"], []
+    yield "constructive", [["ctest", "--test-dir", str(BUILD / "constructive"), "-C", "Release", "--output-on-failure"]], \
+        ["constructive"], []
+    validation = ROOT / "tools" / "validation"
+    if validation.exists():
+        yield "layout validator", [[*PY, str(validation / "test_layout_validator.py")]], [], ["numpy"]
+        yield "input order, validator", [[*order, "--only", "validator", "--validator",
+                                          str(validation / "layout_validator.py")]], ["nfp"], ["numpy"]
+    for file in sorted((ROOT / "tools" / "bench3dm").glob("test_*.py")):
+        source = file.read_text(encoding="utf-8")
+        needs = [m for m in ("numpy", "shapely") if m in source]
+        needs += ["scipy"] if file.stem in ("test_sheetcover", "test_sheetcover_planners", "test_sheetcover_warm") else []
+        needs += ["rhino3dm"] if file.stem == "test_bench_geom" else []
+        yield "bench3dm, " + file.stem[5:], [[*PY, str(file)]], \
+            {"test_engines": ["nfp", "physics"], "test_multisheet": ["physics"]}.get(file.stem, []), needs
+    if base:
+        yield "nfp layouts as in the base", [[*order, "--only", "off", "--base", str(built("nfp", "nfp_nest" + LIB, True))]], \
+            ["nfp"], []
+        yield "3D layouts as in the base", [[*PY, "src/nest_spectral_cpp/tools/pack_bench.py", spectral, *quick, "--base",
+                                             str(built("spectral", "nest_spectral" + LIB, True))]], ["spectral"], []
+
+
+def missing(need):
+    return importlib.util.find_spec(need) is None
+
+
+def build(engine, jobs, base_source=None):
+    """Returns the build log when the build fails."""
+    source, options = ENGINES[engine]
+    folder = BUILD / (engine + "_base" if base_source else engine)
+    platform = ["-A", "x64"] if os.name == "nt" else ["-DCMAKE_BUILD_TYPE=Release"]
+    for command in (["cmake", "-S", str((base_source or ROOT) / source), "-B", str(folder), *platform, *options],
+                    ["cmake", "--build", str(folder), "--config", "Release", "--parallel", str(jobs)]):
+        p = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        if p.returncode:
+            log = (p.stdout + p.stderr).splitlines()
+            return "\n".join([line for line in log if "error" in line.lower()][:10] or log[-10:])
+    return None
+
+
+def checkout(ref):
+    """The sources of git version `ref`, unpacked under build/tests."""
+    commit = subprocess.run(["git", "rev-parse", "--verify", ref + "^{commit}"], cwd=ROOT, check=True, capture_output=True,
+                            text=True).stdout.strip()
+    folder = BUILD / "base_source"
+    if not (folder / commit).exists():
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        archive = folder / "src.tar"
+        subprocess.run(["git", "archive", "-o", str(archive), commit, "src"], cwd=ROOT, check=True)
+        shutil.unpack_archive(archive, folder)
+        archive.unlink()
+        (folder / commit).touch()
+    return folder
+
+
+def run(test, broken):
+    name, commands, engines, needs = test
+    lacks = [n for n in needs if missing(n)]
+    if lacks:
+        return name, "NOT RUN", 0, "needs " + ", ".join(lacks)
+    for engine in engines:
+        if engine in broken:
+            return name, "FAIL", 0, f"{engine} does not build"
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    env.setdefault("NFP_THREADS", "2")
+    env.setdefault("NP_WORKERS", "1")
+    env.setdefault("BENCH3DM_NFP_DLL", str(built("nfp", "nfp_nest" + LIB)))
+    env.setdefault("BENCH3DM_NP_DLL", str(built("physics", "nest_physics" + LIB)))
+    start = time.monotonic()
+    for command in commands:
+        p = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True)
+        if p.returncode:
+            return name, "FAIL", time.monotonic() - start, " ".join(command) + "\n" + p.stdout[-3000:] + p.stderr[-3000:]
+    return name, "ok", time.monotonic() - start, ""
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--full", action="store_true")
+    ap.add_argument("--base", metavar="REF")
+    ap.add_argument("--only", metavar="NAME", default="")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--jobs", type=int, default=2, help="tests at a time, and compiler processes (default 2)")
+    a = ap.parse_args()
+    pick = lambda: [t for t in tests(a.full, a.base) if a.only in t[0]]
+    if a.list:
+        print("\n".join(t[0] for t in pick()))
+        return 0
+
+    start = time.monotonic()
+    engines = {e for t in pick() for e in t[2]}
+    broken = {e: log for e in sorted(engines) if (log := build(e, a.jobs))}
+    if a.base:
+        source = checkout(a.base)
+        for engine in sorted(engines & {"nfp", "spectral"}):
+            log = build(engine, a.jobs, source)
+            if log:
+                raise SystemExit(f"{engine} of {a.base} does not build\n{log}")
+    for engine, log in broken.items():
+        print(f"{engine} does not build\n{log}")
+    print(f"build {time.monotonic() - start:.0f} s", flush=True)
+
+    start = time.monotonic()
+    count = {"ok": 0, "FAIL": 0, "NOT RUN": 0}
+    with ThreadPoolExecutor(a.jobs) as pool:
+        for name, verdict, seconds, text in pool.map(lambda t: run(t, broken), pick()):
+            count[verdict] += 1
+            print(f"{verdict:<8}{name:<34}{seconds:6.1f} s" + (f"  {text}" if text else ""), flush=True)
+    print(f"{count['ok']} passed, {count['FAIL']} failed, {count['NOT RUN']} not run, {time.monotonic() - start:.0f} s")
+    return 1 if count["FAIL"] or not count["ok"] or (a.full and count["NOT RUN"]) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

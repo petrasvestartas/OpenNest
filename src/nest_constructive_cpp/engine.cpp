@@ -3,6 +3,7 @@
 #include "variant_sampling.hpp"
 #include "prefix_archive.hpp"
 #include "sheet_patterns.hpp"
+#include "search_extensions.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -28,8 +29,9 @@ struct Score {
 };
 // Deliberate reconstruction choices, not recovered commercial numeric weights:
 // completeness/count first, then covered area, stock count and reusable remnant.
-bool better(const Score& a, const Score& b) {
+bool better(const Score& a, const Score& b, bool area_first=false) {
     if (a.complete != b.complete) return a.complete;
+    if (area_first && a.area != b.area) return a.area > b.area;
     if (a.count != b.count) return a.count > b.count;
     if (a.area != b.area) return a.area > b.area;
     if (a.sheets != b.sheets) return a.sheets < b.sheets;
@@ -41,6 +43,8 @@ bool better(const Score& a, const Score& b) {
 struct State {
     std::vector<Placement> placed;
     std::vector<int> used;
+    std::vector<char> blocked; // per part: no position found on the sheet being filled (monotone as it fills)
+    double completion = -1;    // area on the sheet after a greedy completion of this state
 };
 bool same_layout(const State& a, const State& b) {
     if (a.placed.size() != b.placed.size()) return false;
@@ -68,7 +72,8 @@ struct Search {
     std::mt19937_64 rng;
     int strategy;
     std::vector<double> rank;
-    std::function<void(const State&)> publish_prefix;
+    std::function<void(const State&)> publish_prefix{};
+    std::vector<double> blame{};                     // priority feedback snapshot, per part
 
     Score score(const State& state) const {
         Score s;
@@ -128,6 +133,7 @@ struct Search {
             }
             if (strategy >= 5) rank[p] *= jitter(rng);
         }
+        detail::boost_rank(rank, blame, config.priority_feedback);
     }
     bool fits_bounds(int vi) const {
         const auto& b = geometry.variants()[vi].bounds;
@@ -146,16 +152,45 @@ struct Search {
         if(ar!=br) return ar>br;
         return better(score(a),score(b));
     }
+    // Greedy completion of the sheet: one pass over the remaining parts in rank order, first
+    // position of the packing direction, no branching. A part that fails once cannot fit later.
+    State complete_greedily(State state,int sheet) {
+        std::vector<int> order;
+        for(std::size_t p=0;p<quantities.size();++p)if(state.used[p]<quantities[p])order.push_back(static_cast<int>(p));
+        std::stable_sort(order.begin(),order.end(),[&](int a,int b){return rank[a]>rank[b];});
+        double occupied=0;
+        for(const auto& placed:state.placed)if(placed.sheet==sheet)occupied+=geometry.variants()[placed.variant].area;
+        for(int part:order) {
+            while(!stop()&&state.used[part]<quantities[part]&&!state.blocked[part]) {
+                const auto& allowed=geometry.variants_for(part);
+                if(allowed.empty()||geometry.variants()[allowed.front()].area>problem.width*problem.height-occupied){state.blocked[part]=1;break;}
+                std::vector<int> fitting;
+                for(int vi:allowed)if(fits_bounds(vi))fitting.push_back(vi);
+                bool found=false;
+                for(int vi:detail::variant_order(fitting,config.variant_limit,strategy,static_cast<std::uint64_t>(config.seed))) {
+                    const auto positions=geometry.positions(vi,state.placed,sheet,strategy%4,1,stop);
+                    if(positions.empty())continue;
+                    state.placed.push_back({part,state.used[part]++,sheet,vi,positions.front().x,positions.front().y});
+                    occupied+=geometry.variants()[vi].area;found=true;break;
+                }
+                if(!found)state.blocked[part]=1;
+            }
+        }
+        state.completion=occupied;
+        return state;
+    }
     State fill_sheet(State initial, int sheet) {
+        initial.blocked.assign(quantities.size(), 0);
         std::vector<State> beam{initial};
         State best = initial;
         Score best_score = score(best);
         while (!stop()) {
+            std::vector<State> pool; // rollout mode: all children of this depth
             std::vector<State> next;
             // Retain only a bounded beam while expanding; don't materialize all branches.
             const auto retain = [&](State candidate) {
                 const Score cs = score(candidate);
-                if (prefer_branch(candidate,best)) {
+                if (config.area_first && cs.area != best_score.area ? cs.area > best_score.area : prefer_branch(candidate,best)) {
                     best = candidate;
                     best_score = cs;
                 }
@@ -179,10 +214,13 @@ struct Search {
                     occupied_area+=geometry.variants()[placed.variant].area;
                 const double free_area=problem.width*problem.height-occupied_area;
                 const double area_tolerance=std::max(1.,problem.width*problem.height)*1e-10;
+                std::vector<State> children;
+                std::vector<int> failed;
                 for (int part : order) {
                     if (stop()) break;
                     const auto& allowed=geometry.variants_for(part);
                     if(allowed.empty()) continue;
+                    if(config.skip_known_failures && state.blocked[part]) continue;
                     // Necessary material-area bound only. Do not subtract defect
                     // areas (they can overlap), or infer impossibility from a
                     // heuristic positions() query returning empty.
@@ -203,17 +241,53 @@ struct Search {
                                                             config.position_limit, stop);
                         for (Point pos : positions) {
                             if (stop()) break;
-                            if (!geometry.valid(vi, pos, state.placed, sheet)) continue;
                             State candidate = state;
                             candidate.placed.push_back({part, candidate.used[part]++, sheet, vi, pos.x, pos.y});
-                            retain(std::move(candidate));
+                            children.push_back(std::move(candidate));
                             found = true;
                         }
+                    }
+                    if (!found && !stop() && config.skip_known_failures) {
+                        // Obstacles only accumulate while a sheet fills, so a part with no
+                        // position now has none in any descendant state either.
+                        failed.push_back(part);
                     }
                     // Unplaceable/oversized parts don't consume branching slots. Every
                     // remaining part is eventually tried when higher-ranked parts cannot fit.
                     if (found && ++eligible >= config.branch_parts) break;
                 }
+                for (auto& child : children) {
+                    for (int part : failed) child.blocked[part] = 1;
+                    if (config.completion_guide) pool.push_back(std::move(child));
+                    else retain(std::move(child));
+                }
+            }
+            if (config.completion_guide) {
+                // Select by a global estimate: the area a greedy completion of each child reaches on this
+                // sheet (Bennell & Song 2010). The completions are layouts too, so the best one is kept.
+                std::stable_sort(pool.begin(), pool.end(), [&](const State& a, const State& b) { return prefer_branch(a,b); });
+                std::vector<State> kept;
+                for (auto& candidate : pool) {
+                    if (kept.size() >= static_cast<std::size_t>(2 * config.beam_width)) break;
+                    bool duplicate = false;
+                    for (const auto& existing : kept) if (same_layout(existing, candidate)) { duplicate = true; break; }
+                    if (!duplicate) kept.push_back(std::move(candidate));
+                }
+                pool.clear();
+                for (auto& candidate : kept) {
+                    if (stop()) break;
+                    State finished = complete_greedily(candidate, sheet);
+                    candidate.completion = finished.completion;
+                    const Score fs = score(finished);
+                    // The completion with the least waste on this sheet is the result (ties: the usual order).
+                    if (fs.area != best_score.area ? fs.area > best_score.area : prefer_branch(finished,best)) {
+                        best = finished; best_score = fs;
+                    }
+                    publish(finished);
+                }
+                std::stable_sort(kept.begin(), kept.end(), [](const State& a, const State& b) { return a.completion > b.completion; });
+                if (kept.size() > static_cast<std::size_t>(config.beam_width)) kept.resize(config.beam_width);
+                next = std::move(kept);
             }
             if (next.empty()) break;
             beam = std::move(next);
@@ -267,7 +341,6 @@ struct Search {
                     if (!fits_bounds(vi)) continue;
                     for (Point pos : geometry.positions(vi, others, last, 0, config.position_limit, stop)) {
                         if (stop()) break;
-                        if (!geometry.valid(vi, pos, others, last)) continue;
                         state.placed[i] = {old.part, old.copy, last, vi, pos.x, pos.y};
                         const Score candidate = score(state);
                         if (better(candidate, current)) { chosen = state.placed[i]; current = candidate; improved = true; }
@@ -309,6 +382,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         if(std::isfinite(longest)) difficulty[p]=longest/std::max(problem.width,problem.height)*
             (1+std::log1p(longest/std::max(shortest,1e-12)));
     }
+    std::vector<double> blame(problem.parts.size(), 0);
     std::atomic<bool> abort{false};
     const Stop stop = [&] {
         return cancelled.load(std::memory_order_relaxed) || abort.load(std::memory_order_relaxed) ||
@@ -339,7 +413,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         const Score value = measure.score(state);
         std::lock_guard<std::mutex> lock(best_mutex);
         archive.insert({value.complete,value.count,value.sheets,value.area,value.difficulty,value.last_extent},state);
-        if (better(value, incumbent_score)) {
+        if (better(value, incumbent_score, config.area_first)) {
             incumbent = state; incumbent_score = value;
             const auto now = Clock::now();
             if (trace && now - last_trace >= std::chrono::seconds(1)) {
@@ -397,11 +471,36 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                 iterations.fetch_add(1);
                 Search search{problem, config, geometry, quantities, difficulty, requested, stop, publish,
                     std::mt19937_64(static_cast<std::uint64_t>(config.seed) + 0x9e3779b97f4a7c15ULL * iteration), iteration, {}};
+                if (config.priority_feedback > 0) { std::lock_guard<std::mutex> lock(best_mutex); search.blame = blame; }
                 search.initialize_rank();
                 search.publish_prefix=publish_prefix;
                 State seed; seed.used.assign(quantities.size(), 0);
                 int first_sheet = 0;
-                if (iteration % 2 == 1) {
+                bool rebuilt_worst = false;
+                if (config.rebuild_worst && iteration % 4 == 3) {
+                    // Ruin and recreate: keep the densest sheets of the incumbent, whatever their
+                    // position (identical stock), and rebuild the one or two emptiest with the rest.
+                    std::lock_guard<std::mutex> lock(best_mutex);
+                    if (incumbent_score.sheets >= 2) {
+                        std::vector<double> fill(incumbent_score.sheets, 0);
+                        for (const auto& p : incumbent.placed) fill[p.sheet] += geometry.variants()[p.variant].area;
+                        const int destroy = std::min(incumbent_score.sheets - 1, 1 + (iteration / 4) % 2);
+                        const int keep = incumbent_score.sheets - destroy;
+                        const auto label = detail::keep_densest(fill, destroy);
+                        seed.placed.clear();
+                        for (auto p : incumbent.placed) if (label[p.sheet] >= 0) { p.sheet = label[p.sheet]; seed.placed.push_back(p); }
+                        std::stable_sort(seed.placed.begin(), seed.placed.end(),
+                                         [](const Placement& a, const Placement& b) { return a.sheet < b.sheet; });
+                        // Copy labels stay unique because the kept placements are a subset of a valid layout,
+                        // but later copies must not collide with them: renumber per part.
+                        std::fill(seed.used.begin(), seed.used.end(), 0);
+                        for (auto& p : seed.placed) p.copy = seed.used[p.part]++;
+                        first_sheet = keep;
+                        rebuilt_worst = true;
+                        tail_rebuilds.fetch_add(1); retained_sheets.fetch_add(keep);
+                    }
+                }
+                if (!rebuilt_worst && iteration % 2 == 1) {
                     std::lock_guard<std::mutex> lock(best_mutex);
                     std::vector<std::size_t> available;
                     for(std::size_t level=0;level<prefixes.levels().size();++level)
@@ -449,6 +548,11 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                         publish(result);
                         if(!stop())publish_prefix(result);
                     }
+                }
+                if (config.priority_feedback > 0 && !stop()) {
+                    std::lock_guard<std::mutex> lock(best_mutex);
+                    for (std::size_t p = 0; p < blame.size(); ++p)
+                        if (result.used[p] < quantities[p]) blame[p] += 1;
                 }
                 if (result.placed.size() < preserved.size()) throw std::logic_error("lost retained sheet prefix");
                 for (std::size_t i=0; i<preserved.size(); ++i) {

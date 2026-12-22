@@ -231,6 +231,14 @@ struct IntegerShape {
             bulk.insert(bulk.end(),candidate.begin(),candidate.end());
         }
     }
+    // A shape that is an exact quarter-turn copy of another keeps that shape's bulk outline.
+    IntegerShape(Paths64 p,Paths64 turned_bulk,int):material(std::move(p)),bulk(std::move(turned_bulk)) {
+        min_x=min_y=std::numeric_limits<I>::max(); max_x=max_y=std::numeric_limits<I>::min();
+        for(const auto& r:material) for(auto q:r) {
+            min_x=std::min(min_x,q.x);max_x=std::max(max_x,q.x);
+            min_y=std::min(min_y,q.y);max_y=std::max(max_y,q.y);
+        }
+    }
     const Paths64& pieces() const {
         std::call_once(decompose_once,[this] {
             if(bulk.size()==1) {
@@ -267,6 +275,23 @@ Shape transformed(const Shape& input,double angle,bool mirror) {
     apply(result.outer);for(auto& hole:result.holes)apply(hole);return result;
 }
 bool stopped(const Stop& stop) {return stop && stop();}
+Paths64 quarter_turns(const Paths64& paths,int turns) {
+    Paths64 out=paths;
+    for(auto& ring:out)for(auto& p:ring)for(int k=0;k<turns;++k){const I x=p.x;p.x=-p.y;p.y=x;}
+    return out;
+}
+// Rings with the lexicographically smallest vertex first, in sorted order: equal sets compare equal.
+std::vector<std::vector<std::pair<I,I>>> ring_set(const Paths64& paths) {
+    std::vector<std::vector<std::pair<I,I>>> rings;
+    for(const auto& ring:paths) {
+        std::vector<std::pair<I,I>> points;
+        for(auto p:ring)points.emplace_back(p.x,p.y);
+        if(!points.empty())std::rotate(points.begin(),std::min_element(points.begin(),points.end()),points.end());
+        rings.push_back(std::move(points));
+    }
+    std::sort(rings.begin(),rings.end());
+    return rings;
+}
 }
 
 struct Geometry::Impl {
@@ -276,6 +301,9 @@ struct Geometry::Impl {
     std::vector<Variant> variants;
     std::vector<std::vector<int>> by_part;
     std::vector<std::shared_ptr<IntegerShape>> shapes; // variants followed by stock defects
+    // Quarter-turn families: variant = `turns` quarter turns of variant `canon`; turned[canon][k] is that variant or -1.
+    std::vector<int> canon,turns;
+    std::vector<std::array<int,4>> turned;
     std::mutex mutex;
     std::map<std::pair<int,int>,std::shared_ptr<const Paths64>> cache;
     std::atomic<uint64_t> hits{0},misses{0};
@@ -320,6 +348,24 @@ struct Geometry::Impl {
                         c.conservative_proxies?std::min(p.width,p.height)*5e-4*c.scale:0);}
                     catch(const std::exception& e){throw std::invalid_argument("part "+std::to_string(part)+
                         " angle "+std::to_string(a)+" mirror "+std::to_string(mirrored)+": "+e.what());}
+                    const int self=static_cast<int>(variants.size());
+                    int family=self,quarter=0;
+                    if(c.share_rotated_nfp) {
+                        constexpr double tau=6.2831853071795864769;
+                        for(int u:by_part[part]) {
+                            if(canon[u]!=u||variants[u].mirrored!=v.mirrored)continue;
+                            for(int k=1;k<4&&family==self;++k) {
+                                if(std::abs(std::remainder(a-variants[u].angle-k*tau/4,tau))>1e-9)continue;
+                                auto turned_material=quarter_turns(shapes[u]->material,k);
+                                if(ring_set(turned_material)!=ring_set(shape->material))continue;
+                                shape=std::make_shared<IntegerShape>(std::move(turned_material),quarter_turns(shapes[u]->bulk,k),0);
+                                family=u;quarter=k;
+                            }
+                            if(family!=self)break;
+                        }
+                    }
+                    canon.push_back(family);turns.push_back(quarter);turned.push_back({self,-1,-1,-1});
+                    if(family!=self)turned[family][quarter]=self;
                     v.bounds={v.shape.outer.front().x,v.shape.outer.front().y,v.shape.outer.front().x,v.shape.outer.front().y};
                     for(auto q:v.shape.outer){v.bounds.min_x=std::min(v.bounds.min_x,q.x);v.bounds.max_x=std::max(v.bounds.max_x,q.x);
                         v.bounds.min_y=std::min(v.bounds.min_y,q.y);v.bounds.max_y=std::max(v.bounds.max_y,q.y);}
@@ -343,6 +389,16 @@ struct Geometry::Impl {
             }
         }
         if(stopped(stop))return {};
+        if(static_cast<size_t>(fixed)<variants.size()&&turns[fixed]!=0) {
+            // NFP(R^k F, m) = R^k NFP(F, R^-k m): reuse the family's result when R^-k m is itself a variant.
+            const int k=turns[fixed],counterpart=turned[canon[moving]][(turns[moving]-k+4)%4];
+            if(counterpart>=0) {
+                auto base=nfp(canon[fixed],counterpart,stop);if(!base)return {};
+                auto result=std::make_shared<const Paths64>(quarter_turns(*base,k));
+                std::lock_guard<std::mutex> lock(mutex);++hits;
+                return cache.emplace(key,result).first->second;
+            }
+        }
         const auto& a=shapes.at(fixed)->pieces();if(stopped(stop))return {};
         const auto& b=shapes.at(moving)->pieces();
         Paths64 sums;
@@ -457,7 +513,9 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     };
     auto ring_box=[](const Path64& ring){std::array<I,4> box{ring.front().x,ring.front().y,ring.front().x,ring.front().y};
         for(auto p:ring){box[0]=std::min(box[0],p.x);box[1]=std::min(box[1],p.y);box[2]=std::max(box[2],p.x);box[3]=std::max(box[3],p.y);}return box;};
-    struct CavityTask {const Path64* fixed;const Path64* moving;Point64 offset;I left,bottom,right,top;};
+    // `inner_moves`: the moving outline goes into a hole of a fixed shape; otherwise a
+    // fixed outline goes into a hole of the moving shape.
+    struct CavityTask {const Path64* fixed;const Path64* moving;Point64 offset;I left,bottom,right,top;bool inner_moves;};
     std::vector<CavityTask> cavity_tasks;
     for(auto obstacle:obstacles) {
         if(stopped(stop))return {};
@@ -466,7 +524,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             auto box=ring_box(r);
             for(const auto& m:shape.material)if(twice_area(m)>0)cavity_tasks.push_back({&r,&m,obstacle.second,
                 box[0]+obstacle.second.x-shape.min_x,box[1]+obstacle.second.y-shape.min_y,
-                box[2]+obstacle.second.x-shape.max_x,box[3]+obstacle.second.y-shape.max_y});
+                box[2]+obstacle.second.x-shape.max_x,box[3]+obstacle.second.y-shape.max_y,true});
         }
     }
     for(auto obstacle:obstacles) {
@@ -477,7 +535,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             auto box=ring_box(cavity);
             for(const auto& r:fixed.material)if(twice_area(r)>0)cavity_tasks.push_back({&r,&cavity,obstacle.second,
                 fixed.max_x+obstacle.second.x-box[2],fixed.max_y+obstacle.second.y-box[3],
-                fixed.min_x+obstacle.second.x-box[0],fixed.min_y+obstacle.second.y-box[1]});
+                fixed.min_x+obstacle.second.x-box[0],fixed.min_y+obstacle.second.y-box[1],false});
         }
     }
     // Give every eligible cavity a share before sampling more vertices from any
@@ -486,7 +544,27 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     for(size_t task=0;task<cavity_tasks.size();++task) {
         if(stopped(stop))return {};
         const auto& t=cavity_tasks[task];
-        auto add_task=[&](I x,I y){if(x>=t.left&&x<=t.right&&y>=t.bottom&&y<=t.top)add_cavity(x,y);};
+        // Cheap necessary condition before the exact material test: the extreme vertices
+        // of the inner outline must not lie outside the hole that is to contain it.
+        const Path64& inner=t.inner_moves?*t.moving:*t.fixed;
+        const Path64& hole=t.inner_moves?*t.fixed:*t.moving;
+        std::array<size_t,8> extreme{};
+        {
+            std::array<I,8> best{};
+            for(size_t i=0;i<inner.size();++i) {
+                const auto q=inner[i];
+                const std::array<I,8> value{q.x,-q.x,q.y,-q.y,q.x+q.y,-q.x-q.y,q.x-q.y,q.y-q.x};
+                for(size_t k=0;k<8;++k)if(i==0||value[k]>best[k]){best[k]=value[k];extreme[k]=i;}
+            }
+        }
+        auto inside_hole=[&](I x,I y) {
+            // Inner vertex in the hole's own frame: moving shapes sit at (x,y), fixed ones at the offset.
+            const I dx=t.inner_moves?x-t.offset.x:t.offset.x-x,dy=t.inner_moves?y-t.offset.y:t.offset.y-y;
+            for(size_t index:extreme)
+                if(PointInPolygon(Point64(inner[index].x+dx,inner[index].y+dy),hole)==PointInPolygonResult::IsOutside)return false;
+            return true;
+        };
+        auto add_task=[&](I x,I y){if(x>=t.left&&x<=t.right&&y>=t.bottom&&y<=t.top&&inside_hole(x,y))add_cavity(x,y);};
         auto center=[](const Path64& ring){I lx=ring.front().x,rx=lx,by=ring.front().y,ty=by;
             for(auto p:ring){lx=std::min(lx,p.x);rx=std::max(rx,p.x);by=std::min(by,p.y);ty=std::max(ty,p.y);}return Point64((lx+rx)/2,(by+ty)/2);};
         auto fc=center(*t.fixed),mc=center(*t.moving);

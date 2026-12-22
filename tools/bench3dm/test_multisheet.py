@@ -2,6 +2,8 @@
 
     python -I tools/bench3dm/test_multisheet.py        (or pytest)
 
+BENCH3DM_NP_DLL names the nest_physics library, as for engines.py; without it, the build of multisheet.py is used.
+
 A generated instance whose parts TOUCH in the solve outlines (fill 1.0: the known layout has zero slack, like
 a real incumbent packed to the clearance) is handed back as the incumbent with a budget of one round. The
 native code must accept every part of it and return a strictly valid complete layout. It did not while the
@@ -24,10 +26,11 @@ def run_case(seed, sheets, parts, tmp):
     (d / "instance.json").write_text(json.dumps(inst))
     (d / "known.json").write_text(json.dumps({"schema": "opennest.bench3dm.placements/1", "instances": known}))
     os.environ["NP_MS_VERBOSE"] = "0"
+    library = os.environ.get("BENCH3DM_NP_DLL", str(M.DEFAULT_DLL))
     for strategy in ("0", "1"):
         os.environ["NP_MS_STRATEGY"] = strategy
         out = d / f"run_{strategy}"
-        rc = M.main(["--instance", str(d / "instance.json"), "--sheets", str(sheets), "--warm", str(d / "known.json"),
+        rc = M.main(["--dll", library, "--instance", str(d / "instance.json"), "--sheets", str(sheets), "--warm", str(d / "known.json"),
                      "--iters", "1", "--seed", "1", "--holes-mode", "0", "--out", str(out), "--no-viz"])
         s = json.loads((out / "summary.json").read_text())
         assert s["strict_valid"], (seed, sheets, strategy, s)
@@ -36,7 +39,7 @@ def run_case(seed, sheets, parts, tmp):
 
 
 def test_touching_incumbent_is_accepted():
-    with tempfile.TemporaryDirectory(dir=str(HERE / "out")) as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         for seed, sheets, parts in ((1, 3, 18), (2, 5, 40), (3, 6, 36)):
             run_case(seed, sheets, parts, tmp)
 

@@ -1,7 +1,10 @@
-// nest_spectral — reusable spectral correlator for a FIXED tray size. The hot-loop optimization
-// (psacking's GPUTrayContext idea): build the padded FFT plan ONCE, and cache FFT(flip(tray)) and
-// FFT(flip(phi)) per item, so every orientation is just one item-FFT + two multiplies + two inverse
-// FFTs instead of re-transforming the tray/phi each time and re-creating plans/buffers per call.
+// nest_spectral — reusable spectral correlator for a FIXED tray size. The spectra of the tray and of its
+// distance field phi are kept, so an orientation costs one item transform and at most two inverse ones.
+//
+// Only offsets q that keep the item inside the tray are of interest. There the tray index q + p of every item
+// voxel p stays below the tray size, so a CYCLIC correlation of tray size never wraps around: the CPU path needs no
+// zero padding. It also uses real transforms (half the spectrum) and leaves out the rows that are empty before the
+// transform or not needed after it.
 //
 // Backends: GPU (cuFFT, device-resident caches + one persistent plan) when NSP_CUDA is built AND a
 // device is present; otherwise CPU (pocketfft). A GPU failure mid-solve falls back to CPU transparently.
@@ -10,9 +13,10 @@
 
 #include <vector>
 #include <complex>
+#include <algorithm>
 #include <cmath>
 #include "grid.hpp"
-#include "fft.hpp"   // fft3, cd
+#include "fft.hpp"   // cd, transforms, fast_size
 
 namespace nsp {
 
@@ -30,8 +34,10 @@ void gpu_corr_free();
 class Correlator {
 public:
     Correlator(int nx, int ny, int nz, size_t nthreads = 1)
-        : nx_(nx), ny_(ny), nz_(nz), X_(2 * nx + 1), Y_(2 * ny + 1), Z_(2 * nz + 1),
-          PV_((size_t)X_ * Y_ * Z_), nthreads_(nthreads ? nthreads : 1) {
+        : nx_(nx), ny_(ny), nz_(nz), X_(fast_size(nx)), Y_(fast_size(ny)), Z_(fast_size(nz, true)),
+          ZC_(Z_ / 2 + 1),
+          // Waking a thread costs more than it brings on small trays.
+          nthreads_(std::min(nthreads, 1 + (size_t)nx * ny * nz / 65536)) {
 #ifdef NSP_CUDA
         if (cuda_backend_available() && gpu_corr_init(nx, ny, nz)) gpu_ = true;
 #endif
@@ -46,76 +52,87 @@ public:
 
     bool on_gpu() const { return gpu_; }
 
-    // Cache the (constant-per-item) operands. set_tray/set_phi are called once after each placement.
-    void set_tray(const Grid& tray) {
-        last_tray_ = tray;
-#ifdef NSP_CUDA
-        if (gpu_) { gpu_corr_set_tray(tray); return; }
-#endif
-        build_F(tray, trayF_);
-    }
-    void set_phi(const Grid& phi) {
-        last_phi_ = phi;
-#ifdef NSP_CUDA
-        if (gpu_) { gpu_corr_set_phi(phi); return; }
-#endif
-        build_F(phi, phiF_);
-    }
+    // The operands that stay the same for all orientations of an item.
+    void set_tray(const Grid& tray) { set(tray, last_tray_, trayF_, true); }
+    void set_phi(const Grid& phi)   { set(phi, last_phi_, phiF_, false); }
 
-    // collision = corr(tray, item), proximity = corr(phi, item), each truncated to the tray dims.
-    void correlate(const Grid& item, Grid& collision, Grid& proximity) {
+    // collision(q) = overlapping voxels and proximity(q) = summed distance field of `item` at offset q, both of tray
+    // size. Only offsets that keep the item inside the tray are filled in. Returns false when none of them is free
+    // of collisions; proximity is not computed then.
+    bool correlate(const Grid& item, Grid& collision, Grid& proximity) {
 #ifdef NSP_CUDA
         if (gpu_) {
-            if (gpu_corr_correlate(item, collision, proximity)) return;
+            if (gpu_corr_correlate(item, collision, proximity)) return true;
             // GPU failed mid-solve: drop to CPU and rebuild the caches from the stored tray/phi.
             gpu_ = false; gpu_corr_free();
-            build_F(last_tray_, trayF_);
-            build_F(last_phi_, phiF_);
+            forward(last_tray_, trayF_);
+            forward(last_phi_, phiF_);
         }
 #endif
-        cpu_correlate(item, collision, proximity);
+        forward(item, itemF_);
+        if (!inverse(trayF_, item, collision)) return false;
+        inverse(phiF_, item, proximity);
+        return true;
     }
 
 private:
-    int nx_, ny_, nz_, X_, Y_, Z_;
-    size_t PV_, nthreads_;
+    int nx_, ny_, nz_;          // tray
+    int X_, Y_, Z_, ZC_;        // transform lengths >= tray; a real row of Z_ has ZC_ spectrum values
+    size_t nthreads_;
     bool gpu_ = false;
-    std::vector<cd> trayF_, phiF_;
-    Grid last_tray_, last_phi_;
+    std::vector<cd> trayF_, phiF_, itemF_, work_;
+    std::vector<double> rows_;
+    Grid last_tray_, last_phi_;  // GPU only: what the CPU caches are rebuilt from
 
-    // F = FFT( pad( flip(g) ) ), the frequency-domain form of a constant correlation operand.
-    void build_F(const Grid& g, std::vector<cd>& F) {
-        Grid fg; flip3(g, fg);
-        F.assign(PV_, cd(0, 0));
-        for (int i = 0; i < nx_; i++)
-            for (int j = 0; j < ny_; j++)
-                for (int k = 0; k < nz_; k++)
-                    F[((size_t)i * Y_ + j) * Z_ + k] = cd((double)fg(i, j, k), 0.0);
-        fft3(F.data(), X_, Y_, Z_, true, 1.0, nthreads_);
+    void set(const Grid& g, Grid& kept, std::vector<cd>& F, bool is_tray) {
+        (void)kept; (void)is_tray;
+#ifdef NSP_CUDA
+        if (gpu_) {
+            kept = g;
+            if (is_tray) gpu_corr_set_tray(g); else gpu_corr_set_phi(g);
+            return;
+        }
+#endif
+        forward(g, F);
     }
 
-    void cpu_correlate(const Grid& item, Grid& collision, Grid& proximity) {
-        std::vector<cd> I(PV_, cd(0, 0));
-        for (int i = 0; i < item.nx; i++)
-            for (int j = 0; j < item.ny; j++)
-                for (int k = 0; k < item.nz; k++)
-                    I[((size_t)i * Y_ + j) * Z_ + k] = cd((double)item(i, j, k), 0.0);
-        fft3(I.data(), X_, Y_, Z_, true, 1.0, nthreads_);
-        cpu_one(trayF_, I, collision);
-        cpu_one(phiF_, I, proximity);
+    // Spectrum of g in the low corner of the X_ * Y_ * Z_ box: along z and y only where g has rows.
+    void forward(const Grid& g, std::vector<cd>& F) {
+        F.assign((size_t)X_ * Y_ * ZC_, cd(0, 0));
+        rows_.assign((size_t)g.nx * g.ny * Z_, 0.0);
+        for (int i = 0; i < g.nx; i++)
+            for (int j = 0; j < g.ny; j++)
+                for (int k = 0; k < g.nz; k++) rows_[((size_t)i * g.ny + j) * Z_ + k] = g(i, j, k);
+        rows_to_spectrum(rows_.data(), F.data(), g.nx, g.ny, Z_, Y_, nthreads_);
+        fft_axis(F.data(), g.nx, Y_, ZC_, 1, Y_, true, nthreads_);
+        fft_axis(F.data(), X_, Y_, ZC_, 0, Y_, true, nthreads_);
     }
 
-    // out = flip( truncate( IFFT( F .* itemF ) ) )  ==  corr(operand, item)
-    void cpu_one(const std::vector<cd>& F, const std::vector<cd>& I, Grid& out) {
-        std::vector<cd> P(PV_);
-        for (size_t n = 0; n < PV_; n++) P[n] = F[n] * I[n];
-        fft3(P.data(), X_, Y_, Z_, false, 1.0 / (double)PV_, nthreads_);
-        Grid conv(nx_, ny_, nz_);
-        for (int i = 0; i < nx_; i++)
-            for (int j = 0; j < ny_; j++)
-                for (int k = 0; k < nz_; k++)
-                    conv(i, j, k) = (int)std::llround(P[((size_t)i * Y_ + j) * Z_ + k].real());
-        flip3(conv, out);
+    // out(q) = correlation of the operand behind F with the item behind itemF_. Returns whether any value is 0.
+    bool inverse(const std::vector<cd>& F, const Grid& item, Grid& out) {
+        work_.resize(F.size());
+        for (size_t n = 0; n < F.size(); n++) {   // F * conj(item), written out: std::complex checks for NaN
+            const double a = F[n].real(), b = F[n].imag(), c = itemF_[n].real(), d = itemF_[n].imag();
+            work_[n] = cd(a * c + b * d, b * c - a * d);
+        }
+        const int ni = nx_ - item.nx + 1, nj = ny_ - item.ny + 1, nk = nz_ - item.nz + 1;   // offsets of interest
+        fft_axis(work_.data(), X_, Y_, ZC_, 0, Y_, false, nthreads_);
+        fft_axis(work_.data(), ni, Y_, ZC_, 1, Y_, false, nthreads_);
+        rows_.resize((size_t)ni * nj * Z_);
+        spectrum_to_rows(work_.data(), rows_.data(), ni, nj, Z_, Y_, 1.0 / ((double)X_ * Y_ * Z_), nthreads_);
+
+        if (out.nx != nx_ || out.ny != ny_ || out.nz != nz_) out.resize(nx_, ny_, nz_);
+        bool any_zero = false;
+        for (int i = 0; i < ni; i++)
+            for (int j = 0; j < nj; j++) {
+                const double* row = &rows_[((size_t)i * nj + j) * Z_];
+                for (int k = 0; k < nk; k++) {
+                    const int v = (int)std::floor(row[k] + 0.5);   // values are whole numbers >= 0 up to rounding
+                    out(i, j, k) = v;
+                    any_zero |= v == 0;
+                }
+            }
+        return any_zero;
     }
 };
 

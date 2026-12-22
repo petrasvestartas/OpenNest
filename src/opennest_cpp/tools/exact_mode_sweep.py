@@ -122,7 +122,8 @@ def main():
             if worst > tol or out or in_sheet_hole or rc < 0:
                 bad += 1; badlist.append((inst, seed, round(worst, 2), out, in_sheet_hole, rc, n))
     print(json.dumps({"lib": sys.argv[1], "family": family + (" simplified" if "simplified" in sys.argv[5:] else ""), "runs": runs, "invalid": bad, "parts_nested_in_part_holes": in_holes, "cases": badlist[:40]}))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

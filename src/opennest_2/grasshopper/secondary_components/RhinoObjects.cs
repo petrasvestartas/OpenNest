@@ -131,127 +131,21 @@ namespace opennest_2
                 breps = new Brep[0];
             }
 
-            HashSet<int> hash = new HashSet<int>();
-            Dictionary<int, List<Guid>> guidsTree = new Dictionary<int, List<Guid>>();
-            for (int i = 0; i < breps.Length; i++)
+            var guidsTree = new Dictionary<int, List<Guid>>();
+            for (int i = 0; i < breps.Length; i++) guidsTree.Add(i, new List<Guid>());
+
+            // Every object goes to the first outline it lies on: curves, then texts, points, meshes and breps.
+            var lookup = new nest_rhino_lib.brep_lookup(breps, tol);
+            Action<int, Point3d> assign = (key, point) =>
             {
-                guidsTree.Add(i, new List<Guid>());
-            }
-
-            //Check input
-
-            //Crvs
-            for (int i = 0; i < breps.Length; i++)
-            {
-                int j = 0;
-                foreach (var c in crvsInput)
-                {
-                    if (!hash.Contains(j))
-                    {
-                        Point3d p = c.Value.PointAt(0.5);
-                        double dist = breps[i].ClosestPoint(p).DistanceTo(p);
-                        if (dist < tol)
-                        {
-                            hash.Add(j);
-                            guidsTree[i].Add(guids[c.Key]);
-                        }
-                    }
-                    j++;
-                }//foreach
-            }//for
-
-            hash.Clear();
-
-            //Txt
-            for (int i = 0; i < breps.Length; i++)
-            {
-                int j = 0;
-                foreach (var c in TxtInput)
-                {
-                    if (!hash.Contains(j))
-                    {
-                        Point3d p = c.Value.Item1;
-                        double dist = breps[i].ClosestPoint(p).DistanceTo(p);
-                        if (dist < tol)
-                        {
-                            hash.Add(j);
-                            guidsTree[i].Add(guids[c.Key]);
-                        }
-                    }
-                    j++;
-                }//foreach
-            }//for
-
-            hash.Clear();
-
-            //Points
-            for (int i = 0; i < breps.Length; i++)
-            {
-                int j = 0;
-                foreach (var c in ptsInput)
-                {
-                    if (!hash.Contains(j))
-                    {
-                        Point3d p = c.Value;
-                        double dist = breps[i].ClosestPoint(p).DistanceTo(p);
-                        if (dist < tol)
-                        {
-                            hash.Add(j);
-                            guidsTree[i].Add(guids[c.Key]);
-                        }
-                    }
-                    j++;
-                }//foreach
-            }//for
-
-            hash.Clear();
-
-            //Meshes
-            for (int i = 0; i < breps.Length; i++)
-            {
-                int j = 0;
-                foreach (var c in meshesInput)
-                {
-                    if (!hash.Contains(j))
-                    {
-                        Point3d p = c.Value.GetBoundingBox(true).PointAt(0.5, 0.5, 0);
-                        p = c.Value.Vertices[0];
-
-
-                        double dist = breps[i].ClosestPoint(p).DistanceTo(p);
-                        if (dist < tol)
-                        {
-                            hash.Add(j);
-                            guidsTree[i].Add(guids[c.Key]);
-                        }
-                    }
-                    j++;
-                }//foreach
-            }//for
-
-            hash.Clear();
-
-            //Breps
-            for (int i = 0; i < breps.Length; i++)
-            {
-                int j = 0;
-                foreach (var c in brepsInput)
-                {
-                    if (!hash.Contains(j))
-                    {
-                        Point3d p = c.Value.GetBoundingBox(true).PointAt(0.5, 0.5, 0);
-                        double dist = breps[i].ClosestPoint(p).DistanceTo(p);
-                        if (dist < tol)
-                        {
-                            hash.Add(j);
-                            guidsTree[i].Add(guids[c.Key]);
-                        }
-                    }
-                    j++;
-                }//foreach
-            }//for
-
-            hash.Clear();
+                int brep = lookup.first_at(point);
+                if (brep >= 0) guidsTree[brep].Add(guids[key]);
+            };
+            foreach (var c in crvsInput) assign(c.Key, c.Value.PointAt(0.5));
+            foreach (var c in TxtInput) assign(c.Key, c.Value.Item1);
+            foreach (var c in ptsInput) assign(c.Key, c.Value);
+            foreach (var c in meshesInput) assign(c.Key, c.Value.Vertices[0]);
+            foreach (var c in brepsInput) assign(c.Key, c.Value.GetBoundingBox(true).PointAt(0.5, 0.5, 0));
 
             return new Tuple<Brep[], Dictionary<int, List<Guid>>>(breps, guidsTree);
         }

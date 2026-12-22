@@ -185,11 +185,15 @@ namespace opennest_2
                     {
                         if (_phase == Phase.Computing && _pending != null)
                         {
-                            var b = _pending.BuildPreviewBorders();   // polls np_poll_layout + builds polylines on the UI thread
-                            if (b != null) _previewBorders = b;
+                            var b = _pending.BuildPreviewBorders();   // the same list while the layout stays the same
+                            bool changed = !ReferenceEquals(b, _previewBorders);
+                            _previewBorders = b;
                             OnDisplayExpired(true);                    // repaint the capsule/label
-                            ExpirePreview(true);                       // drop cached preview -> DrawViewportWires re-runs
-                            Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();  // repaint the 3D viewport
+                            if (changed)
+                            {
+                                ExpirePreview(true);                       // drop cached preview -> DrawViewportWires re-runs
+                                Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();  // repaint the 3D viewport
+                            }
                         }
                     }
                     catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }

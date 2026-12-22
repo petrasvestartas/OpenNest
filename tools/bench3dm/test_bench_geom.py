@@ -148,7 +148,7 @@ def test_polyline_roundtrip():
     assert seeds == []
     assert rs.role_allowance(ring, segs, seeds, True) == ring  # no curved segment -> untouched
     # a full circle samples to >= 30 chords on the circle and gets an outward allowance
-    circ = r3.ArcCurve.CreateFromCircle(r3.Circle(r3.Point3d(0, 0, 0), 100.0))
+    circ = r3.ArcCurve(r3.Circle(r3.Point3d(0, 0, 0), 100.0))
     cr, cs, cseg = rs.curve_to_ring(circ)
     assert len(cr) >= 30 and all(close(math.hypot(x, y), 100.0, 1e-6) for x, y in cr)
     grown = rs.role_allowance(bg.ensure_ccw(cr), cseg, cs, True)

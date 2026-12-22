@@ -1,5 +1,6 @@
 // NCB1 whitespace input; no JSON runtime or legacy solver dependency.
 #include "nest_constructive.h"
+#include <ctime>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -46,7 +47,7 @@ int main(int argc,char**argv) {
         csv.close();if(!csv)throw std::runtime_error("CSV write failed");
         std::cout<<std::setprecision(17)<<"rc="<<rc<<" placed="<<stats.placed<<" requested="<<stats.requested
             <<" sheets="<<stats.sheets<<" iterations="<<stats.iterations<<" cancelled="<<stats.cancelled
-            <<" nfp_hits="<<stats.nfp_hits<<" nfp_misses="<<stats.nfp_misses<<" elapsed="<<stats.elapsed<<"\n";
+            <<" nfp_hits="<<stats.nfp_hits<<" nfp_misses="<<stats.nfp_misses<<" elapsed="<<stats.elapsed<<" cpu="<<static_cast<double>(std::clock())/CLOCKS_PER_SEC<<"\n";
         return rc==0?0:2;
     }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}
 }

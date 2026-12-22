@@ -119,8 +119,7 @@ cmake -S src/nest_physics_cpp -B build/physics -DCMAKE_BUILD_TYPE=Release
 cmake --build build/physics --target nest_physics -j2  # build/physics/nest_physics.so
 ```
 
-`nest_spectral` builds the same way. `nest_constructive` does not compile with GCC on Linux at the moment, because a helper
-called `finite` clashes with a function of the system library.
+`nest_spectral` and `nest_constructive` build the same way.
 
 !!! note "Optional flags"
     `nfp_nest` vendors a minimal Boost.Polygon at `src/opennest_cpp/third_party/boost_min`; override it with `-DBOOST_MIN_INCLUDE_DIR=<dir>` to point at a full Boost install. `nest_physics` can additionally build a standalone CLI with `-DNEST_PHYSICS_BUILD_CLI=ON`. `nest_spectral` builds CPU-only by default; `-DNEST_SPECTRAL_CUDA=ON` adds the cuFFT backend (needs the CUDA toolkit to build, but not to run — the DLL still loads and falls back to the CPU path on machines without a GPU).
@@ -193,8 +192,22 @@ Close Rhino, then copy the built `.gha` + the native DLLs into the Grasshopper *
 
 ## 6. Run the tests
 
-None of these need Rhino. Build the engines first ([section 3](#3-build-the-native-engines)); replace `<nfp_nest>` by the
-path of the library you built, for example `build/nfp/nfp_nest.so`. The Python tests need only a standard Python 3.
+None of these need Rhino. One command builds the engines into `build/tests` and runs the tests of all engines:
+
+```bash
+python tools/run_tests.py                 # after every change, about a minute plus the build
+python tools/run_tests.py --full          # before a release: more seeds and jobs, about ten minutes
+python tools/run_tests.py --base main     # also: the layouts are the same as in main
+```
+
+Run it with a Python that has `numpy`, `scipy`, `shapely` and `rhino3dm`. A test that lacks something is listed as
+`NOT RUN`, and then `--full` does not pass. `--only NAME` runs a part of the tests.
+
+After a change that must only make things faster, use `--base`: it compares the layouts of the NFP and 3D engines bit
+for bit with the other version. A change that is meant to give other layouts fails this comparison.
+
+To run a single test by hand, build its engine first ([section 3](#3-build-the-native-engines)) and replace `<nfp_nest>`
+by the path of the library, for example `build/nfp/nfp_nest.so`:
 
 | What | Command |
 | --- | --- |
