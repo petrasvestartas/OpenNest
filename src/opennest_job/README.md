@@ -127,6 +127,8 @@ call:
 }
 ```
 
+* `strategy_used`: the strategy whose layout you get. With `fit_mode` 2 or 3 a quick sheet-by-sheet layout is made
+  first (at most 40 % of the time limit) and the better of the two is returned; `note` explains it when present.
 * `status`: `ok`, `partial` (finished, but some parts fit on no sheet), `cancelled` (with
   `cancel_reason`: `signal`, `wall_cap` or `solver`) or `error` (with `error`).
 * One placement per part copy, in job order. `sheet` is the index among all sheet copies (sheet-major),
@@ -146,6 +148,8 @@ With `--events`, one JSON object per line, flushed as written:
 {"event":"cap","t":900.0}
 {"event":"done","t":0.98,"status":"ok","n_sheets":1,"unplaced":0}
 ```
+
+Every strategy run also writes a `stage` event when it starts and a `stage_end` event when it is done.
 
 With `--events-layout`, each progress event also carries `"layout": [[sheet, tx, ty, angle], ...]` per part
 copy, in job order.

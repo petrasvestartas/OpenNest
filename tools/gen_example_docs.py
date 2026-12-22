@@ -7,17 +7,28 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# (number, slug, title, one-line description) — the 8 examples, mirroring the compas_nest set.
+# (number, slug, title, one-line description) — 01-08 mirror the compas_nest set; 10 and 11 have no Python version.
 EXAMPLES = [
     ("01", "01_collision",     "Collision",            "Nest parts (one with a hole) into a sheet (with a hole) with the physics (collision) engine."),
     ("02", "02_nfp",           "NFP + GA",             "Nest parts into a sheet with the NFP + genetic-algorithm engine (handles concave parts + holes)."),
     ("03", "03_live",          "Live animation (NFP)", "Run the NFP engine on a background thread and poll the evolving best layout (progress, fitness, live poses)."),
-    ("04", "04_offset",        "Clearance offset",     "Grow every part and shrink the sheet by a clearance with nfp_offset_polygon, then nest the offset geometry — the spacing-via-offset workflow (the solver `spacing` param is ignored)."),
+    ("04", "04_offset",        "Clearance offset",     "Grow every part and shrink the sheet by a clearance with nfp_offset_polygon, then nest the offset geometry — works with every engine; only `nfp_nest` also has a `spacing` parameter."),
     ("05", "05_attributes",    "Attributes",           "Carry a point (a part's centroid) and read it at the placed pose: attributes move with the part."),
     ("06", "06_pack_array",    "Pack (array)",         "Lay parts out in a deterministic grid: a fixed number of columns per row (no nesting)."),
     ("07", "07_pack_distance", "Pack (distance)",      "Lay parts out in a grid, wrapping to a new row once a row reaches a maximum width."),
     ("08", "08_text",          "Text (font)",          "Render a label to single-stroke engraving polylines using the bundled OpenNest VDA font."),
+    ("09", "09_multi_sheet",   "Multi-sheet",          "Spread more parts than one sheet holds over several sheets with the physics engine, compare the four `fit_mode` values and read the quality verdict."),
+    ("10", "10_constructive",  "Constructive",         "Nest onto identical rectangular sheets with the constructive engine: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit."),
+    ("11", "11_nest_3d",       "3D nesting",           "Pack triangle meshes into a box with the 3D engine `nest_spectral` (voxel grid, 24 orientations, clearance)."),
 ]
+
+# Extra sentence under the description, for pages that need one.
+NOTES = {
+    "09_multi_sheet": "`np_nest` returns the best layout it found, so your numbers can differ from ours between compilers. "
+                      "What each mode does: [Sheets, clearance and holes](../../components/sheets_and_clearance.md#fit).",
+    "10_constructive": "The engine is new and not part of the Rhino package yet. See [OpenNest Constructive](../../components/opennest_constructive.md).",
+    "11_nest_3d": "The Grasshopper version is [OpenNest3D](../../components/opennest3d.md).",
+}
 
 LANGS = {
     "cpp":    ("main.cpp",   "cpp",    "C++"),
@@ -26,7 +37,8 @@ LANGS = {
 
 def page(num, slug, title, desc, src_rel, fence, code):
     # one project for every OS (CMake/.NET build natively); the zip carries both run scripts.
-    return (f"# {num} · {title}\n\n{desc}\n\n"
+    note = f"{NOTES[slug]}\n\n" if slug in NOTES else ""
+    return (f"# {num} · {title}\n\n{desc}\n\n{note}"
             f"Project: [Download `{slug}.zip`](downloads/{slug}.zip) — Windows `run.bat`, macOS/Linux `./run.command`.\n\n"
             f"```{fence}\n{code.rstrip()}\n```\n")
 
@@ -35,7 +47,8 @@ def index(lang_dir, lang_name, blurb):
                      for (num, slug, title, desc) in EXAMPLES)
     return (f"# {lang_name} Examples\n\n{blurb}\n\n"
             "Each example below is a self-contained project — download it, run `run.bat` (Windows) or\n"
-            "`run.command` (macOS); the first build compiles the OpenNest engines from source.\n\n"
+            "`run.command` (macOS, Linux); the first build compiles the engine it uses from source. Every function and\n"
+            "parameter is listed in the [C API reference](../reference.md).\n\n"
             "| # | Example |\n| --- | --- |\n" + rows + "\n")
 
 def main():
@@ -50,25 +63,23 @@ def main():
     # NOTE: this file is the source of truth for docs/api/{cpp,csharp}/index.md — main() rewrites both
     # pages unconditionally, so editing the generated .md by hand is reverted by the next run
     # (docs/developing.md tells maintainers to run this script). Edit the blurbs HERE.
-    # The repo has THREE native engines: nfp_nest (NFP + GA + rectangle fast path), nest_physics
-    # (collision / overlap-relaxation) and nest_spectral (3D mesh packing); the examples cover the two 2D ones.
-    cpp_blurb = ("Three native engines through a plain **C ABI**: `nfp_nest` (no-fit-polygon + genetic algorithm, with\n"
-                 "a rectangle fast path), `nest_physics` (collision / overlap-relaxation) and `nest_spectral` (3D mesh\n"
-                 "packing). The examples below cover the two 2D engines.\n\n"
-                 "You give part + sheet polygons; you get back, per\n"
-                 "part, *move by (tx, ty)*, *rotate by an angle*, and *which sheet*. Angle is **degrees** for\n"
-                 "`nfp_nest`, **radians** for `np_nest`; `sheet_id == -1` means the part didn't fit.")
-    cs_blurb = ("Three native engines via P/Invoke: `nfp_nest` (no-fit-polygon + genetic algorithm, with a rectangle\n"
-                "fast path), `nest_physics` (collision / overlap-relaxation) and `nest_spectral` (3D mesh packing).\n"
-                "The examples below cover the two 2D engines.\n\n"
-                "You give part + sheet polygons; you get back, per part, *move by\n"
-                "(tx, ty)*, *rotate by an angle*, and *which sheet*. The native libraries are resolved by bare name,\n"
-                "so `nfp_nest`/`nest_physics` (`.dll`/`.dylib`/`.so`) must sit next to the executable.")
+    engines = ("| Engine | What it does | Examples |\n| --- | --- | --- |\n"
+               "| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08 |\n"
+               "| `nest_physics` | 2D, collision / overlap relaxation | 01, 05, 09 |\n"
+               "| `nest_constructive` | 2D, constructive search on identical rectangular sheets | 10 |\n"
+               "| `nest_spectral` | 3D, triangle meshes into a box | 11 |\n\n"
+               "06 and 07 are plain grid layouts and call no solver.\n\n")
+    contract = ("You give part and sheet polygons. You get back, per part, *rotate by an angle*, *move by (tx, ty)* and\n"
+                "*which sheet*. The angle is in **degrees** for `nfp_nest` and in **radians** for `np_nest` and `nc_solve`;\n"
+                "sheet id `-1` means the part did not fit.")
+    cpp_blurb = "Four native engines, each behind a plain **C ABI**.\n\n" + engines + contract
+    cs_blurb = ("Four native engines, called through P/Invoke.\n\n" + engines + contract +
+                "\n\nThe native libraries are found by bare name, so each `.dll`/`.dylib`/`.so` must sit next to the executable.")
     with open(os.path.join(ROOT, "docs", "api", "cpp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(index("cpp", "C++", cpp_blurb))
     with open(os.path.join(ROOT, "docs", "api", "csharp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(index("csharp", "C#", cs_blurb))
-    print("wrote 16 example pages + 2 index pages")
+    print(f"wrote {len(LANGS) * len(EXAMPLES)} example pages + {len(LANGS)} index pages")
 
 if __name__ == "__main__":
     main()

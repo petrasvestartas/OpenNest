@@ -27,7 +27,7 @@ set(CLIPPER2_SOURCES
     src/clipper2/clipper.rectclip.cpp
 )
 add_library(Clipper2 STATIC ${CLIPPER2_SOURCES})
-target_include_directories(Clipper2 PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(Clipper2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 # --- Source files (the core nesting library) ---
 set(NEST_SOURCES
@@ -56,14 +56,14 @@ set(NEST_SOURCES
 # --- Boost.Polygon (minimal vendored subset: polygon + config, ~2 MB) ---
 # Backs MinkowskiConvolution (NFP engine), matching deepnest-next / minkowski.dll.
 # Override with -DBOOST_MIN_INCLUDE_DIR=<path> to point at a full Boost install.
-set(BOOST_MIN_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/third_party/boost_min"
+set(BOOST_MIN_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/boost_min"
     CACHE PATH "Boost.Polygon include root")
 
 # --- Nest static library ---
 add_library(nest_lib STATIC ${NEST_SOURCES})
 target_include_directories(nest_lib
     PUBLIC
-        ${CMAKE_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
     PRIVATE
         ${BOOST_MIN_INCLUDE_DIR}
 )
@@ -97,7 +97,7 @@ if(NOT MSVC)
 endif()
 add_library(nfp_nest SHARED src/capi/nfp_nest_capi.h src/capi/nfp_nest_capi.cpp ${ON_CORE_SOURCES})
 target_link_libraries(nfp_nest PRIVATE nest_lib)
-target_include_directories(nfp_nest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(nfp_nest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # Emit exactly nfp_nest.dll / nfp_nest.dylib (no "lib" prefix on macOS) to match the P/Invoke name.
 set_target_properties(nfp_nest PROPERTIES PREFIX "")
 if(MSVC)
@@ -117,7 +117,7 @@ option(NFP_BUILD_BENCH "Build the nfp_bench research CLI" OFF)
 if(NFP_BUILD_BENCH)
     add_executable(nfp_bench bench/nfp_bench.cpp src/capi/nfp_nest_capi.cpp)
     target_link_libraries(nfp_bench PRIVATE nest_lib)
-    target_include_directories(nfp_bench PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/bench)
+    target_include_directories(nfp_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/bench)
     if(MSVC)
         target_compile_definitions(nfp_bench PRIVATE _USE_MATH_DEFINES)
         target_compile_options(nfp_bench PRIVATE /W3 /wd4244 /wd4267 /wd4305)

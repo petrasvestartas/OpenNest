@@ -11,23 +11,36 @@ Nests parts onto sheets with the physics collision solver - packs tightly and ca
 
 **Files to download:**
 
-- [⬇ opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx)
+- [⬇ opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) (Grasshopper 1)
+- [⬇ opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) (Grasshopper 2)
 
-![opennest_collision — opennestcollision](img/opennest_collision/opennestcollision.png)
+--8<-- "wiring_opennest_collision.html"
 
 ![opennest_collision — opennestcollision_screenshot](img/opennest_collision/opennestcollision_screenshot.png)
+
+--8<-- "fit_modes.html"
+
+## Messages
+
+The solver pushes overlapping parts apart, so it checks the finished layout and reports what it finds:
+
+- **Error, pairs of parts overlap:** do not cut this layout. Let the solve finish, raise **Iterations**, or use [OpenNest2](opennest2.md).
+- **Warning, parts did not fit:** they are laid out in a row to the right of the sheets with **Sheet Id** `-1`. Add sheets.
+- **Remark, every part is a rectangle:** use [OpenNest2](opennest2.md), which has a dedicated rectangle packer.
 
 ## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Sheets** | Generic | item | From OpenNest tab, use component Sheets. |
-| **Geometry** | Generic | item | From OpenNest tab, use component Geometry. |
-| **Options** | Text | list | Optional list of "key value" option strings — wire the **NestOptions** component here. Each line overrides the matching on-canvas option row below; unwired keys keep their on-canvas value. |
+| **Sheets** | Generic | tree | From the OpenNest tab, use a Sheets component. With **Batch** on, sheet branch 0 serves geometry branch 0, and so on; missing branches reuse the last one. |
+| **Geometry** | Generic | tree | From the OpenNest tab, use a Geometry component. With **Batch** on, each data-tree branch is nested as its own batch. |
+| **Options** | Text | list | Optional list of "key value" option strings — wire the [NestOptions](nest_options.md) component here. Each line overrides the matching on-canvas option row below; unwired keys keep their on-canvas value. |
 | **Iterations** | Integer | item | Relaxation rounds; higher packs tighter but is slower. ~4000 = the tight all-on-one-sheet pack; lower for a quick rough preview. _Default: 4000._ |
 | **Run** | Boolean | item | Wire a Boolean Toggle. TRUE = solve now and re-solve when an input changes (background thread, live preview); FALSE = output nothing and clear the previous result (blank outputs + cleared preview). ESC stops a running solve but keeps the partial result while Run is held TRUE. _Default: false._ |
 
 ## Outputs
+
+With **Batch** on and more than one geometry branch, the batch number is the first index of the output paths.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -35,21 +48,22 @@ Nests parts onto sheets with the physics collision solver - packs tightly and ca
 | **Borders** | Curve | Placed part outline curves. |
 | **All Geo** (All Geometry) | Geometry | All placed part geometry. |
 | **Transforms** | Transform | Placement transforms for each part. |
-| **Sheet Id** | Integer | Index of the sheet each part landed on. |
+| **Sheet Id** | Integer | Index of the sheet each part landed on, `-1` if it did not fit. |
 | **Sheet Txt** | Curve | Sheet-number label curves. |
 | **Attributes** | Geometry | Per-part attribute geometry. |
 
 ## Options
 
-On-canvas settings shown on the component body (zoom in on the component to reveal the widgets, or right-click). They tune *how* the solver packs; the three input ports above are *what* it packs.
+On-canvas settings shown on the component body (zoom in on the component to reveal the widgets, or right-click). They tune *how* the solver packs; the inputs above are *what* it packs. The [NestOptions](nest_options.md) component sets the same options from the canvas.
 
 | Option | Type | Default | Range / Choices | Description |
 | --- | --- | --- | --- | --- |
-| **Rotations** | Number | 3600 | 1 – 3600 | Orientations each part may try. More = tighter pack, slower. |
+| **Rotations** | Number | 3600 | 1 – 3600 | Orientations each part may try. More = tighter pack, slower. For parts without a limit this is the number of start angles; they can end at any angle. A part's own **Rotations** value wins: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
 | **Seed** | Number | 100 | 0 – 100000 | Random seed. Change it if a run spills onto a 2nd sheet, then re-run. |
 | **Starts** | Number | 1 | 1 – 64 | Multi-start: run this many seeds and keep the densest; stops early at the first single-sheet result. 1 = single run (recommended with high Rotations). |
 | **Element Holes** | Choice | Fill | Off · Fill · Fill First | Nest small **parts** into larger parts' holes. **Fill** = after the main nest; **Fill First** = pre-pack into holes before nesting (sometimes tighter). Sheet holes are always kept clear automatically. |
 | **Poles** | Number | 48 | 4 – 64 | Inscribed circles per part used for collision tests. More = more accurate (cleaner pack); fewer = faster but can pack worse. |
 | **Compact** | Choice | Bottom-Left | Off · Bottom-Left · Multi | Post-pack tightening slide. **Bottom-Left** slides parts down-then-left; **Multi** slides from several directions. |
-| **Fit** | Choice | All parts (fewest sheets) | One sheet (max fill) · All parts (fewest sheets) | **All parts** = use as many sheets as needed so nothing is left off (default). **One sheet** = fill a single sheet as full as possible; parts that don't fit are placed **outside**. |
+| **Fit** | Choice | All parts (fewest sheets) | One sheet (max fill) · All parts (fewest sheets) · All parts (global bin pack) · All parts (group & fill) | **One sheet** fills a single sheet; the other parts are laid out **outside**. The three **All parts** choices place everything and differ in how they save sheets: see [Fit](sheets_and_clearance.md#fit). |
+| **Batch** | Choice | On | Off · On | Only matters when Geometry has several data-tree branches. **On**: each branch is nested on its own sheets. **Off**: everything is nested together. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | — | Sheet-number label: font name + text size. |

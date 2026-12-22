@@ -1,0 +1,110 @@
+# C API reference
+
+All functions of the four native engines. The headers in the source are the full reference; this page is the overview.
+
+| Library | Header | Used by |
+| --- | --- | --- |
+| `nfp_nest` | [`nfp_nest_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_cpp/src/capi/nfp_nest_capi.h) | OpenNest1, OpenNest2 |
+| `nest_physics` | [`nest_physics_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_physics_cpp/nest_physics_capi.h) | OpenNestCollision, `opennest_job` |
+| `nest_constructive` | [`nest_constructive.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_constructive_cpp/include/nest_constructive.h) | OpenNest Constructive |
+| `nest_spectral` | [`nest_spectral_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_spectral_cpp/nest_spectral_capi.h) | OpenNest3D |
+
+## Rules for all engines
+
+- Polygons are flat arrays: `x0, y0, x1, y1, ...` for all parts in a row, plus an array with the vertex count of each.
+- You allocate the output arrays: one entry per part copy.
+- To place a part, rotate it about the origin, then move it by `(tx, ty)`. The result is measured from the lower left
+  corner of the sheet's bounding box.
+- Sheet id `-1` means not placed.
+- For a gap between parts, grow the parts and shrink the sheet with `nfp_offset_polygon` first
+  ([example 04](cpp/04_offset.md)). `nfp_nest` can also do it itself; the `spacing` field of `NpParams` has no effect.
+- Set a parameter struct to zero before you fill it in, so that fields added later get their default.
+
+| | Angle | Copies |
+| --- | --- | --- |
+| `nfp_nest` | degrees | quantity array |
+| `np_nest` | radians | repeat the outline for every copy |
+| `nc_solve` | radians | quantity array |
+| `nest_spectral` | 3 x 3 matrix | quantity array |
+
+## nfp_nest
+
+| Function | What it does | Example |
+| --- | --- | --- |
+| `nfp_nest` | Nest with no-fit polygons and a genetic algorithm. Returns the number of placed parts, below 0 on error. | [02](cpp/02_nfp.md) |
+| `nfp_nest_ex` | `nfp_nest` with one more argument, `NfpOptions`. Set `structSize` to the size of the struct. `inputOrder` 1 places the parts in the order you pass them. See [Input order](../components/sheets_and_clearance.md#input-order). | none |
+| `nfp_pack` | Lay parts out in a grid, without nesting | [06](cpp/06_pack_array.md), [07](cpp/07_pack_distance.md) |
+| `nfp_offset_polygon` | Grow or shrink one polygon | [04](cpp/04_offset.md) |
+| `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](cpp/08_text.md) |
+| `nfp_poll_layout` | Best layout so far, while a solve runs on another thread | [03](cpp/03_live.md) |
+| `nfp_progress`, `nfp_fitness` | Generation and fitness reached so far | [03](cpp/03_live.md) |
+| `nfp_cancel`, `nfp_cancel_reset` | Stop a running solve; clear the stop request before the next one | [03](cpp/03_live.md) |
+
+Main fields of `NfpParams`:
+
+| Field | Meaning |
+| --- | --- |
+| `placementType` | 0 box, 1 gravity, 2 squeeze, 3 bottom left |
+| `rotations` | Angles per part (360/n degree steps) |
+| `generations` | Generations of the genetic algorithm |
+| `populationSize`, `mutationRate`, `seed` | Genetic algorithm settings. Seed -1 uses the time. |
+| `timeBudgetSecs` | Above 0: stop after this time |
+| `maxSheets` | 0 = all sheets you pass |
+| `spacing`, `sheetSpacing` | Gap between parts, distance to the sheet edge |
+| `useHoles` | 1 = nest into holes of parts |
+| `tryAllRotations` | 1 = try every angle at each placement |
+| `exactNfp` | 1 = full resolution, slower |
+| `mode` | 0 single thread, 1 default, 2 several seeds in parallel (`numSeeds`) |
+
+## nest_physics
+
+| Function | What it does | Example |
+| --- | --- | --- |
+| `np_nest` | Nest by collision and overlap relaxation. Returns 0 on success. | [01](cpp/01_collision.md), [09](cpp/09_multi_sheet.md) |
+| `np_last_quality` | Checks the last layout: overlaps, unplaced parts, stopped early. Returns 1 if it is clean. **Always call it:** a layout can contain overlaps. | [09](cpp/09_multi_sheet.md) |
+| `np_nest_prio` | `np_nest` with a list of parts that must be on the sheet. Only for `fit_mode` 1. | none |
+| `np_last_prio` | How many of those parts are missing | none |
+| `np_nest_warm_one` | Add parts to an existing layout on one sheet; the parts already there may move. Returns 1 if it did not work. | none |
+| `np_poll_layout`, `np_progress` | Best layout and rounds so far, from another thread | none |
+| `np_cancel`, `np_cancel_reset` | Stop a running solve; clear the stop request | none |
+
+Main fields of `NpParams`:
+
+| Field | Meaning |
+| --- | --- |
+| `fit_mode` | 0 fewest sheets, 1 one sheet, 2 global bin pack, 3 group & fill. See [Fit](../components/sheets_and_clearance.md#fit). |
+| `iter_mode`, `iter_budget`, `time_budget_secs` | `iter_mode` 1: run `iter_budget` rounds. 0: run for `time_budget_secs`. |
+| `max_sheets` | Most sheets to use. **0 means 6**, not "all". |
+| `num_rotations` | Angles tried per part |
+| `n_starts`, `seed` | Number of seeds to run, first seed |
+| `part_holes_mode` | 0 keep holes empty, 1 fill them after the nest, 2 fill them first |
+| `pole_max` | Circles per part for collision tests, 0 = 48 |
+| `final_compact` | 0 off, 1 slide down and left, 2 slide in several directions |
+| `n_threads` | Threads for `fit_mode` 3, 0 = 4 |
+
+## nest_constructive
+
+| Function | What it does | Example |
+| --- | --- | --- |
+| `nc_solve` | Nest on identical rectangular sheets. Returns 0 complete, 1 partial, below 0 error. | [10](cpp/10_constructive.md) |
+| `nc_last_error` | Text of the last error on this thread | [10](cpp/10_constructive.md) |
+| `nc_version` | Name and version | [10](cpp/10_constructive.md) |
+| `nc_cancel` | Stop a running solve | none |
+
+Set `struct_size` in `NcParams` and `NcStats` to the size of the struct. All other fields of `NcParams` need a valid
+value too; example 10 shows a working set.
+
+## nest_spectral
+
+| Function | What it does | Example |
+| --- | --- | --- |
+| `nest_spectral` | Pack triangle meshes into one box. Returns the number of placed parts. | [11](cpp/11_nest_3d.md) |
+
+| Field of `NsParams` | Meaning |
+| --- | --- |
+| `voxel_resolution` | Voxels along the longest side of the box, 0 = 64 |
+| `num_orientations` | 1, 4, 6 or 24 right-angle orientations |
+| `height_penalty` | How strongly parts are kept low, 0 = 1e8 |
+| `clearance` | Gap between parts and to the walls, rounded up to whole voxels |
+| `sort_by_volume` | 1 = largest part first |
+| `threads` | Worker threads |

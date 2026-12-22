@@ -1,9 +1,17 @@
 @echo off
-REM OpenNest C# example — Windows. Builds the native engines from source, then runs.
+REM OpenNest C# example - Windows. Builds the engine Program.cs imports from source, then runs.
 if not exist OpenNest git clone --depth 1 https://github.com/petrasvestartas/OpenNest.git || exit /b 1
-cmake -S OpenNest/src/opennest_cpp     -B OpenNest/src/opennest_cpp/build     -A x64 && cmake --build OpenNest/src/opennest_cpp/build     --config Release --target nfp_nest     || exit /b 1
-cmake -S OpenNest/src/nest_physics_cpp -B OpenNest/src/nest_physics_cpp/build -A x64 && cmake --build OpenNest/src/nest_physics_cpp/build --config Release --target nest_physics || exit /b 1
 dotnet build -c Release || exit /b 1
-copy /Y OpenNest\src\opennest_cpp\build\Release\nfp_nest.dll bin\Release\net8.0\ >nul
-copy /Y OpenNest\src\nest_physics_cpp\build\Release\nest_physics.dll bin\Release\net8.0\ >nul
+call :engine nfp_nest          opennest_cpp          || exit /b 1
+call :engine nest_physics      nest_physics_cpp      || exit /b 1
+call :engine nest_constructive nest_constructive_cpp || exit /b 1
+call :engine nest_spectral     nest_spectral_cpp     || exit /b 1
 dotnet bin\Release\net8.0\example.dll
+exit /b
+
+:engine
+findstr /C:"DllImport(\"%1\"" Program.cs >nul || exit /b 0
+cmake -S OpenNest/src/%2 -B OpenNest/src/%2/build -A x64 || exit /b 1
+cmake --build OpenNest/src/%2/build --config Release --target %1 || exit /b 1
+copy /Y OpenNest\src\%2\build\Release\%1.dll bin\Release\net8.0\ >nul
+exit /b

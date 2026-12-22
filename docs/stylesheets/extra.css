@@ -358,3 +358,37 @@ a[href*="ko-fi.com"] img:hover {
   transform: translateX(-50%);
 }
 .md-typeset .worldmap-img { width: 100%; height: auto; display: block; }
+
+/* Generated figures (tools/gen_figures.py, included with --8<-- from docs/_figures). All colours come from the
+   theme, so the same drawing works in light and dark mode. Panels stack on narrow screens. */
+.md-typeset .fig { margin: 1.5em 0; width: 100%; max-width: 100%; text-align: left; }
+.md-typeset .fig-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 1.5rem; }
+.md-typeset .fig-wide .fig-panels { grid-template-columns: 1fr; }
+.md-typeset .fig-panel { min-width: 0; }
+.md-typeset .fig-panel p { margin: 0 0 0.4em; font-size: 0.7rem; line-height: 1.4; }
+.md-typeset .fig-panel p span { color: var(--md-default-fg-color--light); }
+.md-typeset .fig-panel svg { display: block; width: 100%; height: auto; overflow: visible; }
+.md-typeset .fig-3d svg { max-width: 24rem; }
+.md-typeset .fig figcaption { max-width: none; margin: 0.6em 0 0; font-style: normal; font-size: 0.7rem; color: var(--md-default-fg-color--light); }
+.f-sheet   { fill: none; stroke: currentColor; stroke-width: 1; }
+.f-margin  { fill: none; stroke: currentColor; stroke-opacity: 0.5; stroke-width: 0.7; stroke-dasharray: 3 2; }
+.f-keepout { fill: currentColor; fill-opacity: 0.55; }
+.f-part    { fill: currentColor; fill-opacity: 0.1; fill-rule: evenodd; stroke: currentColor; stroke-width: 0.6; stroke-linejoin: round; }
+.f-part.f-accent { fill: var(--md-accent-fg-color); fill-opacity: 0.35; stroke: var(--md-accent-fg-color); }
+.f-grain   { fill: none; stroke: currentColor; stroke-width: 1.4; }
+.f-box     { fill: none; stroke: currentColor; stroke-opacity: 0.5; stroke-width: 0.4; }
+.f-solid   { fill: var(--md-default-bg-color); }
+.f-face    { fill: currentColor; stroke: currentColor; stroke-width: 0.3; stroke-linejoin: round; }
+.f-face.f-accent { fill: var(--md-accent-fg-color); }
+.f-top { fill-opacity: 0.08; } .f-left { fill-opacity: 0.2; } .f-right { fill-opacity: 0.35; }
+.f-face.f-accent.f-top { fill-opacity: 0.35; } .f-face.f-accent.f-left { fill-opacity: 0.55; } .f-face.f-accent.f-right { fill-opacity: 0.8; }
+.md-typeset .fig-wiring { overflow-x: auto; }
+.fig-wiring text { font-size: 8.5px; fill: currentColor; }
+.fig-wiring .w-name { font-size: 9px; font-weight: 700; }
+.w-box   { fill: var(--md-default-bg-color); stroke: currentColor; stroke-opacity: 0.55; stroke-width: 1; }
+.w-focus { stroke: var(--md-accent-fg-color); stroke-opacity: 1; stroke-width: 1.8; }
+.w-wire  { fill: none; stroke: currentColor; stroke-opacity: 0.45; stroke-width: 1.4; }
+
+/* Code inside links keeps the link colour; names in tables do not break mid-word (wide tables scroll). */
+.md-typeset a > code { color: var(--md-typeset-a-color); }
+.md-typeset td code { word-break: normal; overflow-wrap: normal; }

@@ -37,9 +37,9 @@ hide:
 
     ---
 
-    A full set of components with a live on‑canvas preview, for Grasshopper 1 and 2 — identical inputs, outputs and tutorials in both editors, each with a downloadable example.
+    A full set of components with a live on‑canvas preview, for Grasshopper 1 and 2, with example files to download.
 
-    [:octicons-arrow-right-24: OpenNest2](components/opennest2.md)
+    [:octicons-arrow-right-24: OpenNest2](components/opennest2.md) &nbsp; [:octicons-arrow-right-24: Example files](components/example_files.md)
 
 -   :material-cube-scan: &nbsp; __Rhino Command__
 
@@ -53,9 +53,9 @@ hide:
 
     ---
 
-    Call the same engines directly through a plain C ABI — from C++, C# or Python — with a runnable example for every function.
+    Call the same engines directly through a plain C ABI — from C++, C# or Python — or run a JSON job from the command line or a web page.
 
-    [:octicons-arrow-right-24: APIs](api/cpp/index.md)
+    [:octicons-arrow-right-24: API reference](api/reference.md) &nbsp; [:octicons-arrow-right-24: Command line](api/web_service.md)
 
 </div>
 
@@ -67,7 +67,7 @@ hide:
 
     ---
 
-    Three native engines through a plain C ABI; build from source with CMake. Eight self‑contained examples.
+    Four native engines through a plain C ABI; build from source with CMake. Eleven self‑contained examples.
 
     [:octicons-arrow-right-24: C++ examples](api/cpp/index.md)
 
@@ -75,7 +75,7 @@ hide:
 
     ---
 
-    P/Invoke the same engines from .NET, no Rhino required. The eight examples mirror the C++ set.
+    P/Invoke the same engines from .NET, no Rhino required. The eleven examples mirror the C++ set.
 
     [:octicons-arrow-right-24: C# examples](api/csharp/index.md)
 
@@ -99,7 +99,7 @@ hide:
 
 -   __Native C++ speed__
 
-    Three self‑contained C++ engines — `nfp_nest` (no‑fit‑polygon + genetic algorithm, with a rectangle fast path), `nest_physics` (collision / overlap‑relaxation) and `nest_spectral` (3D mesh packing) — with no heavy dependencies.
+    Four self‑contained C++ engines — `nfp_nest` (no‑fit‑polygon + genetic algorithm, with a rectangle fast path), `nest_physics` (collision / overlap‑relaxation), `nest_constructive` (constructive search on identical sheets) and `nest_spectral` (3D mesh packing) — with no heavy dependencies.
 
 -   __Carries your data__
 

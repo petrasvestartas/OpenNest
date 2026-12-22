@@ -1,0 +1,100 @@
+# Sheets, clearance and holes
+
+How the solvers use several sheets, keep a gap between parts, group parts and fill holes.
+The figures on this page are real solver output on made-up parts.
+
+## How many sheets
+
+Set the number of sheets on the [Sheets](sheets.md) component. **Copies** is the *total* number of sheets: with two
+different outlines and Copies = 6 you get each outline three times, in turn.
+
+The solvers never use more sheets than you supply. Parts that do not fit are laid out to the right of the sheets and
+get **Sheet Id** `-1`. Sheets do not have to be rectangles and may have holes, which stay empty. Only
+[OpenNest Constructive](opennest_constructive.md) needs identical rectangular sheets.
+
+## Fit
+
+**Fit** is an option of [OpenNestCollision](opennest_collision.md). It decides what the solver aims for.
+
+| Choice | Value | What it does | Use it when |
+| --- | --- | --- | --- |
+| **One sheet (max fill)** | 1 | Fills a single sheet as full as it can. The other parts stay outside. | You want one full sheet now |
+| **All parts (fewest sheets)** | 0 | Fills sheet 1, then sheet 2, and so on. The default. | You want a result quickly |
+| **All parts (global bin pack)** | 2 | Works on all sheets together to save one. Needs equal sheets and at least 500 iterations; otherwise it behaves like *fewest sheets*. | Sheets are equal and time allows |
+| **All parts (group & fill)** | 3 | First decides which large parts share a sheet, then packs every sheet with the long and small parts. Works with mixed sheet sizes, sheet holes and irregular sheets. Slower: it runs several packs on 4 threads. | Few large parts decide the sheet count |
+
+--8<-- "fit_modes.html"
+
+Global bin pack and group & fill are newer than release 2.96. Update OpenNest if you do not see them.
+
+## Batches
+
+A **batch** is a set of parts that must stay together, for example one order. Both
+[OpenNest2](opennest2.md) and [OpenNestCollision](opennest_collision.md) have a **Batch** option, on by default.
+
+- Wire several Geometry objects, one per data-tree branch. [Geometry (Surfaces)](geometry_srf.md) makes one per branch;
+  [Geometry](geometry.md) always makes a single one.
+- Each branch is nested on its own sheets: geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1. If there
+  are fewer sheet branches, the last one is used again.
+- With a single branch, or with **Batch** off, everything is nested together.
+
+--8<-- "batch.html"
+
+The Grasshopper 2 components show the option but do not use it yet.
+
+## Input order
+
+[OpenNest1](opennest1.md), [OpenNest2](opennest2.md) and the NFP engine of the [Rhino command](../rhino/index.md) can keep
+the order in which you supply the parts. The option is **Input Order**, off by default.
+
+- **Off:** the solver chooses the order that packs best.
+- **On:** parts are placed one after another in your order, all copies of one part together. Only rotation and position
+  are optimised.
+
+With the option on:
+
+- A later part may still fill a gap on an earlier sheet, so the sheets do not strictly follow the order.
+- A part that fits nowhere is left out, and the solver goes on with the next one.
+- The parts usually pack less tightly.
+- With **Batch** on, the order holds within each batch.
+
+OpenNestCollision and OpenNest Constructive do not have this option.
+
+## Clearance
+
+There are two offsets, and both are applied before the solver runs:
+
+| Input | Effect |
+| --- | --- |
+| **Offset** on Geometry | Each part grows by this value and its holes shrink by it. Two parts therefore end up at least **2 x Offset** apart. |
+| **Offset** on Sheets | The usable area shrinks by this value on every side, and sheet holes grow by it. |
+
+A part grown by its own offset also stays away from the sheet edge. The real distance to the edge is
+**Geometry Offset + Sheets Offset**.
+
+--8<-- "clearance.html"
+
+For a gap `G` between parts and a distance `E` to the edge, use Geometry Offset = `G / 2` and Sheets Offset = `E - G / 2`.
+You always get your original curves back, never the grown ones.
+
+[OpenNest1](opennest1.md) has no Geometry and Sheets components in front of it. Its **Spacing** input is the gap itself:
+Spacing 10 keeps parts 10 apart and 10 away from the edge.
+
+## Holes in parts
+
+Holes in parts can receive smaller parts. Set **Element Holes** on the solver:
+
+- **Off:** holes stay empty.
+- **Fill:** small parts may go into holes. The default.
+- **Fill First** (OpenNestCollision only): holes are filled before the main nest.
+
+--8<-- "element_holes.html"
+
+A hole only counts if it belongs to the part: put the outline and its holes in one data-tree branch, or use a trimmed
+surface. Holes in *sheets* are always kept free.
+
+## Rotation
+
+The solver's **Rotations** option sets how many angles are tried for all parts. The **Rotations** input on Geometry
+limits single parts: `1` keeps a part as drawn (grain direction), `2` allows 0 and 180 degrees, `0` uses the solver's setting.
+Different groups can have different limits: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group).

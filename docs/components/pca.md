@@ -6,7 +6,8 @@ Returns an oriented bounding box aligned to a point set's **edges** — a minimu
 
 **Files to download:**
 
-- [⬇ principal_component_analysis.ghx](files/pca/principal_component_analysis.ghx)
+- [⬇ principal_component_analysis.ghx](files/pca/principal_component_analysis.ghx) (Grasshopper 1)
+- [⬇ principal_component_analysis.ghz](files/examples_gh2/pca/principal_component_analysis.ghz) (Grasshopper 2)
 
 ![pca — principal_component_analysis](img/pca/principal_component_analysis.png)
 

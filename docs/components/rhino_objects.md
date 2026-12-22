@@ -18,7 +18,7 @@ Reads referenced Rhino objects, with attributes such as text, into planar Breps 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Geometry as guid** (G) | Generic | tree | Referenced geometry as guid (can be mesh, brep, curves in one list) |
-| **T** | Number | item | Tolerance _Default: 0.01._ |
+| **T** | Number | item | Tolerance for deciding whether an object lies in the plane of a part (model units) _Default: 0.01._ |
 
 ## Outputs
 

@@ -17,7 +17,7 @@ Returns the two base edges and their lengths for an object's oriented bounding b
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **G** (Geo) | Geometry | item | Geometry to bound |
-| **P** (Plane) | Plane | item | Orientation plane for the box |
+| **P** (Plane) | Plane | item | Plane the box is aligned to. Empty = world axes. |
 
 ## Outputs
 
