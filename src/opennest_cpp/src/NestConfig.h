@@ -42,6 +42,10 @@ struct NestConfig {
     // rects +0.2pp); 2 was the worst of {0,2,4}.
     int compactionPasses = 4;    // 0=off, N=compaction iterations after placement
     double gravityWeight = 0.1;  // 0=off, weight for origin-distance scoring (Q4b)
+    // Gravity placement scores a position by 2 * width + heightWeight * height of the layout's
+    // bounding box. 1 = the classic compact blob; 0 = length only (fill the sheet's full height
+    // before growing along x, as in strip packing).
+    double heightWeight = 1.0;
     // Q1 MEASURED (fixed 10s budget): best-rotation beats first-valid-rotation
     // (concave +1.78pp, rects +0.35pp) — affordable after the Phase-1 speedups.
     bool tryAllRotations = true;    // try all valid rotations per part, pick best

@@ -91,6 +91,8 @@ NestConfig toConfig(const NfpParams* p) {
         if (p->compactionPasses >= 0) c.compactionPasses = p->compactionPasses;
         if (p->tryAllRotations >= 0)  c.tryAllRotations = p->tryAllRotations != 0;
         // Part-aware orientation candidates (faithful mode keeps the canonical grid: forced off).
+        c.heightWeight = envNumber("NFP_X_HEIGHTWEIGHT", c.heightWeight);
+        c.gravityWeight = envNumber("NFP_X_GRAVITYWEIGHT", c.gravityWeight);
         c.smartRotations  = p->smartRotations != 0;
         c.rotationTiltDeg = (c.smartRotations && p->rotationTiltDeg > 0 && p->rotationTiltDeg < 45)
                                 ? p->rotationTiltDeg : 0.0;

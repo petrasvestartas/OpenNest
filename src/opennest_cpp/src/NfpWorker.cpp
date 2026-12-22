@@ -1978,7 +1978,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                             const double rectHeight = cmaxy - cminy;
 
                             if (config.placementType == PlacementTypeEnum::gravity) {
-                                area = 2.0 * rectWidth + 1.0 * rectHeight;
+                                area = 2.0 * rectWidth + config.heightWeight * rectHeight;
                             } else {
                                 area = rectWidth * rectHeight;
                             }
@@ -2236,7 +2236,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             auto bounds = GeometryUtil::getPolygonBounds(allPtsFinal);
             minwidth = bounds.width;
             if (config.placementType == PlacementTypeEnum::gravity) {
-                minarea = 2.0 * bounds.width + 1.0 * bounds.height;
+                minarea = 2.0 * bounds.width + config.heightWeight * bounds.height;
             } else {
                 minarea = bounds.width * bounds.height;
             }
@@ -2415,7 +2415,7 @@ void NfpWorker::compactPlacements(
                     const double cmaxy = std::max(abMaxY, partbounds.y + partbounds.height + sy);
                     const double rw = cmaxx - cminx, rh = cmaxy - cminy;
                     area = (config.placementType == PlacementTypeEnum::gravity)
-                               ? 2.0 * rw + 1.0 * rh
+                               ? 2.0 * rw + config.heightWeight * rh
                                : rw * rh;
                     if (config.gravityWeight > 0) {
                         double partCx = partbounds.x + partbounds.width / 2.0 + sx;
