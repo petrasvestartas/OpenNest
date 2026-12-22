@@ -7,6 +7,7 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 **Files to download:**
 
 - [⬇ opennest1.ghx](files/opennest1/opennest1.ghx) (Grasshopper 1)
+- [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
 - [⬇ opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) (Grasshopper 2)
 
 --8<-- "wiring_opennest1.html"

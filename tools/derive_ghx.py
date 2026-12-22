@@ -5,14 +5,16 @@
 
   files/nest_options/nest_options_untested.ghx                    <- opennest2.ghx + a NestOptions component
   files/opennest_constructive/opennest_constructive_untested.ghx  <- opennestcollision.ghx, solver swapped
-  files/geometry_srf/rotation_groups_untested.ghx                 <- opennest2.ghx, sheet_surface.ghx, merge.ghx
+  files/opennest2/order_of_parts.ghx                              <- rotation_per_part.ghx, opennest2.ghx, opennest1.ghx
 
 Component ids, inputs and defaults follow the C# source. The files are written by this script, not saved by
 Grasshopper: until somebody opens, solves and re-saves them they stay marked as untested (file name + pages).
 """
 import base64
 import copy
+import glob
 import os
+import re
 import struct
 import uuid
 import xml.etree.ElementTree as ET
@@ -94,6 +96,7 @@ class Definition:
         root = self.tree.getroot()
         self.objects = next(c for c in root.iter("chunk") if c.get("name") == "DefinitionObjects")
         self.list = self.objects.find("chunks")
+        self.objects_parent = next(c for c in root.iter("chunks") if self.objects in list(c))
         top = root.find("chunks")
         for c in [c for c in top if c.get("name") == "Thumbnail"]:      # shows the old canvas
             top.remove(c)
@@ -179,13 +182,7 @@ def constructive():
     d.save("opennest_constructive/opennest_constructive_untested.ghx")
 
 
-# ---- two groups of parts with different rotation limits ------------------------------------------
-# made-up outlines (also used by gen_figures.py): group A may only turn in quarter turns, group B is free
-GROUP_A = [[(0, 25), (140, 0), (120, 60), (15, 78)], [(180, 0), (290, 30), (270, 85), (195, 65)]]
-GROUP_B = [[(0, 0), (110, 0), (35, 85)], [(150, 0), (230, 25), (240, 80), (165, 95)]]
-GROUP_COPIES, GROUP_LIMIT, GROUP_SOLVER_ROTATIONS, GROUP_SHEET = 7, 4, 36, (600, 400)
-
-
+# ---- files put together from components that Grasshopper saved ------------------------------------
 def set_curve(curve_item, points):
     """Replace the closed polyline stored in a persistent Curve item (deflate > .NET stream > openNURBS chunk)."""
     stream = next(i for i in curve_item.iter("item") if i.get("name") == "ON_Data").find("stream")
@@ -209,107 +206,318 @@ def set_curve(curve_item, points):
     stream.set("length", str(len(raw)))
 
 
-def rotation_groups():
-    d = Definition("opennest2/opennest2.ghx")
-    next(i for i in d.tree.getroot().iter("item") if i.get("name") == "DocumentID").text = guid("rotation_groups", "document")
-    surfaces, merging = Definition("sheets_surfaces/sheet_surface.ghx"), Definition("merge/merge.ghx")
-    solver, sheets = d.find("OpenNest2"), d.find("Sheets")
-    body = lambda o: next(c for c in o.iter("chunk") if c.get("name") == "Container")
-    ident = lambda o: d.value(body(o), "InstanceGuid")
-    by_id = {ident(o): o for o in d.list if d.value(o, "Name") not in ("Group",)}
-    source = lambda o, name: by_id[d.value(d.param(o, "param_input", name), "Source")]
-    sheet_curve, slider, toggle = source(sheets, "Polylines"), source(sheets, "Copies"), source(solver, "Run")
-    panel, curve = d.find("Panel"), sheet_curve
-    keep = [o for o in d.list if d.value(o, "Name") in ("Scribble", "Sketch")] + [sheet_curve, slider, toggle, sheets, solver]
+def read_curve(curve_item):
+    """The closed polyline of a persistent Curve item, without the repeated point (set_curve backwards)."""
+    raw = zlib.decompress(base64.b64decode(next(i for i in curve_item.iter("item") if i.get("name") == "ON_Data").find("stream").text), -15)
+    at = raw.index(b"\xfa\x7f\x02\x00") + 12 + 32 + 12      # object header, class id, data chunk header
+    n = struct.unpack_from("<i", raw, at + 1)[0]
+    pts = [struct.unpack_from("<3d", raw, at + 5 + 24 * k)[:2] for k in range(n)]
+    return pts[:-1] if pts[0] == pts[-1] else pts
 
-    def place(obj, x, y, height=None):
-        """Move an object with all its parameters so that its corner is at x, y."""
-        first = next(i for i in obj.iter("item") if i.get("name") == "Bounds")
+
+def source_texts(type_guid):
+    """Descriptions of a component in the C# source: ({input name: text}, {output name: text})."""
+    for path in glob.glob(os.path.join(ROOT, "src", "opennest_2", "grasshopper", "*.cs")):
+        text = open(path, encoding="utf-8-sig").read()
+        if f'ComponentGuid => new Guid("{type_guid}")'.lower() not in text.lower():
+            continue
+        text = re.sub(r'"\s*\+\s*"', "", text)          # "a" + "b"
+        call = r'pManager\.Add\w+Parameter\(\s*("[^"]*"|KeepOrder)\s*,\s*(?:"[^"]*"|KeepOrder)\s*,\s*"((?:[^"\\]|\\.)*)"'
+        return tuple({"Keep Order" if n == "KeepOrder" else n.strip('"'): d.replace("\\n", "\n").replace('\\"', '"')
+                      for n, d in re.findall(call, side)} for side in text.split("void RegisterOutputParams"))
+    return {}, {}
+
+
+class Canvas:
+    """A new definition from copies of saved components: new ids, no old wires, texts from today's source."""
+
+    def __init__(self, key, template):
+        self.key, self.d, self.keep = key, template, []
+        self.value = template.value
+
+    def body(self, obj):
+        return next(c for c in obj.iter("chunk") if c.get("name") == "Container")
+
+    def ident(self, obj):
+        return self.value(self.body(obj), "InstanceGuid")
+
+    def set(self, chunk_, name, kind, text):
+        """Set an item of a chunk; text None removes it."""
+        items = chunk_.find("items")
+        old = next((i for i in items if i.get("name") == name), None)
+        if text is None:
+            if old is not None:
+                items.remove(old)
+        elif old is not None:
+            old.text = str(text)
+        else:
+            items.append(item(name, kind, text))
+        items.set("count", str(len(items)))
+
+    def ports(self, obj, kind):
+        return [c for c in obj.iter("chunk") if c.get("name") in ((kind, "InputParam") if kind == "param_input" else (kind, "OutputParam"))]
+
+    def add(self, template, key, x, y, nick=None, size=None):
+        new = copy.deepcopy(template)
+        for n, i in enumerate(i for i in new.iter("item") if i.get("name") == "InstanceGuid"):
+            i.text = guid(self.key, key, n)
+        self.wire(self.body(new))
+        self.set(self.body(new), "Locked", "gh_bool", None)
+        for kind, texts in zip(("param_input", "param_output"), source_texts(self.value(new, "GUID"))):
+            for c in self.ports(new, kind):
+                self.wire(c)
+                self.set(c, "Locked", "gh_bool", None)
+                if self.value(c, "Name") in texts:
+                    self.set(c, "Description", "gh_string", texts[self.value(c, "Name")])
+        if nick is not None:
+            self.set(self.body(new), "NickName", "gh_string", nick)
+        first = next(i for i in new.iter("item") if i.get("name") == "Bounds")
         dx, dy = x - float(first.find("X").text), y - float(first.find("Y").text)
-        if height:
-            first.find("H").text = str(height)
-        for i in obj.iter("item"):
+        for i in new.iter("item"):
             if i.get("name") in ("Bounds", "Pivot"):
                 for axis, delta in (("X", dx), ("Y", dy)):
                     i.find(axis).text = f"{float(i.find(axis).text) + delta:g}"
-        return obj
-
-    def clone(obj, key, x, y, height=None):
-        new = copy.deepcopy(obj)
-        for n, i in enumerate(i for i in new.iter("item") if i.get("name") == "InstanceGuid"):
-            i.text = guid("rotation_groups", key, n)
-        for p in [c for c in new.iter("chunk") if c.get("name") in ("param_input", "InputParam", "Container")]:
-            wire(p, None)
-        keep.append(place(new, x, y, height))
+        if size:
+            first.find("W").text, first.find("H").text = map(str, size)
+        self.keep.append(new)
         return new
 
-    def wire(param, src):
+    def wire(self, param, *sources):
         items = param.find("items")
         count = next((i for i in items if i.get("name") == "SourceCount"), None)
         if count is None:
             return
         for i in [i for i in items if i.get("name") == "Source"]:
             items.remove(i)
-        if src:
-            items.insert(list(items).index(count), item("Source", "gh_guid", src, index="0"))
-        count.text = "1" if src else "0"
+        for n, src in enumerate(s for s in sources if s):
+            items.insert(list(items).index(count), item("Source", "gh_guid", src, index=str(n)))
+        count.text = str(len([s for s in sources if s]))
         items.set("count", str(len(items)))
 
-    def connect(src, output, dst, name, nth=0):
-        out = d.value(d.param(src, "param_output", output), "InstanceGuid") if output else ident(src)
-        kinds = [c for c in dst.iter("chunk") if c.get("name") in ("param_input", "InputParam") and d.value(c, "Name") == name]
-        wire(kinds[nth], out)
+    def connect(self, src, dst, name, output=None, nth=0):
+        """Wire an output (None: a slider, toggle, panel or curve parameter) to the input with this name."""
+        out = self.value(next(c for c in self.ports(src, "param_output") if self.value(c, "Name") == output), "InstanceGuid") \
+            if output else self.ident(src)
+        self.wire([c for c in self.ports(dst, "param_input") if self.value(c, "Name") == name][nth], out)
 
-    def store(param_obj, outlines):
-        branch = next(c for c in param_obj.iter("chunk") if c.get("name") == "Branch")
+    def store(self, obj, name, value):
+        """Set the value an unconnected input keeps."""
+        port = next(c for c in self.ports(obj, "param_input") if self.value(c, "Name") == name)
+        chunks = port.find("chunks")
+        for c in [c for c in chunks if c.get("name") == "PersistentData"]:
+            chunks.remove(c)
+        chunks.append(persistent(value))
+        chunks.set("count", str(len(chunks)))
+
+    def option(self, obj, **values):
+        """On-canvas options of a solver."""
+        for name, value in values.items():
+            number = name in ("num_of_rotations", "seed", "mutation", "population")
+            self.set(self.body(obj), "opt_" + name, "gh_double" if number else "gh_int32", value)
+
+    def curves(self, key, template, outlines, x, y, nick):
+        obj = self.add(template, key, x, y, nick, (90, 20))
+        branch = next(c for c in obj.iter("chunk") if c.get("name") == "Branch")
         leaves = branch.find("chunks")
-        template = copy.deepcopy(leaves[0])
+        first = copy.deepcopy(leaves[0])
         for leaf in list(leaves):
             leaves.remove(leaf)
         for n, ring in enumerate(outlines):
-            leaf = copy.deepcopy(template)
+            leaf = copy.deepcopy(first)
             leaf.set("index", str(n))
             set_curve(leaf, ring)
             leaves.append(leaf)
         leaves.set("count", str(len(outlines)))
-        next(i for i in branch.findall("./items/item") if i.get("name") == "Count").text = str(len(outlines))
+        self.set(branch, "Count", "gh_int32", len(outlines))
+        return obj
 
-    def text_panel(key, value, x, y):
-        p = clone(panel, key, x, y, 40)
-        next(i for i in p.iter("item") if i.get("name") == "UserText").text = str(value)
-        next(i for i in p.iter("item") if i.get("name") == "Bounds").find("W").text = "60"
-        return p
+    def slider(self, key, template, value, low, high, x, y, nick):
+        obj = self.add(template, key, x, y, nick, (170, 20))
+        s = next(c for c in obj.iter("chunk") if c.get("name") == "Slider")
+        for name, v in (("Value", value), ("Min", low), ("Max", high)):
+            next(i for i in s.iter("item") if i.get("name") == name).text = str(v)
+        return obj
 
-    w, h = GROUP_SHEET
-    store(sheet_curve, [[(0, 500), (w, 500), (w, 500 + h), (0, 500 + h)]])
-    place(sheet_curve, 60, 40), place(slider, 60, 100), place(sheets, 330, 40)
-    merge = clone(merging.find("Merge"), "merge", 540, 330)
-    for n, (group, outlines) in enumerate((("A", GROUP_A), ("B", GROUP_B))):
-        y = 200 + 190 * n
-        parts = clone(curve, "curve" + group, 60, y)
-        next(i for i in body(parts).findall("./items/item") if i.get("name") == "NickName").text = "Group " + group
-        first = next(i for i in parts.iter("item") if i.get("name") == "Bounds")
-        first.find("W").text = "60"
-        store(parts, [[(x, yy - 250 * n) for x, yy in ring] for ring in outlines])
-        boundary = clone(surfaces.find("Boundary Surfaces"), "boundary" + group, 170, y - 25)
-        geometry = clone(surfaces.find("Geometry (Surfaces)"), "geometry" + group, 330, y - 10)
-        connect(parts, None, boundary, "Edges")
-        connect(boundary, "Surfaces", geometry, "Surfaces")
-        connect(text_panel("copies" + group, GROUP_COPIES, 170, y + 62), None, geometry, "Copies")
-        if group == "A":
-            connect(text_panel("rotations", GROUP_LIMIT, 250, y + 100), None, geometry, "Rotations")
-        connect(geometry, "Geometry", merge, "Geometry", n)
-    connect(merge, "Geometry", solver, "Geometry")
-    place(solver, 680, 200), place(toggle, 540, 430)
-    next(i for i in solver.iter("item") if i.get("name") == "opt_num_of_rotations").text = str(GROUP_SOLVER_ROTATIONS)
-    next(i for i in toggle.iter("item") if i.get("name") == "ToggleValue").text = "false"
-    for o in list(d.list):
-        d.list.remove(o)
-    d.list.extend(keep)
-    d.save("geometry_srf/rotation_groups_untested.ghx")
+    def toggle(self, key, template, value, x, y, nick):
+        obj = self.add(template, key, x, y, nick)
+        self.set(self.body(obj), "ToggleValue", "gh_bool", str(value).lower())
+        return obj
+
+    def panel(self, key, template, text, x, y, w, h, nick=""):
+        obj = self.add(template, key, x, y, nick, (w, h))
+        self.set(self.body(obj), "UserText", "gh_string", text)
+        return obj
+
+    def group(self, template, name, members):
+        obj = copy.deepcopy(template)
+        c = self.body(obj)
+        items = c.find("items")
+        for i in [i for i in items if i.get("name") == "ID"]:
+            items.remove(i)
+        self.set(c, "InstanceGuid", "gh_guid", guid(self.key, "group", name))
+        self.set(c, "NickName", "gh_string", name)
+        self.set(c, "ID_Count", "gh_int32", len(members))
+        for n, m in enumerate(members):
+            items.append(item("ID", "gh_guid", self.ident(m), index=str(n)))
+        items.set("count", str(len(items)))
+        self.keep.append(obj)
+
+    def libraries(self, chunk_):
+        """Keep the entry of this plug-in only."""
+        entries = chunk_.find("chunks")
+        for lib in [c for c in entries if self.value(c, "Id") != LIB]:
+            entries.remove(lib)
+        for n, lib in enumerate(entries):
+            lib.set("index", str(n))
+        entries.set("count", str(len(entries)))
+        self.set(chunk_, "Count", "gh_int32", len(entries))
+        return len(entries)
+
+    def save(self, rel):
+        """Groups go last; nothing of the template is left but the document header."""
+        for o in list(self.d.list):
+            self.d.list.remove(o)
+        self.d.list.extend(self.keep)
+        root = self.d.tree.getroot()
+        next(i for i in root.iter("item") if i.get("name") == "DocumentID").text = guid(self.key, "document")
+        definition = self.d.objects_parent
+        for c in [c for c in definition if c.get("name") in ("ValueTable", "GHALibraries")]:   # notes and names of other plug-ins
+            if c.get("name") == "ValueTable" or not self.libraries(c):
+                definition.remove(c)
+        definition.set("count", str(len(definition)))
+        self.d.save(rel)
+
+
+# ---- order_of_parts.ghx --------------------------------------------------------------------------
+# Twelve made-up parts, large and small mixed on purpose. Each one carries its number as cut-outs, so the number is
+# visible before and after nesting, in every solver.
+ORDER_SHEET = (600, 400)
+ORDER_PARTS = [([(0, 0), (150, 0), (150, 90), (0, 90)], (40, 22)),
+               ([(0, 0), (330, 0), (330, 110), (120, 110), (120, 270), (0, 270)], (30, 30)),
+               ([(0, 0), (170, 0), (0, 150)], (24, 22)),
+               ([(0, 0), (260, 0), (300, 150), (40, 190)], (130, 65)),
+               ([(0, 0), (120, 0), (120, 120), (0, 120)], (43, 35)),
+               ([(0, 0), (420, 0), (420, 100), (0, 100)], (190, 25)),
+               ([(0, 0), (190, 0), (150, 110), (40, 110)], (75, 28)),
+               ([(0, 0), (300, 0), (300, 240), (190, 240), (190, 100), (0, 100)], (225, 120)),
+               ([(0, 0), (140, 0), (100, 130)], (64, 20)),
+               ([(0, 0), (240, 0), (240, 200), (0, 200)], (80, 70)),
+               ([(0, 0), (200, 0), (200, 70), (0, 70)], (62, 10)),
+               ([(0, 0), (310, 0), (230, 170), (80, 170)], (115, 50))]
+SEGMENTS = {"a": (8, 42, 26, 50), "b": (26, 26, 34, 42), "c": (26, 8, 34, 24), "d": (8, 0, 26, 8), "e": (0, 8, 8, 24),
+            "f": (0, 26, 8, 42), "g": (10, 21, 24, 29), "_": (6, -12, 28, -5)}
+DIGITS = dict(zip("0123456789", ("abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg_", "abc", "abcdefg", "abcdfg_")))   # a bar tells 6 from 9
+
+
+def rect_points(w, h, x=0, y=0):
+    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+
+
+def order_part(k):
+    """Outline and number cut-outs of part k (0 = the first)."""
+    outline, (x, y) = ORDER_PARTS[k]
+    holes = []
+    for n, digit in enumerate(str(k + 1)):
+        for a, b, c, d in (SEGMENTS[s] for s in DIGITS[digit]):
+            holes.append([(x + 42 * n + u, y + v) for u, v in ((a, b), (c, b), (c, d), (a, d))])
+    return outline, holes
+
+
+def add_input(c, obj, like, at, name, description):
+    """A further input, copied from the input `like`; later inputs move down by one row."""
+    ports = c.ports(obj, "param_input")
+    parent = next(p for p in obj.iter("chunks") if ports[0] in list(p))
+    old = next(p for p in ports if c.value(p, "Name") == like)
+    new = copy.deepcopy(old)
+    c.wire(new)
+    for n, text in (("InstanceGuid", guid(c.key, c.ident(obj), "input", name)), ("Name", name), ("NickName", name), ("Description", description)):
+        next(i for i in new.findall("./items/item") if i.get("name") == n).text = text
+    top = lambda p: next(i for i in p.iter("item") if i.get("name") == "Bounds").find("Y")
+    start = float(top(ports[0]).text)
+    parent.insert(list(parent).index(ports[0]) + at, new)
+    parent.set("count", str(len(parent)))
+    for n, p in enumerate(c.ports(obj, "param_input")):
+        p.set("index", str(n))
+        for i in p.iter("item"):
+            if i.get("name") in ("Bounds", "Pivot"):
+                i.find("Y").text = f"{start + 20 * n + (10 if i.get('name') == 'Pivot' else 0):g}"
+    height = next(i for i in obj.iter("item") if i.get("name") == "Bounds").find("H")
+    height.text = f"{float(height.text) + 20:g}"
+    data = next((d for d in obj.iter("chunk") if d.get("name") == "ParameterData"), None)
+    if data is not None:                                  # components with +/- inputs also list the type of every input
+        items = data.find("items")
+        ids = [i for i in items if i.get("name") == "InputId"]
+        kinds = [i.text for i in ids]
+        kinds.insert(at, kinds[ports.index(old)])
+        first = list(items).index(ids[0])
+        for i in ids:
+            items.remove(i)
+        for n, k in enumerate(kinds):
+            items.insert(first + n, item("InputId", "gh_guid", k, index=str(n)))
+        items.set("count", str(len(items)))
+        c.set(data, "InputCount", "gh_int32", len(kinds))
+    return new
+
+
+def order_of_parts():
+    d = Definition("geometry_srf/rotation_per_part.ghx")
+    two, one = Definition("opennest2/opennest2.ghx"), Definition("opennest1/opennest1.ghx")
+    c = Canvas("order_of_parts", d)
+    curve, slider, toggle, panel, group = (d.find(n) for n in ("Curve", "Number Slider", "Boolean Toggle", "Panel", "Group"))
+    texts = {k: source_texts(d.value(o, "GUID"))[0] for k, o in (("geometry", two.find("Geometry")), ("one", one.find("OpenNest1")))}
+    rings, (w, h) = [], ORDER_SHEET
+    for k in range(len(ORDER_PARTS)):                       # drawn in two rows below the sheet, in order
+        outline, holes = order_part(k)
+        x, y = 450 * (k % 6), -350 - 350 * (k // 6)
+        rings += [[(u + x, v + y) for u, v in ring] for ring in (outline, *holes)]
+
+    sheet = c.curves("sheet", curve, [rect_points(w, h)], 30, 60, "Sheet")
+    parts = c.curves("parts", curve, rings, 30, 252, "Parts 1-12")
+    keep = c.toggle("keep", toggle, True, 170, 340, "Keep Order")
+    sheets = c.add(d.find("Sheets"), "sheets", 340, 40)
+    c.connect(sheet, sheets, "Polylines")
+    c.store(sheets, "Gap", 60.0)
+    c.store(sheets, "Copies", 4.0)
+    c.store(sheets, "Offset", 2.0)
+    geometry = c.add(two.find("Geometry"), "geometry", 340, 240)
+    add_input(c, geometry, "Hull", 6, "Keep Order", texts["geometry"]["Keep Order"])
+    c.connect(parts, geometry, "Outlines")
+    c.connect(keep, geometry, "Keep Order")
+    c.store(geometry, "Offset", 2.0)
+    first = [sheet, parts, keep, sheets, geometry]
+    c.group(group, "Parts and sheets. The parts are one flat list, number 1 first.", first)
+
+    for n, (name, order) in enumerate((("Input Order off", 0), ("Input Order on", 1))):
+        y = 40 + 420 * n
+        solver = c.add(d.find("OpenNest2"), f"solver{n}", 760, y, "OpenNest2")
+        c.option(solver, num_of_rotations=4, seed=30, all_rotations=1, element_holes=1, batch=1, input_order=order)
+        c.connect(sheets, solver, "Sheets", "Sheets")
+        c.connect(geometry, solver, "Geometry", "Geometry")
+        run = c.toggle(f"run{n}", toggle, False, 600, y + 115, "Run")
+        c.connect(run, solver, "Run")
+        ids = c.panel(f"ids{n}", panel, "", 980, y + 20, 160, 300, "Sheet Id")
+        c.wire(c.body(ids), c.value(next(p for p in c.ports(solver, "param_output") if c.value(p, "Name") == "Sheet Id"), "InstanceGuid"))
+        c.group(group, f"{n + 1}. OpenNest2, {name}", [solver, run, ids])
+
+    solver = c.add(one.find("OpenNest1"), "one", 340, 560)
+    add_input(c, solver, "Run", 10, "Input Order", texts["one"]["Input Order"])
+    for p in c.ports(solver, "param_input")[:2]:
+        c.set(p, "Access", "gh_int32", 2)
+    c.connect(sheet, solver, "Sheets")
+    c.connect(parts, solver, "Geo")
+    c.store(solver, "Spacing", 4.0)
+    run, order = c.toggle("run_one", toggle, False, 170, 731, "Run"), c.toggle("order_one", toggle, True, 170, 761, "Input Order")
+    c.connect(run, solver, "Run")
+    c.connect(order, solver, "Input Order")
+    c.group(group, "3. OpenNest1, Input Order on", [solver, run, order])
+    c.panel("note", panel, "Keep Order: the parts leave Geometry in your order, so branch 0 of the outputs is part 1.\n"
+            "Input Order: the solver places the parts one after another in your order.\n"
+            "Later parts may still fill gaps on earlier sheets.\n"
+            "Set one Run toggle to True at a time and compare.", 30, -110, 520, 90, "Read me")
+    c.save("opennest2/order_of_parts.ghx")
 
 
 if __name__ == "__main__":
     nest_options()
     constructive()
-    rotation_groups()
+    order_of_parts()

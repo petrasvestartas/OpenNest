@@ -9,6 +9,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > here anytime if you want more detail.
 
 ## [Unreleased]
+- docs: two new Grasshopper examples: `rotation_per_part.ghx` (fixed, limited and free groups in one nest) and `order_of_parts.ghx`
+  (Keep Order and Input Order), and a C++ and C# example with a rotation limit per part and a fixed order
 - **Fixed: a stopped OpenNestCollision run lost parts.** Stopping a large job could take half a minute longer and leave out
   parts that fitted. It now ends within a few seconds and keeps every part.
 - **Fixed: the whole-job modes of OpenNestCollision keep the time limit.**

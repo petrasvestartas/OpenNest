@@ -7,6 +7,7 @@ Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each par
 **Files to download:**
 
 - [⬇ opennest2.ghx](files/opennest2/opennest2.ghx) (Grasshopper 1)
+- [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
 - [⬇ opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) (Grasshopper 2)
 
 --8<-- "wiring_opennest2.html"

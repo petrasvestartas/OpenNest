@@ -7,6 +7,7 @@ Prepares parts for nesting: separates outlines (with holes) from attached attrib
 **Files to download:**
 
 - [⬇ geometry.ghx](files/geometry/geometry.ghx) (Grasshopper 1)
+- [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
 
 --8<-- "wiring_geometry.html"
 

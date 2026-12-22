@@ -87,6 +87,33 @@ With the option on:
 
 OpenNestCollision and OpenNest Constructive do not have this option.
 
+### Keep Order and Input Order
+
+Two settings have similar names and do different things:
+
+| Setting | Where | What it fixes |
+| --- | --- | --- |
+| **Keep Order** | input of [Geometry](geometry.md) | The order in which the parts **leave the component**, and so the order of the outputs: branch 0 is your first part. Off, a flat list of curves is sorted from large to small. It does not tell the solver what to place first. |
+| **Input Order** | option of OpenNest2, input of OpenNest1 | The order in which the solver **places** the parts. It follows the order you supplied, with Keep Order on or off. |
+
+Switch both on if you want to place parts in order and also read the results in that order.
+
+### Example: twelve numbered parts
+
+- [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1)
+
+!!! warning "Not opened in Grasshopper yet"
+    This file was made by a script from the other examples. The Grasshopper file library reads it and the solver places all
+    its parts, but nobody has opened or solved it in Grasshopper.
+
+Every part has its number cut out, so you can follow it. The parts are one flat list of curves, number 1 first, with
+**Keep Order** on. The file nests them three times: OpenNest2 with Input Order off, OpenNest2 with Input Order on, and
+OpenNest1 with Input Order on. Set one **Run** toggle to true at a time.
+
+--8<-- "order_of_parts.html"
+
+--8<-- "wiring_order_of_parts.html"
+
 ## Clearance
 
 There are two offsets, and both are applied before the solver runs:

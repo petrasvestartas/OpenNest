@@ -7,6 +7,7 @@ Builds nesting parts from planar surfaces instead of curves; holes are read from
 **Files to download:**
 
 - [⬇ geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx) (Grasshopper 1)
+- [⬇ rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) (Grasshopper 1), explained in [Example: three groups](#example-three-groups)
 
 --8<-- "wiring_geometry_srf.html"
 
@@ -37,8 +38,6 @@ Give groups of parts different rotation limits in one nest: use one Geometry (Su
 **Rotations** on each, and join them with [Merge](merge.md). This works the same way with [Geometry](geometry.md) and
 [Geometry (Rhino)](geometry_rhino.md).
 
---8<-- "rotation_groups.html"
-
 | Rotations | The part may turn |
 | --- | --- |
 | empty or `0` | freely, using the solver's own **Rotations** option |
@@ -58,15 +57,27 @@ Give groups of parts different rotation limits in one nest: use one Geometry (Su
     value per part: connect the value to **Repeat Data** and set its Length to the number of parts. After changing only
     Rotations, switch **Run** off and on again.
 
-### Example: two groups
+### Example: three groups
 
-- [⬇ rotation_groups_untested.ghx](files/geometry_srf/rotation_groups_untested.ghx) (Grasshopper 1)
+- [⬇ rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) (Grasshopper 1)
 
 !!! warning "Not opened in Grasshopper yet"
-    This file was made by a script from the other examples. The Grasshopper file library reads it, but nobody has opened
-    or solved it in Grasshopper.
+    This file was cut down by a script from a real job. The Grasshopper file library reads it and the solver places all its
+    parts, but nobody has opened or solved it in Grasshopper.
 
-Group A has **Rotations** 4, group B has nothing connected, and the **Rotations** option of OpenNest2 is 36.
-Set the toggle to true to solve.
+37 parts for one sheet of 2500 x 1250 mm, in three groups:
 
---8<-- "wiring_rotation_groups.html"
+| Group | Parts | Rotations | Result |
+| --- | --- | --- | --- |
+| Fixed | 8 plates | `1` | all stay as drawn |
+| Limited | 17 corner pieces | `4` | only 0, 90, 180 and 270 degrees |
+| Free | 12 curved strips | nothing connected | any angle that fits |
+
+The **Rotations** option of OpenNest2 is 12. It counts for the free group only, because the other two have their own
+limit. A free part also tries the directions of its own edges, so its angle need not be a multiple of 30 degrees.
+
+--8<-- "rotation_per_part.html"
+
+To try it: set **Run** to true, then change the **Rotations** slider of the fixed group from 1 to 2 and run again.
+
+--8<-- "wiring_rotation_per_part.html"

@@ -95,6 +95,15 @@ def grow(ring, d):
     return [(out[2 * i], out[2 * i + 1]) for i in range(n)]
 
 
+def rounded(ring, d):
+    """The Offset input of Geometry today: rounded corners (on_offset_ring). d < 0 shrinks."""
+    out = (C.c_double * 8192)()
+    n = lib("nfp_nest").on_offset_ring(len(ring), dbls(flat([ring])), C.c_double(abs(d)), int(d < 0),
+                                       C.c_double(min(max(0.004 * abs(d), 0.01), 0.05)), 4096, out)
+    assert n > 2
+    return [(out[2 * i], out[2 * i + 1]) for i in range(n)]
+
+
 def expand(parts): return [p for p in parts for _ in range(p.copies)]
 
 
@@ -144,7 +153,7 @@ def physics(parts, w, h, sheets, offset=0.0, margin=0.0, **opts):
     return check(placed(items, sid, xf, sheets), w, h, 2 * offset, margin), used.value, n
 
 
-def nfp(parts, w, h, sheets, **opts):
+def nfp(parts, w, h, sheets, inputOrder=0, **opts):
     p = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=30, curveTolerance=0.3,
                   clipperScale=1e7, rotationLimit=360, useHoles=1, mode=1, generations=15, numSeeds=4, useParallel=1,
                   tryAllRotations=1)
@@ -154,11 +163,12 @@ def nfp(parts, w, h, sheets, **opts):
     tx, ty, an, sid, idx = (C.c_double * n)(), (C.c_double * n)(), (C.c_double * n)(), (C.c_int * n)(), (C.c_int * n)()
     used, fit = C.c_int(), C.c_double()
     hs = [r for q in parts for r in q.holes]
-    rc = lib("nfp_nest").nfp_nest(
+    order = (C.c_int * 2)(8, inputOrder)          # NfpOptions: structSize, inputOrder
+    rc = lib("nfp_nest").nfp_nest_ex(
         len(parts), ints([len(q.outer) for q in parts]), dbls(flat([q.outer for q in parts])), ints([q.copies for q in parts]),
         ints([q.rotations for q in parts]), ints([len(q.holes) for q in parts]), ints([len(r) for r in hs]), dbls(flat(hs)),
         sheets, ints([4] * sheets), dbls(flat([rect(w, h)] * sheets)), ints([0] * sheets), None, None,
-        C.byref(p), tx, ty, an, sid, idx, C.byref(used), C.byref(fit))
+        C.byref(p), order, tx, ty, an, sid, idx, C.byref(used), C.byref(fit))
     assert rc >= 0
     return check(placed(items, sid, [(tx[i], ty[i], an[i], 0) for i in range(n)], sheets), w, h), used.value, n
 
@@ -171,7 +181,7 @@ def path(g, sx, sy, k):
     return d
 
 
-def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group, keepouts=(), margin=0.0, per_row=2, unit=None, grain=None):
+def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group, keepouts=(), margin=0.0, per_row=2, unit=None, grain=None, fill_holes=False):
     """One panel: a caption and `count` sheets, per_row in a row."""
     k = (unit or 340 / (per_row * w + (per_row - 1) * w * 0.05))
     gap = w * k * 0.05
@@ -189,6 +199,8 @@ def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group,
         for i, (t, p, g) in enumerate(layout):
             if t == s:
                 out.append(f'<path class="{"f-part f-accent" if accent(p, i) else "f-part"}" d="{path(g, x, y, k)}"/>')
+                if fill_holes:                          # numbers cut out of the part: dark, so they can be read
+                    out.append(f'<path fill="currentColor" d="{"".join(path(Polygon(r), x, y, k) for r in g.interiors)}"/>')
                 if grain and grain(p) is not None:      # a line along the direction the part was drawn in
                     c, a = g.representative_point(), grain(p)(g)
                     dx, dy = 14 * math.cos(a), 14 * math.sin(a)
@@ -262,30 +274,88 @@ def fig_holes():
     write("element_holes", panels, "<strong>Fill</strong> lets small parts (pink) use the holes of larger parts. Real solver output.")
 
 
-def fig_rotation_groups():
-    """The parts and settings of rotation_groups_untested.ghx, with and without the limit on group A."""
+def saved_curves(rel):
+    """{nickname: [closed polyline]} of the curve parameters in an example file."""
     import derive_ghx as ex
-    w, h = ex.GROUP_SHEET
+    d, out = ex.Definition(rel), {}
+    for o in d.list:
+        if d.value(o, "Name") == "Curve":
+            body = next(c for c in o.iter("chunk") if c.get("name") == "Container")
+            branch = next(c for c in o.iter("chunk") if c.get("name") == "Branch")
+            out[d.value(body, "NickName")] = [ex.read_curve(c) for c in branch.find("chunks")]
+    return out
 
-    def self_angle(p, g):       # how far the placed outline is turned from the drawn one
-        (a, b), (c, d) = p.outer[:2], list(g.exterior.coords)[:2]
-        return math.degrees(math.atan2(d[1] - c[1], d[0] - c[0]) - math.atan2(b[1] - a[1], b[0] - a[0]))
+
+def as_component(parts, w, h, sheets, offset, margin, **opts):
+    """Solve as OpenNest2 does: parts grown by Offset on a sheet shrunk by the Sheets Offset; returns the drawn parts."""
+    grown = []
+    for p in parts:
+        rings = [rounded(p.outer, offset), p.outer, *(rounded(r, -offset) for r in p.holes)]
+        x0, y0 = rings[0][0]                        # the plug-in passes every part relative to its first point
+        outer, drawn, *holes = [[(x - x0, y - y0) for x, y in r] for r in rings]
+        grown.append(Part(outer, p.copies, holes, p.rotations, p.group, drawn))
+        grown[-1].source = p
+    layout, used, n = nfp(grown, w - 2 * margin, h - 2 * margin, sheets, curveTolerance=1.0, clipperScale=1e5, clipByRects=1,
+                          exploreConcave=1, numSeeds=0, edgeSamples=-1, exactNfp=1, stagnationGens=30, smartRotations=1, **opts)
+    real = []
+    for s, g, shape in layout:
+        a, p = angle_of(g, shape), g.source
+        x, y = p.outer[0]
+        c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
+        px, py = shape.exterior.coords[0]
+        move = [c, -d, d, c, px - (c * x - d * y) + margin, py - (d * x + c * y) + margin]
+        real.append((s, p, affinity.affine_transform(Polygon(p.outer, p.holes), move)))
+    return check(real, w, h, 2 * offset, margin + offset, tol=0.1), used, n
+
+
+def angle_of(p, g):
+    """How far a placed outline is turned from the drawn one, in degrees."""
+    (a, b), (c, d) = (p.drawn or p.outer)[:2], list(g.exterior.coords)[:2]
+    return math.degrees(math.atan2(d[1] - c[1], d[0] - c[0]) - math.atan2(b[1] - a[1], b[0] - a[0])) % 360
+
+
+def fig_rotation_per_part():
+    """The parts and settings of rotation_per_part.ghx, without and with the limits."""
+    c = saved_curves("geometry_srf/rotation_per_part.ghx")
+    groups = [("Fixed parts", 1, [8]), ("Limited parts", 4, [14, 2, 1]), ("Free parts", 0, [1])]
     panels = []
-    for limit, title in ((0, "Rotations empty"), (ex.GROUP_LIMIT, f"Group A: Rotations {ex.GROUP_LIMIT}")):
-        parts = [Part(r, ex.GROUP_COPIES, rotations=limit) for r in ex.GROUP_A] + [Part(r, ex.GROUP_COPIES, group=1) for r in ex.GROUP_B]
-        layout, _, n = nfp(parts, w, h, 1, rotations=ex.GROUP_SOLVER_ROTATIONS, curveTolerance=0.72, clipperScale=1e5, clipByRects=1,
-                           exploreConcave=1, generations=10, numSeeds=0, edgeSamples=-1, exactNfp=1, stagnationGens=30, smartRotations=1)
-        turned = {k: sorted({round(self_angle(p, g)) % 360 for _, p, g in layout if p.group == k}) for k in (0, 1)}
-        print("  limit", limit, f"{len(layout)} of {n}", turned)
-        if limit:
-            assert all(a % (360 // limit) == 0 for a in turned[0]) and any(a % 90 for a in turned[1])
-        note = "A at " + ", ".join(map(str, turned[0])) + " degrees" if limit else f"A at {len(turned[0])} different angles"
+    for on, title in ((0, "Rotations empty in all groups"), (1, "Rotations 1, 4 and empty")):
+        parts = [Part(r, copies[i % len(copies)], rotations=limit * on, group=k)
+                 for k, (name, limit, copies) in enumerate(groups) for i, r in enumerate(c[name])]
+        layout, _, n = as_component(parts, 2500, 1250, 1, 8, 10, rotations=12, seed=2, generations=5)
+        turned = [sorted({round(angle_of(p, g), 2) % 360 for _, p, g in layout if p.group == k}) for k in range(3)]
+        print("  limits", bool(on), f"{len(layout)} of {n}", turned)
         assert len(layout) == n
-        panels.append(sheets_svg(layout, w, h, 1, title, note, per_row=1,
-                                 grain=lambda p: None if p.group else lambda g: math.radians(self_angle(p, g))))
-    write("rotation_groups", panels, "Group A (grey) and group B (pink) in one nest, OpenNest2 with <strong>Rotations</strong> "
-          f"{ex.GROUP_SOLVER_ROTATIONS}. Left: no limit. Right: group A may only make quarter turns, group B stays free. "
-          "The line in each grey part shows the direction it was drawn in. Real solver output on made-up parts.")
+        if on:
+            assert turned[0] == [0] and all(a % 90 == 0 for a in turned[1]) and any(a % 90 for a in turned[2])
+        note = "plates at 0, corner pieces at " + ", ".join(f"{a:g}" for a in turned[1]) + " degrees" if on else \
+            f"plates at {len(turned[0])} and corner pieces at {len(turned[1])} different angles"
+        panels.append(sheets_svg(layout, 2500, 1250, 1, title, note, per_row=1, accent=lambda p, i: p.group == 2, unit=0.2,
+                                 grain=lambda p: None if p.group == 2 else lambda g: math.radians(angle_of(p, g))))
+    write("rotation_per_part", panels, "The 37 parts of the example file on one sheet, nested with OpenNest2, <strong>Rotations</strong> 12. "
+          "Grey: rectangular plates (limit 1) and corner pieces (limit 4). Pink: the free group. The line in each grey part shows the "
+          "direction it was drawn in. Real solver output.", wide=True)
+
+
+def fig_order_of_parts():
+    """The parts and settings of order_of_parts.ghx, Input Order off and on."""
+    import derive_ghx as ex
+    parts, (w, h) = [], ex.ORDER_SHEET
+    for ring in saved_curves("opennest2/order_of_parts.ghx")["Parts 1-12"]:
+        owner = next((p for p in parts if Polygon(p.outer).contains(Polygon(ring))), None)
+        owner.holes.append(ring) if owner else parts.append(Part(ring))
+    assert len(parts) == len(ex.ORDER_PARTS)
+    panels = []
+    for on in (0, 1):
+        layout, used, n = as_component(parts, w, h, 4, 2, 2, rotations=4, seed=30, generations=5, inputOrder=on)
+        on_sheet = [[parts.index(p) + 1 for s, p, _ in layout if s == k] for k in range(used)]
+        print("  input order", on, f"{len(layout)} of {n}", on_sheet)
+        assert len(layout) == n
+        panels.append(sheets_svg(layout, w, h, used, f"Input Order {'on' if on else 'off'}: {used} sheets", per_row=3, unit=0.4,
+                                 note="; ".join(f"sheet {k + 1}: " + ", ".join(map(str, q)) for k, q in enumerate(on_sheet)),
+                                 accent=lambda p, i: False, fill_holes=True))
+    write("order_of_parts", panels, "The same twelve numbered parts, nested with OpenNest2. With <strong>Input Order</strong> on, the parts are placed "
+          "in the order 1 to 12; part 4 needs a second sheet, and 5, 7, 9 and 11 still go into gaps on the first. The numbers are cut out of the parts. Real solver output.", wide=True)
 
 
 def simplified(ring, amount):
@@ -531,13 +601,14 @@ def fig_wiring(name, rel, focus):
           f"Wiring in <code>{os.path.basename(rel)}</code>, drawn from the file. This is a diagram, not a screenshot.", wide=True)
 
 
-FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_groups": fig_rotation_groups, "outline_detail": fig_outline_detail,
+FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_per_part": fig_rotation_per_part, "order_of_parts": fig_order_of_parts, "outline_detail": fig_outline_detail,
         "constructive": fig_constructive, "nest3d": fig_nest3d}
 WIRING = {
     "opennest1": ("opennest1/opennest1.ghx", ["OpenNest1"]), "opennest2": ("opennest2/opennest2.ghx", ["OpenNest2"]),
     "opennest_collision": ("opennest_collision/opennestcollision.ghx", ["OpenNestCollision"]),
     "geometry": ("geometry/geometry.ghx", ["Geometry"]), "geometry_srf": ("geometry_srf/geometry_surface.ghx", ["Geometry (Surfaces)"]),
-    "rotation_groups": ("geometry_srf/rotation_groups_untested.ghx", ["Geometry (Surfaces)", "Merge"]),
+    "rotation_per_part": ("geometry_srf/rotation_per_part.ghx", ["Geometry (Surfaces)", "Merge"]),
+    "order_of_parts": ("opennest2/order_of_parts.ghx", ["Geometry", "OpenNest2", "OpenNest1"]),
     "sheets": ("sheets/sheets.ghx", ["Sheets"]), "sheets_surfaces": ("sheets_surfaces/sheet_surface.ghx", ["Sheets (Surfaces)"]),
     "merge": ("merge/merge.ghx", ["Merge"]), "nest_options": ("nest_options/nest_options_untested.ghx", ["NestOptions"]),
     "opennest_constructive": ("opennest_constructive/opennest_constructive_untested.ghx", ["OpenNest Constructive"]),
