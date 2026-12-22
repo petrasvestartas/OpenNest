@@ -118,11 +118,11 @@ Root/native agent added the opt-in warm export and adapter, and bounded native
 worker-pool improvements. CNS agent added pricing/bin planning, manifest and
 salvage tooling. Those additions do not imply ownership of preexisting files.
 No Grasshopper deployment, installed-plugin replacement, commit or merge is
-claimed. Explicit experimental DLL paths are used throughout. NestFab reference
-placements were not inserted into these general search pools. No geometry IDs
-are embedded as solver rules; IDs in saved manifests describe this input only.
-NestFab REA findings are separately recorded under
-C:\Users\Petras\Documents\NestFab-decompiled; this handoff covers OpenNest work.
+claimed. Explicit experimental DLL paths are used throughout. Reference
+placements from the reference nester were not inserted into these general search
+pools. No geometry IDs are embedded as solver rules; IDs in saved manifests
+describe this input only. REA findings for the reference nester are recorded in
+a separate private record; this handoff covers OpenNest work.
 
 GENERAL DRIVER CHANGES
 sheetcover.py: candidate selection now optimizes union coverage, rather than

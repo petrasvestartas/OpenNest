@@ -39,7 +39,7 @@ Return status zero from the DLL means every requested copy was placed within its
 
 ## Reference provenance
 
-OpenNest Constructive is independently maintained C++ code. Historical analysis, attribution, and documented differences are preserved in the [reference archive](../../research/reference/constructive/README.md). This implementation does not claim original-source or full behavioral equivalence.
+OpenNest Constructive is independently maintained C++ code. Historical analysis and provenance records are kept privately by the maintainer. This implementation does not claim original-source or full behavioral equivalence.
 
 Current limitations include bounded cavity placement, heuristic orientation sampling, uniform rectangular stock, approximate bulk contours when enabled, and incomplete benchmark optimization. The historical analysis does not establish equivalent numeric weights or runtime defaults.
 

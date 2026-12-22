@@ -1,4 +1,4 @@
-# Experiment (iii): the NFP engine (BLF/contact constructive + GA over the sequence = NestFab Standard
+# Experiment (iii): the NFP engine (BLF/contact constructive + GA over the sequence = a commercial nester's standard
 # architecture) as the per-sheet packer for the reference layout's sheet-0 composition on the ROUND-offset instance.
 import sys, json, time
 from pathlib import Path

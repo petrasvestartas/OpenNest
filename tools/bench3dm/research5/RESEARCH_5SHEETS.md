@@ -65,7 +65,7 @@ Hellier's thesis PDF (Nottingham eprints 52345) is not fetchable without a downl
    candidate angles from the part's own geometry, then fine refinement. We have this (`NP_SMART_ROT`); on this group it
    is not the limiter (our plate angles match the reference within 1 degree for 2 of 4 plates).
 4. **Bottom-left-fill with contact and a non-greedy sequence search** (Burke et al. 2006, OR 54:587; Hellier 2013 ch. 7;
-   NestFab Standard): each part is pushed to a contact position bottom-left; the sequence is improved by tabu/hill
+   a commercial nester's standard mode): each part is pushed to a contact position bottom-left; the sequence is improved by tabu/hill
    climbing with 1/2/3/4/N-opt moves; long parts early in the sequence get a lane along a plate edge. Constructive
    contact placement never leaves wedge gaps between plates: this is the single property our GLS plate pack lacks.
 5. **Two-axis pressure in the per-sheet objective** (Optalog squeezer cost = bbox height x 20 + pricer; Autodesk
@@ -120,7 +120,7 @@ to the one that happens to be last.
 4. **Insert-and-repair for narrow fits (engine, medium).** Evidence: iv' (P021 geometrically fits at 2/180 angles,
    refused by the single-part GLS). A warm start of `np_nest` from a given layout, with the frozen parts movable under
    a small penalty, turns insertion into the sparrow separation problem it already solves (Gardeyn & Wauters repair,
-   NestFab "renest", Optalog compaction with slide + rotate). Needed for the last 1-3 % per sheet, not for the strips.
+   a commercial nester's "renest", Optalog compaction with slide + rotate). Needed for the last 1-3 % per sheet, not for the strips.
 5. **Two-axis compaction for the remnant sheet only (already built by the main thread).** Evidence: the band
    experiment fails for plate groups (the strip packer cannot form a block of big plates on a reduced height), while
    it works on the 5-part leftover sheet (57 % -> 28 % bbox). Keep it as the last-sheet post-pass only.
