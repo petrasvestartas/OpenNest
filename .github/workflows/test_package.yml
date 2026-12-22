@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '9.0.x'   # SDK 8 stops with NU1107 on opennest_gh2
       - name: Build native engines (Windows x64)
         shell: bash
         run: |
@@ -54,8 +54,9 @@ jobs:
           dotnet build src/opennest_2/opennest_2.csproj -c Release
           dotnet build src/opennest_commands/opennest_commands.csproj -c Release
       - name: Build the Grasshopper 2 plug-in
-        continue-on-error: true
         run: dotnet build src/opennest_gh2/opennest_gh2.csproj -c Release
+      - name: Check the Grasshopper 2 plug-in without Rhino
+        run: dotnet run -c Release --project tools/gh2_test/gh2_test.csproj
       - uses: actions/download-artifact@v4
         with:
           name: mac-engines
@@ -78,11 +79,10 @@ jobs:
           for d in out/rhino8_windows_net out/rhino8_windows_net48; do
             for e in nfp_nest nest_physics nest_spectral; do test -f $d/$e.dll || { echo "missing $d/$e.dll"; exit 1; }; done
           done
-          if [ -f src/opennest_gh2/bin/Release/net8.0/opennest_gh2.rhp ]; then
-            mkdir -p out/rhino9_grasshopper2
-            cp src/opennest_gh2/bin/Release/net8.0/opennest_gh2.* out/rhino9_grasshopper2/
-            cp out/rhino8_windows_net/opennest_2.gha out/rhino8_windows_net/*nest*.dll out/rhino9_grasshopper2/
-          fi
+          mkdir -p out/rhino9_grasshopper2
+          cp src/opennest_gh2/bin/Release/net8.0/opennest_gh2.* out/rhino9_grasshopper2/
+          cp out/rhino8_windows_net/opennest_2.gha out/rhino8_windows_net/*nest*.dll out/rhino9_grasshopper2/
+          rm -f out/rhino9_grasshopper2/*.pdb
           echo "commit $GITHUB_SHA" > out/VERSION.txt
           find out -type f | sort
       - uses: actions/upload-artifact@v4
