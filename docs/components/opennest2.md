@@ -46,7 +46,7 @@ On-canvas settings shown on the component body (zoom in on the component to reve
 | Option | Type | Default | Range / Choices | Description |
 | --- | --- | --- | --- | --- |
 | **Rotations** | Number | 4 | 1 – 3600 | Orientations each part may try (360°/n). Default 4 = faster; raise it (e.g. 8) for tighter packing. The solver also tries angles that line up a part's longest edge, so 1 does **not** keep a part as drawn; use the part's own limit for that. A part's own **Rotations** value wins: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
-| **Packing** | Choice | Gravity | Box · Gravity · Squeeze · Bottom Left | How parts are pulled together. **Box**: smallest bounding rectangle. **Gravity**: compact towards one side of the sheet. **Squeeze**: smallest convex hull around all parts. **Bottom Left** currently works like Squeeze. |
+| **Packing** | Choice | Gravity | Box · Gravity · Squeeze · Bottom Left | How parts are pulled together. **Box**: smallest bounding rectangle. **Gravity**: compact towards one side of the sheet. **Squeeze**: smallest convex hull around all parts. **Bottom Left**: every part as far left as possible, then as low as possible. |
 | **Seed** | Number | 30 | 0 – 100000 | Random seed (same seed = same result). |
 | **Mutation** | Number | 10 | 0 – 100 | GA mutation rate. |
 | **Population** | Number | 10 | 1 – 100000 | GA population size — candidates evaluated per generation. |
