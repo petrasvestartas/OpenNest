@@ -188,6 +188,7 @@ path of the library you built, for example `build/nfp/nfp_nest.so`. The Python t
 | Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |
 | Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
 | `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |
+| Web service (Rust) | `cargo test --manifest-path src/opennest_service/Cargo.toml` |
 | Documentation | `python tools/check_docs.py`, then `mkdocs build --strict` |
 
 Test the command-line worker with an example job, then check the layout it wrote. The check measures the real gaps
