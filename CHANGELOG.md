@@ -9,6 +9,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > here anytime if you want more detail.
 
 ## [Unreleased]
+- **Changed: OpenNest3D is much faster** (48 to 286 times on seven test jobs) and gives the same layouts.
+- **Fixed: a part with more than about 1000 curves lost the rest of them** when its curves were sorted.
+- Changed: Rhino redraws the live preview only when the layout has changed; Rhino Objects finds the outline of an object faster.
 - feat(constructive): the part-by-part solver gives the same layouts faster, most of all with holes in parts; new search options, off by default; it now builds on Linux
 - fix(collision): with a sheet margin smaller than half the spacing, parts could stand slightly closer than the margin to the corners of a sheet hole
 - fix(collision): a time limit now also covers the passes after the nest; the modes 2 and 3 can still take longer than the limit
