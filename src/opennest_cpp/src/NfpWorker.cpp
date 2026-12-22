@@ -1206,39 +1206,29 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B,
             // Union in two levels: one piece of A against all of B first (their sums overlap in a
             // chain, not all at once), then the per-piece results. A single union of all pair sums
             // has to resolve every mutual crossing, which is quadratic in the number of pairs.
-            Clipper2Lib::Paths64 level;
+            // Every group is a region with its own holes, so two groups are always merged as
+            // subject and clip: as one flat path list a hole of one would cancel the other's fill.
+            std::vector<Clipper2Lib::Paths64> groups;
             bool ok = !ha.empty() && !hb.empty();
             for (auto& pa : ha) {
                 Clipper2Lib::Paths64 sums;
                 sums.reserve(hb.size());
                 for (auto& pb : hb) sums.push_back(convexdecomp::minkowskiConvex(pa, pb));
-                if (hb.size() == 1) { level.push_back(std::move(sums[0])); continue; }
+                if (hb.size() == 1) { groups.push_back(std::move(sums)); continue; }
                 Clipper2Lib::Clipper64 c;
-                c.AddSubject(sums);
+                c.AddSubject(sums);                 // convex, positive: a flat list is right here
                 Clipper2Lib::Paths64 part;
                 if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, part)) { ok = false; break; }
-                for (auto& q : part) level.push_back(std::move(q));
+                groups.push_back(std::move(part));
             }
             // merge the per-piece results pairwise (a balanced tree keeps the operands small)
-            std::vector<Clipper2Lib::Paths64> groups;
-            if (ok) {
-                const size_t per = std::max<size_t>(1, level.size() / std::max<size_t>(1, ha.size()));
-                const size_t chunk = per * 4;
-                for (size_t i = 0; i < level.size(); i += chunk) {
-                    Clipper2Lib::Clipper64 c;
-                    c.AddSubject(Clipper2Lib::Paths64(level.begin() + i, level.begin() + std::min(level.size(), i + chunk)));
-                    Clipper2Lib::Paths64 out;
-                    if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, out)) { ok = false; break; }
-                    groups.push_back(std::move(out));
-                }
-            }
             while (ok && groups.size() > 1) {
                 std::vector<Clipper2Lib::Paths64> next;
                 for (size_t i = 0; i < groups.size(); i += 2) {
                     if (i + 1 == groups.size()) { next.push_back(std::move(groups[i])); break; }
                     Clipper2Lib::Clipper64 c;
                     c.AddSubject(groups[i]);
-                    c.AddSubject(groups[i + 1]);
+                    c.AddClip(groups[i + 1]);
                     Clipper2Lib::Paths64 out;
                     if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, out)) { ok = false; break; }
                     next.push_back(std::move(out));

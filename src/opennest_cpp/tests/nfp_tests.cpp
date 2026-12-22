@@ -206,6 +206,15 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
     for (int i = 0; i < 5; i++) parts.push_back(poly(star(seed, 9 + 2 * i, 30, 120), i));
     parts.push_back(poly({{0, 0}, {220, 0}, {220, 30}, {30, 30}, {30, 160}, {0, 160}}, 5));               // L
     parts.push_back(poly({{0, 0}, {200, 0}, {200, 180}, {175, 180}, {175, 25}, {25, 25}, {25, 180}, {0, 180}}, 6));   // channel
+    // an open ring: the sums of one of its pieces with the pieces of another ring enclose a hole,
+    // which a flat union of the per-piece results cancelled against the other pieces (overlaps)
+    {
+        Ring c;
+        for (int k = 0; k <= 40; k++) { double a = 0.35 + (2 * M_PI - 0.7) * k / 40; c.push_back({100 * std::cos(a), 100 * std::sin(a)}); }
+        for (int k = 0; k <= 40; k++) { double a = 2 * M_PI - 0.35 - (2 * M_PI - 0.7) * k / 40; c.push_back({60 * std::cos(a), 60 * std::sin(a)}); }
+        parts.push_back(poly(c, 7));
+        parts.push_back(poly({{0, 0}, {150, 0}, {150, 30}, {0, 30}}, 8));
+    }
     const float angles[] = {0.f, 90.f, 180.f, 270.f, 45.f, 37.5f, 123.4560546875f /* 126419/1024 */, 301.7578125f};
     for (float a : angles) CHECK(NfpWorker::latticeAngle(a));
 
@@ -246,7 +255,7 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
             }
         }
     }
-    CHECK(compared == 147);
+    CHECK(compared == 243);
     CHECK(symConvex.sourcePieces.size() == parts.size());
     // the symmetric caches computed far fewer sums than (ordered pair, angle, angle) requests
     CHECK(sym.callCounter.load() < direct.callCounter.load() + 1 || direct.callCounter.load() == 0);
