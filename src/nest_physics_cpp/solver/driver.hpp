@@ -71,6 +71,8 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
     for (auto& p : pts) if (clean.empty() || !(clean.back() == p)) clean.push_back(p);
     if (!clean.empty() && clean.size() >= 2 && clean.front() == clean.back()) clean.pop_back();
     if (clean.size() < 3) return std::nullopt;
+    if (g_geom_fixes) clean = remove_short_edges(std::move(clean));
+    if (clean.size() < 3) return std::nullopt;
     try {
         Polygon raw = Polygon::create(clean);
         Point c = raw.centroid();
@@ -127,6 +129,15 @@ inline f32 min_bounding_height(const Polygon& p, int samples) {
         f32 h = mx - mn; if (h < best) best = h;
     }
     return best;
+}
+
+// Is this part too tall for a sheet of height h? With NP_EXACT_FIT the answer is the sampler's own (it honours fixed
+// and discrete rotations); before, only the bbox height sampled over ALL angles was compared, so a grain-locked part
+// that did not fit went into the strip and made the whole nest fail.
+inline bool too_tall(const Part& part, f32 h, int samples) {
+    if (!part.collision_shape) return false;
+    if (g_exact_fit) return !fits_strip_height(part, h);
+    return min_bounding_height(*part.collision_shape, samples) > h * 1.001f;
 }
 
 // Re-id a subset of master parts to consecutive ids 0..k-1 (StripInstance indexes by position).
@@ -213,6 +224,18 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
     f32 total_area = 0.0f;
     for (auto& pr : parts) total_area += pr.first.area() * (f32)pr.second;
     f32 init_width = total_area / fixed_height; // 100%-density width
+
+    // A part that fits the height only exactly would have to TOUCH both strip edges, and the collision engine counts
+    // touching as a collision: give such a strip a hair of headroom (4e-6 of its height, 1/25 of bounds_tol). Strips
+    // without an exact-fit part are not changed.
+    if (g_exact_fit) {
+        const f32 h = fixed_height;
+        for (const auto& pr : parts)
+            if (!fits_strip_height(pr.first, h, 2e-6f * h) && fits_strip_height(pr.first, h)) {
+                fixed_height = h * (1.0f + 4e-6f);
+                break;
+            }
+    }
 
     Strip strip(fixed_height, collision_cfg, part_modify(), init_width);
     if (holes && !holes->empty()) strip.set_holes(*holes);
@@ -635,8 +658,7 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
         if (per_sheet_dims && !per_sheet_dims->empty()) {
             std::vector<usize> fit_now;
             for (usize g : remaining) {
-                const Polygon* cs = parts[g].first.collision_shape.get();
-                if (cs && min_bounding_height(*cs, 90) > cur_h * 1.001f) defer.push_back(g);
+                if (too_tall(parts[g].first, cur_h, 90)) defer.push_back(g);
                 else fit_now.push_back(g);
             }
             remaining.swap(fit_now);
@@ -820,9 +842,7 @@ inline Sheets prio_fill_one(const std::vector<std::pair<Part, usize>>& parts, co
     // Same deferral as greedy_fill's sheet 0 (mixed sizes only): a part too tall for this sheet stays off.
     std::vector<usize> offered0, defer;
     for (usize i = 0; i < parts.size(); ++i) {
-        const Polygon* cs = parts[i].first.collision_shape.get();
-        if (per_sheet_dims && !per_sheet_dims->empty() && cs && min_bounding_height(*cs, 90) > cur_h * 1.001f)
-            defer.push_back(i);
+        if (per_sheet_dims && !per_sheet_dims->empty() && too_tall(parts[i].first, cur_h, 90)) defer.push_back(i);
         else offered0.push_back(i);
     }
     // A cancel already pending, or nothing that fits: greedy_fill's own handling, unchanged.

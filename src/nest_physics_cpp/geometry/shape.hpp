@@ -52,6 +52,10 @@ struct SourceShape {
 
     Polygon convert_to_internal() const {
         Polygon internal = shape.transform_clone(pre_transform.compose());
+        if (g_geom_fixes) {   // centering rounds the vertices: rebuild if that left (nearly) coincident ones
+            std::vector<Point> kept = remove_short_edges(internal.vertices);
+            if (kept.size() != internal.vertices.size()) internal = Polygon::create(std::move(kept));
+        }
         if (modify_config.offset && *modify_config.offset != 0.0f)
             internal = offset_shape(internal, modify_mode, *modify_config.offset);
         if (modify_config.simplify_tolerance) {

@@ -1,0 +1,96 @@
+// Regression tests of the geometry kernel and the overlap loss (headers only, no DLL, no test framework).
+// Cases marked (jagua-rs) are the ones fixed upstream in jagua-rs 2.0.0 (#137, #138), re-expressed for this port.
+#include "../solver/driver.hpp"
+#include <cstdio>
+#include <cstring>
+
+using namespace nest;
+
+static int g_failed = 0;
+#define CHECK(cond) do { if (!(cond)) { ++g_failed; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } } while (0)
+
+static Polygon poly(std::vector<Point> p) { return Polygon::create(std::move(p)); }
+static std::vector<Point> rect(f32 x, f32 y, f32 w, f32 h) { return {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}; }
+static bool near_eq(f32 a, f32 b, f32 tol) { return std::fabs(a - b) <= tol; }
+
+static void geometry() {
+    // (jagua-rs) cross products of absolute coordinates cancel far from the origin
+    const Point c = poly(rect(4096, 4096, 1, 1)).centroid();
+    CHECK(c.x == 4096.5f && c.y == 4096.5f);
+    // (jagua-rs) hull sorted by x only loses (0,0)
+    CHECK(near_eq(poly({{0, 1}, {0, 0}, {1, 0}, {10, 10}, {0, 2}}).diameter, std::sqrt(200.0f), 1e-4f));
+    // (jagua-rs) thin arms lie between all node centres of the first pole search depth
+    CHECK(poly({{0, 0}, {100, 0}, {100, 0.01f}, {0.01f, 0.01f}, {0.01f, 100}, {0, 100}}).poi.radius > 0.0f);
+    // (jagua-rs) no representable point inside: an exception, not a hang or an assert
+    bool threw = false;
+    try { poly(rect(16777216.0f, 0, 2, 2)); } catch (const std::exception&) { threw = true; }
+    CHECK(threw);
+    // (jagua-rs) closing a concavity measures the region it removes, including its closing vertex
+    const Polygon notch = poly({{0, 0}, {10, 0}, {10, 10}, {6, 10}, {6, 1}, {4, 1}, {4, 10}, {0, 10}});
+    CHECK(close_narrow_concavities(notch, ShapeModifyMode::Inflate, {0.2f, 0.15f}).n_vertices() == 8);
+    CHECK(close_narrow_concavities(notch, ShapeModifyMode::Inflate, {0.2f, 0.25f}).n_vertices() == 6);
+    const Polygon spike = poly({{0, 0}, {0, 1}, {1, 2}, {-10, 0}, {-5, 0.5f}});
+    CHECK(close_narrow_concavities(spike, ShapeModifyMode::Inflate, {1.0f, 0.1f}).area >= spike.area);
+    // (jagua-rs) edges that collapse under rounding are removed; a dense run is thinned, not deleted
+    CHECK(remove_short_edges({{0, 0}, {100, 0}, {100, 100}, {50.00001f, 100}, {50, 100}, {0, 100}, {0, 1e-6f}}).size() == 5);
+}
+
+static void parts() {
+    ROT_N_SAMPLES = 16;
+    CHECK(build_part(0, rect(0, 0, 1000, 0.3f)).has_value());     // was dropped: "no pole found"
+    CHECK(build_part(0, rect(0, 0, 3000, 1)).has_value());
+    const Part free_part = *build_part(0, rect(7, 9, 400, 1000)), fixed = *build_part(0, rect(7, 9, 400, 1000), nullptr, nullptr, 1);
+    CHECK(fits_strip_height(fixed, 1000));                          // exact fit is one candidate, not none
+    CHECK(!fits_strip_height(fixed, 999) && !fits_strip_height(fixed, 400));
+    CHECK(fits_strip_height(free_part, 400) && !fits_strip_height(free_part, 399));
+}
+
+static bool engine_collides(const Polygon& placed, const Polygon& candidate) {
+    std::vector<Obstacle> st;
+    st.emplace_back(ObstacleRef::exterior(), std::make_shared<Polygon>(poly(rect(-1, -1, 60, 60))), false);
+    CollisionEngine e(Rect(-2, -2, 60, 60), std::move(st), CollisionConfig{});
+    e.register_obstacle(Obstacle(ObstacleRef::placed_item(0, RigidTransform(), NULL_KEY), std::make_shared<Polygon>(placed), true));
+    return e.detect_poly_collision(candidate, NoFilter{});
+}
+
+static void containment() {
+    // A 2x2 square lying flush inside a concave part, its bottom side a rounding error below the part's.
+    auto host = [](f32 dy) {
+        return poly({{0, dy}, {5, dy}, {5, 5 + dy}, {4, 5 + dy}, {3, 3 + dy}, {2, 2 + dy}, {0, 1 + dy}});
+    };
+    int missed = 0;
+    for (f32 dy : {0.0f, 1.5e-7f, 2.5e-7f, 5e-7f, 1e-6f})
+        for (f32 x : {2.0f, 2.000001f, 2.0000067f, 2.00002f}) {
+            const Polygon square = poly(rect(x, 0, 2, 2));
+            missed += !engine_collides(host(dy), square) + !engine_collides(square, host(dy));
+        }
+    CHECK(missed == 0);
+    CHECK(engine_collides(poly(rect(10, 10, 3, 3)), poly(rect(10, 10, 3, 3))));   // coincident twins
+    CHECK(!engine_collides(poly(rect(10, 10, 3, 3)), poly(rect(13.001f, 10, 3, 3))));
+    CHECK(!engine_collides(host(0), poly(rect(0, 3, 1, 1))));                     // in the bbox, outside the part
+}
+
+static void loss() {
+    auto pair_loss = [](f32 dx, f32 scale) {
+        const Part a = *build_part(0, rect(0, 0, 40 * scale, 30 * scale));
+        const Polygon& s = *a.collision_shape;
+        return pairwise_overlap_loss(s, s.transform_clone(RigidTransform(0, dx * scale, 0).compose()));
+    };
+    f32 prev = std::numeric_limits<f32>::max();
+    for (f32 dx = 0; dx < 80; dx += 2) {   // falls as the pair separates (concentric pole rings ripple by < 1 %), never 0
+        const f32 l = pair_loss(dx, 1);
+        CHECK(l > 0 && l < 1.01f * prev);
+        prev = l;
+    }
+    for (f32 dx : {5.0f, 35.0f, 60.0f})                                                                      // unit-invariant
+        for (f32 s : {0.001f, 25.4f}) CHECK(near_eq(pair_loss(dx, s) / (s * s) / pair_loss(dx, 1), 1.0f, 1e-3f));
+}
+
+// --old: run with the pre-2026-12 behaviour; the cases that then FAIL are the defects the switches fix.
+int main(int argc, char** argv) {
+    if (argc > 1 && std::strcmp(argv[1], "--old") == 0)
+        g_geom_fixes = g_robust_contain = g_exact_fit = g_area_loss = false;
+    geometry(); parts(); containment(); loss();
+    std::printf(g_failed ? "np_geom_test: %d FAILED\n" : "np_geom_test: all passed\n", g_failed);
+    return g_failed ? 1 : 0;
+}

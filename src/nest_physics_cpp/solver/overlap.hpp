@@ -12,48 +12,38 @@ namespace nest {
 using namespace nest;
 
 // ---- overlap_proxy.rs : Algorithm 3 ----
-// SoA + omp-simd rewrite of the hot pole-pair loop (mirrors the Rust std::simd CirclesSoA path the
-// port had dropped): copying sp2's poles into contiguous float arrays + `#pragma omp simd` lets the
-// compiler vectorize the inner reduction under -O3 -march=native -fopenmp-simd WITHOUT the global
-// FP reordering of -ffast-math. TUNING-FORK NOTE: the per-p1 grouped reduction differs from the
-// scalar version only in FP rounding order (numerically equivalent; affects only the heuristic
-// gradient, never the exact final overlap check). Thread-safe (all buffers are stack-local).
+// Structure-of-arrays form that vectorises (4 lanes on SSE2 / NEON) under plain -O2/-O3 and MSVC /O2, no fast-math:
+//   * no branch: max(pd, eps^2 / (2 eps - min(pd, eps))) IS the paper's decay. For pd >= eps the quotient is eps, for
+//     pd < eps it is >= pd because (eps - pd)^2 >= 0.
+//   * the sum runs over four fixed lanes, so its order (and the result) does not depend on the compiler's choice.
 inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon) {
     constexpr usize CAP = 128; // >= max poles generated (the pole-limit caps generation below this)
-    f32 x2[CAP], y2[CAP], r2[CAP];
-    usize n2 = sp2.poles.size();
-    if (n2 > CAP) n2 = CAP;
+    f32 x2[CAP], y2[CAP], r2[CAP], v[CAP + 4];
+    const usize n2 = std::min(sp2.poles.size(), CAP);
     for (usize j = 0; j < n2; ++j) {
         x2[j] = sp2.poles[j].center.x;
         y2[j] = sp2.poles[j].center.y;
         r2[j] = sp2.poles[j].radius;
     }
     const f32 two_eps = 2.0f * epsilon, eps2 = epsilon * epsilon;
-    f32 total_overlap = 0.0f;
+    f32 lane[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     for (const auto& p1 : sp1.poles) {
         const f32 x1 = p1.center.x, y1 = p1.center.y, r1 = p1.radius;
-        f32 acc = 0.0f;
-        #pragma omp simd reduction(+ : acc)
         for (usize j = 0; j < n2; ++j) {
-            f32 dx = x1 - x2[j], dy = y1 - y2[j];
-            f32 dist = std::sqrt(dx * dx + dy * dy);
-            f32 pd = (r1 + r2[j]) - dist;
-            f32 pd_decay = (pd >= epsilon) ? pd : eps2 / (two_eps - pd);
-            acc += pd_decay * min_f(r1, r2[j]);
+            const f32 dx = x1 - x2[j], dy = y1 - y2[j];
+            const f32 pd = (r1 + r2[j]) - std::sqrt(dx * dx + dy * dy);
+            const f32 decay = eps2 / (two_eps - (pd < epsilon ? pd : epsilon));
+            v[j] = (pd > decay ? pd : decay) * (r1 < r2[j] ? r1 : r2[j]);
         }
-        total_overlap += acc;
+        for (usize j = n2; j < n2 + 4; ++j) v[j] = 0.0f;
+        for (usize j = 0; j < n2; j += 4)
+            for (usize l = 0; l < 4; ++l) lane[l] += v[j + l];
     }
-    total_overlap *= PI_F;
-    return total_overlap;
+    return ((lane[0] + lane[1]) + (lane[2] + lane[3])) * PI_F;
 }
 
-// Penetration-depth proxy (A/B alternative to the area proxy): aggregates the SAME pole-pair
-// penetration pd=(r1+r2)-dist as DEPTH-DOMINANT (max + small*sum) instead of area-weighted, so a
-// deep thin interpenetration reads large (not ~0 as in the area proxy) and the relax loop is pulled
-// toward true separability. Gated by USE_DEPTH_PROXY so the area path stays bit-identical.
-#ifndef USE_DEPTH_PROXY
-#define USE_DEPTH_PROXY 1  // default ON: penetration-depth proxy packs tighter (44 vs 42 @5000i).
-#endif                     // build with -DUSE_DEPTH_PROXY=0 for the faithful area-proxy baseline.
+// Penetration-depth proxy, the default until 2026-12 (NP_PAIR_LOSS=depth, NP_LEGACY=1): aggregates the same
+// pole-pair penetrations as max + small*sum instead of weighting them by pole radius.
 inline constexpr f32 DEPTH_SUM_W = 0.05f;
 
 inline f32 overlap_depth_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon) {
@@ -98,18 +88,20 @@ inline f32 shape_size_penalty(const Polygon& s1, const Polygon& s2) {
     return std::sqrt(p1 * p2);
 }
 
+// NP_PAIR_LOSS=area (default) | depth. The area proxy is sparrow's: a pair loss of sqrt(area) x hull length, the same
+// length^2 as the container loss, so the balance between the two does not depend on the document unit. The depth proxy
+// is a length^1.5 with a length^2 offset (epsilon^2): in a mm document that constant exceeds the depth itself and
+// flattens the loss, in a metre document it vanishes. Measured in EXPERIMENT_LOG_COLLISION.md.
+inline bool g_area_loss = true;
+
 // Algorithm 4
 inline f32 pairwise_overlap_loss(const Polygon& s1, const Polygon& s2) {
     f32 epsilon = max_f(s1.diameter, s2.diameter) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
-#if USE_DEPTH_PROXY
-    // depth is ~linear (a length) -> drop the outer sqrt that linearized area; shrink the hull patch
+    if (g_area_loss)
+        return std::sqrt(overlap_area_proxy(s1.surrogate_ref(), s2.surrogate_ref(), epsilon) + epsilon * epsilon) *
+               shape_size_penalty(s1, s2);
     f32 p = overlap_depth_proxy(s1.surrogate_ref(), s2.surrogate_ref(), epsilon) + epsilon * epsilon;
     return p * std::sqrt(shape_size_penalty(s1, s2));
-#else
-    f32 overlap_proxy = overlap_area_proxy(s1.surrogate_ref(), s2.surrogate_ref(), epsilon) + epsilon * epsilon;
-    f32 penalty = shape_size_penalty(s1, s2);
-    return std::sqrt(overlap_proxy) * penalty;
-#endif
 }
 
 inline f32 containment_overlap_loss(const Polygon& s, Rect c_bbox) {
@@ -136,12 +128,12 @@ struct OverlapEntry {
     f32 weighted_loss() const { return loss == 0.0f ? 0.0f : weight * loss; }
 };
 
-// NP_LOSS_GUARD=1 (default off): cap every GLS weight at g_gls_weight_cap (1e20) so weighted losses stay
-// finite. Without it a saturated weight is +inf, every worker's total weighted loss is +inf, and the
+// NP_LOSS_GUARD (default ON; NP_LEGACY=1 or NP_LOSS_GUARD=0 switches it off): cap every GLS weight at
+// g_gls_weight_cap (1e10, the value of sparrow b8ef033 / #190) so weighted losses stay finite. Without it a saturated weight is +inf, every worker's total weighted loss is +inf, and the
 // best-of-N pick in relax_round (`wl < best_wl`) silently degrades to "worker 0". Changes nothing while all
 // weights stay below the cap. g_gls_overflows counts weight updates that ended at +inf (diagnostic only).
-inline bool g_loss_guard = false;
-inline f32 g_gls_weight_cap = 1e20f;
+inline bool g_loss_guard = true;
+inline f32 g_gls_weight_cap = 1e10f;
 inline std::atomic<long long> g_gls_overflows{0};
 inline std::atomic<long long> g_gls_nan_hazards{0};   // of those, entries with zero loss: weight x loss would be NaN without the guard
 

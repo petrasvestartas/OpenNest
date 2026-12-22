@@ -41,8 +41,13 @@ struct InitialPlacer {
     Rng rng;
     SampleConfig sample_config;
 
+    f32 width_limit = 0.0f;
+
     InitialPlacer(StripInstance inst, Rng rng_, SampleConfig sc)
-        : instance(inst), prob(inst), rng(rng_), sample_config(sc) {}
+        : instance(inst), prob(inst), rng(rng_), sample_config(sc) {
+        for (const auto& [part, qty] : instance.parts) width_limit += 2.0f * part.collision_shape->diameter * (f32)qty;
+        width_limit = max_f(width_limit, 8.0f * prob.strip_width());
+    }
 
     std::optional<Placement> find_placement(usize part_id) {
         const Part& part = instance.part(part_id);
@@ -53,12 +58,15 @@ struct InitialPlacer {
         return std::nullopt;
     }
 
+    // Sparrow's LBF growth limit (lbf.rs): 2 x the summed diameters. The strip never has to be wider to hold every
+    // part side by side, so reaching it means the part cannot be placed at all. (8 x the start width keeps the limit
+    // away from strips that are wide because of sheet keep-out holes.)
     void place_item(usize part_id) {
-        auto p = find_placement(part_id);
-        if (p) { prob.place_item(*p); }
-        else {
-            prob.change_strip_width(prob.strip_width() * 1.2f);
-            place_item(part_id);
+        while (true) {
+            if (auto p = find_placement(part_id)) { prob.place_item(*p); return; }
+            const f32 next = prob.strip_width() * 1.2f;
+            if (!(next < width_limit)) throw std::runtime_error("initial placement: a part does not fit the strip height");
+            prob.change_strip_width(next);
         }
     }
 

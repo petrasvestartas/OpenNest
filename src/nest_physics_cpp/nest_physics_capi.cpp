@@ -1,5 +1,5 @@
 // Implementation of the nest_physics C ABI (see nest_physics_capi.h). Drives the SAME solver as the
-// CLI exe via solver/driver.hpp (penetration-depth overlap proxy, USE_DEPTH_PROXY=1 by default).
+// CLI exe via solver/driver.hpp (sparrow's area overlap proxy).
 #include "solver/driver.hpp"
 #include "solver/bin_driver.hpp"
 #include "solver/group_fill.hpp"
@@ -764,6 +764,12 @@ static int np_nest_impl(
         // switches it off (=0) or sets it. See README "Defaults".
         bool legacy = false;
         if (const char* e = std::getenv("NP_LEGACY")) legacy = (std::atoi(e) != 0);
+        g_geom_fixes = !legacy;
+        if (const char* e = std::getenv("NP_GEOM_FIXES")) g_geom_fixes = (std::atoi(e) != 0);
+        g_robust_contain = !legacy;
+        if (const char* e = std::getenv("NP_ROBUST_CONTAIN")) g_robust_contain = (std::atoi(e) != 0);
+        g_exact_fit = !legacy;
+        if (const char* e = std::getenv("NP_EXACT_FIT")) g_exact_fit = (std::atoi(e) != 0);
         g_smart_rot = !legacy;
         if (const char* e = std::getenv("NP_SMART_ROT")) g_smart_rot = (std::atoi(e) != 0);
         // NP_SIMPL_MAXDEV (model units): cap the collision-outline simplification error (shape.hpp). Must be
@@ -771,14 +777,16 @@ static int np_nest_impl(
         // Upstream-sync switches (README "Upstream sync"); all default off => byte-identical.
         //   NP_SIMPL_BBOX=1       simplification never moves a vertex outside the source bbox (before build_part)
         //   NP_MIN_WIDTH_STOP=1|2 conservative minimum strip width stops exploration / compression
-        //   NP_LOSS_GUARD=1       cap GLS weights (NP_LOSS_GUARD_CAP, default 1e20) so weighted losses stay finite
+        //   NP_LOSS_GUARD=0       do not cap GLS weights (cap: NP_LOSS_GUARD_CAP, default 1e10 as in sparrow #190)
         g_simpl_bbox = !legacy;
         if (const char* e = std::getenv("NP_SIMPL_BBOX")) g_simpl_bbox = (std::atoi(e) != 0);
         g_min_width_stop = 0;
         if (const char* e = std::getenv("NP_MIN_WIDTH_STOP")) { int v = std::atoi(e); if (v > 0) g_min_width_stop = v; }
-        g_loss_guard = false;
+        g_area_loss = !legacy;
+        if (const char* e = std::getenv("NP_PAIR_LOSS")) g_area_loss = (e[0] != 'd');   // area (default) | depth
+        g_loss_guard = !legacy;
         if (const char* e = std::getenv("NP_LOSS_GUARD")) g_loss_guard = (std::atoi(e) != 0);
-        g_gls_weight_cap = 1e20f;
+        g_gls_weight_cap = 1e10f;
         if (const char* e = std::getenv("NP_LOSS_GUARD_CAP")) { float v = (float)std::atof(e); if (v >= 1.0f) g_gls_weight_cap = v; }
         g_gls_overflows.store(0, std::memory_order_relaxed);
         g_gls_nan_hazards.store(0, std::memory_order_relaxed);
@@ -1042,8 +1050,7 @@ static int np_nest_impl(
         for (const auto& d : sheet_dims) tallest = max_f(tallest, d.second);
         std::vector<char> oversized((size_t)NP_all, 0);
         for (int i = 0; i < NP_all; ++i)
-            if (parts[(size_t)i].first.collision_shape &&
-                min_bounding_height(*parts[(size_t)i].first.collision_shape, 180) > tallest * 1.001f)
+            if (too_tall(parts[(size_t)i].first, tallest, 180))
                 oversized[(size_t)i] = 1;
         std::vector<char> hf_deferred((size_t)NP_all, 0);
         std::vector<HolePair> hf_pairs;

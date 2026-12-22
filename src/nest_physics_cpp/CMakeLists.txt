@@ -69,6 +69,11 @@ if(NEST_PHYSICS_BUILD_BENCH)
         find_package(Threads REQUIRED)
         target_link_libraries(np_bench PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
     endif()
+    # Geometry-kernel regression tests: header-only, run `np_geom_test`, exit code 0 = passed.
+    add_executable(np_geom_test bench/np_geom_test.cpp)
+    if(NOT MSVC)
+        target_link_libraries(np_geom_test PRIVATE Threads::Threads)
+    endif()
 endif()
 
 # Optional standalone CLI (the original `g++ nest_physics.cpp -o nest_physics`); off by default.

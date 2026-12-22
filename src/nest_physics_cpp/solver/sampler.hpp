@@ -16,7 +16,20 @@ struct SampleConfig {
 };
 inline constexpr SampleConfig INITIAL_SAMPLE_CONFIG{1000, 0, 3};
 
-struct FRange { f32 start, end; bool is_empty() const { return start >= end; } };
+// NP_EXACT_FIT (default ON; NP_LEGACY=1 or NP_EXACT_FIT=0 restores the old behaviour): a part exactly as tall as the
+// strip has ONE feasible y, not none (sparrow #159: equal range ends are one candidate). The range is computed in f32
+// from a centred bbox, so it can also come out a rounding error below zero: that is the same single candidate.
+inline bool g_exact_fit = true;
+inline constexpr f32 EXACT_FIT_TOL = 1e-6f;   // x container span; well inside the exit check's bounds_tol
+
+struct FRange { f32 start, end; bool is_empty() const { return g_exact_fit ? !(start <= end) : start >= end; } };
+// Positions of [lo, hi] inside [c_min, c_max].
+inline FRange container_range(f32 c_min, f32 c_max, f32 lo, f32 hi) {
+    FRange r{c_min - lo, c_max - hi};
+    if (g_exact_fit && r.start > r.end && r.start - r.end <= EXACT_FIT_TOL * (c_max - c_min))
+        r.start = r.end = 0.5f * (r.start + r.end);
+    return r;
+}
 inline FRange intersect_range(FRange a, FRange b) { return {max_f(a.start, b.start), min_f(a.end, b.end)}; }
 
 // ---- uniform_sampler.rs ----
@@ -134,6 +147,22 @@ inline std::vector<std::pair<f32, Rect>> smart_rot_bboxes(const Part& part) {
     return out;
 }
 
+// Can the sampler place this part in a strip of this height at all (at any orientation the part may take)? A part it
+// cannot place makes the initial placement fail for EVERY part of the strip, so callers set such parts aside first.
+// `slack` (negative allowed) demands that much more room than an exact fit.
+inline bool fits_strip_height(const Part& part, f32 height, f32 slack = 0.0f) {
+    height -= slack;
+    auto fits = [&](const Rect& rb) { return !container_range(0.0f, height, rb.y_min, rb.y_max).is_empty(); };
+    if (part.smart_rots && part.allowed_rotation.kind == RotationKind::Continuous)
+        for (const auto& e : *part.smart_rots) if (fits(e.second)) return true;
+    if (part.rot_bboxes) {
+        for (const auto& e : *part.rot_bboxes) if (fits(e.second)) return true;
+        return false;
+    }
+    for (const auto& e : rotated_bboxes(part)) if (fits(e.second)) return true;
+    return false;
+}
+
 struct UniformBBoxSampler {
     std::vector<RotEntry> rot_entries;
     std::vector<RotEntry> smart_entries;   // empty unless the part carries a smart set (NP_SMART_ROT)
@@ -144,8 +173,8 @@ struct UniformBBoxSampler {
 
         std::vector<RotEntry> rot_entries, smart_entries;
         auto consider_into = [&](std::vector<RotEntry>& dst, f32 r, const Rect& rb) {
-            FRange cont_x{container_bbox.x_min - rb.x_min, container_bbox.x_max - rb.x_max};
-            FRange cont_y{container_bbox.y_min - rb.y_min, container_bbox.y_max - rb.y_max};
+            FRange cont_x = container_range(container_bbox.x_min, container_bbox.x_max, rb.x_min, rb.x_max);
+            FRange cont_y = container_range(container_bbox.y_min, container_bbox.y_max, rb.y_min, rb.y_max);
             FRange x_range = intersect_range(cont_x, sample_x);
             FRange y_range = intersect_range(cont_y, sample_y);
             if (x_range.is_empty() || y_range.is_empty()) return;
