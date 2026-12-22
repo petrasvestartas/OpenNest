@@ -53,13 +53,13 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
 
-            pManager.AddBrepParameter( "Surfaces", "Surfaces", "Planar boundary surfaces.\n If you want to nest multiple sheets partition surfaces into the data-tree.", GH_ParamAccess.list);
-            pManager.AddNumberParameter("Simplify", "Simplify", "segment divisions \n0 takes only ends \nx>0 divides by distance \nx<0 max 3 points per sub-segment)", GH_ParamAccess.item,  -100);
-            pManager.AddBooleanParameter("Hull", "Hull", "Use the convex hull of each simplified outline.", GH_ParamAccess.item, false );
-            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part.", GH_ParamAccess.list);
-            pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nParts: outer grows / holes shrink so placed parts keep this gap.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
+            pManager.AddBrepParameter( "Surfaces", "Surfaces", "Planar surfaces, one part each; trimmed holes are read from the surface.\nEach data-tree branch gives its own Geometry, which the solvers nest as a separate batch.", GH_ParamAccess.list);
+            pManager.AddNumberParameter("Simplify", "Simplify", "How curves become polygons for nesting (your original curves are returned).\n0 = keep every vertex; curves are sampled finely.\nx>0 = simplify: curves are divided into pieces of about this length and smaller details are dropped. Faster to nest; keep it small compared with the notches other parts must fit into.\nx<0 = automatic: curves are sampled finely and straight runs are merged (the size of the number has no effect).", GH_ParamAccess.item,  -100);
+            pManager.AddBooleanParameter("Hull", "Hull", "Replace each outline with its convex hull for nesting: faster, but it closes all notches, so no part can use them.", GH_ParamAccess.item, false );
+            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part: one value for all parts, or one per part (a shorter list repeats). Empty = 1.", GH_ParamAccess.list);
+            pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nEach outline grows by this value and its holes shrink by it, so the gap between two parts is 2 x Offset.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
             pManager.AddIntegerParameter("Rotations", "Rotations",
-                "OPTIONAL per-part rotation constraint (one value per part, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).\n" +
@@ -74,6 +74,9 @@ namespace opennest_2
             pManager[5].Optional = true;   // Rotations
             pManager[6].Optional = true;   // Attributes
         }
+
+        // Definitions saved by older versions get the input access registered above, see SavedInputs.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => SavedInputs.Read(this, reader, base.Read);
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
@@ -154,32 +157,27 @@ namespace opennest_2
             List<GeometryBase[]> attributes_geometries = new List<GeometryBase[]>();
             for (int j = 0; j < geo_current.Count; j++)
             {
+                if (geo_current[j] == null || geo_current[j].Faces.Count == 0)
+                {
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + j + " is empty and was left out.");
+                    curves.Add(new Curve[0]);   // keeps the other parts in step with Copies, Rotations and Attributes
+                    continue;
+                }
 
                 if (geo_current[j].Faces.Count != 1)
                     this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Brep must contain only one face, current face count: " + geo_current[j].Faces.Count.ToString());
-                if (geo_current[j].Faces[0].IsPlanar(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance*2) == false)
+                if (geo_current[j].Faces[0].IsPlanar(nest_rhino_lib.outline_input.tolerance()*2) == false)
                     this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Input must be a planar surface");
 
-                List<Curve> boundary_curves_exploded = new List<Curve>();
-                foreach (BrepEdge edge in geo_current[j].Edges)
-                {
-                    // Find only the naked edges 
-                    if (edge.Valence == EdgeAdjacency.Naked)
-                    {
-                        Curve crv = edge.DuplicateCurve();
-                        if (null != crv)
-                        boundary_curves_exploded.Add(crv);
-                    }
-                }
-
-                double tol = 2.1 * Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
-                Curve[] boundary_curves = Curve.JoinCurves(boundary_curves_exploded, tol);
-
+                Curve[] boundary_curves = nest_rhino_lib.outline_input.surface_loops(geo_current[j]);
+                if (boundary_curves.Length == 0)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + j + " has no boundary (a closed solid?) and was left out.");
                 curves.Add(boundary_curves);
-
-
-                if (copies.Count == 0)
-                    copies.Add(1);
+            }
+            if (curves.Sum(c => c.Length) == 0)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No outline to nest. Surfaces need planar surfaces.");
+                return;
             }
 
             // Attribute matching. Surfaces is LIST access, so a DATA-TREE of surfaces (BATCHED nesting) makes GH
@@ -209,10 +207,6 @@ namespace opennest_2
                         : "Attributes tree doesn't match the parts; attributes ignored.");
 
 
-            for (int i = copies.Count; i< curves.Count; i++)
-            {
-                copies.Add(copies[i%copies.Count]);
-            }
 
 
 

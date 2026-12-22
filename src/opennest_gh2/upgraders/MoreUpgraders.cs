@@ -13,9 +13,8 @@ namespace opennest_gh2.upgraders
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new OpenNest1Component();
-            // GH1: Sheets0 Geo1 Spacing2 Placement3 Tolerance4 Rotations5 Iterations6 Seed7 Tries8 Reset9 Run10
-            // GH2: Sheets0 Geo1 Spacing2 Placement3 Tolerance4 Rotations5 Iterations6 Seed7 Run8
-            Up.Safe(() => c.TransferInputs(g, new[] { (0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (10, 8) }));
+            // GH1 and GH2: Sheets0 Geo1 Spacing2 Placement3 Tolerance4 Rotations5 Iterations6 Seed7 Reset8 Run9 InputOrder10
+            Up.Safe(() => c.TransferInputs(g, new[] { (0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8), (9, 9), (10, 10) }));
             Up.Safe(() => c.TransferOutputs(g, new[] { (0, 0), (1, 1), (2, 2), (3, 3), (4, 4) }));
             Up.Safe(() => c.TransferInstanceId(g));
             return g;

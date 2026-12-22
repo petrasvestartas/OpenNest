@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Grasshopper;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
@@ -51,13 +52,13 @@ namespace opennest_2
        
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddTextParameter("Layer", "Layer", "Boundary layer in Rhino you need to create to select objects. ", GH_ParamAccess.item);
-            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies must be equal to tree branches, number of guids inputs is treated as a separate branch", GH_ParamAccess.list, new List<int> { 1 });
-            pManager.AddNumberParameter("Simplify", "Simplify", "Optional [divisions, hull].\ndivisions: 0 = keep polyline vertices as-is (no simplification, DEFAULT); x>0 divides curved segments by distance; x<0 max 3 points per sub-segment.\nhull (2nd value, 0/1): replace each part with its convex hull. One value is fine (hull defaults 0).", GH_ParamAccess.list, new List<double> { 0, 0 });
-            pManager.AddNumberParameter("Sort", "Sort", "Sort polylines.", GH_ParamAccess.item, 1);
-            pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nParts: outer grows / holes shrink so placed parts keep this gap.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
+            pManager.AddTextParameter("Layer", "Layer", "Name of the Rhino layer with the part outlines (curves). Objects on other layers become attributes of the part.", GH_ParamAccess.item);
+            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part (each guid branch is one part): one value for all parts, or one per part (a shorter list repeats). Empty = 1.", GH_ParamAccess.list, new List<int> { 1 });
+            pManager.AddNumberParameter("Simplify", "Simplify", "Optional [divisions, hull].\ndivisions: 0 = keep every vertex, curves are sampled finely (DEFAULT); x>0 = simplify, curves are divided into pieces of about this length; x<0 = automatic, straight runs are merged.\nhull (2nd value, 0/1): replace each part with its convex hull (closes all notches). One value is fine (hull defaults 0).", GH_ParamAccess.list, new List<double> { 0, 0 });
+            pManager.AddNumberParameter("Sort", "Sort", "Order of the curves inside each part: 0 = as supplied, 1 = by containment with open and closed curves separated, any other value = by containment only.", GH_ParamAccess.item, 1);
+            pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nEach outline grows by this value and its holes shrink by it, so the gap between two parts is 2 x Offset.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
             pManager.AddIntegerParameter("Rotations", "Rotations",
-                "OPTIONAL per-part rotation constraint (one value per guid branch, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per guid branch (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).",
@@ -70,11 +71,14 @@ namespace opennest_2
             pManager[0].Optional = true;
         }
 
+        // Definitions saved by older versions get the input access registered above, see SavedInputs.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => SavedInputs.Read(this, reader, base.Read);
+
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
             pManager.AddGenericParameter("Geometry", "Geometry", "Assembled nesting geometry to feed the solver", GH_ParamAccess.list);
             pManager.AddCurveParameter("Borders", "Borders", "Outline curves grouped per part", GH_ParamAccess.tree);
-            pManager.AddCurveParameter("BC", "BC", "Convex-hull border curves per part", GH_ParamAccess.tree);
+            pManager.AddCurveParameter("BC", "BC", "Original boundary curves per part", GH_ParamAccess.tree);
             pManager.AddIntegerParameter("Groups", "Groups", "Object group indices per part", GH_ParamAccess.tree);
             pManager.AddGeometryParameter("All", "All", "All referenced geometry grouped per part", GH_ParamAccess.tree);
             pManager.HideParameter(2);
@@ -145,22 +149,21 @@ namespace opennest_2
                 for (int j = 0; j < guids_current.PathCount; j++)
                 {
                     //get current branch guids
-                    Guid[] guids_branch = new Guid[guids_current[guids_current.Paths[j]].Count];
-                    for (int k = 0; k < guids_branch.Length; k++)
-                        guids_branch[k] = guids_current[guids_current.Paths[j]][k].Value;
-                    guids.Add(guids_branch);
+                    guids.Add(guids_current[guids_current.Paths[j]].Where(g => g != null).Select(g => g.Value).ToArray());
                 }
             }
 
-            // Extend rotations like copies: repeat the pattern across all guid branches; empty = all 0 (inherit).
-            if (rotations.Count == 0)
-                for (int i = 0; i < guids.Count; i++) rotations.Add(0);
-            else
-                for (int i = rotations.Count; i < guids.Count; i++) rotations.Add(rotations[i % rotations.Count]);
-            if (rotations.Count > guids.Count) rotations.RemoveRange(guids.Count, rotations.Count - guids.Count);
+            // Rotations are repeated over the guid branches inside guid_to_nest_geo (expand_rotations).
 
             //Solution
             nest_geo = nest_rhino_lib.nest_geo_util.guid_to_nest_geo(guids, layer, copies, simplify_parameters, rotations);
+            if (nest_geo.missing_objects > 0)
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, nest_geo.missing_objects + " object(s) are not in the Rhino document (deleted, or from another file) and were left out.");
+            if (nest_geo.boundary_sorted.Count == 0)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No outline to nest: none of the objects is a curve on the layer \"" + layer + "\" (the Layer input is the layer's own name, without its parents).");
+                return;
+            }
             if (offset_distance != 0) nest_geo.offset_nesting_boundary(offset_distance);   // 0 = skip entirely (fast)
 
             //if (extend != 0)

@@ -37,7 +37,7 @@ namespace opennest_gh2.components
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => opennest_gh2.icons.SvgVectorIcon.Load("nest_collision.svg");
 
         // ESC / input-change / Stop -> ask the native solver to stop at the next round (keeps best-so-far).
-        protected override void RequestCancel() { try { NestPhysics.NestPhysicsWrapper.np_cancel(); } catch { } }
+        protected override void RequestCancel() { try { _run?.Stop(); } catch { } }
 
         // Read the standard "Run" boolean input (port 4) that drives the solve (replaces the on-canvas button).
         protected override bool ReadRunInput(IDataAccess access) { access.GetItem(4, out bool run); return run; }
@@ -64,7 +64,7 @@ namespace opennest_gh2.components
             // Optional wired options ("key value" strings, e.g. from the Nest Options component); they
             // override the matching on-canvas option rows. MayBeMissing keeps pre-v2.73 files loading.
             inputs.AddText("Options", "Options", NestOptionCatalog.OptionsInputDescription, Access.Twig, Requirement.MayBeMissing);
-            inputs.AddBoolean("Run", "Run", "Wire a Boolean Toggle. TRUE = nest now; FALSE = hold the last result (toggle off then on to re-run after an input change). ESC also stops a running solve, keeping the best so far. (Options are still edited on the component body.)", Access.Item, Requirement.MayBeMissing).Set(false);
+            inputs.AddBoolean("Run", "Run", "Wire a Boolean Toggle. TRUE = nest now; FALSE = clear the result. Toggle off and on again to re-run after an input change. ESC also stops a running solve, keeping the best so far. (Options are still edited on the component body.)", Access.Item, Requirement.MayBeMissing).Set(false);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -73,7 +73,7 @@ namespace opennest_gh2.components
             outputs.AddCurve("Borders", "Borders", "Placed part outline curves.", Access.Twig);
             outputs.AddGeneric("All Geometry", "All Geo", "All placed part geometry.", Access.Twig);
             outputs.AddTransform("Transforms", "Transforms", "Placement transforms for each part.", Access.Twig);
-            outputs.AddInteger("Sheet Id", "Sheet Id", "Index of the sheet each part landed on.", Access.Twig);
+            outputs.AddInteger("Sheet Id", "Sheet Id", "Index of the sheet each part landed on; -1 = did not fit.", Access.Twig);
             outputs.AddCurve("Sheet Txt", "Sheet Txt", "Sheet-number label curves.", Access.Twig);
             outputs.AddGeneric("Attributes", "Attributes", "Per-part attribute geometry. One attribute input => {part}; multiple Attributes inputs (via +) => {part; input-port} sub-branches.", Access.Tree);
         }
@@ -113,7 +113,7 @@ namespace opennest_gh2.components
             _sheets = sheets; _geo = geo; _run = run;
             SetPoll(() =>
             {
-                long done = 0; try { done = NestPhysics.NestPhysicsWrapper.np_progress(); } catch { }
+                long done = 0; try { done = run.ProgressRounds(); } catch { }
                 long total = run.TotalBudget;
                 return new NestTick
                 {
@@ -206,8 +206,10 @@ namespace opennest_gh2.components
             var attrDataArr = new GeometryBase[attrPairs.Count][];
             for (int q = 0; q < attrPairs.Count; q++) { attrPathArr[q] = attrPairs[q].Key; attrDataArr[q] = attrPairs[q].Value; }
             ITree attrTree = Grasshopper2.Data.Garden.ITreeFromArrays(new Grasshopper2.Data.Paths(attrPathArr), attrDataArr, null, null);
+            string leftOut = nest_lib.NestMessages.LeftOut(run.output_polygon_sheet_ids);
             Action<IDataAccess> emit = a =>
             {
+                if (leftOut != null) a.AddWarning("Parts left out", leftOut);
                 a.SetTwig(0, sheetArr);
                 a.SetTwig(1, borderArr);
                 a.SetTwig(2, placedArr);

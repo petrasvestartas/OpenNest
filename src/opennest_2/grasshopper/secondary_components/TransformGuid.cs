@@ -27,7 +27,7 @@ namespace opennest_2
             IGH_Param geometryAsGuid = new Grasshopper.Kernel.Parameters.Param_Guid();
             pManager.AddParameter(geometryAsGuid, "Guid", "Guid", "Referenced geometry as guid", GH_ParamAccess.item);
             pManager.AddTransformParameter("Transform", "Transform", "Transformation to apply to the object", GH_ParamAccess.item);
-            pManager.AddBooleanParameter("Run", "Run", "Set to true to apply the transform", GH_ParamAccess.item);
+            pManager.AddBooleanParameter("Run", "Run", "True applies the transform every time the component solves: use a Button, not a Toggle", GH_ParamAccess.item);
 
         }
 

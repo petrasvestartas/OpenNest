@@ -19,7 +19,7 @@ namespace opennest_2
 
         public component_geo_merge()
           : base("Merge", "Merge",
-            "Combines two OpenNest Geometry streams into one.",
+            "Combines two or more OpenNest Geometry streams into one. Zoom in and use + to add inputs.",
              "Params", "OpenNest2")
         {
         }
@@ -33,6 +33,9 @@ namespace opennest_2
             pManager.AddGenericParameter("Geometry", "G", "OpenNest Geometry.", GH_ParamAccess.list);
 
         }
+
+        // Definitions saved by older versions get the input access registered above, see SavedInputs.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => SavedInputs.Read(this, reader, base.Read);
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {

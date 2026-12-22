@@ -73,9 +73,11 @@ namespace opennest_2
 
                             }
                         }
-                        brep = Brep.JoinBreps(faceBreps, Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance)[0];
-                    } else
-                        brep = ((Grasshopper.Kernel.Types.GH_Brep)obj).Value; ;
+                        brep = Brep.JoinBreps(faceBreps, nest_rhino_lib.outline_input.tolerance())[0];
+                    } else if (!(obj is Grasshopper.Kernel.Types.IGH_GeometricGoo goo && goo.CastTo<Brep>(out brep)) || brep == null) {
+                        AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Needs a surface, polysurface or mesh.");
+                        return;
+                    }
 
 
                     flag = !brep.IsValid;
@@ -103,15 +105,18 @@ namespace opennest_2
                             unroller.AddFollowingGeometry(list2);
                         }
 
-                        if (flag) {
-                            for (int i = 0; i < textDot.Count; i++) {
-                                unroller.AddFollowingGeometry(textLoc[i], textDot[i]);
-                            }
-
-                        }
+                        if (textDot.Count != textLoc.Count)
+                            AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Text and Text point need the same number of items; the rest is left out.");
+                        for (int i = 0; i < Math.Min(textDot.Count, textLoc.Count); i++)
+                            unroller.AddFollowingGeometry(textLoc[i], textDot[i]);
                         Unroller arg_9E_0 = unroller;
                         TextDot[] array3 = null;
                         Brep[] array4 = arg_9E_0.PerformUnroll(out array, out array2, out array3);
+
+                        if (array4 == null || array4.Length == 0) {
+                            AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Rhino could not unroll this shape. Every face must bend in one direction only.");
+                            return;
+                        }
 
                         Transform transform = this.transformThem(array4);
                         Brep[] array5 = array4;
@@ -171,7 +176,7 @@ namespace opennest_2
 
                         }
 
-                        Brep[] unrollBrep = Brep.JoinBreps(array4, Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance);
+                        Brep[] unrollBrep = Brep.JoinBreps(array4, nest_rhino_lib.outline_input.tolerance());
 
 
                         DA.SetDataList(0, unrollBrep.ToList<Brep>());

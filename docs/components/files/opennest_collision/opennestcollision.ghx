@@ -49,10 +49,10 @@
             <chunk name="Projection">
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
-                  <X>-148</X>
-                  <Y>167</Y>
+                  <X>-36</X>
+                  <Y>106</Y>
                 </item>
-                <item name="Zoom" type_name="gh_single" type_code="5">1.25</item>
+                <item name="Zoom" type_name="gh_single" type_code="5">1.7301037</item>
               </items>
             </chunk>
             <chunk name="Views">
@@ -6509,13 +6509,13 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>261</X>
-                          <Y>261</Y>
+                          <Y>276</Y>
                           <W>179</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>261.65204</X>
-                          <Y>261.83398</Y>
+                          <X>261.07404</X>
+                          <Y>276.862</Y>
                         </item>
                       </items>
                     </chunk>
@@ -6535,339 +6535,6 @@ https://ko-fi.com/petrasvestartas</item>
               </chunks>
             </chunk>
             <chunk name="Object" index="7">
-              <items count="3">
-                <item name="GUID" type_name="gh_guid" type_code="9">d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e</item>
-                <item name="Lib" type_name="gh_guid" type_code="9">69663e7d-f412-4b90-ba83-520c906eaeec</item>
-                <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
-              </items>
-              <chunks count="1">
-                <chunk name="Container">
-                  <items count="5">
-                    <item name="Description" type_name="gh_string" type_code="10">Prepares parts for nesting: separates outlines (with holes) from attached attributes; optional simplify, convex hull and copies.</item>
-                    <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">6679d3aa-c817-4fc6-a467-a3f989fa5035</item>
-                    <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
-                    <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
-                  </items>
-                  <chunks count="2">
-                    <chunk name="Attributes">
-                      <items count="2">
-                        <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>298</X>
-                          <Y>124</Y>
-                          <W>147</W>
-                          <H>124</H>
-                        </item>
-                        <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>370</X>
-                          <Y>186</Y>
-                        </item>
-                      </items>
-                    </chunk>
-                    <chunk name="ParameterData">
-                      <items count="10">
-                        <item name="InputCount" type_name="gh_int32" type_code="3">6</item>
-                        <item name="InputId" index="0" type_name="gh_guid" type_code="9">ac2bc2cb-70fb-4dd5-9c78-7e1ea97fe278</item>
-                        <item name="InputId" index="1" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
-                        <item name="InputId" index="2" type_name="gh_guid" type_code="9">cb95db89-6165-43b6-9c41-5702bc5bf137</item>
-                        <item name="InputId" index="3" type_name="gh_guid" type_code="9">2e3ab970-8545-46bb-836c-1c11e5610bce</item>
-                        <item name="InputId" index="4" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
-                        <item name="InputId" index="5" type_name="gh_guid" type_code="9">ac2bc2cb-70fb-4dd5-9c78-7e1ea97fe278</item>
-                        <item name="OutputCount" type_name="gh_int32" type_code="3">2</item>
-                        <item name="OutputId" index="0" type_name="gh_guid" type_code="9">8ec86459-bf01-4409-baee-174d0d2b13d0</item>
-                        <item name="OutputId" index="1" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
-                      </items>
-                      <chunks count="8">
-                        <chunk name="InputParam" index="0">
-                          <items count="8">
-                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                            <item name="Description" type_name="gh_string" type_code="10">Closed curves OR planar surfaces (cast per type internally).
-If geometries have holes, create a data-tree first. 
-Place each element into indivdual branch. 
-Otherwise the algoritm will try to order polylines by checking possible holes.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">bca888ea-3613-4ec5-a723-2dae90646e2c</item>
-                            <item name="Name" type_name="gh_string" type_code="10">Outlines</item>
-                            <item name="NickName" type_name="gh_string" type_code="10">Outlines</item>
-                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                            <item name="Source" index="0" type_name="gh_guid" type_code="9">93b5cefe-48c1-4a1b-b44a-79327dd37641</item>
-                            <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Attributes">
-                              <items count="2">
-                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>300</X>
-                                  <Y>126</Y>
-                                  <W>55</W>
-                                  <H>20</H>
-                                </item>
-                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>329</X>
-                                  <Y>136</Y>
-                                </item>
-                              </items>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                        <chunk name="InputParam" index="1">
-                          <items count="6">
-                            <item name="Description" type_name="gh_string" type_code="10">segment divisions 
-0 = KEEP ALL vertices (no simplification - best for nesting fine outlines) 
-x&gt;0 divides by distance 
-x&lt;0 max 3 points per sub-segment (merges colinear within 10deg)</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">a9160635-9f55-4678-a0df-56ea6387f3b5</item>
-                            <item name="Name" type_name="gh_string" type_code="10">Simplify</item>
-                            <item name="NickName" type_name="gh_string" type_code="10">Simplify</item>
-                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                          </items>
-                          <chunks count="2">
-                            <chunk name="Attributes">
-                              <items count="2">
-                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>300</X>
-                                  <Y>146</Y>
-                                  <W>55</W>
-                                  <H>20</H>
-                                </item>
-                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>329</X>
-                                  <Y>156</Y>
-                                </item>
-                              </items>
-                            </chunk>
-                            <chunk name="PersistentData">
-                              <items count="1">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Branch" index="0">
-                                  <items count="2">
-                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                                  </items>
-                                  <chunks count="1">
-                                    <chunk name="Item" index="0">
-                                      <items count="1">
-                                        <item name="number" type_name="gh_double" type_code="6">-100</item>
-                                      </items>
-                                    </chunk>
-                                  </chunks>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                        <chunk name="InputParam" index="2">
-                          <items count="6">
-                            <item name="Description" type_name="gh_string" type_code="10">Replace each outline with its convex hull</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">0195bf0c-5693-45c9-bfbb-13822e3d240a</item>
-                            <item name="Name" type_name="gh_string" type_code="10">Hull</item>
-                            <item name="NickName" type_name="gh_string" type_code="10">Hull</item>
-                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                          </items>
-                          <chunks count="2">
-                            <chunk name="Attributes">
-                              <items count="2">
-                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>300</X>
-                                  <Y>166</Y>
-                                  <W>55</W>
-                                  <H>20</H>
-                                </item>
-                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>329</X>
-                                  <Y>176</Y>
-                                </item>
-                              </items>
-                            </chunk>
-                            <chunk name="PersistentData">
-                              <items count="1">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Branch" index="0">
-                                  <items count="2">
-                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                                  </items>
-                                  <chunks count="1">
-                                    <chunk name="Item" index="0">
-                                      <items count="1">
-                                        <item name="boolean" type_name="gh_bool" type_code="1">false</item>
-                                      </items>
-                                    </chunk>
-                                  </chunks>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                        <chunk name="InputParam" index="3">
-                          <items count="7">
-                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
-                            <item name="Description" type_name="gh_string" type_code="10">Number of copies per part</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">940e984a-9eb8-4c3f-a306-2042317b7bf0</item>
-                            <item name="Name" type_name="gh_string" type_code="10">Copies</item>
-                            <item name="NickName" type_name="gh_string" type_code="10">Copies</item>
-                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Attributes">
-                              <items count="2">
-                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>300</X>
-                                  <Y>186</Y>
-                                  <W>55</W>
-                                  <H>20</H>
-                                </item>
-                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>329</X>
-                                  <Y>196</Y>
-                                </item>
-                              </items>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                        <chunk name="InputParam" index="4">
-                          <items count="6">
-                            <item name="Description" type_name="gh_string" type_code="10">Clearance offset for NESTING only (model units; 0 = OFF, fast).
-Parts: outer grows / holes shrink so placed parts keep this gap.
-The ORIGINAL curves are still what get placed/output.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">3850ecc3-a84e-4691-b607-44d6323c816f</item>
-                            <item name="Name" type_name="gh_string" type_code="10">Offset</item>
-                            <item name="NickName" type_name="gh_string" type_code="10">Offset</item>
-                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                          </items>
-                          <chunks count="2">
-                            <chunk name="Attributes">
-                              <items count="2">
-                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>300</X>
-                                  <Y>206</Y>
-                                  <W>55</W>
-                                  <H>20</H>
-                                </item>
-                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>329</X>
-                                  <Y>216</Y>
-                                </item>
-                              </items>
-                            </chunk>
-                            <chunk name="PersistentData">
-                              <items count="1">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Branch" index="0">
-                                  <items count="2">
-                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                                  </items>
-                                  <chunks count="1">
-                                    <chunk name="Item" index="0">
-                                      <items count="1">
-                                        <item name="number" type_name="gh_double" type_code="6">0</item>
-                                      </items>
-                                    </chunk>
-                                  </chunks>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                        <chunk name="InputParam" index="5">
-                          <items count="7">
-                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                            <item name="Description" type_name="gh_string" type_code="10">Additional geometry: points, lines, surfaces, meshes... 
-Use data-tree, one list of additional geometry per branch..</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">5129848b-5677-48b5-8386-2bcca8f2b560</item>
-                            <item name="Name" type_name="gh_string" type_code="10">Attributes</item>
-                            <item name="NickName" type_name="gh_string" type_code="10">Attributes</item>
-                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Attributes">
-                              <items count="2">
-                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>300</X>
-                                  <Y>226</Y>
-                                  <W>55</W>
-                                  <H>20</H>
-                                </item>
-                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>329</X>
-                                  <Y>236</Y>
-                                </item>
-                              </items>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                        <chunk name="OutputParam" index="0">
-                          <items count="7">
-                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
-                            <item name="Description" type_name="gh_string" type_code="10">Prepared parts ready for nesting</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">ef087afb-0c60-4405-8962-435fc8dfd803</item>
-                            <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
-                            <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
-                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Attributes">
-                              <items count="2">
-                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>385</X>
-                                  <Y>126</Y>
-                                  <W>58</W>
-                                  <H>60</H>
-                                </item>
-                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>414</X>
-                                  <Y>156</Y>
-                                </item>
-                              </items>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                        <chunk name="OutputParam" index="1">
-                          <items count="7">
-                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                            <item name="Description" type_name="gh_string" type_code="10">Outline border curves per part</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">e5bc06b9-6105-4da7-8e2a-f4b9e846f66f</item>
-                            <item name="Name" type_name="gh_string" type_code="10">Borders</item>
-                            <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
-                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Attributes">
-                              <items count="2">
-                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>385</X>
-                                  <Y>186</Y>
-                                  <W>58</W>
-                                  <H>60</H>
-                                </item>
-                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>414</X>
-                                  <Y>216</Y>
-                                </item>
-                              </items>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                      </chunks>
-                    </chunk>
-                  </chunks>
-                </chunk>
-              </chunks>
-            </chunk>
-            <chunk name="Object" index="8">
               <items count="3">
                 <item name="GUID" type_name="gh_guid" type_code="9">11e19ce6-e1a3-47b1-9a91-ecc987d1dfca</item>
                 <item name="Lib" type_name="gh_guid" type_code="9">69663e7d-f412-4b90-ba83-520c906eaeec</item>
@@ -7143,7 +6810,403 @@ Use data-tree, one list of additional geometry per branch..</item>
                 </chunk>
               </chunks>
             </chunk>
+            <chunk name="Object" index="8">
+              <items count="2">
+                <item name="GUID" type_name="gh_guid" type_code="9">2e78987b-9dfb-42a2-8b76-3923ac8bd91a</item>
+                <item name="Name" type_name="gh_string" type_code="10">Boolean Toggle</item>
+              </items>
+              <chunks count="1">
+                <chunk name="Container">
+                  <items count="7">
+                    <item name="Description" type_name="gh_string" type_code="10">Boolean (true/false) toggle</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">332e00a6-63d5-4548-8b9e-d109df1f2ab5</item>
+                    <item name="Name" type_name="gh_string" type_code="10">Boolean Toggle</item>
+                    <item name="NickName" type_name="gh_string" type_code="10">Toggle</item>
+                    <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                    <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                    <item name="ToggleValue" type_name="gh_bool" type_code="1">false</item>
+                  </items>
+                  <chunks count="1">
+                    <chunk name="Attributes">
+                      <items count="1">
+                        <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                          <X>341</X>
+                          <Y>302</Y>
+                          <W>104</W>
+                          <H>22</H>
+                        </item>
+                      </items>
+                    </chunk>
+                  </chunks>
+                </chunk>
+              </chunks>
+            </chunk>
             <chunk name="Object" index="9">
+              <items count="3">
+                <item name="GUID" type_name="gh_guid" type_code="9">d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e</item>
+                <item name="Lib" type_name="gh_guid" type_code="9">69663e7d-f412-4b90-ba83-520c906eaeec</item>
+                <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
+              </items>
+              <chunks count="1">
+                <chunk name="Container">
+                  <items count="5">
+                    <item name="Description" type_name="gh_string" type_code="10">Prepares parts for nesting: separates outlines (with holes) from attached attributes; optional simplify, convex hull and copies.</item>
+                    <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">930324ba-4c1d-454e-a769-d8ff6e3ff6bc</item>
+                    <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
+                    <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
+                  </items>
+                  <chunks count="2">
+                    <chunk name="Attributes">
+                      <items count="2">
+                        <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                          <X>300</X>
+                          <Y>120</Y>
+                          <W>147</W>
+                          <H>144</H>
+                        </item>
+                        <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                          <X>372</X>
+                          <Y>192</Y>
+                        </item>
+                      </items>
+                    </chunk>
+                    <chunk name="ParameterData">
+                      <items count="11">
+                        <item name="InputCount" type_name="gh_int32" type_code="3">7</item>
+                        <item name="InputId" index="0" type_name="gh_guid" type_code="9">ac2bc2cb-70fb-4dd5-9c78-7e1ea97fe278</item>
+                        <item name="InputId" index="1" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="InputId" index="2" type_name="gh_guid" type_code="9">cb95db89-6165-43b6-9c41-5702bc5bf137</item>
+                        <item name="InputId" index="3" type_name="gh_guid" type_code="9">2e3ab970-8545-46bb-836c-1c11e5610bce</item>
+                        <item name="InputId" index="4" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="InputId" index="5" type_name="gh_guid" type_code="9">2e3ab970-8545-46bb-836c-1c11e5610bce</item>
+                        <item name="InputId" index="6" type_name="gh_guid" type_code="9">ac2bc2cb-70fb-4dd5-9c78-7e1ea97fe278</item>
+                        <item name="OutputCount" type_name="gh_int32" type_code="3">2</item>
+                        <item name="OutputId" index="0" type_name="gh_guid" type_code="9">8ec86459-bf01-4409-baee-174d0d2b13d0</item>
+                        <item name="OutputId" index="1" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
+                      </items>
+                      <chunks count="9">
+                        <chunk name="InputParam" index="0">
+                          <items count="8">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Closed curves OR planar surfaces (cast per type internally).
+If geometries have holes, create a data-tree first. 
+Place each element into indivdual branch. 
+Otherwise the algoritm will try to order polylines by checking possible holes.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">0b01d1f0-a4c7-4046-b4de-b2f7587179b2</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Outlines</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Outlines</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="Source" index="0" type_name="gh_guid" type_code="9">93b5cefe-48c1-4a1b-b44a-79327dd37641</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>302</X>
+                                  <Y>122</Y>
+                                  <W>55</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>331</X>
+                                  <Y>132</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="1">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">segment divisions 
+0 = KEEP ALL vertices (no simplification - best for nesting fine outlines) 
+x&gt;0 divides by distance 
+x&lt;0 max 3 points per sub-segment (merges colinear within 10deg)</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">b5edcf27-b786-4d2e-ba86-fe19388219af</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Simplify</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Simplify</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>302</X>
+                                  <Y>142</Y>
+                                  <W>55</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>331</X>
+                                  <Y>152</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_double" type_code="6">-100</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="2">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">Replace each outline with its convex hull</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">364e479a-8b44-4128-ad41-ad8450061c58</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Hull</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Hull</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>302</X>
+                                  <Y>162</Y>
+                                  <W>55</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>331</X>
+                                  <Y>172</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="boolean" type_name="gh_bool" type_code="1">false</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="3">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Number of copies per part</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">4f141f49-0c74-449e-b263-f5d4386f1104</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Copies</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Copies</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>302</X>
+                                  <Y>182</Y>
+                                  <W>55</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>331</X>
+                                  <Y>192</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="4">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">Clearance offset for NESTING only (model units; 0 = OFF, fast).
+Parts: outer grows / holes shrink so placed parts keep this gap.
+The ORIGINAL curves are still what get placed/output.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">fd3baade-d775-41cf-8ac5-fd3c38b1cf4e</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Offset</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Offset</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>302</X>
+                                  <Y>202</Y>
+                                  <W>55</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>331</X>
+                                  <Y>212</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_double" type_code="6">0</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="5">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Description" type_name="gh_string" type_code="10">OPTIONAL per-part rotation constraint (one value per part, repeats like Copies).
+Empty / 0 = part inherits the solver's global Rotations setting (default).
+N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
+1 = fixed, no rotation (e.g. grain direction).
+Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">e595aed4-1914-493a-a223-712938fc14fe</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Rotations</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Rotations</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>302</X>
+                                  <Y>222</Y>
+                                  <W>55</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>331</X>
+                                  <Y>232</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="6">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Additional geometry: points, lines, surfaces, meshes... 
+Use data-tree, one list of additional geometry per branch..</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">b3ffaeb1-a45f-4bec-b5a2-68694197c841</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Attributes</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Attributes</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>302</X>
+                                  <Y>242</Y>
+                                  <W>55</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>331</X>
+                                  <Y>252</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="OutputParam" index="0">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Prepared parts ready for nesting</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">a3eb3c2f-42b4-460f-919d-a3747b3963be</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>387</X>
+                                  <Y>122</Y>
+                                  <W>58</W>
+                                  <H>70</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>416</X>
+                                  <Y>157</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="OutputParam" index="1">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Outline border curves per part</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">2d823fb3-ee41-40d7-8ad0-4db89b4ac069</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Borders</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>387</X>
+                                  <Y>192</Y>
+                                  <W>58</W>
+                                  <H>70</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>416</X>
+                                  <Y>227</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                      </chunks>
+                    </chunk>
+                  </chunks>
+                </chunk>
+              </chunks>
+            </chunk>
+            <chunk name="Object" index="10">
               <items count="3">
                 <item name="GUID" type_name="gh_guid" type_code="9">b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58</item>
                 <item name="Lib" type_name="gh_guid" type_code="9">69663e7d-f412-4b90-ba83-520c906eaeec</item>
@@ -7151,9 +7214,10 @@ Use data-tree, one list of additional geometry per branch..</item>
               </items>
               <chunks count="1">
                 <chunk name="Container">
-                  <items count="13">
+                  <items count="14">
                     <item name="Description" type_name="gh_string" type_code="10">Nests parts onto sheets with the physics collision solver - packs tightly and can fill part cavities. Feed it the Sheets and Geometry components.</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">c95af43d-3d88-4452-be57-3d4157a57802</item>
+                    <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">c4801465-a802-4dac-8c0b-db160ffa4ca7</item>
                     <item name="Name" type_name="gh_string" type_code="10">OpenNestCollision</item>
                     <item name="NickName" type_name="gh_string" type_code="10">OpenNestCollision</item>
                     <item name="opt_compact" type_name="gh_int32" type_code="3">1</item>
@@ -7164,27 +7228,27 @@ Use data-tree, one list of additional geometry per branch..</item>
                     <item name="opt_poles" type_name="gh_double" type_code="6">48</item>
                     <item name="opt_seed" type_name="gh_double" type_code="6">100</item>
                     <item name="opt_starts" type_name="gh_double" type_code="6">1</item>
-                    <item name="options_expanded" type_name="gh_bool" type_code="1">true</item>
+                    <item name="options_expanded" type_name="gh_bool" type_code="1">false</item>
                   </items>
-                  <chunks count="12">
+                  <chunks count="13">
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>524</X>
-                          <Y>29</Y>
+                          <X>559</X>
+                          <Y>56</Y>
                           <W>162</W>
-                          <H>331</H>
+                          <H>168</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>596</X>
-                          <Y>101</Y>
+                          <X>631</X>
+                          <Y>128</Y>
                         </item>
                       </items>
                     </chunk>
                     <chunk name="param_input" index="0">
                       <items count="7">
                         <item name="Description" type_name="gh_string" type_code="10">From OpenNest tab, use component Sheets.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">5b6a219c-407f-4693-8d0e-0a5b64d07cbc</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">64b82c94-b2f1-45f5-a09a-5b96ba63440b</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -7195,14 +7259,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>526</X>
-                              <Y>31</Y>
+                              <X>561</X>
+                              <Y>58</Y>
                               <W>55</W>
-                              <H>35</H>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>555</X>
-                              <Y>48.5</Y>
+                              <X>590</X>
+                              <Y>72</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7211,25 +7275,25 @@ Use data-tree, one list of additional geometry per branch..</item>
                     <chunk name="param_input" index="1">
                       <items count="7">
                         <item name="Description" type_name="gh_string" type_code="10">From OpenNest tab, use component Geometry.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c6f593cd-78e4-43a8-bd06-2601fcd4e433</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">85a1fb75-964f-4ea3-bb4b-fc0169e803d9</item>
                         <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">ef087afb-0c60-4405-8962-435fc8dfd803</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">a3eb3c2f-42b4-460f-919d-a3747b3963be</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>526</X>
-                              <Y>66</Y>
+                              <X>561</X>
+                              <Y>86</Y>
                               <W>55</W>
-                              <H>35</H>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>555</X>
-                              <Y>83.5</Y>
+                              <X>590</X>
+                              <Y>100</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7237,8 +7301,35 @@ Use data-tree, one list of additional geometry per branch..</item>
                     </chunk>
                     <chunk name="param_input" index="2">
                       <items count="7">
+                        <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Optional list of "key value" option strings — wire the Nest Options component here. Each line overrides the matching on-canvas option row (the rows below show the values actually used); unwired keys keep their on-canvas value. Examples: "num_of_rotations 8", "placement_type 1", "spacing 0.5", "MecSoft_Font-1 1" (sheet font: name + size). Unknown lines raise a warning.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">9b5a6ef3-bec9-4537-887e-91ece043c6e4</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Options</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Options</item>
+                        <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                      </items>
+                      <chunks count="1">
+                        <chunk name="Attributes">
+                          <items count="2">
+                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                              <X>561</X>
+                              <Y>114</Y>
+                              <W>55</W>
+                              <H>28</H>
+                            </item>
+                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                              <X>590</X>
+                              <Y>128</Y>
+                            </item>
+                          </items>
+                        </chunk>
+                      </chunks>
+                    </chunk>
+                    <chunk name="param_input" index="3">
+                      <items count="7">
                         <item name="Description" type_name="gh_string" type_code="10">Relaxation rounds; higher packs tighter but is slower. ~4000 = the tight all-on-one-sheet pack; lower for a quick rough preview.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a9f00f08-1c31-4ec7-8ed1-3869aa0ef534</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">75832698-eff2-4207-9f08-78d51fa7df83</item>
                         <item name="Name" type_name="gh_string" type_code="10">Iterations</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Iterations</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -7249,14 +7340,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>526</X>
-                              <Y>101</Y>
+                              <X>561</X>
+                              <Y>142</Y>
                               <W>55</W>
-                              <H>35</H>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>555</X>
-                              <Y>118.5</Y>
+                              <X>590</X>
+                              <Y>156</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7282,10 +7373,10 @@ Use data-tree, one list of additional geometry per branch..</item>
                         </chunk>
                       </chunks>
                     </chunk>
-                    <chunk name="param_input" index="3">
+                    <chunk name="param_input" index="4">
                       <items count="7">
                         <item name="Description" type_name="gh_string" type_code="10">Wire a Boolean Toggle. TRUE = solve now and re-solve when an input changes (background thread, live preview); FALSE = hold the last result. (Options are still edited on the component body; ESC also stops a running solve.)</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">67cb2940-4c41-46ad-b299-6f5eeb879d9e</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">407e3284-b342-4d87-8fb1-9426767862ba</item>
                         <item name="Name" type_name="gh_string" type_code="10">Run</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Run</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -7296,14 +7387,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>526</X>
-                              <Y>136</Y>
+                              <X>561</X>
+                              <Y>170</Y>
                               <W>55</W>
-                              <H>35</H>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>555</X>
-                              <Y>153.5</Y>
+                              <X>590</X>
+                              <Y>184</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7334,7 +7425,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Sheet outline polylines used for nesting.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">fae95b2b-a47b-46b0-994c-ea781ad797e2</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">8f0483e4-4387-477a-863b-ca0ab3cc6ca1</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -7344,14 +7435,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>611</X>
-                              <Y>31</Y>
+                              <X>646</X>
+                              <Y>58</Y>
                               <W>73</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>647.5</X>
-                              <Y>41</Y>
+                              <X>682.5</X>
+                              <Y>68</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7362,7 +7453,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Placed part outline curves.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">49b64cdf-340c-4874-ab51-30c027f8da86</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">89f68d91-a216-4c43-b30b-2809be11e5fc</item>
                         <item name="Name" type_name="gh_string" type_code="10">Borders</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -7372,14 +7463,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>611</X>
-                              <Y>51</Y>
+                              <X>646</X>
+                              <Y>78</Y>
                               <W>73</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>647.5</X>
-                              <Y>61</Y>
+                              <X>682.5</X>
+                              <Y>88</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7390,7 +7481,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">All placed part geometry.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">478499e6-11f6-4760-94b2-7f706b558493</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">9960d498-373a-4ccf-97e0-313aaab92460</item>
                         <item name="Name" type_name="gh_string" type_code="10">All Geo</item>
                         <item name="NickName" type_name="gh_string" type_code="10">All Geometry</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -7400,14 +7491,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>611</X>
-                              <Y>71</Y>
+                              <X>646</X>
+                              <Y>98</Y>
                               <W>73</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>647.5</X>
-                              <Y>81</Y>
+                              <X>682.5</X>
+                              <Y>108</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7417,7 +7508,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Placement transforms for each part.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">f784cd9a-38fd-46d7-8d77-2edb2bfd3922</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">b40f6b17-9e03-44de-b154-f5e0fb9cd243</item>
                         <item name="Name" type_name="gh_string" type_code="10">Transforms</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Transforms</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -7427,14 +7518,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>611</X>
-                              <Y>91</Y>
+                              <X>646</X>
+                              <Y>118</Y>
                               <W>73</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>647.5</X>
-                              <Y>101</Y>
+                              <X>682.5</X>
+                              <Y>128</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7444,7 +7535,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Index of the sheet each part landed on.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">7f532471-5383-49e7-aca3-3be2148f11d3</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">685d2fd5-0e9e-413d-bf75-9c91607093b0</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheet Id</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheet Id</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -7454,14 +7545,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>611</X>
-                              <Y>111</Y>
+                              <X>646</X>
+                              <Y>138</Y>
                               <W>73</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>647.5</X>
-                              <Y>121</Y>
+                              <X>682.5</X>
+                              <Y>148</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7472,7 +7563,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Sheet-number label curves.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">53aaf57e-5c22-461a-937e-f997f0cd4e67</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c3428cf8-3020-45a9-a62a-506f3c2dc7aa</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheet Txt</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheet Txt</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -7482,14 +7573,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>611</X>
-                              <Y>131</Y>
+                              <X>646</X>
+                              <Y>158</Y>
                               <W>73</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>647.5</X>
-                              <Y>141</Y>
+                              <X>682.5</X>
+                              <Y>168</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7500,7 +7591,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Per-part attribute geometry.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">e1d23ecd-0ef9-4b23-920e-b6ffdae39740</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">7e14f803-1c23-49b0-b190-7456e13c3799</item>
                         <item name="Name" type_name="gh_string" type_code="10">Attributes</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Attributes</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -7510,49 +7601,18 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>611</X>
-                              <Y>151</Y>
+                              <X>646</X>
+                              <Y>178</Y>
                               <W>73</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>647.5</X>
-                              <Y>161</Y>
+                              <X>682.5</X>
+                              <Y>188</Y>
                             </item>
                           </items>
                         </chunk>
                       </chunks>
-                    </chunk>
-                  </chunks>
-                </chunk>
-              </chunks>
-            </chunk>
-            <chunk name="Object" index="10">
-              <items count="2">
-                <item name="GUID" type_name="gh_guid" type_code="9">2e78987b-9dfb-42a2-8b76-3923ac8bd91a</item>
-                <item name="Name" type_name="gh_string" type_code="10">Boolean Toggle</item>
-              </items>
-              <chunks count="1">
-                <chunk name="Container">
-                  <items count="7">
-                    <item name="Description" type_name="gh_string" type_code="10">Boolean (true/false) toggle</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">332e00a6-63d5-4548-8b9e-d109df1f2ab5</item>
-                    <item name="Name" type_name="gh_string" type_code="10">Boolean Toggle</item>
-                    <item name="NickName" type_name="gh_string" type_code="10">Toggle</item>
-                    <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                    <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                    <item name="ToggleValue" type_name="gh_bool" type_code="1">false</item>
-                  </items>
-                  <chunks count="1">
-                    <chunk name="Attributes">
-                      <items count="1">
-                        <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>342</X>
-                          <Y>287</Y>
-                          <W>104</W>
-                          <H>22</H>
-                        </item>
-                      </items>
                     </chunk>
                   </chunks>
                 </chunk>
@@ -7565,7 +7625,7 @@ Use data-tree, one list of additional geometry per branch..</item>
     <chunk name="Thumbnail">
       <items count="1">
         <item name="Thumbnail" type_name="gh_drawing_bitmap" type_code="37">
-          <bitmap length="14622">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</bitmap>
+          <bitmap length="14871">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</bitmap>
         </item>
       </items>
     </chunk>

@@ -1,24 +1,27 @@
 # OpenNest Rhino commands (`opennest_commands.rhp`)
 
-Command-line (no Grasshopper) front-end for the two nesting engines. A Grasshopper `.gha` **cannot**
+Command-line (no Grasshopper) front-end for the two 2D nesting engines. A Grasshopper `.gha` **cannot**
 expose Rhino commands, so these live in a separate Rhino plug-in (`.rhp`) that reuses the nesting code in
 `opennest_2` via a project reference. Both files install into the same folder from one Yak package.
 
-| Command | Engine | Native DLL |
-|---|---|---|
-| `OpenNestCollision` | penetration-depth overlap relaxation (`NpRun`) | `nest_physics.dll` / `np_nest` |
-| `OpenNest2` | NFP + genetic algorithm (`nest_lib.rhino_example`, `Engine="cpp"`) | `nfp_nest.dll` |
+There is one command, `OpenNest`. Its **Engine** option chooses the solver:
 
-Both commands reuse the **same** drivers the Grasshopper components use — no duplicated flatten/solve logic.
+| Engine | Method | Native DLL |
+|---|---|---|
+| Collision | penetration-depth overlap relaxation (`NpRun`) | `nest_physics.dll` / `np_nest` |
+| NFP | NFP + genetic algorithm (`nest_lib.rhino_example`, `Engine="cpp"`) | `nfp_nest.dll` |
+
+Both engines reuse the **same** drivers the Grasshopper components use — no duplicated flatten/solve logic.
 
 ## Workflow
 
-1. Run `OpenNestCollision` or `OpenNest2`.
+1. Run `OpenNest`.
 2. **Select sheet(s)** — closed curves, surfaces, breps, meshes or SubDs. Each selected object becomes one
    sheet (its outer loop + any inner holes are kept together as keep-out regions).
 3. **Select parts** — same geometry types. Holes vs. borders are detected automatically by
    `nest_geo.identify_groups` (containment + winding), so you just select everything.
-4. **Options** (press Enter to accept each default): `Rotations`, `Iterations`/`Generations`, `Seed`.
+4. **Options** (press Enter to accept each default): the engine and its settings, listed on the
+   [documentation page](https://petrasvestartas.github.io/OpenNest/rhino/).
 5. Placed copies are baked (grouped per sheet via `nest_geo.bake_with_transforms`) and the sheet frames added.
 
 ## Geometry → outline
@@ -37,7 +40,7 @@ Each selection is reduced to its WorldXY outline before nesting (the flat "shado
 `opennest_commands.rhp`. For Rhino to find both, the `.rhp` must sit in the **same folder** as `opennest_2.gha`
 + `nest_physics.dll` + `nfp_nest.dll`. The Yak workflow (`publish.yml`) does this automatically: it copies the
 `.rhp` into each per-OS package next to the `.gha`, so one Yak install delivers the Grasshopper components and
-the Rhino commands together.
+the Rhino command together.
 
 To load locally, copy `opennest_commands.rhp` next to `opennest_2.gha` and drag it onto Rhino (or add it via
 `PlugInManager`). `OpenNestCommandPlugIn.OnLoad` installs an `AssemblyResolve` handler so the `.rhp` can find

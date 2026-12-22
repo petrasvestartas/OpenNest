@@ -1,4 +1,4 @@
-"""Evaluate a reference (e.g. NestFab) layout .3dm against a bench3dm instance.
+"""Evaluate a reference .3dm layout made by another nester against a bench3dm instance.
 
 python -I tools/bench3dm/reference_eval.py --instance <instance.json> --layout <layout.3dm> --out <dir>
     [--cut-layers Cut] [--sheet-layer Sheet] [--sheet-grid X0 Y0 W H PITCH N] [--infer-sheets]
@@ -10,7 +10,7 @@ allowance, no offset, world frame); match every layout part to one COPY of the i
 and rigid_match against that copy's raw source rings (re-read from source.parts_3dm), so the placement is
     A = G o L_k^-1   (G: source copy -> layout, L_k: the copy's to_local),
 resolve sheets (Sheet-layer rectangles, else --sheet-grid, else --infer-sheets), write placements.json
-(engine "nestfab", tx/ty in the SOLVE frame) and run evaluate.evaluate_files on it.
+(engine "reference", tx/ty in the SOLVE frame) and run evaluate.evaluate_files on it.
 """
 from __future__ import annotations
 
@@ -236,7 +236,7 @@ def main(argv=None):
                           "angle_rad": 0.0})
     instances.sort(key=lambda e: (e["part"], e["copy"]))
     plc = {"schema": "opennest.bench3dm.placements/1", "instance": os.path.abspath(a.instance),
-           "engine": "nestfab", "config": os.path.basename(a.layout), "seed": None,
+           "engine": "reference", "config": os.path.basename(a.layout), "seed": None,
            "dll": {"path": None, "sha256": None}, "wall_s": None, "cancelled": False,
            "engine_report": {"layout": os.path.abspath(a.layout), "stacked_duplicates_removed": len(dropped),
                              "layout_parts": len(groups), "matched": len(matches),

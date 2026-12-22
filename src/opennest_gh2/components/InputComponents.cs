@@ -47,7 +47,7 @@ namespace opennest_gh2.components
         protected override void AddInputs(InputAdder inputs)
         {
             inputs.AddGeneric("Surfaces", "S", "Planar surfaces/breps (with optional holes); one sheet each.", Access.Tree);
-            inputs.AddInteger("Copies", "C", "Total sheets to array.", Access.Tree, Requirement.MayBeMissing).Set(100);
+            inputs.AddInteger("Copies", "C", "Total number of sheets, not copies of each.", Access.Tree, Requirement.MayBeMissing).Set(100);
             inputs.AddNumber("Gap", "G", "Gap between arrayed sheets.", Access.Tree, Requirement.MayBeMissing).Set(0.1);
             inputs.AddNumber("Offset", "O", "Inward margin (0 = off).", Access.Tree, Requirement.MayBeMissing).Set(0.0);
         }
@@ -103,12 +103,12 @@ namespace opennest_gh2.components
         protected override void AddInputs(InputAdder inputs)
         {
             inputs.AddGeneric("Surfaces", "S", "Planar surfaces/breps (holes auto-detected); one part each.", Access.Tree);
-            inputs.AddNumber("Simplify", "Sm", "0 = keep all vertices (nest the ORIGINAL shape, default); x>0 divide by distance; x<0 merge near-colinear.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
-            inputs.AddBoolean("Hull", "H", "Convex hull each part.", Access.Tree, Requirement.MayBeMissing).Set(false);
+            inputs.AddNumber("Simplify", "Sm", "0 = keep all vertices (default); x>0 = simplify, curves are divided into pieces of about this length (faster; keep it small compared with the notches other parts must fit into); x<0 = automatic, straight runs are merged.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddBoolean("Hull", "H", "Replace each part's NESTING boundary with its convex hull: faster, but it closes all notches.", Access.Tree, Requirement.MayBeMissing).Set(false);
             inputs.AddInteger("Copies", "C", "Copies per part.", Access.Tree, Requirement.MayBeMissing).Set(1);
-            inputs.AddNumber("Offset", "O", "Nesting clearance (model units; 0 = off). Outer grows / holes shrink so placed parts keep this gap — the ORIGINAL curves are still what get placed/output.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddNumber("Offset", "O", "Nesting clearance (model units; 0 = off). Outer grows / holes shrink by this value, so the gap between two parts is 2 x Offset — the ORIGINAL curves are still what get placed/output.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddInteger("Rotations", "R",
-                "OPTIONAL per-part rotation constraint (one value, or one per part, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps); 1 = fixed, no rotation.",
                 Access.Tree, Requirement.MayBeMissing).Set(0);

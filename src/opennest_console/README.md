@@ -1,7 +1,7 @@
 # opennest_console
 
 A standalone, **Rhino-free** demonstration of OpenNest's two **2D** nesting engines, driven directly through
-their C ABIs (the third engine, `nest_spectral`, does 3D mesh packing and is not exercised here) — no Grasshopper, no RhinoCommon, no `nest_geo`/`nest_sheets` (those need `RhinoDoc.ActiveDoc`).
+their C ABIs (`nest_spectral`, 3D mesh packing, and `nest_constructive` are not exercised here) — no Grasshopper, no RhinoCommon, no `nest_geo`/`nest_sheets` (those need `RhinoDoc.ActiveDoc`).
 
 | Workflow | Native DLL | C entry | Algorithm |
 |---|---|---|---|

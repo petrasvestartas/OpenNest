@@ -1,7 +1,7 @@
 # Closing the last 0.19 sheets: diagnosis, commercial techniques, experiments (2026-10-18)
 
 Scope: Edward job, `job1_fixed_round` (solve sheet 5980 x 1980, 58 parts = 4.304 solve-sheets). Best layout so far
-`out/groupfill_np_forced8_round_insert` (OpenNest Collision GroupFill-Insert, NestFab's plate assignment): 5 sheets at
+`out/groupfill_np_forced8_round_insert` (OpenNest Collision GroupFill-Insert, the reference layout's plate assignment): 5 sheets at
 87.5 / 88.2 / 85.1 / 80.5 / 70.3 % solve utilisation, 5 fillers left = sheet 6. Scripts in this folder; nothing
 instance-specific is proposed as a rule.
 
@@ -24,11 +24,11 @@ x 2 seeds, and P043 likewise, is refused every time (78-90 s each). The balanced
 geometric impossibilities, not search failures. Verdict: **(a)**. Nothing in the insertion stage (budget, order, seeds,
 sampler) can place these parts; the plates-alone layout has to change.
 
-What the reference does with the SAME plates: NestFab's sheet 0 = plates 2, 9, 15, 25 + strips 7, 8 + four smalls
+What the reference does with the SAME plates: the reference layout's sheet 0 = plates 2, 9, 15, 25 + strips 7, 8 + four smalls
 (35, 42, 43, 56) at 78.0 % solve utilisation (73.8 % net). Its plate angles are the same as ours within 1 degree for
 plates 2 and 9 (178 / 0 deg), plate 15 differs by a 180-degree flip, plate 25 by 90 degrees. The difference is the
 POSITIONS: the two 3777 x 402 strips lie between plate 2 and plate 9 (0.7 / 179.6 deg), i.e. the plates were placed
-with the strips, not before them. NestFab's own free space is just as shredded as ours (largest free component after
+with the strips, not before them. The reference's own free space is just as shredded as ours (largest free component after
 50 mm erosion 0.2-1.7 % of a sheet, largest inscribed rectangle 1950 x 50 ... 1230 x 180 mm) because it is a finished
 layout; the lesson is that free space must be consumed by the long parts WHILE the plates are positioned.
 
@@ -65,7 +65,7 @@ Hellier's thesis PDF (Nottingham eprints 52345) is not fetchable without a downl
    candidate angles from the part's own geometry, then fine refinement. We have this (`NP_SMART_ROT`); on this group it
    is not the limiter (our plate angles match the reference within 1 degree for 2 of 4 plates).
 4. **Bottom-left-fill with contact and a non-greedy sequence search** (Burke et al. 2006, OR 54:587; Hellier 2013 ch. 7;
-   NestFab Standard): each part is pushed to a contact position bottom-left; the sequence is improved by tabu/hill
+   a commercial nester's standard mode): each part is pushed to a contact position bottom-left; the sequence is improved by tabu/hill
    climbing with 1/2/3/4/N-opt moves; long parts early in the sequence get a lane along a plate edge. Constructive
    contact placement never leaves wedge gaps between plates: this is the single property our GLS plate pack lacks.
 5. **Two-axis pressure in the per-sheet objective** (Optalog squeezer cost = bbox height x 20 + pricer; Autodesk
@@ -88,7 +88,7 @@ offered part placed, clean (0 overlaps / oob by the engine's own check).
 |---|---|---|---|
 | C | exp_joint | insert P007 into forced8 sheet 5 frozen layout, 4000 rounds x 2 starts, seeds 100 / 7; P043 likewise | refused, refused, refused (78-90 s each) = geometry, not budget |
 | A | exp_joint | plates 2,9,15,25 + strips 7,8 jointly | **6/6 ALL, 75.3 %**, 62 s / 77 s (seeds 100, 101) |
-| B | exp_joint | NestFab's sheet-0 set: plates + 7,8 + 35,42,43,56 (10 parts) | **10/10 ALL, 78.0 %** in 166 s, both seeds = exactly the reference's solve utilisation for that sheet (78.0 %) |
+| B | exp_joint | the reference layout's sheet-0 set: plates + 7,8 + 35,42,43,56 (10 parts) | **10/10 ALL, 78.0 %** in 166 s, both seeds = exactly the reference's solve utilisation for that sheet (78.0 %) |
 | D | exp_joint | plates + 7,8,18,21 (8 parts) | 6/8: the engine DROPPED plates 2 and 9 (31.6 % and 18.2 %) to keep the four strips, util 30 %, 404 s = the COUNT objective of fit_mode 1 chooses the wrong subset |
 | iii | exp_nfp | NFP engine (BLF + GA, rot 36/72, tilt 0/2, 10 gens x 30 pop, 900 s cap) on the A and B sets | never seats both 3777 mm strips: 5/6, 4/6, 4/6; 8/10 three times (misses 7, 8); 900-960 s each |
 | v | exp_band | plates packed on a reduced-height strip (0.85 / 0.78 / 0.72 H) to leave a clean band, groups (2,9,15,25) and (1,3,13,28) | all six packs FAIL (2-3 of 4 plates) although plate area is only 78-95 % of the strip: the strip packer cannot form a compact plate block in two axes |
@@ -120,7 +120,7 @@ to the one that happens to be last.
 4. **Insert-and-repair for narrow fits (engine, medium).** Evidence: iv' (P021 geometrically fits at 2/180 angles,
    refused by the single-part GLS). A warm start of `np_nest` from a given layout, with the frozen parts movable under
    a small penalty, turns insertion into the sparrow separation problem it already solves (Gardeyn & Wauters repair,
-   NestFab "renest", Optalog compaction with slide + rotate). Needed for the last 1-3 % per sheet, not for the strips.
+   a commercial nester's "renest", Optalog compaction with slide + rotate). Needed for the last 1-3 % per sheet, not for the strips.
 5. **Two-axis compaction for the remnant sheet only (already built by the main thread).** Evidence: the band
    experiment fails for plate groups (the strip packer cannot form a block of big plates on a reduced height), while
    it works on the 5-part leftover sheet (57 % -> 28 % bbox). Keep it as the last-sheet post-pass only.
@@ -152,7 +152,7 @@ untouched.
 
 **Measured contradictions to the main thread's working assumptions:** (1) insertion / fill quality is NOT the lever
 for the last sheets: nothing fits once the plates are frozen (C, iv, balanced "no sheet" lines); (2) the collision
-engine is NOT weaker than NestFab per sheet: given NestFab's exact sheet-0 set it reproduces 78.0 % in 166 s (B); the
+engine is NOT weaker than the reference nester per sheet: given the reference's exact sheet-0 set it reproduces 78.0 % in 166 s (B); the
 gap is the assignment of long parts plus the count objective; (3) reduced-height (two-axis) compaction does not work
 for plate groups with the strip packer (v), only for small leftover sets; (4) the NFP engine with round offsets does
 not rescue this (iii).

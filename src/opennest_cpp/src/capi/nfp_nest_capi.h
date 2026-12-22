@@ -34,7 +34,7 @@ typedef struct NfpParams {
     int    exploreConcave;  // bool
     int    clipByHull;      // bool
     int    clipByRects;     // bool
-    int    simplify;        // bool: convex-hull simplify
+    int    simplify;        // ignored: parts are never nested as convex hulls
     int    mode;            // 0=faithful (parity, single-thread), 1=default, 2=turbo (multi-seed)
     int    generations;     // GA generations (== component "Iterations")
     int    numSeeds;        // turbo: parallel independent seeds
@@ -97,6 +97,59 @@ NFP_API int nfp_nest(
     int*          out_n_sheets,             // single
     double*       out_fitness);             // single
 
+// Options added after NfpParams was frozen. NfpParams carries no size, so a field appended to it would be
+// read from past the end of an old caller's struct; this block does carry one and may grow at its end.
+typedef struct NfpOptions {
+    int structSize;         // sizeof(NfpOptions) as the caller compiled it (REQUIRED)
+    // bool. Keep input order (default: false). True: parts are placed one after another in the order they are
+    // supplied, copies of one part together; only rotation and position are optimised. A later part may still
+    // fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
+    // left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
+    // Left-out parts have out_sheet_id -1.
+    int inputOrder;
+    // bool. Search on simplified outlines, then place exactly (default: false = search on the outlines
+    // as given). True: every part outline is first replaced by a simpler one that ENCLOSES it, stays within
+    // 0.5 % of the part's bounding-box diagonal (and within 5 % of the smallest part's short side) and keeps
+    // every notch deeper than that at its full width; curves drawn with many points lose most of them. The
+    // search runs on these outlines, then the best order and rotations are placed once more with the outlines
+    // as given, and the better of the two layouts is returned. Both are free of overlap on the given
+    // outlines. Much faster for parts with many vertices; no effect on parts that are already simple.
+    int simplifiedSearch;
+    // bool. Wider search (default: false = the classic search). True: every part also carries its own
+    // placement rule (compact, or shortest layout), layouts are ranked by used length, an individual is
+    // never evaluated twice and whole-part moves are added to the mutation. Same number of evaluations.
+    int extendedSearch;
+} NfpOptions;
+
+// nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`
+// right after `params`; the outputs keep the same expansion order. options == NULL is exactly nfp_nest.
+// Returns -1 when options->structSize is too small to hold inputOrder. Fields after inputOrder are read
+// only when structSize covers them (an older caller gets their defaults).
+NFP_API int nfp_nest_ex(
+    int           part_count,
+    const int*    part_vertex_counts,
+    const double* part_xy,
+    const int*    part_quantities,
+    const int*    part_rotations,
+    const int*    part_hole_counts,
+    const int*    part_hole_vertex_counts,
+    const double* part_hole_xy,
+    int           sheet_count,
+    const int*    sheet_vertex_counts,
+    const double* sheet_xy,
+    const int*    sheet_hole_counts,
+    const int*    sheet_hole_vertex_counts,
+    const double* sheet_hole_xy,
+    const NfpParams*  params,
+    const NfpOptions* options,
+    double*       out_tx,
+    double*       out_ty,
+    double*       out_angle,
+    int*          out_sheet_id,
+    int*          out_part_index,
+    int*          out_n_sheets,
+    double*       out_fitness);
+
 // Row-major grid layout (NO nesting; the compas_nest `pack()` semantics). Parts are
 // expanded by quantity and placed left-to-right; each cell advances by the part's own
 // bbox width + gap_x, a row's height is its tallest part + gap_y. Two wrapping modes:
@@ -139,6 +192,8 @@ NFP_API int nfp_offset_polygon(
 // Layout: line 0's baseline-left at the origin, glyphs scaled to cap-height `height`, laid
 // out left-to-right; '\n' starts a new line 1.4*height lower. `font`: 0 = regular, 1 = bold.
 // `spacing` = extra gap between glyphs in em (compas_nest default 0.1; pass <0 for the default).
+//
+// `text` is UTF-8; characters the font lacks are drawn as a box.
 //
 // Output is a list of strokes (polylines): out_stroke_vertex_counts[k] = points in stroke k,
 // and out_xy holds every point x,y concatenated stroke-by-stroke. Returns the TOTAL stroke

@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+
+namespace nest_lib
+{
+    // The texts a solver component shows when a solve failed or left parts out. One place for all components.
+    public static class NestMessages
+    {
+        // What to tell the user about an exception of the solve. The usual cause of an empty result is a native
+        // library that did not load, which Grasshopper itself can cause (COFF loading), so say what to change.
+        public static string Failure(Exception error)
+        {
+            Exception e = Cause(error);
+            if (e is DllNotFoundException)
+                return "The solver library did not load, so nothing was nested. In Rhino, run GrasshopperDeveloperSettings, "
+                     + "untick \"Memory load *.GHA assemblies using COFF byte arrays\", and restart Rhino. "
+                     + "If it is already unticked, reinstall OpenNest with the PackageManager and restart Rhino. (" + e.Message + ")";
+            if (e is BadImageFormatException)
+                return "The solver library does not match this computer's processor, so nothing was nested. "
+                     + "Reinstall OpenNest with the PackageManager and restart Rhino. (" + e.Message + ")";
+            if (e is EntryPointNotFoundException)
+                return "The solver library is from another OpenNest version, so nothing was nested. Close Rhino, remove "
+                     + "other copies of OpenNest from the Grasshopper Libraries folder, and start Rhino again. (" + e.Message + ")";
+            return "The nesting failed: " + e.Message;
+        }
+
+        // Null when every part was placed.
+        public static string LeftOut(IEnumerable<IEnumerable<int>> sheetIds)
+        {
+            int parts = 0, leftOut = 0;
+            if (sheetIds != null)
+                foreach (var ids in sheetIds)
+                    foreach (int id in ids) { parts++; if (id < 0) leftOut++; }
+            if (leftOut == 0) return null;
+            return leftOut + " of " + parts + " part(s) were not placed (Sheet Id = -1). They fit on none of the sheets, or "
+                 + "there were not enough sheets. Add sheets (Copies on the Sheets component), use larger sheets, or allow more Rotations.";
+        }
+
+        // The wire is connected but carries something else, or nothing.
+        public const string MissingInput = "Nothing to nest. Sheets needs the output of the Sheets component and Geometry "
+            + "the output of the Geometry component; curves and surfaces cannot be connected directly.";
+
+        private static Exception Cause(Exception error)
+        {
+            while (error is AggregateException || error is TypeInitializationException || error is System.Reflection.TargetInvocationException)
+            {
+                if (error.InnerException == null) break;
+                error = error.InnerException;
+            }
+            return error;
+        }
+    }
+}

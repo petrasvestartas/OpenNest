@@ -7,6 +7,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include <cstdint>
+#include <cmath>
 
 #include "Point.h"
 #include "NestConfig.h"
@@ -55,11 +56,32 @@ struct SheetPlacementItem {
 };
 
 // ---------- PopulationItem ----------
+/// inputOrder only: one float per rotation cache key (1e-4 degrees, or the part's own N-step grid). The
+/// NFP caches keep the geometry of whichever thread asks first, so two floats sharing a key made the last
+/// digits of a layout depend on thread timing.
+inline float canonicalAngle(float degrees, int rotationCount) {
+    if (rotationCount > 0) {
+        long k = std::lround(degrees / (360.0f / rotationCount)) % rotationCount;
+        return static_cast<float>(k < 0 ? k + rotationCount : k) * (360.0f / rotationCount);
+    }
+    long k = std::lround(degrees * 10000.0) % 3600000;
+    return static_cast<float>((k < 0 ? k + 3600000 : k) / 10000.0);
+}
+
 struct PopulationItem {
     bool processing = false;  // C# uses 'object processing = null'; we use bool flag
     std::optional<double> fitness;
     std::vector<float> Rotation;
+    // NestConfig::inputOrder only (all 0 otherwise), parallel to Rotation. 0 = the placement picks the
+    // best of all candidate angles; 1 = the gene's angle is used whenever the part fits at it. With the
+    // order fixed and tryAllRotations on, this is what makes candidates differ from each other.
+    std::vector<char> rotationLocked;
     std::vector<std::shared_ptr<NFP>> placements;
+    // Placement-policy gene (NestConfig::policyGene): index into the engine's table of height
+    // weights for the gravity score; -1 = the configured one.
+    int policy = -1;
+    // Same, one per part (policyGene == 2); empty = not used. Travels with the part like its rotation.
+    std::vector<signed char> partPolicy;
 };
 
 // ---------- SheetPlacement ----------

@@ -49,6 +49,10 @@ public:
     NfpWorker background;
     std::unique_ptr<GeneticAlgorithm> ga;
     std::vector<SheetPlacement> nests;
+    // Research prototype (NestConfig::jostle): layout-derived packing orders, see injectJostle() in the .cpp.
+    void injectJostle();
+    double jostleLastFitness_ = 0;
+    bool jostleSeen_ = false;
 };
 
 } // namespace nest

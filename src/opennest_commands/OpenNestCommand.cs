@@ -29,14 +29,16 @@ namespace opennest_commands
         static int s_engine = 0;        // 0 = NFP (OpenNest2), 1 = Collision (OpenNestCollision)
         static int s_nfpRot = 8, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
         static double s_nfpSpacing = 0;
-        static bool s_nfpAllRot = true;
+        static bool s_nfpAllRot = true, s_nfpInputOrder = false;
+        // Rhino options have no tooltip, so this is printed when InputOrder is switched on.
+        const string InputOrderHelp = "InputOrder: Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order. The order supplied is the order the parts were picked in.";
         static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 0;
 
         // A picked object: its geometry plus its real Rhino attributes (color/layer/material/name/groups).
         private class Pick { public GeometryBase Geom; public ObjectAttributes Attr; }
         // A nesting part: its boundary rings (outer + holes), the outer ring, source attributes, and the
         // attribute objects that were found inside it.
-        private class Part { public Curve[] Rings; public Curve Outer; public ObjectAttributes Attr; public readonly List<Pick> Attrs = new List<Pick>(); }
+        private class Part { public Curve[] Rings; public Curve Outer; public ObjectAttributes Attr; public int PickIndex; public readonly List<Pick> Attrs = new List<Pick>(); }
 
         protected override Result RunCommand(RhinoDoc doc, RunMode mode)
         {
@@ -79,7 +81,7 @@ namespace opennest_commands
                 var outer = LargestRing(bc.Value);
                 var owner = FindOwnerPart(parts, outer);
                 if (owner != null) owner.Attrs.Add(bc.Key);
-                else parts.Add(new Part { Rings = bc.Value.ToArray(), Outer = outer, Attr = bc.Key.Attr });
+                else parts.Add(new Part { Rings = bc.Value.ToArray(), Outer = outer, Attr = bc.Key.Attr, PickIndex = picks.IndexOf(bc.Key) });
             }
             if (parts.Count == 0) { RhinoApp.WriteLine("OpenNest: no part boundaries (planar surfaces / closed curves) in the selection."); return Result.Failure; }
 
@@ -132,7 +134,7 @@ namespace opennest_commands
             double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + gap;
             double partAreaSum = parts.Sum(p => BBoxArea(p.Outer.GetBoundingBox(false)));
             double sheetAreaSum = plinesList.Sum(s => s.Count > 0 ? BBoxArea(s[0].BoundingBox) : 0);
-            int sheetCopies = Math.Min(40, Math.Max(3, (int)Math.Ceiling(partAreaSum * 1.8 / Math.Max(1.0, sheetAreaSum)) + 2));
+            int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
             var baseSheets = plinesList.ToList();
             for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                 foreach (var s in baseSheets)
@@ -150,15 +152,18 @@ namespace opennest_commands
             if (s_engine == 0)
             {
                 var p = new List<double> { s_nfpRot, 0, s_nfpPlace, s_nfpSpacing, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
-                nfp = new nest_lib.rhino_example(ref sheetsLocal, ref geoLocal, p, s_nfpIter);
+                // InputOrder follows the order the parts were picked in; `parts` is sorted largest first.
+                var ranks = geoLocal.boundary_sorted.Select(g => parts[counterToPart[g[0].Item1]].PickIndex).ToList();
+                nfp = new nest_lib.rhino_example(ref sheetsLocal, ref geoLocal, p, s_nfpIter, ranks);
                 nfp.TryAllRotations = s_nfpAllRot ? 1 : 0; nfp.UseHoles = s_nfpHoles; nfp.ExactNfp = 1;
+                nfp.InputOrder = s_nfpInputOrder ? 1 : 0;
             }
             else
             {
                 var p = new List<double> { s_colRot, s_colSeed, s_colStarts };
                 col = new opennest_2.NpRun();
                 int fitMode = (s_colFit == 0) ? 1 : 0;
-                col.Flatten(sheetsLocal, geoLocal, p, s_colIter, partHolesMode: s_colHoles, poles: s_colPoles, compact: (s_colCompact != 0), fitMode: fitMode);
+                col.Flatten(sheetsLocal, geoLocal, p, s_colIter, partHolesMode: s_colHoles, poles: s_colPoles, compact: s_colCompact, fitMode: fitMode);
             }
 
             Exception solveError = null;
@@ -176,10 +181,12 @@ namespace opennest_commands
             }
             if (solveError != null)
             {
-                RhinoApp.WriteLine("OpenNest: solve failed — " + (solveError is DllNotFoundException ? "native solver DLL not found. " : "") + solveError.Message);
+                RhinoApp.WriteLine("OpenNest: " + nest_lib.NestMessages.Failure(solveError));
                 return Result.Failure;
             }
             if (col != null) col.Assemble();
+            string leftOut = nest_lib.NestMessages.LeftOut(nfp != null ? nfp.output_polygon_sheet_ids : col.output_polygon_sheet_ids);
+            if (leftOut != null) RhinoApp.WriteLine("OpenNest: " + leftOut);
 
             // 7) BAKE into layers, preserving Rhino object data (UI thread, one undo record).
             uint undo = doc.BeginUndoRecord("OpenNest");
@@ -364,6 +371,7 @@ namespace opennest_commands
                 var oiMut = new OptionInteger(s_nfpMut, 0, 100);
                 var oiPop = new OptionInteger(s_nfpPop, 1, 100000);
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
+                var otInputOrder = new OptionToggle(s_nfpInputOrder, "No", "Yes");
                 var oiStarts = new OptionInteger(s_colStarts, 1, 64);
                 var oiPoles = new OptionInteger(s_colPoles, 4, 64);
 
@@ -378,6 +386,7 @@ namespace opennest_commands
                     go.AddOptionInteger("Mutation", ref oiMut);
                     go.AddOptionInteger("Population", ref oiPop);
                     go.AddOptionToggle("AllRotations", ref otAllRot);
+                    go.AddOptionToggle("InputOrder", ref otInputOrder);
                     oHoles = go.AddOptionList("ElementHoles", new[] { "Off", "Fill" }, s_nfpHoles);
                 }
                 else
@@ -398,6 +407,8 @@ namespace opennest_commands
                 {
                     s_nfpRot = oiRot.CurrentValue; s_nfpSeed = oiSeed.CurrentValue; s_nfpIter = oiIter.CurrentValue;
                     s_nfpSpacing = odSpacing.CurrentValue; s_nfpMut = oiMut.CurrentValue; s_nfpPop = oiPop.CurrentValue; s_nfpAllRot = otAllRot.CurrentValue;
+                    if (otInputOrder.CurrentValue && !s_nfpInputOrder) RhinoApp.WriteLine(InputOrderHelp);
+                    s_nfpInputOrder = otInputOrder.CurrentValue;
                 }
                 else
                 {

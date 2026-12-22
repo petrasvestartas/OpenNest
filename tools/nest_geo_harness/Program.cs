@@ -1,14 +1,13 @@
 // Rhino-free regression test for the NESTING-outline math.
 //     dotnet run --project tools/nest_geo_harness -c Release      (exit 0 = all checks passed)
 //
-// WHAT IS REAL PRODUCTION CODE HERE (compiled straight out of the repo, see the .csproj):
-//   * nest_rhino_lib/curve_sampling.cs  -> divisions_for_turn / divisions_for_sagitta / worst_sagitta
+// WHAT IS REAL PRODUCTION CODE HERE (the C++ core in nfp_nest, through the plug-in's thin classes):
+//   * curve_sampling (opennest_core/ring_math.cpp) -> divisions_for_turn / divisions_for_sagitta / worst_sagitta
 //     (the entire decision of how many chords a curved sub-segment gets), plus inside_ring / dist_to_ring /
 //     max_escape_adaptive (the MEASUREMENT that decides how far a ring has to be nudged for its ROLE, and the
 //     adaptive refinement that decides where to probe for it).
-//   * nest_rhino_lib/polygon_offset.cs  -> offset_ring (the polygon offset that applies that nudge, and the
-//     Clipper fallback for the Spacing offset).
-//   * nest_rhino_lib/Text/Util/Clipper.cs -> the vendored Clipper offsetter itself.
+//   * polygon_offset (opennest_core/ring_math.cpp) -> offset_ring (the polygon offset that applies that nudge, and the
+//     Clipper fallback for the Spacing offset), on the vendored Clipper2.
 //
 // WHAT IS *NOT* COVERED HERE, AND MUST BE CHECKED BY HAND IN RHINO. This file re-implements the RhinoCommon
 // glue, so everything in that glue is untested by this harness:

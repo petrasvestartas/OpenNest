@@ -247,9 +247,9 @@
   ],
   "reference_archive_map": [
     {
-      "current": "tools/bench3dm/instance_to_nestfab.py",
-      "proposed_archive": "third_party_benchmark_adapters/instance_to_nestfab.py",
-      "reason": "External proprietaryformat adapter; preserve true vendorname rather than relabel its output asOpenNest."
+      "current": "tools/bench3dm/instance_to_external_nester.py",
+      "proposed_archive": "third_party_benchmark_adapters/instance_to_external_nester.py",
+      "reason": "External proprietaryformat adapter; renamed to a neutral name at the owner's request (2026-12-22); its output is not OpenNest output."
     },
     {
       "current": "tools/bench3dm/reference_eval.py, research5 REA_SOLVER_HANDOFF.txt/RESEARCH_5SHEETS.md/exp_nfp.py/exp_joint.py/groupfill_nfp.py reference-only branches",
@@ -262,17 +262,17 @@
       "reason": "Do not rename active Documents workspace or rewrite evidence; retain license/notices/attribution wherever required."
     },
     {
-      "current": "research/reference/constructive/",
-      "status": "APPLIED_UNCHANGED_BYTES",
-      "receipt": "research/reference/constructive/archive_receipt.json",
-      "scope": "Four historicalledgers, maintainedlinksupdated; originalnames/addresses/attribution remaininsidearchive."
+      "current": "private maintainer records (outside repository)",
+      "status": "MOVED_TO_PRIVATE_RECORDS_UNCHANGED_BYTES",
+      "moved_date": "2026-12-22",
+      "scope": "Four historical ledgers, hash receipt, and attribution README moved unchanged from the repository to private maintainer records on 2026-12-22; maintained links updated."
     }
   ],
   "bounded_changes_applied": [
     "src/nest_constructive_cpp/README.md title?OpenNest constructive solver",
     "same README sectionheading?Reference provenance; originalattribution/content retained.",
-    "Four unchanged constructive evidence/gaps ledgers moved to research/reference/constructive with hashreceipt and attribution README; maintained README link updated.",
-    "Maintained constructiveREADME provenance text points to separate archive without commercial/decompiled branding.",
+    "Four unchanged constructive evidence/gaps ledgers, hash receipt, and attribution README moved out of the repository to private maintainer records on 2026-12-22; maintained README provenance note updated.",
+    "Maintained constructive README provenance text notes private maintainer records with neutral wording and without third-party branding.",
     "Removed commercial comparison from groupfill_nfp.py maintained docstring; behavior unchanged."
   ],
   "verification_for_future_migration": [
@@ -286,5 +286,5 @@
     "No sharedDLL/EXE overwrite or build/test run.",
     "No activeGUI/referenceworkspace move or immutableevidence rewrite."
   ],
-  "naming_scope_clarification": "Target is maintained NestFab/decompiled branding. Generic nest_constructive filenames, targets, namespaces and ABI are not renamed merely because they contain nest; existingbindings remain unchanged."
+  "naming_scope_clarification": "Target is third-party commercial nester and reverse-engineering branding in maintained files. Generic nest_constructive filenames, targets, namespaces and ABI are not renamed merely because they contain nest; existing bindings remain unchanged."
 }

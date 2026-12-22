@@ -1,15 +1,25 @@
 # C# Examples
 
-Three native engines via P/Invoke: `nfp_nest` (no-fit-polygon + genetic algorithm, with a rectangle
-fast path), `nest_physics` (collision / overlap-relaxation) and `nest_spectral` (3D mesh packing).
-The examples below cover the two 2D engines.
+Four native engines, called through P/Invoke.
 
-You give part + sheet polygons; you get back, per part, *move by
-(tx, ty)*, *rotate by an angle*, and *which sheet*. The native libraries are resolved by bare name,
-so `nfp_nest`/`nest_physics` (`.dll`/`.dylib`/`.so`) must sit next to the executable.
+| Engine | What it does | Examples |
+| --- | --- | --- |
+| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08 |
+| `nest_physics` | 2D, collision / overlap relaxation | 01, 05, 09 |
+| `nest_constructive` | 2D, constructive search on identical rectangular sheets | 10 |
+| `nest_spectral` | 3D, triangle meshes into a box | 11 |
+
+06 and 07 are plain grid layouts and call no solver.
+
+You give part and sheet polygons. You get back, per part, *rotate by an angle*, *move by (tx, ty)* and
+*which sheet*. The angle is in **degrees** for `nfp_nest` and in **radians** for `np_nest` and `nc_solve`;
+sheet id `-1` means the part did not fit.
+
+The native libraries are found by bare name, so each `.dll`/`.dylib`/`.so` must sit next to the executable.
 
 Each example below is a self-contained project — download it, run `run.bat` (Windows) or
-`run.command` (macOS); the first build compiles the OpenNest engines from source.
+`run.command` (macOS, Linux); the first build compiles the engine it uses from source. Every function and
+parameter is listed in the [C API reference](../reference.md).
 
 | # | Example |
 | --- | --- |
@@ -21,3 +31,6 @@ Each example below is a self-contained project — download it, run `run.bat` (W
 | 06 | [Pack (array)](06_pack_array.md) — Lay parts out in a deterministic grid: a fixed number of columns per row (no nesting) |
 | 07 | [Pack (distance)](07_pack_distance.md) — Lay parts out in a grid, wrapping to a new row once a row reaches a maximum width |
 | 08 | [Text (font)](08_text.md) — Render a label to single-stroke engraving polylines using the bundled OpenNest VDA font |
+| 09 | [Multi-sheet](09_multi_sheet.md) — Spread more parts than one sheet holds over several sheets with the physics engine, compare the four `fit_mode` values and read the quality verdict |
+| 10 | [Constructive](10_constructive.md) — Nest onto identical rectangular sheets with the constructive engine: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit |
+| 11 | [3D nesting](11_nest_3d.md) — Pack triangle meshes into a box with the 3D engine `nest_spectral` (voxel grid, 24 orientations, clearance) |

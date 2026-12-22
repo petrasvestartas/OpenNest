@@ -6,9 +6,9 @@ Defines the sheets to nest onto (with optional holes) from closed polylines; sup
 
 **Files to download:**
 
-- [⬇ sheets.ghx](files/sheets/sheets.ghx)
+- [⬇ sheets.ghx](files/sheets/sheets.ghx) (Grasshopper 1)
 
-![sheets — sheets](img/sheets/sheets.png)
+--8<-- "wiring_sheets.html"
 
 ![sheets — sheets_screenshot](img/sheets/sheets_screenshot.png)
 
@@ -16,10 +16,10 @@ Defines the sheets to nest onto (with optional holes) from closed polylines; sup
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Polylines** | Curve | tree | Closed sheet polylines, with optional holes. |
-| **Gap** | Number | list | Gap between sheets. _Default: 0.1._ |
-| **Rows** | Number | list | Number of sheets per row before partitioning. |
-| **Copies** | Number | item | Number of copies of the same sheet. |
+| **Polylines** | Curve | tree | Closed sheet outlines. Curved ones become polylines that stay inside the sheet. A curve inside another one in the same branch is a hole (keep-out). An open polyline is closed with a straight line, other open curves are left out; both give a warning. Up to release 2.96 only polylines work. |
+| **Gap** | Number | list | Distance between the sheets when they are laid out; one value, or X and Y. _Default: 0.1._ |
+| **Rows** | Number | list | Number of sheets per row; a list sets each row in turn. Empty = one row. |
+| **Copies** | Number | item | **Total** number of sheets, not copies of each: with several different sheets they are repeated in turn until this number is reached. _Default when unwired: 100_, so set it if you have fewer. |
 | **Offset** | Number | item | Inward MARGIN for nesting (model units; 0 = OFF, fast). Parts keep this setback from the sheet edge; any sheet holes grow by it. _Default: 0._ |
 
 ## Outputs

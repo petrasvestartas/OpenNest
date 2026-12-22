@@ -1,0 +1,158 @@
+#include "box_packing.h"
+
+#include <algorithm>
+#include <array>
+#include <numeric>
+#include <random>
+#include <tuple>
+
+namespace on_core {
+
+namespace {
+
+using Size = std::array<double, 3>;                 // width, height, depth
+struct Space { Size lo, hi; };                      // an empty block
+struct Spot { int item; Size at, size; };           // where an item went
+
+bool contains(const Space& a, const Space& b) {
+    for (int k = 0; k < 3; k++) if (b.lo[k] < a.lo[k] || b.hi[k] > a.hi[k]) return false;
+    return true;
+}
+
+std::vector<Size> turns(const PackItem& p, bool tilt) {
+    const double w = p.width, h = p.height, d = p.depth;
+    std::vector<Size> all = {{w, h, d}, {d, h, w}};
+    if (tilt) all.insert(all.end(), {{w, d, h}, {h, d, w}, {h, w, d}, {d, w, h}});
+    return all;
+}
+
+bool fits(const Size& s, const Size& room, double eps) {
+    return s[0] <= room[0] + eps && s[1] <= room[1] + eps && s[2] <= room[2] + eps;
+}
+
+class OpenBin {
+public:
+    OpenBin(const Size& bin, double eps) : spaces_{{{0, 0, 0}, bin}}, eps_(eps) {}
+
+    // tight = false: lowest, then furthest back, then furthest left. tight = true: lowest, then the spot that
+    // leaves the least floor beside the box.
+    bool place(int item, const std::vector<Size>& sizes, bool tight) {
+        using Key = std::tuple<double, double, double, double>;
+        bool found = false;
+        Key best;
+        Spot spot{item, {}, {}};
+        for (const Space& e : spaces_) {
+            const Size room = {e.hi[0] - e.lo[0], e.hi[1] - e.lo[1], e.hi[2] - e.lo[2]};
+            for (const Size& s : sizes) {
+                if (!fits(s, room, eps_)) continue;
+                const double side = std::min(room[0] - s[0], room[2] - s[2]);
+                const Key key = tight ? Key{e.lo[1], side, e.lo[2], e.lo[0]}
+                                      : Key{e.lo[1], e.lo[2], e.lo[0], side};
+                if (found && !(key < best)) continue;
+                found = true;
+                best = key;
+                spot.at = e.lo;
+                spot.size = s;
+            }
+        }
+        if (!found) return false;
+        cut(spot);
+        spots.push_back(spot);
+        return true;
+    }
+
+    std::vector<Spot> spots;
+
+private:
+    void cut(const Spot& b) {
+        std::vector<Space> kept, pieces;
+        for (const Space& e : spaces_) {
+            bool apart = false;
+            for (int k = 0; k < 3; k++)
+                apart |= b.at[k] >= e.hi[k] - eps_ || b.at[k] + b.size[k] <= e.lo[k] + eps_;
+            if (apart) { kept.push_back(e); continue; }
+            for (int k = 0; k < 3; k++) {
+                Space below = e, above = e;
+                below.hi[k] = b.at[k];
+                above.lo[k] = b.at[k] + b.size[k];
+                if (below.hi[k] - below.lo[k] > eps_) pieces.push_back(below);
+                if (above.hi[k] - above.lo[k] > eps_) pieces.push_back(above);
+            }
+        }
+        // Kept blocks never contain each other, so only the new pieces need a check.
+        for (size_t i = 0; i < pieces.size(); i++) {
+            bool inside = false;
+            for (const Space& e : kept) if ((inside = contains(e, pieces[i]))) break;
+            for (size_t j = 0; j < pieces.size() && !inside; j++)
+                inside = j != i && contains(pieces[j], pieces[i]) && (j < i || !contains(pieces[i], pieces[j]));
+            if (!inside) kept.push_back(pieces[i]);
+        }
+        spaces_ = std::move(kept);
+    }
+
+    std::vector<Space> spaces_;
+    double eps_;
+};
+
+} // namespace
+
+int pack_boxes(double width, double height, double depth, std::vector<PackItem>& items, bool tilt, int shuffles,
+               int max_bins) {
+    const Size bin = {width, height, depth};
+    const double eps = 1e-9 * std::max({width, height, depth});
+    const auto volume = [&](int i) { return items[i].width * items[i].height * items[i].depth; };
+    const auto longest = [&](int i) { return std::max({items[i].width, items[i].height, items[i].depth}); };
+    const auto floor_area = [&](int i) { return items[i].width * items[i].depth; };
+
+    std::vector<std::vector<Size>> sizes;
+    std::vector<int> pending;
+    for (size_t i = 0; i < items.size(); i++) {
+        items[i].bin = -1;
+        sizes.push_back(turns(items[i], tilt));
+        auto& own = sizes.back();
+        own.erase(std::remove_if(own.begin(), own.end(), [&](const Size& s) { return !fits(s, bin, eps); }), own.end());
+        if (!own.empty()) pending.push_back(static_cast<int>(i));
+    }
+
+    std::mt19937 random(1);
+    int bins = 0;
+    while (!pending.empty() && bins < max_bins) {
+        std::vector<Spot> best;
+        double best_volume = -1;
+        for (int k = 0; k < 5 + shuffles; k++) {
+            std::vector<int> order = pending;
+            const auto largest_first = [&](auto key) {
+                std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return key(a) > key(b); });
+            };
+            if (k == 1) largest_first(volume);
+            else if (k == 2) largest_first(longest);
+            else if (k == 3) largest_first(floor_area);
+            else if (k == 4) largest_first([&](int i) { return items[i].height; });
+            else if (k > 4) for (size_t i = order.size(); i > 1; i--) std::swap(order[i - 1], order[random() % i]);
+
+            for (const bool tight : {false, true}) {
+                OpenBin open(bin, eps);
+                double filled = 0;
+                for (int i : order) if (open.place(i, sizes[i], tight)) filled += volume(i);
+                const bool more = open.spots.size() > best.size();
+                if (filled > best_volume * (1 + 1e-12) || (filled == best_volume && more)) {
+                    best_volume = filled;
+                    best = std::move(open.spots);
+                }
+                if (best.size() == pending.size()) break;   // everything is in, no fuller bin exists
+            }
+            if (best.size() == pending.size()) break;
+        }
+        for (const Spot& s : best) {
+            PackItem& p = items[s.item];
+            p.bin = bins;
+            p.x = s.at[0]; p.y = s.at[1]; p.z = s.at[2];
+            p.width = s.size[0]; p.height = s.size[1]; p.depth = s.size[2];
+        }
+        pending.erase(std::remove_if(pending.begin(), pending.end(), [&](int i) { return items[i].bin >= 0; }), pending.end());
+        bins++;
+    }
+    return bins;
+}
+
+} // namespace on_core

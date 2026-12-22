@@ -60,6 +60,7 @@ namespace opennest_gh2.components
         private void ClearAll()
         {
             _emit = null;
+            _failure = null;
             _finalWires = null;
             try
             {
@@ -105,6 +106,7 @@ namespace opennest_gh2.components
 
         // ---- state ----
         private volatile Phase _phase = Phase.Idle;
+        private volatile Exception _failure;   // set by the background solve, shown until the next one
         private volatile bool _launchRequested;
         private bool _prevRunInput;               // previous value of the Run input port (rising/falling edge detect)
         private volatile bool _aborted;           // Stop pressed -> discard the result, publish a clear instead
@@ -204,8 +206,21 @@ namespace opennest_gh2.components
                         _phase = Phase.Idle;
                         return;
                     }
-                    try { Assemble(access); }
-                    catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); access.AddError("Nest failed", ex.Message); }
+                    if (_failure == null)
+                    {
+                        try { Assemble(access); }
+                        catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
+                    }
+                    if (_failure != null)
+                    {
+                        Exception failure = _failure;
+                        ClearAll();   // the previous layout does not belong to these inputs
+                        _failure = failure;
+                        _status = "failed";
+                        access.AddError("Nest failed", nest_lib.NestMessages.Failure(failure));
+                        _phase = Phase.Idle;
+                        return;
+                    }
                     ShowFinalOnConduit();        // keep the result visible (conduit), no display-pipeline override
                     _phase = Phase.Idle;
                     return;
@@ -239,14 +254,16 @@ namespace opennest_gh2.components
         private void EmitCached(IDataAccess access)
         {
             if (_emit != null) { try { _emit(access); return; } catch { } }
+            if (_phase == Phase.Idle && _failure != null) { access.AddError("Nest failed", nest_lib.NestMessages.Failure(_failure)); return; }
             if (_phase == Phase.Idle) access.AddRemark("Idle", "Press Run on the component to nest.");
         }
 
         // BACKGROUND THREAD: the blocking native solve, then marshal a publish pass to the UI thread.
         private void RunSolve()
         {
+            _failure = null;
             try { SolveCore(); }
-            catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
+            catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally
             {
                 StopMonitor();

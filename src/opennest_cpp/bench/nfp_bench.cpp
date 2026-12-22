@@ -12,6 +12,11 @@
 //
 // --smartRotations 0|1 (default 1, like the GH component): part-aware orientation candidates
 // (NfpParams.smartRotations); 0 = legacy grid sweep. --tilt DEG = NfpParams.rotationTiltDeg.
+// --inputOrder 0|1 (NfpOptions.inputOrder):
+//   Keep input order (default: false). True: parts are placed one after another in the order they are
+//   supplied, copies of one part together; only rotation and position are optimised. A later part may still
+//   fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
+//   left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
 // --curveTolerance X (default 0.72). --perSheet prints one "SHEET" line per used sheet (parts,
 // used width, utilisation) and one "UNPLACED" line per unplaced instance.
 //
@@ -75,6 +80,7 @@ struct Args {
                         // -1 = NEVER early-exit (legacy full-budget burn, for wall baselines)
     int exactNfp = 0;   // 1 => full-resolution exact NFP (no simplify/dilate protective gap)
     int exactVoids = 0; // 1 => exact Minkowski void exclusion (maps to NfpParams.useHoles)
+    int inputOrder = 0;       // NfpOptions.inputOrder
     int smartRotations = 1;   // NfpParams.smartRotations (GH component default)
     double tilt = 0;          // NfpParams.rotationTiltDeg
     double curveTolerance = 0.72;
@@ -126,6 +132,7 @@ Args parseArgs(int argc, char** argv) {
         else if (k == "--stagnation") a.stagnation = std::atoi(need(i));
         else if (k == "--exactNfp") a.exactNfp = std::atoi(need(i));
         else if (k == "--exactVoids") a.exactVoids = std::atoi(need(i));
+        else if (k == "--inputOrder") a.inputOrder = std::atoi(need(i));
         else if (k == "--smartRotations") a.smartRotations = std::atoi(need(i));
         else if (k == "--tilt") a.tilt = std::atof(need(i));
         else if (k == "--curveTolerance") a.curveTolerance = std::atof(need(i));
@@ -299,12 +306,13 @@ RunResult runOnce(const Args& a, int seed, const bench::BenchData& d) {
     double fitness = 0;
 
     auto t0 = std::chrono::steady_clock::now();
-    int placed = nfp_nest(
+    const NfpOptions options{static_cast<int>(sizeof(NfpOptions)), a.inputOrder};
+    int placed = nfp_nest_ex(
         static_cast<int>(d.parts.size()), pvc.data(), pxy.data(), pqty.data(),
         prot.data(),
         phc.data(), phvc.data(), phxy.data(),
         a.nSheets, svc.data(), sxy.data(), shc.data(), shvc.data(), shxy.data(),
-        &params, tx.data(), ty.data(), angle.data(), sheetId.data(),
+        &params, &options, tx.data(), ty.data(), angle.data(), sheetId.data(),
         partIndex.data(), &nSheetsOut, &fitness);
     double wall_ms = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - t0).count();

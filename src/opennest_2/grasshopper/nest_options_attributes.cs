@@ -142,6 +142,30 @@ namespace opennest_2
         }
     }
 
+    // Opens components saved before inputs were appended at the end. Grasshopper binds saved inputs by index and
+    // would report the missing ones as "Archive is corrupt". So the appended inputs are taken off while the old
+    // layout is read and put back afterwards, unwired and at their defaults. Saved wires are not affected.
+    internal static class AppendedInputs
+    {
+        public static bool Read(GH_Component owner, GH_IReader reader, Func<GH_IReader, bool> baseRead)
+        {
+            int archived = 0;
+            while (reader.FindChunk("param_input", archived) != null) archived++;
+            var appended = new List<IGH_Param>();
+            var inputs = owner.Params.Input;
+            while (archived > 0 && inputs.Count > archived)
+            {
+                var p = inputs[inputs.Count - 1];
+                owner.Params.UnregisterInputParameter(p, false);
+                appended.Insert(0, p);
+            }
+            bool ok = baseRead(reader);
+            foreach (var p in appended) owner.Params.RegisterInputParam(p);
+            if (appended.Count > 0) owner.Params.OnParametersChanged();
+            return ok;
+        }
+    }
+
     // Draws a collapsible "Options" header under the component body. When expanded, draws one row per option:
     // a label on the left and a control box on the right (a dropdown for choices, a type-in box for numbers/
     // text). Clicking the header toggles collapse; clicking a row opens its editor at the row.

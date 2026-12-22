@@ -4,6 +4,7 @@ using Grasshopper.Kernel.Types;
 using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Drawing;
 
 namespace opennest_2
@@ -52,13 +53,13 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
 
-            pManager.AddGeometryParameter( "Outlines", "Outlines", "Closed curves OR planar surfaces (cast per type internally).\nIf geometries have holes, create a data-tree first. \nPlace each element into indivdual branch. \nOtherwise the algoritm will try to order polylines by checking possible holes.", GH_ParamAccess.tree);
-            pManager.AddNumberParameter("Simplify", "Simplify", "segment divisions \n0 = KEEP ALL vertices (no simplification - best for nesting fine outlines) \nx>0 divides by distance \nx<0 max 3 points per sub-segment (merges colinear within 10deg)", GH_ParamAccess.item,  -100);
-            pManager.AddBooleanParameter("Hull", "Hull", "Replace each outline with its convex hull", GH_ParamAccess.item, false );
-            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part", GH_ParamAccess.list);
-            pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nParts: outer grows / holes shrink so placed parts keep this gap.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
+            pManager.AddGeometryParameter( "Outlines", "Outlines", "Closed curves OR planar surfaces (cast per type internally).\nFor parts with holes, put each part (outline and its holes) in its own data-tree branch.\nIn a flat list, a curve inside another curve is taken as its hole.", GH_ParamAccess.tree);
+            pManager.AddNumberParameter("Simplify", "Simplify", "How curves become polygons for nesting (your original curves are returned).\n0 = keep every vertex; curves are sampled finely.\nx>0 = simplify: curves are divided into pieces of about this length and smaller details are dropped. Faster to nest; keep it small compared with the notches other parts must fit into.\nx<0 = automatic: curves are sampled finely and straight runs are merged (the size of the number has no effect).", GH_ParamAccess.item,  -100);
+            pManager.AddBooleanParameter("Hull", "Hull", "Replace each outline with its convex hull for nesting: faster, but it closes all notches, so no part can use them.", GH_ParamAccess.item, false );
+            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part: one value for all parts, or one per part (a shorter list repeats). Empty = 1.", GH_ParamAccess.list);
+            pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nEach outline grows by this value and its holes shrink by it, so the gap between two parts is 2 x Offset.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
             pManager.AddIntegerParameter("Rotations", "Rotations",
-                "OPTIONAL per-part rotation constraint (one value per part, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).\n" +
@@ -73,6 +74,9 @@ namespace opennest_2
             pManager[5].Optional = true;
             pManager[6].Optional = true;
         }
+
+        // Definitions saved by older versions get the input access registered above, see SavedInputs.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => SavedInputs.Read(this, reader, base.Read);
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
@@ -112,20 +116,7 @@ namespace opennest_2
             {
                 if (goo.CastTo<Brep>(out Brep brep) && brep != null && brep.IsValid)
                 {
-                    double mtol = (Rhino.RhinoDoc.ActiveDoc != null) ? Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-                    if (mtol <= 0) mtol = 0.001;
-                    var naked = new List<Curve>();
-                    foreach (BrepEdge edge in brep.Edges)
-                        if (edge.Valence == EdgeAdjacency.Naked)
-                        {
-                            Curve c = edge.DuplicateCurve();
-                            if (c != null) naked.Add(c);
-                        }
-                    if (naked.Count > 0)
-                    {
-                        Curve[] joined = Curve.JoinCurves(naked, 2.1 * mtol);
-                        if (joined != null) outc.AddRange(joined);
-                    }
+                    outc.AddRange(nest_rhino_lib.outline_input.surface_loops(brep));
                 }
             }
             else if (tn == "Mesh")
@@ -140,7 +131,9 @@ namespace opennest_2
             }
             else
             {
-                if (goo.CastTo<Curve>(out Curve crv) && crv != null) outc.Add(crv);
+                Curve crv = nest_rhino_lib.outline_input.as_curve(goo);
+                if (crv != null) outc.Add(crv);
+                else if (goo.CastTo<Brep>(out Brep solid)) outc.AddRange(nest_rhino_lib.outline_input.surface_loops(solid));
             }
             return outc;
         }
@@ -208,6 +201,9 @@ namespace opennest_2
             //Rhino.RhinoApp.WriteLine("geo_current.PathCount: " + geo_current.PathCount.ToString());
 
 
+            var report = new nest_rhino_lib.input_report();
+            int open_curves = 0;
+
             //iterate over branches in a current tree
             for (int j = 0; j < geo_current.PathCount; j++)
             {
@@ -217,14 +213,32 @@ namespace opennest_2
                 var curve_list = new List<Curve>(outline_branch.Count);
                 for (int k = 0; k < outline_branch.Count; k++)
                 {
-                    if (outline_branch[k] == null) continue;
-                    curve_list.AddRange(GooToCurves(outline_branch[k]));
+                    string where = geo_current.Paths[j] + " " + k;
+                    if (outline_branch[k] == null) { report.left_out(where, "empty"); continue; }
+                    string problem = "no outline";
+                    foreach (Curve curve in GooToCurves(outline_branch[k]))
+                    {
+                        string p = nest_rhino_lib.outline_input.problem(curve);
+                        if (p != null) { if (problem != null) problem = p; curve_list.Add(null); continue; }   // null keeps the place
+                        problem = null;
+                        if (!curve.IsClosed) open_curves++;
+                        curve_list.Add(curve);
+                    }
+                    if (problem == null) report.used(); else report.left_out(where, problem);
                 }
-                curves.Add(curve_list.ToArray());
+                curves.Add((geo_current.PathCount == 1 ? curve_list : curve_list.Where(c => c != null)).ToArray());
 
 
-                if (copies.Count == 0)
-                    copies.Add(1);
+            }
+
+            string left_out = report.text("outlines were");
+            if (left_out != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, left_out);
+            if (open_curves > 0)
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, open_curves + " outline(s) are not closed. They are nested as if a straight line closed them.");
+            if (curves.All(branch => branch.All(c => c == null)))
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No outline to nest. Outlines need closed curves or planar surfaces.");
+                return;
             }
 
             // If user gives a FLAT LIST of curves, each curve becomes its own item AND holes are
@@ -236,7 +250,7 @@ namespace opennest_2
             {
                 var temp_curves = new List<Curve[]>();
                 foreach (var curve in curves[0])
-                    temp_curves.Add(new Curve[] { curve });
+                    temp_curves.Add(curve == null ? new Curve[0] : new Curve[] { curve });   // Copies and Rotations follow the place
                 curves = temp_curves;
 
                 // Flat list = one source group exploded into N parts; per-branch correspondence is gone, so
@@ -270,17 +284,8 @@ namespace opennest_2
 
 
 
-            for (int i = copies.Count; i< curves.Count; i++)
-            {
-                copies.Add(copies[i%copies.Count]);
-            }
 
-            // Extend rotations like copies: repeat the pattern across all parts; empty = all 0 (inherit).
-            if (rotations.Count == 0)
-                for (int i = 0; i < curves.Count; i++) rotations.Add(0);
-            else
-                for (int i = rotations.Count; i < curves.Count; i++) rotations.Add(rotations[i % rotations.Count]);
-            if (rotations.Count > curves.Count) rotations.RemoveRange(curves.Count, rotations.Count - curves.Count);
+            // Rotations are repeated over the parts inside geo_to_nest_geo (expand_rotations).
 
 
 

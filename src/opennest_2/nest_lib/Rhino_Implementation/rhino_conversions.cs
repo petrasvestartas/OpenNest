@@ -29,12 +29,6 @@ namespace nest_lib
             if (!polylineClean.IsValid)
                 Rhino.RhinoApp.WriteLine("NotValid");
 
-            //RhinoHelpers.DuplicateRemover dr = new RhinoHelpers.DuplicateRemover(polyline, t);
-            //dr.Solve();
-            //Polyline polylineClean = new Polyline(dr.UniquePoints);
-            //dr.Dispose();
-            //polylineClean.Add(polylineClean[0]);
-
             return polylineClean;
         }
 
@@ -625,9 +619,9 @@ namespace nest_lib
 
         public static Polyline ToPolyline(this Curve curve, bool collapseShortSegments = true)
         {
-            curve.TryGetPolyline(out Polyline polyline);
+            if (curve == null || !curve.TryGetPolyline(out Polyline polyline)) return null;
             if (collapseShortSegments)
-                polyline.CollapseShortSegments(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance);
+                polyline.CollapseShortSegments(nest_rhino_lib.outline_input.tolerance());
             return polyline;
         }
 
@@ -672,143 +666,6 @@ namespace nest_lib
             }
 
             return polylinesNew;
-        }
-
-        public static Transform GetTransform(this NFP nfp)
-        {
-            //Transformation matrix from translation and rotation
-            Transform translate = Transform.Translation(new Vector3d(nfp.x, nfp.y, 0));
-            Transform rotation = Transform.Rotation(Rhino.RhinoMath.ToRadians(nfp.rotation), new Point3d(nfp.Points[0].x, nfp.Points[0].y, 0));
-            translate *= rotation;
-
-            return translate;
-        }
-
-        public static Transform[] GetTransforms(this List<NFP> nfps)
-        {
-            //Rhino.RhinoApp.WriteLine("nfps " + nfps.Count.ToString());
-            Transform[] transforms = new Transform[nfps.Count];
-            for (int i = 0; i < nfps.Count; i++)
-            {
-                transforms[i] = nfps[i].GetTransform();
-                //int sheetId = nfps[i].;
-            }
-            return transforms;
-        }
-
-        public static Transform GetRotation(this NFP nfp)
-        {
-            //Transformation matrix from translation and rotation
-            Transform rotation = Transform.Rotation(Rhino.RhinoMath.ToRadians(nfp.rotation), new Point3d(nfp.Points[0].x, nfp.Points[0].y, 0));
-            return rotation;
-        }
-
-        public static Transform[] GetRotations(this List<NFP> nfps)
-        {
-            Transform[] transforms = new Transform[nfps.Count];
-            for (int i = 0; i < nfps.Count; i++)
-            {
-                transforms[i] = nfps[i].GetRotation();
-            }
-            return transforms;
-        }
-
-        public static Polyline ToPolyline(this NFP nfp)
-        {
-            Polyline polyline = new Polyline();
-            foreach (SvgPoint p in nfp.Points)
-            {
-                polyline.Add(p.x, p.y, 0);
-            }
-
-
-            polyline.Add(polyline[0]);
-
-            //Transformation
-
-            Transform translate = Transform.Translation(new Vector3d(nfp.x, nfp.y, 0));
-            Transform rotation = Transform.Rotation(Rhino.RhinoMath.ToRadians(nfp.rotation), new Point3d(nfp.Points[0].x, nfp.Points[0].y, 0));
-            translate *= rotation;
-
-            polyline.Transform(translate);
-
-            return polyline;
-        }
-
-        public static List<Polyline> ToPolylines(this NFP nfp)
-        {
-            Polyline polyline = new Polyline();
-            foreach (SvgPoint p in nfp.Points)
-            {
-                polyline.Add(p.x, p.y, 0);
-            }
-
-            List<Polyline> holes = new List<Polyline>();
-            foreach (NFP hole in nfp.children)
-            {
-                Polyline holePolyline = new Polyline();
-                foreach (SvgPoint p in hole.Points)
-                {
-                    holePolyline.Add(p.x, p.y, 0);
-                }
-                holes.Add(holePolyline);
-            }
-
-            polyline.Add(polyline[0]);
-
-            //Transformation
-
-            Transform translate = Transform.Translation(new Vector3d(nfp.x, nfp.y, 0));
-            Transform rotation = Transform.Rotation(Rhino.RhinoMath.ToRadians(nfp.rotation), new Point3d(nfp.Points[0].x, nfp.Points[0].y, 0));
-            translate *= rotation;
-
-            polyline.Transform(translate);
-
-            foreach (Polyline hole in holes)
-            {
-                hole.Add(hole[0]);
-                hole.Transform(translate);
-            }
-
-            List<Polyline> polylines = new List<Polyline>();
-            polylines.Add(polyline);
-            polylines.AddRange(holes);
-
-
-
-            return polylines;
-        }
-
-        public static Polyline[] ToPolylines(this List<NFP> nfps)
-        {
-            Polyline[] polylines = new Polyline[nfps.Count];
-
-            for (int i = 0; i < nfps.Count; i++)
-            {
-                polylines[i] = nfps[i].ToPolyline();
-            }
-
-            return polylines;
-        }
-
-        public static int[] ToIDArray(this List<NFP> nfps)
-        {
-            int[] id = new int[nfps.Count];
-
-            for (int i = 0; i < nfps.Count; i++)
-                id[i] = nfps[i].id;
-
-            return id;
-        }
-
-        public static int[] ToSourceArray(this List<NFP> nfps)
-        {
-            int[] id = new int[nfps.Count];
-
-            for (int i = 0; i < nfps.Count; i++)
-                id[i] = (int)nfps[i].source;
-
-            return id;
         }
     }
 }

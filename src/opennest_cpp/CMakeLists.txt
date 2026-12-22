@@ -27,7 +27,7 @@ set(CLIPPER2_SOURCES
     src/clipper2/clipper.rectclip.cpp
 )
 add_library(Clipper2 STATIC ${CLIPPER2_SOURCES})
-target_include_directories(Clipper2 PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(Clipper2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 # --- Source files (the core nesting library) ---
 set(NEST_SOURCES
@@ -40,6 +40,8 @@ set(NEST_SOURCES
     src/Simplify.h
     src/D3.h
     src/ClipperUtil.h
+    src/ConvexDecomp.h
+    src/OuterSimplify.h
     src/MinkowskiConvolution.h
     src/MinkowskiConvolution.cpp
     src/NfpWorker.h
@@ -56,14 +58,14 @@ set(NEST_SOURCES
 # --- Boost.Polygon (minimal vendored subset: polygon + config, ~2 MB) ---
 # Backs MinkowskiConvolution (NFP engine), matching deepnest-next / minkowski.dll.
 # Override with -DBOOST_MIN_INCLUDE_DIR=<path> to point at a full Boost install.
-set(BOOST_MIN_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/third_party/boost_min"
+set(BOOST_MIN_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/boost_min"
     CACHE PATH "Boost.Polygon include root")
 
 # --- Nest static library ---
 add_library(nest_lib STATIC ${NEST_SOURCES})
 target_include_directories(nest_lib
     PUBLIC
-        ${CMAKE_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
     PRIVATE
         ${BOOST_MIN_INCLUDE_DIR}
 )
@@ -79,9 +81,26 @@ endif()
 
 # --- Shared C-API DLL (nfp_nest.dll) bound to C# via P/Invoke ---
 # This is the only product the OpenNest plugin needs from this project.
-add_library(nfp_nest SHARED src/capi/nfp_nest_capi.h src/capi/nfp_nest_capi.cpp)
+# It also carries the OpenNest core (../opennest_core, on_* functions): geometry and layout helpers shared by
+# every interface. Contraction is off there so results match .NET's double arithmetic on every CPU.
+set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core")
+set(ON_CORE_SOURCES
+    ${ON_CORE_DIR}/on_core_capi.cpp
+    ${ON_CORE_DIR}/box_packing.cpp
+    ${ON_CORE_DIR}/inscribed_circle.cpp
+    ${ON_CORE_DIR}/nest_job.cpp
+    ${ON_CORE_DIR}/oriented_box.cpp
+    ${ON_CORE_DIR}/outline_simplify.cpp
+    ${ON_CORE_DIR}/quick_hull3.cpp
+    ${ON_CORE_DIR}/ring_math.cpp
+    ${ON_CORE_DIR}/sheet_layout.cpp
+)
+if(NOT MSVC)
+    set_source_files_properties(${ON_CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")
+endif()
+add_library(nfp_nest SHARED src/capi/nfp_nest_capi.h src/capi/nfp_nest_capi.cpp ${ON_CORE_SOURCES})
 target_link_libraries(nfp_nest PRIVATE nest_lib)
-target_include_directories(nfp_nest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(nfp_nest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # Emit exactly nfp_nest.dll / nfp_nest.dylib (no "lib" prefix on macOS) to match the P/Invoke name.
 set_target_properties(nfp_nest PROPERTIES PREFIX "")
 if(MSVC)
@@ -101,9 +120,27 @@ option(NFP_BUILD_BENCH "Build the nfp_bench research CLI" OFF)
 if(NFP_BUILD_BENCH)
     add_executable(nfp_bench bench/nfp_bench.cpp src/capi/nfp_nest_capi.cpp)
     target_link_libraries(nfp_bench PRIVATE nest_lib)
-    target_include_directories(nfp_bench PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/bench)
+    target_include_directories(nfp_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/bench)
     if(MSVC)
         target_compile_definitions(nfp_bench PRIVATE _USE_MATH_DEFINES)
         target_compile_options(nfp_bench PRIVATE /W3 /wd4244 /wd4267 /wd4305)
     endif()
+endif()
+
+# --- nfp_tests regression tests (off by default; not shipped) ---
+option(NFP_BUILD_TESTS "Build the nfp_tests regression tests" OFF)
+if(NFP_BUILD_TESTS)
+    enable_testing()
+    add_executable(nfp_tests tests/nfp_tests.cpp src/capi/nfp_nest_capi.cpp)
+    target_link_libraries(nfp_tests PRIVATE nest_lib)
+    target_include_directories(nfp_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    if(MSVC)
+        target_compile_definitions(nfp_tests PRIVATE _USE_MATH_DEFINES)
+        target_compile_options(nfp_tests PRIVATE /W3 /wd4244 /wd4267 /wd4305)
+    endif()
+    file(STRINGS tests/nfp_tests.cpp NFP_TEST_LINES REGEX "^    \\{\"[a-z0-9_]+\", test_")
+    foreach(line ${NFP_TEST_LINES})
+        string(REGEX REPLACE "^    \\{\"([a-z0-9_]+)\".*" "\\1" NFP_TEST_NAME "${line}")
+        add_test(NAME ${NFP_TEST_NAME} COMMAND nfp_tests ${NFP_TEST_NAME})
+    endforeach()
 endif()

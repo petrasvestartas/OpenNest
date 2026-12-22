@@ -29,12 +29,13 @@ namespace opennest_gh2.components
             inputs.AddCurve("Geo", "Geo", "Closed part curves to nest.", Access.Twig);
             inputs.AddNumber("Spacing", "Spacing", "Gap to keep between placed parts AND from the sheet edge.\nApplied as a nesting offset directly to the parts and sheets (this component takes raw curves, not nest_geo/nest_sheets), so it stands in for the Geometry/Sheets Offset inputs. The ORIGINAL geometry is still what gets output.", Access.Item, Requirement.MayBeMissing).Set(1.0);
             inputs.AddInteger("Placement", "Placement", "0 Box, 1 Gravity, 2 Squeeze, 3 Bottom-Left.", Access.Item, Requirement.MayBeMissing).Set(1);
-            inputs.AddNumber("Tolerance", "Tolerance", "Curve simplification tolerance.", Access.Item, Requirement.MayBeMissing).Set(0.1);
+            inputs.AddNumber("Tolerance", "Tolerance", "0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay.", Access.Item, Requirement.MayBeMissing).Set(0.1);
             inputs.AddInteger("Rotations", "Rotations", "Orientation angles per part.", Access.Item, Requirement.MayBeMissing).Set(4);
             inputs.AddInteger("Iterations", "Iterations", "GA generations to evolve.", Access.Item, Requirement.MayBeMissing).Set(6);
             inputs.AddInteger("Seed", "Seed", "Random seed.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddBoolean("Reset", "Reset", "Set true to clear the outputs.", Access.Item, Requirement.MayBeMissing).Set(false);
             inputs.AddBoolean("Run", "Run", "Set true to nest.", Access.Item, Requirement.MayBeMissing).Set(true);
+            inputs.AddBoolean("Input Order", "Input Order", "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.", Access.Item, Requirement.MayBeMissing).Set(false);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -57,6 +58,8 @@ namespace opennest_gh2.components
             access.GetItem(2, out double spacing); access.GetItem(3, out int placement);
             access.GetItem(4, out double tol); access.GetItem(5, out int rotations);
             access.GetItem(6, out int iterations); access.GetItem(7, out int seed);
+            bool inputOrder = false;   // a component restored from an older file has no input 10
+            if (Parameters.InputCount > 10) access.GetItem(10, out inputOrder);
             // Spacing is a GAP, so a negative value has no meaning: shrinking the parts / growing the sheet
             // would let placements overlap. Clamp before either offset call (GH1 parity, process_inputs).
             if (spacing < 0) spacing = 0;
@@ -81,7 +84,7 @@ namespace opennest_gh2.components
                 foreach (var c in partCrv) { if (c == null) continue; var b = c.GetBoundingBox(false); if (b.IsValid) partAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
                 double sheetAreaSum = 0;
                 foreach (var s in plinesList) if (s.Count > 0) { var b = s[0].BoundingBox; sheetAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
-                int sheetCopies = Math.Min(40, Math.Max(3, (int)Math.Ceiling(partAreaSum * 1.8 / Math.Max(1.0, sheetAreaSum)) + 2));
+                int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
                 var baseSheets = plinesList.ToList();
                 for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                     foreach (var s in baseSheets)
@@ -156,8 +159,14 @@ namespace opennest_gh2.components
             var parameters = new List<double> { rotations, 0, placement, 0, seed, tol, 10, 10, 0 };
             var nest = new nest_lib.rhino_example(ref sheets, ref geo, parameters, iterations < 1 ? 1 : iterations);
             nest.ExactNfp = 1;
+            nest.InputOrder = inputOrder ? 1 : 0;
             lock (s_engineLock)
-                nest.static_solver(ref geo);
+            {
+                try { nest.static_solver(ref geo); }
+                catch (Exception ex) { access.AddError("Nest failed", nest_lib.NestMessages.Failure(ex)); return; }
+            }
+            string leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids);
+            if (leftOut != null) access.AddWarning("Parts left out", leftOut);
 
             var placed = new List<GeometryBase>(); var xforms = new List<Transform>(); var ids = new List<int>(); var sids = new List<int>();
             for (int i = 0; i < geo.boundary_sorted.Count; i++)
@@ -171,7 +180,9 @@ namespace opennest_gh2.components
                     // Sheet id from the SOLVER's actual placement (-1 = did not fit), NOT a bbox-containment guess —
                     // so an unplaced part left at its original location (identity transform) is reported -1 even if
                     // it happens to sit inside a sheet's bounding box.
-                    sids.Add((slist != null && k < slist.Count) ? slist[k] : -1);
+                    // This component outputs ALL sheets, so the id is the sheet's place among them.
+                    int sid = (slist != null && k < slist.Count) ? slist[k] : -1;
+                    sids.Add(sid >= 0 ? nest.output_sheet_indices[sid] : -1);
                     foreach (var gi in geo.geometry_sorted[i]) { var ge = geo.geometry[gi].Duplicate(); ge.Transform(x); placed.Add(ge); }
                 }
             }

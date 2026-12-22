@@ -6,9 +6,10 @@ Defines the sheets to nest onto from planar surfaces instead of polylines; holes
 
 **Files to download:**
 
-- [⬇ sheet_surface.ghx](files/sheets_surfaces/sheet_surface.ghx)
+- [⬇ sheet_surface.ghx](files/sheets_surfaces/sheet_surface.ghx) (Grasshopper 1)
+- [⬇ sheet_surface.ghz](files/examples_gh2/sheets_surfaces/sheet_surface.ghz) (Grasshopper 2)
 
-![sheets_surfaces — sheet_surface](img/sheets_surfaces/sheet_surface.png)
+--8<-- "wiring_sheets_surfaces.html"
 
 ![sheets_surfaces — sheet_surface_screenshot](img/sheets_surfaces/sheet_surface_screenshot.png)
 
@@ -16,10 +17,10 @@ Defines the sheets to nest onto from planar surfaces instead of polylines; holes
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Surfaces** | Brep | list | Planar surfaces with optional holes. |
-| **Gap** | Number | list | Gap between sheets. _Default: 0.1._ |
-| **Rows** | Number | list | Number of sheets per row; partitioned if exceeded. |
-| **Count** | Number | list | Number of copies of the same sheet. |
+| **Surfaces** | Brep | list | Planar surfaces with optional holes. Curved edges become polylines that stay inside the sheet. Up to release 2.96 edges must be straight. |
+| **Gap** | Number | list | Distance between the sheets when they are laid out; one value, or X and Y. _Default: 0.1._ |
+| **Rows** | Number | list | Number of sheets per row; a list sets each row in turn. Empty = one row. |
+| **Count** | Number | list | **Total** number of sheets, not copies of each; only the first value is used. _Default when unwired: 1._ |
 | **Offset** | Number | item | Inward MARGIN for nesting (model units; 0 = OFF, fast). Parts keep this setback from the sheet edge; any sheet holes grow by it. _Default: 0._ |
 
 ## Outputs

@@ -24,7 +24,7 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
             IGH_Param geometryAsGuid = new Grasshopper.Kernel.Parameters.Param_Guid();
             pManager.AddParameter(geometryAsGuid, "Geometry as guid", "G", "Referenced geometry as guid (can be mesh, brep, curves in one list)", GH_ParamAccess.tree);
-            pManager.AddNumberParameter("T", "T", "Tolerance", GH_ParamAccess.item, 0.01);
+            pManager.AddNumberParameter("T", "T", "Tolerance for deciding whether an object lies in the plane of a part (model units)", GH_ParamAccess.item, 0.01);
         }
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager) {
@@ -45,7 +45,13 @@ namespace opennest_2
             int id = 0;
             foreach (var g in guids)
             {
-                GeometryBase rhino_obj = Rhino.RhinoDoc.ActiveDoc.Objects.Find(g).Geometry;
+                GeometryBase rhino_obj = Rhino.RhinoDoc.ActiveDoc?.Objects.Find(g)?.Geometry;
+                if (rhino_obj == null)
+                {
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Object " + id + " is not in the Rhino document and was left out.");
+                    id++;
+                    continue;
+                }
                 string objectType = rhino_obj.ObjectType.ToString();
 
                 //Rhino.RhinoApp.WriteLine("Uknown type: " + objectType.ToString());
@@ -54,7 +60,7 @@ namespace opennest_2
                 {
                     case ("Annotation"):
                         TextEntity textObj = rhino_obj as TextEntity;
-                        TxtInput.Add(id, new Tuple<Point3d, string>(textObj.Plane.Origin, textObj.Text));
+                        if (textObj != null) TxtInput.Add(id, new Tuple<Point3d, string>(textObj.Plane.Origin, textObj.Text));
                         break;
 
                     case ("TextDot"):
@@ -114,7 +120,16 @@ namespace opennest_2
             }
 
             //Create planar breps
-            Brep[] breps = Brep.CreatePlanarBreps(crvClosed);// Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance);
+            // Curved outlines are used only when there are no straight-sided ones: beside those, a circle is a marking.
+            if (crvClosed.Count == 0)
+                foreach (var c in crvsInput)
+                    if (c.Value.IsClosed) crvClosed.Add(c.Value);
+            Brep[] breps = crvClosed.Count == 0 ? null : Brep.CreatePlanarBreps(crvClosed, nest_rhino_lib.outline_input.tolerance());
+            if (breps == null)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No closed planar outline among the objects.");
+                breps = new Brep[0];
+            }
 
             HashSet<int> hash = new HashSet<int>();
             Dictionary<int, List<Guid>> guidsTree = new Dictionary<int, List<Guid>>();
@@ -273,6 +288,7 @@ namespace opennest_2
                 DA.SetDataTree(1, DictioryToTree(data.Item2));
             } catch (Exception e) {
                 Rhino.RhinoApp.WriteLine(e.ToString());
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, e.Message);
             }
         }
 

@@ -33,12 +33,12 @@ namespace opennest_gh2.components
             // are nested at full detail. The placed/output geometry is ALWAYS the original curve — Simplify and
             // Offset only affect the internal NFP collision boundary, never the shape that gets placed/output.
             inputs.AddCurve("Parts", "P", "Closed part curves. Flat list = each curve a part (holes auto-detected); data tree = one branch per part.", Access.Tree);
-            inputs.AddNumber("Simplify", "S", "0 = keep all vertices (nest the ORIGINAL shape, default); x>0 divide by distance; x<0 merge near-colinear.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
-            inputs.AddBoolean("Hull", "H", "Replace each part's NESTING boundary with its convex hull.", Access.Tree, Requirement.MayBeMissing).Set(false);
+            inputs.AddNumber("Simplify", "S", "0 = keep all vertices (default); x>0 = simplify, curves are divided into pieces of about this length (faster; keep it small compared with the notches other parts must fit into); x<0 = automatic, straight runs are merged.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddBoolean("Hull", "H", "Replace each part's NESTING boundary with its convex hull: faster, but it closes all notches.", Access.Tree, Requirement.MayBeMissing).Set(false);
             inputs.AddInteger("Copies", "C", "Copies per part (one value, or one per part).", Access.Tree, Requirement.MayBeMissing).Set(1);
-            inputs.AddNumber("Offset", "O", "Nesting clearance (model units; 0 = off). Outer grows / holes shrink so placed parts keep this gap — the ORIGINAL curves are still what get placed/output.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddNumber("Offset", "O", "Nesting clearance (model units; 0 = off). Outer grows / holes shrink by this value, so the gap between two parts is 2 x Offset — the ORIGINAL curves are still what get placed/output.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddInteger("Rotations", "R",
-                "OPTIONAL per-part rotation constraint (one value, or one per part, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps); 1 = fixed, no rotation.\n" +
                 "Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.",
@@ -67,15 +67,17 @@ namespace opennest_gh2.components
             tree.ToArrays(out Curve[][] branches);
             var curves = new List<Curve[]>();
             var partPaths = new List<Grasshopper2.Data.Path>();
+            int leftOut = 0;
             for (int bi = 0; bi < branches.Length; bi++)
             {
                 var br = branches[bi];
                 if (br == null) continue;
                 var cl = new List<Curve>();
-                foreach (var c in br) if (c != null && c.IsClosed) cl.Add(c);
+                foreach (var c in br) if (c != null && c.IsClosed) cl.Add(c); else leftOut++;
                 if (cl.Count > 0) { curves.Add(cl.ToArray()); partPaths.Add(tree.Paths[bi]); }
             }
             if (curves.Count == 0) { access.AddWarning("No closed parts", "Parts must be closed curves."); return; }
+            if (leftOut > 0) access.AddWarning("Curves left out", leftOut + " curve(s) are empty or not closed and were left out.");
 
             // Every Attributes port (base "Attributes" at index 6 + any +/- variable ports at 7+) as a tree of
             // geometry. Scan from index 5 and skip the scalar Rotations port (index 5).

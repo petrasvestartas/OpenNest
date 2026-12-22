@@ -24,10 +24,10 @@ namespace opennest_2
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddCurveParameter("Polylines", "Polylines", "Closed sheet polylines, with optional holes.", GH_ParamAccess.tree);
+            pManager.AddCurveParameter("Polylines", "Polylines", "Closed sheet outlines. Curved ones become polylines that stay inside the sheet. A curve inside another one in the same branch is a hole.", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Gap", "Gap", "Gap between sheets.", GH_ParamAccess.list, new List<double>(){0.1});
-            pManager.AddNumberParameter("Rows", "Rows", "Number of sheets per row before partitioning.", GH_ParamAccess.list);
-            pManager.AddNumberParameter("Copies", "Copies", "Number of copies of the same sheet.", GH_ParamAccess.item);
+            pManager.AddNumberParameter("Rows", "Rows", "Number of sheets per row; a list sets each row in turn. Empty = one row.", GH_ParamAccess.list);
+            pManager.AddNumberParameter("Copies", "Copies", "TOTAL number of sheets, not copies of each: several different sheets are repeated in turn until this number is reached. Empty = 100.", GH_ParamAccess.item);
             pManager.AddNumberParameter("Offset", "Offset", "Inward MARGIN for nesting (model units; 0 = OFF, fast). Parts keep this setback from the sheet edge; any sheet holes grow by it.", GH_ParamAccess.item, 0);
             pManager[1].Optional = true;
             pManager[2].Optional = true;
@@ -36,6 +36,9 @@ namespace opennest_2
             
 
         }
+
+        // Definitions saved by older versions get the input access registered above, see SavedInputs.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => SavedInputs.Read(this, reader, base.Read);
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
@@ -67,40 +70,42 @@ namespace opennest_2
             GH_Structure<GH_Curve> curves = new GH_Structure<GH_Curve>();
             DA.GetDataTree(0, out curves);
 
+            var report = new nest_rhino_lib.input_report();
+            int closed_here = 0;
             for (int j = 0; j < curves.Branches.Count; j++)
             {
                 var branch = curves.Branches[j];
-                if (branch.Count == 0)
-                    continue;
-
-                var plines = new List<Polyline>();
+                var usable = new List<Curve>();
                 for (int k = 0; k < branch.Count; k++)
                 {
-                    var curve = branch[k].Value;
-                    if (curve != null)
-                    {
-                        if (curve.TryGetPolyline(out Polyline pline) || !curve.IsClosed )
-                        {
-                            plines.Add(pline);
-                        }
-                        else
-                        {
-
-                            AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Input curves must be closed polylines!");
-                            return;
-                        }
-
-                    }
+                    Curve curve = branch[k]?.Value;
+                    string problem = nest_rhino_lib.outline_input.problem(curve);
+                    if (problem == null && !curve.IsClosed && !curve.IsPolyline()) problem = "not closed";
+                    if (problem != null) { report.left_out(curves.Paths[j] + " " + k, problem); continue; }
+                    report.used();
+                    usable.Add(curve);
                 }
-                plines_list.Add(plines);
+                if (usable.Count == 0) continue;
+                var plines = nest_rhino_lib.outline_input.sheet_loops(usable, out int added);
+                closed_here += added;
+                if (plines.Count > 0) plines_list.Add(plines);
             }
-         
+
+            string left_out = report.text("sheet curves were");
+            if (left_out != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, left_out);
+            if (closed_here > 0) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, closed_here + " open polyline(s) were closed with a straight line.");
+            if (plines_list.Count == 0)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No sheet outline. Sheets need closed curves.");
+                return;
+            }
+
 
             // Offset each sheet's outline ONCE (margin: outer shrinks, holes grow) BEFORE the copies are made,
             // so the copies just follow the offset base (fast — no per-copy offsetting).
             if (sheet_margin != 0)
             {
-                double mtol = Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
+                double mtol = nest_rhino_lib.outline_input.tolerance();
                 foreach (var sheet in plines_list)
                 {
                     int outerIdx = 0; double maxd = -1;

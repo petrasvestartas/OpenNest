@@ -52,11 +52,10 @@ namespace opennest_2
 
         // ---- live preview (~8 fps timer reading the in-flight solver) ----
         private readonly System.Timers.Timer _timer;
-        private volatile nest_lib.rhino_example _liveNest;        // the currently-solving try
+        private volatile nest_lib.rhino_example _liveNest;        // the solver at work
         private volatile List<Polyline> _previewBorders = new List<Polyline>();
         private List<Polyline> _previewSheets = new List<Polyline>();
         private int _totalGenerations = 1;
-        private volatile int _currentTry = 0;
 
         // ---- worker input snapshot (captured on the UI thread; the worker only reads these) ----
         private nest_rhino_lib.nest_sheets _snapSheets;
@@ -64,7 +63,7 @@ namespace opennest_2
         private List<double> _snapParams;
         private int _snapIterations = 6;
         private int _snapTries = 1;
-        private int _snapBaseSeed = 1;
+        private bool _snapInputOrder = false;
 
         // ---- best result of the multi-start sweep (published in PASS 2) ----
         private nest_lib.rhino_example _bestNest;
@@ -92,7 +91,7 @@ namespace opennest_2
         private double x = 0;
         private double spacing = 1;
         // The sheet outlines EXACTLY as the user fed them, captured in process_sheets before the Spacing
-        // inset. Index-aligned 1:1 with nest_sheets.sheets (and therefore with nest.output_sheets), so the
+        // inset. Index-aligned 1:1 with nest_sheets.sheets (nest.output_sheet_indices points into it), so the
         // Sheets output / viewport / bake can report the user's real sheet instead of the shrunken nesting
         // container the solver ran on. Written on the UI thread in the IDLE launch pass and read on the UI
         // thread in the PASS-2 publish; a Computing pass never re-enters process_sheets, so no race.
@@ -103,6 +102,8 @@ namespace opennest_2
         // wipes runtime messages on every expire and the result publishes one or two passes later, so it is
         // held here and re-raised by RaiseOffsetWarning in the Computing and PASS-2 passes.
         private string _offsetWarning;
+        private volatile Exception _failure;   // set by the background solve
+        private string _error, _leftOut;       // about the last solve; shown again on every pass until the next one
         private int placement = 1;
         private double tolerance = 0.1;
         private int rotations = 2;
@@ -110,10 +111,11 @@ namespace opennest_2
         private int seed = 1;
         private int tries = 1;
         private bool run = false;
+        private bool inputOrder = false;
 
         public component_nest1()
               : base("OpenNest1", "OpenNest1",
-                "Nests RAW curves/surfaces onto sheets with the no-fit-polygon solver (no Geometry component, no attributes). Runs on a background thread with a live preview, so Rhino stays responsive. Run = TRUE solves and re-solves on input change; Reset clears. Supports multi-start Tries.",
+                "Nests RAW curves/surfaces onto sheets with the no-fit-polygon solver (no Geometry component, no attributes). Runs on a background thread with a live preview, so Rhino stays responsive. Run = TRUE solves and re-solves on input change; Reset clears.",
                 "Params", "OpenNest2")
         {
             _timer = new System.Timers.Timer(120) { AutoReset = false };   // ~8 fps; re-armed in OnTick
@@ -124,15 +126,16 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddGeometryParameter("Sheets", "Sheets", "Sheets — closed planar surfaces (outer + holes) or closed curves. A single sheet is auto-copied so parts can overflow onto more.", GH_ParamAccess.tree);
-            pManager.AddGeometryParameter("Geo", "Geo", "Parts to nest — closed curves or planar surfaces. Multiple data-tree branches are combined into one nest (for clustered batch nesting — one branch per sheet — use OpenNest2 or OpenNestCollision, which have a Batch option).", GH_ParamAccess.tree);
+            pManager.AddGeometryParameter("Geo", "Geo", "Parts to nest — closed curves or planar surfaces. Multiple data-tree branches are combined into one nest (for one nest per branch use OpenNest2 or OpenNestCollision, which have a Batch option).", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Spacing", "Spacing", "Gap to keep between placed parts AND from the sheet edge.\nApplied as a nesting offset directly to the parts and sheets (this component takes raw polylines, not nest_geo/nest_sheets), so it stands in for the Geometry/Sheets Offset inputs. The ORIGINAL geometry is still what gets output.", GH_ParamAccess.item, 1);
             pManager.AddIntegerParameter("Placement", "Placement", "Placement strategy index (0 Box, 1 Gravity, 2 Squeeze, 3 Bottom-Left).", GH_ParamAccess.item, 1);
-            pManager.AddNumberParameter("Tolerance", "Tolerance", "Curve simplification tolerance.", GH_ParamAccess.item, 0.1);
+            pManager.AddNumberParameter("Tolerance", "Tolerance", "0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay.", GH_ParamAccess.item, 0.1);
             pManager.AddIntegerParameter("Rotations", "Rotations", "Orientation angles per part. Fewer = much faster on large sets (the cold NFP cache grows with rotations); more = slightly tighter.", GH_ParamAccess.item, 4);
             pManager.AddIntegerParameter("Iterations", "Iterations", "Solver generations to evolve. You watch each one tighten in the preview; higher = tighter but slower. ~4–10 typical.", GH_ParamAccess.item, 6);
             pManager.AddIntegerParameter("Seed", "Seed", "Random seed for reproducible results.", GH_ParamAccess.item, 1);
             pManager.AddBooleanParameter("Reset", "Reset", "Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve.", GH_ParamAccess.item, false);
             pManager.AddBooleanParameter("Run", "Run", "Wire a Boolean Toggle. TRUE = solve now and re-solve automatically when an input changes (background thread, Rhino stays responsive, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview).", GH_ParamAccess.item, false);
+            pManager.AddBooleanParameter("Input Order", "Input Order", "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.", GH_ParamAccess.item, false);
 
             for (int i = 2; i < pManager.ParamCount; i++) pManager[i].Optional = true;
         }
@@ -146,6 +149,9 @@ namespace opennest_2
             pManager.AddIntegerParameter("IDS", "IDS", "Sheet id number", GH_ParamAccess.list);
         }
 
+        // Files saved before the Input Order input existed.
+        public override bool Read(GH_IReader reader) => AppendedInputs.Read(this, reader, base.Read);
+
         // Read the scalar param ports (2..7) into the positional list the rhino_example ctor reads BY INDEX.
         // Tries is a fixed default (single run) — no longer exposed as an input.
         private List<double> process_inputs(IGH_DataAccess DA)
@@ -157,6 +163,8 @@ namespace opennest_2
             DA.GetData(5, ref rotations);
             DA.GetData(6, ref iterations);
             DA.GetData(7, ref seed);
+            inputOrder = false;
+            DA.GetData(10, ref inputOrder);
             if (iterations < 1) iterations = 1;
             if (rotations < 1) rotations = 1;
             // Spacing is a GAP, so a negative value has no meaning: shrinking the parts / growing the sheet
@@ -240,7 +248,7 @@ namespace opennest_2
         // Wipe the whole runtime state (used by Reset).
         private void HardClear()
         {
-            nest = null; nest_geo = null; sheets_unoffset = null; _offsetWarning = null;
+            nest = null; nest_geo = null; sheets_unoffset = null; _offsetWarning = null; _error = null; _leftOut = null;
             _hasResult = false; _lastSig = null;
             _out_sheets = null; _out_borders = null; _out_elemid = null; _out_xforms = null; _out_sheetid = null;
             _previewBorders = new List<Polyline>();
@@ -260,6 +268,13 @@ namespace opennest_2
             if (_out_sheetid != null) DA.SetDataTree(4, _out_sheetid);
         }
 
+        // The result of a superseded solve is dropped, so end it and free the engine for the next one.
+        private void StopSolver()
+        {
+            var solver = _liveNest;
+            if (solver != null && _phase == Phase.Computing) solver.StopRequested = true;
+        }
+
         private void ReleaseEngineIfHeld()
         {
             if (_haveEngine) { _haveEngine = false; EngineGate.Nfp.Release(); }
@@ -277,6 +292,8 @@ namespace opennest_2
         {
             if (!string.IsNullOrEmpty(_offsetWarning))
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, _offsetWarning);
+            if (_leftOut != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, _leftOut);
+            if (_error != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Error, _error);
         }
 
         private void StartClocks() { try { _timer.Start(); } catch { } }
@@ -300,6 +317,7 @@ namespace opennest_2
             {
                 _prevRun = false;
                 _solveGen++;                                       // invalidate any in-flight worker's token
+                StopSolver();
                 EngineGate.Nfp.Dequeue(_wake);
                 if (_phase != Phase.Computing) ReleaseEngineIfHeld();   // a Computing worker frees the gate in its finally
                 _phase = Phase.Idle;
@@ -318,6 +336,7 @@ namespace opennest_2
             {
                 _prevRun = false;
                 _solveGen++;
+                StopSolver();
                 EngineGate.Nfp.Dequeue(_wake);
                 if (_phase != Phase.Computing) ReleaseEngineIfHeld();
                 _phase = Phase.Idle;
@@ -338,17 +357,21 @@ namespace opennest_2
                 // Superseded by a Reset (or removal) after the worker committed -> drop it, stay cleared.
                 if (_readyGen != _solveGen) return;
 
-                RaiseOffsetWarning();   // the launch pass computed it; this is the pass the user reads
                 nest = _bestNest; nest_geo = _bestGeo;
                 ResetDisplayLists();
                 if (nest != null && nest_geo != null)
                 {
                     nest_geos.Add(nest_geo);   // so BakeGeometry can bake the placed parts
-                    try { AssembleOutputs(DA); _hasResult = true; }
-                    catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); _hasResult = false; }
+                    try { AssembleOutputs(DA); _hasResult = true; _leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids); }
+                    catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); _hasResult = false; _error = nest_lib.NestMessages.Failure(ex); }
                     this.Message = (_snapTries > 1 ? ("best of " + _snapTries + "   ") : "") + "fit " + _bestFitness.ToString("F3");
                 }
-                else { _hasResult = false; this.Message = "no result"; }
+                else
+                {
+                    _hasResult = false; this.Message = "no result";
+                    if (_failure != null) _error = nest_lib.NestMessages.Failure(_failure);
+                }
+                RaiseOffsetWarning();   // the launch pass computed it; this is the pass the user reads
 
                 // An input changed while we were solving -> re-solve with the new inputs.
                 if (_restartRequested && this.run)
@@ -409,15 +432,15 @@ namespace opennest_2
             _snapParams = parameters;
             _snapIterations = Math.Max(1, iterations);
             _snapTries = Math.Max(1, this.tries);
-            _snapBaseSeed = (parameters != null && parameters.Count > 4) ? (int)parameters[4] : 1;
+            _snapInputOrder = this.inputOrder;
             _lastSig = sig;
             _restartRequested = false;
             _bestNest = null; _bestGeo = null; _bestFitness = 0;
+            _failure = null; _error = null; _leftOut = null;
             _totalGenerations = _snapIterations;
             _previewBorders = new List<Polyline>();
             _previewSheets = new List<Polyline>();
             _liveNest = null;
-            _currentTry = 0;
 
             int myGen = ++_solveGen;
             _phase = Phase.Computing;
@@ -435,41 +458,30 @@ namespace opennest_2
             }
         }
 
-        // BACKGROUND THREAD: multi-start sweep — run _snapTries seeds, keep the tightest. Publishes only if its
+        // BACKGROUND THREAD: multi-start sweep over _snapTries seeds. Publishes only if its
         // generation token is still current (so a Reset / newer launch makes it drop silently). When done, flip
         // to Ready and re-expire on the UI thread (never call ExpireSolution off-thread).
         private void RunSolve(int myGen)
         {
             try
             {
-                double bestFit = double.MaxValue;
-                nest_lib.rhino_example bestNest = null;
-                nest_rhino_lib.nest_geo bestGeo = null;
+                // Seeds count up from the Seed input; the engine keeps the tightest layout. Spacing is applied
+                // UPSTREAM (geo + sheet offset), so the solver gets none.
+                var parameters = new List<double>(_snapParams);
+                if (parameters.Count > 3) parameters[3] = 0.0;
+                var geo = _snapTemplate.duplicate();
+                var sheets = _snapSheets;
+                var solver = new nest_lib.rhino_example(ref sheets, ref geo, parameters, _snapIterations);
+                solver.TryAllRotations = 0;   // first valid orientation per placement = far faster; GA still varies rotations
+                solver.InputOrder = _snapInputOrder ? 1 : 0;
+                solver.Tries = _snapTries;
 
-                for (int t = 0; t < _snapTries; t++)
-                {
-                    if (myGen != _solveGen) break;   // superseded (Reset / newer launch) -> stop the sweep
-                    _currentTry = t + 1;
-
-                    var geoTry = _snapTemplate.duplicate();
-                    var sheetsRef = _snapSheets;
-                    var paramsTry = new List<double>(_snapParams);
-                    if (paramsTry.Count > 4) paramsTry[4] = _snapBaseSeed + t;
-                    if (paramsTry.Count > 3) paramsTry[3] = 0.0;   // spacing applied UPSTREAM (geo+sheet offset) — don't double it in the solver
-
-                    var nestTry = new nest_lib.rhino_example(ref sheetsRef, ref geoTry, paramsTry, _snapIterations);
-                    nestTry.TryAllRotations = 0;   // first valid orientation per placement = far faster; GA still varies rotations
-
-                    _liveNest = nestTry;   // expose the in-flight try to the live preview
-                    nestTry.static_solver(ref geoTry);
-
-                    double fit = nestTry.CurrentFitness;
-                    if (bestNest == null || fit < bestFit) { bestFit = fit; bestNest = nestTry; bestGeo = geoTry; }
-                }
-
-                _bestNest = bestNest; _bestGeo = bestGeo; _bestFitness = bestFit;
+                _liveNest = solver;   // expose it to the live preview and to Reset
+                if (myGen != _solveGen) return;
+                solver.static_solver(ref geo);
+                _bestNest = solver; _bestGeo = geo; _bestFitness = solver.CurrentFitness;
             }
-            catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
+            catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngineIfHeld(); }   // free the engine + wake the next queued component (even if dropped)
 
             if (myGen != _solveGen) return;       // superseded -> never publish
@@ -488,7 +500,7 @@ namespace opennest_2
                 var ln = _liveNest;
                 int gen = ln != null ? ln.CurrentGeneration : 0;
                 double fit = ln != null ? ln.CurrentFitness : 0.0;
-                string tryTag = _snapTries > 1 ? ("   try " + _currentTry + "/" + _snapTries) : "";
+                string tryTag = _snapTries > 1 ? ("   try " + (ln != null ? ln.CurrentTry + 1 : 1) + "/" + _snapTries) : "";
                 this.Message = "gen " + gen + " / " + _totalGenerations + "   fit " + fit.ToString("F3") + tryTag;
                 Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                 {
@@ -522,6 +534,7 @@ namespace opennest_2
         public override void RemovedFromDocument(GH_Document document)
         {
             _solveGen++;   // invalidate any in-flight worker so it never marshals onto a dead component
+            StopSolver();
             StopClocks();
             try { EngineGate.Nfp.Dequeue(_wake); } catch { }
             try { if (_phase != Phase.Computing) ReleaseEngineIfHeld(); } catch { }
@@ -546,7 +559,7 @@ namespace opennest_2
         {
             var s = ReadAllGoo(DA, 0);
             var g = ReadAllGoo(DA, 1);
-            return SigOf(s, g, this.iterations, this.tries, parameters);
+            return SigOf(s, g, this.iterations, this.tries, parameters) + (this.inputOrder ? "|input_order" : "");
         }
 
         private static string SigOf(List<IGH_GeometricGoo> sheets, List<IGH_GeometricGoo> geo,
@@ -597,6 +610,7 @@ namespace opennest_2
                 if (goo == null || !goo.IsValid) continue;
                 var loops = new List<Polyline>();
                 string tn = goo.TypeName;
+                if (tn != "Mesh" && nest_rhino_lib.outline_input.as_curve(goo) == null) tn = "Brep";   // also extrusions and SubDs
                 if (tn == "Brep" || tn == "Surface")
                 {
                     if (goo.CastTo<Brep>(out Brep brep) && brep != null)
@@ -613,7 +627,8 @@ namespace opennest_2
                 }
                 else
                 {
-                    if (goo.CastTo<Curve>(out Curve crv) && crv != null) { var pl = CurveToClosedPolyline(crv); if (pl != null) loops.Add(pl); }
+                    Curve crv = nest_rhino_lib.outline_input.as_curve(goo);
+                    if (crv != null) { var pl = CurveToClosedPolyline(crv); if (pl != null) loops.Add(pl); }
                 }
                 if (loops.Count > 0) sheetSets.Add(loops);
             }
@@ -638,7 +653,7 @@ namespace opennest_2
                 foreach (var pg in partGoo) { if (pg == null) continue; var b = pg.Boundingbox; if (b.IsValid) partAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
                 double sheetAreaSum = 0;
                 foreach (var s in sheetSets) if (s.Count > 0) { var b = s[0].BoundingBox; sheetAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
-                int sheetCopies = Math.Min(40, Math.Max(3, (int)Math.Ceiling(partAreaSum * 1.8 / Math.Max(1.0, sheetAreaSum)) + 2));
+                int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
                 var baseSheets = sheetSets.ToList();
                 for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                     foreach (var s in baseSheets)
@@ -749,11 +764,16 @@ namespace opennest_2
             var attributes_geometries = new List<GeometryBase[]>();
             var copies = new List<int>();
 
-            foreach (IGH_GeometricGoo goo in geo_)
+            var report = new nest_rhino_lib.input_report();
+            for (int i = 0; i < geo_.Count; i++)
             {
-                if (goo == null || !goo.IsValid) continue;
+                IGH_GeometricGoo goo = geo_[i];
+                if (goo == null || !goo.IsValid) { report.left_out(i.ToString(), "invalid"); continue; }
                 Curve[] ring = null;
                 string typeName = goo.TypeName;
+                // Circles, rectangles, arcs and the like are curves too; extrusions, boxes and SubDs are breps.
+                if (typeName != "Brep" && typeName != "Surface" && typeName != "Mesh" && typeName != "Curve")
+                    typeName = nest_rhino_lib.outline_input.as_curve(goo) != null ? "Curve" : "Brep";
 
                 if (typeName == "Brep" || typeName == "Surface")
                 {
@@ -774,7 +794,8 @@ namespace opennest_2
                 }
                 else if (typeName == "Curve")
                 {
-                    if (goo.CastTo<Curve>(out Curve curve) && curve != null && curve.IsValid)
+                    Curve curve = nest_rhino_lib.outline_input.as_curve(goo);
+                    if (curve != null && curve.IsValid)
                     {
                         Polyline polyline;
                         if (!curve.TryGetPolyline(out polyline))
@@ -782,8 +803,6 @@ namespace opennest_2
                             PolylineCurve pc = curve.ToPolyline(20, 1, 0, 0, 0, 0.01, 0, 0, true);
                             if (pc != null && pc.TryGetPolyline(out polyline) && polyline != null && polyline.IsValid && polyline.Count > 2)
                                 ring = new Curve[] { polyline.ToNurbsCurve() };
-                            else
-                                RhinoApp.WriteLine("wrongCurve");
                         }
                         else if (polyline.IsValid && polyline.Count > 2 && FastDistance(polyline[0], polyline[polyline.Count - 1]) < 0.01)
                         {
@@ -792,16 +811,20 @@ namespace opennest_2
                     }
                 }
 
-                if (ring == null || ring.Length == 0) continue;
-                bool ok = true;
-                foreach (var c in ring) if (c == null) { ok = false; break; }
-                if (!ok) continue;
+                if (ring == null || ring.Length == 0 || ring.Any(c => c == null))
+                {
+                    report.left_out(i.ToString(), typeName == "Curve" ? "not a closed curve" : "no outline");
+                    continue;
+                }
+                report.used();
 
                 curves.Add(ring);
                 attributes_geometries.Add(new GeometryBase[] { Grasshopper.Kernel.GH_Convert.ToGeometryBase(goo.DuplicateGeometry()) });
                 copies.Add(1);
             }
 
+            string left_out = report.text("Geo items were");
+            if (left_out != null) NoteOffsetFailure(left_out);
             return (curves, attributes_geometries, copies);
         }
 
@@ -856,15 +879,16 @@ namespace opennest_2
         private void AssembleOutputs(IGH_DataAccess DA)
         {
             // Report the sheets the USER supplied, not the spacing/2-inset copies the solver nested into.
-            // nest.output_sheets holds the first N USED sheets of nest_sheets.sheets, so sheets_unoffset[i]
-            // is the same sheet un-inset; fall back to the solver's copy if the snapshot is missing/short.
+            // nest.output_sheets holds the USED sheets; output_sheet_indices names each one's place in
+            // nest_sheets.sheets, where sheets_unoffset has the same sheet un-inset; fall back to the solver's copy if the snapshot is missing/short.
             List<Polyline> output_sheets = new List<Polyline>();
             var sheets_out = new List<List<Polyline>>(nest.output_sheets.Count);
             for (int i = 0; i < nest.output_sheets.Count; i++)
             {
-                var src = (this.sheets_unoffset != null && i < this.sheets_unoffset.Count && this.sheets_unoffset[i] != null
-                           && this.sheets_unoffset[i].Count == nest.output_sheets[i].Count)
-                        ? this.sheets_unoffset[i] : nest.output_sheets[i];
+                int s = nest.output_sheet_indices[i];
+                var src = (this.sheets_unoffset != null && s < this.sheets_unoffset.Count && this.sheets_unoffset[s] != null
+                           && this.sheets_unoffset[s].Count == nest.output_sheets[i].Count)
+                        ? this.sheets_unoffset[s] : nest.output_sheets[i];
                 var set = new List<Polyline>(src.Count);
                 foreach (var pl in src) set.Add(new Polyline(pl));
                 sheets_out.Add(set);

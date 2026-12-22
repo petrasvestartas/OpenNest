@@ -43,26 +43,18 @@ namespace opennest_2
         private int _totalGenerations = 1;
         private volatile bool _cancelled = false;
 
-        // ---- BATCH mode: each Geometry data-tree BRANCH nested as its own tight block, placed one batch per
-        // sheet. The background solve runs one rhino_example per batch on sheet 0, tiles the blocks, and merges
-        // the per-batch placements into ONE result-holder + the merged nest_geo so PASS 2 is unchanged (mirrors
-        // OpenNestCollision's SetupBatches/AssembleBatches, but with the nfp/GA solver). ----
-        private volatile bool _batchActive = false;
-        private List<nest_rhino_lib.nest_geo> _pendingBatches;   // sub-geos to solve, one per batch (group order == merged)
-        private nest_rhino_lib.nest_sheets _pendingSheets;       // combined sheets (preview backdrop)
-        private List<nest_rhino_lib.nest_sheets> _pendingBatchSheets;  // each batch's OWN sheets (paired per branch)
+        // ---- BATCH mode: each Geometry data-tree BRANCH is nested on its own sheets, one after the other. ----
         private int[] _pendingGroupBatch;                        // merged group i -> batch index (null = combined)
         private int[] _pendingGroupLocal;                        // merged group i -> its index WITHIN its batch
-        private List<double> _pendingParams;                     // engine parameters[0..], shared by every batch
-        private int _pendingAllRot, _pendingExactNfp, _pendingUseHoles, _pendingBatchIter;
-        private volatile int _batchCur = 0, _batchCount = 0;     // progress (label only)
-        private volatile bool _batchCancel = false;
+        private volatile int _batchCount = 0;                    // 0 = combined
         private volatile List<Polyline> _previewBorders = new List<Polyline>();  // live tightening preview (swapped, never mutated)
         private List<Polyline> _previewSheets = new List<Polyline>();            // sheet backdrop during compute
 
         // Cached last-completed result so a no-Run re-expire (e.g. fed by another OpenNest whose output settled)
         // RE-EMITS it instead of wiping — fixes a downstream OpenNest "results erase after the solve" in A->B chains.
         private bool _hasResult = false;
+        private volatile Exception _failure;   // set by the background solve, shown by the pass that publishes
+        private readonly List<Tuple<GH_RuntimeMessageLevel, string>> _messages = new List<Tuple<GH_RuntimeMessageLevel, string>>();
         private List<Polyline> _out_sheets;
         private GH_Structure<GH_Curve> _out_borders, _out_sheettxt;
         private GH_Structure<IGH_GeometricGoo> _out_allgeo, _out_geomattr;
@@ -198,14 +190,15 @@ namespace opennest_2
             try
             {
                 var nest = _pendingNest;
-                if (_batchActive)
+                if (_batchCount >= 2)
                 {
                     // Batch mode: show "batch b/n · gen g" and keep the static sheet backdrop (a per-batch live
                     // outline preview would be drawn in the untiled block frame — misleading). Just repaint the label.
                     int g = nest != null ? nest.CurrentGeneration : 0;
+                    int batch = nest != null ? nest.CurrentBatch + 1 : 1;
                     this.Message = _cancelled
-                        ? ("stopping…  batch " + (_batchCur + 1) + "/" + _batchCount)
-                        : ("batch " + (_batchCur + 1) + "/" + _batchCount + "   gen " + g + " / " + _totalGenerations + "   (ESC = stop)");
+                        ? ("stopping…  batch " + batch + "/" + _batchCount)
+                        : ("batch " + batch + "/" + _batchCount + "   gen " + g + " / " + _totalGenerations + "   (ESC = stop)");
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                     {
                         try { if (_phase == Phase.Computing) { OnDisplayExpired(true); Rhino.RhinoDoc.ActiveDoc?.Views.Redraw(); } }
@@ -243,7 +236,7 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddGenericParameter("Sheets", "Sheets", "From OpenNest tab, use component Sheets.", GH_ParamAccess.tree);
-            pManager.AddGenericParameter("Geometry", "Geometry", "From OpenNest tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own clustered batch (kept together as one block, one batch per sheet — shape the tree upstream, e.g. Partition List, to control grouping); a flat input (one branch) is one combined nest.", GH_ParamAccess.tree);
+            pManager.AddGenericParameter("Geometry", "Geometry", "From OpenNest tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own batch on its own branch of Sheets; one branch is one combined nest.", GH_ParamAccess.tree);
 
             // Optional wired options ("key value" strings, e.g. from the Nest Options component); they override
             // the matching on-canvas option rows. Inserted BEFORE Iterations. MakeOptionsInput is shared with the
@@ -263,7 +256,7 @@ namespace opennest_2
             pManager.AddCurveParameter("Borders", "Borders", "Placed part outline curves.", GH_ParamAccess.tree);
             pManager.AddGeometryParameter("All Geo", "All Geometry", "All placed geometry, grouped per sheet.", GH_ParamAccess.tree);
             pManager.AddTransformParameter("Transforms", "Transforms", "Move/rotate transform placing each part.", GH_ParamAccess.tree);
-            pManager.AddIntegerParameter("Sheet Id", "Sheet Id", "Sheet index each part landed on.", GH_ParamAccess.tree);
+            pManager.AddIntegerParameter("Sheet Id", "Sheet Id", "Sheet index each part landed on; -1 = did not fit.", GH_ParamAccess.tree);
             pManager.AddCurveParameter("Sheet Txt", "Sheet Txt", "Sheet-number labels as text curves.", GH_ParamAccess.tree);
             pManager.AddGeometryParameter("Attributes", "Attributes", "Attribute geometry carried with each part.", GH_ParamAccess.tree);
             for (int i = 0; i < pManager.ParamCount; i++)
@@ -292,10 +285,25 @@ namespace opennest_2
             simplified_borders = new List<Polyline>();
         }
 
+        // Grasshopper drops messages whenever the component is expired, and the solve finishes in a later pass
+        // than it starts, so the ones about the last solve are kept and shown again.
+        private void Tell(GH_RuntimeMessageLevel level, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            _messages.Add(Tuple.Create(level, text));
+            AddRuntimeMessage(level, text);
+        }
+
+        private void ShowMessages()
+        {
+            foreach (var m in _messages) AddRuntimeMessage(m.Item1, m.Item2);
+        }
+
         // Re-emit the last completed result's outputs (used on a no-Run re-expire so a chained/downstream OpenNest
         // holds its data and the viewport keeps showing the layout instead of erasing it).
         private void EmitCachedOutputs(IGH_DataAccess DA)
         {
+            ShowMessages();
             if (!_hasResult) return;
             if (_out_sheets   != null) DA.SetDataList(0, _out_sheets);
             if (_out_borders  != null) DA.SetDataTree(1, _out_borders);
@@ -311,6 +319,7 @@ namespace opennest_2
         private void ClearOutputsAndPreview()
         {
             _hasResult = false;
+            _messages.Clear();
             _out_sheets = null; _out_borders = null; _out_allgeo = null;
             _out_xforms = null; _out_sheetid = null; _out_sheettxt = null; _out_geomattr = null;
             nest_geos = new List<nest_rhino_lib.nest_geo>();
@@ -428,6 +437,8 @@ namespace opennest_2
                 _previewBorders = new List<Polyline>();
                 _previewSheets = new List<Polyline>();
                 _hasResult = false;
+                _messages.Clear();
+                _failure = null;
 
                 // Read the Sheets + Geometry TREES. Each Geometry OBJECT is a potential batch; `merged` is the
                 // combined nest_geo PASS 2 consumes, `batchGeos` the per-object pieces (for the batch partition).
@@ -436,6 +447,7 @@ namespace opennest_2
                 {
                     ReleaseEngine();   // release — no solve was started; wake the next queued component
                     this.Message = "missing Sheets/Geometry";
+                    Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.MissingInput);
                     return;
                 }
                 // nest_sheets is already a combined duplicate (see CombineSheets); merged/batchGeos are dups too.
@@ -470,6 +482,8 @@ namespace opennest_2
                 // positional parameters[0..8] are untouched).
                 int batchOn = OptChoiceIndex("batch", 1);              // 0=Off, 1=On (default On)
 
+                int inputOrder = OptChoiceIndex("input_order", 0);     // 0=Off, 1=On (default Off)
+
                 int max_iterations = 10;
                 DA.GetData(3, ref max_iterations);   // Iterations shifted to index 3 (Options inserted at 2)
                 if (max_iterations < 1) max_iterations = 1;
@@ -478,73 +492,50 @@ namespace opennest_2
                 int nsheet = 0;
                 while (nsheet < nest_sheets.sheets.Length && nest_sheets.sheets[nsheet] != null && nest_sheets.sheets[nsheet].Length > 0) nsheet++;
 
-                // Decide the batch partition: OFF or a single branch -> one combined nest; ON with >= 2 Geometry
-                // branches -> one batch per branch. null = combined.
-                List<nest_rhino_lib.nest_geo> batches = BuildBatches(batchOn != 0 && nsheet >= 1, batchGeos, merged);
-
-                // group -> (batch, local index) map so PASS 2 keys outputs batch-first {b; localGroup} instead of
-                // the flat {globalGroup}. Null in combined mode. Each batch's groups are CONTIGUOUS in `merged`.
+                // One batch per Geometry branch when Batch is on and at least two branches have parts; 0 = one combined
+                // nest. PASS 2 keys the outputs {batch; local group}, or by group alone when these maps are null.
+                int batchCount = 0;
                 _pendingGroupBatch = null; _pendingGroupLocal = null;
-                if (batches != null)
+                if (batchOn != 0 && nsheet >= 1)
                 {
-                    int _G = merged.boundary_sorted != null ? merged.boundary_sorted.Count : 0;
-                    _pendingGroupBatch = new int[_G];
-                    _pendingGroupLocal = new int[_G];
-                    int _off = 0;
-                    for (int _b = 0; _b < batches.Count; _b++)
-                    {
-                        int _gc = batches[_b].boundary_sorted != null ? batches[_b].boundary_sorted.Count : 0;
-                        for (int _li = 0; _li < _gc && _off + _li < _G; _li++) { _pendingGroupBatch[_off + _li] = _b; _pendingGroupLocal[_off + _li] = _li; }
-                        _off += _gc;
-                    }
+                    batchCount = OpenNestCore.NestJob.BatchRanges(batchGeos, out int[] groupBatch, out int[] groupLocal);
+                    if (batchCount >= 2) { _pendingGroupBatch = groupBatch; _pendingGroupLocal = groupLocal; }
                 }
 
-                if (batchOn != 0 && batches != null && batchSheets.Count > 1 && batchSheets.Count != batches.Count)
+                if (batchCount > batchSheets.Count && batchSheets.Count > 1)
                     AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                        "Sheet branches (" + batchSheets.Count + ") != Geometry batches (" + batches.Count + "). Paired by clamping; match the Sheets tree to the Geometry tree for one dedicated sheet set per batch.");
+                        batchCount + " geometry branches but only " + batchSheets.Count + " sheet branches: the further batches use copies of the last sheet branch, placed to the right.");
+                else if (batchCount >= 2 && batchSheets.Count > batchCount)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
+                        batchSheets.Count + " sheet branches but only " + batchCount + " geometry branches: the further sheet branches are not used.");
 
-                if (batches != null)
-                {
-                    // ---- BATCH MODE: each batch nests across its OWN sheets (multi-sheet), see RunBatchSolveCore. ----
-                    _batchActive = true; _batchCancel = false;
-                    _pendingBatches = batches;
-                    _pendingSheets = nest_sheets;
-                    _pendingBatchSheets = batchSheets;
-                    _pendingParams = parameters;
-                    _pendingAllRot = allRotations; _pendingExactNfp = exactNfp; _pendingUseHoles = useHoles;
-                    _pendingBatchIter = max_iterations;
-                    _pendingNestGeo = merged;
-                    _pendingNest = null;
-                    _batchCur = 0; _batchCount = batches.Count;
-                    _previewSheets = BuildSheetOutlines(nest_sheets);   // static backdrop while the batches solve
-                    _previewBorders = new List<Polyline>();
-                    _totalGenerations = max_iterations;
-                    _cancelled = false;
-                    _phase = Phase.Computing;
-                    this.Message = "starting…  (ESC = stop)";
-                    _task = new System.Threading.Tasks.Task(() => RunSolve());
-                    return;
-                }
-
-                // ---- COMBINED MODE (single nest onto the fewest sheets) ----
-                _batchActive = false;
-                var nest_geo_dup = merged;
                 try
                 {
-                    _pendingNest = new nest_lib.rhino_example(ref nest_sheets, ref nest_geo_dup, parameters, max_iterations);
+                    // Batches nest one after the other, each across its OWN sheets.
+                    _pendingNest = batchCount >= 2
+                        ? new nest_lib.rhino_example(batchSheets, merged, _pendingGroupBatch, parameters, max_iterations)
+                        : new nest_lib.rhino_example(ref nest_sheets, ref merged, parameters, max_iterations);
                     _pendingNest.TryAllRotations = allRotations;
                     _pendingNest.ExactNfp = exactNfp;
                     _pendingNest.UseHoles = useHoles;
+                    _pendingNest.InputOrder = inputOrder;
                 }
                 catch (Exception ex)
                 {
                     Rhino.RhinoApp.WriteLine(ex.ToString());
                     ReleaseEngine();
                     this.Message = "input error";
+                    Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Failure(ex));
                     return;
                 }
 
-                _pendingNestGeo = nest_geo_dup;
+                _batchCount = batchCount;
+                if (_batchCount >= 2)
+                {
+                    _previewSheets = _pendingNest.LiveSheets;   // static backdrop while the batches solve
+                    _previewBorders = new List<Polyline>();
+                }
+                _pendingNestGeo = merged;
                 _totalGenerations = max_iterations;
                 _cancelled = false;
                 _phase = Phase.Computing;
@@ -569,12 +560,18 @@ namespace opennest_2
             }
 
             ResetDisplayLists();
+            if (_failure != null)
+            {
+                _phase = Phase.Idle; StopClocks(); this.Message = "failed";
+                Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Failure(_failure));
+                return;
+            }
             try
             {
                 nest_lib.rhino_example nest = _pendingNest;
                 var nest_geo = _pendingNestGeo;
                 string font_and_size = _pendingFont;
-                if (nest == null)
+                if (nest == null || nest.BatchesSolved == 0)
                 {
                     // Batch mode cancelled before any batch produced a result — keep the previous good output.
                     _phase = Phase.Idle; StopClocks(); EmitCachedOutputs(DA); this.Message = "stopped";
@@ -743,10 +740,13 @@ namespace opennest_2
                 _out_sheets = output_sheets; _out_borders = borders; _out_allgeo = all_geo_groups;
                 _out_xforms = xforms; _out_sheetid = sheet_id; _out_sheettxt = sheet_txt; _out_geomattr = geometry_attributes;
                 _hasResult = true;
+                Tell(GH_RuntimeMessageLevel.Warning, nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids));
             }
             catch (Exception ex)
             {
                 Rhino.RhinoApp.WriteLine(ex.ToString());
+                this.Message = "failed";
+                Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Failure(ex));
             }
             _phase = Phase.Idle;
             StopClocks();
@@ -762,143 +762,16 @@ namespace opennest_2
             }
         }
 
-        // BACKGROUND THREAD: run the managed GA solve. No GH document calls here; the solver only builds
-        // plain geometry snapshots (LiveBorders) that the UI thread reads. Batch mode runs one solve per batch
-        // and merges the placements (RunBatchSolveCore) into the same _pendingNest / _pendingNestGeo shape.
+        // BACKGROUND THREAD: run the solve, batches included. No GH document calls here; the solver only builds plain
+        // geometry snapshots (LiveBorders) that the UI thread reads.
         private void RunSolve()
         {
-            try
-            {
-                if (_batchActive) RunBatchSolveCore();
-                else _pendingNest.static_solver(ref _pendingNestGeo);
-            }
-            catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
+            try { _pendingNest.static_solver(ref _pendingNestGeo); }
+            catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
             _phase = Phase.Ready;
             // marshal the re-solve onto the UI thread; NEVER call ExpireSolution from a worker thread.
             Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { try { ExpireSolution(true); } catch { } }));
-        }
-
-        // BACKGROUND THREAD (batch mode). Solve each batch on sheet 0 to get a tight block, then shelf-tile the
-        // blocks ONE BATCH PER SHEET (batch b -> sheet b % nsheet) and merge every batch's per-part placements
-        // into the MERGED nest_geo's group slots + one result-holder rhino_example. PASS 2 then reads the holder
-        // (overwritten output_* fields) + _pendingNestGeo exactly as in combined mode. Mirrors OpenNestCollision.
-        private void RunBatchSolveCore()
-        {
-            var batches = _pendingBatches;
-            var merged = _pendingNestGeo;
-            var batchSheetsList = _pendingBatchSheets;
-            var parameters = _pendingParams;
-            int iters = _pendingBatchIter;
-            int nb = batches.Count;
-
-            // --- pass 1: solve each batch on ITS OWN sheets (multi-sheet) -> world xf + LOCAL sheet id + used sheets ---
-            var localXf = new List<List<Transform>>[nb];
-            var localSid = new List<List<int>>[nb];
-            var localSimplified = new List<Polyline>[nb];
-            var localSheets = new List<List<Polyline>>[nb];
-            nest_lib.rhino_example holder = null;
-            for (int b = 0; b < nb; b++)
-            {
-                _batchCur = b;
-                if (_batchCancel) continue;   // remaining batches emit identities below
-                var bs = batchSheetsList[System.Math.Min(b, batchSheetsList.Count - 1)].duplicate();  // fresh dup (solve mutates in place)
-                var geoRef = batches[b];
-                var nest = new nest_lib.rhino_example(ref bs, ref geoRef, parameters, iters)
-                {
-                    TryAllRotations = _pendingAllRot,
-                    ExactNfp = _pendingExactNfp,
-                    UseHoles = _pendingUseHoles,
-                    StopRequested = _batchCancel
-                };
-                _pendingNest = nest;   // lets OnTick show this batch's generation counter
-                nest.static_solver(ref geoRef);
-                if (holder == null) holder = nest;
-                localXf[b] = nest.output_transforms;
-                localSid[b] = nest.output_polygon_sheet_ids;
-                localSimplified[b] = nest.simplified_polygons;
-                localSheets[b] = nest.output_sheets;   // that batch's used sheets, at their world coords
-            }
-
-            // --- merge: each batch's parts are already at ITS sheets' world coords, so no tiling — just concat the
-            //     used sheets and remap each batch's local sheet id by the cumulative sheet count of earlier batches. ---
-            int G = merged.boundary_sorted.Count;
-            var mergedXf = new List<List<Transform>>(G);
-            var mergedSid = new List<List<int>>(G);
-            for (int i = 0; i < G; i++) { mergedXf.Add(new List<Transform>()); mergedSid.Add(new List<int>()); }
-            var mergedSimplified = new List<Polyline>();
-            var usedSheets = new List<List<Polyline>>();
-            var groupOffset = new int[nb];
-            { int off = 0; for (int b = 0; b < nb; b++) { groupOffset[b] = off; off += batches[b].boundary_sorted.Count; } }
-            int placedCount = 0, unplacedCount = 0, sheetOff = 0;
-
-            for (int b = 0; b < nb; b++)
-            {
-                int gCount = batches[b].boundary_sorted.Count;
-                if (localXf[b] == null)
-                {
-                    // batch cancelled before it solved: emit identities so PASS 2's per-copy counts line up
-                    for (int lg = 0; lg < gCount; lg++)
-                    {
-                        int mg = groupOffset[b] + lg;
-                        int cp = CopiesOfGroup(batches[b], lg);
-                        for (int c = 0; c < cp; c++) { mergedXf[mg].Add(Transform.Identity); mergedSid[mg].Add(-1); }
-                    }
-                    continue;
-                }
-
-                for (int lg = 0; lg < gCount; lg++)
-                {
-                    int mg = groupOffset[b] + lg;
-                    var xfs = (lg < localXf[b].Count) ? localXf[b][lg] : new List<Transform>();
-                    var sids = (lg < localSid[b].Count) ? localSid[b][lg] : new List<int>();
-                    for (int c = 0; c < xfs.Count; c++)
-                    {
-                        bool placed = c < sids.Count && sids[c] >= 0;
-                        mergedXf[mg].Add(xfs[c]);   // already at this batch's sheet world position — no tiling
-                        if (placed) { mergedSid[mg].Add(sheetOff + sids[c]); placedCount++; }
-                        else        { mergedSid[mg].Add(-1);                 unplacedCount++; }
-                    }
-                }
-
-                if (localSimplified[b] != null)
-                    foreach (var pl in localSimplified[b]) mergedSimplified.Add(new Polyline(pl));
-                if (localSheets[b] != null)
-                {
-                    foreach (var sh in localSheets[b]) usedSheets.Add(sh);
-                    sheetOff += localSheets[b].Count;
-                }
-            }
-
-            merged.xforms = mergedXf;
-
-            if (holder == null)
-            {
-                // nothing solved (all cancelled before the first) — leave _pendingNest null; PASS 2 keeps the cache.
-                return;
-            }
-            holder.output_transforms = mergedXf;
-            holder.output_polygon_sheet_ids = mergedSid;
-            holder.output_sheets = usedSheets;
-            holder.simplified_polygons = mergedSimplified;
-            holder.CurrentGeneration = iters;
-            _pendingNest = holder;
-        }
-
-        // Copy count of a batch sub-geo's group lg (indexes copies[] via geometry_sorted[lg][0]; defaults to 1).
-        private static int CopiesOfGroup(nest_rhino_lib.nest_geo g, int lg)
-        {
-            try
-            {
-                var gs = g.geometry_sorted;
-                if (gs != null && lg < gs.Count && gs[lg].Count > 0)
-                {
-                    int gi = gs[lg][0];
-                    if (g.copies != null && gi >= 0 && gi < g.copies.Count) return System.Math.Max(1, g.copies[gi]);
-                }
-            }
-            catch { }
-            return 1;
         }
 
         private void StartClocks()
@@ -918,7 +791,6 @@ namespace opennest_2
             if (_phase == Phase.Computing)
             {
                 _runActive = false;   // ESC ends the live session (no auto-restart afterwards)
-                _batchCancel = true;  // stops the batch loop between batches (batch mode)
                 if (_pendingNest != null) _pendingNest.StopRequested = true;
                 _cancelled = true; this.Message = "stopping…";
             }
@@ -928,7 +800,6 @@ namespace opennest_2
         {
             if (_phase == Phase.Computing)
             {
-                _batchCancel = true;
                 if (_pendingNest != null) _pendingNest.StopRequested = true;
                 _cancelled = true;
             }
@@ -992,6 +863,7 @@ namespace opennest_2
             // the signature explicitly — otherwise a live batch toggle wouldn't re-solve.
             var toks = BuildOptionStrings();
             toks.Add("batch " + OptChoiceIndex("batch", 1));
+            toks.Add("input_order " + OptChoiceIndex("input_order", 0));
             _pendingSig = SigOfTrees(DA, it, toks);
             _pendingIter = it;
             return _pendingSig != _solvedSig;
@@ -1045,22 +917,6 @@ namespace opennest_2
             return true;
         }
 
-        // Decide the batch list (each entry is one nest_geo to nest into a block, in the SAME group order as
-        // `merged`, so batch b's local group lg maps to merged group Σ(prior batch group counts) + lg). OFF or a
-        // single branch -> null (one combined nest). ON with >= 2 branches -> one batch per branch.
-        private static List<nest_rhino_lib.nest_geo> BuildBatches(bool batchOn, List<nest_rhino_lib.nest_geo> batchGeos,
-                                                                  nest_rhino_lib.nest_geo merged)
-        {
-            if (!batchOn || merged == null) return null;
-            int G = merged.boundary_sorted != null ? merged.boundary_sorted.Count : 0;
-            if (G <= 1 || batchGeos == null || batchGeos.Count < 2) return null;
-
-            var list = new List<nest_rhino_lib.nest_geo>();
-            foreach (var bg in batchGeos)
-                if (bg != null && bg.boundary_sorted != null && bg.boundary_sorted.Count > 0) list.Add(bg);
-            return list.Count >= 2 ? list : null;
-        }
-
         // A one-sheet nest_sheets (a DUP of src, keeping only sheet index s) — the per-batch block canvas.
         private static nest_rhino_lib.nest_sheets SingleSheet(nest_rhino_lib.nest_sheets src, int s)
         {
@@ -1068,17 +924,6 @@ namespace opennest_2
             var keep = (d.sheets != null && s >= 0 && s < d.sheets.Length) ? d.sheets[s] : null;
             d.sheets = new Polyline[][] { keep };
             return d;
-        }
-
-        // Flat list of every sheet outline (for the static viewport backdrop while a batch solve runs).
-        private static List<Polyline> BuildSheetOutlines(nest_rhino_lib.nest_sheets sheets)
-        {
-            var list = new List<Polyline>();
-            if (sheets == null || sheets.sheets == null) return list;
-            foreach (var arr in sheets.sheets)
-                if (arr != null)
-                    foreach (var pl in arr) if (pl != null) list.Add(new Polyline(pl));
-            return list;
         }
 
         // Combine several nest_sheets objects into ONE (concatenate every non-empty sheet) so wiring multiple
@@ -1124,6 +969,9 @@ namespace opennest_2
                         {
                             var g = Unwrap<nest_rhino_lib.nest_geo>(goo);
                             if (g == null || g.boundary_sorted == null) continue;
+                            // Copies and per-part Rotations live beside the outlines: editing only them must re-solve too.
+                            if (g.copies != null) { MixI(g.copies.Count); foreach (int v in g.copies) MixI(v); }
+                            if (g.rotations != null) { MixI(g.rotations.Count); foreach (int v in g.rotations) MixI(v); }
                             foreach (var part in g.boundary_sorted)
                                 foreach (var loop in part)
                                 {
@@ -1211,7 +1059,7 @@ namespace opennest_2
 
         public override void RemovedFromDocument(GH_Document document)
         {
-            try { if (_phase == Phase.Computing) { _batchCancel = true; if (_pendingNest != null) _pendingNest.StopRequested = true; } } catch { }
+            try { if (_phase == Phase.Computing) { if (_pendingNest != null) _pendingNest.StopRequested = true; } } catch { }
             StopClocks();
             try { _debounce.Stop(); } catch { }
             try { EngineGate.Nfp.Dequeue(_wake); } catch { }

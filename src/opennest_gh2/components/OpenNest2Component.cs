@@ -55,7 +55,7 @@ namespace opennest_gh2.components
             // Optional wired options ("key value" strings, e.g. from the Nest Options component); they
             // override the matching on-canvas option rows. MayBeMissing keeps pre-v2.73 files loading.
             inputs.AddText("Options", "Options", NestOptionCatalog.OptionsInputDescription, Access.Twig, Requirement.MayBeMissing);
-            inputs.AddBoolean("Run", "Run", "Wire a Boolean Toggle. TRUE = nest now; FALSE = hold the last result (toggle off then on to re-run after an input change). ESC also stops a running solve, keeping the best so far. (Options are still edited on the component body.)", Access.Item, Requirement.MayBeMissing).Set(false);
+            inputs.AddBoolean("Run", "Run", "Wire a Boolean Toggle. TRUE = nest now; FALSE = clear the result. Toggle off and on again to re-run after an input change. ESC also stops a running solve, keeping the best so far. (Options are still edited on the component body.)", Access.Item, Requirement.MayBeMissing).Set(false);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -64,7 +64,7 @@ namespace opennest_gh2.components
             outputs.AddCurve("Borders", "Borders", "Placed part outline curves.", Access.Twig);
             outputs.AddGeneric("All Geometry", "All Geo", "All placed geometry, grouped per sheet.", Access.Twig);
             outputs.AddTransform("Transforms", "Transforms", "Move/rotate transform placing each part.", Access.Twig);
-            outputs.AddInteger("Sheet Id", "Sheet Id", "Sheet index each part landed on.", Access.Twig);
+            outputs.AddInteger("Sheet Id", "Sheet Id", "Sheet index each part landed on; -1 = did not fit.", Access.Twig);
             outputs.AddCurve("Sheet Txt", "Sheet Txt", "Sheet-number labels as text curves.", Access.Twig);
             outputs.AddGeneric("Attributes", "Attributes", "Attribute geometry carried with each part. One attribute input => {part}; multiple Attributes inputs (via +) => {part; input-port} sub-branches.", Access.Tree);
         }
@@ -98,6 +98,7 @@ namespace opennest_gh2.components
             nest.ExactNfp = 1;
             nest.TryAllRotations = OptToken("all_rotations", 1);
             nest.UseHoles = OptToken("element_holes", 1);
+            nest.InputOrder = OptToken("input_order", 0);
             _sheets = sheets; _geo = geo; _activeNest = nest;
             // Live per-generation progress + tightening preview (orange borders) from the managed GA solver.
             SetPoll(() => new NestTick
@@ -145,11 +146,14 @@ namespace opennest_gh2.components
             var attrByPath = new Dictionary<(int, int), List<GeometryBase>>();
             bool attrUseSub = geo.attribute_port_count >= 2;
 
+            // A part that was not placed stays where it was drawn, which can be inside a sheet: only the solver knows.
+            var solverIds = _activeNest.output_polygon_sheet_ids ?? new List<List<int>>();
             int nGroups = geo.boundary_sorted.Count;
             for (int i = 0; i < nGroups; i++)
             {
                 var tlist = (geo.xforms != null && i < geo.xforms.Count) ? geo.xforms[i] : null;
                 if (tlist == null) continue;
+                var slist = i < solverIds.Count ? solverIds[i] : null;
                 for (int j = 0; j < tlist.Count; j++)
                 {
                     Transform x = tlist[j];
@@ -165,7 +169,7 @@ namespace opennest_gh2.components
                         crv.Transform(x); borders.Add(crv);
                         if (firstBorder == null) firstBorder = crv;
                     }
-                    ids.Add(SheetOf(firstBorder, sheetBox));
+                    ids.Add(slist != null && j < slist.Count && slist[j] < 0 ? -1 : SheetOf(firstBorder, sheetBox));
                     foreach (var gi in geo.geometry_sorted[i])
                     {
                         var g = geo.geometry[gi].Duplicate(); g.Transform(x); placed.Add(g);
@@ -203,8 +207,10 @@ namespace opennest_gh2.components
             var attrDataArr = new GeometryBase[attrPairs.Count][];
             for (int q = 0; q < attrPairs.Count; q++) { attrPathArr[q] = attrPairs[q].Key; attrDataArr[q] = attrPairs[q].Value; }
             ITree attrTree = Grasshopper2.Data.Garden.ITreeFromArrays(new Grasshopper2.Data.Paths(attrPathArr), attrDataArr, null, null);
+            string leftOut = nest_lib.NestMessages.LeftOut(solverIds);
             Action<IDataAccess> emit = a =>
             {
+                if (leftOut != null) a.AddWarning("Parts left out", leftOut);
                 a.SetTwig(0, sheetArr);
                 a.SetTwig(1, borderArr);
                 a.SetTwig(2, placedArr);

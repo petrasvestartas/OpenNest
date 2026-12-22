@@ -2,7 +2,7 @@ name: Examples (standalone C++ / C# apps)
 
 # Builds the native engines from source and the two standalone example apps (examples/cpp_console +
 # examples/csharp_console) via the CMake superbuild, then RUNS both on Windows, macOS and Linux —
-# so the C ABI usage shown in docs/api/cpp.md and docs/api/csharp.md is always proven to compile & run.
+# so the C ABI usage shown in docs/api/cpp/ and docs/api/csharp/ is always proven to compile & run.
 
 on:
   push:
@@ -10,12 +10,14 @@ on:
     paths:
       - 'examples/**'
       - 'src/opennest_cpp/**'
+      - 'src/opennest_core/**'
       - 'src/nest_physics_cpp/**'
       - '.github/workflows/examples.yml'
   pull_request:
     paths:
       - 'examples/**'
       - 'src/opennest_cpp/**'
+      - 'src/opennest_core/**'
       - 'src/nest_physics_cpp/**'
       - '.github/workflows/examples.yml'
   workflow_dispatch:

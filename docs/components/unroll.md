@@ -6,7 +6,8 @@ Unrolls a developable Brep or mesh to flat, carrying along its curves, points an
 
 **Files to download:**
 
-- [⬇ unroll.ghx](files/unroll/unroll.ghx)
+- [⬇ unroll.ghx](files/unroll/unroll.ghx) (Grasshopper 1)
+- [⬇ unroll.ghz](files/examples_gh2/unroll/unroll.ghz) (Grasshopper 2)
 
 ![unroll — unroll](img/unroll/unroll.png)
 

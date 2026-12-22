@@ -84,6 +84,9 @@ namespace nest_rhino_lib
 
         private int current_id = -1;
 
+        // Referenced objects that are not in the document (deleted, or from another file); set by guid_to_nest_geo.
+        public int missing_objects;
+
         public nest_geo()
         {
             this.indices = new List<int>();
@@ -184,52 +187,10 @@ namespace nest_rhino_lib
             }
         }
 
-        public bool ccw(Point3d a, Point3d b, Point3d c)
-        {
-            bool x = (b.X - a.X) * (c.Y - a.Y) > (b.Y - a.Y) * (c.X - a.X);
-            return x;
-        }
-
+        // Convex hull, counter-clockwise, first point repeated at the end.
         public List<Point3d> convex_hull(List<Point3d> p)
         {
-            List<Point3d> point3ds;
-            if (p.Count != 0)
-            {
-                p.Sort();
-                List<Point3d> point3ds1 = new List<Point3d>();
-                foreach (Point3d point3d in p)
-                {
-                    while (true)
-                    {
-                        if ((point3ds1.Count < 2 ? true : this.ccw(point3ds1[point3ds1.Count - 2], point3ds1[point3ds1.Count - 1], point3d)))
-                        {
-                            break;
-                        }
-                        point3ds1.RemoveAt(point3ds1.Count - 1);
-                    }
-                    point3ds1.Add(point3d);
-                }
-                int count = point3ds1.Count + 1;
-                for (int i = p.Count - 1; i >= 0; i--)
-                {
-                    Point3d item = p[i];
-                    while (true)
-                    {
-                        if ((point3ds1.Count < count ? true : this.ccw(point3ds1[point3ds1.Count - 2], point3ds1[point3ds1.Count - 1], item)))
-                        {
-                            break;
-                        }
-                        point3ds1.RemoveAt(point3ds1.Count - 1);
-                    }
-                    point3ds1.Add(item);
-                }
-                point3ds = point3ds1;
-            }
-            else
-            {
-                point3ds = new List<Point3d>();
-            }
-            return point3ds;
+            return OpenNestCore.CoreGeometry.convex_hull(p);
         }
 
         // Build the NESTING polyline (boundary_sorted Item2 — the polygon the NFP solver collides on) from a
@@ -723,8 +684,8 @@ namespace nest_rhino_lib
             Point3d[] point3dArray1 = null;
             Point3d[] point3dArray2 = null;
             Point3d[] point3dArray3 = null;
-            double modelAbsoluteTolerance = RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
-            double modelAngleToleranceRadians = RhinoDoc.ActiveDoc.ModelAngleToleranceRadians;
+            double modelAbsoluteTolerance = outline_input.tolerance();
+            double modelAngleToleranceRadians = outline_input.angle_tolerance();
             Curve curve1 = curve.Simplify(CurveSimplifyOptions.All, modelAbsoluteTolerance * 10, modelAngleToleranceRadians * 2) ?? curve;
             Curve[] segments = curve_explode.GetSegments(curve1, true, 1);
             Polyline polyline = new Polyline((int)segments.Length + 1);
@@ -931,7 +892,7 @@ namespace nest_rhino_lib
                     if (this.geometry[item].ObjectType.ToString() == "Curve")
                     {
                         Curve curve = this.geometry[item] as Curve;
-                        if (curve.PointAtStart.DistanceToSquared(curve.PointAtEnd) > RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * RhinoDoc.ActiveDoc.ModelAbsoluteTolerance)
+                        if (curve.PointAtStart.DistanceToSquared(curve.PointAtEnd) > outline_input.tolerance() * outline_input.tolerance())
                         {
                             Curve curve1 = distance < 0 ? curve.Trim(3, -distance) : curve.Extend(CurveEnd.Both, distance, CurveExtensionStyle.Smooth);
 
@@ -963,7 +924,7 @@ namespace nest_rhino_lib
                     this.curve_to_polyline(boundary_curves_non_sorted[ids[i]], segment_division_length, hull, false, ring_diag_ref) :
                     this.curve_to_polyline_unfillet(boundary_curves_non_sorted[ids[i]], segment_division_length, hull);
                 BoundingBox bbox = pline.Count == 2 ? new BoundingBox(pline[0], pline[1]) : pline.BoundingBox;
-                bbox.Inflate(RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * 2);
+                bbox.Inflate(outline_input.tolerance() * 2);
                 // Use the GLOBAL index ids[i] (not the local loop index i) for the source index and the original
                 // curve — matching the curve read above (boundary_curves_non_sorted[ids[i]]). With local i, every
                 // group's rings took the first global curves' index/curve, corrupting per-part source/Item4.
@@ -1018,7 +979,7 @@ namespace nest_rhino_lib
                     curve_to_polyline(boundary_curves_non_sorted[i], segment_division_length, hull, false, diagRef) :
                     curve_to_polyline_unfillet(boundary_curves_non_sorted[i], segment_division_length, hull);
                 BoundingBox bbox = pline.Count == 2 ? new BoundingBox(pline[0], pline[1]) : pline.BoundingBox;
-                bbox.Inflate(Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance * 2);
+                bbox.Inflate(outline_input.tolerance() * 2);
                 plines_simplified[i] = (Tuple.Create(boudary_indices_non_sorted[i], pline, bbox, boundary_curves_non_sorted[i]));
                 double_lengths[i] = (bbox.Diagonal.Length);
             }
@@ -1144,8 +1105,8 @@ namespace nest_rhino_lib
                     switch (object_type)
                     {
                         case ("Annotation"):
-                            TextEntity textObj = geometry[id] as TextEntity;
-                            check_point = textObj.Plane.Origin;
+                            // text, dimensions and leaders
+                            check_point = (geometry[id] as AnnotationBase)?.Plane.Origin ?? Point3d.Unset;
                             break;
 
                         case ("TextDot"):
@@ -1165,12 +1126,12 @@ namespace nest_rhino_lib
 
                         case ("Mesh"):
                             Mesh m = geometry[id] as Mesh;
-                            check_point = m.Vertices[i];
+                            if (m.Vertices.Count > 0) check_point = m.Vertices[0];
                             break;
 
                         case ("Brep"):
                             Brep b = geometry[id] as Brep;
-                            check_point = b.Vertices[0].Location;
+                            if (b.Vertices.Count > 0) check_point = b.Vertices[0].Location;
                             break;
 
                         case ("Extrusion"):
@@ -1218,7 +1179,7 @@ namespace nest_rhino_lib
             this.last_offset_failures = 0;
             this.last_offset_rings = 0;
             if (System.Math.Abs(distance) < 1e-9) return;
-            double tol = RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
+            double tol = outline_input.tolerance();
             for (int i = 0; i < this.boundary_sorted.Count; i++)
                 for (int j = 0; j < this.boundary_sorted[i].Count; j++)
                 {
@@ -1329,11 +1290,7 @@ namespace nest_rhino_lib
 
         private static double poly_area(Polyline p)
         {
-            int n = p.Count; if (n < 3) return 0.0;
-            int m = (n > 1 && p[0].DistanceTo(p[n - 1]) < 1e-9) ? n - 1 : n;   // drop closing duplicate
-            double a = 0.0;
-            for (int k = 0; k < m; k++) { Point3d c = p[k], d = p[(k + 1) % m]; a += c.X * d.Y - d.X * c.Y; }
-            return System.Math.Abs(a) * 0.5;
+            return OpenNestCore.CoreGeometry.area(p);
         }
 
         public void sort_groups(bool split_into_open_and_closed = true)
