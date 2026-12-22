@@ -37,7 +37,7 @@ namespace opennest_gh2.components
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => opennest_gh2.icons.SvgVectorIcon.Load("nest_collision.svg");
 
         // ESC / input-change / Stop -> ask the native solver to stop at the next round (keeps best-so-far).
-        protected override void RequestCancel() { try { NestPhysics.NestPhysicsWrapper.np_cancel(); } catch { } }
+        protected override void RequestCancel() { try { _run?.Stop(); } catch { } }
 
         // Read the standard "Run" boolean input (port 4) that drives the solve (replaces the on-canvas button).
         protected override bool ReadRunInput(IDataAccess access) { access.GetItem(4, out bool run); return run; }
@@ -113,7 +113,7 @@ namespace opennest_gh2.components
             _sheets = sheets; _geo = geo; _run = run;
             SetPoll(() =>
             {
-                long done = 0; try { done = NestPhysics.NestPhysicsWrapper.np_progress(); } catch { }
+                long done = 0; try { done = run.ProgressRounds(); } catch { }
                 long total = run.TotalBudget;
                 return new NestTick
                 {
