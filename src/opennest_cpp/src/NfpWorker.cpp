@@ -1,4 +1,6 @@
 #include "NfpWorker.h"
+#include <climits>
+#include <cstdint>
 #include <array>
 #include "ConvexDecomp.h"
 #include <iostream>
@@ -333,6 +335,79 @@ namespace {
     /// A then every vertex of B + t does, so t is in A - b0; likewise t is in a0 - B when A lies in
     /// B + t. Both sets are subsets of the true sum, so adding them fills exactly the missing
     /// region and nothing else: what is left of the holes are genuine pockets.
+    // The placement only tries the VERTICES of the feasible region. The boundary sweep left every
+    // vertex-to-vertex position (a_i - b_j) that lies on the NFP outline as a vertex, also in the
+    // middle of a straight run (two corners meeting, flush edges of equal length); the union of
+    // convex sums keeps only the corners. Put those positions back so both constructions offer the
+    // same candidates.
+    void addVertexSumsOnBoundary(Clipper2Lib::Paths64& loops, const Clipper2Lib::Path64& Ac, const Clipper2Lib::Path64& negBc) {
+        using Clipper2Lib::Point64;
+        if (loops.empty() || Ac.empty() || negBc.empty()) return;
+        if (static_cast<double>(Ac.size()) * negBc.size() > 4e6) return;
+        int64_t minx = INT64_MAX, miny = INT64_MAX, maxx = INT64_MIN, maxy = INT64_MIN;
+        size_t edges = 0;
+        for (auto& l : loops) {
+            edges += l.size();
+            for (auto& p : l) { minx = std::min(minx, p.x); miny = std::min(miny, p.y); maxx = std::max(maxx, p.x); maxy = std::max(maxy, p.y); }
+        }
+        if (edges == 0 || maxx <= minx || maxy <= miny) return;
+        const int G = std::max(1, std::min(256, static_cast<int>(std::sqrt(static_cast<double>(edges)))));
+        const double cw = static_cast<double>(maxx - minx) / G, ch = static_cast<double>(maxy - miny) / G;
+        auto cellX = [&](int64_t x) { return std::max(0, std::min(G - 1, static_cast<int>((x - minx) / cw))); };
+        auto cellY = [&](int64_t y) { return std::max(0, std::min(G - 1, static_cast<int>((y - miny) / ch))); };
+        struct EdgeRef { int loop, idx; };
+        std::vector<std::vector<EdgeRef>> grid(static_cast<size_t>(G) * G);
+        for (size_t li = 0; li < loops.size(); li++) {
+            auto& l = loops[li];
+            for (size_t i = 0; i < l.size(); i++) {
+                const Point64& p = l[i]; const Point64& q = l[(i + 1) % l.size()];
+                const int x0 = cellX(std::min(p.x, q.x)), x1 = cellX(std::max(p.x, q.x));
+                const int y0 = cellY(std::min(p.y, q.y)), y1 = cellY(std::max(p.y, q.y));
+                if (static_cast<long long>(x1 - x0 + 1) * (y1 - y0 + 1) > 4 * (G + 1)) continue;   // long diagonal: skip
+                for (int gy = y0; gy <= y1; gy++)
+                    for (int gx = x0; gx <= x1; gx++) grid[static_cast<size_t>(gy) * G + gx].push_back({static_cast<int>(li), static_cast<int>(i)});
+            }
+        }
+        // extra points per edge, keyed by (loop, edge index)
+        std::vector<std::vector<std::vector<Point64>>> extra(loops.size());
+        for (size_t li = 0; li < loops.size(); li++) extra[li].resize(loops[li].size());
+        bool any = false;
+        for (auto& a : Ac) {
+            for (auto& b : negBc) {
+                const Point64 s(a.x + b.x, a.y + b.y);
+                if (s.x < minx || s.x > maxx || s.y < miny || s.y > maxy) continue;
+                for (auto& e : grid[static_cast<size_t>(cellY(s.y)) * G + cellX(s.x)]) {
+                    auto& l = loops[e.loop];
+                    const Point64& p = l[e.idx]; const Point64& q = l[(e.idx + 1) % l.size()];
+                    if (s.x < std::min(p.x, q.x) || s.x > std::max(p.x, q.x) || s.y < std::min(p.y, q.y) || s.y > std::max(p.y, q.y)) continue;
+                    if ((s.x == p.x && s.y == p.y) || (s.x == q.x && s.y == q.y)) continue;
+                    const __int128 cr = static_cast<__int128>(q.x - p.x) * (s.y - p.y) - static_cast<__int128>(q.y - p.y) * (s.x - p.x);
+                    if (cr != 0) continue;
+                    extra[e.loop][e.idx].push_back(s);
+                    any = true;
+                    break;
+                }
+            }
+        }
+        if (!any) return;
+        for (size_t li = 0; li < loops.size(); li++) {
+            auto& l = loops[li];
+            Clipper2Lib::Path64 out;
+            out.reserve(l.size() + 8);
+            for (size_t i = 0; i < l.size(); i++) {
+                out.push_back(l[i]);
+                auto& ex = extra[li][i];
+                if (ex.empty()) continue;
+                const Point64 p = l[i];
+                std::sort(ex.begin(), ex.end(), [&p](const Point64& u, const Point64& v) {
+                    return std::llabs(u.x - p.x) + std::llabs(u.y - p.y) < std::llabs(v.x - p.x) + std::llabs(v.y - p.y); });
+                for (size_t k = 0; k < ex.size(); k++)
+                    if (k == 0 || ex[k].x != ex[k - 1].x || ex[k].y != ex[k - 1].y) out.push_back(ex[k]);
+            }
+            l.swap(out);
+        }
+    }
+
     Clipper2Lib::Paths64 minkowskiNfpLoops(const Clipper2Lib::Path64& Ac, const Clipper2Lib::Path64& negBc) {
         Clipper2Lib::Paths64 sweep = Clipper2Lib::MinkowskiSum(Ac, negBc, true);
         if (Ac.size() < 3 || negBc.size() < 3 || !NfpWorker::SweepFill) return sweep;
@@ -1171,6 +1246,7 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B,
             }
             if (ok && groups.size() == 1) solution = std::move(groups[0]);
             fromPieces = ok && !solution.empty();
+            if (fromPieces) addVertexSumsOnBoundary(solution, Ac, Bc);
         }
     }
     // MinkowskiSum(A, -B), pattern = A (see process()): boundary sweep of the two outlines.
