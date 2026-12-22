@@ -105,6 +105,7 @@ nav:
           - "09 Multi-sheet": api/cpp/09_multi_sheet.md
           - "10 Constructive": api/cpp/10_constructive.md
           - "11 3D nesting": api/cpp/11_nest_3d.md
+          - "12 Rotation limits and fixed order": api/cpp/12_rotation_and_order.md
       - "C# Examples":
           - "Overview": api/csharp/index.md
           - "01 Collision": api/csharp/01_collision.md
@@ -118,6 +119,7 @@ nav:
           - "09 Multi-sheet": api/csharp/09_multi_sheet.md
           - "10 Constructive": api/csharp/10_constructive.md
           - "11 3D nesting": api/csharp/11_nest_3d.md
+          - "12 Rotation limits and fixed order": api/csharp/12_rotation_and_order.md
       - "Python Examples":
           - "Overview": api/python/index.md
           - "01 Collision": api/python/01_collision.md
