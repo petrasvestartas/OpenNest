@@ -161,7 +161,12 @@ namespace opennest_gh2.components
             nest.ExactNfp = 1;
             nest.InputOrder = inputOrder ? 1 : 0;
             lock (s_engineLock)
-                nest.static_solver(ref geo);
+            {
+                try { nest.static_solver(ref geo); }
+                catch (Exception ex) { access.AddError("Nest failed", nest_lib.NestMessages.Failure(ex)); return; }
+            }
+            string leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids);
+            if (leftOut != null) access.AddWarning("Parts left out", leftOut);
 
             var placed = new List<GeometryBase>(); var xforms = new List<Transform>(); var ids = new List<int>(); var sids = new List<int>();
             for (int i = 0; i < geo.boundary_sorted.Count; i++)

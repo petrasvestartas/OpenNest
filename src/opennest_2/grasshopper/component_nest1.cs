@@ -104,6 +104,8 @@ namespace opennest_2
         // wipes runtime messages on every expire and the result publishes one or two passes later, so it is
         // held here and re-raised by RaiseOffsetWarning in the Computing and PASS-2 passes.
         private string _offsetWarning;
+        private volatile Exception _failure;   // set by the background solve
+        private string _error, _leftOut;       // about the last solve; shown again on every pass until the next one
         private int placement = 1;
         private double tolerance = 0.1;
         private int rotations = 2;
@@ -248,7 +250,7 @@ namespace opennest_2
         // Wipe the whole runtime state (used by Reset).
         private void HardClear()
         {
-            nest = null; nest_geo = null; sheets_unoffset = null; _offsetWarning = null;
+            nest = null; nest_geo = null; sheets_unoffset = null; _offsetWarning = null; _error = null; _leftOut = null;
             _hasResult = false; _lastSig = null;
             _out_sheets = null; _out_borders = null; _out_elemid = null; _out_xforms = null; _out_sheetid = null;
             _previewBorders = new List<Polyline>();
@@ -285,6 +287,8 @@ namespace opennest_2
         {
             if (!string.IsNullOrEmpty(_offsetWarning))
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, _offsetWarning);
+            if (_leftOut != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, _leftOut);
+            if (_error != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Error, _error);
         }
 
         private void StartClocks() { try { _timer.Start(); } catch { } }
@@ -346,17 +350,21 @@ namespace opennest_2
                 // Superseded by a Reset (or removal) after the worker committed -> drop it, stay cleared.
                 if (_readyGen != _solveGen) return;
 
-                RaiseOffsetWarning();   // the launch pass computed it; this is the pass the user reads
                 nest = _bestNest; nest_geo = _bestGeo;
                 ResetDisplayLists();
                 if (nest != null && nest_geo != null)
                 {
                     nest_geos.Add(nest_geo);   // so BakeGeometry can bake the placed parts
-                    try { AssembleOutputs(DA); _hasResult = true; }
-                    catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); _hasResult = false; }
+                    try { AssembleOutputs(DA); _hasResult = true; _leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids); }
+                    catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); _hasResult = false; _error = nest_lib.NestMessages.Failure(ex); }
                     this.Message = (_snapTries > 1 ? ("best of " + _snapTries + "   ") : "") + "fit " + _bestFitness.ToString("F3");
                 }
-                else { _hasResult = false; this.Message = "no result"; }
+                else
+                {
+                    _hasResult = false; this.Message = "no result";
+                    if (_failure != null) _error = nest_lib.NestMessages.Failure(_failure);
+                }
+                RaiseOffsetWarning();   // the launch pass computed it; this is the pass the user reads
 
                 // An input changed while we were solving -> re-solve with the new inputs.
                 if (_restartRequested && this.run)
@@ -422,6 +430,7 @@ namespace opennest_2
             _lastSig = sig;
             _restartRequested = false;
             _bestNest = null; _bestGeo = null; _bestFitness = 0;
+            _failure = null; _error = null; _leftOut = null;
             _totalGenerations = _snapIterations;
             _previewBorders = new List<Polyline>();
             _previewSheets = new List<Polyline>();
@@ -479,7 +488,7 @@ namespace opennest_2
 
                 _bestNest = bestNest; _bestGeo = bestGeo; _bestFitness = bestFit;
             }
-            catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
+            catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngineIfHeld(); }   // free the engine + wake the next queued component (even if dropped)
 
             if (myGen != _solveGen) return;       // superseded -> never publish

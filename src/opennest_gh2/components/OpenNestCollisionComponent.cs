@@ -206,8 +206,10 @@ namespace opennest_gh2.components
             var attrDataArr = new GeometryBase[attrPairs.Count][];
             for (int q = 0; q < attrPairs.Count; q++) { attrPathArr[q] = attrPairs[q].Key; attrDataArr[q] = attrPairs[q].Value; }
             ITree attrTree = Grasshopper2.Data.Garden.ITreeFromArrays(new Grasshopper2.Data.Paths(attrPathArr), attrDataArr, null, null);
+            string leftOut = nest_lib.NestMessages.LeftOut(run.output_polygon_sheet_ids);
             Action<IDataAccess> emit = a =>
             {
+                if (leftOut != null) a.AddWarning("Parts left out", leftOut);
                 a.SetTwig(0, sheetArr);
                 a.SetTwig(1, borderArr);
                 a.SetTwig(2, placedArr);

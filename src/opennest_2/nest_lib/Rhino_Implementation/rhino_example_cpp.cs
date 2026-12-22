@@ -193,7 +193,8 @@ namespace nest_lib
                 catch { }
                 Thread.Sleep(80);
             }
-            try { solveTask.Wait(); } catch (Exception ex) { RhinoApp.WriteLine(ex.ToString()); }
+            solveTask.GetAwaiter().GetResult();   // a failed solve must reach the component, not end as an empty layout
+            if (placed < 0) throw new InvalidOperationException("the solver could not use the outlines it was given (code " + placed + ").");
 
             // Final layout.
             applyDllLayout(srcOrder, instancesBySource, sheetOx, sheetOy, tx, ty, ang, sid, pidx);
