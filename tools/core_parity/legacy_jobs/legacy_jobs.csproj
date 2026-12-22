@@ -1,0 +1,25 @@
+<!-- The C# that prepared nesting jobs and read their results before OpenNestCore.NestJob, moved here unchanged. Like
+     ../legacy, it is only the reference side of core_parity. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>legacy_jobs</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>CS0168;CS0219;CS0162;CS0649;CS0169;CS0414;CS0420</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Src>..\..\..\src\opennest_2\</Src>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>core_parity</_Parameter1>
+    </AssemblyAttribute>
+    <Compile Include="*.cs" />
+    <Compile Include="..\RhinoStub.cs;..\NestStub.cs" />
+    <Compile Include="$(Src)nest_lib\Nest\SvgNestConfig.cs" />
+    <Compile Include="$(Src)nest_lib\NfpNestWrapper\NfpNestWrapper.cs" />
+    <Compile Include="$(Src)nest_lib\NestPhysicsWrapper\NestPhysicsWrapper.cs" />
+    <Compile Include="$(Src)nest_lib\NestConstructiveWrapper.cs" />
+    <Compile Include="$(Src)nest_lib\OpenNestCore\*.cs" LinkBase="core" />
+  </ItemGroup>
+</Project>

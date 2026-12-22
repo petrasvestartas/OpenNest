@@ -17,7 +17,13 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\*.cs" LinkBase="core" />
+    <Compile Include="..\..\src\opennest_2\nest_lib\Rhino_Implementation\rhino_example.cs" LinkBase="jobs" />
+    <Compile Include="..\..\src\opennest_2\grasshopper\NpRun.cs;..\..\src\opennest_2\grasshopper\ConstructiveRun.cs" LinkBase="jobs" />
+    <Compile Include="..\..\src\opennest_2\nest_lib\NestPhysicsWrapper\NestPhysicsWrapper.cs" LinkBase="jobs" />
+    <Compile Include="..\..\src\opennest_2\nest_lib\NestConstructiveWrapper.cs" LinkBase="jobs" />
     <ProjectReference Include="legacy\legacy.csproj" Aliases="legacy" />
+    <ProjectReference Include="legacy_jobs\legacy_jobs.csproj" Aliases="jobs" />
     <None Include="$(NfpNest)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(NestPhysics)" CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="'$(NestPhysics)' != ''" />
   </ItemGroup>
 </Project>
