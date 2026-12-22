@@ -218,6 +218,7 @@ Grasshopper defaults; tools/input_order_test.py --quality):
 | mixed (36 parts) | +4.6% | -0.7% | +18.0% |
 | oversized part (24 of 26 fit) | +0.5% | +3.2% | +5.2% |
 | part and sheet holes (31) | +2.5% | -3.6% | +70.5%, 4 sheets instead of 3 |
+| per-part angle limits (27) | +2.9% | -0.8% | +10.8% |
 | rectangles (53) | +0.9% | +1.7% | +17.4% |
 | rectangles, sheet void (53 of 54 fit) | -1.4% | +10.9% | +7.6% |
 
