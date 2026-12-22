@@ -97,6 +97,27 @@ public:
     static std::atomic<bool> Abort;
     static std::atomic<long long> DeadlineSteadyMs;
     static std::atomic<long long> ProfNs[8];   // NFP_PROFILE section timers (ns)
+    // NFP_PROFILE work counters (see ProfCounter). Timers and counters cost one branch when the
+    // variable is not set; both are cleared by profReset() at the start of a solve.
+    enum ProfCounter {
+        kSteps,            // (part, sheet) placement attempts after the first part of a sheet
+        kStepsNoPosition,  // ... that found no position (all their unions and differences were wasted)
+        kRotationCands,    // orientations evaluated (one union + one difference each)
+        kUnionSeeded,      // unions that started from a cached union of the same (source, rotation)
+        kUnionInPoints,    // points handed to the unions
+        kUnionOutPoints,   // points of their results
+        kDiffEmpty,        // differences with an empty result (orientation has no free position)
+        kPositions,        // candidate positions scored
+        kContactEvals,     // contactLength calls
+        kPairLookups,      // getOuterNfp calls
+        kPairTransforms,   // ... answered by rotating or reflecting a base entry
+        kPairComputed,     // pair NFPs computed (Minkowski sums)
+        kInnerComputed,    // inner-fit polygons computed
+        kProfCounters
+    };
+    static std::atomic<long long> ProfCount[kProfCounters];
+    static void profReset();
+    static void profPrint();
     static bool aborted();
     // Upper bound on worker threads for every parallel section (hardware threads, or NFP_THREADS).
     static int maxThreads();

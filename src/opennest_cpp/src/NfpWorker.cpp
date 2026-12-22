@@ -29,9 +29,20 @@ namespace {
                                         std::chrono::steady_clock::now() - t0).count());
         }
     };
-    inline std::atomic<long long>* prof(int i) {
+    inline bool profOn() {
         static const bool on = std::getenv("NFP_PROFILE") != nullptr;
-        return on ? &nest::NfpWorker::ProfNs[i] : nullptr;
+        return on;
+    }
+    inline std::atomic<long long>* prof(int i) {
+        return profOn() ? &nest::NfpWorker::ProfNs[i] : nullptr;
+    }
+    inline void profCount(nest::NfpWorker::ProfCounter c, long long n = 1) {
+        if (profOn()) nest::NfpWorker::ProfCount[c].fetch_add(n, std::memory_order_relaxed);
+    }
+    inline long long pointCount(const Clipper2Lib::Paths64& paths) {
+        long long n = 0;
+        for (auto& p : paths) n += static_cast<long long>(p.size());
+        return n;
     }
 
     inline uint64_t hashCombine(uint64_t seed, uint64_t v) {
@@ -475,6 +486,27 @@ namespace {
 
 // --- Static member initialization ---
 std::atomic<long long> NfpWorker::ProfNs[8];
+std::atomic<long long> NfpWorker::ProfCount[NfpWorker::kProfCounters];
+
+void NfpWorker::profReset() {
+    for (auto& t : ProfNs) t = 0;
+    for (auto& c : ProfCount) c = 0;
+}
+
+void NfpWorker::profPrint() {
+    auto ms = [](int i) { return ProfNs[i].load() / 1e6; };
+    auto n = [](ProfCounter c) { return ProfCount[c].load(); };
+    // Timers are summed over all threads: compare them with CPU time, not with wall time.
+    std::fprintf(stderr, "[NFP_PROFILE] ms: pairLookup+shift=%.0f union=%.0f difference=%.0f convert+score=%.0f "
+                         "(contact %.0f) innerFit=%.0f pairCompute=%.0f\n",
+                 ms(0), ms(1), ms(6), ms(2), ms(3), ms(4), ms(5));
+    std::fprintf(stderr, "[NFP_PROFILE] steps=%lld noPosition=%lld orientations=%lld emptyDifference=%lld seededUnions=%lld "
+                         "unionPoints in=%lld out=%lld positions=%lld contactEvals=%lld\n",
+                 n(kSteps), n(kStepsNoPosition), n(kRotationCands), n(kDiffEmpty), n(kUnionSeeded),
+                 n(kUnionInPoints), n(kUnionOutPoints), n(kPositions), n(kContactEvals));
+    std::fprintf(stderr, "[NFP_PROFILE] pairLookups=%lld transformed=%lld pairsComputed=%lld innerFitsComputed=%lld\n",
+                 n(kPairLookups), n(kPairTransforms), n(kPairComputed), n(kInnerComputed));
+}
 bool NfpWorker::SymmetricNfp = false;
 bool NfpWorker::LegacyNfp = false;
 bool NfpWorker::ConvexNfp = true;
@@ -1033,6 +1065,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::Process2(NFP& A, NFP& B, int type) 
 
 std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type, bool inside) {
     std::vector<std::shared_ptr<NFP>> nfp;
+    profCount(kPairLookups);
 
     if (!inside) {
         bool handled = false;
@@ -1318,6 +1351,7 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     std::shared_ptr<NFP> nfp;
     {
         ProfTimer pt(prof(5));
+        profCount(kPairComputed);
         nfp = computeOuterNfp(A, B, pa.get(), pb.get());
     }
     if (!nfp) return nullptr;
@@ -1377,7 +1411,9 @@ std::shared_ptr<NFP> NfpWorker::symmetricOuterNfp(NFP& A, NFP& B, bool& handled)
     std::shared_ptr<NFP> base = swap ? baseOuterNfp(sb, sa, rel360(a, b)) : baseOuterNfp(sa, sb, rel);
     if (!base) return nullptr;                        // sources not registered: legacy path
     handled = true;
-    if (!swap) return a == 0.0f ? base : transformNfp(*base, a, false, 0, 0);
+    if (!swap && a == 0.0f) return base;
+    profCount(kPairTransforms);
+    if (!swap) return transformNfp(*base, a, false, 0, 0);
     // stored(B@b, A@a) = R(b) * base is the locus of A[0] around B; the locus of B[0] around A is
     // its point reflection moved by the two reference vertices.
     return transformNfp(*base, b, true, A[0].x + B[0].x, A[0].y + B[0].y);
@@ -1452,6 +1488,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         nfpResult = getOuterNfp(frame, B, type, true);
     } else {
         ProfTimer pt(prof(4));
+        profCount(kInnerComputed);
         nfpResult = std::make_shared<NFP>();
         nfpResult->children = clipperInnerFit(A, B);
     }
@@ -2024,11 +2061,15 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 bool localError = false;
                 int startIndex = 0;
 
+                profCount(kRotationCands);
+                long long unionIn = 0;
                 if (EnableCaches) {
                     auto itc = clipCache.find(makeClipKey(candPart->source.value_or(-1), candPart->Rotation));
                     if (itc != clipCache.end() && itc->second.index < static_cast<int>(placed.size())) {
                         clipperOp.AddSubject(itc->second.nfpp);
                         startIndex = itc->second.index;
+                        profCount(kUnionSeeded);
+                        if (profOn()) unionIn += pointCount(itc->second.nfpp);
                     }
                 }
 
@@ -2040,6 +2081,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         break;
                     }
                     auto clipperNfpPaths = nfpToClipperWithShift(*nfpRaw, config.clipperScale, placements[jj].x, placements[jj].y);
+                    if (profOn()) unionIn += pointCount(clipperNfpPaths);
                     clipperOp.AddSubject(clipperNfpPaths);
                 }
 
@@ -2052,20 +2094,26 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         return;
                     }
                 }
-                ProfTimer ptRest(prof(2));
-
-                // Difference with sheet polygon
-                Clipper2Lib::Clipper64 clipper2;
-                clipper2.AddClip(unionResult);
-                Clipper2Lib::Paths64 sheetSubject(candClipperSheetNfp.begin(), candClipperSheetNfp.end());
-                clipper2.AddSubject(sheetSubject);
-
-                Clipper2Lib::Paths64 _finalNfp;
-                if (!clipper2.Execute(Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::EvenOdd, _finalNfp)) {
-                    return;
+                if (profOn()) {
+                    profCount(kUnionInPoints, unionIn);
+                    profCount(kUnionOutPoints, pointCount(unionResult));
                 }
 
-                if (_finalNfp.empty()) return;
+                // Difference with sheet polygon
+                Clipper2Lib::Paths64 _finalNfp;
+                {
+                    ProfTimer ptDiff(prof(6));
+                    Clipper2Lib::Clipper64 clipper2;
+                    clipper2.AddClip(unionResult);
+                    Clipper2Lib::Paths64 sheetSubject(candClipperSheetNfp.begin(), candClipperSheetNfp.end());
+                    clipper2.AddSubject(sheetSubject);
+                    if (!clipper2.Execute(Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::EvenOdd, _finalNfp)) {
+                        return;
+                    }
+                }
+                ProfTimer ptRest(prof(2));
+
+                if (_finalNfp.empty()) { profCount(kDiffEmpty); return; }
 
                 std::vector<NFP> localFinalNfpList;
                 for (int jj = 0; jj < static_cast<int>(_finalNfp.size()); jj++) {
@@ -2122,6 +2170,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
                 for (int jj = 0; jj < static_cast<int>(localFinalNfpList.size()); jj++) {
                     auto& nf = localFinalNfpList[jj];
+                    profCount(kPositions, nf.length());
                     for (int kk = 0; kk < nf.length(); kk++) {
                         const double sx = nf[kk].x - (*candPart)[0].x;
                         const double sy = nf[kk].y - (*candPart)[0].y;
@@ -2204,6 +2253,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     int evals = 0;
                     for (auto& c : contactCands) {
                         if (c.area > minArea + tieTol) continue;
+                        if (evals < 64) profCount(kContactEvals);
                         double ct = (evals++ < 64)
                                         ? contactLength(*candPart, c.sx, c.sy, placed,
                                                         placements, *sheet, 1e-3, &placedBox, &partBox)
@@ -2263,6 +2313,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 }
             }
 
+            profCount(kSteps);
             // Pick global best from candidate results
             int winnerCi = -1;
             for (int ci = 0; ci < numCands; ci++) {
@@ -2288,6 +2339,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 }
             }
             // end rotation candidates evaluation
+            if (!hasPosition) profCount(kStepsNoPosition);
 
             if (hasPosition) {
                 // Debug guard (env NFP_VERIFY_PLACE=1): the winning position's reference point

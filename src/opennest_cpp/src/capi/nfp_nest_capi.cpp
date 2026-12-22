@@ -611,6 +611,7 @@ NFP_API int nfp_nest_ex(
         ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = 0; NfpWorker::Abort = false; }
     } deadlineGuard;
 
+    NfpWorker::profReset();
     NestConfig cfg = toConfig(params);
     cfg.inputOrder = (options && options->inputOrder != 0) || envNumber("NFP_X_INPUTORDER", 0) != 0;   // env: benchmarks only
     if (cfg.inputOrder && !g_seedRotations.empty()) cfg.seedRotations = g_seedRotations;
@@ -794,9 +795,7 @@ NFP_API int nfp_nest_ex(
             "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
             wallMs, placeMsTotal, 100.0 * placeMsTotal / (wallMs > 0 ? wallMs : 1),
             ctx.Nest.background.callCounter.load(), genParallel ? "gen-parallel" : "serial");
-        std::fprintf(stderr, "[NFP_PROFILE] outerNfp+shift=%.0fms union=%.0fms diff+score=%.0fms (contact %.0fms) innerNfp=%.0fms\n",
-            NfpWorker::ProfNs[0].load() / 1e6, NfpWorker::ProfNs[1].load() / 1e6, NfpWorker::ProfNs[2].load() / 1e6,
-            NfpWorker::ProfNs[3].load() / 1e6, NfpWorker::ProfNs[4].load() / 1e6);
+        NfpWorker::profPrint();
     }
 
     return readOutputs(ctx, instancePart, out_tx, out_ty, out_angle,
