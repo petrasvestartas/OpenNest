@@ -94,9 +94,6 @@ namespace opennest_commands
             }
             if (skipped > 0) RhinoApp.WriteLine($"OpenNest: {skipped} markup object(s) were inside no part and were skipped.");
 
-            // InputOrder: back from largest-first to the order the parts were picked in.
-            if (s_engine == 0 && s_nfpInputOrder) parts = parts.OrderBy(p => p.PickIndex).ToList();
-
             // 5) Build nest_geo (boundaries only; identify_groups pairs holes by containment). Track ring counter
             //    -> part index so we can map a solved part back to its source object + attributes after sorting.
             var curvesGrouped = parts.Select(p => p.Rings).ToList();

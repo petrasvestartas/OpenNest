@@ -418,8 +418,8 @@ def nfp():
             apart = all(min(a[3], b[3]) - max(a[1], b[1]) < 1e-3 or min(a[4], b[4]) - max(a[2], b[2]) < 1e-3
                         for a in arms for b in arms if a[0] < b[0])
             fits = sum(s >= 0 for s in sheet)
-            check(apart and (fits < 3 if hull else fits == 3),
-                  f"tolerance 0, exact {exact}: {fits} of 3 Ls fit as {'hulls' if hull else 'drawn'}")
+            check(apart and fits == 3,
+                  f"tolerance 0, exact {exact}: {fits} of 3 Ls fit as drawn, old hull setting {hull}")
 
     # An L that fits nowhere keeps the engine busy until it is stopped.
     huge = [(0, 0, 0), (900, 0, 0), (900, 270, 0), (270, 270, 0), (270, 900, 0), (0, 900, 0), (0, 0, 0)]

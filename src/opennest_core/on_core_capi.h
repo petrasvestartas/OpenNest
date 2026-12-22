@@ -192,7 +192,7 @@ typedef struct on_nfp_settings {
     int mutation, population, generations;
     int attempts;            // independent solves; the one with the lowest fitness is kept
     int all_rotations, exact_nfp, use_holes;             // bool
-    int simplify;            // bool: nest the convex hulls instead of the outlines; loses every notch
+    int simplify;            // no longer used: parts are never nested as convex hulls
     int input_order;         // bool: place the groups one after another by rank
     int reserved;
     double spacing;

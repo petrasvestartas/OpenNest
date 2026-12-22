@@ -526,8 +526,9 @@ void NestJob::constructive(int angle_count, const double* degrees, bool mirror, 
     }
     for (size_t h = 1; h < reference.size(); h++) add_ring(reference[h], box.lo, -1, false);
 
-    std::vector<double> requested(degrees, degrees + (degrees ? angle_count : 0));
-    if (requested.empty()) requested = {0, 45, 90, 135, 180, 225, 270, 315};
+    static const double EIGHTHS[] = {0, 45, 90, 135, 180, 225, 270, 315};
+    const bool given = degrees && angle_count > 0;
+    const std::vector<double> requested(given ? degrees : EIGHTHS, given ? degrees + angle_count : EIGHTHS + 8);
     for (double d : requested) if (!std::isfinite(d)) reject("Angles must be finite degrees.");
     for (int g = 0; g < static_cast<int>(groups.size()); g++) {
         const GroupEntry& group = groups[g];

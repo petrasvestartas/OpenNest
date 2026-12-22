@@ -9,6 +9,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > here anytime if you want more detail.
 
 ## [Unreleased]
+- **Fixed: OpenNest1, OpenNest2 and the Rhino command could place a part inside another one.** It happened mostly with
+  parts whose edges fit exactly against each other and no spacing. Versions 2.91 to 2.96 are affected. Layouts can
+  differ from before for the same seed.
+- Changed: the fast outline mode (exact_nfp 0) now follows the size of the parts, so small parts keep their notches.
 - **Changed: Copies in Grasshopper 1.** A shorter Copies list now repeats as a pattern in Geometry, Geometry
   (Surfaces) and Geometry (Rhino), as in Grasshopper 2: 2, 3 over five parts gives 2, 3, 2, 3, 2. Before, the
   missing parts got the first value (2, 3, 2, 2, 2) or, in Geometry (Rhino), every part got 1. **Definitions
