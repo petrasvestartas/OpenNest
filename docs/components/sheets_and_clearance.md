@@ -102,10 +102,6 @@ Switch both on if you want to place parts in order and also read the results in 
 
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1)
 
-!!! warning "Not opened in Grasshopper yet"
-    This file was made by a script from the other examples. The Grasshopper file library reads it and the solver places all
-    its parts, but nobody has opened or solved it in Grasshopper.
-
 Every part has its number cut out, so you can follow it. The parts are one flat list of curves, number 1 first, with
 **Keep Order** on. The file nests them three times: OpenNest2 with Input Order off, OpenNest2 with Input Order on, and
 OpenNest1 with Input Order on. Set one **Run** toggle to true at a time.

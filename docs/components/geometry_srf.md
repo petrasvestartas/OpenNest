@@ -61,10 +61,6 @@ Give groups of parts different rotation limits in one nest: use one Geometry (Su
 
 - [⬇ rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) (Grasshopper 1)
 
-!!! warning "Not opened in Grasshopper yet"
-    This file was cut down by a script from a real job. The Grasshopper file library reads it and the solver places all its
-    parts, but nobody has opened or solved it in Grasshopper.
-
 37 parts for one sheet of 2500 x 1250 mm, in three groups:
 
 | Group | Parts | Rotations | Result |

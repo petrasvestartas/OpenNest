@@ -19,6 +19,17 @@ namespace opennest_2
             "Allowed angles are explicit degrees; mirroring is opt-in. Run on a rising edge; switch off or ESC to cancel. " +
             "A deadline can return a partial layout. No equivalence to a commercial solver is claimed.", "Params", "OpenNest2") { }
         public override Guid ComponentGuid => new Guid("7B25F695-9C08-4F48-8B9C-872A720628D1");
+        // The released packages do not contain the solver library: without it the component stays out of the tab.
+        public override GH_Exposure Exposure => LibraryInstalled() ? GH_Exposure.primary : GH_Exposure.hidden;
+        static bool LibraryInstalled()
+        {
+            string plugin = typeof(OpenNestConstructiveComponent).Assembly.Location;
+            if (string.IsNullOrEmpty(plugin)) return false;   // loaded from memory
+            string folder = System.IO.Path.GetDirectoryName(plugin);
+            foreach (string file in new[] { "nest_constructive.dll", "nest_constructive.dylib", "libnest_constructive.dylib" })
+                if (System.IO.File.Exists(System.IO.Path.Combine(folder, file))) return true;
+            return false;
+        }
         protected override System.Drawing.Bitmap Icon => Properties.Resources.opennest;
         Task<Native.Result> _task;
         CancellationTokenSource _cancel;

@@ -9,11 +9,7 @@ Wire its output into the **Options** input of the solver. A wired option wins ov
 
 **Files to download:**
 
-- [⬇ nest_options_untested.ghx](files/nest_options/nest_options_untested.ghx) (Grasshopper 1)
-
-!!! warning "Not opened in Grasshopper yet"
-    This file was made by a script from the OpenNest2 example. The Grasshopper file library reads it, but nobody has
-    opened or solved it in Grasshopper. If it does not load, place the component by hand as shown below.
+- [⬇ nest_options.ghx](files/nest_options/nest_options.ghx) (Grasshopper 1)
 
 --8<-- "wiring_nest_options.html"
 

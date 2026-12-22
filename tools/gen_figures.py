@@ -610,7 +610,7 @@ WIRING = {
     "rotation_per_part": ("geometry_srf/rotation_per_part.ghx", ["Geometry (Surfaces)", "Merge"]),
     "order_of_parts": ("opennest2/order_of_parts.ghx", ["Geometry", "OpenNest2", "OpenNest1"]),
     "sheets": ("sheets/sheets.ghx", ["Sheets"]), "sheets_surfaces": ("sheets_surfaces/sheet_surface.ghx", ["Sheets (Surfaces)"]),
-    "merge": ("merge/merge.ghx", ["Merge"]), "nest_options": ("nest_options/nest_options_untested.ghx", ["NestOptions"]),
+    "merge": ("merge/merge.ghx", ["Merge"]), "nest_options": ("nest_options/nest_options.ghx", ["NestOptions"]),
     "opennest_constructive": ("opennest_constructive/opennest_constructive_untested.ghx", ["OpenNest Constructive"]),
 }
 

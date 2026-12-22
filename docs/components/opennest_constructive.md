@@ -4,8 +4,8 @@ Places parts one after another on identical rectangular sheets and searches over
 the angles you list. Feed it the [Sheets](sheets.md) and [Geometry](geometry.md) components.
 
 !!! warning "Not in the released package yet"
-    The component is in the source code but not in release 2.96, and the release build does not include its native library
-    `nest_constructive`. To use it now, [build OpenNest from source](../developing.md). It is Grasshopper 1 only.
+    The releases do not include its native library `nest_constructive`, and without it the component is not shown in the
+    OpenNest tab. To use it now, [build OpenNest from source](../developing.md). It is Grasshopper 1 only.
 
 Choose it when parts may only turn to a few fixed angles, or may be mirrored. For other work use
 [OpenNest2](opennest2.md) or [OpenNestCollision](opennest_collision.md).
@@ -18,9 +18,8 @@ Choose it when parts may only turn to a few fixed angles, or may be mirrored. Fo
 
 - [⬇ opennest_constructive_untested.ghx](files/opennest_constructive/opennest_constructive_untested.ghx) (Grasshopper 1)
 
-!!! warning "Not opened in Grasshopper yet"
-    This file was made by a script from the OpenNestCollision example. The Grasshopper file library reads it, but nobody
-    has opened or solved it in Grasshopper.
+!!! note "Needs the solver library"
+    The file opens in Rhino 9, but nests only with a build of OpenNest that has `nest_constructive`.
 
 --8<-- "wiring_opennest_constructive.html"
 

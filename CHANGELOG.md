@@ -15,6 +15,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   files saved with an older release. Pack Objects had the same problem with older files.
 - Fixed: a part longer than the sheet that fits only at an angle was left out ([#11](https://github.com/petrasvestartas/OpenNest/issues/11)).
   Keep Rotations empty (0) for such a part; the warning about parts left out now says so.
+- OpenNest Constructive is not shown in the OpenNest tab when its solver library is missing, as in the released packages.
 - Fixed: the C# console examples passed too short a parameter struct to the solver.
 - docs: two new Grasshopper examples: `rotation_per_part.ghx` (fixed, limited and free groups in one nest) and `order_of_parts.ghx`
   (Keep Order and Input Order), and a C++ and C# example with a rotation limit per part and a fixed order

@@ -3,12 +3,12 @@
 
     python tools/derive_ghx.py
 
-  files/nest_options/nest_options_untested.ghx                    <- opennest2.ghx + a NestOptions component
+  files/nest_options/nest_options.ghx                    <- opennest2.ghx + a NestOptions component
   files/opennest_constructive/opennest_constructive_untested.ghx  <- opennestcollision.ghx, solver swapped
   files/opennest2/order_of_parts.ghx                              <- rotation_per_part.ghx, opennest2.ghx, opennest1.ghx
 
 Component ids, inputs and defaults follow the C# source. The files are written by this script, not saved by
-Grasshopper: until somebody opens, solves and re-saves them they stay marked as untested (file name + pages).
+Grasshopper: until somebody opens and solves them they stay marked as untested (file name + pages).
 """
 import base64
 import copy
@@ -155,7 +155,7 @@ def nest_options():
     target.insert(list(target).index(count), item("Source", "gh_guid", guid("nest_options", "out", 0), index="0"))
     count.text = "1"
     target.set("count", str(len(target)))
-    d.save("nest_options/nest_options_untested.ghx")
+    d.save("nest_options/nest_options.ghx")
 
 
 def constructive():
