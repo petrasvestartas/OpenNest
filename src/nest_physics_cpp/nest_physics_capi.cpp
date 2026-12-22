@@ -545,6 +545,22 @@ static std::vector<HolePair> seeded_hole_pairs(
     return pairs;
 }
 
+// One number per part so that two parts get the same number exactly when fill_sheet_gaps would search the same
+// positions for them: the same outline (bit for bit) and the same angles to try.
+static std::vector<int> gap_search_kinds(const std::vector<std::pair<Part, usize>>& parts, int n_rot) {
+    std::map<std::vector<f32>, int> known;
+    std::vector<int> kind(parts.size(), -1);
+    for (usize i = 0; i < parts.size(); ++i) {
+        const Part& part = parts[i].first;
+        if (!part.collision_shape) continue;
+        std::vector<f32> key = post_pass_angles(part, n_rot);
+        key.push_back((f32)key.size());                 // keeps angles and coordinates apart
+        for (const Point& p : part.collision_shape->vertices) { key.push_back(p.x); key.push_back(p.y); }
+        kind[i] = known.emplace(std::move(key), (int)known.size()).first->second;
+    }
+    return kind;
+}
+
 static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize>>& parts,
                             const std::vector<std::vector<Polygon>>& per_sheet_holes,
                             f32 sheet_w, f32 sheet_h, const SheetDims* dims = nullptr) {
@@ -573,8 +589,15 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
         f32 aa = pa ? pa->area : 0.0f, ab = pb ? pb->area : 0.0f;
         return aa < ab; });
 
+    // Copies of a part: when the search found no place on a sheet for one of them, it finds none for the next one
+    // either, because it tries the same positions and the sheet has only become fuller. Such a search is skipped.
+    // With 5 copies of each part this is most of the searches, and nearly all of them fail on a full sheet.
+    const std::vector<int> kind = gap_search_kinds(parts, NROT);
+    std::vector<char> no_place_for_kind;
+
     for (int ts = 0; ts < ns; ++ts) {
         if (post_expired()) break;
+        no_place_for_kind.assign(parts.size(), 0);
         const std::vector<Polygon>* holes = holes_for(ts);
         // the TARGET sheet's own size (pulling a part forward must respect the sheet it lands on)
         auto [tw, th] = dims_for(dims, ts, sheet_w, sheet_h);
@@ -588,6 +611,8 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
             int si = order[oi];
             if (P[si].sheet <= ts) continue;     // only pull a part FORWARD from a later sheet
             usize sc = P[si].color_id; if (sc >= parts.size()) continue;
+            const int search_kind = kind[sc];
+            if (search_kind >= 0 && no_place_for_kind[(usize)search_kind]) continue;
             const Polygon& sshape = *parts[sc].first.collision_shape;
             bool placed = false;
             const std::vector<f32> sangles = post_pass_angles(parts[sc].first, NROT);
@@ -621,6 +646,7 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
                         placed = true;
                     }
             }
+            if (!placed && search_kind >= 0) no_place_for_kind[(usize)search_kind] = 1;
         }
     }
 
