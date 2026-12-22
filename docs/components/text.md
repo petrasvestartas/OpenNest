@@ -6,7 +6,8 @@ Builds text outlines as curves for laser-cutting or milling.
 
 **Files to download:**
 
-- [⬇ text.ghx](files/text/text.ghx)
+- [⬇ text.ghx](files/text/text.ghx) (Grasshopper 1)
+- [⬇ text.ghz](files/examples_gh2/text/text.ghz) (Grasshopper 2)
 
 ![text — text](img/text/text.png)
 

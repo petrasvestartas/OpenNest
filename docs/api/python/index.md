@@ -5,14 +5,14 @@ Python route into the same OpenNest engines. The examples here are written for *
 straight into the **Script Editor** (Python 3). The `# r: compas_nest` header installs the package on the first
 **Run**, and a COMPAS `Scene` draws the result into your Rhino document.
 
-`compas_nest` wraps OpenNest's **two 2D engines**, same API — `opennest_collision()` (physics / overlap‑relaxation,
-dense, nests into holes) and `opennest()` (NFP + genetic algorithm). The third engine, `nest_spectral` (3D mesh
-packing), has no Python wrapper — it is reached through the `OpenNest3D` Grasshopper component. Every nest is
+`compas_nest` wraps two of OpenNest's engines, with the same API — `opennest_collision()` (physics / overlap‑relaxation,
+dense, nests into holes) and `opennest()` (NFP + genetic algorithm). The constructive and the 3D engine have no Python
+wrapper; use them from [C++](../cpp/index.md) or [C#](../csharp/index.md). Every nest is
 **3 steps**: build the parts + sheets, nest, draw.
 
 ![compas_nest nesting results in COMPAS](../../assets/compas_nest.png)
 
-The same 8 examples as the [C++](../cpp/index.md) and [C#](../csharp/index.md) pages — here in Python/COMPAS:
+Examples 01 to 09 of the [C++](../cpp/index.md) and [C#](../csharp/index.md) pages, here in Python/COMPAS:
 
 | # | Example |
 | --- | --- |
@@ -24,6 +24,7 @@ The same 8 examples as the [C++](../cpp/index.md) and [C#](../csharp/index.md) p
 | 06 | [Pack (array)](06_pack_array.md) — deterministic grid, columns per row |
 | 07 | [Pack (distance)](07_pack_distance.md) — grid, wrap at a max width |
 | 08 | [Text (font)](08_text.md) — single-stroke engraving polylines |
+| 09 | [Multi-sheet](09_multi_sheet.md) — more parts than one sheet holds |
 
 Each example page also offers a **standalone download** — a zip with `run.bat` (Windows) / `run.command`
 (macOS/Linux) that `pip install`s `compas_nest` and runs `main.py` outside Rhino (a `compas_viewer` window
@@ -83,11 +84,12 @@ Read it with `result.placed_polylines()` (grouped per sheet) or `result.transfor
 
     ```python
     class nest_geo(parts=None, name=None)
-        add_part(outline, holes=None, copies=1, attributes=None) -> int
+        add_part(outline, holes=None, copies=1, attributes=None, rotations=0) -> int
         # outline    : closed Polyline (outer ring)
         # holes      : list[Polyline], interior holes (kept empty)
         # copies     : number of identical copies to nest
         # attributes : list[Geometry] carried along with the placement (e.g. Points)
+        # rotations  : 0 = the engine's setting, N = only N angles, 1 = as drawn
 
     class nest_sheets(sheets=None, name=None)
         add_sheet(outline, holes=None) -> int          # holes = forbidden interior regions
@@ -113,7 +115,12 @@ Read it with `result.placed_polylines()` (grouped per sheet) or `result.transfor
         start(geo, sheets) -> nfp_solve        # non-blocking background handle
     ```
 
-    Knob semantics line up with the native structs on the [C++ API](../cpp/index.md) page.
+    The parameters are those of the native structs in the [C API reference](../reference.md).
+
+    - `opennest_collision` fills **one** sheet by default (`fit_mode=1`). Use `fit_mode=0` to place all parts, and set
+      `max_sheets`: 0 means at most 6.
+    - `spacing` works in `opennest`. In `opennest_collision` it has no effect (checked with compas_nest 0.1.1.post5): use
+      `offset_geo` and `offset_sheets` as in [example 04](04_offset.md).
 
 ??? info "nest_result, pack, offset, text"
 
@@ -128,7 +135,7 @@ Read it with `result.placed_polylines()` (grouped per sheet) or `result.transfor
     pack(geo, columns=10, gap_x=10.0, gap_y=10.0, max_width=None) -> nest_result
     offset_polyline(polyline, distance) -> Polyline | None
     offset_geo(geo, distance) -> nest_geo ; offset_sheets(sheets, distance) -> nest_sheets
-    text_to_polylines(text, height=1.0, font="regular", frame=None) -> list[Polyline]
+    text_to_polylines(text, height=1.0, font="regular", frame=None, spacing=0.1) -> list[Polyline]
     ```
 
 ## Where this fits

@@ -1,6 +1,6 @@
 # Build & Publish
 
-This page is for developers who want to **use** OpenNest from source or **contribute** to it. It covers the toolchains, how to build the three native C++ engines and the three managed plug-ins (Grasshopper 1, the Rhino command, and Grasshopper 2), how to load the result into Rhino, and how publishing + docs deploy.
+This page is for developers who want to **use** OpenNest from source or **contribute** to it. It covers the toolchains, how to build the four native C++ engines and the three managed plug-ins (Grasshopper 1, the Rhino command, and Grasshopper 2), how to load the result into Rhino, and how publishing + docs deploy.
 
 ## 1. Prerequisites
 
@@ -14,7 +14,7 @@ This page is for developers who want to **use** OpenNest from source or **contri
 !!! note
     Use the **.NET 8.0.x SDK** even though most targets are `net7.0` / `net48` — that's what CI uses, and the Rhino-9 command + Grasshopper 2 targets are `net8.0`. Building the `net48` target on Windows works because the projects set `EnableWindowsTargeting=true`.
 
-All three engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 and a minimal Boost.Polygon subset in `src/opennest_cpp`, pocketfft in `src/nest_spectral_cpp`.
+All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 and a minimal Boost.Polygon subset in `src/opennest_cpp` (`nest_constructive` and `opennest_job` use the same Clipper2), pocketfft in `src/nest_spectral_cpp`.
 
 ## 2. Repository layout
 
@@ -23,10 +23,13 @@ All three engines are **fully self-contained** — no external dependencies. Eve
 | `src/opennest_cpp` | `nfp_nest.dll` — NFP/SVGnest GA engine. Vendored Clipper2 (static) + a minimal Boost.Polygon subset. C++17. The C ABI is in `src/capi/nfp_nest_capi.{h,cpp}`. |
 | `src/nest_physics_cpp` | `nest_physics.dll` — physics/overlap-relaxation (collision) solver. Header-only, threads only, no external deps. C++20. C ABI in `nest_physics_capi.{h,cpp}`. |
 | `src/nest_spectral_cpp` | `nest_spectral.dll` — 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). Vendored header-only pocketfft; CPU by default, optional cuFFT backend with `-DNEST_SPECTRAL_CUDA=ON`. C++17. C ABI in `nest_spectral_capi.{h,cpp}`. |
+| `src/nest_constructive_cpp` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNest Constructive` component). C++17. C ABI in `include/nest_constructive.h`. **Not built or shipped by `publish.yml` yet.** |
+| `src/opennest_job` | `opennest_job` — command-line worker, JSON in and out, on top of `nest_physics`. See [Command line and web service](api/web_service.md). |
+| `src/opennest_service` | Web page, HTTP API and job queue (Rust) that run `opennest_job`. |
 | `src/opennest_2` | `opennest_2.gha` — the C# **Grasshopper 1** plug-in (components) + the shared nesting/`nest_geo`/`nest_sheets` logic the other managed projects reuse. |
 | `src/opennest_commands` | `opennest_commands.rhp` — the **Rhino command** plug-in (`OpenNest` command). Reuses `opennest_2` via a project reference. |
 | `src/opennest_gh2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 WIP only). Built against the Rhino-9 GH2 SDK. |
-| `tools/` | `gen_example_docs.py` (generates the C++/C# example pages) + `pack_examples.py` (zips the per-language download projects). |
+| `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `derive_ghx.py` (the two script-made Grasshopper examples), `check_docs.py` (links and example files). |
 | `examples/downloads/{cpp,csharp,python}` | Self-contained, runnable example projects (one per API example) that are zipped into `docs/api/*/downloads/`. |
 | `docs/` | MkDocs Material source. `overrides/` holds the header template override (inline section tabs). |
 | `grasshopper_plugin/` | Committed Yak manifests + `.yak` binaries per platform (`opennest_win/`, `opennest_mac/`). |
@@ -37,10 +40,10 @@ All three engines are **fully self-contained** — no external dependencies. Eve
 
 ## 3. Build the native engines
 
-Each engine is its own standalone CMake project, so you *can* configure and build them **one folder at a time**. Each produces a self-contained shared library (no `lib` prefix, to match the P/Invoke names). Build **all three** — the `.gha` copies whichever ones it finds and warns about the rest (see [§4](#4-build-the-managed-plug-ins)).
+Each engine is its own standalone CMake project, so you *can* configure and build them **one folder at a time**. Each produces a self-contained shared library (no `lib` prefix, to match the P/Invoke names). Build **all of them** — the `.gha` copies whichever ones it finds and warns about the rest (see [§4](#4-build-the-managed-plug-ins)).
 
-!!! tip "Or build all three at once"
-    The repo-root `CMakeLists.txt` is an `ExternalProject` superbuild over the three standalone projects (their own `CMakeLists.txt` files are used unchanged), and it drops each library in exactly the `src/<engine>/build/Release/` path §4 expects:
+!!! tip "Or build them all at once"
+    The repo-root `CMakeLists.txt` is an `ExternalProject` superbuild over the four standalone projects (their own `CMakeLists.txt` files are used unchanged), and it drops each library in exactly the `src/<engine>/build/Release/` path §4 expects:
 
     ```powershell
     cmake -S . -B build -A x64
@@ -66,6 +69,10 @@ cmake --build src/nest_physics_cpp/build --config Release
 # nest_spectral.dll  ->  src/nest_spectral_cpp/build/Release/nest_spectral.dll
 cmake -S src/nest_spectral_cpp -B src/nest_spectral_cpp/build -A x64
 cmake --build src/nest_spectral_cpp/build --config Release
+
+# nest_constructive.dll  ->  src/nest_constructive_cpp/build/Release/nest_constructive.dll
+cmake -S src/nest_constructive_cpp -B src/nest_constructive_cpp/build -A x64
+cmake --build src/nest_constructive_cpp/build --config Release
 ```
 
 ### macOS (Clang)
@@ -109,6 +116,7 @@ A `PostBuild` target copies each native engine library next to the `.gha`, strai
 | `nest_physics` | `../nest_physics_cpp/build/Release/nest_physics.dll` | `../nest_physics_cpp/build/nest_physics.dylib` |
 | `nfp_nest` | `../opennest_cpp/build/Release/nfp_nest.dll` | `../opennest_cpp/build/nfp_nest.dylib` |
 | `nest_spectral` | `../nest_spectral_cpp/build/Release/nest_spectral.dll` | `../nest_spectral_cpp/build/nest_spectral.dylib` |
+| `nest_constructive` | `../nest_constructive_cpp/build/Release/nest_constructive.dll` | not copied; do it by hand |
 
 !!! warning "Build the engines before the plug-in"
     Nothing is staged by hand any more. `nest_physics.dll` used to be copied from a **checked-in DLL next to the csproj**, so a rebuilt engine never reached the `.gha` (and never reached users); that file is gone and the copy now reads `build/Release/` like its siblings. Skip step 3 and each missing engine produces a build warning — `<engine> engine not built - <component> will fail at runtime` — and the corresponding P/Invoke throws `DllNotFoundException` once you run the component in Rhino.
@@ -183,6 +191,8 @@ The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this sit
 - **Trigger:** push to `main` touching `docs/**`, `mkdocs.yml`, or the workflow (also `workflow_dispatch`).
 - **What it does:** on `ubuntu-latest`, installs `mkdocs-material` and runs `mkdocs gh-deploy --force --no-history`, force-pushing a single-commit `gh-pages` branch that GitHub Pages serves.
 - **Example pages are generated:** the C++/C# example pages + the per-language download zips are produced by `tools/gen_example_docs.py` and `tools/pack_examples.py` — run them after changing an example under `examples/downloads/`.
+- **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results, and draws the wiring diagrams from the `.ghx` files. The output in `docs/_figures/` is committed. `gen_figures.py wiring` needs no engines.
+- **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`.
 
 The published site is at <https://petrasvestartas.github.io/OpenNest/>.
 

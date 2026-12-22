@@ -21,8 +21,8 @@ Packs 3D boxes into a container.
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Con** (C) | Geometry | list | Container to pack into |
-| **Geo** (G) | Geometry | list | Geometry to pack |
+| **Con** (C) | Geometry | list | Containers; their bounding boxes are filled one after the other |
+| **Geo** (G) | Geometry | list | Objects to pack, by their bounding boxes |
 
 ## Outputs
 

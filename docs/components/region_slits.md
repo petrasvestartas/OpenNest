@@ -6,7 +6,8 @@ Cuts interlocking slits where planar regions meet (a fixed version of the native
 
 **Files to download:**
 
-- [⬇ region_slits.ghx](files/region_slits/region_slits.ghx)
+- [⬇ region_slits.ghx](files/region_slits/region_slits.ghx) (Grasshopper 1)
+- [⬇ region_slits.ghz](files/examples_gh2/region_slits/region_slits.ghz) (Grasshopper 2)
 
 ![region_slits — region_slits](img/region_slits/region_slits.png)
 

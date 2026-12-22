@@ -1,13 +1,22 @@
 # Grasshopper 2
 
-OpenNest runs in **Grasshopper 2** — the new node editor shipped in **Rhino 9 WIP**. The components are
-**identical** to [Grasshopper 1](grasshopper1.md): same inputs, outputs and behaviour, so the same component
-tutorials apply — **Nesting** ([OpenNest2](opennest2.md), [OpenNest1](opennest1.md),
+OpenNest runs in **Grasshopper 2** — the new node editor shipped in **Rhino 9 WIP**. Most components
+work as in [Grasshopper 1](grasshopper1.md), so the same component tutorials apply — **Nesting** ([OpenNest2](opennest2.md), [OpenNest1](opennest1.md),
 [OpenNestCollision](opennest_collision.md)), **Geometry & sheets**, and **Utilities** (see the navigation).
 
 ![OpenNest2 nesting in Grasshopper 2](../assets/opennest2.png)
 
 ![OpenNestCollision nesting in Grasshopper 2](../assets/opennest_collsions.png)
+
+## Differences from Grasshopper 1
+
+- There is no Bounding Box Edges, OpenNest3D or OpenNest Constructive component.
+- OpenNest2 and OpenNestCollision take one Sheets and one Geometry object. The **Batch** option is shown but has no effect.
+- The **Sheet Txt** output stays empty.
+- OpenNest1 takes curves only, not surfaces, and its **Run** input is true by default.
+- Geometry: **Simplify** is 0 by default (keep all vertices), in Grasshopper 1 it is -100.
+- Sheets (Surfaces): **Copies** is 100 by default, and there is no **Rows** input.
+- Region Slits has no Topology output.
 
 ## Installation (Rhino 9 WIP)
 
@@ -31,4 +40,5 @@ Rhino 9). The Grasshopper 2 plug-in ships in the package's `grasshopper2/` subfo
 
 [Download the Grasshopper 2 examples (.zip)](files/opennestexamplesgh2.zip){ .md-button .md-button--primary }
 
-Unzip and open the example definitions in Grasshopper 2 (Rhino 9 WIP).
+Unzip and open the example definitions in Grasshopper 2 (Rhino 9 WIP). Single files are listed on
+[Example files](example_files.md).

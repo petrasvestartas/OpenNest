@@ -1,15 +1,15 @@
 # Merge
 
-Combines two OpenNest Geometry streams into one.
+Combines two or more OpenNest Geometry streams into one. Zoom in and use + to add inputs.
 
 ## Example
 
 **Files to download:**
 
-- [⬇ merge.3dm](files/merge/merge.3dm)
-- [⬇ merge.ghx](files/merge/merge.ghx)
+- [⬇ merge.3dm](files/merge/merge.3dm) (Rhino model)
+- [⬇ merge.ghx](files/merge/merge.ghx) (Grasshopper 1)
 
-![merge — merge](img/merge/merge.png)
+--8<-- "wiring_merge.html"
 
 ![merge — merge_screenshot](img/merge/merge_screenshot.png)
 

@@ -6,11 +6,9 @@ Prepares parts for nesting: separates outlines (with holes) from attached attrib
 
 **Files to download:**
 
-- [⬇ geometry.ghx](files/geometry/geometry.ghx)
+- [⬇ geometry.ghx](files/geometry/geometry.ghx) (Grasshopper 1)
 
-![geometry — geometry](img/geometry/geometry.png)
-
-![geometry — geometry_simplification](img/geometry/geometry_simplification.png)
+--8<-- "wiring_geometry.html"
 
 ![geometry — geometry_screenshot](img/geometry/geometry_screenshot.png)
 
@@ -20,13 +18,15 @@ Prepares parts for nesting: separates outlines (with holes) from attached attrib
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Outlines** | Geometry | tree | Closed curves OR planar surfaces (cast per type internally).<br>If geometries have holes, create a data-tree first. <br>Place each element into indivdual branch. <br>Otherwise the algoritm will try to order polylines by checking possible holes. |
-| **Simplify** | Number | item | segment divisions <br>0 = KEEP ALL vertices (no simplification - best for nesting fine outlines) <br>x>0 divides by distance <br>x<0 max 3 points per sub-segment (merges colinear within 10deg) _Default: -100._ |
+| **Outlines** | Geometry | tree | Closed curves OR planar surfaces (cast per type internally).<br>For parts with holes, put each part (outline and its holes) in its own data-tree branch.<br>With a flat list, a curve inside another curve is taken as its hole. |
+| **Simplify** | Number | item | How curves become polygons for nesting.<br>0 = keep all vertices.<br>Above 0 = divide by this distance.<br>Below 0 = automatic: curves are sampled, straight runs are merged. _Default: -100._ |
 | **Hull** | Boolean | item | Replace each outline with its convex hull _Default: false._ |
-| **Copies** | Integer | list | Number of copies per part |
-| **Offset** | Number | item | Clearance offset for NESTING only (model units; 0 = OFF, fast).<br>Parts: outer grows / holes shrink so placed parts keep this gap.<br>The ORIGINAL curves are still what get placed/output. _Default: 0._ |
-| **Rotations** | Integer | list | OPTIONAL per-part rotation constraint (one value per part, repeats like Copies).<br>Empty / 0 = part inherits the solver's global Rotations setting (default).<br>N > 0 = THIS part may only use N orientations (360/N degree steps).<br>1 = fixed, no rotation (e.g. grain direction).<br>Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.<br>Works with both OpenNest2 and OpenNestCollision. |
-| **Attributes** | Geometry | tree | Additional geometry: points, lines, surfaces, meshes... <br>Use data-tree, one list of additional geometry per branch.. |
+| **Copies** | Integer | list | Copies per part, one value per part. Parts without a value get the first value; empty = 1. |
+| **Offset** | Number | item | Clearance offset for NESTING only (model units; 0 = OFF, fast).<br>Each part outline grows by this value and its holes shrink by it. The gap between two parts is **twice** this value, because both grow. See [Clearance](sheets_and_clearance.md#clearance).<br>The original curves are what you get back. _Default: 0._ |
+| **Rotations** | Integer | list | OPTIONAL per-part rotation constraint (one value per part; parts without a value get the first one, like Copies).<br>Empty / 0 = part inherits the solver's global Rotations setting (default).<br>N > 0 = THIS part may only use N orientations (360/N degree steps).<br>1 = fixed, no rotation (e.g. grain direction).<br>Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.<br>Works with both OpenNest2 and OpenNestCollision. |
+| **Attributes** | Geometry | tree | Extra geometry that moves with each part: points, lines, surfaces, meshes.<br>Data tree: branch i belongs to part i. |
+
+All branches together make **one** Geometry object. For one nest per branch ([Batch](sheets_and_clearance.md#batches)) you need several, for example one Geometry (Surfaces) branch per batch.
 
 ## Outputs
 

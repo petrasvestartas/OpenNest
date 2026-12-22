@@ -6,7 +6,8 @@ Reduces a closed curve's vertex count, auto-offsetting outward just enough that 
 
 **Files to download:**
 
-- [⬇ simplify.ghx](files/simplify/simplify.ghx)
+- [⬇ simplify.ghx](files/simplify/simplify.ghx) (Grasshopper 1)
+- [⬇ simplify.ghz](files/examples_gh2/simplify/simplify.ghz) (Grasshopper 2)
 
 ![simplify — simplify](img/simplify/simplify.png)
 

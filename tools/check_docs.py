@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Check the docs against the repository. No packages needed:  python tools/check_docs.py
+
+- every relative link and image in docs/**/*.md exists
+- every example file under docs/ is linked from a page (todo_* folders are only listed)
+- the single Grasshopper files equal the ones in the two example zips
+- every OpenNest component in a .ghx exists in the source, with the inputs the file stores
+- docs/api/*/downloads/*.zip equal the sources under examples/downloads
+"""
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DOCS = os.path.join(ROOT, "docs")
+errors, notes = [], []
+rel = lambda p: os.path.relpath(p, ROOT)
+read = lambda p: open(p, "rb").read()
+unix = lambda b: b.replace(b"\r\n", b"\n")
+
+
+def walk(top, *ext):
+    return sorted(os.path.join(d, f) for d, _, fs in os.walk(top) for f in fs if f.endswith(ext))
+
+
+linked = set()
+for page in walk(DOCS, ".md"):
+    text = re.sub(r"```.*?```", "", open(page, encoding="utf-8").read(), flags=re.S)
+    for target in re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'(?:src|href)="([^"]+)"', text):
+        target = target.split("#")[0]
+        if not target or re.match(r"[a-z]+:", target):
+            continue
+        path = os.path.normpath(os.path.join(os.path.dirname(page), target))
+        linked.add(path)
+        if not os.path.exists(path):
+            errors.append(f"{rel(page)}: broken link {target}")
+
+for f in walk(DOCS, ".ghx", ".ghz", ".3dm", ".zip"):
+    if f not in linked:
+        (notes if "todo_" in f else errors).append(f"{rel(f)}: no page links to it")
+
+files = os.path.join(DOCS, "components", "files")
+for name, prefix, folder in (("opennestexamplesgh1.zip", "opennestexamplesgh1/", files),
+                             ("opennestexamplesgh2.zip", "opennestexamplesgh2/opennest_examples_gh2/", os.path.join(files, "examples_gh2"))):
+    with zipfile.ZipFile(os.path.join(files, name)) as z:
+        for n in z.namelist():
+            single = os.path.join(folder, n[len(prefix):])
+            if n.startswith(prefix) and n.endswith((".ghx", ".ghz")) and os.path.exists(single):
+                same = unix(z.read(n)) == unix(read(single)) if n.endswith(".ghx") else z.read(n) == read(single)
+                if not same:
+                    (notes if "todo_" in n else errors).append(f"{rel(single)}: differs from the copy in {name}")
+
+source = {}
+for f in walk(os.path.join(ROOT, "src", "opennest_2"), ".cs"):
+    text = open(f, encoding="utf-8-sig").read()
+    for g in re.findall(r'"\{?([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\}?"', text):
+        source.setdefault(g.lower(), text)
+for f in walk(files, ".ghx"):
+    for o in (c for c in ET.parse(f).getroot().iter("chunk") if c.get("name") == "Object"):
+        get = lambda c, n: next((i.text for i in c.findall("./items/item") if i.get("name") == n), "")
+        if get(o, "Lib") != "69663e7d-f412-4b90-ba83-520c906eaeec":
+            continue
+        name, text = get(o, "Name"), source.get(get(o, "GUID").lower())
+        if text is None:
+            errors.append(f"{rel(f)}: {name} is not in the source any more")
+            continue
+        if name.startswith(("NestOptions", "OpenNest")):       # inputs built from the shared option code
+            text += '"Options"' + open(os.path.join(ROOT, "src/opennest_2/grasshopper/nest_options_catalog.cs"), encoding="utf-8-sig").read()
+        # inputs are bound by position, so an old spelling ("tolerabce") still loads
+        for p in (c for c in o.iter("chunk") if c.get("name") in ("param_input", "InputParam")):
+            if f'"{get(p, "Name")}"' not in text and not re.match(r"(Attributes|Geometry|tolerabce$)", get(p, "Name")):
+                (notes if "todo_" in f else errors).append(f"{rel(f)}: {name} has an unknown input {get(p, 'Name')}")
+
+main = {"cpp": "main.cpp", "csharp": "Program.cs", "python": "main.py"}
+for lang, src in main.items():
+    base, out = os.path.join(ROOT, "examples", "downloads", lang), os.path.join(DOCS, "api", lang, "downloads")
+    for slug in sorted(d for d in os.listdir(base) if d != "_shared"):
+        path = os.path.join(out, slug + ".zip")
+        if not os.path.exists(path):
+            errors.append(f"{rel(path)}: missing, run tools/pack_examples.py")
+            continue
+        with zipfile.ZipFile(path) as z:
+            for n in z.namelist():
+                if z.read(n) != read(os.path.join(base, slug if n == src else "_shared", n)):
+                    errors.append(f"{rel(path)}: {n} is out of date, run tools/pack_examples.py")
+
+print("\n".join("note   " + n for n in notes))
+print("\n".join("ERROR  " + e for e in errors) or "docs check passed")
+sys.exit(bool(errors))
