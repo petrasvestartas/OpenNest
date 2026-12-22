@@ -32,6 +32,7 @@ All functions of the four native engines. The headers in the source are the full
 | Function | What it does | Example |
 | --- | --- | --- |
 | `nfp_nest` | Nest with no-fit polygons and a genetic algorithm. Returns the number of placed parts, below 0 on error. | [02](cpp/02_nfp.md) |
+| `nfp_nest_ex` | `nfp_nest` with one more argument, `NfpOptions`. Set `structSize` to the size of the struct. `inputOrder` 1 places the parts in the order you pass them. See [Input order](../components/sheets_and_clearance.md#input-order). | none |
 | `nfp_pack` | Lay parts out in a grid, without nesting | [06](cpp/06_pack_array.md), [07](cpp/07_pack_distance.md) |
 | `nfp_offset_polygon` | Grow or shrink one polygon | [04](cpp/04_offset.md) |
 | `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](cpp/08_text.md) |

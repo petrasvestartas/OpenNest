@@ -54,3 +54,4 @@ On-canvas settings shown on the component body (zoom in on the component to reve
 | **Element Holes** | Choice | Fill | Off · Fill | Nest smaller parts **inside** larger parts' holes. |
 | **Batch** | Choice | On | Off · On | Only matters when Geometry has several data-tree branches. **On**: each branch is nested on its own sheets. **Off**: everything is nested together. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | — | Sheet-number label: font name + text size. |
+| **Input Order** | Choice | Off | Off · On | **On**: parts are placed one after another in the order you supply them; only rotation and position are optimised. Usually packs less tightly. **Off**: the solver chooses the order. See [Input order](sheets_and_clearance.md#input-order). |

@@ -91,6 +91,7 @@ Pick the engine first; the options below switch to match it. Values are **sticky
 | **Mutation** | 10 | GA mutation rate. |
 | **Population** | 10 | GA population size. |
 | **AllRotations** | Yes | Try every orientation per placement for the tightest pack (capped at 8). |
+| **InputOrder** | No | Yes: place the parts in the order you picked them. Usually packs less tightly. See [Input order](../components/sheets_and_clearance.md#input-order). |
 | **ElementHoles** | Fill | Nest smaller parts **into** larger parts' holes (Off / Fill). |
 
 ### Engine = Collision (penetration‑depth physics relaxation)

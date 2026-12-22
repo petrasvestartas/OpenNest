@@ -42,6 +42,24 @@ A **batch** is a set of parts that must stay together, for example one order. Bo
 
 The Grasshopper 2 components show the option but do not use it yet.
 
+## Input order
+
+[OpenNest1](opennest1.md), [OpenNest2](opennest2.md) and the NFP engine of the [Rhino command](../rhino/index.md) can keep
+the order in which you supply the parts. The option is **Input Order**, off by default.
+
+- **Off:** the solver chooses the order that packs best.
+- **On:** parts are placed one after another in your order, all copies of one part together. Only rotation and position
+  are optimised.
+
+With the option on:
+
+- A later part may still fill a gap on an earlier sheet, so the sheets do not strictly follow the order.
+- A part that fits nowhere is left out, and the solver goes on with the next one.
+- The parts usually pack less tightly.
+- With **Batch** on, the order holds within each batch.
+
+OpenNestCollision and OpenNest Constructive do not have this option.
+
 ## Clearance
 
 There are two offsets, and both are applied before the solver runs:

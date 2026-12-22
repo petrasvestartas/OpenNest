@@ -41,6 +41,7 @@ below, and their wires are lost.
 | **Element Holes** | Integer | 1 | 0 Off, 1 Fill |
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
+| **Input Order** | Integer | 0 | 0 Off, 1 On. On places the parts in the order you supply them. See [Input order](sheets_and_clearance.md#input-order). |
 
 **For OpenNestCollision**
 
@@ -73,5 +74,5 @@ batch 0
 ```
 
 Keys for OpenNest2: `num_of_rotations`, `placement_type`, `seed`, `mutation`, `population`, `all_rotations`,
-`element_holes`, `batch`, `font`. Keys for OpenNestCollision: `num_of_rotations`, `seed`, `starts`, `element_holes`,
+`element_holes`, `batch`, `font`, `input_order`. Keys for OpenNestCollision: `num_of_rotations`, `seed`, `starts`, `element_holes`,
 `poles`, `compact`, `fit`, `batch`, `font`. The solver warns about lines it does not know.

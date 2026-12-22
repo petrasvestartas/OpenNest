@@ -27,6 +27,7 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 | **Seed** | Integer | item | Random seed for reproducible results. _Default: 1._ |
 | **Reset** | Boolean | item | Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve. _Default: false._ |
 | **Run** | Boolean | item | TRUE = start the nesting solve (and re-solve on input change, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview). _Default: false._ |
+| **Input Order** | Boolean | item | **True**: parts are placed one after another in the order you supply them; only rotation and position are optimised. Usually packs less tightly. **False**: the solver chooses the order. See [Input order](sheets_and_clearance.md#input-order). _Default: false._ |
 
 ## Outputs
 
