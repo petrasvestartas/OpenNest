@@ -22,8 +22,11 @@ namespace opennest_gh2.components
 
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => opennest_gh2.icons.SvgVectorIcon.Load("element.svg");
 
-        // First 7 inputs are FIXED (mirror GH1); +/- only adds/removes extra Attributes ports after them.
-        private const int FIXED_INPUTS = 7;
+        // The first 8 inputs are fixed; +/- only adds/removes extra Attributes ports after them. Components saved
+        // before Keep Order existed have 7: Attributes is at index 6 there, so Keep Order is found by name.
+        private const string KEEP_ORDER = "Keep Order";
+        private bool HasKeepOrder => Parameters.InputCount > ROTATIONS_INPUT + 1 && Parameters.Input(ROTATIONS_INPUT + 1).Nomen.Name == KEEP_ORDER;
+        private int FixedInputs => HasKeepOrder ? 8 : 7;
         private const int ROTATIONS_INPUT = 5;   // fixed integer port (before Attributes), not an attribute tree
 
         protected override void AddInputs(InputAdder inputs)
@@ -43,6 +46,7 @@ namespace opennest_gh2.components
                 "N > 0 = THIS part may only use N orientations (360/N degree steps); 1 = fixed, no rotation.\n" +
                 "Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.",
                 Access.Tree, Requirement.MayBeMissing).Set(0);
+            inputs.AddBoolean(KEEP_ORDER, "K", "Order of the parts in the output when the outlines come as a flat list.\nTrue = the order you supply them in.\nFalse = largest part first (default).\nA data tree always keeps your order. The solver still chooses the order of placing; for that, see its Input Order option.", Access.Tree, Requirement.MayBeMissing).Set(false);
             inputs.AddGeneric("Attributes", "A", "Extra geometry carried with each part (data-tree: one branch per part; flat list: applied to every part). Use the +/- on the component to add more Attributes inputs.", Access.Tree, Requirement.MayBeMissing);
         }
 
@@ -62,6 +66,9 @@ namespace opennest_gh2.components
             access.GetTree(4, out Tree<double> offT); double offset = NestGh2Util.First(offT, 0.0);
             access.GetTree(ROTATIONS_INPUT, out Tree<int> rotT); var rotVals = NestGh2Util.AllOr(rotT, 0);
 
+            bool keepOrder = false;
+            if (HasKeepOrder) { access.GetTree(ROTATIONS_INPUT + 1, out Tree<bool> orderT); keepOrder = NestGh2Util.First(orderT, false); }
+
             // One List<Curve[]> entry per input BRANCH (closed curves only), mirroring GH1. Keep each kept
             // branch's PATH so attributes can be matched to parts by path even when some branches are dropped.
             tree.ToArrays(out Curve[][] branches);
@@ -79,16 +86,14 @@ namespace opennest_gh2.components
             if (curves.Count == 0) { access.AddWarning("No closed parts", "Parts must be closed curves."); return; }
             if (leftOut > 0) access.AddWarning("Curves left out", leftOut + " curve(s) are empty or not closed and were left out.");
 
-            // Every Attributes port (base "Attributes" at index 6 + any +/- variable ports at 7+) as a tree of
-            // geometry. Scan from index 5 and skip the scalar Rotations port (index 5).
+            // Every Attributes port (base "Attributes", the last fixed input, + any +/- ports) as a tree of geometry.
             // Each attribute port gets a stable PORT INDEX by position (base "Attributes" = 0, "Attributes 2"
             // = 1, ...), assigned even for empty ports, so the nest component can emit {part; port} sub-branches.
             var attrTrees = new List<Tree<GeometryBase>>();
             var attrPorts = new List<int>();
             int attrPortCount = 0;
-            for (int ai = 5; ai < Parameters.InputCount; ai++)
+            for (int ai = FixedInputs - 1; ai < Parameters.InputCount; ai++)
             {
-                if (ai == ROTATIONS_INPUT) continue;   // integer port, not an attribute tree
                 int portIdx = attrPortCount++;         // base = 0, Attributes 2 = 1, ...
                 if (access.GetTree(ai, out Tree<GeometryBase> at) && at != null && at.LeafCount > 0)
                     { attrTrees.Add(at); attrPorts.Add(portIdx); }
@@ -147,6 +152,7 @@ namespace opennest_gh2.components
                 access.AddWarning("No boundaries detected", "Could not extract closed part boundaries.");
                 return;
             }
+            if (keepOrder) geo.restore_input_order();
             // Clearance offset: outer grows / holes shrink on the NFP boundary only (original curves untouched).
             if (offset != 0) geo.offset_nesting_boundary(offset);
 
@@ -160,13 +166,13 @@ namespace opennest_gh2.components
         }
 
         // ---- variable +/- Attributes input ports (GH1 IGH_VariableParameterComponent equivalent) ----
-        // The 6 fixed inputs are locked; +/- only adds/removes extra generic "Attributes" ports AFTER them, so
+        // The fixed inputs are locked; +/- only adds/removes extra generic "Attributes" ports AFTER them, so
         // the fixed indices never shift. Overriding the three Can/Do methods enables the +/- UI.
         public override bool CanCreateParameter(Side side, int index)
-            => side == Side.Input && index >= FIXED_INPUTS;
+            => side == Side.Input && index >= FixedInputs;
 
         public override bool CanRemoveParameter(Side side, int index)
-            => side == Side.Input && index >= FIXED_INPUTS;
+            => side == Side.Input && index >= FixedInputs;
 
         public override void DoCreateParameter(Side side, int index, Grasshopper2.Undo.ActionList undo)
         {
@@ -181,11 +187,11 @@ namespace opennest_gh2.components
         // Keep the extra ports consistently named Attributes 2, Attributes 3, … .
         public override void VariableParameterMaintenance()
         {
-            for (int i = FIXED_INPUTS; i < Parameters.InputCount; i++)
+            for (int i = FixedInputs; i < Parameters.InputCount; i++)
             {
                 var p = Parameters.Input(i);
                 if (p == null) continue;
-                int n = i - FIXED_INPUTS + 2;   // first extra port = "Attributes 2"
+                int n = i - FixedInputs + 2;   // first extra port = "Attributes 2"
                 try { p.ModifyNameAndInfo("Attributes " + n, "Extra geometry for the matching part branch (merged with the other Attributes ports)."); } catch { }
             }
         }

@@ -96,6 +96,18 @@ struct Polygon {
     Point centroid() const {
         f32 cx = 0.0f, cy = 0.0f;
         usize n = n_vertices();
+        if (g_geom_fixes) {   // jagua-rs 2.0.0 (#138): absolute coordinates cancel far from the origin
+            const Point o = vertices[0];
+            for (usize i = 0; i < n; ++i) {
+                usize j = (i == n - 1) ? 0 : i + 1;
+                f32 xi = vertices[i].x - o.x, yi = vertices[i].y - o.y;
+                f32 xj = vertices[j].x - o.x, yj = vertices[j].y - o.y;
+                f32 cross = xi * yj - xj * yi;
+                cx += (xi + xj) * cross;
+                cy += (yi + yj) * cross;
+            }
+            return Point(o.x + cx / (6.0f * area), o.y + cy / (6.0f * area));
+        }
         for (usize i = 0; i < n; ++i) {
             usize j = (i == n - 1) ? 0 : i + 1;
             f32 xi = vertices[i].x, yi = vertices[i].y, xj = vertices[j].x, yj = vertices[j].y;
@@ -188,7 +200,10 @@ inline std::vector<usize> convex_hull_indices(const Polygon& shape) {
 }
 
 // =================== pole.rs ===================
-constexpr int MAX_POI_TREE_DEPTH = 10;
+// Depths of the successive pole searches (jagua-rs 2.0.0, #138): a thin shape can lie between all node centres of a
+// shallow tree, so the pole of inaccessibility is searched deeper until one is found. Beyond ~24 levels f32
+// cannot represent the node midpoints. Shapes that find a pole at the first depth are unaffected.
+constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
 
 struct POINode {
     usize level;
@@ -215,7 +230,11 @@ struct POINode {
     }
 
     f32 distance_upperbound() const { return radius + distance; }
-    bool can_split() const { return level != 0; }
+    bool can_split() const {   // far from the origin the midpoint can round onto a side: no area left to split
+        if (level == 0) return false;
+        const Point m = bbox.centroid();
+        return bbox.x_min < m.x && m.x < bbox.x_max && bbox.y_min < m.y && m.y < bbox.y_max;
+    }
     std::array<POINode, 4> split(const Polygon& poly, const std::vector<Circle>& poles) const {
         auto qd = bbox.quadrants();
         return {POINode(qd[0], level - 1, poly, poles), POINode(qd[1], level - 1, poly, poles),
@@ -223,10 +242,10 @@ struct POINode {
     }
 };
 
-inline Circle compute_pole(const Polygon& shape, const std::vector<Circle>& poles) {
+inline std::optional<Circle> search_pole(const Polygon& shape, const std::vector<Circle>& poles, usize depth) {
     Rect square_bbox = shape.bbox.inflate_to_square();
     std::deque<POINode> queue;
-    queue.emplace_back(square_bbox, (usize)MAX_POI_TREE_DEPTH, shape, poles);
+    queue.emplace_back(square_bbox, depth, shape, poles);
     std::optional<Circle> best;
     auto best_dist = [&]() -> f32 { return best ? best->radius : 0.0f; };
 
@@ -240,8 +259,13 @@ inline Circle compute_pole(const Polygon& shape, const std::vector<Circle>& pole
             for (auto& ch : children) queue.push_back(ch);
         }
     }
-    if (!best) throw std::runtime_error("no pole found");
-    return *best;
+    return best;
+}
+
+inline Circle compute_pole(const Polygon& shape, const std::vector<Circle>& poles) {
+    for (usize depth : POI_TREE_DEPTHS)
+        if (auto pole = search_pole(shape, poles, depth)) return *pole;
+    throw std::runtime_error("no pole found");
 }
 
 inline std::vector<Circle> generate_surrogate_poles(const Polygon& shape,
@@ -249,9 +273,12 @@ inline std::vector<Circle> generate_surrogate_poles(const Polygon& shape,
     std::vector<Circle> all_poles = {shape.poi};
     f32 total_pole_area = shape.poi.area();
     while (true) {
-        Circle next = compute_pole(shape, all_poles);
-        total_pole_area += next.area();
-        all_poles.push_back(next);
+        // The extra poles are optional: a thin shape can run out of room for them before a limit is reached.
+        // (Throwing here made build_part drop the whole part as unplaceable.)
+        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0]);
+        if (!next) break;
+        total_pole_area += next->area();
+        all_poles.push_back(*next);
         f32 coverage = total_pole_area / shape.area;
 
         // among limits whose threshold < coverage, take the smallest n_poles

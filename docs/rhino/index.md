@@ -84,8 +84,8 @@ Pick the engine first; the options below switch to match it. Values are **sticky
 | Option | Default | Description |
 | --- | --- | --- |
 | **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. The solver also tries angles that line up a part's longest edge, so 1 does not keep parts as drawn. The command has no limit per part; for a fixed grain direction use the Grasshopper component [Geometry](../components/geometry.md). |
-| **Placement** | Gravity | How parts are pulled together. Box: smallest bounding rectangle. Gravity: compact towards one side. Squeeze: smallest convex hull. BottomLeft currently works like Squeeze. |
-| **Spacing** | 0 | Gap kept between placed parts (model units). It does not apply to the sheet edge: parts may touch it. For a margin, draw the sheet smaller. |
+| **Placement** | Gravity | How parts are pulled together. Box: smallest bounding rectangle. Gravity: compact towards one side. Squeeze: smallest convex hull. BottomLeft: every part as far left as possible, then as low as possible. |
+| **Spacing** | 0 | Gap kept between placed parts and from the sheet edge (model units). |
 | **Seed** | 30 | Random seed (same seed = same result). |
 | **Iterations** | 10 | GA generations to evolve — the result tightens each generation. |
 | **Mutation** | 10 | GA mutation rate. |

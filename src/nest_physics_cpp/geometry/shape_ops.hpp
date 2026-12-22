@@ -22,6 +22,26 @@ struct ShapeModifyConfig {
     }
 };
 
+// Minimum edge length as a fraction of the diameter (jagua-rs 2.0.0 #137, there 1e-5). Centering or rotating a
+// polygon rounds its vertices by ~6e-8 x the diameter, so two closer vertices can collapse into duplicates and the
+// part is then rejected. 1e-6 keeps a 16x margin over that rounding while moving the outline by at most 1 um per
+// metre - below the solver's own contact tolerance, which 1e-5 would not be.
+inline constexpr f32 MIN_EDGE_LENGTH_RATIO = 1e-6f;
+
+// Drops every vertex closer than MIN_EDGE_LENGTH_RATIO x diameter to the previous KEPT vertex, closing edge included
+// (comparing with the kept vertex thins a dense run of short edges instead of removing all of it).
+inline std::vector<Point> remove_short_edges(std::vector<Point> pts) {
+    if (pts.size() < 4) return pts;
+    const f32 min_len = MIN_EDGE_LENGTH_RATIO * Polygon::calculate_diameter(pts);
+    const f32 min_sq = min_len * min_len;
+    std::vector<Point> kept;
+    kept.reserve(pts.size());
+    for (const Point& p : pts)
+        if (kept.empty() || !(kept.back().sq_distance_to(p) < min_sq)) kept.push_back(p);
+    while (kept.size() > 1 && kept.back().sq_distance_to(kept.front()) < min_sq) kept.pop_back();
+    return kept;
+}
+
 namespace shapemod_detail {
 
 // Corner: left-hand side of points 0-1-2 (indices into the vertex array).
@@ -184,8 +204,17 @@ inline Polygon simplify_shape(const Polygon& shape, ShapeModifyMode mode, f32 ma
             auto rv = replacing_vertex(ref_points, c.c1, c.c2);
             return rv && rv->x >= obox.x_min && rv->x <= obox.x_max && rv->y >= obox.y_min && rv->y <= obox.y_max;
         };
+        // jagua-rs 2.0.0 (#137): a step may not leave an edge short enough to collapse under f32 rounding.
+        const f32 min_sq = sq(MIN_EDGE_LENGTH_RATIO * shape.diameter);
+        auto edges_ok = [&](const Candidate& c) {
+            if (!g_geom_fixes) return true;
+            const Point& a = ref_points[c.c1.a];
+            if (c.kind != CandKind::ConvexConvex) return !(a.sq_distance_to(ref_points[c.c1.c]) < min_sq);
+            auto rv = replacing_vertex(ref_points, c.c1, c.c2);
+            return rv && !(a.sq_distance_to(*rv) < min_sq) && !(rv->sq_distance_to(ref_points[c.c2.c]) < min_sq);
+        };
         for (usize i = 0; i < candidates.size(); ++i)
-            if (candidate_is_valid(ref_points, candidates[i]) && in_bbox(candidates[i])) { best = (int)i; break; }
+            if (candidate_is_valid(ref_points, candidates[i]) && in_bbox(candidates[i]) && edges_ok(candidates[i])) { best = (int)i; break; }
         if (best < 0) break;
 
         std::vector<Point> new_shape = execute_candidate(ref_points, candidates[best]);
@@ -212,6 +241,7 @@ inline Polygon close_narrow_concavities(const Polygon& orig_shape, ShapeModifyMo
                 if (i == j || (i + 1) % n_points == j || (j + 1) % n_points == i) continue;
                 Edge c_edge = Edge::try_new(shape.vertex(i), shape.vertex(j)).scale(0.9999f);
                 if (c_edge.length() > cutoff_distance_ratio * shape.diameter) continue;
+                if (g_geom_fixes && c_edge.length() < MIN_EDGE_LENGTH_RATIO * shape.diameter) continue;
                 if (mode == ShapeModifyMode::Inflate &&
                     (collides(shape, c_edge.start) || collides(shape, c_edge.end))) continue;
                 if (mode == ShapeModifyMode::Deflate &&
@@ -220,14 +250,18 @@ inline Polygon close_narrow_concavities(const Polygon& orig_shape, ShapeModifyMo
                 for (int e = 0; e < (int)shape.n_vertices(); ++e)
                     if (collides(shape.edge(e), c_edge)) { hits = true; break; }
                 if (hits) continue;
+                // The region cut off by the closing edge j -> i. jagua-rs 2.0.0 (#138): it includes vertex j (without it
+                // the sign can flip and the shape is replaced by its own concavity) and is positive when deflating.
+                const int last = g_geom_fixes ? 1 : 0;
                 std::vector<Point> sub;
-                if (j > i) sub.assign(shape.vertices.begin() + i, shape.vertices.begin() + j);
+                if (j > i) sub.assign(shape.vertices.begin() + i, shape.vertices.begin() + j + last);
                 else {
                     sub.assign(shape.vertices.begin() + i, shape.vertices.end());
-                    sub.insert(sub.end(), shape.vertices.begin(), shape.vertices.begin() + j);
+                    sub.insert(sub.end(), shape.vertices.begin(), shape.vertices.begin() + j + last);
                 }
                 f32 sub_area = Polygon::calculate_area(sub);
-                if (sub_area >= 0.0f) continue;
+                if (g_geom_fixes && mode == ShapeModifyMode::Deflate) { if (sub_area <= 0.0f) continue; }
+                else if (sub_area >= 0.0f) continue;
                 if (std::fabs(sub_area) > cutoff_area_ratio * shape.area) continue;
                 if (!best_candidate || calc_vert_elim(i, j) > calc_vert_elim(best_candidate->first, best_candidate->second))
                     best_candidate = std::make_pair(i, j);

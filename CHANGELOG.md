@@ -12,6 +12,20 @@ GitHub Releases. Each entry describes what the release actually changed.
 - **Fixed: OpenNest1, OpenNest2 and the Rhino command could place a part inside another one.** It happened mostly with
   parts whose edges fit exactly against each other and no spacing. Versions 2.91 to 2.96 are affected. Layouts can
   differ from before for the same seed.
+- **Fixed: OpenNestCollision could turn parts with fixed or limited rotations** when it filled part holes and gaps on
+  the sheets. It now keeps the Rotations limit of every part.
+- Fixed: OpenNestCollision left out parts although they still fitted, failed the whole nest when one part fitted only in
+  a rotation it may not use, and could close deep narrow notches of a part. Layouts can differ from before.
+- **Changed: exact nesting of curves with many points is much faster in OpenNest1, OpenNest2 and the Rhino command**
+  (about 30 times on test jobs with 120 to 240 points per outline).
+- **Changed: Packing "Bottom Left" now is a bottom-left packing** in OpenNest1, OpenNest2 and the Rhino command: every
+  part as far left as possible, then as low as possible. Until now it gave the same layout as Squeeze, so files that
+  use it get another layout; choose Squeeze to get the old one.
+- **Changed: Spacing in the Rhino command also applies to the sheet edge**, as in OpenNest1. Before, parts could touch
+  the edge. Nothing changes with Spacing 0.
+- **New: Keep Order on Geometry** (default off). It keeps the parts of a flat list in the order you supply them;
+  without it the largest part comes first.
+- Fixed: opening a Grasshopper 1 file in Grasshopper 2 lost the wires to Attributes of Geometry.
 - **Fixed: sheets of different sizes.** OpenNest1, OpenNest2 and the Rhino command stopped at the first sheet that took
   no part, so nothing was placed when a small sheet came first. They now go on with the next sheet of another shape.
 - Changed: the fast outline mode (exact_nfp 0) now follows the size of the parts, so small parts keep their notches.

@@ -50,6 +50,9 @@ namespace opennest_2
 
         public int non_changing_inputs = 0;
 
+        // Found by name: components saved before this input existed do not have it.
+        private const string KeepOrder = "Keep Order";
+
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
 
@@ -65,6 +68,7 @@ namespace opennest_2
                 "1 = fixed, no rotation (e.g. grain direction).\n" +
                 "Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.",
                 GH_ParamAccess.list);
+            pManager.AddBooleanParameter(KeepOrder, KeepOrder, "Order of the parts in the output when the outlines come as a flat list.\nTrue = the order you supply them in.\nFalse = largest part first (default).\nA data tree always keeps your order. The solver still chooses the order of placing; for that, see its Input Order option.", GH_ParamAccess.item, false);
             pManager.AddGeometryParameter("Attributes", "Attributes", "Additional geometry: points, lines, surfaces, meshes... \nUse data-tree, one list of additional geometry per branch..", GH_ParamAccess.tree);
 
             pManager[1].Optional = true;
@@ -73,6 +77,7 @@ namespace opennest_2
             pManager[4].Optional = true;
             pManager[5].Optional = true;
             pManager[6].Optional = true;
+            pManager[7].Optional = true;
         }
 
         // Definitions saved by older versions get the input access registered above, see SavedInputs.
@@ -168,6 +173,10 @@ namespace opennest_2
                 if (rotIdx >= 0) DA.GetDataList(rotIdx, rotations);
             }
 
+            bool keep_order = false;
+            int orderIdx = Params.IndexOfInputParam(KeepOrder);
+            if (orderIdx >= 0) DA.GetData(orderIdx, ref keep_order);
+
             var sort = 1.0;
 
 
@@ -191,7 +200,7 @@ namespace opennest_2
             int attrPortCount = 0;
             for (int ai = 5; ai < Params.Input.Count; ai++)
             {
-                if (Params.Input[ai].Name == "Rotations") continue;   // integer port, not an attribute tree
+                if (Params.Input[ai].Name == "Rotations" || Params.Input[ai].Name == KeepOrder) continue;   // not attribute trees
                 int portIdx = attrPortCount++;                        // base = 0, Attributes 2 = 1, ...
                 GH_Structure<IGH_GeometricGoo> t;
                 if (DA.GetDataTree(ai, out t) && t != null && t.DataCount > 0) { attrTrees.Add(t); attrPorts.Add(portIdx); }
@@ -294,6 +303,7 @@ namespace opennest_2
             //Solution. Flat list => hard_coded_input:false => identify_groups auto-pairs outer rings with
             //the smaller rings they contain (big rect + smaller rect inside = one part with a hole).
             nest_geo = nest_rhino_lib.nest_geo_util.geo_to_nest_geo(curves, copies, simplify_parameters, attributes_geometries, !flatList, rotations, attr_ports, attrPortCount);
+            if (keep_order) nest_geo.restore_input_order();
             if (offset_distance != 0) nest_geo.offset_nesting_boundary(offset_distance);   // 0 = skip entirely (fast)
 
             //Output
@@ -357,12 +367,13 @@ namespace opennest_2
 
         //////////////////////////////////////////////////////////////////////////////////////////ZoomableComponent
 
-        // The fixed inputs (Outlines, Simplify, Hull, Copies, Offset, Rotations, Attributes) are locked;
+        // The fixed inputs (Outlines, Simplify, Hull, Copies, Offset, Rotations, Keep Order, Attributes) are locked;
         // +/- only ever adds/removes EXTRA attribute ports AFTER them. Extras always follow the BASE
         // "Attributes" port, found BY NAME so this is robust to component instances saved by older builds:
         //   - before Rotations existed        -> ...Offset, Attributes(5), extras(6+)
         //   - Rotations AFTER Attributes       -> ...Attributes(5), Rotations(6), extras(7+)
-        //   - current: Rotations BEFORE Attrs  -> ...Rotations(5), Attributes(6), extras(7+)
+        //   - Rotations BEFORE Attributes      -> ...Rotations(5), Attributes(6), extras(7+)
+        //   - current: with Keep Order         -> ...Rotations(5), Keep Order(6), Attributes(7), extras(8+)
         private int FirstExtraIndex()
         {
             int baseAttr = -1;

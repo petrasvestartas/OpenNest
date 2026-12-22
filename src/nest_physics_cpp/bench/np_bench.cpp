@@ -392,7 +392,7 @@ int main(int argc, char** argv) {
     // Defect injection + A/B switches go in as env before the first np_nest call (the DLL reads them there).
     { char b[64]; snprintf(b, sizeof b, "%.6f", poke);  set_env("NP_TEST_POKE",  b); }
     { char b[64]; snprintf(b, sizeof b, "%.6f", shift); set_env("NP_TEST_SHIFT", b); }
-    if (dropinvalid >= 0) { char b[8]; snprintf(b, sizeof b, "%d", dropinvalid); set_env("NP_DROP_INVALID", b); }
+    if (dropinvalid >= 0) { char b[16]; snprintf(b, sizeof b, "%d", dropinvalid); set_env("NP_DROP_INVALID", b); }
 
     HMODULE h = LoadLibraryA(dll);
     if (!h) { fprintf(stderr, "LoadLibrary failed (%lu) for %s\n", GetLastError(), dll); return 2; }
