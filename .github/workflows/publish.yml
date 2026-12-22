@@ -573,7 +573,12 @@ jobs:
           if (Test-Path $cl) {
             $raw = Get-Content $cl -Raw
             $idx = $raw.IndexOf("`n## [")           # insert above the newest existing version section
-            if ($idx -ge 0) {
+            $open = "`n## [Unreleased]`n"
+            if ($idx -ge 0 -and $raw.IndexOf($open) -eq $idx) {   # the notes written for users become this version's entry
+              $end   = $raw.IndexOf("`n## [", $idx + 5); if ($end -lt 0) { $end = $raw.Length }
+              $notes = $raw.Substring($idx + $open.Length, $end - $idx - $open.Length).Trim()
+              Set-Content $cl ($raw.Substring(0, $idx + 1) + "## [$ver] - $date`n$notes`n`n### Commits`n" + ($changes -join "`n") + "`n" + $raw.Substring($end)) -NoNewline
+            } elseif ($idx -ge 0) {
               Set-Content $cl ($raw.Substring(0, $idx + 1) + $entry + $raw.Substring($idx + 1)) -NoNewline
             } else { Add-Content $cl ("`n" + $entry) }
           } else {
