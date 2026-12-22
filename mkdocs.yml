@@ -38,6 +38,7 @@ theme:
     - navigation.top                # back-to-top button
     - navigation.footer             # previous / next page links
     - content.code.copy             # copy button on code blocks
+    - content.tabs.link             # choosing the Grasshopper 1 or 2 tab once switches it on every page
     - toc.follow                    # the RIGHT-hand table of contents follows scroll
     # NOTE: toc.integrate was REMOVED on purpose. It injected every page's own headings
     # (Geometry / Example / Inputs / Outputs ...) into the LEFT menu. Now those headings live in the
@@ -142,6 +143,8 @@ markdown_extensions:
   - toc          # no permalink: don't show the ¶ anchor next to headings (heading URLs still work)
   - pymdownx.superfences
   - pymdownx.details
+  - pymdownx.tabbed:       # === "Grasshopper 1" / === "Grasshopper 2"
+      alternate_style: true
   - pymdownx.snippets:     # --8<-- "name.html" pulls a generated figure into a page
       base_path: docs/_figures
       check_paths: true

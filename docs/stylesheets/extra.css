@@ -386,12 +386,11 @@ a[href*="ko-fi.com"] img:hover {
 .f-face.f-accent { fill: var(--md-accent-fg-color); }
 .f-top { fill-opacity: 0.08; } .f-left { fill-opacity: 0.2; } .f-right { fill-opacity: 0.35; }
 .f-face.f-accent.f-top { fill-opacity: 0.35; } .f-face.f-accent.f-left { fill-opacity: 0.55; } .f-face.f-accent.f-right { fill-opacity: 0.8; }
-.md-typeset .fig-wiring { overflow-x: auto; }
-.fig-wiring text { font-size: 8.5px; fill: currentColor; }
-.fig-wiring .w-name { font-size: 9px; font-weight: 700; }
-.w-box   { fill: var(--md-default-bg-color); stroke: currentColor; stroke-opacity: 0.55; stroke-width: 1; }
-.w-focus { stroke: var(--md-accent-fg-color); stroke-opacity: 1; stroke-width: 1.8; }
-.w-wire  { fill: none; stroke: currentColor; stroke-opacity: 0.45; stroke-width: 1.4; }
+
+/* Screenshots of a definition (canvas) and of its result in Rhino. The pictures have a light background in both modes. */
+.md-typeset .shot { margin: 1.2em 0; width: 100%; max-width: 100%; text-align: left; }
+.md-typeset .shot img { display: block; margin: 0 auto; max-height: 34rem; width: auto; border: 1px solid var(--md-default-fg-color--lightest); background: #fff; }
+.md-typeset .shot figcaption { max-width: none; margin: 0.5em 0 0; font-style: normal; font-size: 0.7rem; color: var(--md-default-fg-color--light); }
 
 /* Code inside links keeps the link colour; names in tables do not break mid-word (wide tables scroll). */
 .md-typeset a > code { color: var(--md-typeset-a-color); }
