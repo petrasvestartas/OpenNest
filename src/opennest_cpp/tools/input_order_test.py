@@ -1,6 +1,6 @@
 """Tests NfpOptions.inputOrder (nfp_nest_ex) on synthetic parts. Standard library only.
 
-    python input_order_test.py NEW_LIB [--base OLD_LIB] [--validator layout_validator.py] [--quality]
+    python input_order_test.py NEW_LIB [--base OLD_LIB] [--validator layout_validator.py] [--quality] [--quick]
 
 1. sequence   Solving only the first k copies must give those copies the same places as solving all of them:
               true only if no part's place depends on a later part. (population 1, no compaction, so the
@@ -14,7 +14,9 @@
 5. validator  Layouts with the option on pass the independent layout validator (needs numpy).
 6. quality    --quality: what the option costs, option off against on.
 
-Limit the threads from outside, e.g. `taskset -c 0,1`. Each library runs in its own process.
+--quick uses one seed instead of three (two in 3 and 5); the cases, modes and settings stay the same.
+Limit the threads from outside, e.g. `taskset -c 0,1`. Each library runs in its own process; one-thread jobs are
+shared out over two of them.
 """
 import argparse
 import ctypes as C
@@ -26,7 +28,10 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+SEEDS = (1, 30, 77)     # --quick keeps the first
 
 
 class Params(C.Structure):
@@ -160,17 +165,28 @@ def worker():
 
 
 def run(lib, jobs, trace=False, serial=False):
-    """Solve jobs in a fresh process that loads only `lib`. Returns (results, stderr)."""
+    """Solve jobs in fresh processes that load only `lib`. Returns (results, stderr)."""
     env = dict(os.environ)
+    if trace or serial:
+        # NFP_FORCE_SERIAL alone leaves some of the engine's threads, thousands of short ones per solve.
+        env.update(NFP_FORCE_SERIAL="1", NFP_THREADS="1")
     if trace:
-        env.update(NFP_VERIFY_PLACE="1", NFP_FORCE_SERIAL="1")
-    if serial:
-        env.update(NFP_FORCE_SERIAL="1")
-    p = subprocess.run([sys.executable, __file__, "--worker", str(Path(lib).resolve())], env=env, text=True,
-                       input="".join(json.dumps(j) + "\n" for j in jobs), capture_output=True)
-    if p.returncode:
-        raise SystemExit(f"worker for {lib} failed ({p.returncode}): {p.stderr[-2000:]}")
-    return [json.loads(x) for x in p.stdout.splitlines()], p.stderr
+        env.update(NFP_VERIFY_PLACE="1")
+
+    def solve_in_one_process(share):
+        p = subprocess.run([sys.executable, __file__, "--worker", str(Path(lib).resolve())], env=env, text=True,
+                           input="".join(json.dumps(j) + "\n" for j in share), capture_output=True)
+        if p.returncode:
+            raise SystemExit(f"worker for {lib} failed ({p.returncode}): {p.stderr[-2000:]}")
+        return [json.loads(x) for x in p.stdout.splitlines()], p.stderr
+
+    if not serial or len(jobs) < 2:
+        return solve_in_one_process(jobs)
+    results = [None] * len(jobs)
+    with ThreadPoolExecutor(2) as pool:
+        halves = list(pool.map(solve_in_one_process, (jobs[0::2], jobs[1::2])))
+    results[0::2], results[1::2] = halves[0][0], halves[1][0]
+    return results, halves[0][1] + halves[1][1]
 
 
 # ------------------------------------------------------------------------------------------------- checks
@@ -196,11 +212,11 @@ def test_sequence(lib):
         n = sum(p["qty"] for p in case["parts"])
         # rectangles: rotation off, because with rotation the fast path keeps the better of two passes
         over = dict(populationSize=1, generations=1, **({"rotations": 1} if name.startswith("rects") else {}))
-        for seed in (1, 30, 77):
+        for seed in SEEDS:
             ks = [k for k in range(2, n + 1) if name.startswith("rects")    # rectangles alone: the fast path
                   or any(len(p["outer"]) != 4 or "holes" in p for p in prefix(case, k)["parts"])]
             jobs = [(prefix(case, k), 1, dict(over, seed=seed)) for k in ks]
-            res, _ = run(lib, jobs)
+            res, _ = run(lib, jobs, serial=True)
             full = res[-1]
             bad = [k for k, r in zip(ks, res) if places(r, k) != places(full, k)]
             check(not bad, f"sequence {name} seed {seed}: {len(ks)} prefixes, {summary(full)}"
@@ -234,10 +250,10 @@ def test_trace(lib):
 def test_repeat(lib):
     for name, case in cases().items():
         want = [i for i, p in enumerate(case["parts"]) for _ in range(p["qty"])]
-        jobs = [(case, 1, dict(seed=s, mode=m, numSeeds=2)) for m in (0, 1, 2) for s in (1, 30)]
+        jobs = [(case, 1, dict(seed=s, mode=m, numSeeds=2)) for m in (0, 1, 2) for s in SEEDS[:2]]
         a, _ = run(lib, jobs)
         b, _ = run(lib, jobs)
-        check(a == b, f"repeat {name}: 6 runs identical")
+        check(a == b, f"repeat {name}: {len(jobs)} runs identical")
         check(all(r["idx"] == want and r["rc"] == sum(s >= 0 for s in r["sheet"]) for r in a), f"repeat {name}: index mapping")
         grid = [case["parts"][i].get("rotations", 0) for i in want]
         off = [abs(v * n / 360 - round(v * n / 360)) for r in a for v, n in
@@ -254,7 +270,7 @@ def close(a, b):
 def test_off(lib, base):
     total = 0
     for name, case in cases().items():
-        overs = [dict(seed=s, mode=m, numSeeds=2, generations=5, **x) for m in (0, 1, 2) for s in (1, 30, 77)
+        overs = [dict(seed=s, mode=m, numSeeds=2, generations=5, **x) for m in (0, 1, 2) for s in SEEDS
                  for x in ({}, dict(compactionPasses=-1, exactNfp=0, spacing=2.0, placementType=2),
                            dict(tryAllRotations=0, smartRotations=0, rotations=8, sheetSpacing=3.0, placementType=0))]
         old, _ = run(base, [(case, None, o) for o in overs], serial=True)
@@ -284,7 +300,7 @@ def job_docs(case, r):
 
 def test_validator(lib, validator):
     for name, case in cases().items():
-        overs = [dict(seed=s, mode=m, numSeeds=2, spacing=sp) for m, sp in ((0, 0), (1, 0), (1, 4), (2, 0)) for s in (1, 30)]
+        overs = [dict(seed=s, mode=m, numSeeds=2, spacing=sp) for m, sp in ((0, 0), (1, 0), (1, 4), (2, 0)) for s in SEEDS[:2]]
         res, _ = run(lib, [(case, 1, o) for o in overs])
         bad, codes = [], []
         for o, r in zip(overs, res):
@@ -341,8 +357,12 @@ def main():
     ap.add_argument("--base")
     ap.add_argument("--validator")
     ap.add_argument("--quality", action="store_true")
+    ap.add_argument("--quick", action="store_true")
     ap.add_argument("--only", help="comma-separated test names")
     a = ap.parse_args()
+    if a.quick:
+        global SEEDS
+        SEEDS = SEEDS[:1]
     on = lambda t: not a.only or t in a.only.split(",")
     if on("sequence"):
         test_sequence(a.lib)

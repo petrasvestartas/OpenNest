@@ -15,8 +15,9 @@ the cuFFT core is replaced by header-only [pocketfft](https://github.com/mreinec
    occupied cell (separable min-sweeps); correlating it with a part rewards snug placements.
 3. **Spectral search** (`spectral/fft.hpp`, `spectral/packer.hpp`) — for each part, try a set of 90°
    cube orientations; the **collision count** at every candidate offset is the cross-correlation of the
-   tray with the part (one FFT pair), and the **proximity score** is the cross-correlation of the
-   distance field with the part. The lowest-scoring collision-free cell wins; score adds `P·(z/Lz)³`
+   tray with the part, and the **proximity score** is the cross-correlation of the distance field with the
+   part. Real transforms of the tray's own size are enough: offsets that keep the part inside the tray never
+   wrap around (`spectral/correlator.hpp`). The lowest-scoring collision-free cell wins; score adds `P·(z/Lz)³`
    so parts settle toward the floor.
 4. **Place** and repeat (greedy, biggest part first).
 
@@ -76,10 +77,13 @@ a 3×3 rotation `R`, a translation `(tx,ty,tz)`, and a container id (`-1` = did 
   in-container on box instances (`tools/abi_smoke.cpp`).
 - **Voxel-approximate**: collisions are at voxel resolution (staircasing), like all spectral packers.
 - **Single container** in v1; parts that don't fit are reported unplaced.
-- **Cost**: the FFTs dominate; runtime grows with `voxel_resolution³`, part count, and orientations.
-  Build with `-DNEST_SPECTRAL_CUDA=ON` for the GPU path (above). Further speedups (CPU and GPU): cache
-  the tray FFT across a part's orientations (psacking's `GPUTrayContext` trick), real-to-complex
-  transforms, and parallelizing the orientation search.
+- **Cost**: the FFTs take about 80 % of the time; runtime grows with `voxel_resolution³`, the number of placed
+  copies and the number of different orientations (equal ones, as of a box, are tried once; when one copy finds no
+  place, the other copies of that part are skipped). One core, resolution 64, 30 parts, 6 orientations: 0.8 s.
+  The GPU path still pads and transforms complex numbers; it has not been compared with the faster CPU path.
+
+Tests: `tools/abi_smoke.cpp`, `tools/correlator_test.cpp` (against plain loops, built with the CLI) and
+`python tools/pack_bench.py LIB [--base OLD_LIB]` (speed, and output equal bit for bit to another build).
 
 Provenance: algorithm from *Dense, Interlocking-Free and Scalable Spectral Packing of Generic 3D Objects*
 (Cui, Rong, Chen, Matusik; MIT/Inkbit). Reference implementation Vrroom/psacking (MIT). FFT by pocketfft

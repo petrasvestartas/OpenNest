@@ -216,33 +216,44 @@ namespace opennest_2
             IntPtr part_hole_xy, ref NpParams parameters, [In, Out] double[] out_tx, [In, Out] double[] out_ty,
             [In, Out] double[] out_angle, [In, Out] int[] out_sheet_id, out int out_n_sheets);
 
-        // UI THREAD: outlines of the running best layout for the live preview. Empty for batches.
+        private List<PlacedCopy> _shown = new List<PlacedCopy>();
+        private List<Polyline> _shownBorders = new List<Polyline>();
+        private List<Polyline> _sheetOutlines;
+
+        // Outlines of the running best layout for the live preview: the same list as last time while the layout has
+        // not changed. Empty for batches.
         public List<Polyline> BuildPreviewBorders()
         {
-            var borders = new List<Polyline>();
-            if (BatchMode || !Ready) return borders;
+            if (BatchMode || !Ready) return _shownBorders;
             int n = _batches[0].sheet.Length, sheets_used;
             var tx = new double[n]; var ty = new double[n]; var angle = new double[n]; var sheet = new int[n];
             if (NestPhysicsWrapper.np_poll_layout(_batches[0].input.part_count, tx, ty, angle, sheet, out sheets_used) <= 0)
-                return borders;
-            foreach (PlacedCopy copy in _job.Place(0, tx, ty, angle, sheet))
+                return _shownBorders;
+            List<PlacedCopy> placed = _job.Place(0, tx, ty, angle, sheet);
+            if (NestJob.SameLayout(placed, _shown)) return _shownBorders;
+            var borders = new List<Polyline>();
+            foreach (PlacedCopy copy in placed)
                 foreach (var ring in _geo.boundary_sorted[copy.group])
                 {
                     var outline = new Polyline(ring.Item2);
                     outline.Transform(copy.transform);
                     borders.Add(outline);
                 }
+            _shown = placed;
+            _shownBorders = borders;
             return borders;
         }
 
-        // The sheets of every batch, for the preview while computing.
+        // The sheets of every batch, for the preview while computing. Call it after Flatten or SetupBatches.
         public List<Polyline> SheetOutlines()
         {
+            if (_sheetOutlines != null) return _sheetOutlines;
             var outlines = new List<Polyline>();
             for (int b = 0; b < _batches.Count; b++)
                 foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
                     foreach (Polyline ring in sheet)
                         if (ring != null) outlines.Add(NestJob.Moved(ring, _job.BatchShift(b)));
+            _sheetOutlines = outlines;
             return outlines;
         }
 

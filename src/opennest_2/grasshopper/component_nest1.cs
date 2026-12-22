@@ -508,11 +508,16 @@ namespace opennest_2
                     {
                         if (_phase == Phase.Computing && ln != null)
                         {
+                            var borders = ln.LiveBorders;              // the same list while the layout stays the same
+                            bool changed = !ReferenceEquals(ln.LiveSheets, _previewSheets) || !ReferenceEquals(borders, _previewBorders);
                             _previewSheets = ln.LiveSheets;
-                            _previewBorders = ln.LiveBorders;
+                            _previewBorders = borders;
                             OnDisplayExpired(true);
-                            ExpirePreview(true);
-                            Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();
+                            if (changed)
+                            {
+                                ExpirePreview(true);
+                                Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();
+                            }
                         }
                     }
                     catch { }

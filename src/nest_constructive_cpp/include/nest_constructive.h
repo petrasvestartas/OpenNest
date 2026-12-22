@@ -17,10 +17,23 @@ extern "C" {
    address quantity/angle arrays. Each part has exactly one outer and any holes.
    Angles are radians. Outputs index input parts; each copy appears at most once.
    Missing copies are returned with sheet=-1. Reflection is local x -> -x,
-   followed by rotation about origin and translation. */
+   followed by rotation about origin and translation.
+   Precision: rotated outlines and translations are snapped to a grid of 1/scale
+   input units and tested exactly on that grid. Measured on the unsnapped input,
+   two placed parts can therefore interpenetrate, or cross the stock edge, by up
+   to about 1.5/scale. A caller that needs a strict gap grows the geometry by
+   2/scale (and insets the stock by as much), or accepts that tolerance. */
 typedef struct NcParams {
     int struct_size,max_sheets,beam_width,branch_parts,position_limit;
-    int restarts,workers,seed,rotations,flags; /* bit 0: implicit smart angles; bit 1: conservative NFP proxies */
+    int restarts,workers,seed,rotations,flags; /* bit 0: implicit smart angles; bit 1: conservative NFP proxies;
+        search options, all off by default (values, not bit numbers):
+          16   priority feedback: parts left unplaced are ordered earlier in later restarts
+          64   every fourth restart keeps the densest sheets of the best layout and rebuilds the emptiest
+          256  no-fit polygons are shared between exact quarter-turn copies of an orientation
+          512  an incomplete result is ranked by placed area before part count
+          1024 completion guide: beam states are chosen by the area a greedy completion of the sheet
+               reaches (denser sheets, about four times the work per restart)
+        4, 8, 32 and 128 are reserved and rejected. */
     double time_limit,scan_step,scale;
 } NcParams;
 typedef struct NcPlacement {

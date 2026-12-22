@@ -109,6 +109,15 @@ namespace OpenNestCore
                 CoreNative.on_nest_place(handle, batch, tx, ty, angle, sheet, max, group, at));
         }
 
+        // Previews keep their outlines, and Rhino does not redraw, while the layout stays the same.
+        public static bool SameLayout(List<PlacedCopy> a, List<PlacedCopy> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (a[i].group != b[i].group || a[i].transform != b[i].transform) return false;
+            return true;
+        }
+
         private delegate int Fill(int max, int[] group, CoreNative.Placement[] at);
 
         private static List<PlacedCopy> Placed(int count, Fill fill)
