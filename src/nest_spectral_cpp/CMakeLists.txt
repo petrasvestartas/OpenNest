@@ -74,9 +74,14 @@ if(NEST_SPECTRAL_CUDA)
     nest_spectral_add_cuda(nest_spectral)
 endif()
 
-# Optional standalone CLI self-test (synthetic shapes + mesh voxelizer); off by default.
-option(NEST_SPECTRAL_BUILD_CLI "Build the nest_spectral command-line self-test" OFF)
+# Optional standalone CLI self-test (synthetic shapes + mesh voxelizer) and correlator_test; off by default.
+option(NEST_SPECTRAL_BUILD_CLI "Build the nest_spectral command-line self-tests" OFF)
 if(NEST_SPECTRAL_BUILD_CLI)
+    add_executable(correlator_test tools/correlator_test.cpp)
+    target_include_directories(correlator_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    if(NOT MSVC)
+        target_link_libraries(correlator_test PRIVATE Threads::Threads)
+    endif()
     add_executable(nest_spectral_cli nest_spectral.cpp)
     target_include_directories(nest_spectral_cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     set_target_properties(nest_spectral_cli PROPERTIES OUTPUT_NAME "nest_spectral")
