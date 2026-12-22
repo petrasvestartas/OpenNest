@@ -9,14 +9,28 @@ This page is for developers who want to **use** OpenNest from source or **contri
 | CMake | 3.20+ | Configuring/building the native engines |
 | MSVC | Visual Studio 2022 (Windows) | Compiling the C++ DLLs on Windows |
 | Clang | default toolchain (macOS) | Compiling the C++ dylibs on macOS |
-| .NET SDK | **8.0.x** | Building all three managed plug-ins |
+| .NET SDK | **8.0** or newer; **9.0** for Grasshopper 2 | Building the three managed plug-ins |
 
 !!! note
-    Use the **.NET 8.0.x SDK** even though most targets are `net7.0` / `net48` — that's what CI uses, and the Rhino-9 command + Grasshopper 2 targets are `net8.0`. Building the `net48` target on Windows works because the projects set `EnableWindowsTargeting=true`.
+    You need the SDK even though most targets are `net7.0` / `net48`: the Rhino 9 command and Grasshopper 2 targets are `net8.0`. Building the `net48` target on Windows works because the projects set `EnableWindowsTargeting=true`.
 
 All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 and a minimal Boost.Polygon subset in `src/opennest_cpp` (`nest_constructive` and `opennest_job` use the same Clipper2), pocketfft in `src/nest_spectral_cpp`.
 
-## 2. Repository layout
+## 2. How the code is organised
+
+OpenNest has two layers:
+
+- **C++ does the work.** The four engines solve the nests. The shared core, `src/opennest_core`, does the geometry around
+  them: offsets, hulls, simplification, sheet layout, box packing, inscribed circles. The core is compiled into
+  `nfp_nest`, so there is no extra library to ship.
+- **C# and Python are the interface.** The Grasshopper components, the Rhino command and `compas_nest` read the input,
+  turn Rhino geometry into plain number arrays, call the C++ functions, and draw or bake the result.
+
+New solver or geometry logic goes into C++, so that all interfaces give the same result. The functions are plain C
+functions (a *C ABI*): those of the core start with `on_` and are listed in `on_core_capi.h`. Add new ones at the end;
+do not change or remove existing ones.
+
+### Folders
 
 | Folder | Builds / contains |
 |---|---|
@@ -24,19 +38,21 @@ All engines are **fully self-contained** — no external dependencies. Everythin
 | `src/nest_physics_cpp` | `nest_physics.dll` — physics/overlap-relaxation (collision) solver. Header-only, threads only, no external deps. C++20. C ABI in `nest_physics_capi.{h,cpp}`. |
 | `src/nest_spectral_cpp` | `nest_spectral.dll` — 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). Vendored header-only pocketfft; CPU by default, optional cuFFT backend with `-DNEST_SPECTRAL_CUDA=ON`. C++17. C ABI in `nest_spectral_capi.{h,cpp}`. |
 | `src/nest_constructive_cpp` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNest Constructive` component). C++17. C ABI in `include/nest_constructive.h`. **Not built or shipped by `publish.yml` yet.** |
+| `src/opennest_core` | The shared core described above. No library of its own: its sources are compiled into `nfp_nest`. C ABI in `on_core_capi.h`, tests in `tests/core_test.py`. |
 | `src/opennest_job` | `opennest_job` — command-line worker, JSON in and out, on top of `nest_physics`. See [Command line and web service](api/web_service.md). |
 | `src/opennest_service` | Web page, HTTP API and job queue (Rust) that run `opennest_job`. |
 | `src/opennest_2` | `opennest_2.gha` — the C# **Grasshopper 1** plug-in (components) + the shared nesting/`nest_geo`/`nest_sheets` logic the other managed projects reuse. |
 | `src/opennest_commands` | `opennest_commands.rhp` — the **Rhino command** plug-in (`OpenNest` command). Reuses `opennest_2` via a project reference. |
 | `src/opennest_gh2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 WIP only). Built against the Rhino-9 GH2 SDK. |
+| `src/opennest_console` | Console program (`net9.0`) for trying the engines without Rhino. |
 | `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `derive_ghx.py` (the script-made Grasshopper examples), `check_docs.py` (links and example files). |
 | `examples/downloads/{cpp,csharp,python}` | Self-contained, runnable example projects (one per API example) that are zipped into `docs/api/*/downloads/`. |
 | `docs/` | MkDocs Material source. `overrides/` holds the header template override (inline section tabs). |
 | `grasshopper_plugin/` | Committed Yak manifests + `.yak` binaries per platform (`opennest_win/`, `opennest_mac/`). |
 | `.github/` | CI workflows (`publish.yml`, `docs.yml`), PR/issue templates. |
 
-!!! info "The C++ engine is the single source of truth"
-    The Python package **[compas_nest](https://github.com/petrasvestartas/compas_nest)** does **not** keep its own copy of the engine — it vendors *this repo* as a git submodule and compiles `src/opennest_cpp` + `src/nest_physics_cpp` directly. Updating compas_nest to a new engine is just bumping that submodule, so the C++ here is the one source both packages build from.
+!!! info "The Python package uses the same C++"
+    The Python package **[compas_nest](https://github.com/petrasvestartas/compas_nest)** does **not** keep its own copy of the engines. It includes *this repo* as a git submodule and compiles the C++ sources from it. Updating compas_nest to a new engine is just bumping that submodule, so the C++ here is the one source both packages build from.
 
 ## 3. Build the native engines
 
@@ -50,7 +66,8 @@ Each engine is its own standalone CMake project, so you *can* configure and buil
     cmake --build build --config Release
     ```
 
-    Drop `-A x64` on macOS. The per-folder commands below are still the way to pass per-engine flags such as `-DNEST_SPECTRAL_CUDA=ON` or `-DCMAKE_OSX_ARCHITECTURES`.
+    Drop `-A x64` on macOS and Linux; there, add `-DCMAKE_BUILD_TYPE=Release`. To leave out `nest_constructive`, add
+    `-DOPENNEST_BUILD_CONSTRUCTIVE=OFF`. The per-folder commands below are still the way to pass per-engine flags such as `-DNEST_SPECTRAL_CUDA=ON` or `-DCMAKE_OSX_ARCHITECTURES`.
 
 !!! note "Self-contained DLLs"
     Every engine links the **static MSVC runtime** (`/MT`) on Windows (and `-static-libgcc -static-libstdc++` under GCC), so the resulting DLL/dylib has no external runtime dependency and loads in Rhino without the VC++ redistributable.
@@ -90,18 +107,37 @@ cmake -S src/nest_spectral_cpp -B src/nest_spectral_cpp/build -DCMAKE_OSX_ARCHIT
 cmake --build src/nest_spectral_cpp/build --config Release
 ```
 
+### Linux (GCC)
+
+There is no Rhino for Linux, but the engines build there. This is useful for tests, for `compas_nest` and for the web service:
+
+```bash
+cmake -S src/opennest_cpp     -B build/nfp     -DCMAKE_BUILD_TYPE=Release
+cmake --build build/nfp --target nfp_nest -j2          # build/nfp/nfp_nest.so
+
+cmake -S src/nest_physics_cpp -B build/physics -DCMAKE_BUILD_TYPE=Release
+cmake --build build/physics --target nest_physics -j2  # build/physics/nest_physics.so
+```
+
+`nest_spectral` builds the same way. `nest_constructive` does not compile with GCC on Linux at the moment, because a helper
+called `finite` clashes with a function of the system library.
+
 !!! note "Optional flags"
     `nfp_nest` vendors a minimal Boost.Polygon at `src/opennest_cpp/third_party/boost_min`; override it with `-DBOOST_MIN_INCLUDE_DIR=<dir>` to point at a full Boost install. `nest_physics` can additionally build a standalone CLI with `-DNEST_PHYSICS_BUILD_CLI=ON`. `nest_spectral` builds CPU-only by default; `-DNEST_SPECTRAL_CUDA=ON` adds the cuFFT backend (needs the CUDA toolkit to build, but not to run — the DLL still loads and falls back to the CPU path on machines without a GPU).
 
 ## 4. Build the managed plug-ins
 
-All three are built with the **.NET 8.0.x SDK**:
+Build them with the .NET SDK:
 
 ```powershell
 dotnet build src/opennest_2/opennest_2.csproj             -c Release   # GH1 components (.gha)
 dotnet build src/opennest_commands/opennest_commands.csproj -c Release   # Rhino command (.rhp)
 dotnet build src/opennest_gh2/opennest_gh2.csproj          -c Release   # Grasshopper 2 (.rhp, Rhino 9)
 ```
+
+!!! note "SDK version for Grasshopper 2"
+    `opennest_2` builds with SDK 8.0. With SDK 8.0.428, restoring `opennest_gh2` stops with error `NU1107`, because
+    Grasshopper 1 and 2 ask for different RhinoCommon versions. SDK 9.0.321 builds it.
 
 | Project | Output | Target frameworks | Loaded by |
 |---|---|---|---|
@@ -128,7 +164,7 @@ A `PostBuild` target copies each native engine library next to the `.gha`, strai
 Run `_PackageManager`, search **OpenNest**, install. The Package Manager picks the distribution matching your Rhino (it installs on Rhino 8 **and** 9), delivering the **Grasshopper 1 components** and the **`OpenNest` Rhino command**. No build required.
 
 !!! note "Both Rhino 8 .NET runtimes are covered"
-    Rhino 8 on Windows runs on either .NET Core or .NET Framework 4.8 (`_SetDotNetRuntime`), and a .NET Core `.gha` cannot load under .NET Framework. The `rh8_0-win` package therefore ships **both** builds in per-framework folders (`net48/` and `net7.0/`), so the components appear whichever runtime Rhino is on — **no manual runtime switch**. See [§6](#6-how-publishing-works).
+    Rhino 8 on Windows runs on either .NET Core or .NET Framework 4.8 (`_SetDotNetRuntime`), and a .NET Core `.gha` cannot load under .NET Framework. The `rh8_0-win` package therefore ships **both** builds in per-framework folders (`net48/` and `net7.0/`), so the components appear whichever runtime Rhino is on — **no manual runtime switch**. See [§7](#7-how-publishing-works).
 
 ### Grasshopper 2 (Rhino 9 WIP) — manual load
 
@@ -141,7 +177,45 @@ Close Rhino, then copy the built `.gha` + the native DLLs into the Grasshopper *
 !!! warning "Quit Rhino fully before refreshing"
     Rhino file-locks the loaded `.gha`/`.rhp` and native DLLs while running, so a rebuild cannot overwrite the installed copy. **Close Rhino completely** before copying a new build in, then restart.
 
-## 6. How publishing works
+## 6. Run the tests
+
+None of these need Rhino. Build the engines first ([section 3](#3-build-the-native-engines)); replace `<nfp_nest>` by the
+path of the library you built, for example `build/nfp/nfp_nest.so`. The Python tests need only a standard Python 3.
+
+| What | Command |
+| --- | --- |
+| Shared core, for example box packing and inscribed circles | `python src/opennest_core/tests/core_test.py <nfp_nest>` |
+| Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |
+| Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
+| `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |
+| Documentation | `python tools/check_docs.py`, then `mkdocs build --strict` |
+
+Test the command-line worker with an example job, then check the layout it wrote. The check measures the real gaps
+between the parts and needs the Python package `shapely`:
+
+```bash
+cmake -S src/opennest_job -B build/job -DCMAKE_BUILD_TYPE=Release
+cmake --build build/job --config Release
+build/job/opennest_job src/opennest_job/examples/clearance.json result.json
+python tools/opennest_job_check.py src/opennest_job/examples/clearance.json result.json
+```
+
+The C++ and C# example programs also work as a quick test of the engines:
+
+```bash
+cmake -S examples -B examples/build
+cmake --build examples/build --config Release
+cmake --build examples/build --target run_examples --config Release
+```
+
+The web service has an end-to-end test, `src/opennest_service/tests/e2e.py`. It needs a running service: see
+[Command line and web service](api/web_service.md).
+
+!!! warning "What the tests do not cover"
+    The Grasshopper components and the Rhino command have no automatic tests. Try them in Rhino with real geometry before
+    you open a pull request.
+
+## 7. How publishing works
 
 Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** workflow (`.github/workflows/publish.yml`).
 
@@ -178,25 +252,25 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
 !!! warning "git pull after every push to main"
     CI pushes a release commit (version bump + refreshed packages) back to `main`, so your local `main` falls behind after each push. Run `git pull --rebase` before your next push.
 
-## 7. Maintainer setup
+## 8. Maintainer setup
 
 1. **Workflow permissions** — Settings → Actions → General → **Read and write permissions** (both workflows need `contents: write`).
 2. **`YAK_TOKEN` secret** — Settings → Secrets and variables → Actions. Generate with `yak login --ci`. Without it the run still builds, bumps, tags, and releases — only the Yak push is skipped. Yak tokens expire; re-run `yak login --ci` if pushes start being skipped.
 3. **Pages source** — Settings → Pages → Source = **Deploy from a branch**, branch = **`gh-pages`**.
 
-## 8. How the docs deploy
+## 9. How the docs deploy
 
 The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this site.
 
 - **Trigger:** push to `main` touching `docs/**`, `mkdocs.yml`, or the workflow (also `workflow_dispatch`).
 - **What it does:** on `ubuntu-latest`, installs `mkdocs-material` and runs `mkdocs gh-deploy --force --no-history`, force-pushing a single-commit `gh-pages` branch that GitHub Pages serves.
 - **Example pages are generated:** the C++/C# example pages + the per-language download zips are produced by `tools/gen_example_docs.py` and `tools/pack_examples.py` — run them after changing an example under `examples/downloads/`.
-- **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results, and draws the wiring diagrams from the `.ghx` files. The output in `docs/_figures/` is committed. `gen_figures.py wiring` needs no engines.
-- **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`.
+- **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results, and draws the wiring diagrams from the `.ghx` files. The output in `docs/_figures/` is committed. `gen_figures.py wiring` needs no engines. The script needs the Python package `shapely`.
+- **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`. For a preview in the browser run `mkdocs serve` (`pip install mkdocs-material` first).
 
 The published site is at <https://petrasvestartas.github.io/OpenNest/>.
 
-## 9. Contributing
+## 10. Contributing
 
 1. Work on a feature/fix **branch** (or a fork).
 2. Open a **pull request** using `.github/PULL_REQUEST_TEMPLATE.md`: builds locally (native engines from source + the `.gha`), tested in Rhino with real geometry, docs updated if behavior/inputs/options changed, and no prebuilt binaries committed (CI builds from source).
