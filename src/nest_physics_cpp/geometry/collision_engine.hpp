@@ -86,20 +86,47 @@ struct CollisionEngine {
         return snap;
     }
 
+    // Make the dynamic obstacles (the placed parts) equal to the snapshot: obstacles that are in both stay, the
+    // others are removed and the missing ones entered. An obstacle of a placed part is found through the slot of
+    // its part key, which at most one registered obstacle carries; comparing every snapshot obstacle with every
+    // registered one cost n x n comparisons per restore. The order of removals and insertions is the order the
+    // pairwise search produced (a matched entry is replaced by the last one), because that order decides which
+    // slots the new obstacles get, and with it the order of float sums later on.
     void restore(const CollisionSnapshot& snapshot) {
-        // diff of dynamic obstacles
         std::vector<std::pair<ObstacleKey, ObstacleRef>> hazards_to_remove;
         obstacles_map.for_each([&](ObstacleKey k, const Obstacle& h) {
             if (h.dynamic) hazards_to_remove.emplace_back(k, h.entity);
         });
+        std::vector<int> position_of_part;   // part key slot -> index in hazards_to_remove, -1 = none
+        auto note_position = [&](usize i) {
+            const ObstacleRef& e = hazards_to_remove[i].second;
+            if (e.kind != ObstacleKind::PlacedPart) return;
+            if (e.pk.idx >= position_of_part.size()) position_of_part.resize(e.pk.idx + 1, -1);
+            position_of_part[e.pk.idx] = (int)i;
+        };
+        bool only_parts = true;
+        for (usize i = 0; i < hazards_to_remove.size(); ++i) {
+            note_position(i);
+            only_parts = only_parts && hazards_to_remove[i].second.kind == ObstacleKind::PlacedPart;
+        }
+        auto find_registered = [&](const ObstacleRef& entity) -> int {
+            if (only_parts && entity.kind == ObstacleKind::PlacedPart) {
+                if (entity.pk.idx >= position_of_part.size()) return -1;
+                const int i = position_of_part[entity.pk.idx];
+                return (i >= 0 && hazards_to_remove[(usize)i].second == entity) ? i : -1;
+            }
+            for (usize i = 0; i < hazards_to_remove.size(); ++i)
+                if (hazards_to_remove[i].second == entity) return (int)i;
+            return -1;
+        };
         std::vector<Obstacle> hazards_to_add;
         for (const auto& obstacle : snapshot.dynamic_hazards) {
-            int idx = -1;
-            for (usize i = 0; i < hazards_to_remove.size(); ++i)
-                if (hazards_to_remove[i].second == obstacle.entity) { idx = (int)i; break; }
+            const int idx = find_registered(obstacle.entity);
             if (idx >= 0) {
-                hazards_to_remove[idx] = hazards_to_remove.back();
+                if (only_parts) position_of_part[hazards_to_remove[(usize)idx].second.pk.idx] = -1;
+                hazards_to_remove[(usize)idx] = hazards_to_remove.back();
                 hazards_to_remove.pop_back();
+                if ((usize)idx < hazards_to_remove.size()) note_position((usize)idx);
             } else {
                 hazards_to_add.push_back(obstacle);
             }
