@@ -739,7 +739,7 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
 
         // CANCELLED (host pressed ESC): freeze the current strip as-is. Emit every part THAT WENT INTO
         // THIS STRIP at its current optimized position, wrapping the long strip into columns sized by the
-        // sheet each column lands on (clamped to the last sheet), so the user sees exactly where the
+        // sheet each column lands on (see below), so the user sees where the
         // solver had each of them.
         //
         // NOT emitted: the parts `defer` just set aside because their minimum width exceeds THIS sheet's
@@ -753,33 +753,41 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
         if (cancel_now) {
             std::vector<int> band_count((usize)max_bins, 0);
             std::vector<f32> band_wmax((usize)max_bins, 0.0f);
-            // Column boundaries along the strip, using EACH TARGET SHEET'S OWN width. The old code divided
-            // x by cur_w for every band, i.e. it cut a 1000-wide strip into 1000-wide columns and then laid
-            // them on sheets that are 600 wide — every part past the first column hung out of its sheet and
-            // drop_invalid_placements demoted it, costing 29 of 40 parts on a 1000/600 set. col_off[s] is
-            // the strip x where the column for sheet `sheet+s` begins. For a uniform sheet set col_off[s]
-            // == s*cur_w, so band = floor(x/cur_w) and dx = -band*cur_w exactly as before: no change there.
-            const int nb = (max_bins - sheet > 0) ? (max_bins - sheet) : 1;
-            std::vector<f32> col_off((usize)nb + 1, 0.0f);
-            for (int s = 0; s < nb; ++s) {
-                auto [w_s, h_s] = dims_for(per_sheet_dims, sheet + s, sheet_w, sheet_h);
-                (void)h_s;
-                col_off[(usize)s + 1] = col_off[(usize)s] + (w_s > 0.0f ? w_s : cur_w);
-            }
+            // Cut the strip into one column per sheet WITHOUT cutting through a part. A column starts at the left
+            // edge of the leftmost part not yet on a sheet and takes every part that ends within that sheet's
+            // width; the others wait for the next column. Each sheet so gets a subset of the strip, moved as a
+            // whole, so parts that did not overlap in the strip do not overlap on the sheets and none hangs over
+            // an edge. (Columns at fixed multiples of the sheet width cut through the parts that lay across a
+            // boundary, and those were then demoted: 35 of 1000 parts on a 20 s wall limit.) It needs a few more
+            // sheets than a finished nest; parts left when the sheets run out come back unplaced.
+            struct Frozen { const PlacedPart* part; f32 x_min, x_max; };
+            std::vector<Frozen> waiting;
             live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-                usize gid = remaining[pi.part_id];
-                int band = 0;                                    // last column whose start is <= x_min
-                while (band + 1 < nb && pi.shape->bbox.x_min >= col_off[(usize)band + 1]) ++band;
-                int sh = sheet + band;                           // <= max_bins-1 by construction of nb
-                f32 dx = -col_off[(usize)band];
-                std::vector<Point> v = pi.shape->vertices;
-                for (auto& p : v) p.x += dx;
-                RigidTransform dt = pi.d_transf; dt.tx += dx;
-                SheetPlacement p; p.color_id = gid; p.sheet = sh; p.verts = v; p.d_transf = dt;
-                for (auto& pt : v) band_wmax[(usize)sh] = max_f(band_wmax[(usize)sh], pt.x);
-                band_count[(usize)sh]++;
-                out.placements.push_back(std::move(p));
+                waiting.push_back({&pi, pi.shape->bbox.x_min, pi.shape->bbox.x_max});
             });
+            f32 col_start = 0.0f;
+            for (int sh = sheet; sh < max_bins && !waiting.empty(); ++sh) {
+                auto [w_s, h_s] = dims_for(per_sheet_dims, sh, sheet_w, sheet_h);
+                (void)h_s;
+                const f32 col_end = col_start + (w_s > 0.0f ? w_s : cur_w);
+                std::vector<Frozen> later;
+                for (const Frozen& fz : waiting) {
+                    if (fz.x_max > col_end + 1e-3f) { later.push_back(fz); continue; }
+                    const PlacedPart& pi = *fz.part;
+                    const f32 dx = -col_start;
+                    std::vector<Point> v = pi.shape->vertices;
+                    for (auto& p : v) p.x += dx;
+                    RigidTransform dt = pi.d_transf; dt.tx += dx;
+                    SheetPlacement p; p.color_id = remaining[pi.part_id]; p.sheet = sh; p.verts = v; p.d_transf = dt;
+                    for (auto& pt : v) band_wmax[(usize)sh] = max_f(band_wmax[(usize)sh], pt.x);
+                    band_count[(usize)sh]++;
+                    out.placements.push_back(std::move(p));
+                }
+                waiting.swap(later);
+                if (waiting.empty()) break;
+                col_start = waiting[0].x_min;                    // a sheet that took nothing (too narrow) is skipped
+                for (const Frozen& fz : waiting) col_start = min_f(col_start, fz.x_min);
+            }
             int used = 0;
             for (int s = 0; s < max_bins; ++s) if (band_count[(usize)s] > 0) used = s + 1;
             for (int s = 0; s < used; ++s) { out.counts.push_back((usize)band_count[(usize)s]); out.widths.push_back(band_wmax[(usize)s]); }

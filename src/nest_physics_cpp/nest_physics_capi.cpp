@@ -148,7 +148,12 @@ static f32 g_test_shift = 0.0f;
 // moves. 0 = no limit (iteration budgets). Every move they commit is verified, so stopping early leaves a valid
 // layout; drop_invalid_placements and the final verification always run.
 static double g_post_deadline = 0.0;
-static bool post_expired() { return g_post_deadline > 0.0 && now_seconds() > g_post_deadline; }
+// A cancel (the host's stop button, a wall limit) ends them in the same way: on 1000 parts the gap filling alone
+// went on for 10 to 20 s after the stop.
+static bool post_expired() {
+    if (g_cancel.load(std::memory_order_relaxed)) return true;
+    return g_post_deadline > 0.0 && now_seconds() > g_post_deadline;
+}
 
 // Orientations a post-pass (fill_cavities, precompute_hole_pairs, fill_sheet_gaps) may try for `part`: its own
 // permitted angles when its rotation is restricted (at most `n` of them, evenly picked), `n` equal steps when it
