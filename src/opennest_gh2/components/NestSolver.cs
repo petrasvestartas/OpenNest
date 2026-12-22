@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Threading;
+using opennest_2;
+using Rhino;
+using Rhino.Display;
+using Rhino.Geometry;
+
+namespace opennest_gh2.components
+{
+    internal static class NestSolver
+    {
+        // Runs a solve when the engine is free: an engine holds one solve at a time, also those of Grasshopper 1.
+        // Cancelling while it waits ends in an OperationCanceledException; later, stop asks the solver to end
+        // with the best layout so far.
+        public static void Run(EngineGate engine, CancellationToken token, Action stop, Action solve)
+        {
+            using (var free = new SemaphoreSlim(0))
+            {
+                Action wake = () => { try { free.Release(); } catch (ObjectDisposedException) { } };
+                try { while (!engine.TryAcquire(wake)) free.Wait(500, token); }
+                catch { engine.Dequeue(wake); throw; }
+            }
+            try { using (token.Register(stop)) solve(); }
+            finally { engine.Release(); }
+        }
+    }
+
+    // Draws the layout in the Rhino viewport: orange during the solve, dark when it is done.
+    internal sealed class NestPreview : DisplayConduit
+    {
+        private Func<bool> _isOnCanvas;
+        private List<Polyline> _sheets, _borders;
+        private List<Curve> _result;
+        private string _text;
+
+        public void Start(Func<bool> isOnCanvas) { _isOnCanvas = isOnCanvas; Change(null, null, null, null, true); }
+        public void Show(List<Polyline> sheets, List<Polyline> borders, string text) => Change(sheets, borders, text, null, true);
+        public void ShowResult(List<Curve> result) => Change(null, null, null, result, true);
+        public void Stop() { if (Enabled) Change(null, null, null, null, false); }
+
+        private void Change(List<Polyline> sheets, List<Polyline> borders, string text, List<Curve> result, bool enabled)
+        {
+            _sheets = sheets; _borders = borders; _text = text; _result = result;
+            Enabled = enabled;
+            RhinoDoc.ActiveDoc?.Views.Redraw();
+        }
+
+        protected override void PostDrawObjects(DrawEventArgs e)
+        {
+            if (!_isOnCanvas()) { Enabled = false; return; }
+            foreach (var sheet in _sheets ?? new List<Polyline>()) if (sheet?.Count > 1) e.Display.DrawPolyline(sheet, Color.Gray);
+            foreach (var border in _borders ?? new List<Polyline>()) if (border?.Count > 1) e.Display.DrawPolyline(border, Color.OrangeRed, 2);
+            foreach (var curve in _result ?? new List<Curve>()) e.Display.DrawCurve(curve, Color.FromArgb(40, 40, 40));
+        }
+
+        protected override void DrawForeground(DrawEventArgs e)
+        {
+            if (_text != null) e.Display.Draw2dText(_text, Color.OrangeRed, new Point2d(20, 40), false, 14);
+        }
+    }
+}

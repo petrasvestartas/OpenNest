@@ -147,6 +147,49 @@ NP_EXPORT int np_nest_warm_one(
 // Env: NP_PRIO_RETRY_BUDGET=<f> budget of each retry run as a fraction of the plain run's (default 1.0);
 //      NP_PRIO_MAX_RETRIES=<n> retries per start (default 6); wall time grows with both.
 // Dev env: NP_PRIO_AREA=1 forces the area objective on np_nest (fit 1) without a priority array.
+// GLOBAL multi-sheet search at a fixed sheet count (solver/multi_sheet.hpp): np_nest plus
+//   warm_*           optional incumbent: warm_sheet[i] = sheet or -1, pose in the output frame; NULL = cold;
+//   flags            bit 0: later legs continue from the layout holding the largest valid subset instead of
+//                    the least-loss one;
+//   legs             bounded searches run one after the other (budget in `params` each, seed + 7919 * leg);
+//   checkpoint_path  optional file: resumed from when it exists, rewritten after every leg (`legs` = total);
+//   state_*          optional outputs, part_count each: the state to continue from (overlaps allowed).
+// Returns the best layout over all legs: complete and overlap-free, or else the valid subset with the most
+// placed area (missing parts have sheet id -1), never less than the valid part of the incumbent.
+// rc 0 = all parts placed overlap-free, 1 = partial or cancelled, 2 = bad input. Uniform sheet sizes only.
+NP_EXPORT int np_nest_multi(
+    int           part_count,
+    const int*    part_vertex_counts,
+    const double* part_xy,
+    const int*    part_rotations,
+    const int*    warm_sheet,
+    const double* warm_tx,
+    const double* warm_ty,
+    const double* warm_angle,
+    int           sheet_count,
+    const int*    sheet_outer_vertex_counts,
+    const double* sheet_outer_xy,
+    const int*    sheet_hole_counts,
+    const int*    hole_vertex_counts,
+    const double* hole_xy,
+    const int*    part_hole_counts,
+    const int*    part_hole_vertex_counts,
+    const double* part_hole_xy,
+    const NpParams* params,
+    int           flags,
+    int           legs,
+    const char*   checkpoint_path,
+    double*       out_tx,
+    double*       out_ty,
+    double*       out_angle,
+    int*          out_sheet_id,
+    int*          out_n_sheets,
+    double*       state_tx,
+    double*       state_ty,
+    double*       state_angle,
+    int*          state_sheet);
+
+
 NP_EXPORT int np_nest_prio(
     int           part_count,
     const int*    part_vertex_counts,

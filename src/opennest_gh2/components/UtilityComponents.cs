@@ -4,18 +4,18 @@ using System.Linq;
 using Grasshopper2.Components;
 using Grasshopper2.Parameters;
 using Grasshopper2.UI;
+using Grasshopper2.UI.Icon;
 using GrasshopperIO;
 using Rhino.Geometry;
 
 namespace opennest_gh2.components
 {
-    // Project to Plane: project a curve to its best-fit plane.
     [IoId("3278ccf2-1258-1478-ae14-1b125e166bbd")]
-    public class ProjectComponent : Component
+    public sealed class ProjectComponent : Component
     {
         public ProjectComponent() : base(new Nomen("Project to Plane", "Project a polyline onto its best-fit plane.", "OpenNest", "Util")) { }
         public ProjectComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("project.svg");
+        protected override IIcon IconInternal => NestIcon.Load("project");
 
         protected override void AddInputs(InputAdder inputs) => inputs.AddCurve("Polyline", "P", "Curve to project.");
         protected override void AddOutputs(OutputAdder outputs)
