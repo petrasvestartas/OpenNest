@@ -344,6 +344,18 @@ struct OverlapTracker {
         for (usize i = 0; i < size; ++i) if (pair_collisions.at(idx, i).loss > 0.0f) return true;
         return false;
     }
+    // has_loss for every part at once, by tracker index: one pass over the pair matrix. Asking has_loss part by
+    // part reads every pair twice and computes its index each time, which showed with some hundred parts.
+    std::vector<char> parts_with_loss() const {
+        std::vector<char> flagged(size, 0);
+        usize k = 0;                                   // data index of (row, col), col >= row, as calc_idx
+        for (usize row = 0; row < size; ++row)
+            for (usize col = row; col < size; ++col, ++k)
+                if (pair_collisions.data[k].loss > 0.0f) flagged[row] = flagged[col] = 1;
+        for (usize i = 0; i < size; ++i)
+            if (container_collisions[i].loss > 0.0f || hole_collisions[i].loss > 0.0f) flagged[i] = 1;
+        return flagged;
+    }
     f32 get_weighted_loss(PartKey pk) const {
         usize idx = idx_of(pk);
         f32 w = 0.0f;

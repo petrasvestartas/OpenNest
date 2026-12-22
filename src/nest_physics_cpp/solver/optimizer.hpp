@@ -116,8 +116,9 @@ struct RelaxWorker {
     // Algorithm 5
     SepStats relax_parts() {
         std::vector<PartKey> candidates;
+        const std::vector<char> with_loss = ct.parts_with_loss();
         prob.layout.placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
-            if (ct.has_loss(pk)) candidates.push_back(pk);
+            if (with_loss[ct.idx_of(pk)]) candidates.push_back(pk);
         });
         rng.shuffle(candidates);
 
