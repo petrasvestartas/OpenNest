@@ -12,6 +12,9 @@
 #include <cstdlib>
 #include <atomic>
 #include <optional>
+#include <map>
+#include <cstring>
+#include <cstdint>
 
 using namespace nest;
 
@@ -61,6 +64,21 @@ static std::vector<Point> clean_ring(std::vector<Point> pts) {
     for (auto& p : pts) if (clean.empty() || !(clean.back() == p)) clean.push_back(p);
     if (!clean.empty() && clean.size() >= 2 && clean.front() == clean.back()) clean.pop_back();
     return clean;
+}
+
+// Exact identity of a part's input: its rotation setting and the bit pattern of every coordinate.
+static std::vector<uint32_t> outline_bits(const std::vector<Point>& pts, int rotation_count) {
+    std::vector<uint32_t> key;
+    key.reserve(1 + 2 * pts.size());
+    key.push_back((uint32_t)rotation_count);
+    for (const Point& p : pts) {
+        uint32_t bx, by;
+        std::memcpy(&bx, &p.x, sizeof bx);
+        std::memcpy(&by, &p.y, sizeof by);
+        key.push_back(bx);
+        key.push_back(by);
+    }
+    return key;
 }
 
 static std::vector<Point> read_poly(const double* xy, int nverts, int& cursor) {
@@ -910,6 +928,7 @@ static int np_nest_impl(
         g_holes_first = (P.part_holes_mode >= 2) && have_part_holes;
         if (const char* e = std::getenv("NP_HOLES_FIRST")) g_holes_first = (std::atoi(e) != 0) && have_part_holes;
         int phvcur = 0, phcur = 0;
+        std::map<std::vector<uint32_t>, std::pair<Part, Point>> prepared;   // outline bits -> (part, input centroid)
         for (int i = 0; i < part_count; ++i) {
             std::vector<Point> pts = read_poly(part_xy, part_vertex_counts[i], pcur);
             std::vector<std::vector<Point>> phs;
@@ -925,7 +944,20 @@ static int np_nest_impl(
             // Per-part rotation override: N>0 restricts this part to N discrete orientations
             // (RotationRange::discrete_of); 0/NULL keeps free continuous rotation as before.
             int rot_n = (part_rotations && part_rotations[i] > 0) ? part_rotations[i] : 0;
-            auto p = build_part(parts.size(), std::move(pts), &cc, &mc, rot_n);
+            // Equal outlines are prepared once. The host's Copies input sends the same outline n times, and
+            // cleaning, simplifying and covering an outline with poles is the costly part of the set-up (a quarter
+            // of a short run with 300 parts). The key is the exact bit pattern of the input, so a reused part is
+            // the part build_part would have returned; its shapes are shared, they are never changed afterwards.
+            std::vector<uint32_t> outline_key = outline_bits(pts, rot_n);
+            std::optional<Part> p;
+            if (auto hit = prepared.find(outline_key); hit != prepared.end()) {
+                p = hit->second.first;
+                p->id = parts.size();
+                cc = hit->second.second;
+            } else {
+                p = build_part(parts.size(), std::move(pts), &cc, &mc, rot_n);
+                if (p) prepared.emplace(std::move(outline_key), std::make_pair(*p, cc));
+            }
             // E1: mandatory flag (np_nest_prio). Only the fit-1 priority path reads it (see prio_mode below);
             // set only there, so fit modes 0 / 2 never see a non-zero priority.
             if (p && part_priority && part_priority[i] > 0 && prio_fit1) p->priority = 1;
