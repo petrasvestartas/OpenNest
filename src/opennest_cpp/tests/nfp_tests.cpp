@@ -252,8 +252,8 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// NestConfig::orderSearch = false: no GA operator may change the sequence of parts (the hook for a
-// "keep input order" option). With it on, and dedupIndividuals, no two individuals of a run repeat.
+// NestConfig::inputOrder: no GA operator may change the sequence of parts (also not the
+// search extras). With it off, and dedupIndividuals, no two individuals of a run repeat.
 static void test_order_search_switch_and_dedup() {
     std::vector<std::shared_ptr<NFP>> adam;
     for (int i = 0; i < 12; i++) {
@@ -272,7 +272,7 @@ static void test_order_search_switch_and_dedup() {
     cfg.rotations = 4;
     cfg.seed = 7;
     for (bool extras : {false, true}) {
-        cfg.orderSearch = false;
+        cfg.inputOrder = true;
         cfg.dedupIndividuals = extras;
         cfg.insertMutationRate = extras ? 1.0 : 0.0;
         GeneticAlgorithm fixed(adam, cfg);
@@ -286,7 +286,7 @@ static void test_order_search_switch_and_dedup() {
             fixed.generation();
         }
     }
-    cfg.orderSearch = true;
+    cfg.inputOrder = false;
     cfg.dedupIndividuals = true;
     cfg.insertMutationRate = 0.3;
     cfg.tryAllRotations = true;       // 4 orientations all tried: genes do not distinguish individuals

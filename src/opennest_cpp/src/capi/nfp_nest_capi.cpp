@@ -93,7 +93,6 @@ NestConfig toConfig(const NfpParams* p) {
         if (p->tryAllRotations >= 0)  c.tryAllRotations = p->tryAllRotations != 0;
         // Part-aware orientation candidates (faithful mode keeps the canonical grid: forced off).
         c.heightWeight = envNumber("NFP_X_HEIGHTWEIGHT", c.heightWeight);
-        c.orderSearch = envNumber("NFP_X_ORDERSEARCH", c.orderSearch) != 0;
         c.policyGene = envNumber("NFP_X_POLICYGENE", c.policyGene) != 0;
         c.fitnessHeightWeight = envNumber("NFP_X_FITNESSHEIGHTWEIGHT", c.fitnessHeightWeight);
         c.dedupIndividuals = envNumber("NFP_X_DEDUPINDIVIDUALS", c.dedupIndividuals) != 0;
