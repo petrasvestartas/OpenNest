@@ -1,6 +1,7 @@
 // Regression tests of the geometry kernel and the overlap loss (headers only, no DLL, no test framework).
 // Cases marked (jagua-rs) are the ones fixed upstream in jagua-rs 2.0.0 (#137, #138), re-expressed for this port.
 #include "../solver/driver.hpp"
+#include "../solver/contact_skin.hpp"
 #include <cstdio>
 #include <cstring>
 
@@ -181,12 +182,50 @@ static void outline() {
     CHECK(!brute_overlap(c, sq.collision_shape->transform_clone(RigidTransform(0, 27 + cs.x, 40 + cs.y).compose())));   // between two teeth
 }
 
+// The exit check: touching is not overlapping, also when one of the two parts cannot be shrunk.
+static void contact_skin() {
+    // a plate with a fin thinner than the smallest skin tried: no verified shrink exists for it
+    const Polygon plate = poly({{0, 0}, {3000, 0}, {3000, 1500}, {1500.004f, 1500}, {1500.004f, 1500.5f}, {1500, 1500.5f},
+                                {1500, 1500}, {0, 1500}});
+    const std::optional<Polygon> plate_skin = shrink_verified(plate);
+    CHECK(!plate_skin.has_value());
+    const Polygon touching = poly(rect(3000, 100, 200, 300)), inside = poly(rect(2995, 100, 200, 300));
+    const std::optional<Polygon> ts = shrink_verified(touching), is = shrink_verified(inside);
+    CHECK(ts.has_value() && is.has_value());
+    CHECK(!real_overlap(plate, touching, nullptr, ts ? &*ts : nullptr));   // --old: reported as an overlap
+    CHECK(real_overlap(plate, inside, nullptr, is ? &*is : nullptr));      // 5 units deep: an overlap either way
+    CHECK(!real_overlap(touching, poly(rect(3200, 100, 50, 50)), ts ? &*ts : nullptr, nullptr));
+
+    // brute_overlap skips edges that cannot reach the other part's box: same answer as testing every edge pair
+    Rng rng(7);
+    int differ = 0, hits = 0;
+    for (int k = 0; k < 4000; ++k) {
+        auto blob = [&](f32 cx, f32 cy) {
+            std::vector<Point> v;
+            const int n = 5 + (int)rng.random_range_usize(0, 8);
+            for (int i = 0; i < n; ++i) {
+                const f32 a = 2.0f * PI_F * (f32)i / (f32)n, r = rng.random_range_f32(4, 12);
+                v.push_back(Point(cx + r * std::cos(a), cy + r * std::sin(a)));
+            }
+            return poly(v);
+        };
+        const Polygon a = blob(0, 0), b = blob(rng.random_range_f32(-22, 22), rng.random_range_f32(-22, 22));
+        bool naive = false;
+        for (usize i = 0; i < a.n_vertices() && !naive; ++i)
+            for (usize j = 0; j < b.n_vertices() && !naive; ++j) naive = collides(a.edge(i), b.edge(j));
+        if (!naive) naive = collides(a, b.poi.center) || collides(b, a.poi.center);
+        differ += naive != brute_overlap(a, b);
+        hits += naive;
+    }
+    CHECK(differ == 0 && hits > 400 && hits < 3600);
+}
+
 // --old: run with the pre-2026-12 behaviour; the cases that then FAIL are the defects the switches fix.
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--old") == 0)
-        g_geom_fixes = g_robust_contain = g_exact_fit = g_area_loss = g_simpl_sym = false;
+        g_geom_fixes = g_robust_contain = g_exact_fit = g_area_loss = g_simpl_sym = g_post_fixes = false;
     for (int i = 1; i < argc; ++i) if (std::strcmp(argv[i], "-v") == 0) g_verbose_test = true;
-    geometry(); parts(); placement_limit(); containment(); loss(); outline();
+    geometry(); parts(); placement_limit(); containment(); loss(); outline(); contact_skin();
     std::printf(g_failed ? "np_geom_test: %d FAILED\n" : "np_geom_test: all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

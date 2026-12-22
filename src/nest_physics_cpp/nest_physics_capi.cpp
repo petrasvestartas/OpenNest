@@ -1,6 +1,7 @@
 // Implementation of the nest_physics C ABI (see nest_physics_capi.h). Drives the SAME solver as the
 // CLI exe via solver/driver.hpp (sparrow's area overlap proxy).
 #include "solver/driver.hpp"
+#include "solver/contact_skin.hpp"
 #include "solver/bin_driver.hpp"
 #include "solver/group_fill.hpp"
 #include "nest_physics_capi.h"
@@ -124,6 +125,25 @@ static f32 g_test_poke = 0.0f;
 static f32 g_test_shift = 0.0f;
 #endif
 
+// Orientations a post-pass (fill_cavities, precompute_hole_pairs, fill_sheet_gaps) may try for `part`: its own
+// permitted angles when its rotation is restricted (at most `n` of them, evenly picked), `n` equal steps when it
+// rotates freely. These passes used to try `n` equal steps for every part, so a part with a fixed or limited
+// rotation (grain direction) came back turned by a multiple of 360 / n degrees.
+static std::vector<f32> post_pass_angles(const Part& part, int n) {
+    std::vector<f32> out;
+    if (n < 1) n = 1;
+    if (!g_post_fixes || part.allowed_rotation.kind == RotationKind::Continuous) {
+        for (int r = 0; r < n; ++r) out.push_back(6.28318530718f * (f32)r / (f32)n);
+    } else if (part.allowed_rotation.kind == RotationKind::Discrete && !part.allowed_rotation.discrete.empty()) {
+        const std::vector<f32>& d = part.allowed_rotation.discrete;
+        const usize m = std::min(d.size(), (usize)n);
+        for (usize k = 0; k < m; ++k) out.push_back(d[k * d.size() / m]);
+    } else {
+        out.push_back(0.0f);
+    }
+    return out;
+}
+
 // FILL-HOLES post-pass: relocate smaller placed parts INTO larger parts' cavities wherever they fit
 // with no overlap. The width-minimizing relaxation only uses a hole when it shrinks the strip; on a
 // roomy sheet it leaves parts in open space. This pass actively pulls them into cavities (material
@@ -136,7 +156,6 @@ static void fill_cavities(Sheets& res, const std::vector<std::pair<Part, usize>>
     auto& P = res.placements;
     int N = (int)P.size();
     if (N == 0) return;
-    const f32 TWO_PI = 6.28318530718f;
     const int NROT = 16;    // orientations tried when fitting a part into a cavity (handles parts that only fit rotated)
     const int G = 24;       // position-grid resolution inside a cavity
 
@@ -181,12 +200,13 @@ static void fill_cavities(Sheets& res, const std::vector<std::pair<Part, usize>>
         if (relocated[si]) continue;
         usize sc = P[si].color_id; if (sc >= parts.size()) continue;
         const Polygon& sshape = *parts[sc].first.collision_shape;
+        const std::vector<f32> sangles = post_pass_angles(parts[sc].first, NROT);
         bool done = false;
         for (auto& cav : cavities) {
             if (done) break;
             if (cav.host == si || sshape.area >= cav.area) continue;     // not its own hole; must be smaller than the cavity
-            for (int r = 0; r < NROT && !done; ++r) {
-                f32 ang = TWO_PI * (f32)r / (f32)NROT;
+            for (usize r = 0; r < sangles.size() && !done; ++r) {
+                f32 ang = sangles[r];
                 Polygon srot = sshape.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());   // rotate about origin
                 if (srot.bbox.width() > cav.poly.bbox.width() + 1e-3f ||
                     srot.bbox.height() > cav.poly.bbox.height() + 1e-3f) continue;
@@ -306,97 +326,6 @@ static void drop_invalid_placements(Sheets& res, const std::vector<std::pair<Par
 // (min_bounding_height now lives in solver/driver.hpp — greedy_fill needs it too, to defer a part that
 //  is too tall for THIS sheet to a later, taller one.)
 
-// TANGENTIAL CONTACT vs REAL INTERPENETRATION. brute_overlap() is a boolean edge-intersection test, so two
-// parts that merely TOUCH count as overlapping — and touching is the desired outcome of a tight nest. (Wired
-// straight to a user-facing warning it fired on ~2/3 of provably clean layouts in the bench.) Shrinking both
-// polygons by a thin skin opens tangential contacts while leaving any interpenetration deeper than the skin
-// untouched, which is the question a host actually wants answered.
-//
-// The skin thickness is OVERLAP_EPS_FRAC x HALF THE SHORTER BBOX SIDE, so it is relative to the part and
-// means the same thing in a millimetre document and a metre one. On a 400x300 part that is 0.15 units.
-// Two parts are reported as overlapping from a penetration of d_a + d_b upward and stay quiet below it:
-// measured on a 500-wide U against a 20-thick bar pushed into its channel floor, quiet at 0.10 units of
-// penetration and reported from 0.26 = 0.25 + 0.01, exactly the sum of the two skins.
-static const f32 OVERLAP_EPS_FRAC = 1e-3f;
-
-// UNIFORM INWARD OFFSET (miter joins, limited). This replaces "scale the polygon toward its area
-// centroid", which is NOT an erosion for a concave part: the centroid of a U / C / ring segment lies
-// OUTSIDE the material, so scaling toward it moves the concave walls OUTWARD into the channel. Measured
-// on a 500x500 U with 150-thick legs, 4 of the 8 "eroded" vertices ended up OUTSIDE the original, up to
-// 0.10 units into the channel (0.15 on a C) — so a bar lying in that channel with a real 0.01-0.05 unit
-// gap was reported as an overlapping pair. A genuine inward offset gives 0.0000 excursion on the same
-// shapes, i.e. shrink(P) really is a subset of P.
-// Reproducible end-to-end through the shipped ABI with np_bench: --shape=u / --shape=c at
-// --holes=0 (no holes anywhere, so the hole exemption is not involved) disagreed with the harness's
-// independent material-overlap measurement on 7 of 24 U/C runs with the centroid version and 0 of 24
-// with this one, on byte-identical layouts.
-//
-// CCW is guaranteed by Polygon::create (it reverses on negative area), so the interior is on the LEFT of
-// every edge and the inward unit normal of edge (v_i -> v_i+1) is (-dy, dx)/|e|. The offset vertex is the
-// intersection of the two offset edge lines (the standard miter formula); the limit clamps the spike at
-// very sharp corners, which only makes the shrink more conservative there.
-static std::optional<Polygon> offset_inward(const Polygon& p, f32 d) {
-    usize n = p.n_vertices();
-    if (n < 3 || !(d > 0.0f)) return std::nullopt;
-    std::vector<Point> nrm(n);
-    for (usize i = 0; i < n; ++i) {
-        const Point& a = p.vertices[i];
-        const Point& b = p.vertices[(i + 1) % n];
-        f32 dx = b.x - a.x, dy = b.y - a.y;
-        f32 len = std::sqrt(dx * dx + dy * dy);
-        if (!(len > 0.0f)) return std::nullopt;
-        nrm[i] = Point(-dy / len, dx / len);
-    }
-    const f32 MITER_LIMIT = 4.0f;
-    std::vector<Point> out(n);
-    for (usize i = 0; i < n; ++i) {
-        const Point& n0 = nrm[(i + n - 1) % n];   // edge INTO vertex i
-        const Point& n1 = nrm[i];                 // edge OUT of vertex i
-        f32 den = 1.0f + (n0.x * n1.x + n0.y * n1.y);
-        f32 sx, sy;
-        if (den <= 1e-6f) { sx = n1.x; sy = n1.y; }          // ~180 deg spike: step along one normal
-        else {
-            sx = (n0.x + n1.x) / den; sy = (n0.y + n1.y) / den;
-            f32 m = std::sqrt(sx * sx + sy * sy);
-            if (m > MITER_LIMIT) { sx = sx / m * MITER_LIMIT; sy = sy / m * MITER_LIMIT; }
-        }
-        out[i] = Point(p.vertices[i].x + d * sx, p.vertices[i].y + d * sy);
-    }
-    try { return Polygon::create(std::move(out)); } catch (...) { return std::nullopt; }
-}
-
-// Certificate that `in` lies wholly within `out`: every vertex inside and no edge crossing. For two
-// simple polygons that is exactly the subset relation.
-static bool poly_subset(const Polygon& in, const Polygon& out) {
-    for (const auto& v : in.vertices) if (!collides(out, v)) return false;
-    for (usize i = 0; i < in.n_vertices(); ++i)
-        for (usize j = 0; j < out.n_vertices(); ++j)
-            if (collides(in.edge(i), out.edge(j))) return false;
-    return true;
-}
-
-// Shrink a placed part by the contact skin, VERIFIED to be a subset. The offset can only fail on a
-// feature thinner than twice the skin (it would self-intersect, or the step falls below f32 resolution
-// at sheet-scale coordinates); back the distance off and, if even that fails, decline — every caller
-// then falls back to the strict, un-shrunk test, which is the conservative direction.
-// (Measured: a 1000 x 0.05 sliver declines and falls back — its nominal skin, 2.5e-5, is below the f32
-// resolution of a coordinate near 1000; U, C, L, plus and rect all verify as a subset on the first try.)
-static std::optional<Polygon> shrink_verified(const Polygon& p) {
-    f32 d = OVERLAP_EPS_FRAC * 0.5f * min_f(p.bbox.width(), p.bbox.height());
-    for (int k = 0; k < 4 && d > 0.0f; ++k, d *= 0.25f) {
-        auto s = offset_inward(p, d);
-        if (s && s->area > 0.0f && poly_subset(*s, p)) return s;
-    }
-    return std::nullopt;
-}
-
-// `sa`/`sb` are the pre-shrunk copies of `a`/`b` (nullptr => the shrink declined for that one, so use
-// the strict test). Callers shrink ONCE per placed part and reuse it across every pair.
-static bool real_overlap(const Polygon& a, const Polygon& b, const Polygon* sa, const Polygon* sb) {
-    if (!sa || !sb) return brute_overlap(a, b);   // degenerate: fall back to the strict test
-    return brute_overlap(*sa, *sb);
-}
-
 // HOLE-NESTED CONTAINMENT — "is `inner` legitimately sitting INSIDE `hole`?"
 //
 // The final verification below tests parts against each other using `collision_shape`, which is the SOLID
@@ -476,7 +405,6 @@ static std::vector<HolePair> precompute_hole_pairs(
     int N = (int)parts.size();
     deferred.assign((size_t)N, 0);
     std::vector<HolePair> pairs;
-    const f32 TWO_PI = 6.28318530718f;
     const int NROT = 16, G = 24;
     for (int h = 0; h < N; ++h) {
         if ((usize)h >= part_holes_centered.size()) continue;
@@ -495,8 +423,9 @@ static std::vector<HolePair> precompute_hole_pairs(
                 if (deferred[(size_t)s]) continue;
                 const Polygon& ss = *parts[(size_t)s].first.collision_shape;
                 bool done = false;
-                for (int r = 0; r < NROT && !done; ++r) {
-                    f32 ang = TWO_PI * (f32)r / (f32)NROT;
+                const std::vector<f32> sangles = post_pass_angles(parts[(size_t)s].first, NROT);
+                for (usize r = 0; r < sangles.size() && !done; ++r) {
+                    f32 ang = sangles[r];
                     Polygon srot = ss.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
                     if (srot.bbox.width() > hole.bbox.width() + 1e-3f || srot.bbox.height() > hole.bbox.height() + 1e-3f) continue;
                     f32 spanx = hole.bbox.width() - srot.bbox.width(), spany = hole.bbox.height() - srot.bbox.height();
@@ -544,7 +473,6 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
     int N = (int)P.size();
     int ns = res.n_sheets > 0 ? res.n_sheets : 1;
     if (N < 2 || ns < 2) return;                 // only meaningful when there's a later sheet to pull from
-    const f32 TWO_PI = 6.28318530718f;
     int NROT = 24, G = 40;                        // rotations x position-grid resolution per candidate (fine,
                                                   // so fragmented frame gaps are actually found). Env-tunable.
     if (const char* e = std::getenv("NP_GAP_ROT")) { int v = std::atoi(e); if (v > 0) NROT = v; }
@@ -580,8 +508,9 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
             usize sc = P[si].color_id; if (sc >= parts.size()) continue;
             const Polygon& sshape = *parts[sc].first.collision_shape;
             bool placed = false;
-            for (int r = 0; r < NROT && !placed; ++r) {
-                f32 ang = TWO_PI * (f32)r / (f32)NROT;
+            const std::vector<f32> sangles = post_pass_angles(parts[sc].first, NROT);
+            for (usize r = 0; r < sangles.size() && !placed; ++r) {
+                f32 ang = sangles[r];
                 Polygon srot = sshape.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
                 if (srot.bbox.width() > tw + 1e-3f || srot.bbox.height() > th + 1e-3f) continue;
                 f32 spanx = tw - srot.bbox.width(), spany = th - srot.bbox.height();
@@ -625,6 +554,72 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
     for (int s = 0; s < ns2; ++s) if (used[s]) remap[s] = next++;
     for (auto& p : P) if (p.sheet >= 0 && p.sheet < ns2 && remap[p.sheet] >= 0) p.sheet = remap[p.sheet];
     res.n_sheets = next > 0 ? next : res.n_sheets;
+}
+
+// LEFTOVER pass (NP_POST_FIXES): parts that ended without a sheet are tried once more, largest first, on every
+// sheet that is in use and then on the sheets still unused (up to `max_sheets`), with the same grid search and the
+// same exact tests as fill_sheet_gaps. fill_sheet_gaps only moves parts that already have a sheet, so a part cut
+// off by the sheet-by-sheet fill, or taken back off a sheet by drop_invalid_placements, used to stay unplaced
+// even when it fitted beside the parts already placed or an empty sheet was left.
+static void place_leftovers(Sheets& res, const std::vector<std::pair<Part, usize>>& parts,
+                            const std::vector<std::vector<Polygon>>& per_sheet_holes,
+                            f32 sheet_w, f32 sheet_h, const SheetDims* dims, int max_sheets) {
+    if (!g_post_fixes || !g_fill_gaps) return;
+    auto& P = res.placements;
+    std::vector<char> has(parts.size(), 0);
+    for (const auto& pl : P) if ((usize)pl.color_id < parts.size() && pl.sheet >= 0) has[pl.color_id] = 1;
+    std::vector<usize> left;
+    for (usize i = 0; i < parts.size(); ++i) if (!has[i] && parts[i].first.collision_shape) left.push_back(i);
+    if (left.empty()) return;
+    std::stable_sort(left.begin(), left.end(), [&](usize a, usize b) {
+        return parts[a].first.collision_shape->area > parts[b].first.collision_shape->area; });
+    int NROT = 24, G = 40;
+    if (const char* e = std::getenv("NP_GAP_ROT")) { int v = std::atoi(e); if (v > 0) NROT = v; }
+    if (const char* e = std::getenv("NP_GAP_GRID")) { int v = std::atoi(e); if (v > 0) G = v; }
+    const int ns = std::max(res.n_sheets, 0);
+    const int n_try = std::max(ns, max_sheets);
+    std::vector<std::vector<Polygon>> occ((usize)n_try);
+    for (const auto& pl : P)
+        if (pl.sheet >= 0 && pl.sheet < n_try && (usize)pl.color_id < parts.size())
+            occ[(usize)pl.sheet].push_back(parts[pl.color_id].first.collision_shape->transform_clone(pl.d_transf.compose()));
+    for (usize sc : left) {
+        const Polygon& sshape = *parts[sc].first.collision_shape;
+        const std::vector<f32> sangles = post_pass_angles(parts[sc].first, NROT);
+        bool placed = false;
+        for (int ts = 0; ts < n_try && !placed; ++ts) {
+            if (g_cancel.load(std::memory_order_relaxed)) return;
+            const std::vector<Polygon>* holes = nullptr;
+            if (!per_sheet_holes.empty())
+                holes = &per_sheet_holes[(usize)ts < per_sheet_holes.size() ? (usize)ts : per_sheet_holes.size() - 1];
+            auto [tw, th] = dims_for(dims, ts, sheet_w, sheet_h);
+            for (usize r = 0; r < sangles.size() && !placed; ++r) {
+                const f32 ang = sangles[r];
+                Polygon srot = sshape.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
+                if (srot.bbox.width() > tw || srot.bbox.height() > th) continue;
+                const f32 spanx = tw - srot.bbox.width(), spany = th - srot.bbox.height();
+                for (int iy = 0; iy <= G && !placed; ++iy)
+                    for (int ix = 0; ix <= G && !placed; ++ix) {
+                        const f32 tx = -srot.bbox.x_min + spanx * (f32)ix / (f32)G;
+                        const f32 ty = -srot.bbox.y_min + spany * (f32)iy / (f32)G;
+                        Polygon cand = srot.transform_clone(AffineTransform::from_translation(tx, ty));
+                        if (cand.bbox.x_min < 0.0f || cand.bbox.y_min < 0.0f || cand.bbox.x_max > tw || cand.bbox.y_max > th) continue;
+                        bool bad = false;
+                        if (holes) for (const auto& h : *holes)
+                            if (bbox_overlap(cand.bbox, h.bbox) && brute_overlap(cand, h)) { bad = true; break; }
+                        if (bad) continue;
+                        for (const auto& o : occ[(usize)ts])
+                            if (bbox_overlap(cand.bbox, o.bbox) && brute_overlap(cand, o)) { bad = true; break; }
+                        if (bad) continue;
+                        SheetPlacement np;
+                        np.verts = cand.vertices; np.color_id = sc; np.sheet = ts; np.d_transf = RigidTransform(ang, tx, ty);
+                        P.push_back(std::move(np));
+                        occ[(usize)ts].push_back(std::move(cand));
+                        if (ts + 1 > res.n_sheets) res.n_sheets = ts + 1;
+                        placed = true;
+                    }
+            }
+        }
+    }
 }
 
 // FINAL VERIFICATION of a layout (exact brute force on the collision outlines): overlapping pairs on the same
@@ -807,6 +802,10 @@ static int np_nest_impl(
         if (const char* e = std::getenv("NP_SIMPL_MAXDEV")) { float v = (float)std::atof(e); g_simpl_maxdev = v > 0.0f ? v : 0.0f; }
         g_simpl_sym = !legacy;   // cap both directions, so that no notch deeper than the cap is closed (shape.hpp)
         if (const char* e = std::getenv("NP_SIMPL_SYM")) g_simpl_sym = (std::atoi(e) != 0);
+        g_post_fixes = !legacy;
+        if (const char* e = std::getenv("NP_POST_FIXES")) g_post_fixes = (std::atoi(e) != 0);
+        g_time_budget_total = !legacy;
+        if (const char* e = std::getenv("NP_TIME_BUDGET_TOTAL")) g_time_budget_total = (std::atoi(e) != 0);
         g_strip_full_budget = false;
         if (const char* e = std::getenv("NP_STRIP_FULL_BUDGET")) g_strip_full_budget = (std::atoi(e) != 0);
         g_smart_rot_p = 0.5f;
@@ -1307,6 +1306,7 @@ static int np_nest_impl(
         // DROP INVALID: a part that doesn't actually fit (out of bounds / in a hole) is demoted to unplaced
         // (host shows it OUTSIDE the sheets) instead of wasting a fresh sheet on it.
         drop_invalid_placements(res, parts, holes_arg, sheet_w, sheet_h, &sheet_dims);
+        if (!warm) place_leftovers(res, parts, holes_arg, sheet_w, sheet_h, &sheet_dims, max_bins);
 
         // FINAL VERIFICATION of what the host is about to draw. Exact brute-force overlap between parts
         // sharing a sheet, plus a bounds test and a SHEET-KEEP-OUT test against THAT sheet, on the

@@ -80,9 +80,25 @@ still switches its lever off (`=0`) or sets a value; `NP_LEGACY=1` restores ever
 byte-identical to the pre-change engine on every np_bench `--dump` gate.
 
 Added 2026-12 (upstream sync, section below), all ON by default and all OFF under `NP_LEGACY=1`: `NP_PAIR_LOSS=area`,
-`NP_GEOM_FIXES=1`, `NP_EXACT_FIT=1`, `NP_ROBUST_CONTAIN=1`, `NP_LOSS_GUARD=1`. The first changes the packing
-(measured), the other four are bug fixes. With all five switched off the library is byte-identical to the
-2026-10 defaults on the np_bench `--dump` gates.
+`NP_GEOM_FIXES=1`, `NP_EXACT_FIT=1`, `NP_ROBUST_CONTAIN=1`, `NP_LOSS_GUARD=1`, `NP_SIMPL_SYM=1`, `NP_POST_FIXES=1`,
+`NP_TIME_BUDGET_TOTAL=1`. The first changes the packing (measured), the others are bug fixes. With all of them
+switched off the library is byte-identical to the 2026-10 defaults on the np_bench `--dump` gates.
+
+- `NP_SIMPL_SYM=0` measure the outline cap (`NP_SIMPL_MAXDEV`) from the collision outline to the drawn one only.
+  Default: both directions, so no notch or other feature deeper than the cap is closed, however narrow.
+  `NP_SIMPL_REPORT=1` prints per part the deviation, the deepest lost feature and the cap.
+- `NP_POST_FIXES=0` old behaviour of the passes after the nest: hole and gap filling try 16 / 24 equal angles for
+  every part (turning parts whose rotation is fixed or limited), a pair counts as overlapping when the parts only
+  touch and one of them cannot be shrunk, and a part left without a sheet is not tried again.
+- `NP_TIME_BUDGET_TOTAL=0` (time budgets, sheet-by-sheet mode) give sheet 0 65 % and every further sheet 25 % of
+  the budget again. Default: the time that is left is divided over the sheets still expected, so the search of
+  all sheets together stays within the budget. Iteration budgets are not affected.
+- `NP_EXPL_STEP0=<fraction>` (default off) coarse-to-fine strip shrink: start with this step (0.02 = 2 %), halve it
+  on every failed separation until it is back at 0.1 %. About +1.4 points of strip density at equal CPU when a
+  pass has fewer than about a thousand rounds, level with the default on longer runs, about 35 % more CPU per
+  round (`EXPERIMENT_LOG_COLLISION.md` E12).
+- `NP_STRIP_FULL_BUDGET=1` (default off) a one-sheet run spends its whole budget on a shorter layout. By default
+  it stops after the first of three passes that fits the sheet, i.e. after 0.65 / 3 = 22 % of the budget.
 
 ## Part priorities (E1, `np_nest_prio`, fit_mode 1 only)
 `np_nest_prio(...)` = `np_nest` with one extra input right after `part_rotations`: `const int* part_priority`,

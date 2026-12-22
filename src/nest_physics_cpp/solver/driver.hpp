@@ -111,6 +111,10 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
 // after 13 s, a "12000 round" run after 2600 rounds). The switch is for strip benchmarks and for hosts that want
 // the remaining time spent on a tighter layout (larger offcut).
 inline bool g_strip_full_budget = false;
+// NP_TIME_BUDGET_TOTAL (default on, off under NP_LEGACY; time budgets only): greedy_fill keeps the search of all
+// sheets together within the time budget (see there). Iteration budgets are not touched: they are a unit of work
+// per sheet that hosts and the regression gates are calibrated on.
+inline bool g_time_budget_total = true;
 
 // Exact overlap test of two polygons: an edge pair that meets, or one polygon inside the other.
 // Containment is probed with the pole of inaccessibility, as the collision engine does. It used to be probed with
@@ -118,10 +122,26 @@ inline bool g_strip_full_budget = false;
 // an edge "outside". A part lying inside a larger one with its first vertex a few 1e-8 above the other's flush edge
 // therefore passed as "no overlap", and the final compaction, which bisects its slides with this test, could move a
 // part completely into another one (measured: blaz1, 28 parts, final_compact 1).
+// Only edges that reach the other polygon's bounding box can meet one of its edges, so the others are skipped
+// first; the edge test rejects on the same box comparison, so the result is the same as testing every pair.
+inline bool edge_misses_box(const Edge& e, const Rect& r) {
+    return max_f(min_f(e.start.x, e.end.x), r.x_min) > min_f(max_f(e.start.x, e.end.x), r.x_max) ||
+           max_f(min_f(e.start.y, e.end.y), r.y_min) > min_f(max_f(e.start.y, e.end.y), r.y_max);
+}
 inline bool brute_overlap(const Polygon& a, const Polygon& b) {
-    for (usize i = 0; i < a.n_vertices(); ++i)
-        for (usize j = 0; j < b.n_vertices(); ++j)
-            if (collides(a.edge(i), b.edge(j))) return true;
+    thread_local std::vector<Edge> near_b;
+    near_b.clear();
+    for (usize j = 0; j < b.n_vertices(); ++j) {
+        const Edge e = b.edge(j);
+        if (!edge_misses_box(e, a.bbox)) near_b.push_back(e);
+    }
+    if (!near_b.empty())
+        for (usize i = 0; i < a.n_vertices(); ++i) {
+            const Edge e = a.edge(i);
+            if (edge_misses_box(e, b.bbox)) continue;
+            for (const Edge& f : near_b)
+                if (collides(e, f)) return true;
+        }
     if (g_robust_contain) return collides(a, b.poi.center) || collides(b, a.poi.center);
     if (collides(a, b.vertices[0]) || collides(b, a.vertices[0])) return true;
     return false;
@@ -655,6 +675,7 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
     DummySolListener dummy;
     SolutionListener* listener = publish_live ? (SolutionListener*)&prog : (SolutionListener*)&dummy;
 
+    const double t_start = now_seconds();
     int sheet = 0;
     while (!remaining.empty() && sheet < max_bins) {
         bool cancel_now = g_cancel.load(std::memory_order_relaxed);
@@ -663,6 +684,20 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
         double b = (sheet == 0) ? total_budget * 0.65 : total_budget * 0.25;
         int passes = (sheet == 0) ? 3 : 2;
         if (g_strip_full_budget && max_bins == 1) b = total_budget;
+        if (g_time_budget_total && !g_iter_mode) {
+            // Time budgets: the shares above add up to 0.65 + 0.25 per further sheet, so a 20 s budget on nine
+            // sheets ran for 53 s of search. Here every sheet gets its share of the time that is LEFT, by the
+            // number of sheets the remaining parts are expected to need (their area at 75 % fill), so the search
+            // of all sheets together stays within the budget. One sheet: 0.65 of the budget, as before.
+            double area_left = 0.0;
+            for (usize g : remaining) area_left += (double)parts[g].first.area();
+            const double per_sheet = 0.75 * (double)cur_w * (double)cur_h;
+            int n_est = per_sheet > 0.0 ? (int)std::ceil(area_left / per_sheet) : 1;
+            n_est = std::max(1, std::min(n_est, max_bins - sheet));
+            const double left = std::max(total_budget - (now_seconds() - t_start), 0.0);
+            b = std::min(sheet == 0 ? total_budget * 0.65 : left, 1.3 * left / (double)n_est);
+            b = std::max(b, 1e-3);
+        }
 
         // MIXED SIZES: a part whose minimum width exceeds THIS sheet's height cannot fit it at any
         // rotation. Defer it to a later (taller) sheet rather than feed it to a strip it can never
