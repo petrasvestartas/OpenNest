@@ -8,6 +8,153 @@ GitHub Releases. Each entry describes what the release actually changed.
 > the previous tag), so a clear commit subject per push becomes the changelog line — refine an entry
 > here anytime if you want more detail.
 
+## [2.97.0.0] - 2026-12-22
+- ci: the Yak tool also needs the .NET 10 desktop runtime
+- build: Grasshopper 1 and the Rhino command for Rhino 8 only, Grasshopper 2 for Rhino 9; current Yak tool
+- docs: example files tried in Rhino 9; hide OpenNest Constructive when its solver library is missing
+- feat(grasshopper2): loads by itself in Rhino 9 for Windows; fix empty Options and files of older releases
+- docs(grasshopper): neutral date in the two example files
+- docs(grasshopper): examples for rotation limits per group and for the order of parts
+- docs(examples): C++ and C# example with a rotation limit per part and a fixed order
+- nfp: of equivalent angles the smallest is evaluated; speed notes
+- research: where the time goes in the collision solver, what changed, what is proposed
+- speed(collision): gap filling skips a search that failed for a copy of the same part on that sheet
+- fix(collision): a stopped run ends at once and loses no part
+- tools(collision): np_prof --cancel-at stops the solver after some seconds and profiles what runs after the stop
+- speed(collision): parts with a loss are found in one pass over the pair matrix per round
+- research: where the time goes in the tests, the core, the 3D engine and the part-by-part solver
+- tools(collision): np_prof_report --phases prints one table of the solver's phases
+- fix(opennest_job): the two stages of modes 2 and 3 share a time budget (40 % / rest)
+- fix(collision): mode 3 keeps a time budget: chains and baseline share it, strip runs stop at the phase end
+- bench3dm: the geometry test runs with the current rhino3dm
+- tools: one command builds the engines and runs the quick or the full set of tests
+- bench3dm: two engine tests run without a Windows build
+- nfp: the validity sweep fails when a layout is invalid
+- nfp: test of the symmetry order used to skip equivalent angles
+- nfp: angles at which a symmetric part looks the same are evaluated once (changes layouts)
+- input order test: one-thread runs use one thread, two processes, --quick
+- opennest_job: say so when the wall time ends before there is a layout
+- test(collision): np_speed_equiv_test compares every speed short cut with the plain code (randomised)
+- speed(collision): point in polygon skips edges clearly above or below the ray; pole search takes one square root per node
+- speed(collision): edge against the four quadrants decided per column and row when no bisector is needed
+- speed(collision): engine restore finds an obstacle through its part key, not by n x n comparison
+- docs(gh2): Grasshopper 2 needs Rhino 9, which is released
+- fix(gh2): Rhino Objects without closed polylines gives an empty result instead of an error
+- ci(gh2): Grasshopper 2 only in the Rhino 9 packages
+- test(gh2): check the Grasshopper 2 plug-in without Rhino
+- nfp: remember that a part does not fit a sheet at an angle
+- nfp: an orientation with no free position on a sheet is not tried again on that sheet
+- refactor(gh2): icons through the SVG reader of Grasshopper 2
+- fix(gh2): follow the rules of the Grasshopper 2 guide in every component
+- nfp: contact scoring tests only the edges near the candidate (same sums, 12 % less CPU)
+- feat(gh2): build on the released Grasshopper 2 of Rhino 9
+- components: objects are matched to outlines through their boxes
+- nfp: NFP_PROFILE=2 prints best fitness per generation and how many individuals were new; notes
+- speed(collision): quadtree registration moves child obstacles instead of copying their edge lists
+- speed(collision): pole sums stop once a pose is certainly worse; collector is a stamped list
+- speed(collision): equal outlines are prepared once (Copies input)
+- speed(collision): progress listener reads the snapshot, no engine rebuild per report
+- tools(collision): np_prof harness, stack sampler report and operation counters that compile out
+- preview: Rhino redraws only when the layout has changed
+- fix(geometry): sorting kept only the first 1001 curves of a part
+- core: the escape scan of curves skips far segments (same values)
+- core: benchmark with checksums, to compare two builds
+- 3D: equal orientations and hopeless copies are not searched again
+- 3D: no zero padding, real transforms, empty rows left out
+- 3D: distance field reads memory in order (same values)
+- 3D: bench that compares two builds of nest_spectral bit for bit
+- nfp: fixed-work timing tool and NFP_PROFILE work counters
+- nfp: simplifiedSearch with copies wrote transforms to the wrong copies
+- nfp: notes on bottom-left, the union defect and old-versus-new quality
+- fix: fixed and limited rotations kept by the hole and gap passes, metre jobs, sheet corners, false overlap verdicts, leftover parts
+- nfp: sweep tool covers rings, holes, sheet holes and many-point curves; equivalence test on more shapes
+- nfp: fix levelled union of convex pair sums (holes of one group cancelled another group's fill)
+- nfp: research notes for the validity, speed and search work
+- nfp: bottom-left placement as placementType 3 (0 to 2 unchanged)
+- nfp: convex-built NFPs keep the vertex-to-vertex positions on their outline as candidates
+- docs(research): forum complaints, plan, and a test for sheets of different sizes
+- nfp: levelled union of convex pair sums, bounding-box filter in contact scoring
+- docs: new page Common problems, from the questions on the forum
+- fix(gh): Rhino Objects and curve helpers without a document, with deleted objects or curved outlines
+- fix(gh): circles, rectangles and extrusions count as outlines; GH2 names open curves it leaves out
+- fix(gh): inputs that cannot be nested are left out and named, instead of stopping the component
+- fix(gh): Unroll takes surfaces, and text without points
+- nfp: exact pass of simplifiedSearch shares NFPs between copies; simplify_bench.py
+- fix(nest): batches that share sheets no longer overlap; NFP lists the sheets really used
+- fix: a sheet that took no part stays in the sheet output of the no-fit solver
+- fix(gh): show why a solve failed and how many parts were left out
+- fix(gh): find the solver libraries when the plug-in is loaded from memory (COFF)
+- docs: how to run the web service unit tests
+- fix(gh): Geometry Srf in definitions saved before Attributes became a tree
+- docs: where the all-in-one build puts the libraries
+- docs: Simplify component returns the simplified curve
+- docs(opennest1): placement and rotation notes below the table
+- docs: component, sheet and Rhino command pages match the code
+- docs: developer page describes the C++ core, Linux builds and the tests
+- docs: new page Speed and outline detail, with a real solver figure
+- docs(tooltips): correct Offset, Simplify, Hull, Batch, Packing, sheet and packing texts (text only)
+- nest_physics: outline cap in both directions (a deep narrow notch is no longer closed), NP_EXPL_STEP0, NP_STRIP_FULL_BUDGET
+- nfp: shape-keeping simplification, search on simplified outlines with an exact final pass, per-part placement rule
+- docs: audit, changelog and rules after the migration
+- fix(opennest1): Tolerance 0 nests the outlines as drawn, not their convex hulls
+- fix(core): CoreNative.cs compiles on its own again (nest_geo_harness links it)
+- chore: delete the old C# that the C++ core replaced
+- test(core): stored results for the ported pieces, rules for nests, batches and stop
+- test(core_parity): whole NFP, collision and constructive nests, old C# against C++
+- refactor(constructive): checks, input arrays and transforms of OpenNestConstructive run in C++
+- refactor(collision): input arrays, batches and result of OpenNestCollision come from C++; ESC stops all batches
+- refactor(nfp): tries, batches, input order and transforms of the NFP nests run in C++
+- feat(core): nesting jobs, from sheets and parts to engine input and world transforms
+- fix: four older bugs; new box packer written from scratch
+- nfp: exact-mode validity sweep tool; layout-derived orders (jostle) as a config option, off
+- nfp: search extras respect inputOrder (replaces the interim orderSearch switch)
+- docs: audit, GH2 output differences stated per component
+- fix(nfp): input order rounds the angle the sweep computed instead of recomputing it
+- feat(gh,command,wrappers): Input Order option for the NFP solver
+- feat(nfp): option to keep the input order (nfp_nest_ex, NfpOptions.inputOrder)
+- docs: audit updated with the state after the migration
+- fix(command): pass Compact as an int so opennest_commands builds again
+- nfp: end-to-end test for the fu exact-mode overlap (bare boundary sweep); placement-policy gene (off)
+- fix(capi): nfp_text_to_polylines reads UTF-8
+- refactor(core): sheet copies, overflow row and slit sides in C++
+- fix(nfp): input order rounds the angle the sweep computed instead of recomputing it
+- refactor(core): outline simplification in C++
+- nfp: orderSearch master switch; optional duplicate avoidance, insert mutation, clean fitness (all off by default)
+- refactor(core): box packing in C++
+- refactor(core): oriented bounding box and 3D convex hull in C++
+- nfp: research knob for the height term of the gravity score (NFP_X_HEIGHTWEIGHT), default unchanged
+- docs: show how to give groups of parts different rotation limits
+- feat(gh,command,wrappers): Input Order option for the NFP solver
+- feat(nfp): option to keep the input order (nfp_nest_ex, NfpOptions.inputOrder)
+- fix(command): pass Compact as an int so opennest_commands builds again
+- fix(gh,nfp): per-part Rotations limits hold for every part
+- refactor(core): hull, ring area, sheet frame, sheet rows and inscribed circle in C++
+- fix(gh,nfp): per-part Rotations limits hold for every part
+- fix(gh,nfp): per-part Rotations limits hold for every part
+- docs: describe the Input Order option of the NFP solver
+- docs: draw only connected objects in the wiring figures
+- nfp: pair NFP from convex pieces (two orders of magnitude faster); ring/disc and equivalence tests
+- docs: bring the source READMEs up to date
+- docs: document missing components, example files, C API, job and web service
+- docs: figures from real solver output and example files
+- docs: add script-made Grasshopper files for NestOptions and Constructive
+- examples: add multi-sheet, constructive and 3D code examples
+- feat(core): C++ core for shared geometry; ring offset and curve sampling moved from C#
+- nfp: fix parts placed inside other parts (deep-overlap hole fused with the NFP outline); symmetric NFP cache; Clipper inner-fit
+- build: nfp_nest can be added with add_subdirectory
+- docs: update 9 GH1 and 4 GH2 example files to the versions in the example zips
+- docs: audit of algorithmic code in C# and Python
+- nest_physics: fix the overlap missed by the final compaction; keep-out aware placement limit
+- nfp: headless job driver with independent validation, one thread cap (NFP_THREADS), section timers
+- nest_physics: checkpoint of the sparrow / jagua-rs 2.0.0 sync (recovered after a crash)
+- chore: move constructive reference archive to private records and use neutral wording
+- chore: neutral names for the reference-nester benchmark tools and labels
+- fix(opennest_job): solver-safe clearance geometry; feat(service): single-user edition
+- feat(service): Render blueprint and SIGTERM shutdown
+- feat(service): OpenNest web service, browser page and session_viewer previews
+- wip: solver, Grasshopper and benchmark work from Oct 2026
+- feat(opennest_job): headless JSON job runner for Linux/Windows servers
+
 ## [Unreleased]
 - **New: Grasshopper 2 loads by itself in Rhino 9 for Windows.** The Package Manager is all you need; nothing has to be loaded
   by hand any more. On a Mac the manual step stays for now.
