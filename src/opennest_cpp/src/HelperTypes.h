@@ -80,6 +80,8 @@ struct PopulationItem {
     // Placement-policy gene (NestConfig::policyGene): index into the engine's table of height
     // weights for the gravity score; -1 = the configured one.
     int policy = -1;
+    // Same, one per part (policyGene == 2); empty = not used. Travels with the part like its rotation.
+    std::vector<signed char> partPolicy;
 };
 
 // ---------- SheetPlacement ----------

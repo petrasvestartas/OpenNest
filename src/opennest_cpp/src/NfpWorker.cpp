@@ -1589,6 +1589,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         r->rotationCount = parts[i]->rotationCount;
         r->ownAngles = parts[i]->ownAngles;
         r->rotationLocked = parts[i]->rotationLocked;
+        r->placePolicy = parts[i]->placePolicy;
         rotated.push_back(r);
     }
     parts = rotated;
@@ -1758,6 +1759,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             // inputOrder: a locked gene uses the first candidate (its own angle, when the part fits
             // the sheet at it) and falls back to the others only where that one finds no position.
             const bool geneFirst = part->rotationLocked;
+            const double partHeightWeight = (part->placePolicy >= 0 && !config.faithful)
+                                                ? config.policyHeightWeight(part->placePolicy) : config.heightWeight;
             if (geneFirst && placed.empty())
                 rotationCandidates.erase(rotationCandidates.begin() + 1, rotationCandidates.end());
 
@@ -1995,7 +1998,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                             const double rectHeight = cmaxy - cminy;
 
                             if (config.placementType == PlacementTypeEnum::gravity) {
-                                area = 2.0 * rectWidth + config.heightWeight * rectHeight;
+                                area = 2.0 * rectWidth + partHeightWeight * rectHeight;
                             } else {
                                 area = rectWidth * rectHeight;
                             }
@@ -2603,6 +2606,7 @@ void NfpWorker::BackgroundStart(DataInfo d) {
     for (size_t i = 0; i < parts.size(); i++) {
         parts[i]->Rotation = rotations[i];
         parts[i]->rotationLocked = individual.rotationLocked[i] != 0;
+        parts[i]->placePolicy = i < individual.partPolicy.size() ? individual.partPolicy[i] : -1;
         parts[i]->Id = ids[i];
         parts[i]->source = sources[i];
         if (!d.config.simplify) {
@@ -2670,6 +2674,7 @@ SheetPlacement NfpWorker::evaluateCandidate(DataInfo d) {
     for (size_t i = 0; i < parts.size(); i++) {
         parts[i]->Rotation = rotations[i];
         parts[i]->rotationLocked = individual.rotationLocked[i] != 0;
+        parts[i]->placePolicy = i < individual.partPolicy.size() ? individual.partPolicy[i] : -1;
         parts[i]->Id = ids[i];
         parts[i]->source = sources[i];
         if (!d.config.simplify) {

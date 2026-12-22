@@ -5,6 +5,8 @@
 #include "NestingEngine.h"
 #include "GeneticAlgorithm.h"
 #include "ConvexDecomp.h"
+#include "OuterSimplify.h"
+#include "ClipperUtil.h"
 #include "capi/nfp_nest_capi.h"
 
 #include <algorithm>
@@ -390,6 +392,65 @@ static void test_fu_exact_mode_layout_has_no_overlap() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Simplified outlines must keep the shape. A plate with a notch and a rounded corner, drawn at
+// several sizes: (1) the enclosing simplifier of NfpOptions::simplifiedSearch and (2) the vertex
+// reduction of the non-exact mode both have to enclose the part, stay close to it and leave the
+// notch open; the round corner loses most of its points. Before the tolerance followed the part
+// size, (2) filled the notch of every part smaller than a few units (4 x curveTolerance = 2.88).
+static Ring notchedPlate(double s) {
+    Ring r = {{0, 0}, {40, 0}, {40, 30}, {60, 30}, {60, 0}, {100, 0}};       // notch 20 wide, 30 deep
+    for (int k = 0; k <= 48; k++) {                                            // rounded corner, radius 30
+        const double a = -M_PI / 2 + (M_PI / 2) * k / 48.0;
+        r.push_back({100 + 30 * std::cos(a) - 30 * 0 + 0, 50 + 30 * std::sin(a) + 0});
+    }
+    r.push_back({130, 80}); r.push_back({0, 80});
+    for (auto& q : r) { q.first *= s; q.second *= s; }
+    return r;
+}
+
+static double areaOutside(const NFP& inner, const NFP& outer, double scale) {   // area of inner not covered by outer
+    Clipper2Lib::Paths64 a{ClipperUtil::ScaleUpPaths(inner, scale)}, b{ClipperUtil::ScaleUpPaths(outer, scale)};
+    for (auto* ps : {&a, &b}) for (auto& q : *ps) if (Clipper2Lib::Area(q) < 0) std::reverse(q.begin(), q.end());
+    double area = 0;
+    for (auto& q : Clipper2Lib::Difference(a, b, Clipper2Lib::FillRule::NonZero)) area += Clipper2Lib::Area(q) / (scale * scale);   // signed: holes count negative
+    return std::fabs(area);
+}
+
+static void test_simplified_outlines_keep_the_shape() {
+    for (double s : {0.01, 0.1, 1.0, 25.0, 1000.0}) {
+        auto part = poly(notchedPlate(s), 0);
+        const double area = std::fabs(GeometryUtil::polygonArea(*part));
+        const double cs = 1e6 / s;                         // integer grid fine enough at every size
+        // (1) enclosing simplifier
+        NFP simple;
+        simple.Points = outersimplify::simplify(part->Points, outersimplify::tolerance(part->Points, 0));
+        CHECK(simple.length() >= 8);
+        CHECK(simple.length() <= part->length() / 2);                          // the arc lost most points
+        CHECK(areaOutside(*part, simple, cs) <= 1e-9 * area);                  // encloses
+        CHECK(areaOutside(simple, *part, cs) <= 0.02 * area);                  // and stays close
+        // the notch is as wide as drawn: a 19 x 29 key still fits into it
+        auto key = poly({{40.5 * s, 0.5 * s}, {59.5 * s, 0.5 * s}, {59.5 * s, 29.5 * s}, {40.5 * s, 29.5 * s}}, 1);
+        CHECK(areaOutside(*key, simple, cs) >= 0.999 * std::fabs(GeometryUtil::polygonArea(*key)));
+
+        // (2) non-exact mode of the engine (vertex reduction + conservative growth)
+        NestConfig cfg;
+        cfg.exactNfp = false;
+        cfg.clipperScale = cs;
+        cfg.absoluteSimplifyTolerance = std::getenv("NFP_TEST_ABSTOL") != nullptr;   // the old rule: this test fails
+        NestingEngine::Config = cfg;
+        NFP reduced = NestingEngine::simplifyFunction(*part, false, cfg);
+        CHECK(reduced.length() >= 8);
+        CHECK(areaOutside(*part, reduced, cs) <= 1e-6 * area);
+        if (areaOutside(reduced, *part, cs) > 0.06 * area)
+            std::printf("  size %g: non-exact outline is %.0f %% larger than the part\n", s, 100 * areaOutside(reduced, *part, cs) / area);
+        CHECK(areaOutside(reduced, *part, cs) <= 0.06 * area);
+        auto slimKey = poly({{44 * s, 2 * s}, {56 * s, 2 * s}, {56 * s, 26 * s}, {44 * s, 26 * s}}, 1);
+        CHECK(areaOutside(*slimKey, reduced, cs) >= 0.999 * std::fabs(GeometryUtil::polygonArea(*slimKey)));
+    }
+    NestingEngine::Config = NestConfig();
+}
+
+// ---------------------------------------------------------------------------------------------
 struct Test { const char* name; std::function<void()> fn; };
 static const Test kTests[] = {
     {"nfp_deep_overlap_fused_with_outer", test_nfp_deep_overlap_fused_with_outer},
@@ -397,6 +458,7 @@ static const Test kTests[] = {
     {"ring_and_disc_nfp_does_not_crash", test_ring_and_disc_nfp_does_not_crash},
     {"symmetric_and_convex_nfp_match_direct_sweep", test_symmetric_and_convex_nfp_match_direct_sweep},
     {"order_search_switch_and_dedup", test_order_search_switch_and_dedup},
+    {"simplified_outlines_keep_the_shape", test_simplified_outlines_keep_the_shape},
 };
 
 int main(int argc, char** argv) {

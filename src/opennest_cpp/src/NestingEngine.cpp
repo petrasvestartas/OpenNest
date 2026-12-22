@@ -94,10 +94,23 @@ std::vector<NFP> NestingEngine::polygonOffsetDeepNest(const NFP& polygon, double
 
 
 NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestConfig& config) {
+    // Vertex-reduction tolerance of the non-exact path. 4 x curveTolerance is an ABSOLUTE length
+    // (2.88 at the default), which fills the notches of small parts and of models drawn in metres,
+    // so it is capped by the outline's own size (0.5 % of its bounding-box diagonal) and by the
+    // job (NestConfig::simplifyCap: a fraction of the smallest part, so a notch that another part
+    // can enter stays open). Parts in millimetres with a diagonal above 576 are unchanged.
     double tolerance = 4 * config.curveTolerance;
-    double fixedTolerance = 40 * config.curveTolerance * 40 * config.curveTolerance;
+    if (!config.absoluteSimplifyTolerance) {
+        auto bb = GeometryUtil::getPolygonBounds(polygon);
+        const double diag = std::sqrt(bb.width * bb.width + bb.height * bb.height);
+        if (diag > 0) tolerance = std::min(tolerance, 0.005 * diag);
+        if (config.simplifyCap > 0) tolerance = std::min(tolerance, config.simplifyCap);
+    }
+    double fixedTolerance = 10 * tolerance * 10 * tolerance;
 
-    auto hull = NfpWorker::getHull(polygon);
+    // Whole-part convex hull: only when the caller asks for it explicitly (NestConfig::simplify).
+    // Never set by a search option or a speed shortcut; the C API ignores the legacy field.
+    auto hull = config.simplify ? NfpWorker::getHull(polygon) : nullptr;
     if (config.simplify) {
         if (hull && hull->length() > 0) {
             return *hull;
@@ -267,6 +280,13 @@ void NestingEngine::injectJostle() {
         for (auto& e : k) { it.placements.push_back(e.part); it.Rotation.push_back(e.rot); }
         it.rotationLocked.assign(it.placements.size(), 0);
         it.policy = ga->population[0].policy;
+        if (!ga->population[0].partPolicy.empty()) {       // each part keeps the rule it was placed with
+            const auto& src = ga->population[0];
+            for (auto& part : it.placements)
+                for (size_t q = 0; q < src.placements.size(); q++)
+                    if (src.placements[q]->Id == part->Id) { it.partPolicy.push_back(src.partPolicy[q]); break; }
+            if (it.partPolicy.size() != it.placements.size()) it.partPolicy.clear();
+        }
         return it;
     };
     const int n = std::min(mode, 3);
@@ -379,9 +399,9 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
             data.sheetchildren = sheetchildren;
             data.individual = ga->population[i];
             data.config = config;
-            if (config.policyGene && !config.faithful && data.individual.policy >= 0) {
+            if (config.policyGene && !config.faithful && (data.individual.policy >= 0 || !data.individual.partPolicy.empty())) {
                 data.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
-                data.config.heightWeight = config.policyHeightWeight(data.individual.policy);
+                if (data.individual.policy >= 0) data.config.heightWeight = config.policyHeightWeight(data.individual.policy);
             }
             data.ids = ids;
             data.sources = sources;
@@ -468,12 +488,13 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         d.sheetsources = sheetsources;
         d.sheetchildren = sheetchildren;
         d.config = config;
-        if (config.policyGene && !config.faithful && srcInd.policy >= 0) {
+        if (config.policyGene && !config.faithful && (srcInd.policy >= 0 || !srcInd.partPolicy.empty())) {
             d.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
-            d.config.heightWeight = config.policyHeightWeight(srcInd.policy);
+            if (srcInd.policy >= 0) d.config.heightWeight = config.policyHeightWeight(srcInd.policy);
         }
         d.individual.Rotation = srcInd.Rotation;
         d.individual.rotationLocked = srcInd.rotationLocked;
+        d.individual.partPolicy = srcInd.partPolicy;
         d.individual.placements.reserve(srcInd.placements.size());
         for (size_t j = 0; j < srcInd.placements.size(); j++) {
             auto cl = std::make_shared<NFP>(cloneTree(*srcInd.placements[j]));

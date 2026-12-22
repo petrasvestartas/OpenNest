@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 #include <limits>
 
 namespace nest {
@@ -19,7 +20,12 @@ struct NestConfig {
     int rotations = 4;
     double spacing = 10;
     double sheetSpacing = 0;
-    bool simplify = false;
+    bool simplify = false;      // nest the convex HULL of every part. Loses the shape: keep off.
+    // Upper bound (absolute length) for the vertex-reduction tolerance of the non-exact path, set
+    // per job from the smallest part; 0 = no job bound. See NestingEngine::simplifyFunction.
+    double simplifyCap = 0;
+    // Test hook only: true restores the absolute 4 x curveTolerance of earlier versions.
+    bool absoluteSimplifyTolerance = false;
     int seed = -1;
 
     // Faithful mode (C-API mode 0): mirror the canonical C# GeneticAlgorithm.cs + Background.placeParts
@@ -53,7 +59,9 @@ struct NestConfig {
     // The GA also searches over the placement criterion: each individual carries one of
     // policyHeightWeights() as its heightWeight, inherited and occasionally mutated. Which
     // criterion packs best depends on the part mix (strip-like jobs want 0, blocky ones 1).
-    bool policyGene = false;
+    // 0 = off, 1 = one criterion per individual, 2 = one per part (works under inputOrder too:
+    // the order stays, each part picks its own rule).
+    int policyGene = 0;
     static constexpr int policyCount = 3;
     double policyHeightWeight(int policy) const {
         switch (policy) { case 1: return 0.0; case 2: return 0.5; default: return heightWeight; }
@@ -120,6 +128,10 @@ struct NestConfig {
     // How: no largest-first seed, no order mutation, no size sorting in the rectangle fast path; the GA
     // searches rotations only (PopulationItem::rotationLocked). Off = legacy, byte-identical.
     bool inputOrder = false;
+    // inputOrder only: angles (degrees, NaN = free) for the first individual, one per part instance
+    // in input order, taken as locked rotation genes. Used to place a known order and rotations
+    // once more on other outlines (the exact pass after a search on simplified outlines).
+    std::vector<float> seedRotations;
 };
 
 } // namespace nest

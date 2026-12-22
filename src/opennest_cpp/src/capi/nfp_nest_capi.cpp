@@ -1,4 +1,6 @@
 #include "capi/nfp_nest_capi.h"
+#include <cstring>
+#include "OuterSimplify.h"
 
 #include "NestingContext.h"
 #include "NestingEngine.h"
@@ -30,6 +32,8 @@ static_assert(offsetof(NfpParams, smartRotations) == 140, "NfpParams layout chan
 static_assert(offsetof(NfpParams, rotationTiltDeg) == 144, "NfpParams layout changed");
 static_assert(sizeof(NfpParams) == 152, "NfpParams layout changed");
 static_assert(offsetof(NfpOptions, inputOrder) == 4, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, simplifiedSearch) == 8, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, extendedSearch) == 12, "NfpOptions layout changed");
 #endif
 
 namespace {
@@ -69,7 +73,10 @@ NestConfig toConfig(const NfpParams* p) {
     c.clipperScale   = p->clipperScale > 0 ? p->clipperScale : 1e7;
     c.spacing        = p->spacing;
     c.sheetSpacing   = p->sheetSpacing;
-    c.simplify       = p->simplify != 0;
+    // NfpParams::simplify used to replace every part by its convex hull. A part must be nested as
+    // its own shape, so the field is ignored (kept in the ABI); NFP_X_ALLOWHULL=1 restores it for
+    // comparisons with old results.
+    c.simplify       = p->simplify != 0 && envNumber("NFP_X_ALLOWHULL", 0) != 0;
     // (rotationLimit / exploreConcave / clipByHull / clipByRects remain in the C ABI for
     // compatibility but map to nothing: their engine paths were dead code and removed.)
     c.faithful       = (p->mode == 0);   // mode 0 = faithful parity with the C# engine
@@ -93,7 +100,7 @@ NestConfig toConfig(const NfpParams* p) {
         if (p->tryAllRotations >= 0)  c.tryAllRotations = p->tryAllRotations != 0;
         // Part-aware orientation candidates (faithful mode keeps the canonical grid: forced off).
         c.heightWeight = envNumber("NFP_X_HEIGHTWEIGHT", c.heightWeight);
-        c.policyGene = envNumber("NFP_X_POLICYGENE", c.policyGene) != 0;
+        c.policyGene = static_cast<int>(envNumber("NFP_X_POLICYGENE", c.policyGene));
         c.jostle = static_cast<int>(envNumber("NFP_X_JOSTLE", c.jostle));
         c.fitnessHeightWeight = envNumber("NFP_X_FITNESSHEIGHTWEIGHT", c.fitnessHeightWeight);
         c.dedupIndividuals = envNumber("NFP_X_DEDUPINDIVIDUALS", c.dedupIndividuals) != 0;
@@ -195,6 +202,10 @@ std::vector<int> buildInputs(
     return instancePart;
 }
 
+std::vector<int> g_lastOrder;          // see readOutputs
+std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
+bool g_inStage = false;                // true while simplifiedSearch runs its two solves
+
 // Read placement from a solved context into caller output arrays.
 // Returns the number of placed instances; sets nSheetsOut.
 // Positions are SHEET-RELATIVE as documented: `poly->x - sheet->x` removes the internal layout
@@ -228,6 +239,12 @@ int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart,
     }
     if (nSheetsOut) *nSheetsOut = static_cast<int>(usedSheets.size());
     if (fitnessOut) *fitnessOut = rc.HasCurrent() ? rc.Current().fitness.value_or(0.0) : 0.0;
+    // the order in which the returned layout was built (instance indices), for a replay
+    g_lastOrder.clear();
+    if (rc.HasCurrent())
+        for (auto& group : rc.Current().placements)
+            for (auto& sheet : group)
+                for (auto& pl : sheet.sheetplacements) g_lastOrder.push_back(pl.id);
     return placed;
 }
 
@@ -382,6 +399,143 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
 
 } // namespace
 
+
+// Shorter bounding-box side of the smallest part of the job (0 when there is none).
+static double smallestPartSide(int part_count, const int* pvc, const double* pxy) {
+    double best = 0;
+    size_t cur = 0;
+    for (int i = 0; i < part_count; i++) {
+        const int nv = pvc[i];
+        if (nv >= 3) {
+            double x0 = pxy[cur], x1 = x0, y0 = pxy[cur + 1], y1 = y0;
+            for (int k = 1; k < nv; k++) {
+                x0 = std::min(x0, pxy[cur + 2 * k]); x1 = std::max(x1, pxy[cur + 2 * k]);
+                y0 = std::min(y0, pxy[cur + 2 * k + 1]); y1 = std::max(y1, pxy[cur + 2 * k + 1]);
+            }
+            const double side = std::min(x1 - x0, y1 - y0);
+            if (side > 0 && (best == 0 || side < best)) best = side;
+        }
+        cur += static_cast<size_t>(std::max(nv, 0)) * 2;
+    }
+    return best;
+}
+
+// NfpOptions::simplifiedSearch. Returns -2 when the outlines are already simple (the caller then
+// solves as usual), else nfp_nest_ex's return value.
+static int simplifiedSearchSolve(
+    int part_count, const int* pvc, const double* pxy, const int* pqty, const int* prot,
+    const int* phc, const int* phvc, const double* phxy,
+    int sheet_count, const int* svc, const double* sxy, const int* shc, const int* shvc, const double* shxy,
+    const NfpParams* params, const NfpOptions* options,
+    double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_part_index,
+    int* out_n_sheets, double* out_fitness)
+{
+    // --- simplified outlines (holes stay as given: a simpler hole would have to shrink) ---
+    const double jobCap = 0.05 * smallestPartSide(part_count, pvc, pxy);
+    std::vector<int> svcounts(part_count);
+    std::vector<double> sxyParts;
+    std::vector<size_t> partStart(part_count);
+    size_t cur = 0, before = 0, after = 0;
+    for (int i = 0; i < part_count; i++) {
+        partStart[i] = cur;
+        std::vector<Point> outer;
+        for (int k = 0; k < pvc[i]; k++) outer.push_back(Point(pxy[cur + 2 * k], pxy[cur + 2 * k + 1]));
+        cur += static_cast<size_t>(std::max(pvc[i], 0)) * 2;
+        auto simple = outersimplify::simplify(outer, outersimplify::tolerance(outer, jobCap));
+        before += outer.size();
+        after += simple.size();
+        svcounts[i] = static_cast<int>(simple.size());
+        for (auto& p : simple) { sxyParts.push_back(p.x); sxyParts.push_back(p.y); }
+    }
+    if (after * 10 > before * 8) return -2;        // under 20 % fewer vertices: not worth two passes
+
+    struct StageGuard { StageGuard() { g_inStage = true; } ~StageGuard() { g_inStage = false; g_seedRotations.clear(); } } guard;
+
+    // --- stage 1: the search, on the enclosing outlines, without further vertex reduction ---
+    NfpParams p1 = *params;
+    p1.exactNfp = 1;
+    int n = 0;
+    for (int i = 0; i < part_count; i++) n += (pqty && pqty[i] > 0) ? pqty[i] : 1;
+    int rcA = nfp_nest_ex(part_count, svcounts.data(), sxyParts.data(), pqty, prot, phc, phvc, phxy,
+                          sheet_count, svc, sxy, shc, shvc, shxy, &p1, options,
+                          out_tx, out_ty, out_angle, out_sheet_id, out_part_index, out_n_sheets, out_fitness);
+    if (rcA < 0 || g_cancel.load()) return rcA;
+    const std::vector<int> order = g_lastOrder;
+    if (static_cast<int>(order.size()) != rcA) return rcA;     // fast paths that record no order
+
+    // --- stage 2: the same order and rotations, placed once on the outlines as given ---
+    std::vector<int> instPart;                                  // instance -> part (expansion order)
+    for (int i = 0; i < part_count; i++)
+        for (int c = 0, q = (pqty && pqty[i] > 0) ? pqty[i] : 1; c < q; c++) instPart.push_back(i);
+    std::vector<int> seq = order;
+    {
+        std::vector<char> used(n, 0);
+        for (int k : seq) if (k >= 0 && k < n) used[k] = 1;
+        for (int k = 0; k < n; k++) if (!used[k]) seq.push_back(k);   // unplaced ones get another try, last
+    }
+    if (static_cast<int>(seq.size()) != n) return rcA;
+    std::vector<size_t> holeStart(part_count), holeXyStart(part_count);
+    {
+        size_t hi = 0, hxy = 0;
+        for (int i = 0; i < part_count; i++) {
+            holeStart[i] = hi; holeXyStart[i] = hxy;
+            for (int h = 0, nh = phc ? phc[i] : 0; h < nh; h++) hxy += static_cast<size_t>(phvc[hi++]) * 2;
+        }
+    }
+    std::vector<int> vc2, qty2(n, 1), rot2, hc2, hvc2;
+    std::vector<double> xy2, hxy2;
+    g_seedRotations.clear();
+    for (int k : seq) {
+        const int i = instPart[k];
+        vc2.push_back(pvc[i]);
+        xy2.insert(xy2.end(), pxy + partStart[i], pxy + partStart[i] + static_cast<size_t>(pvc[i]) * 2);
+        rot2.push_back(prot ? prot[i] : 0);
+        const int nh = phc ? phc[i] : 0;
+        hc2.push_back(nh);
+        size_t hxy = holeXyStart[i];
+        for (int h = 0; h < nh; h++) {
+            const int hv = phvc[holeStart[i] + h];
+            hvc2.push_back(hv);
+            hxy2.insert(hxy2.end(), phxy + hxy, phxy + hxy + static_cast<size_t>(hv) * 2);
+            hxy += static_cast<size_t>(hv) * 2;
+        }
+        g_seedRotations.push_back(out_sheet_id[k] >= 0 ? static_cast<float>(out_angle[k]) : std::numeric_limits<float>::quiet_NaN());
+    }
+    NfpParams p2 = *params;
+    p2.exactNfp = 1;
+    p2.populationSize = 1;
+    p2.generations = 1;
+    p2.numSeeds = 0;
+    p2.timeBudgetSecs = 0;
+    p2.stagnationGens = -1;
+    NfpOptions o2;
+    std::memset(&o2, 0, sizeof o2);
+    o2.structSize = static_cast<int>(sizeof o2);
+    o2.inputOrder = 1;
+    std::vector<double> tx(n), ty(n), ang(n);
+    std::vector<int> sid(n, -1), pidx(n, -1);
+    int nsB = 0;
+    double fitB = 0;
+    const int rcB = nfp_nest_ex(n, vc2.data(), xy2.data(), qty2.data(), rot2.data(), hc2.data(),
+                                hvc2.empty() ? nullptr : hvc2.data(), hxy2.empty() ? nullptr : hxy2.data(),
+                                sheet_count, svc, sxy, shc, shvc, shxy, &p2, &o2,
+                                tx.data(), ty.data(), ang.data(), sid.data(), pidx.data(), &nsB, &fitB);
+    const int nsA = out_n_sheets ? *out_n_sheets : 0;
+    const double fitA = out_fitness ? *out_fitness : 0;
+    const bool takeB = rcB > rcA || (rcB == rcA && (nsB < nsA || (nsB == nsA && fitB <= fitA)));
+    if (g_cancel.load() && rcB < rcA) return rcA;
+    if (takeB) {
+        for (int j = 0; j < n; j++) {
+            const int k = seq[j];
+            out_tx[k] = tx[j]; out_ty[k] = ty[j]; out_angle[k] = ang[j]; out_sheet_id[k] = sid[j];
+        }
+        if (out_n_sheets) *out_n_sheets = nsB;
+        if (out_fitness) *out_fitness = fitB;
+        return rcB;
+    }
+    return rcA;
+}
+
 // ============================================================================
 
 NFP_API int nfp_nest_ex(
@@ -412,6 +566,18 @@ NFP_API int nfp_nest_ex(
     if (!params || part_count <= 0 || sheet_count <= 0) return -1;
     if (options && options->structSize < static_cast<int>(offsetof(NfpOptions, inputOrder) + sizeof(int))) return -1;
 
+    if (!g_inStage && params->mode != 0 &&
+        ((options && options->structSize >= static_cast<int>(offsetof(NfpOptions, simplifiedSearch) + sizeof(int)) &&
+          options->simplifiedSearch != 0) || envNumber("NFP_X_SIMPLIFIEDSEARCH", 0) != 0)) {
+        int rc = simplifiedSearchSolve(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                                       part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                                       sheet_count, sheet_vertex_counts, sheet_xy,
+                                       sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                                       params, options, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                                       out_n_sheets, out_fitness);
+        if (rc != -2) return rc;       // -2: nothing to simplify, solve as usual
+    }
+
     g_cancel = false;
     g_progress = 0;
     g_fitness = 0.0;
@@ -438,7 +604,21 @@ NFP_API int nfp_nest_ex(
     } deadlineGuard;
 
     NestConfig cfg = toConfig(params);
-    cfg.inputOrder = options && options->inputOrder != 0;
+    cfg.inputOrder = (options && options->inputOrder != 0) || envNumber("NFP_X_INPUTORDER", 0) != 0;   // env: benchmarks only
+    if (cfg.inputOrder && !g_seedRotations.empty()) cfg.seedRotations = g_seedRotations;
+    g_seedRotations.clear();
+    {
+        auto has = [&](size_t offset) { return options && options->structSize >= static_cast<int>(offset + sizeof(int)); };
+        const bool extended = (has(offsetof(NfpOptions, extendedSearch)) && options->extendedSearch != 0) ||
+                              envNumber("NFP_X_EXTENDEDSEARCH", 0) != 0;
+        if (extended && params->mode != 0) {
+            // each knob keeps a value given through its own NFP_X_ switch (benchmarks)
+            if (!std::getenv("NFP_X_POLICYGENE")) cfg.policyGene = 2;
+            if (!std::getenv("NFP_X_FITNESSHEIGHTWEIGHT")) cfg.fitnessHeightWeight = 0.0;
+            if (!std::getenv("NFP_X_DEDUPINDIVIDUALS")) cfg.dedupIndividuals = true;
+            if (!std::getenv("NFP_X_INSERTMUTATIONRATE")) cfg.insertMutationRate = 0.3;
+        }
+    }
     const int mode = params->mode;
 
     // stagnationGens semantics: >0 explicit; -1 never early-exit; 0 = AUTO — defaults to 30
@@ -451,6 +631,7 @@ NFP_API int nfp_nest_ex(
     if (effStagnation < 0) effStagnation = 0;
 
     // Build inputs into a context.
+    cfg.simplifyCap = 0.05 * smallestPartSide(part_count, part_vertex_counts, part_xy);
     NestingContext ctx;
     ctx.config = cfg;
     auto instancePart = buildInputs(
