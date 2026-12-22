@@ -507,6 +507,44 @@ std::string sheet_keepouts(const std::vector<Ring>& usable, const Ring& rect, co
     return "";
 }
 
+// Distance from (x, y) to the boundary of a ring.
+double dist_to_ring(double x, double y, const Ring& r) {
+    double best = std::numeric_limits<double>::infinity();
+    const size_t n = r.size() / 2;
+    for (size_t i = 0; i < n; ++i) {
+        const double ax = r[2 * i], ay = r[2 * i + 1], bx = r[2 * ((i + 1) % n)], by = r[2 * ((i + 1) % n) + 1];
+        const double dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        double t = l2 > 0.0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0.0;
+        t = std::min(1.0, std::max(0.0, t));
+        best = std::min(best, std::hypot(ax + t * dx - x, ay + t * dy - y));
+    }
+    return best;
+}
+
+// With margin < spacing / 2 the sheet's forbidden regions (holes, and what lies outside the outline) have to be
+// made SMALLER by e = spacing / 2 - margin, because every part arrives grown by spacing / 2. Shrinking a region by
+// e and growing it again by e does not give the region back at its convex corners: the corner comes back rounded,
+// and a part could stand up to e x (1 / sin(angle / 2) - 1) closer to the corner than the margin (0.41 e at a
+// right angle; measured 0.05 on a 1 mm margin with 10 mm spacing). The shrink is therefore reduced until every
+// vertex of the original ring is within e of the shrunk one, which keeps the margin at the corners and gives
+// parts a little more than the margin along the edges. Rings without such corners keep the full e.
+// `pieces(f)` builds the shrunk ring(s) for the fraction f of e; returns the fraction to use.
+template <class Pieces>
+double safe_shrink_fraction(const Ring& original, double e, Pieces pieces) {
+    double f = 1.0;
+    for (int k = 0; k < 40; ++k, f *= 0.85) {
+        const std::vector<Ring> out = pieces(f);
+        double worst = out.empty() ? std::numeric_limits<double>::infinity() : 0.0;
+        for (size_t i = 0; i + 1 < original.size() && worst <= e; i += 2) {
+            double d = std::numeric_limits<double>::infinity();
+            for (const Ring& r : out) d = std::min(d, dist_to_ring(original[i], original[i + 1], r));
+            worst = std::max(worst, d);
+        }
+        if (worst <= e) return f;
+    }
+    return 0.0;
+}
+
 // Returns "" or a human-readable problem. Always runs (step 1 and 3 apply even without clearances).
 std::string prepare_geometry(Job& job) {
     const double half = 0.5 * job.spacing;
@@ -550,7 +588,10 @@ std::string prepare_geometry(Job& job) {
         Ring rect;
         std::vector<Ring> keepouts;
         for (;;) {
-            std::vector<Ring> usable = offset_ring(s.outer, -sheet_d, false, plan.tol, plan.eps);
+            // sheet_d < 0: the outline grows; see safe_shrink_fraction (it matters at inner corners of the outline)
+            const double grow = sheet_d < 0.0 ? safe_shrink_fraction(s.outer, -sheet_d, [&](double f) {
+                return offset_ring(s.outer, -sheet_d * f, false, plan.tol, plan.eps); }) : 1.0;
+            std::vector<Ring> usable = offset_ring(s.outer, -sheet_d * grow, false, plan.tol, plan.eps);
             if (usable.empty()) return what + ": no usable area is left after the margin";
             BBox u = bbox_of(usable[0]);
             for (const Ring& piece : usable) { BBox c = bbox_of(piece); u.x0 = std::min(u.x0, c.x0); u.y0 = std::min(u.y0, c.y0); u.x1 = std::max(u.x1, c.x1); u.y1 = std::max(u.y1, c.y1); }
@@ -565,8 +606,17 @@ std::string prepare_geometry(Job& job) {
         std::vector<Ring> holes = std::move(keepouts);
         for (size_t h = 0; h < s.holes.size(); ++h) {
             std::vector<Ring> hp;
-            if (std::string e = make_safe(s.holes[h], sheet_d, true, &rect, what + ".holes[" + std::to_string(h) + "]", hp); !e.empty()) return e;
-            if (!hp.empty()) holes.push_back(std::move(hp[0]));   // a grown keep-out has one outer; a pocket it seals stays forbidden (safe)
+            const std::string hw = what + ".holes[" + std::to_string(h) + "]";
+            double hd = sheet_d;
+            if (sheet_d < 0.0) {   // the hole shrinks; see safe_shrink_fraction
+                hd = sheet_d * safe_shrink_fraction(s.holes[h], -sheet_d, [&](double f) {
+                    std::vector<Ring> t;
+                    if (!make_safe(s.holes[h], sheet_d * f, true, &rect, hw, t).empty()) t.clear();
+                    return t; });
+            }
+            if (std::string e = make_safe(s.holes[h], hd, true, &rect, hw, hp); !e.empty()) return e;
+            if (sheet_d < 0.0) for (Ring& piece : hp) holes.push_back(std::move(piece));   // a shrunk keep-out can fall apart: keep every piece
+            else if (!hp.empty()) holes.push_back(std::move(hp[0]));   // a grown keep-out has one outer; a pocket it seals stays forbidden (safe)
         }
         s.outer = std::move(rect);
         s.holes = std::move(holes);

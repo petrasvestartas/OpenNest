@@ -383,10 +383,41 @@ open on the base binary, all six fixed on this branch. Own regression jobs: `too
 | false "not clean" | `real_overlap` fell back to the strict test (touching = overlap) as soon as ONE of the two parts could not be shrunk | one shrunk copy is enough; strict only when both fail (`solver/contact_skin.hpp`) | `np_geom_test contact_skin` |
 | space_left | parts without a sheet were never tried again | `place_leftovers`: after the last pass, every unplaced part is tried on the used sheets and then on the unused ones, verified moves only | `space_left`, `corner_demotion` |
 
+Seventh defect, found while reading the offsets and confirmed by a test before fixing (`hole_corner`: a 300 x 300
+sheet with a square hole, margin 1, spacing 10; on 6 of 6 seeds a part stood 0.95 to 0.98 from the hole, and the
+engine reported nothing): with margin < spacing / 2 a sheet hole is made smaller by e = spacing / 2 - margin, and
+shrinking then growing a region rounds its convex corners, so a part may stand up to 0.41 e (right angle) closer
+to the corner than the margin. `opennest_job.cpp` `safe_shrink_fraction` now reduces the shrink until every vertex
+of the original ring is within e of the shrunk ring; the same is applied to inner corners of a sheet outline
+(`notch_corner`). A shrunk keep-out that falls apart keeps all its pieces (only the largest was kept).
+
 The rotation fix, the one-sided skin and the leftover pass are switched by `NP_POST_FIXES` (default on, off under
 `NP_LEGACY=1`). Speed: `brute_overlap` now skips edges that cannot reach the other part's bounding box
 (`np_geom_test contact_skin` compares it with the plain double loop on 4000 random pairs: same answer).
-Time budgets: `greedy_fill` (mode 0) gave sheet 0 65 % and every further sheet 25 % of the budget; in time mode it
-now divides the time that is left over the sheets still expected (`NP_TIME_BUDGET_TOTAL`, default on). Iteration
-budgets are unchanged, because they are the unit the hosts and the byte-identity gates are calibrated on, and
-modes 2 and 3 (`bin_driver.hpp`, `group_fill.hpp`) were not touched.
+Time budgets (`NP_TIME_BUDGET_TOTAL`, default on, time mode only): the search gets 90 % of the user's limit and the
+passes after it stop looking for further moves when the limit is reached (each committed move is verified, and
+the removal of invalid placements and the final verification always run). `greedy_fill` (mode 0) gave sheet 0 65 %
+and every further sheet 25 % of the budget; it now divides the time that is left over the sheets still expected.
+Mode 2: the group tests of `bin_driver.hpp` had a wall cap of 120 s whatever the budget; in time mode the cap is
+now their share (25 %) of the budget; exploration and compression already summed to the budget. Mode 3
+(`group_fill.hpp`) already had a deadline; not changed. Iteration budgets are unchanged in all modes, because
+they are the unit the hosts and the byte-identity gates are calibrated on. Measured run times: see E16.
+
+## E15. Not published
+
+Results on a private job; they stay outside the repository.
+
+## E16. Time limit: wall time of a 10 s budget  -> mode 0 within the limit, modes 2 and 3 NOT yet
+
+One synthetic job (60 parts, 6 sheets of 1500 x 1000, spacing 4, margin 5) through `opennest_job`, time budget
+10 s, `NP_WORKERS=2`, one run each, layouts checked with `tools/opennest_job_check.py` (all valid, 60 of 60 placed).
+
+| mode | before (commit fc1849c) | with the time-limit changes |
+|---|---|---|
+| 0, sheet by sheet | 10.6 s | 8.2 s |
+| 2, global bin pack | 22.1 s | 18.8 s |
+| 3, group and fill | 38.2 s | 33.8 s |
+
+Mode 0 now ends inside the limit. Modes 2 and 3 still take 1.9 and 3.4 times the limit: the cap on the group tests
+and the deadline of the passes after the nest remove only a few seconds, so the time goes elsewhere in
+`bin_driver.hpp` / `group_fill.hpp`. Where was not found in this session (failed attempt, cause unknown); open.

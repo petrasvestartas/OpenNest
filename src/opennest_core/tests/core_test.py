@@ -402,6 +402,20 @@ def nfp():
           all(abs(a[4] - (10, 70)[s]) < 6 for s, a in zip(job.result()[1], job.result()[2])),
           "NFP lists the sheets that hold parts, and ids point into that list")
 
+    # GitHub issue 11: a 1250 x 100 rectangle fits on 1200 x 800 only at 22 to 35 degrees.
+    big = [[[rect(0, 0, 1200, 800)]]]
+    for spacing in (0, 5):
+        job = Job(big, [(0, [rect(0, 0, 1250, 100)], 1, 0, 0), (0, [rect(0, 0, 200, 150)], 2, 0, 1)])
+        job.solve(rotations=8, spacing=spacing)
+        _, sheet, at = job.result()
+        corners = [(a[0] * x + a[1] * y + a[4], a[2] * x + a[3] * y + a[5]) for a in at[:1] for x, y, _ in rect(0, 0, 1250, 100)]
+        check(sheet == [0] * 3 and all(-1e-3 <= x <= 1200.001 and -1e-3 <= y <= 800.001 for x, y in corners),
+              f"a rectangle that fits only diagonally is placed, spacing {spacing}")
+    for limit, length in ((1, 1250), (4, 1250), (0, 1500)):
+        job = Job(big, [(0, [rect(0, 0, length, 100)], 1, limit, 0)])
+        job.solve(rotations=8)
+        check(job.result()[1] == [-1], f"length {length}, rotation limit {limit}: stays unplaced")
+
     # Packing 3 is Bottom Left, no longer the same as 2 (Squeeze).
     layouts = {}
     for placement in (2, 3):

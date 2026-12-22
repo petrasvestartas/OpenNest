@@ -5,25 +5,23 @@ using Grasshopper2.Components;
 using Grasshopper2.Data;
 using Grasshopper2.Parameters;
 using Grasshopper2.UI;
+using Grasshopper2.UI.Icon;
 using GrasshopperIO;
 using Rhino.Geometry;
-using nest_lib;
 
 namespace opennest_gh2.components
 {
-    // Geometry (Rhino): build nesting parts from referenced Rhino objects (GH1 D5A8325A-...-8C32-1A54A5D1A10E).
-    // Reads the active document -> UiSingleThreaded.
     [IoId("d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e")]
-    public class GeometryRhinoComponent : Component
+    public sealed class GeometryRhinoComponent : Component
     {
+        // reads the Rhino document
         public GeometryRhinoComponent() : base(new Nomen("Geometry (Rhino)", "Nesting parts from referenced Rhino objects.", "OpenNest", "Input"))
         { Threading = ThreadingState.UiSingleThreaded; }
-        public GeometryRhinoComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("nest_rhino_geo.svg");
+        public GeometryRhinoComponent(IReader reader) : base(reader) { Threading = ThreadingState.UiSingleThreaded; }
+        protected override IIcon IconInternal => NestIcon.Load("nest_rhino_geo");
 
         protected override void AddInputs(InputAdder inputs)
         {
-            // ALL inputs whole-TREE so nothing drives per-branch iteration: builds exactly ONE nest_geo.
             inputs.AddText("Layer", "L", "Name of the Rhino layer with the part outlines (curves).", Access.Tree, Requirement.MayBeMissing).Set("");
             inputs.AddInteger("Copies", "C", "Copies per part (one value, or one per part).", Access.Tree, Requirement.MayBeMissing).Set(1);
             inputs.AddNumber("Simplify", "S", "Simplify params: [divisions, hull 0/1]. 0 = keep polyline vertices (no simplification, default).", Access.Tree, Requirement.MayBeMissing).Set(0.0);
@@ -48,52 +46,36 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            access.GetTree(0, out Tree<string> layerT); string layer = NestGh2Util.First(layerT, "") ?? "";
-            access.GetTree(1, out Tree<int> copiesT);
-            access.GetTree(2, out Tree<double> simplifyT);
-            access.GetTree(3, out Tree<double> sortT); double sort = NestGh2Util.First(sortT, 1.0);
-            access.GetTree(4, out Tree<double> offsetT); double offset = NestGh2Util.First(offsetT, 0.0);
-            access.GetTree(5, out Tree<int> rotT); var rotVals = NestGh2Util.AllOr(rotT, 0);
-            if (!access.GetTree(6, out Tree<Guid> tree) || tree == null || tree.LeafCount == 0)
-            { access.AddWarning("No guids", "Connect referenced object ids."); return; }
+            if (!access.GetTree(6, out Tree<Guid> tree) || tree == null || tree.LeafCount == 0) { access.AddWarning("No guids", "Connect referenced object ids."); return; }
+            tree.ToArrays(out Guid[][] parts);
 
-            tree.ToArrays(out Guid[][] branches);
-            var guids = branches.Where(b => b != null && b.Length > 0).Select(b => b.ToArray()).ToList();
-            if (guids.Count == 0) return;
-            var copies = NestGh2Util.AllOr(copiesT, 1);
-            var simplifyParams = new List<double>(); if (simplifyT != null) foreach (var v in simplifyT.AllItems) simplifyParams.Add(v);
-            if (simplifyParams.Count == 0) simplifyParams.AddRange(new[] { 0.0, 0.0 });
+            var found = nest_rhino_lib.nest_geo_util.guid_to_nest_geo(parts.ToList(), NestGh2Util.First(access, 0, "") ?? "",
+                NestGh2Util.All<int>(access, 1).Select(c => Math.Max(1, c)).ToList(), NestGh2Util.All<double>(access, 2), NestGh2Util.All<int>(access, 5));
+            if (found.missing_objects > 0) access.AddWarning("Objects left out", found.missing_objects + " object(s) are not in the Rhino document (deleted, or from another file) and were left out.");
+            access.Solution.Token.ThrowIfCancellationRequested();
 
-            // Per-guid-branch rotation overrides, repeated to one per part (negative clamps to 0 = inherit).
-            var rotations = new List<int>(guids.Count);
-            for (int i = 0; i < guids.Count; i++) { int rv = rotVals[i % rotVals.Count]; rotations.Add(rv < 0 ? 0 : rv); }
+            var geometry = found.duplicate();   // the geometry itself belongs to the Rhino document
+            double sort = NestGh2Util.First(access, 3, 1.0), offset = NestGh2Util.First(access, 4, 0.0);
+            if (offset != 0) geometry.offset_nesting_boundary(offset);
+            if (sort != 0) geometry.sort_groups(sort == 1);
 
-            var geo = nest_rhino_lib.nest_geo_util.guid_to_nest_geo(guids, layer, copies, simplifyParams, rotations);
-            if (offset != 0) geo.offset_nesting_boundary(offset);
-            if (sort != 0) geo.sort_groups(sort == 1);
-
-            access.SetItem(0, geo);
-            var borders = new List<Curve>(); var bc = new List<Curve>(); var groups = new List<int>(); var all = new List<GeometryBase>();
-            foreach (var grp in geo.boundary_sorted)
-                foreach (var tup in grp) { if (tup.Item2 != null) borders.Add(tup.Item2.ToNurbsCurve()); if (tup.Item4 != null) bc.Add(tup.Item4); }
-            for (int i = 0; i < geo.geometry_sorted.Count; i++)
-                foreach (var id in geo.geometry_sorted[i]) { groups.Add(id); if (id >= 0 && id < geo.geometry.Count) all.Add(geo.geometry[id]); }
-            access.SetTwig(1, borders.ToArray());
-            access.SetTwig(2, bc.ToArray());
-            access.SetTwig(3, groups.ToArray());
-            access.SetTwig(4, all.ToArray());
+            var rings = geometry.boundary_sorted.SelectMany(part => part).ToList();
+            var groups = geometry.geometry_sorted.SelectMany(part => part).ToArray();
+            access.SetItem(0, geometry);
+            access.SetTwig(1, NestGh2Util.Curves(new[] { rings.Select(r => r.Item2) }));
+            access.SetTwig(2, rings.Where(r => r.Item4 != null).Select(r => r.Item4).ToArray());
+            access.SetTwig(3, groups);
+            access.SetTwig(4, groups.Select(i => geometry.geometry[i]).ToArray());
         }
     }
 
-    // Simplify: reduce a closed curve's vertex count with a containment guarantee (GH1 7B1E2C44-...).
-    // May read the doc tolerance -> UiSingleThreaded.
+    // Reduces the vertices of closed curves; the result always contains the original.
     [IoId("7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31")]
-    public class SimplifyComponent : Component
+    public sealed class SimplifyComponent : Component
     {
-        public SimplifyComponent() : base(new Nomen("Simplify", "Reduce vertex count, auto-offset so the original stays inside.", "OpenNest", "Util"))
-        { Threading = ThreadingState.UiSingleThreaded; }
+        public SimplifyComponent() : base(new Nomen("Simplify", "Reduce vertex count, auto-offset so the original stays inside.", "OpenNest", "Util")) { }
         public SimplifyComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("simplify.svg");
+        protected override IIcon IconInternal => NestIcon.Load("simplify");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -111,14 +93,16 @@ namespace opennest_gh2.components
         {
             if (!access.GetItemArray(0, out Curve[] curves) || curves == null || curves.Length == 0) return;
             access.GetItem(1, out double amount); if (amount < 0) amount = 0;
+            access.GetTolerance(out double tolerance);
 
             var outCurves = new List<Curve>(); var outCounts = new List<int>(); var outOffsets = new List<double>();
             foreach (var crv in curves)
             {
+                access.Solution.Token.ThrowIfCancellationRequested();
                 if (crv == null) continue;
                 try
                 {
-                    var simplified = SimplifyCurve(crv, amount, out double offsetUsed);
+                    var simplified = SimplifyCurve(crv, amount, tolerance, out double offsetUsed);
                     if (simplified != null)
                     {
                         outCurves.Add(simplified.ToNurbsCurve());
@@ -134,13 +118,12 @@ namespace opennest_gh2.components
             access.SetTwig(2, outOffsets.ToArray());
         }
 
-        private static Polyline SimplifyCurve(Curve crv, double amount, out double offsetUsed)
+        private static Polyline SimplifyCurve(Curve crv, double amount, double tolerance, out double offsetUsed)
         {
             offsetUsed = 0.0;
             if (!crv.TryGetPolyline(out Polyline pl))
             {
-                double docTol = Rhino.RhinoDoc.ActiveDoc != null ? Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.01;
-                var pc = crv.ToPolyline(docTol, 0.1, 0.0, 0.0);
+                var pc = crv.ToPolyline(tolerance, 0.1, 0.0, 0.0);
                 if (pc == null || !pc.TryGetPolyline(out pl)) return null;
             }
             if (pl == null || pl.Count < 3) return null;
@@ -151,11 +134,11 @@ namespace opennest_gh2.components
     // Pack Objects: orient each object from its plane to 2D and lay them out — one ROW per input branch (X spaces
     // objects within a row), rows stacked down by Y (GH1 Pack 3278ccf2-7220-1478-ae14-1b111e786bbd, tree-based).
     [IoId("3278ccf2-7220-1478-ae14-1b111e786bbd")]
-    public class PackComponent : Component
+    public sealed class PackComponent : Component
     {
         public PackComponent() : base(new Nomen("Pack Objects", "Lay objects out in rows (one per branch), oriented from 3D to 2D.", "OpenNest", "Util")) { }
         public PackComponent(IReader reader) : base(reader) { }
-        protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("pack_objects.svg");
+        protected override IIcon IconInternal => NestIcon.Load("pack_objects");
 
         protected override void AddInputs(InputAdder inputs)
         {
@@ -175,9 +158,9 @@ namespace opennest_gh2.components
         {
             if (!access.GetTree(0, out Tree<GeometryBase> geoTree) || geoTree == null || geoTree.LeafCount == 0) return;
             access.GetTree(1, out Tree<Plane> planeTree);
-            access.GetTree(2, out Tree<double> xT); double x = NestGh2Util.First(xT, 1.0);
-            access.GetTree(3, out Tree<double> yT); double y = NestGh2Util.First(yT, 1.0);
-            access.GetTree(4, out Tree<double> tT); double tol = NestGh2Util.First(tT, 0.0);
+            double x = NestGh2Util.First(access, 2, 1.0);
+            double y = NestGh2Util.First(access, 3, 1.0);
+            double tol = NestGh2Util.First(access, 4, 0.0);
             bool noRotation = (tol == 0);
 
             geoTree.ToArrays(out GeometryBase[][] geoBr);
@@ -192,6 +175,7 @@ namespace opennest_gh2.components
                 double massAddition = 0;
                 for (int j = 0; j < branch.Length; j++)
                 {
+                    access.Solution.Token.ThrowIfCancellationRequested();
                     if (branch[j] == null) continue;
                     Plane basePlane = (planeBrI != null && j < planeBrI.Length && planeBrI[j].IsValid) ? planeBrI[j] : Plane.WorldXY;
 

@@ -118,7 +118,7 @@ NestConfig toConfig(const NfpParams* p) {
     return c;
 }
 
-std::vector<int> g_sourceAlias;        // see buildInputs; set only around the exact pass
+std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
 std::vector<int> g_lastOrder;          // see readOutputs
 std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
 bool g_inStage = false;                // true while simplifiedSearch runs its two solves
@@ -172,9 +172,7 @@ std::vector<int> buildInputs(
             // collapsed onto one sheet, stacked). Number them here, where they are created.
             poly->Id = static_cast<int>(ctx.Polygons.size());
             // Same source = same geometry: the NFP cache and the per-source preparation are shared.
-            // The exact pass of simplifiedSearch passes every copy as its own part, in replay
-            // order, and names the part it is a copy of here.
-            poly->source = (static_cast<int>(g_sourceAlias.size()) == part_count) ? g_sourceAlias[i] : i;
+            poly->source = i;
             poly->rotationCount = (prot && prot[i] > 0) ? prot[i] : 0;   // per-part rotation override
             poly->Points = outer;
             for (auto& hp : holes) {
@@ -381,6 +379,22 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         items.push_back({ b.width + spacing, b.height + spacing, k, quarterTurn, ownQuarterTurn });
     }
 
+    // A free rectangle that fits a sheet only when tilted needs the general solver, which searches that angle.
+    auto fits = [](const PInfo& r, double W, double H, double degrees) {
+        const double c = std::cos(degrees * 3.14159265358979323846 / 180.0), s = std::sin(degrees * 3.14159265358979323846 / 180.0);
+        return r.w * c + r.h * s <= W + 1e-6 && r.w * s + r.h * c <= H + 1e-6;
+    };
+    for (size_t k = 0; k < pinfo.size(); k++) {
+        if (ctx.Polygons[k]->rotationCount > 0 || cfg.rotations < 2) continue;
+        bool straight = false, tilted = false;
+        for (const auto& bin : binDims) {
+            const double W = bin[2] - spacing, H = bin[3] - spacing;
+            straight = straight || fits(pinfo[k], W, H, 0) || fits(pinfo[k], W, H, 90);
+            for (double a = 0.25; a < 90 && !straight && !tilted; a += 0.25) tilted = fits(pinfo[k], W, H, a);
+        }
+        if (tilted && !straight) return -1;
+    }
+
     auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked, cfg.inputOrder);
 
     for (auto& p : ctx.Polygons) p->sheet = nullptr;   // reset; anything unplaced stays sheet==null
@@ -508,7 +522,11 @@ static int simplifiedSearchSolve(
             hxy2.insert(hxy2.end(), phxy + hxy, phxy + hxy + static_cast<size_t>(hv) * 2);
             hxy += static_cast<size_t>(hv) * 2;
         }
-        g_sourceAlias.push_back(i);
+        {   // copies of one part share NFPs: name the first instance with the same geometry
+            int first = static_cast<int>(g_sourceAlias.size());
+            for (int j = 0; j < first; j++) if (instPart[seq[j]] == i) { first = j; break; }
+            g_sourceAlias.push_back(first);
+        }
         g_seedRotations.push_back(out_sheet_id[k] >= 0 ? static_cast<float>(out_angle[k]) : std::numeric_limits<float>::quiet_NaN());
     }
     NfpParams p2 = *params;
@@ -617,6 +635,8 @@ NFP_API int nfp_nest_ex(
     NestConfig cfg = toConfig(params);
     cfg.inputOrder = (options && options->inputOrder != 0) || envNumber("NFP_X_INPUTORDER", 0) != 0;   // env: benchmarks only
     if (cfg.inputOrder && !g_seedRotations.empty()) cfg.seedRotations = g_seedRotations;
+    if (cfg.inputOrder && static_cast<int>(g_sourceAlias.size()) == part_count) cfg.sourceAlias = g_sourceAlias;
+    g_sourceAlias.clear();
     g_seedRotations.clear();
     {
         auto has = [&](size_t offset) { return options && options->structSize >= static_cast<int>(offset + sizeof(int)); };
@@ -721,6 +741,7 @@ NFP_API int nfp_nest_ex(
     ctx.StartNest();
     const bool timed = params->timeBudgetSecs > 0;
     const bool profile = std::getenv("NFP_PROFILE") != nullptr;
+    const bool profileGens = profile && std::atoi(std::getenv("NFP_PROFILE")) >= 2;   // one line per generation
     // Generation-parallel path: evaluate each GA generation's candidates concurrently on a shared
     // NFP cache (mode 1 / default + useParallel). One iteration = one whole generation. This is the
     // big first-run speedup for exact mode; it is result-equivalent to the serial loop.
@@ -766,6 +787,7 @@ NFP_API int nfp_nest_ex(
             double f = bestFit;
             if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_fitness = f; }
             updateSnapshot(ctx, instancePart);
+            if (profileGens) std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", gen, f);
             if (stagnationBreak(f)) break;
         }
     } else {
@@ -787,6 +809,7 @@ NFP_API int nfp_nest_ex(
             updateSnapshot(ctx, instancePart);
             // Evaluate stagnation once per generation so `stagnationGens` counts generations
             // (not candidate steps) consistently with the gen-parallel path.
+            if (profileGens && step % pop == 0) std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", genNow, f);
             if (genNow != lastGen) { lastGen = genNow; if (stagnationBreak(f)) break; }
         }
     }
@@ -797,6 +820,9 @@ NFP_API int nfp_nest_ex(
             "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
             wallMs, placeMsTotal, 100.0 * placeMsTotal / (wallMs > 0 ? wallMs : 1),
             ctx.Nest.background.callCounter.load(), genParallel ? "gen-parallel" : "serial");
+        if (ctx.Nest.ga)
+            std::fprintf(stderr, "[NFP_PROFILE] individuals created after the first generation: %ld, not seen before: %ld\n",
+                         ctx.Nest.ga->statCreated, ctx.Nest.ga->statNew);
         NfpWorker::profPrint();
     }
 

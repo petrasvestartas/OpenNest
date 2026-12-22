@@ -41,7 +41,7 @@ With **Batch** on and more than one geometry branch, the batch number is the fir
 
 ## Options
 
-On-canvas settings shown on the component body (zoom in on the component to reveal the widgets, or right-click). They tune *how* the genetic solver packs; the inputs above are *what* it packs. The [NestOptions](nest_options.md) component sets the same options from the canvas.
+In Grasshopper 2 these settings are in the input panel of the component. In Grasshopper 1 they are on-canvas settings shown on the component body (zoom in on the component to reveal the widgets, or right-click). They tune *how* the genetic solver packs; the inputs above are *what* it packs. The [NestOptions](nest_options.md) component sets the same options from the canvas.
 
 | Option | Type | Default | Range / Choices | Description |
 | --- | --- | --- | --- | --- |

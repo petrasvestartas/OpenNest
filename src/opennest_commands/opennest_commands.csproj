@@ -30,7 +30,7 @@
   <!-- Rhino 9 build (net8): RhinoCommon 9 directly (command plug-ins only need RhinoCommon, not Grasshopper);
        this is what makes the .rhp loadable on Rhino 9 + makes yak tag the R9 package rh9. -->
   <ItemGroup Condition="$(TargetFramework.StartsWith('net8'))">
-    <PackageReference Include="RhinoCommon" Version="9.0.26160.12305-wip" ExcludeAssets="runtime" />
+    <PackageReference Include="RhinoCommon" Version="9.0.26300.9401" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!-- Rhino 8 build (net48 = .NET Framework runtime, net7 = .NET Core runtime): RhinoCommon 8 (via the
