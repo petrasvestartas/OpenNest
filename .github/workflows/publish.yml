@@ -166,18 +166,27 @@ jobs:
 
       - name: Install Yak CLI
         shell: pwsh
-        run: Invoke-WebRequest -Uri "https://files.mcneel.com/yak/tools/latest/yak.exe" -OutFile "$PWD/yak.exe"
+        # Fixed version. The old address ".../tools/latest/yak.exe" serves yak 0.12 from 2021, which looks only at the
+        # package root and crashes when no plug-in is there, as in the Rhino 8 Windows package.
+        # yak 0.20 needs the .NET 10 runtime. All dotnet builds are done at this point.
+        run: |
+          Invoke-WebRequest -Uri "https://files.mcneel.com/yak/tools/0.20.0/win-x64/yak.exe" -OutFile "$PWD/yak.exe"
+          Invoke-WebRequest -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile "$env:RUNNER_TEMP/dotnet-install.ps1"
+          & "$env:RUNNER_TEMP/dotnet-install.ps1" -Channel 10.0 -Runtime dotnet -InstallDir "$env:RUNNER_TEMP/dotnet10" -NoPath
+          "DOTNET_ROOT=$env:RUNNER_TEMP/dotnet10" | Out-File $env:GITHUB_ENV -Append
+          $env:DOTNET_ROOT = "$env:RUNNER_TEMP/dotnet10"
+          & "$PWD/yak.exe" version
+          if ($LASTEXITCODE) { throw "yak does not start" }
 
-      # ---- 6) Build ALL FOUR OpenNest Yak distributions: {Rhino 8 = net7/RC8, Rhino 9 = net8/RC9} x
+      # ---- 6) Build ALL FOUR OpenNest Yak distributions: {Rhino 8, Rhino 9} x
       #         {win, mac}. SAME package name + version, four distribution tags — Rhino's Package Manager
       #         installs the one matching the running Rhino, so GH1 (.gha) + the OpenNest command (.rhp)
       #         auto-install on Rhino 8 AND 9, on Windows AND macOS. The Grasshopper 2 plug-in is in the
       #         Rhino 9 packages only. Windows: in the package root, so Rhino loads it by itself (tried in Rhino
       #         9.2, together with Grasshopper 1; an early Rhino 9 WIP crashed on this). macOS: in the
       #         "grasshopper2/" SUBFOLDER, loaded by hand, because nobody has tried the root there yet;
-      #         docs/developing.md lists what to try. The command MUST match the
-      #         Rhino runtime: a net7/RC8 .rhp can't load on Rhino 9, so the rh9 packages ship the net8/RC9
-      #         command. yak infers the distribution tag from the inspected plug-in; we force it by rename
+      #         docs/developing.md lists what to try. Grasshopper 1 and the command are the
+      #         same Rhino 8 builds in all packages; only the Grasshopper 2 plug-in is built for Rhino 9. yak infers the distribution tag from the inspected plug-in; we force it by rename
       #         (guide-sanctioned) since we KNOW which Rhino each staging targets.
       #
       #         .NET MULTI-TARGETING (the rh8-win package only). Rhino 8 on Windows runs on EITHER runtime —
@@ -203,9 +212,7 @@ jobs:
       #             even when I set to net8.0"); `net7.0-windows` is accepted too (RH-76604) but buys nothing
       #             in a win-only package, so we stay on the documented plain name.
       #         The other three packages stay FLAT on purpose:
-      #           * rh9-win — Rhino 9 defaults to .NET Core and its /netfx path is deprecated by McNeel, and
-      #             more decisively opennest_commands has no RhinoCommon-9 net48 build (its net48 TFM is built
-      #             against RhinoCommon 8), so a net48/ folder here would ship a .rhp Rhino 9 refuses to load.
+      #           * rh9-win — Rhino 9 defaults to .NET Core and its /netfx path is deprecated by McNeel.
       #           * rh8-mac / rh9-mac — macOS has no .NET Framework at all; Rhino 8/9 for Mac are .NET Core
       #             only, so there is no second runtime to target. ----
       - name: Build OpenNest Yak packages (R8+R9, win+mac)
@@ -229,8 +236,7 @@ jobs:
               Remove-Item "$dest/nfp_nest.dll","$dest/nest_physics.dll","$dest/nest_spectral.dll" -Force -ErrorAction SilentlyContinue
               Copy-Item "mac_dylibs/*.dylib" $dest -Force
             }
-            # Rhino command — net7/RC8 for the rh8 package, net8/RC9 for the rh9 package (runtimeconfig.json
-            # must be present for the .NET plug-in to start). It resolves opennest_2.gha out of its OWN folder
+            # Rhino command, built for Rhino 8 (runtimeconfig.json must be present for the .NET plug-in to start). It resolves opennest_2.gha out of its OWN folder
             # (OpenNestCommandPlugIn.ResolveOpenNest2 uses Assembly.Location), so .rhp and .gha must stay side
             # by side — which is why a multi-targeted package repeats BOTH in every framework folder.
             Copy-Item "$cmdDir/opennest_commands.rhp" $dest -Force
@@ -302,9 +308,9 @@ jobs:
             Get-ChildItem "$stage/*.yak" | Select-Object Name
           }
           Build-Pkg "yak_win_rh8" "win" "rh8_0" "src/opennest_2/bin/Release/net7.0-windows" "src/opennest_commands/bin/Release/net7.0-windows" "grasshopper_plugin/opennest_win" $false "src/opennest_2/bin/Release/net48" "src/opennest_commands/bin/Release/net48"
-          Build-Pkg "yak_win_rh9" "win" "rh9_0" "src/opennest_2/bin/Release/net7.0-windows" "src/opennest_commands/bin/Release/net8.0-windows" "grasshopper_plugin/opennest_win" $false
+          Build-Pkg "yak_win_rh9" "win" "rh9_0" "src/opennest_2/bin/Release/net7.0-windows" "src/opennest_commands/bin/Release/net7.0-windows" "grasshopper_plugin/opennest_win" $false
           Build-Pkg "yak_mac_rh8" "mac" "rh8_0" "src/opennest_2/bin/Release/net7.0"         "src/opennest_commands/bin/Release/net7.0"         "grasshopper_plugin/opennest_mac" $true
-          Build-Pkg "yak_mac_rh9" "mac" "rh9_0" "src/opennest_2/bin/Release/net7.0"         "src/opennest_commands/bin/Release/net8.0"         "grasshopper_plugin/opennest_mac" $true
+          Build-Pkg "yak_mac_rh9" "mac" "rh9_0" "src/opennest_2/bin/Release/net7.0"         "src/opennest_commands/bin/Release/net7.0"         "grasshopper_plugin/opennest_mac" $true
           # Guard the rule the whole fix hinges on: a multi-targeted package with a loadable file in its root
           # silently degrades to "root only", i.e. straight back to the .NET-Core-only bug.
           if (Get-ChildItem "yak_win_rh8/*.gha","yak_win_rh8/*.rhp" -ErrorAction SilentlyContinue) { throw "yak_win_rh8 has a plug-in in its ROOT - that disables the net48/net7.0 framework folders" }
@@ -315,28 +321,7 @@ jobs:
 
       # ---- 7) Verify the metadata that actually SHIPS inside each .yak, not what we staged.
       #
-      #         WHICH YAK. The Install step above pulls files.mcneel.com/yak/tools/latest/yak.exe. That path
-      #         is frozen: it still serves yak 0.12.14 (Last-Modified 2021-09-14, sha256 d87e14de977a84e6...).
-      #         Rhino 8 bundles a much newer one (0.15.2, C:\Program Files\Rhino 8\System\yak.exe), so a
-      #         local `yak build` and CI's `yak build` are NOT the same program and do not behave the same.
-      #         Both were re-run against all four staging trees produced by step 6; results below.
-      #
-      #         WHAT CHANGED BETWEEN THEM. 0.12.14 inspects the package ROOT only. 0.15.2 RECURSES: given
-      #         the multi-targeted rh8-win tree (empty root by design) it prints "Inspecting content:
-      #         opennest_commands.rhp", i.e. it reaches inside net48/ or net7.0/, where 0.12.14 printed
-      #         "WARNING: No files found that could be inspected". Two consequences, and only one of them
-      #         matters:
-      #           * DISTRIBUTION TAG — 0.15.2 now derives it from the .rhp it found, so the packages come
-      #             out named "-rh8_0-win" / "-rh9_0-win" / "-rh8_0-mac" / "-rh9_0-mac" already and step 6's
-      #             "-any-" rename never fires. Under 0.12.14 all four come out "-any-" and the rename does
-      #             all the work. KEEP THE RENAME: it is what makes the tag independent of which yak the
-      #             frozen "latest" URL happens to serve, and it is a verified no-op when yak gets it right.
-      #           * GUID KEYWORD — unchanged, and this is the load-bearing one. Neither version derives a
-      #             guid from anything below the root. Re-run with the hand-declared `keywords:` stripped out
-      #             of the staged manifest, the multi-targeted rh8-win package ships `keywords: []` under
-      #             BOTH 0.12.14 and 0.15.2, exit code 0 either way — CI would go green shipping it.
-      #             (The flat packages do get one, but never the right pair: 0.12.14 adds only the
-      #             assembly-guid fallback 73f7a328, 0.15.2 adds only GH_AssemblyInfo's 69663e7d.)
+      #         yak names the package after the plug-in it finds; step 6 renames it to the Rhino version meant.
       #
       #         WHY THE HAND-DECLARED KEYWORDS STAY. Grasshopper's Package Restore (developer.rhino3d.com
       #         "Package Restore in Grasshopper") matches a missing component to a package by plug-in NAME
@@ -371,29 +356,6 @@ jobs:
           #
           # PART 2 - GUID KEYWORDS (unchanged, and still load-bearing).
           #
-          #         WHICH YAK. The Install step above pulls files.mcneel.com/yak/tools/latest/yak.exe. That path
-          #         is frozen: it still serves yak 0.12.14 (Last-Modified 2021-09-14, sha256 d87e14de977a84e6...).
-          #         Rhino 8 bundles a much newer one (0.15.2, C:\Program Files\Rhino 8\System\yak.exe), so a
-          #         local `yak build` and CI's `yak build` are NOT the same program and do not behave the same.
-          #         Both were re-run against all four staging trees produced by step 6; results below.
-          #
-          #         WHAT CHANGED BETWEEN THEM. 0.12.14 inspects the package ROOT only. 0.15.2 RECURSES: given
-          #         the multi-targeted rh8-win tree (empty root by design) it prints "Inspecting content:
-          #         opennest_commands.rhp", i.e. it reaches inside net48/ or net7.0/, where 0.12.14 printed
-          #         "WARNING: No files found that could be inspected". Two consequences, and only one of them
-          #         matters:
-          #           * DISTRIBUTION TAG — 0.15.2 now derives it from the .rhp it found, so the packages come
-          #             out named "-rh8_0-win" / "-rh9_0-win" / "-rh8_0-mac" / "-rh9_0-mac" already and step 6's
-          #             "-any-" rename never fires. Under 0.12.14 all four come out "-any-" and the rename does
-          #             all the work. KEEP THE RENAME: it is what makes the tag independent of which yak the
-          #             frozen "latest" URL happens to serve, and it is a verified no-op when yak gets it right.
-          #           * GUID KEYWORD — unchanged, and this is the load-bearing one. Neither version derives a
-          #             guid from anything below the root. Re-run with the hand-declared `keywords:` stripped out
-          #             of the staged manifest, the multi-targeted rh8-win package ships `keywords: []` under
-          #             BOTH 0.12.14 and 0.15.2, exit code 0 either way — CI would go green shipping it.
-          #             (The flat packages do get one, but never the right pair: 0.12.14 adds only the
-          #             assembly-guid fallback 73f7a328, 0.15.2 adds only GH_AssemblyInfo's 69663e7d.)
-          #
           #         WHY THE HAND-DECLARED KEYWORDS STAY. Grasshopper's Package Restore (developer.rhino3d.com
           #         "Package Restore in Grasshopper") matches a missing component to a package by plug-in NAME
           #         first, then plug-in ID; our name never matches ("opennest_2" vs package "OpenNest"), so the
@@ -415,9 +377,7 @@ jobs:
           #      original bug: delete the net48 arguments from step 6's Build-Pkg call for yak_win_rh8 and this
           #      throws, instead of quietly publishing a .NET-Core-only package again. Packages absent from the
           #      table are asserted FLAT (single .NET Core payload in the root):
-          #        rh9-win  - Rhino 9 is .NET Core only, and opennest_commands has no RhinoCommon-9 net48 build
-          #                   (its net48 TFM compiles against RhinoCommon 8), so a net48/ folder here would ship
-          #                   a .rhp Rhino 9 refuses to load.
+          #        rh9-win  - Rhino 9 is .NET Core only.
           #        rh8-mac / rh9-mac - the .NET Framework runtime switch is Windows-only (rhino3d.com/docs/
           #                   guides/netcore: the section is headed "Windows only" and step 1 is "Start Rhino
           #                   for Windows"); there is no second runtime to target on macOS. ----
@@ -533,6 +493,8 @@ jobs:
               } else {
                 if ($tfm -notmatch '^\.NETCoreApp,') { throw "$label/opennest_2.gha targets '$tfm', not .NET Core" }
                 if (-not $hasCfg) { throw "$label is missing opennest_2.runtimeconfig.json - a .NET plug-in will not start without it" }
+                $cmdTfm = Get-AssemblyTfm "$dir/opennest_commands.rhp"
+                if ($cmdTfm -ne ".NETCoreApp,Version=v7.0") { throw "$label/opennest_commands.rhp targets '$cmdTfm', not the Rhino 8 build" }
                 if (-not (Test-Path "$dir/opennest_commands.runtimeconfig.json")) { throw "$label is missing opennest_commands.runtimeconfig.json" }
               }
               # Closure: everything the build emitted for this TFM has to be in the zip. Self-maintaining - it
@@ -567,7 +529,9 @@ jobs:
         run: |
           Get-ChildItem yak_win_rh8/*.yak, yak_win_rh9/*.yak, yak_mac_rh8/*.yak, yak_mac_rh9/*.yak -ErrorAction SilentlyContinue | ForEach-Object {
             & "$env:GITHUB_WORKSPACE/yak.exe" push $_.FullName
+            if ($LASTEXITCODE) { $failed += "$($_.Name) " }
           }
+          if ($failed) { throw "not published on Yak: $failed" }
 
       # ---- 9) Refresh the committed installable packages in grasshopper_plugin/ (rh8 + rh9 per OS) ----
       - name: Refresh grasshopper_plugin packages

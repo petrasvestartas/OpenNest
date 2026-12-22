@@ -4,19 +4,12 @@
        expose Rhino commands (McNeel: commands must live in a .rhp), so the OpenNest2 / OpenNestCollision
        commands live here and REUSE the nesting code compiled into opennest_2 via a ProjectReference
        (NpRun, nest_geo/nest_sheets, rhino_example, the P/Invoke wrappers).
-       MULTI-SDK: a .rhp's load is gated by Rhino on the RhinoCommon SDK it was built against (unlike a .gha,
-       which loads cross-version), so we build BOTH:
-         - net48 / net7  -> RhinoCommon 8  -> ships in the rh8_0 distributions of the "OpenNest" package
-         - net8          -> RhinoCommon 9  -> ships in the rh9_0 distributions of the SAME "OpenNest" package
-       A net7/RC8 .rhp throws "cannot load .rhp" on Rhino 9, which is why R9 needs its own build.
-       NOT a Rhino 7 story: publish.yml builds exactly four distributions - rh8_0/rh9_0 x win/mac - so the
-       Rhino 7 Package Manager can never offer OpenNest. The net48 TFM exists because Rhino 8 on Windows can
-       run on .NET Framework 4.8 (_SetDotNetRuntime), and it is the payload of the rh8_0-win package's net48/
-       folder. There is also no separate "OpenNest_GH2" Yak package any more (the GH2 .rhp rides along in each
-       package's manual-load grasshopper2/ subfolder) - see docs/developing.md "How publishing works". -->
+       Built for Rhino 8 only, like opennest_2. Rhino 9 loads the same file (tried in Rhino 9.2); only the
+       Grasshopper 2 plug-in (src/opennest_gh2) is built for Rhino 9.
+       net48 is for Rhino 8 on Windows running on .NET Framework (_SetDotNetRuntime); it is not for Rhino 7. -->
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0-windows;net8.0;net7.0-windows;net7.0;net48</TargetFrameworks>
+    <TargetFrameworks>net7.0-windows;net7.0;net48</TargetFrameworks>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TargetExt>.rhp</TargetExt>
     <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
@@ -27,22 +20,14 @@
     <Title>OpenNest Commands</Title>
   </PropertyGroup>
 
-  <!-- Rhino 9 build (net8): RhinoCommon 9 directly (command plug-ins only need RhinoCommon, not Grasshopper);
-       this is what makes the .rhp loadable on Rhino 9 + makes yak tag the R9 package rh9. -->
-  <ItemGroup Condition="$(TargetFramework.StartsWith('net8'))">
-    <PackageReference Include="RhinoCommon" Version="9.0.26300.9401" ExcludeAssets="runtime" />
-  </ItemGroup>
-
-  <!-- Rhino 8 build (net48 = .NET Framework runtime, net7 = .NET Core runtime): RhinoCommon 8 (via the
-       Grasshopper package, same version as opennest_2). Both TFMs are Rhino 8; neither targets Rhino 7. -->
-  <ItemGroup Condition="!$(TargetFramework.StartsWith('net8'))">
+  <!-- RhinoCommon 8 (via the Grasshopper package, same version as opennest_2). -->
+  <ItemGroup>
     <PackageReference Include="Grasshopper" Version="8.0.23304.9001" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Reuse opennest_2's public nesting types. Private=false: do NOT copy opennest_2.gha into this
-         .rhp's output — Yak installs both files into one folder and the .gha is loaded by Grasshopper.
-         (net8 referencing opennest_2's net7 build is fine — same as opennest_gh2.) -->
+         .rhp's output — Yak installs both files into one folder and the .gha is loaded by Grasshopper. -->
     <ProjectReference Include="..\opennest_2\opennest_2.csproj" Private="false" />
   </ItemGroup>
 

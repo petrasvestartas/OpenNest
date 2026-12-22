@@ -37,7 +37,7 @@ namespace opennest_2
         public override BoundingBox ClippingBox => bbox;
 
         // ---- background solve state machine ----
-        private enum Phase { Idle, Computing, Ready }
+        private new enum Phase { Idle, Computing, Ready }
         private volatile Phase _phase = Phase.Idle;
         private System.Threading.Tasks.Task _task;
         private volatile bool _restartRequested = false;   // input changed mid-solve -> relaunch once it unwinds

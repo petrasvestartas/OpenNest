@@ -35,7 +35,7 @@ namespace opennest_2
         public override BoundingBox ClippingBox => bbox;
 
         // ---- async state machine (solve runs on a background thread; UI redraws between solves) ----
-        private enum Phase { Idle, Computing, Ready }
+        private new enum Phase { Idle, Computing, Ready }
         private volatile Phase _phase = Phase.Idle;
         private System.Threading.Tasks.Task _task;
         private System.Threading.CancellationTokenSource _cts;
