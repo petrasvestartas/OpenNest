@@ -190,10 +190,14 @@ typedef struct on_nfp_settings {
     int seed;                // of the first attempt; every further attempt adds one
     int mutation, population, generations;
     int attempts;            // independent solves; the one with the lowest fitness is kept
-    int all_rotations, exact_nfp, use_holes, simplify;   // bool
+    int all_rotations, exact_nfp, use_holes;             // bool
+    int simplify;            // bool: nest the convex hulls instead of the outlines; loses every notch
     int input_order;         // bool: place the groups one after another by rank
     int reserved;
-    double spacing, curve_tolerance, rotation_limit;
+    double spacing;
+    double curve_tolerance;  // 0 = outlines as drawn. Exact mode drops vertices closer than 1 % of it to a line;
+                             // without exact_nfp outlines are simplified by up to 4 times it and grown as much.
+    double rotation_limit;
 } on_nfp_settings;
 
 // Solves every batch in turn and blocks until done or stopped. Returns the number of batches solved: fewer than

@@ -87,7 +87,7 @@ namespace nest_lib
             if (given > 2) _settings.placement = (int)parameters[2];
             if (given > 3) _settings.spacing = parameters[3];
             if (given > 4) _settings.seed = (int)parameters[4];
-            if (given > 5) { _settings.curve_tolerance = parameters[5]; _settings.simplify = parameters[5] < 0.0001 ? 1 : 0; }
+            if (given > 5) _settings.curve_tolerance = parameters[5];   // 0 = outlines as drawn
             if (given > 6) _settings.mutation = (int)parameters[6];
             if (given > 7) _settings.population = (int)parameters[7];
 

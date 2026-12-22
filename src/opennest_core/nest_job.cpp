@@ -83,7 +83,7 @@ NfpParams nfp_params(const on_nfp_settings& s, int attempt) {
     p.mutationRate = s.mutation;
     p.populationSize = std::max(1, s.population);
     p.seed = s.seed + attempt;
-    p.curveTolerance = s.curve_tolerance;
+    p.curveTolerance = std::max(0.0, s.curve_tolerance);
     p.clipperScale = 1e5;
     p.spacing = s.spacing;
     p.sheetSpacing = 0;

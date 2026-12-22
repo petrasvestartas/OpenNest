@@ -349,6 +349,25 @@ def nfp():
     check(job.solve() == 0, "a stopped job solves no further batch")
     check(Job(sets, rect_groups()).solve() == 2, "but another job does")
 
+    # Three Ls nest into each other on 82 x 82. Their hulls (3 x 2350) are larger than the sheet (6724).
+    ell = [(x, y, 0) for x, y in ((0, 0), (60, 0), (60, 10), (10, 10), (10, 60), (0, 60), (0, 0))]
+    for exact in (1, 0):
+        for hull in (0, 1):
+            job = Job([[[rect(0, 0, 82, 82)]]], [(0, [ell], 3, 0, 0)])
+            job.solve(curve_tolerance=0, exact_nfp=exact, simplify=hull, generations=10)
+            _, sheet, at = job.result()
+            arms = []
+            for k, a in enumerate(at):
+                if sheet[k] >= 0:
+                    for x, y, X, Y in ((0, 0, 60, 10), (0, 10, 10, 60)):
+                        p = [(a[0] * u + a[1] * v + a[4], a[2] * u + a[3] * v + a[5]) for u, v in ((x, y), (X, Y))]
+                        arms.append((k, *map(min, *p), *map(max, *p)))
+            apart = all(min(a[3], b[3]) - max(a[1], b[1]) < 1e-3 or min(a[4], b[4]) - max(a[2], b[2]) < 1e-3
+                        for a in arms for b in arms if a[0] < b[0])
+            fits = sum(s >= 0 for s in sheet)
+            check(apart and (fits < 3 if hull else fits == 3),
+                  f"tolerance 0, exact {exact}: {fits} of 3 Ls fit as {'hulls' if hull else 'drawn'}")
+
     # An L that fits nowhere keeps the engine busy until it is stopped.
     huge = [(0, 0, 0), (900, 0, 0), (900, 270, 0), (270, 270, 0), (270, 900, 0), (0, 900, 0), (0, 0, 0)]
     ells = [(b, [[(x * k, y * k, 0) for x, y in ((0, 0), (20, 0), (20, 6), (6, 6), (6, 20), (0, 20), (0, 0))]], 6, 0, 1)

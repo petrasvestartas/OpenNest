@@ -21,7 +21,7 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 | **Geo** | Geometry | tree | Parts to nest — closed curves or planar surfaces. All data-tree branches are combined into one nest; for one nest per branch use [OpenNest2](opennest2.md) with **Batch**. |
 | **Spacing** | Number | item | Gap to keep between placed parts **and from the sheet edge** (model units; 0 = OFF). See [How Spacing works](#how-spacing-works). _Default: 1._ |
 | **Placement** | Integer | item | How parts are pulled together: 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom-Left. _Default: 1._ |
-| **Tolerance** | Number | item | Curve simplification tolerance in model units. _Default: 0.1._ |
+| **Tolerance** | Number | item | 0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay. _Default: 0.1._ |
 | **Rotations** | Integer | item | Number of rotation angles to try per part (360/n degree steps). More is much slower on large sets. _Default: 4._ |
 | **Iterations** | Integer | item | Solver generations to evolve. You watch each one tighten in the preview; higher = tighter but slower. ~4–10 typical. _Default: 6._ |
 | **Seed** | Integer | item | Random seed for reproducible results. _Default: 1._ |
