@@ -32,7 +32,7 @@
         </chunk>
         <chunk name="DefinitionProperties">
           <items count="4">
-            <item name="Date" type_name="gh_date" type_code="8">639334611769993598</item>
+            <item name="Date" type_name="gh_date" type_code="8">639334944000000000</item>
             <item name="Description" type_name="gh_string" type_code="10" />
             <item name="KeepOpen" type_name="gh_bool" type_code="1">false</item>
             <item name="Name" type_name="gh_string" type_code="10">order_of_parts.ghx</item>
