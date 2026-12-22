@@ -16,7 +16,7 @@ root of a pole-pair overlap AREA proxy times a size penalty (Algorithms 3 and 4 
 `solver/overlap.hpp`). It replaced a penetration-DEPTH proxy of our own, which is still available
 (`NP_PAIR_LOSS=depth`, and under `NP_LEGACY=1`). On sparrow's 15 benchmark instances x 5 seeds at equal round
 budgets the area loss packs +1.41 percentage points denser (59 runs better, 1 equal, 15 worse) at 0.75 x the CPU
-time per round; see `EXPERIMENT_LOG_COLLISION.md` at the repository root. The depth proxy added a squared length to
+time per round; see `research/EXPERIMENT_LOG_COLLISION.md`. The depth proxy added a squared length to
 a length, so its behaviour depended on the document unit.
 
 ## Multi-sheet modes (`NpParams.fit_mode`)
@@ -96,7 +96,7 @@ switched off the library is byte-identical to the 2026-10 defaults on the np_ben
 - `NP_EXPL_STEP0=<fraction>` (default off) coarse-to-fine strip shrink: start with this step (0.02 = 2 %), halve it
   on every failed separation until it is back at 0.1 %. About +1.4 points of strip density at equal CPU when a
   pass has fewer than about a thousand rounds, level with the default on longer runs, about 35 % more CPU per
-  round (`EXPERIMENT_LOG_COLLISION.md` E12).
+  round (`research/EXPERIMENT_LOG_COLLISION.md` E12).
 - `NP_STRIP_FULL_BUDGET=1` (default off) a one-sheet run spends its whole budget on a shorter layout. By default
   it stops after the first of three passes that fits the sheet, i.e. after 0.65 / 3 = 22 % of the budget.
 
@@ -129,8 +129,8 @@ Mirrors: `NestPhysicsWrapper.np_nest_prio` / `np_last_prio`, `tools/bench3dm/eng
 calls `np_nest_prio`).
 
 ## Upstream sync (sparrow 07f8bf5 / jagua-rs 2.0.0, compared Dec 2026)
-Full side-by-side table with file references: `ALGORITHM_COMPARISON.md`; measurements and failed experiments:
-`EXPERIMENT_LOG_COLLISION.md` (both at the repository root). Regression tests: `np_geom_test`
+Full side-by-side table with file references: `research/ALGORITHM_COMPARISON.md`; measurements and failed experiments:
+`research/EXPERIMENT_LOG_COLLISION.md`. Regression tests: `np_geom_test`
 (`bench/np_geom_test.cpp`, built with `-DNEST_PHYSICS_BUILD_BENCH=ON`; exit code 0 = passed; `--old` runs the
 pre-2026-12 behaviour and shows the defects as failing checks). A/B bench on sparrow's instance files:
 `tools/bench3dm/strip_bench.py`.

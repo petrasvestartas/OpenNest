@@ -108,7 +108,7 @@ inline f32 shape_size_penalty(const Polygon& s1, const Polygon& s2) {
 // NP_PAIR_LOSS=area (default) | depth. The area proxy is sparrow's: a pair loss of sqrt(area) x hull length, the same
 // length^2 as the container loss, so the balance between the two does not depend on the document unit. The depth proxy
 // is a length^1.5 with a length^2 offset (epsilon^2): in a mm document that constant exceeds the depth itself and
-// flattens the loss, in a metre document it vanishes. Measured in EXPERIMENT_LOG_COLLISION.md.
+// flattens the loss, in a metre document it vanishes. Measured in research/EXPERIMENT_LOG_COLLISION.md.
 inline bool g_area_loss = true;
 
 // Algorithm 4

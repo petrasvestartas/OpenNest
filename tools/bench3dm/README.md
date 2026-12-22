@@ -66,15 +66,11 @@ python -I tools/bench3dm/test_engines.py
 
 ### 2. Convert the Rhino job
 ```
-python -I tools/bench3dm/rhino3dm_to_instance.py --parts "tools/bench3dm/data/job_2026-10-17/Geometry.3dm" --sheet "tools/bench3dm/data/job_2026-10-17/Sheet.3dm" --margin 15 --clearance 10 --sheets 10 --sheet-origin 20955.72 6734.621 --sheet-pitch 2200 --no-merge-mirrored --out tools/bench3dm/out/job1
+python -I tools/bench3dm/rhino3dm_to_instance.py --parts "path/to/Geometry.3dm" --sheet "path/to/Sheet.3dm" --margin 15 --clearance 10 --sheets 10 --sheet-origin X Y --sheet-pitch PITCH --no-merge-mirrored --out tools/bench3dm/out/job1
 ```
 → `tools/bench3dm/out/job1/instance.json` (+ `instance.nfp.txt`).
 
-`out/job1_fixed` (mitre, before the round-join change) and `out/job1_fixed_round` (round) were built with
-```
-python -I -X utf8 tools/bench3dm/rhino3dm_to_instance.py --parts tools/bench3dm/data/job_2026-10-17/Geometry.3dm --sheet tools/bench3dm/data/job_2026-10-17/Sheet.3dm --margin 15 --clearance 10 --sheets 10 --sheet-origin 20955.72 6734.621 --sheet-pitch 2200 --no-merge-duplicates --no-merge-mirrored --sagitta-abs 0.02 --offset-join round --out tools/bench3dm/out/job1_fixed_round
-```
-(`--offset-join mitre` reproduces `job1_fixed`: 10976 solve vertices; round: 18447.)
+Use `--offset-join mitre` for mitred offsets.
 
 ### 3. Round trip (identity placement back into world → `.3dm`, checks the frame math)
 ```
@@ -83,7 +79,7 @@ python -I tools/bench3dm/evaluate.py --instance tools/bench3dm/out/job1/instance
 
 ### 4. Reference layout (the existing GH result, scored with the same metric)
 ```
-python -I tools/bench3dm/reference_eval.py --instance tools/bench3dm/out/job1/instance.json --layout "tools/bench3dm/data/job_2026-10-17/Best solution.3dm" --sheet-grid 20955.72 6734.621 6000 2000 2200 5 --out tools/bench3dm/out/job1/reference
+python -I tools/bench3dm/reference_eval.py --instance tools/bench3dm/out/job1/instance.json --layout "path/to/reference_layout.3dm" --sheet-grid X Y WIDTH HEIGHT PITCH COUNT --out tools/bench3dm/out/job1/reference
 ```
 
 ### 5. Single engine run
@@ -138,13 +134,11 @@ compactionPasses 0, tryAllRotations 1, exactNfp 1, stagnationGens 30, exactVoids
 generations 10`. Both pass 10 identical sheets. Variants inherit and override `params`; `seed` is
 injected per run.
 
-## Multi-sheet prototypes added for the 5-sheets case (2026-10-18)
+## Multi-sheet prototypes
 
 All scripts run from the repo root with `python -I`, always pass `--dll` explicitly (the DLL finder prefers
 `out/dll_baseline`), and use the collision engine with the env levers
 `--env NP_SMART_ROT=1 --env NP_EXPL_STRIKES=2 --env NP_EXPL_NOIMPR=50 --env NP_SIMPL_MAXDEV=0.5`.
-Benchmark instance: `out/job1_fixed_round/instance.json` (round clearance offsets). Results log and plan:
-`C:\Users\Petras\.claude\plans\we-are-working-wiht-eager-pascal.md`; research note `research5/RESEARCH_5SHEETS.md`.
 
 * `groupfill_nfp.py` (group-and-fill): plate groups (parts >= 5 % of the sheet) tested for single-sheet feasibility
   (`--tests-only`, `--shard i/n`, `--cache`; merge shards with `merge_group_cache.py`), MILP exact cover of the plates
@@ -163,9 +157,6 @@ Benchmark instance: `out/job1_fixed_round/instance.json` (round clearance offset
 * `render_png.py`: matplotlib renderer for placements (used for the reference layout and diagnostics).
 * `evaluate.py` now also reports `used_height`, `bbox_frac` per sheet, `remnant_bbox` and draws the used bounding box
   (dashed red) in `result.svg`.
-
-Status: best layouts are 6 sheets (3 small parts on the 6th); given the reference per-sheet part sets as one joint pack
-the engine reproduces the reference density on 4 of 5 sheets, so the open problem is set selection (see the plan).
 
 ### Frozen small-part insertion
 

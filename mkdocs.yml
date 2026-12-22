@@ -43,10 +43,9 @@ theme:
     # (Geometry / Example / Inputs / Outputs ...) into the LEFT menu. Now those headings live in the
     # clean right-hand table of contents, and the left menu is just the page tree.
 
-# Not pages: figure fragments that pages include with --8<-- (tools/gen_figures.py), and an internal record.
+# Not pages: figure fragments that pages include with --8<-- (tools/gen_figures.py).
 exclude_docs: |
   _figures/
-  opennest_solver_migration.json
 
 extra_css:
   - stylesheets/extra.css

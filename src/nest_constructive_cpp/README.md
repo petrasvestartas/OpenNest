@@ -1,15 +1,8 @@
 # OpenNest constructive solver
 
-An independent C++17 solver alongside the existing OpenNest engines. The immediate acceptance target is all 58 boat parts on five sheets, with the original 10 mm clearance and 15 mm sheet margin independently verified. **That target has not yet been achieved by this engine.** Grasshopper integration is deferred until it is.
-
-Two initial 300-second runs, before the newer prefix/pattern search changes, produced independently valid partial layouts:
-
-| Rotation search | Placed on five sheets | Minimum source clearance | Minimum source margin |
-| --- | ---: | ---: | ---: |
-| Four cardinal angles | 55/58 | 10.7669 mm | 15.0091 mm |
-| Eight regular angles plus hull-edge angles | 53/58 | 10.4742 mm | 15.0086 mm |
-
-These are individual bounded runs, not evidence that additional angles are generally worse. Inputs, output CSVs, independent checks, and binary hashes are recorded under `tools/bench3dm/out/constructive_native/baseline_runs_manifest.json`.
+An independent C++17 solver alongside the other OpenNest engines. It places parts one after another on identical
+rectangular sheets and searches over order and position. The releases do not contain it; the `OpenNest Constructive`
+component uses it in a build from source.
 
 The DLL and command-line benchmark perform geometry, search, parallel strategy selection, cached no-fit calculations, and sheet-tail rebuilding in C++. They do not invoke the existing nesting or physics engines. Python utilities only export benchmark geometry and independently validate results.
 
