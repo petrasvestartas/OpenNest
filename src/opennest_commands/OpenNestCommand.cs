@@ -158,7 +158,7 @@ namespace opennest_commands
                 var p = new List<double> { s_colRot, s_colSeed, s_colStarts };
                 col = new opennest_2.NpRun();
                 int fitMode = (s_colFit == 0) ? 1 : 0;
-                col.Flatten(sheetsLocal, geoLocal, p, s_colIter, partHolesMode: s_colHoles, poles: s_colPoles, compact: (s_colCompact != 0), fitMode: fitMode);
+                col.Flatten(sheetsLocal, geoLocal, p, s_colIter, partHolesMode: s_colHoles, poles: s_colPoles, compact: s_colCompact, fitMode: fitMode);
             }
 
             Exception solveError = null;
