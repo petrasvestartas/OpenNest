@@ -27,6 +27,13 @@ struct Config {
     bool smart_orientations=true;
     bool conservative_proxies=true;
     double time_limit=30,scan_step=20,scale=100000;
+    // Appended search options. Off reproduces the earlier search exactly.
+    bool skip_known_failures=true;  // a part that found no position on a sheet is not retried as the sheet fills
+    bool rebuild_worst=false;       // every fourth restart keeps the densest sheets of the best layout and rebuilds the rest
+    bool share_rotated_nfp=false;   // quarter-turn copies of a part reuse one no-fit polygon per relative rotation
+    bool area_first=false;          // an incomplete layout with more placed area beats one with more placed parts
+    double priority_feedback=0;
+    bool completion_guide=false;    // beam states are selected by the area a greedy completion of the sheet reaches
 };
 using Stop = std::function<bool()>;
 struct GeometryStats { std::uint64_t hits=0,misses=0; };
@@ -38,6 +45,7 @@ public:
     Geometry(const Geometry&)=delete;
     const std::vector<Variant>& variants() const;
     const std::vector<int>& variants_for(int part) const;
+    // Every returned position has already passed valid() against `placed` on `sheet`.
     std::vector<Point> positions(int moving,const std::vector<Placement>& placed,
                                 int sheet,int direction,int limit,const Stop& stop);
     bool valid(int moving,Point p,const std::vector<Placement>& placed,int sheet) const;

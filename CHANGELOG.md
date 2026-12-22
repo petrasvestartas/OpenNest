@@ -9,6 +9,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > here anytime if you want more detail.
 
 ## [Unreleased]
+- feat(constructive): the part-by-part solver gives the same layouts faster, most of all with holes in parts; new search options, off by default; it now builds on Linux
 - fix(collision): with a sheet margin smaller than half the spacing, parts could stand slightly closer than the margin to the corners of a sheet hole
 - fix(collision): a time limit now also covers the passes after the nest; the modes 2 and 3 can still take longer than the limit
 - **Fixed: OpenNest1, OpenNest2 and the Rhino command could place a part inside another one.** It happened mostly with

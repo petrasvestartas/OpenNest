@@ -4,23 +4,30 @@
 #include <cmath>
 #include <exception>
 #include <limits>
+#include <atomic>
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
 std::mutex solve_mutex;
 std::atomic<bool> cancel_flag{false};
 thread_local std::string last_error;
 void require(bool ok,const char* message) { if(!ok) throw std::invalid_argument(message); }
-bool finite(double x) { return std::isfinite(x); }
+bool is_finite(double x) { return std::isfinite(x); }
 constructive::Config config(const NcParams* p) {
     constructive::Config c;
     if(p) {
         require(p->struct_size==sizeof(NcParams),"NcParams struct_size mismatch");
-        require((p->flags & ~3)==0,"unknown configuration flags");
+        require((p->flags & ~(1|2|16|64|256|512|1024))==0,"unknown configuration flags");
         c.smart_orientations=(p->flags & 1)!=0;
         c.conservative_proxies=(p->flags & 2)!=0;
+        c.priority_feedback=(p->flags & 16)?0.5:0;
+        c.rebuild_worst=(p->flags & 64)!=0;
+        c.share_rotated_nfp=(p->flags & 256)!=0;
+        c.area_first=(p->flags & 512)!=0;
+        c.completion_guide=(p->flags & 1024)!=0;
         c.max_sheets=p->max_sheets;c.beam_width=p->beam_width;c.branch_parts=p->branch_parts;
         c.position_limit=p->position_limit;c.restarts=p->restarts;c.workers=p->workers;
         c.seed=p->seed;c.rotations=p->rotations;c.time_limit=p->time_limit;
@@ -33,9 +40,9 @@ constructive::Config config(const NcParams* p) {
     require(c.restarts>0&&c.restarts<=1000000,"invalid restarts");
     require(c.workers>0&&c.workers<=64,"invalid workers");
     require(c.rotations>0&&c.rotations<=3600,"invalid rotations");
-    require(finite(c.time_limit)&&c.time_limit>=0,"invalid time_limit");
-    require(finite(c.scan_step)&&c.scan_step>0,"invalid scan_step");
-    require(finite(c.scale)&&c.scale>=100&&c.scale<=10000000,"invalid scale");
+    require(is_finite(c.time_limit)&&c.time_limit>=0,"invalid time_limit");
+    require(is_finite(c.scan_step)&&c.scan_step>0,"invalid scan_step");
+    require(is_finite(c.scale)&&c.scale>=100&&c.scale<=10000000,"invalid scale");
     return c;
 }
 }
@@ -60,7 +67,7 @@ int nc_solve(const double* xy,int point_count,
         require(point_count>=0&&point_count<=2000000,"invalid point count");
         require(ring_count>=0&&ring_count<=100000,"invalid ring count");
         require(angle_count>=0&&angle_count<=1000000,"invalid angle count");
-        require(finite(width)&&finite(height)&&width>0&&height>0,"invalid stock dimensions");
+        require(is_finite(width)&&is_finite(height)&&width>0&&height>0,"invalid stock dimensions");
         require(std::max(width,height)*c.scale<=1e12,"stock exceeds integer coordinate range");
         require(!point_count||xy,"null coordinate buffer");
         require(!ring_count||(ring_starts&&ring_sizes&&ring_parts&&ring_holes),"null ring buffer");
@@ -84,7 +91,7 @@ int nc_solve(const double* xy,int point_count,
                 require(first>=0&&count>=0&&first<=angle_count&&count<=angle_count-first,"invalid angle range");
                 require(count<=3600,"too many angles per part");
                 for(int j=first;j<first+count;++j) {
-                    require(finite(angles[j]),"non-finite rotation");
+                    require(is_finite(angles[j]),"non-finite rotation");
                     p.angles[i].push_back(std::remainder(angles[j],6.2831853071795864769));
                 }
             }
@@ -101,7 +108,7 @@ int nc_solve(const double* xy,int point_count,
             constructive::Ring ring;
             for(int j=first;j<first+count;++j) {
                 const double x=xy[2*j],y=xy[2*j+1];
-                require(finite(x)&&finite(y),"non-finite coordinate");
+                require(is_finite(x)&&is_finite(y),"non-finite coordinate");
                 require(std::max(std::abs(x),std::abs(y))*c.scale<=1e12,"polygon exceeds integer coordinate range");
                 if(ring.empty()||x!=ring.back().x||y!=ring.back().y) ring.push_back({x,y});
             }
