@@ -1328,12 +1328,22 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 if (config.tryAllRotations && effRotations > 8) effRotations = 8;
                 if (origIt != unrotatedById.end()) effRotations = 0;   // smart path handled it
                 const float rotStep = 360.0f / std::max(1, effRotations);
+                // A limited part must stay on its own 360/N grid when the cap applies: 45 degree steps are not
+                // multiples of 360/18 or 360/36. Take the grid angles nearest to the even spread instead.
+                const int partRotations = part->rotationCount;
+                const bool capOnGrid = partRotations > 8 && effRotations == 8;
+                auto stepAfter = [&](int k) {
+                    if (!capOnGrid) return rotStep;
+                    auto gridIndex = [&](int m) { return (m * partRotations + effRotations / 2) / effRotations; };
+                    return (gridIndex(k + 1) - gridIndex(k)) * (360.0f / partRotations);
+                };
                 for (j = 0; j < effRotations; j++) {
                     if (tryCandidate(trialPart) && !config.tryAllRotations) break;
 
                     // Rotate to next step
-                    auto r = std::make_shared<NFP>(rotatePolygon(*trialPart, rotStep));
-                    r->Rotation = trialPart->Rotation + rotStep;
+                    const float step = stepAfter(j);
+                    auto r = std::make_shared<NFP>(rotatePolygon(*trialPart, step));
+                    r->Rotation = trialPart->Rotation + step;
                     r->source = trialPart->source;
                     r->Id = trialPart->Id;
                     r->rotationCount = trialPart->rotationCount;

@@ -57,7 +57,7 @@ namespace opennest_2
             pManager.AddNumberParameter("Sort", "Sort", "Sort polylines.", GH_ParamAccess.item, 1);
             pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nParts: outer grows / holes shrink so placed parts keep this gap.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
             pManager.AddIntegerParameter("Rotations", "Rotations",
-                "OPTIONAL per-part rotation constraint (one value per guid branch, repeats like Copies).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per guid branch (a shorter list repeats).\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).",
@@ -152,12 +152,7 @@ namespace opennest_2
                 }
             }
 
-            // Extend rotations like copies: repeat the pattern across all guid branches; empty = all 0 (inherit).
-            if (rotations.Count == 0)
-                for (int i = 0; i < guids.Count; i++) rotations.Add(0);
-            else
-                for (int i = rotations.Count; i < guids.Count; i++) rotations.Add(rotations[i % rotations.Count]);
-            if (rotations.Count > guids.Count) rotations.RemoveRange(guids.Count, rotations.Count - guids.Count);
+            // Rotations are repeated over the guid branches inside guid_to_nest_geo (expand_rotations).
 
             //Solution
             nest_geo = nest_rhino_lib.nest_geo_util.guid_to_nest_geo(guids, layer, copies, simplify_parameters, rotations);
