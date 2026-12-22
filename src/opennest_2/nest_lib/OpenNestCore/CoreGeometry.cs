@@ -65,6 +65,23 @@ namespace OpenNestCore
                                              row_counts.Count, row_counts.ToArray(), count, right, down));
         }
 
+        // Corners of the smallest oriented box; corner i is on the far side of axis k when bit k of i is set.
+        // Flat input gives a flat box in its own plane.
+        public static List<Point3d> oriented_box(IList<Point3d> points)
+        {
+            Plane plane = Plane.WorldXY;
+            bool ok = points.Count > 1 && Plane.FitPlaneToPoints(points, out plane) == PlaneFitResult.Success && plane.IsValid;
+            if (!ok) plane = Plane.WorldXY;
+            var frame = new Point3d[] { plane.Origin, new Point3d(plane.XAxis.X, plane.XAxis.Y, plane.XAxis.Z),
+                                        new Point3d(plane.YAxis.X, plane.YAxis.Y, plane.YAxis.Z),
+                                        new Point3d(plane.ZAxis.X, plane.ZAxis.Y, plane.ZAxis.Z) };
+            var xyz = new double[24];
+            Require(CoreNative.on_oriented_box(points.Count, Flatten(points), Flatten(frame), ok ? 1 : 0, xyz));
+            var corners = new List<Point3d>(8);
+            for (int i = 0; i < 8; i++) corners.Add(new Point3d(xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]));
+            return corners;
+        }
+
         internal static void Require(int code)
         {
             if (code <= CoreNative.ERR_INPUT)

@@ -85,6 +85,8 @@ set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core")
 set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/on_core_capi.cpp
     ${ON_CORE_DIR}/inscribed_circle.cpp
+    ${ON_CORE_DIR}/oriented_box.cpp
+    ${ON_CORE_DIR}/quick_hull3.cpp
     ${ON_CORE_DIR}/ring_math.cpp
     ${ON_CORE_DIR}/sheet_layout.cpp
 )

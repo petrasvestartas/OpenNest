@@ -90,6 +90,7 @@ namespace Rhino.Geometry
     public struct Transform
     {
         Plane from, to;
+        public bool TryGetInverse(out Transform inverse) { inverse = new Transform { from = to, to = from }; return true; }
         public static Transform PlaneToPlane(Plane from, Plane to) { return new Transform { from = from, to = to }; }
         public Point3d Apply(Point3d p)
         {

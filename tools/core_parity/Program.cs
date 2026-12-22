@@ -6,6 +6,7 @@ namespace core_parity
         {
             RingChecks.Run();
             LayoutChecks.Run();
+            BoxChecks.Run();
             return Check.Report();
         }
     }

@@ -76,6 +76,8 @@ namespace OpenNestCore
         public static extern int on_sheet_grid(int source_count, double[] widths, double[] heights, double gap_x,
                                                int row_count_count, int[] row_counts, int count, double[] out_dx,
                                                double[] out_dy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_oriented_box(int n, double[] xyz, double[] plane, int plane_ok, double[] out_xyz);
 
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.

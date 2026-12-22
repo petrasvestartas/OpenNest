@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "inscribed_circle.h"
+#include "oriented_box.h"
 #include "ring_math.h"
 #include "sheet_layout.h"
 
@@ -150,4 +151,12 @@ ON_API int on_sheet_grid(int source_count, const double* widths, const double* h
                std::vector<double>(heights, heights + source_count), gap_x,
                std::vector<int>(row_counts, row_counts + row_count_count), count, out_dx, out_dy);
     return count;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz) try {
+    if (n < 1 || !xyz || !plane || !out_xyz) return ON_ERR_INPUT;
+    const auto axis = [&](int i) { return Vec3{plane[3 * i], plane[3 * i + 1], plane[3 * i + 2]}; };
+    for (const Vec3& c : oriented_box(n, xyz, {axis(0), axis(1), axis(2), axis(3)}, plane_ok != 0))
+        out_xyz = std::copy(c.begin(), c.end(), out_xyz);
+    return 0;
 } catch (...) { return ON_ERR_SOLVE; }

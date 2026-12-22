@@ -118,3 +118,9 @@ ON_API int on_frame_keepouts(int n, const double* xy, int max_out, int* out_coun
 ON_API int on_sheet_grid(int source_count, const double* widths, const double* heights, double gap_x,
                          int row_count_count, const int* row_counts, int count, double* out_dx,
                          double* out_dy);
+
+// Smallest oriented box around n points. plane holds origin, x axis, y axis, normal (12 numbers) of the
+// plane the caller fitted to the points, or the world plane with plane_ok = 0 when that failed. Points on
+// the plane get the minimum-area rectangle, others the least volume over boxes flush with a face of their
+// convex hull. out_xyz receives 8 corners; corner i is on the far side of axis k when bit k of i is set.
+ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz);
