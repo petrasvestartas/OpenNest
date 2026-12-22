@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using nest_rhino_lib;
+using Rhino.Geometry;
+
+namespace OpenNestCore
+{
+    // One copy of a part in a nesting result. sheet -1 = not placed.
+    public struct PlacedCopy
+    {
+        public int group, sheet;
+        public Transform transform;
+    }
+
+    // Sheets and parts of one nest on their way to an engine, and the world transforms on their way back. The work is
+    // done in C++ (src/opennest_core/nest_job.h). Only Stop, Progress and Live may be called during a solve.
+    public sealed class NestJob
+    {
+        internal sealed class Handle : SafeHandle
+        {
+            private Handle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { CoreNative.on_nest_destroy(handle); return true; }
+        }
+
+        internal readonly Handle handle = CoreNative.on_nest_create();
+
+        // Groups of the branches get a batch and a position within it; branches without groups are skipped. Returns
+        // the number of batches, or 0 when all parts belong into one nest.
+        public static int BatchRanges(List<nest_geo> branches, out int[] batch, out int[] local)
+        {
+            var counts = new int[branches.Count];
+            int total = 0;
+            for (int b = 0; b < counts.Length; b++)
+            {
+                counts[b] = branches[b] != null && branches[b].boundary_sorted != null ? branches[b].boundary_sorted.Count : 0;
+                total += counts[b];
+            }
+            batch = new int[total];
+            local = new int[total];
+            return CoreNative.on_batch_ranges(counts.Length, counts, batch, local);
+        }
+
+        // Batch b nests on sheet set b; the last set serves all further batches.
+        public void AddSheets(int set, nest_sheets sheets)
+        {
+            foreach (Polyline[] sheet in Usable(sheets))
+            {
+                int[] sizes;
+                double[] xyz = Rings(sheet, out sizes);
+                Require(CoreNative.on_nest_add_sheet(handle, set, sizes.Length, sizes, xyz));
+            }
+        }
+
+        // batch: batch of every group, null = one nest. ranks: position of every group in the user's input, null = the
+        // index of its outline there.
+        public void AddGroups(nest_geo geo, int[] batch, IList<int> ranks)
+        {
+            for (int g = 0; g < geo.boundary_sorted.Count; g++)
+            {
+                var outline = new Polyline[geo.boundary_sorted[g].Count];
+                for (int r = 0; r < outline.Length; r++) outline[r] = geo.boundary_sorted[g][r].Item2;
+                int[] sizes;
+                double[] xyz = Rings(outline, out sizes);
+                int item = geo.geometry_sorted[g][0];
+                int copies = item >= 0 && item < geo.copies.Count ? geo.copies[item] : 1;
+                int rotations = geo.rotations != null && item >= 0 && item < geo.rotations.Count ? geo.rotations[item] : 0;
+                int rank = ranks != null ? ranks[g] : geo.boundary_sorted[g][0].Item1;
+                Require(CoreNative.on_nest_add_group(handle, batch != null ? batch[g] : 0, sizes.Length, sizes, xyz, copies,
+                                                     rotations, rank));
+            }
+        }
+
+        // The sheets in front of the first empty slot.
+        public static List<Polyline[]> Usable(nest_sheets sheets)
+        {
+            var result = new List<Polyline[]>();
+            if (sheets != null && sheets.sheets != null)
+                foreach (Polyline[] sheet in sheets.sheets)
+                {
+                    if (sheet == null || sheet.Length == 0) break;
+                    result.Add(sheet);
+                }
+            return result;
+        }
+
+        internal int SolveNfp(CoreNative.NfpSettings settings)
+        {
+            settings.struct_size = Marshal.SizeOf(typeof(CoreNative.NfpSettings));
+            return Require(CoreNative.on_nest_solve_nfp(handle, ref settings));
+        }
+
+        public void Stop() { CoreNative.on_nest_stop(handle); }
+
+        public bool Progress(out int batch, out int attempt, out long generation, out double fitness)
+        { return CoreNative.on_nest_progress(handle, out batch, out attempt, out generation, out fitness) != 0; }
+
+        // Placed copies of the running NFP solve's best layout.
+        public List<PlacedCopy> Live(int count)
+        {
+            return Placed(count, (int max, int[] group, CoreNative.Placement[] at) => CoreNative.on_nest_live(handle, max, group, at));
+        }
+
+        // Placed copies among a collision engine output.
+        public List<PlacedCopy> Place(int batch, double[] tx, double[] ty, double[] angle, int[] sheet)
+        {
+            return Placed(sheet.Length, (int max, int[] group, CoreNative.Placement[] at) =>
+                CoreNative.on_nest_place(handle, batch, tx, ty, angle, sheet, max, group, at));
+        }
+
+        private delegate int Fill(int max, int[] group, CoreNative.Placement[] at);
+
+        private static List<PlacedCopy> Placed(int count, Fill fill)
+        {
+            var group = new int[Math.Max(1, count)];
+            var at = new CoreNative.Placement[group.Length];
+            int n = fill(count, group, at);
+            var result = new List<PlacedCopy>();
+            for (int i = 0; i < n; i++) result.Add(new PlacedCopy { group = group[i], transform = ToTransform(at[i]) });
+            return result;
+        }
+
+        internal CoreNative.Flat Flatten(int batch)
+        {
+            CoreNative.Flat flat;
+            Require(CoreNative.on_nest_flatten(handle, batch, out flat));
+            return flat;
+        }
+
+        public void SetResult(int batch, double[] tx, double[] ty, double[] angle, int[] sheet, int sheets_used)
+        { Require(CoreNative.on_nest_set_result(handle, batch, tx, ty, angle, sheet, sheets_used)); }
+
+        // Returns the number of copies without a sheet.
+        public int Assemble() { return Require(CoreNative.on_nest_assemble(handle)); }
+
+        // One entry per copy, group after group.
+        public List<PlacedCopy> Result()
+        {
+            int[] group = null, sheet = null;
+            CoreNative.Placement[] at = null;
+            Func<int, int> fill = max =>
+            {
+                group = new int[Math.Max(1, max)]; sheet = new int[group.Length]; at = new CoreNative.Placement[group.Length];
+                return CoreNative.on_nest_result(handle, max, group, sheet, at);
+            };
+            int n = fill(0);
+            if (n < 0 && n > CoreNative.ERR_INPUT) n = fill(-n);
+            Require(n);
+            var result = new List<PlacedCopy>(n);
+            for (int i = 0; i < n; i++)
+                result.Add(new PlacedCopy { group = group[i], sheet = sheet[i], transform = ToTransform(at[i]) });
+            return result;
+        }
+
+        // Sheets of the result as pairs: sheet set, position within the set.
+        public int[] ResultSheets()
+        { return CoreNative.Buffer<int>(16, 2, (max, buf) => CoreNative.on_nest_result_sheets(handle, max, buf)); }
+
+        public double Fitness { get { return CoreNative.on_nest_fitness(handle); } }
+
+        internal CoreNative.ConstructiveInput Constructive(double[] degrees, bool mirror, int max_sheets)
+        {
+            CoreNative.ConstructiveInput input;
+            Require(CoreNative.on_nest_constructive(handle, degrees.Length, degrees, mirror ? 1 : 0, max_sheets, out input));
+            return input;
+        }
+
+        public Transform PlaceConstructive(int group, int sheet, double tx, double ty, double angle, bool mirrored)
+        {
+            CoreNative.Placement at;
+            Require(CoreNative.on_nest_place_constructive(handle, group, sheet, tx, ty, angle, mirrored ? 1 : 0, out at));
+            return ToTransform(at);
+        }
+
+        private int Require(int code)
+        {
+            if (code > CoreNative.ERR_INPUT) return code;
+            string text = Marshal.PtrToStringAnsi(CoreNative.on_nest_error(handle));
+            if (code == CoreNative.ERR_INPUT) throw new ArgumentException(text);
+            throw new InvalidOperationException(text);
+        }
+
+        private static double[] Rings(Polyline[] rings, out int[] sizes)
+        {
+            sizes = new int[rings.Length];
+            var points = new List<Point3d>();
+            for (int r = 0; r < rings.Length; r++)
+            {
+                if (rings[r] == null) continue;   // the core rejects it
+                sizes[r] = rings[r].Count;
+                points.AddRange(rings[r]);
+            }
+            return CoreGeometry.Flatten(points);
+        }
+
+        private static Transform ToTransform(CoreNative.Placement p)
+        {
+            Transform t = Transform.Identity;
+            t.M00 = p.m00; t.M01 = p.m01; t.M03 = p.tx;
+            t.M10 = p.m10; t.M11 = p.m11; t.M13 = p.ty;
+            t.M23 = p.tz;
+            return t;
+        }
+    }
+}
