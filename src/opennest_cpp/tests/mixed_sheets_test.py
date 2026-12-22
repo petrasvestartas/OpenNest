@@ -2,6 +2,9 @@
 
     python mixed_sheets_test.py path/to/nfp_nest.so
 
+The "shapes" cases fail until the end of the sheet loop in NfpWorker.cpp (`else if (!config.inputOrder || aborted())`)
+stops only when no other sheet size is left. Forum topics 174474 and 123926.
+
 Also states the numbering the hosts rely on: a sheet id is the index of the sheet as supplied, empty ones counted.
 """
 import ctypes as C
