@@ -141,7 +141,8 @@ namespace opennest_gh2.components
             foreach (var id in tree.NonNullItems)
                 if (RhinoDoc.ActiveDoc?.Objects.Find(id)?.Geometry is Curve curve) curves.Add((id, curve.DuplicateCurve()));
 
-            var breps = Brep.CreatePlanarBreps(curves.Select(c => c.Curve).Where(c => c.IsClosed && c.IsPolyline()), tolerance) ?? new Brep[0];
+            var outlines = curves.Select(c => c.Curve).Where(c => c.IsClosed && c.IsPolyline()).ToList();
+            var breps = (outlines.Count == 0 ? null : Brep.CreatePlanarBreps(outlines, tolerance)) ?? new Brep[0];
             var ids = new List<Guid>();
             foreach (var brep in breps)
             {
