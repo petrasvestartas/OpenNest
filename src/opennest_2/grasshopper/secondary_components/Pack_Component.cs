@@ -21,9 +21,9 @@ namespace opennest_2
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
             pManager.AddGeometryParameter("Geo", "G", "Objects to pack", GH_ParamAccess.tree);
-            pManager.AddPlaneParameter("Plane", "P", "Base plane to orient from 3D to 2D", GH_ParamAccess.tree);
-            pManager.AddNumberParameter("X", "X", "Offset Distance, negative number will not include bbox", GH_ParamAccess.item, 1);
-            pManager.AddNumberParameter("Y", "Y", "Offset Distance, negative number will not include bbox", GH_ParamAccess.item, 1);
+            pManager.AddPlaneParameter("Plane", "P", "Plane of each object, one per object in matching branches; it is laid flat onto XY", GH_ParamAccess.tree);
+            pManager.AddNumberParameter("X", "X", "Gap between neighbours in a row. Negative = fixed step of this length, whatever the size of the objects.", GH_ParamAccess.item, 1);
+            pManager.AddNumberParameter("Y", "Y", "Distance from one row (branch) to the next, measured start to start: the height of the objects is not added.", GH_ParamAccess.item, 1);
             pManager.AddNumberParameter("tolerance", "t", "0 = keep the orientation. Above 0 = try turns in steps of t radians (0.01 or more) and keep the one with the smallest bounding rectangle, long side along X.", GH_ParamAccess.item, 0);
             pManager[2].Optional = true;
             pManager[3].Optional = true;

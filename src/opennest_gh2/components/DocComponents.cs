@@ -106,7 +106,7 @@ namespace opennest_gh2.components
         protected override void AddInputs(InputAdder inputs)
         {
             inputs.AddGeneric("Geometry as guid", "G", "Referenced geometry as guid (mesh, brep, curves).", Access.Tree);
-            inputs.AddNumber("Tolerance", "T", "Matching tolerance.", Access.Item, Requirement.MayBeMissing).Set(0.01);
+            inputs.AddNumber("Tolerance", "T", "Tolerance for deciding whether an object lies in the plane of a part (model units).", Access.Item, Requirement.MayBeMissing).Set(0.01);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {

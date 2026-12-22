@@ -1,13 +1,28 @@
-"""Tests of the box packing and the inscribed circle in the C++ core (part of the nfp_nest library).
+"""Tests of the C++ core (part of the nfp_nest library).
 
-    python core_test.py path/to/nfp_nest.so
+    python core_test.py path/to/nfp_nest.so [--update]
+
+Box packing and inscribed circle are checked by rules, everything else against core_expected.json. The stored
+values come from the version that matched the former C# code. --update rewrites them: only after a change
+that is meant to change results.
 """
 import ctypes as C
+import json
 import math
+import pathlib
 import random
 import sys
+import threading
+import time
 
 lib = C.CDLL(sys.argv[1])
+EXPECTED = pathlib.Path(__file__).with_name("core_expected.json")
+for name in ("on_ring_area", "on_offset_grid_step", "on_round_sagitta", "on_ring_distance", "on_sagitta_budget",
+             "on_worst_sagitta", "on_max_escape", "on_nest_fitness", "on_nest_batch_shift"):
+    getattr(lib, name).restype = C.c_double
+lib.on_nest_create.restype = C.c_void_p
+lib.on_nest_error.restype = C.c_char_p
+D, P = C.c_double, C.c_void_p
 bad = 0
 
 
@@ -57,6 +72,397 @@ def circle(rings, scale=10.0):
     return (rc, *out)
 
 
+# ---- stored values ----
+
+def ints(v):
+    return (C.c_int * max(1, len(v)))(*v)
+
+
+def flat(points):
+    return dbl([c for p in points for c in p])
+
+
+def blob(rnd, size, n):
+    """A closed-form star-shaped outline, counter-clockwise."""
+    out = []
+    for i in range(n):
+        a, r = 2 * math.pi * (i + 0.6 * rnd.random()) / n, size * (0.5 + 0.5 * rnd.random())
+        out.append((r * math.cos(a), r * math.sin(a)))
+    return out
+
+
+def rings_and_curves():
+    rnd, got = random.Random(5), {}
+    for k in range(6):
+        ring = blob(rnd, [3, 40, 1000][k % 3], 5 + 9 * k)
+        n, xy, size = len(ring), flat(ring), [3, 40, 1000][k % 3]
+        got[f"ring {k} area"] = lib.on_ring_area(n, xy)
+        order = ints([0] * (n + 1))
+        got[f"ring {k} hull"] = order[:lib.on_convex_hull(n, flat([(x, y, 0) for x, y in ring]), n + 1, order)]
+        keep = ints([0] * n)
+        got[f"ring {k} rdp"] = keep[:lib.on_rdp_ring(n, xy, D(size * 0.1), None, n, keep)]
+        edge = D()
+        got[f"ring {k} distance"] = [lib.on_ring_distance(n, xy, D(size), D(0.3 * size), C.byref(edge)), edge.value]
+        got[f"ring {k} grid step"] = lib.on_offset_grid_step(n, xy, D(size * 0.05))
+        out = dbl([0.0] * 20000)
+        for shrink in (0, 1):
+            for sagitta in (0.0, 0.002 * size):
+                m = lib.on_offset_ring(n, xy, D(size * 0.05), shrink, D(sagitta), 10000, out)
+                got[f"ring {k} offset {shrink} {sagitta > 0}"] = summary(out, m)
+        amount = D()
+        m = lib.on_simplify_outline(n, xy, D(size * 0.02), 10000, out, C.byref(amount))
+        got[f"ring {k} simplified"] = summary(out, m) + [amount.value]
+        counts, pieces = ints([0] * 400), dbl([0.0] * 3200)
+        m = lib.on_frame_keepouts(n, xy, 400, counts, pieces)
+        got[f"ring {k} frame"] = counts[:m] + [v for i in range(m) for v in pieces[8 * i:8 * i + 2 * counts[i]]]
+    got["round sagitta"] = [lib.on_round_sagitta(D(d), D(u)) for d in (0.5, 5, 80) for u in (1, 0.001)]
+    got["divisions for turn"] = [lib.on_divisions_for_turn(D(a), D(0.1), 60) for a in (0, 0.05, 1, 20)]
+    got["sagitta budget"] = [lib.on_sagitta_budget(D(s), D(300), D(0.002), D(0.001), D(0.01)) for s in (1, 40, 300)]
+
+    # an ellipse with a flat side, so that divisions, deviation and escape all matter
+    at_type = C.CFUNCTYPE(C.c_int, P, D, C.POINTER(D), C.POINTER(D))
+    div_type = C.CFUNCTYPE(C.c_int, P, C.c_int, C.POINTER(D))
+
+    def point(_, t, x, y):
+        x[0], y[0] = 50 * math.cos(t), max(-15, 30 * math.sin(t))
+        return 0
+
+    def divide(_, n, ts):
+        for i in range(n):
+            ts[i] = 2 * math.pi * i / n
+        return n
+    at, div = at_type(point), div_type(divide)
+    n = lib.on_divisions_for_sagitta(at, div, None, 4, 200, D(0.3), D(2 * math.pi), 8)
+    ts = [2 * math.pi * i / 12 for i in range(12)]
+    ring = [(50 * math.cos(t), max(-15, 30 * math.sin(t))) for t in ts]
+    probes = C.c_int()
+    got["curve"] = [n, lib.on_worst_sagitta(at, None, 12, dbl(ts), D(2 * math.pi), 8)] + [
+        v for side in (0, 1) for v in (lib.on_max_escape(12, flat(ring), at, None, 12, dbl(ts), side, 4, 5000,
+                                                         C.byref(probes)), probes.value)]
+    return got
+
+
+def summary(out, n):
+    """Vertex count, area and box: which vertex comes first is not defined."""
+    if n <= 0:
+        return [n]
+    xs, ys = out[0:2 * n:2], out[1:2 * n:2]
+    return [n, lib.on_ring_area(n, out), min(xs), min(ys), max(xs), max(ys)]
+
+
+def layouts():
+    rnd, got = random.Random(6), {}
+    dx, dy = dbl([0.0] * 9), dbl([0.0] * 9)
+    lib.on_sheet_grid(2, dbl([10, 25]), dbl([8, 5]), D(2), 2, ints([3, 2]), 9, dx, dy)
+    got["sheet grid"] = list(dx) + list(dy)
+    got["sheet copies"] = [lib.on_sheet_copies(D(a), D(b)) for a, b in ((10, 100), (1000, 100), (1e6, 100), (5, 0))]
+    boxes = [c for _ in range(6) for x, y in [(rnd.uniform(-50, 50), rnd.uniform(-50, 50))] for c in (x, y, x + 9, y + 4)]
+    moves = dbl([0.0] * 12)
+    for name, sheets in (("with", dbl([0, 0, 0, 100, 60, 0])), ("without", None)):
+        lib.on_overflow_row(sheets, 6, dbl(boxes), moves)
+        got[f"overflow row {name} sheets"] = list(moves)
+    cuts = []
+    for p0, p1, q0, q1 in ((0, 10, 5, 15), (0, 10, 2, 4), (2, 4, 0, 10), (0, 1, 2, 3), (0, 10, 0, 10)):
+        p, q = C.c_int(), C.c_int()
+        cuts += [lib.on_slit_cuts(D(p0), D(p1), D(q0), D(q1), C.byref(p), C.byref(q)), p.value, q.value]
+    got["slits"] = cuts
+    for flat_points in (0, 1):
+        points = [(rnd.uniform(0, 30), rnd.uniform(0, 12), 0 if flat_points else rnd.uniform(0, 7)) for _ in range(25)]
+        points = [(0.8 * x - 0.6 * y, 0.6 * x + 0.8 * y, z) for x, y, z in points]
+        out = dbl([0.0] * 24)
+        lib.on_oriented_box(25, flat(points), dbl([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]), 1, out)
+        corners = [out[3 * i:3 * i + 3] for i in range(8)]
+        got[f"oriented box flat {flat_points}"] = sorted(math.dist(corners[0], corners[i]) for i in (1, 2, 4)) \
+            + [sum(c[k] for c in corners) / 8 for k in range(3)]
+    for counts in ((2, 0, 3), (4,), (0, 5, 0), ()):
+        total = sum(counts)
+        batch, local = ints([0] * total), ints([0] * total)
+        m = lib.on_batch_ranges(len(counts), ints(counts), batch, local)
+        got[f"batch ranges {counts}"] = [m] + (batch[:total] + local[:total] if m else [])
+    return got
+
+
+# ---- nesting jobs ----
+
+class Placement(C.Structure):
+    _fields_ = [(n, D) for n in ("m00", "m01", "m10", "m11", "tx", "ty", "tz")]
+
+
+class Settings(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("struct_size", "rotations", "placement", "seed", "mutation", "population",
+                                       "generations", "attempts", "all_rotations", "exact_nfp", "use_holes", "simplify",
+                                       "input_order", "reserved")] + \
+               [(n, D) for n in ("spacing", "curve_tolerance", "rotation_limit")]
+
+
+class Flat(C.Structure):
+    _fields_ = [("part_count", C.c_int), ("sheet_count", C.c_int)] + [
+        (n, C.POINTER(D if n.endswith("xy") else C.c_int)) for n in (
+            "part_sizes", "part_xy", "part_rotations", "sheet_sizes", "sheet_xy", "sheet_hole_counts",
+            "sheet_hole_sizes", "sheet_hole_xy", "part_hole_counts", "part_hole_sizes", "part_hole_xy")]
+
+
+class Constructive(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("point_count", "ring_count", "group_count", "angle_count", "sheet_limit",
+                                       "reserved")] + [("width", D), ("height", D)] + [
+        (n, C.POINTER(D if n in ("xy", "angles") else C.c_int)) for n in (
+            "xy", "ring_starts", "ring_sizes", "ring_groups", "ring_holes", "quantities", "mirrors",
+            "angles", "angle_starts", "angle_counts")]
+
+
+def rect(x, y, w, h, z=0.0):
+    return [(x, y, z), (x + w, y, z), (x + w, y + h, z), (x, y + h, z), (x, y, z)]
+
+
+class Job:
+    def __init__(self, sheet_sets, groups):
+        """groups: (batch, rings, copies, rotations, rank)"""
+        self.p, self.groups = P(lib.on_nest_create()), groups
+        for s, sheets in enumerate(sheet_sets):
+            for rings in sheets:
+                assert lib.on_nest_add_sheet(self.p, s, *self.rings(rings)) >= 0
+        for batch, rings, copies, rotations, rank in groups:
+            assert lib.on_nest_add_group(self.p, batch, *self.rings(rings), copies, rotations, rank) >= 0
+
+    @staticmethod
+    def rings(rings):
+        return len(rings), ints([len(r) for r in rings]), flat([p for r in rings for p in r])
+
+    def __del__(self):
+        lib.on_nest_destroy(self.p)
+
+    def solve(self, **changes):
+        s = Settings(C.sizeof(Settings), 4, 1, 3, 10, 6, 3, 1, 1, 1, 1, 0, 0, 0, 0.0, 0.3, 360.0)
+        for k, v in changes.items():
+            setattr(s, k, v)
+        return lib.on_nest_solve_nfp(self.p, C.byref(s))
+
+    def result(self):
+        n = -lib.on_nest_result(self.p, 0, None, None, None)
+        group, sheet, at = ints([0] * n), ints([0] * n), (Placement * max(1, n))()
+        lib.on_nest_result(self.p, n, group, sheet, at)
+        return group[:n], sheet[:n], [[getattr(a, f) for f, _ in Placement._fields_] for a in at[:n]]
+
+    def sheets(self):
+        out = ints([0] * 40)
+        return out[:2 * lib.on_nest_result_sheets(self.p, 20, out)]
+
+    def error(self):
+        return lib.on_nest_error(self.p).decode()
+
+    def layout_error(self, sheets):
+        """Placed rectangles stay on their sheet and do not overlap."""
+        boxes = []
+        for g, s, a in zip(*self.result()):
+            if s < 0:
+                continue
+            ring = [(a[0] * x + a[1] * y + a[4], a[2] * x + a[3] * y + a[5]) for x, y, _ in self.groups[g][1][0]]
+            b = [f(p[k] for p in ring) for f in (min, max) for k in (0, 1)]
+            (X, Y, _), (U, V, _) = sheets[s][0][0], sheets[s][0][2]
+            if min(b[0] - X, b[1] - Y, U - b[2], V - b[3]) < -1e-3:
+                return f"group {g} leaves sheet {s}"
+            for t, c in boxes:
+                if t == s and min(b[2], c[2]) - max(b[0], c[0]) > 1e-3 and min(b[3], c[3]) - max(b[1], c[1]) > 1e-3:
+                    return f"overlap on sheet {s}"
+            boxes.append((s, b))
+        return ""
+
+
+def stock(x=200.0):
+    return [[rect(x + 150 * i, 50, 100, 60), rect(x + 150 * i + 40, 70, 10, 10)] for i in range(2)]
+
+
+def groups():
+    ell = [(5, 5, 1), (35, 5, 1), (35, 15, 1), (15, 15, 1), (15, 40, 1), (5, 40, 1), (5, 5, 1)]
+    return [(0, [ell], 2, 0, 1), (0, [rect(80, -20, 30, 20), rect(85, -15, 8, 6)[::-1]], 1, 2, 0),
+            (1, [rect(0, 90, 12, 25)], 3, 0, 2)]
+
+
+def read(struct, names):
+    out = []
+    for name, n in names:
+        out += getattr(struct, name)[:n]
+    return out
+
+
+def jobs():
+    got = {}
+    job = Job([stock(), stock(900.0)], groups())
+    for b in (0, 1):
+        f = Flat()
+        assert lib.on_nest_flatten(job.p, b, C.byref(f)) >= 0
+        n, m = f.part_count, f.sheet_count
+        sheet_holes, part_holes = sum(f.sheet_hole_counts[:m]), sum(f.part_hole_counts[:n])
+        got[f"collision input {b}"] = [n, m] + read(f, (
+            ("part_sizes", n), ("part_xy", 2 * sum(f.part_sizes[:n])), ("part_rotations", n), ("sheet_sizes", m),
+            ("sheet_xy", 2 * sum(f.sheet_sizes[:m])), ("sheet_hole_counts", m), ("sheet_hole_sizes", sheet_holes),
+            ("sheet_hole_xy", 2 * sum(f.sheet_hole_sizes[:sheet_holes])), ("part_hole_counts", n),
+            ("part_hole_sizes", part_holes), ("part_hole_xy", 2 * sum(f.part_hole_sizes[:part_holes]))))
+        tx, ty, a = dbl([210 + 30 * i for i in range(n)]), dbl([55 + 2 * i for i in range(n)]), dbl([0.0, math.pi / 2, 1][:n])
+        sheet = ints([0, 1, -1][:n])
+        lib.on_nest_set_result(job.p, b, tx, ty, a, sheet, 2)
+    got["collision unplaced"] = lib.on_nest_assemble(job.p)
+    g, s, at = job.result()
+    got["collision result"] = g + s + [v for p in at for v in p] + job.sheets()
+
+    job = Job([stock()], [(0, *g[1:]) for g in groups()])
+    c = Constructive()
+    for mirror, degrees in ((0, []), (1, [0, 90, 180])):
+        assert lib.on_nest_constructive(job.p, len(degrees), dbl(degrees), mirror, 5, C.byref(c)) >= 0, job.error()
+        n = c.group_count
+        got[f"constructive input {mirror}"] = [getattr(c, f) for f, _ in c._fields_[:5]] + [c.width, c.height] + read(c, (
+            ("xy", 2 * c.point_count), ("ring_starts", c.ring_count), ("ring_sizes", c.ring_count),
+            ("ring_groups", c.ring_count), ("ring_holes", c.ring_count), ("quantities", n), ("mirrors", n),
+            ("angles", c.angle_count), ("angle_starts", n), ("angle_counts", n)))
+        at = Placement()
+        lib.on_nest_place_constructive(job.p, 0, 1, D(12), D(7), D(math.pi / 2), mirror, C.byref(at))
+        got[f"constructive placement {mirror}"] = [getattr(at, f) for f, _ in at._fields_]
+    bad_job = Job([[stock()[0], [rect(400, 50, 100, 61)]]], groups()[:1])
+    got["constructive refuses"] = [lib.on_nest_constructive(bad_job.p, 0, dbl([]), 0, 5, C.byref(c)), bad_job.error()]
+    return got
+
+
+def rect_groups():
+    return [(b, [rect(300 * b, -50 * i, 20 + 7 * i, 14 + 3 * b)], 2 + i, 0, 2 - i) for b in (0, 1) for i in range(3)]
+
+
+def nfp():
+    """The engine is threaded and may choose among equal layouts, so this checks rules and not positions."""
+    sheets = [[rect(500 + 120 * i, 0, 100, 60)] for i in range(4)]
+    job = Job([sheets], [(0, *g[1:]) for g in rect_groups()])
+    group, sheet = [], []
+    for order in (0, 1):
+        check(job.solve(input_order=order, attempts=2) == 1, f"NFP nest solved, input order {order}")
+        group, sheet, _ = job.result()
+        check(group == sorted(group) and len(group) == 18 and min(sheet) >= 0, "every copy has a place")
+        check(not job.layout_error(sheets), "layout is valid " + job.layout_error(sheets))
+    sets = [sheets[:2], [[rect(2000 + 120 * i, 0, 100, 60)] for i in range(3)]]
+    job = Job(sets, rect_groups())
+    check(job.solve() == 2, "two batches solved")
+    group, sheet, _ = job.result()
+    used = job.sheets()
+    pairs = list(zip(used[::2], used[1::2]))
+    check(all(pairs[s][0] == rect_groups()[g][0] for g, s in zip(group, sheet)), "every batch stays on its sheets")
+    where = [sets[a][b] for a, b in pairs]
+    check(not job.layout_error(where), "batch layout is valid " + job.layout_error(where))
+    lib.on_nest_stop(job.p)
+    check(job.solve() == 0, "a stopped job solves no further batch")
+    check(Job(sets, rect_groups()).solve() == 2, "but another job does")
+
+    # Batches that share a sheet set get copies of it; four batches here, two sets, the second one further left.
+    shared = [[[rect(500, 0, 100, 60)]], [[rect(100, 0, 100, 60)], [rect(220, 0, 100, 60)]]]
+    parts = [(b, [rect(300 * b, -50, 40, 30)], 2, 0, 0) for b in range(4)]
+
+    def boxes(job):
+        out = []
+        for g, s, a in zip(*job.result()):
+            ring = [(a[0] * x + a[1] * y + a[4], a[2] * x + a[3] * y + a[5]) for x, y, _ in parts[g][1][0]]
+            out.append((g, s, *[f(p[k] for p in ring) for f in (min, max) for k in (0, 1)]))
+        return out
+
+    def result_sheets(job):
+        pairs, batches = job.sheets(), ints([0] * 40)
+        n = lib.on_nest_result_batches(job.p, 40, batches)
+        assert 2 * n == len(pairs)
+        found = []
+        for s, i, b in zip(pairs[::2], pairs[1::2], batches):
+            ring, shift = shared[s][i][0], lib.on_nest_batch_shift(job.p, b)
+            found.append((b, ring[0][0] + shift, ring[0][1], ring[2][0] + shift, ring[2][1]))
+        return found
+    layouts_of = {}
+    for engine in ("NFP", "collision"):
+        job = Job(shared, parts)
+        if engine == "NFP":
+            job.solve()
+        else:
+            for b in range(4):
+                f = Flat()
+                lib.on_nest_flatten(job.p, b, C.byref(f))
+                on = b == 2   # batch 2 uses its second sheet, so its first copy stays empty
+                lib.on_nest_set_result(job.p, b, dbl([0, 40]), dbl([0, 0]), dbl([0, 0]), ints([on, on]), 1 + on)
+            lib.on_nest_assemble(job.p)
+        placed, sheets_out = boxes(job), result_sheets(job)
+        layouts_of[engine] = job
+        check(all(sheets_out[s][0] == parts[g][0] and x >= sheets_out[s][1] - 1e-3 and X <= sheets_out[s][3] + 1e-3
+                  and y >= sheets_out[s][2] - 1e-3 and Y <= sheets_out[s][4] + 1e-3 for g, s, x, y, X, Y in placed)
+              and len(placed) == 8, f"{engine}: every part is on the sheet its id names, and on its batch's")
+        check(all(min(a[3], b[3]) <= max(a[1], b[1]) for i, a in enumerate(sheets_out) for b in sheets_out[:i]),
+              f"{engine}: batches that share a sheet set never overlap")
+    shifts = [[lib.on_nest_batch_shift(j.p, b) for b in range(4)] for j in layouts_of.values()]
+    check(shifts[0] == shifts[1] and shifts[0][:2] == [0, 0] and 0 < shifts[0][2] < shifts[0][3],
+          "both engines move the copies equally, sheets of their own stay")
+    check(result_sheets(layouts_of["collision"])[:3] == [(0, 500, 0, 600, 60), (1, 100, 0, 200, 60), (1, 220, 0, 320, 60)]
+          and [s[0] for s in result_sheets(layouts_of["collision"])] == [0, 1, 1, 2, 3], "empty copies are not listed")
+
+    # No part fits on the first and third sheet: only the others are listed, and the ids follow.
+    job = Job([[[rect(0, 0, 5, 5)], [rect(10, 0, 45, 35)], [rect(60, 0, 5, 5)], [rect(70, 0, 45, 35)]]],
+              [(0, [rect(0, -50, 40, 30)], 2, 0, 0)])
+    job.solve()
+    check(job.sheets() == [0, 1, 0, 3] and sorted(job.result()[1]) == [0, 1] and
+          all(abs(a[4] - (10, 70)[s]) < 6 for s, a in zip(job.result()[1], job.result()[2])),
+          "NFP lists the sheets that hold parts, and ids point into that list")
+
+    # Three Ls nest into each other on 82 x 82. Their hulls (3 x 2350) are larger than the sheet (6724).
+    ell = [(x, y, 0) for x, y in ((0, 0), (60, 0), (60, 10), (10, 10), (10, 60), (0, 60), (0, 0))]
+    for exact in (1, 0):
+        for hull in (0, 1):
+            job = Job([[[rect(0, 0, 82, 82)]]], [(0, [ell], 3, 0, 0)])
+            job.solve(curve_tolerance=0, exact_nfp=exact, simplify=hull, generations=10)
+            _, sheet, at = job.result()
+            arms = []
+            for k, a in enumerate(at):
+                if sheet[k] >= 0:
+                    for x, y, X, Y in ((0, 0, 60, 10), (0, 10, 10, 60)):
+                        p = [(a[0] * u + a[1] * v + a[4], a[2] * u + a[3] * v + a[5]) for u, v in ((x, y), (X, Y))]
+                        arms.append((k, *map(min, *p), *map(max, *p)))
+            apart = all(min(a[3], b[3]) - max(a[1], b[1]) < 1e-3 or min(a[4], b[4]) - max(a[2], b[2]) < 1e-3
+                        for a in arms for b in arms if a[0] < b[0])
+            fits = sum(s >= 0 for s in sheet)
+            check(apart and (fits < 3 if hull else fits == 3),
+                  f"tolerance 0, exact {exact}: {fits} of 3 Ls fit as {'hulls' if hull else 'drawn'}")
+
+    # An L that fits nowhere keeps the engine busy until it is stopped.
+    huge = [(0, 0, 0), (900, 0, 0), (900, 270, 0), (270, 270, 0), (270, 900, 0), (0, 900, 0), (0, 0, 0)]
+    ells = [(b, [[(x * k, y * k, 0) for x, y in ((0, 0), (20, 0), (20, 6), (6, 6), (6, 20), (0, 20), (0, 0))]], 6, 0, 1)
+            for b, k in ((0, 1), (0, 0.8), (1, 1))]
+    job = Job([sheets, sheets], [(0, [huge], 1, 0, 0)] + ells)
+    done = []
+    thread = threading.Thread(target=lambda: done.append(job.solve(generations=10 ** 6, attempts=50, population=10)))
+    thread.start()
+    generation, at, group, seen, end = C.c_longlong(), (Placement * 30)(), ints([0] * 30), 0, time.time() + 60
+    while time.time() < end and not (seen and generation.value > 1):
+        lib.on_nest_progress(job.p, None, None, C.byref(generation), None)
+        seen = lib.on_nest_live(job.p, 30, group, at)
+        time.sleep(0.02)
+    check(seen > 0 and generation.value > 1 and not done, "progress and live layout during the solve")
+    start = time.time()
+    lib.on_nest_stop(job.p)
+    while thread.is_alive() and time.time() < start + 20:
+        lib.on_nest_progress(job.p, None, None, None, None)
+        time.sleep(0.02)
+    check(done == [1], f"a stop ends attempts and batches ({time.time() - start:.2f} s)")
+    group, sheet, _ = job.result()
+    check([s >= 0 for s in sheet] == [False] + [True] * 12 + [False] * 6, "a stop keeps the layout it had")
+
+
+def same(a, b):
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(same, a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        return abs(a - b) <= 1e-7 * max(1.0, abs(a), abs(b))
+    return a == b
+
+
+def stored_values():
+    got = {**rings_and_curves(), **layouts(), **jobs()}
+    if "--update" in sys.argv:
+        EXPECTED.write_text("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in got.items()) + "\n}\n")
+        print("wrote", len(got), "values to", EXPECTED)
+    want = json.loads(EXPECTED.read_text())
+    wrong = [k for k in {**want, **got} if k not in want or k not in got or not same(want[k], got[k])]
+    check(not wrong, f"{len(want)} stored results " + ", ".join(wrong[:5]))
+
+
 def main():
     rnd = random.Random(3)
     errors = []
@@ -99,6 +505,8 @@ def main():
     check(worst < 0.0011, f"squares and triangles from 0.002 to 25000 units: worst radius error {worst:.5f} of the size")
     rc, x, y, r = circle([[(0, 0), (3, 0), (3, 1), (0, 1)], [(0.2, 0.2), (1.4, 0.2), (1.4, 0.8), (0.2, 0.8)]], 0)
     check(rc == 0 and abs(r - 0.5) < 0.002 and x > 1.8, "a hole is avoided, and tolerance 0 works")
+    stored_values()
+    nfp()
     return bad > 0
 
 

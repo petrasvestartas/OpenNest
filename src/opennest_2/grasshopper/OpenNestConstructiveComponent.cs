@@ -103,7 +103,7 @@ namespace opennest_2
             var outlines = new List<Curve>(); var seen = new HashSet<string>();
             foreach (var p in _result.Placements) {
                 if (p.part < 0 || p.part >= _run.Input.Quantities.Length || p.copy < 0 || p.copy >= _run.Input.Quantities[p.part] ||
-                    p.sheet < -1 || p.sheet >= _run.SheetOrigins.Length || !seen.Add(p.part + ":" + p.copy)) {
+                    p.sheet < -1 || p.sheet >= _run.SheetLimit || !seen.Add(p.part + ":" + p.copy)) {
                     AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Invalid native placement membership."); return;
                 }
                 var path = new GH_Path(p.part, p.copy); sheets.Append(new GH_Integer(p.sheet), path);

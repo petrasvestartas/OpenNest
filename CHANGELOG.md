@@ -19,10 +19,25 @@ GitHub Releases. Each entry describes what the release actually changed.
   the box unticked).
 - Fixed: OpenNest1, OpenNest2 and OpenNestCollision ended without output and without a message when a solve
   failed. They now show the reason, and how many parts were left out.
-- Fixed: OpenNest1 and OpenNest2 returned the wrong sheets when a sheet in a mix of sizes took no part.
 - Fixed: Geometry (Surfaces) in definitions from older versions, including the example file, stopped with
   "GetDataTree() can only be called on a parameter with access set to GH_ParamAccess.tree".
+- Fixed: empty, invalid or open curves and surfaces without a boundary stopped the Sheets and Geometry components
+  with "Object reference not set". They are now left out and named in a warning. An open sheet polyline is closed.
+- Sheets and Sheets (Surfaces) take curved outlines. OpenNest1 takes circles, rectangles and extrusions, which it
+  left out without a message.
+- Fixed: Unroll read text only when points were connected too, and did not take a surface.
 - Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
+- Fixed: OpenNest1 with Tolerance 0 nested the convex hull of every part, so notches were lost. 0 now means outlines
+  as drawn. Layouts made with 0 change.
+- Fixed: ESC during a batch nest with OpenNestCollision ended only the running batch. It now stops all of them.
+- **Fixed: batches that share a sheet branch** were placed on top of each other, in OpenNest2 and OpenNestCollision.
+  Every batch without its own sheet branch now gets a copy of the last one, placed to the right of all sheets. **In
+  definitions with several geometry branches and one sheet branch, the second and later batches move.** Definitions
+  with one sheet branch per batch do not change.
+- **Fixed: Sheets output of OpenNest1 and OpenNest2 (Grasshopper 1).** It listed the first sheets, even if others were
+  used, for example when no part fits on a small first sheet. It now lists the sheets that hold parts, and Sheet Id
+  counts through that list. **Sheets and Sheet Id change in definitions where an earlier sheet stays empty.** The
+  placement of the parts does not.
 - Fixed: Pack Objects ignored the tolerance value. Above 0 it now tries turns in steps of that angle.
 - Changed: Box Packing uses a new packer. It fills containers better, has no size limit, and leaves out boxes
   that do not fit (with a warning) instead of returning nothing.

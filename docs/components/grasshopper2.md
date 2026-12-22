@@ -12,10 +12,17 @@ work as in [Grasshopper 1](grasshopper1.md), so the same component tutorials app
 
 - There is no Bounding Box Edges, OpenNest3D or OpenNest Constructive component.
 - OpenNest2 and OpenNestCollision take one Sheets and one Geometry object. The **Batch** option is shown but has no effect.
+- OpenNest2 and OpenNestCollision do not solve again when an input changes: switch **Run** off and on. Off clears the result.
 - The **Sheet Txt** output stays empty.
-- OpenNest1 takes curves only, not surfaces, and its **Run** input is true by default.
-- Geometry: **Simplify** is 0 by default (keep all vertices), in Grasshopper 1 it is -100.
-- Sheets (Surfaces): **Copies** is 100 by default, and there is no **Rows** input.
+- OpenNest1 takes curves only, not surfaces, and its **Run** input is true by default. Every curve is its own part, so
+  parts cannot have holes. It always simplifies the outlines, in steps of 1 % of the overall size of the input: use
+  OpenNest2 for tight fits.
+- Geometry takes curves only; its first input is called **Parts**. For surfaces use Geometry (Surfaces), which puts all
+  of them in one Geometry object.
+- Geometry and Geometry (Surfaces): **Simplify** is 0 by default (keep all vertices), in Grasshopper 1 it is -100.
+- Sheets also accepts closed curves that are not polylines, and turns them into polylines.
+- Sheets (Surfaces): **Copies** is 100 by default, there is no **Rows** input, and curved edges are accepted.
+- The order of some inputs differs. In OpenNest2 and OpenNestCollision, **Iterations** comes before **Options**.
 - Region Slits has no Topology output.
 
 ## Installation (Rhino 9 WIP)

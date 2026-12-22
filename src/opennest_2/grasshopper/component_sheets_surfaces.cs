@@ -24,10 +24,10 @@ namespace opennest_2
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddBrepParameter("Surfaces", "Surfaces", "Planar surfaces with optional holes.", GH_ParamAccess.list);
+            pManager.AddBrepParameter("Surfaces", "Surfaces", "Planar surfaces with straight edges and optional holes.", GH_ParamAccess.list);
             pManager.AddNumberParameter("Gap", "Gap", "Gap between sheets.", GH_ParamAccess.list, new List<double>(){0.1});
-            pManager.AddNumberParameter("Rows", "Rows", "Number of sheets per row; partitioned if exceeded.", GH_ParamAccess.list);
-            pManager.AddNumberParameter("Count", "Count", "Number of copies of the same sheet.", GH_ParamAccess.list);
+            pManager.AddNumberParameter("Rows", "Rows", "Number of sheets per row; a list sets each row in turn. Empty = one row.", GH_ParamAccess.list);
+            pManager.AddNumberParameter("Count", "Count", "TOTAL number of sheets, not copies of each; only the first value is used. Empty = 1.", GH_ParamAccess.list);
             pManager.AddNumberParameter("Offset", "Offset", "Inward MARGIN for nesting (model units; 0 = OFF, fast). Parts keep this setback from the sheet edge; any sheet holes grow by it.", GH_ParamAccess.item, 0);
             pManager[1].Optional = true;
             pManager[2].Optional = true;

@@ -19,7 +19,7 @@ namespace opennest_2
 
         public component_geo_merge()
           : base("Merge", "Merge",
-            "Combines two OpenNest Geometry streams into one.",
+            "Combines two or more OpenNest Geometry streams into one. Zoom in and use + to add inputs.",
              "Params", "OpenNest2")
         {
         }

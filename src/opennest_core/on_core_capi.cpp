@@ -2,10 +2,12 @@
 
 #include <cmath>
 #include <algorithm>
+#include <stdexcept>
 #include <vector>
 
 #include "box_packing.h"
 #include "inscribed_circle.h"
+#include "nest_job.h"
 #include "oriented_box.h"
 #include "outline_simplify.h"
 #include "ring_math.h"
@@ -30,7 +32,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 1; }
+ON_API int on_core_version(void) { return 3; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -206,4 +208,166 @@ ON_API int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut
     if (out_cut_p) *out_cut_p = static_cast<int>(p);
     if (out_cut_q) *out_cut_q = static_cast<int>(q);
     return meet ? 1 : 0;
+}
+
+// ---- nesting jobs ------------------------------------------------------------------------------------
+
+struct on_nest : NestJob {};
+
+namespace {
+
+template <class F>
+int guarded(on_nest* job, F&& call) {
+    if (!job) return ON_ERR_INPUT;
+    try {
+        return call();
+    } catch (const std::invalid_argument& e) {
+        job->error = e.what();
+        return ON_ERR_INPUT;
+    } catch (const std::exception& e) {
+        job->error = e.what();
+        return ON_ERR_SOLVE;
+    }
+}
+
+Rings read_rings(int ring_count, const int* sizes, const double* xyz) {
+    if (ring_count < 1 || !sizes || !xyz) throw std::invalid_argument("A sheet or part without outline.");
+    Rings r;
+    for (int i = 0; i < ring_count; i++) {
+        std::vector<Point3> ring;
+        for (int k = 0; k < sizes[i]; k++, xyz += 3) ring.push_back({xyz[0], xyz[1], xyz[2]});
+        r.rings.push_back(std::move(ring));
+    }
+    return r;
+}
+
+int emit_instances(const std::vector<Instance>& v, int max_out, int* group, int* sheet, on_placement* at) {
+    const int n = static_cast<int>(v.size());
+    if (n > max_out) return -n;
+    for (int i = 0; i < n; i++) {
+        group[i] = v[i].group;
+        if (sheet) sheet[i] = v[i].sheet;
+        at[i] = v[i].at;
+    }
+    return n;
+}
+
+} // namespace
+
+ON_API on_nest* on_nest_create(void) try { return new on_nest; } catch (...) { return nullptr; }
+
+ON_API void on_nest_destroy(on_nest* job) { delete job; }
+
+ON_API const char* on_nest_error(on_nest* job) { return job ? job->error.c_str() : ""; }
+
+ON_API int on_batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local) {
+    if (branch_count < 0 || (branch_count > 0 && (!groups_per_branch || !out_batch || !out_local))) return ON_ERR_INPUT;
+    return batch_ranges(branch_count, groups_per_branch, out_batch, out_local);
+}
+
+ON_API int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz) {
+    return guarded(job, [&] { job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set}); return 0; });
+}
+
+ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz,
+                             int copies, int rotations, int rank) {
+    return guarded(job, [&] {
+        job->add_group({read_rings(ring_count, ring_sizes, xyz), batch, copies, rotations, rank});
+        return 0;
+    });
+}
+
+ON_API int on_nest_solve_nfp(on_nest* job, const on_nfp_settings* settings) {
+    return guarded(job, [&] {
+        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_nfp_settings)))
+            throw std::invalid_argument("on_nfp_settings.struct_size is not set.");
+        return job->solve_nfp(*settings);
+    });
+}
+
+ON_API void on_nest_stop(on_nest* job) { if (job) job->stop(); }
+
+ON_API int on_nest_progress(on_nest* job, int* batch, int* attempt, long long* generation, double* fitness) {
+    if (!job) return 0;
+    int b = 0, a = 0;
+    long long g = 0;
+    double f = 0.0;
+    const bool running = job->progress(b, a, g, f);
+    if (batch) *batch = b;
+    if (attempt) *attempt = a;
+    if (generation) *generation = g;
+    if (fitness) *fitness = f;
+    return running ? 1 : 0;
+}
+
+ON_API int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement* out_at) {
+    // Runs beside the solver, so a failure must not touch the job's error text.
+    if (!job) return ON_ERR_INPUT;
+    try { return job->live(max_out, out_group, out_at); } catch (...) { return ON_ERR_SOLVE; }
+}
+
+ON_API int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at) {
+    return guarded(job, [&] { return emit_instances(job->result(), max_out, out_group, out_sheet, out_at); });
+}
+
+ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch) {
+    return guarded(job, [&] {
+        std::vector<int> batches;
+        for (const SheetRef& s : job->used_sheets()) batches.push_back(s.batch);
+        return emit(batches, 1, max_out, out_batch);
+    });
+}
+
+ON_API double on_nest_batch_shift(on_nest* job, int batch) { return job ? job->batch_shift(batch) : 0.0; }
+
+ON_API int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index) {
+    return guarded(job, [&] {
+        std::vector<int> flat;
+        for (const SheetRef& s : job->used_sheets()) { flat.push_back(s.set); flat.push_back(s.index); }
+        return emit(flat, 2, max_out, out_set_index);
+    });
+}
+
+ON_API double on_nest_fitness(on_nest* job) { return job ? job->fitness() : 0.0; }
+
+ON_API int on_nest_flatten(on_nest* job, int batch, on_flat* out) {
+    return guarded(job, [&] { job->flatten(batch, *out); return out->part_count; });
+}
+
+ON_API int on_nest_place(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                         const int* sheet, int max_out, int* out_group, on_placement* out_at) {
+    // Used for the live preview too, so it leaves the job's error text alone as well.
+    if (!job) return ON_ERR_INPUT;
+    try {
+        std::vector<Instance> placed;
+        for (const Instance& i : job->place(batch, tx, ty, angle, sheet)) if (i.sheet >= 0) placed.push_back(i);
+        return emit_instances(placed, max_out, out_group, nullptr, out_at);
+    } catch (...) { return ON_ERR_SOLVE; }
+}
+
+ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                              const int* sheet, int sheets_used) {
+    return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used); return 0; });
+}
+
+ON_API int on_nest_assemble(on_nest* job) {
+    return guarded(job, [&] {
+        job->assemble();
+        int left_out = 0;
+        for (const Instance& i : job->result()) if (i.sheet < 0) left_out++;
+        return left_out;
+    });
+}
+
+ON_API int on_nest_constructive(on_nest* job, int angle_count, const double* degrees, int mirror, int max_sheets,
+                                on_constructive_input* out) {
+    return guarded(job, [&] { job->constructive(angle_count, degrees, mirror != 0, max_sheets, *out); return 0; });
+}
+
+ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double tx, double ty, double angle,
+                                      int mirrored, on_placement* out) {
+    return guarded(job, [&] {
+        *out = job->place_constructive(group, sheet, tx, ty, angle, mirrored != 0);
+        return 0;
+    });
 }

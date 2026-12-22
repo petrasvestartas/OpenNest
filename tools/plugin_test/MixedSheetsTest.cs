@@ -5,8 +5,8 @@ using nest_lib;
 using nest_rhino_lib;
 using Rhino.Geometry;
 
-// Forum topics 174474 and 123926: with sheets of different sizes the first one can stay empty. The output then
-// held the wrong sheet, and a Sheet Id that pointed past the end of the list.
+// Forum topics 174474 and 123926: with sheets of different sizes the first one can stay empty. The output lists only
+// the sheets that hold parts, and the Sheet Ids count through that list.
 internal static class MixedSheetsTest
 {
     private static Polyline Rectangle(double x, double y, double w, double h)
@@ -30,6 +30,6 @@ internal static class MixedSheetsTest
 
         List<int> ids = nest.output_polygon_sheet_ids.SelectMany(x => x).ToList();
         Console.WriteLine("sheet ids " + string.Join(", ", ids) + "; sheets in the output " + nest.output_sheets.Count);
-        return ids.All(id => id == 1) && nest.output_sheets.Count == 2 && nest.output_sheets[1][0].BoundingBox.Diagonal.X > 99;
+        return ids.All(id => id == 0) && nest.output_sheets.Count == 1 && nest.output_sheets[0][0].BoundingBox.Diagonal.X > 99;
     }
 }

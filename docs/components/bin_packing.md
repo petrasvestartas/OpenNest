@@ -1,6 +1,6 @@
 # Box Packing
 
-Packs 3D boxes into a container.
+Packs 3D boxes into one or more containers.
 
 ## Example
 
@@ -28,5 +28,12 @@ Packs 3D boxes into a container.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| **Geo** (G) | Geometry | Packed geometry |
-| **Tra** (T) | Transform | Packing transforms |
+| **Geo** (G) | Geometry | The packed bounding **boxes**, not your objects |
+| **Tra** (T) | Transform | One transform per object. Apply it to your own geometry with the Transform component of Grasshopper. |
+
+## How it packs
+
+- Every object is packed as its bounding box in world X, Y and Z.
+- Boxes stay upright. They may only turn by 90 degrees about the vertical axis.
+- The first container is filled first; the next one takes what is left.
+- Boxes that fit nowhere stay where they are, and the component shows a warning with their number.
