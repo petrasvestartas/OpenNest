@@ -55,6 +55,77 @@ Clipper2Lib::Path64 blunt_needles(const Clipper2Lib::Path64& path, bool shrink) 
     return out;
 }
 
+// Answers the same as dist_to_ring and inside_ring, to the last bit, for many points on one ring. Runs of consecutive
+// segments share a bounding box, and runs that cannot matter are skipped. The segment that was nearest last time is
+// looked at first: the probes of a curve follow each other, so it is nearly always close to the best one.
+class RingIndex {
+public:
+    explicit RingIndex(RingView r) : ring_(r) {
+        const int size = std::max(8, static_cast<int>(std::sqrt(0.5 * r.n)));
+        double largest = 0.0;
+        for (int i = 0; i < 2 * r.n; i++) largest = std::max(largest, std::fabs(r.xy[i]));
+        // dist_to_segment rounds the nearest point, which may then lie this far outside the box.
+        slack_ = 8 * std::numeric_limits<double>::epsilon() * largest;
+        for (int first = 0; first < r.n; first += size) {
+            Run run{first, std::min(r.n, first + size), kMax, kMax, -kMax, -kMax};
+            for (int i = first - 1; i < run.end; i++) {   // segment i goes from vertex i - 1 to vertex i
+                const int k = i < 0 ? r.n - 1 : i;
+                run.x0 = std::min(run.x0, r.x(k)); run.x1 = std::max(run.x1, r.x(k));
+                run.y0 = std::min(run.y0, r.y(k)); run.y1 = std::max(run.y1, r.y(k));
+            }
+            runs_.push_back(run);
+        }
+    }
+
+    double distance(double px, double py, double& edge_len) {
+        int at = nearest_;
+        double best = segment_distance(at, px, py);
+        for (const Run& run : runs_) {
+            const double dx = std::max({0.0, run.x0 - slack_ - px, px - run.x1 - slack_});
+            const double dy = std::max({0.0, run.y0 - slack_ - py, py - run.y1 - slack_});
+            if ((dx * dx + dy * dy) * (1 - 1e-14) > best * best) continue;
+            for (int i = run.first; i < run.end; i++) {
+                const double d = segment_distance(i, px, py);
+                if (d < best || (d == best && i < at)) { best = d; at = i; }   // the first of equals, as in dist_to_ring
+            }
+        }
+        nearest_ = at;
+        if (!(best < kMax)) { edge_len = 0.0; return 0.0; }   // the curve gave no usable point
+        const int from = before(at);
+        const double ex = ring_.x(at) - ring_.x(from), ey = ring_.y(at) - ring_.y(from);
+        edge_len = std::sqrt(ex * ex + ey * ey);
+        return best;
+    }
+
+    bool inside(double px, double py) const {
+        bool in = false;
+        for (const Run& run : runs_) {
+            if (run.y0 > py || run.y1 <= py) continue;     // no segment of the run crosses the height of the point
+            for (int i = run.first; i < run.end; i++) {
+                const int j = before(i);
+                if ((ring_.y(i) > py) != (ring_.y(j) > py) &&
+                    px < (ring_.x(j) - ring_.x(i)) * (py - ring_.y(i)) / (ring_.y(j) - ring_.y(i)) + ring_.x(i))
+                    in = !in;
+            }
+        }
+        return in;
+    }
+
+private:
+    struct Run { int first, end; double x0, y0, x1, y1; };
+
+    int before(int i) const { return i == 0 ? ring_.n - 1 : i - 1; }
+    double segment_distance(int i, double px, double py) const {
+        const int j = before(i);
+        return dist_to_segment(px, py, ring_.x(j), ring_.y(j), ring_.x(i), ring_.y(i));
+    }
+
+    RingView ring_;
+    std::vector<Run> runs_;
+    double slack_ = 0.0;
+    int nearest_ = 0;
+};
+
 // Adaptive walk along the curve for max_escape: splits an interval until its probes are closer together
 // than the ring edges near them.
 class EscapeScan {
@@ -76,9 +147,9 @@ public:
         Probe p{};
         at_(t, p.x, p.y);
         probes++;
-        const double d = dist_to_ring(ring_, p.x, p.y, p.edge);
+        const double d = ring_.distance(p.x, p.y, p.edge);
         if (p.edge < floor_len_) p.edge = floor_len_;
-        p.escape = inside_ring(ring_, p.x, p.y) == outside_ ? 0.0 : d;
+        p.escape = ring_.inside(p.x, p.y) == outside_ ? 0.0 : d;
         return p;
     }
 
@@ -103,7 +174,7 @@ public:
 
 private:
     static constexpr int kMaxDepth = 28;
-    RingView ring_;
+    RingIndex ring_;
     const CurvePoint& at_;
     bool outside_;
     int per_chord_;

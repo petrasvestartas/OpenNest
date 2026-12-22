@@ -23,6 +23,7 @@ for name in ("on_ring_area", "on_offset_grid_step", "on_round_sagitta", "on_ring
 lib.on_nest_create.restype = C.c_void_p
 lib.on_nest_error.restype = C.c_char_p
 D, P = C.c_double, C.c_void_p
+CURVE_POINT = C.CFUNCTYPE(C.c_int, P, D, C.POINTER(D), C.POINTER(D))
 bad = 0
 
 
@@ -120,7 +121,6 @@ def rings_and_curves():
     got["sagitta budget"] = [lib.on_sagitta_budget(D(s), D(300), D(0.002), D(0.001), D(0.01)) for s in (1, 40, 300)]
 
     # an ellipse with a flat side, so that divisions, deviation and escape all matter
-    at_type = C.CFUNCTYPE(C.c_int, P, D, C.POINTER(D), C.POINTER(D))
     div_type = C.CFUNCTYPE(C.c_int, P, C.c_int, C.POINTER(D))
 
     def point(_, t, x, y):
@@ -131,7 +131,7 @@ def rings_and_curves():
         for i in range(n):
             ts[i] = 2 * math.pi * i / n
         return n
-    at, div = at_type(point), div_type(divide)
+    at, div = CURVE_POINT(point), div_type(divide)
     n = lib.on_divisions_for_sagitta(at, div, None, 4, 200, D(0.3), D(2 * math.pi), 8)
     ts = [2 * math.pi * i / 12 for i in range(12)]
     ring = [(50 * math.cos(t), max(-15, 30 * math.sin(t))) for t in ts]
@@ -140,6 +140,63 @@ def rings_and_curves():
         v for side in (0, 1) for v in (lib.on_max_escape(12, flat(ring), at, None, 12, dbl(ts), side, 4, 5000,
                                                          C.byref(probes)), probes.value)]
     return got
+
+
+def plain_escape(ring, curve, seeds, outside, per_chord, budget):
+    """on_max_escape written with on_ring_distance and a plain crossing test, which look at every segment."""
+    n, xy, edge, count = len(ring), dbl([c for p in ring for c in p]), D(), 0
+    span = max(max(p[k] for p in ring) - min(p[k] for p in ring) for k in (0, 1))
+    ax, ay = [p[0] for p in ring], [p[1] for p in ring]
+
+    def probe(t):
+        nonlocal count
+        count += 1
+        x, y = curve(t)
+        d = lib.on_ring_distance(n, xy, D(x), D(y), C.byref(edge))
+        inside = sum((ay[i] > y) != (ay[i - 1] > y) and
+                     x < (ax[i - 1] - ax[i]) * (y - ay[i]) / (ay[i - 1] - ay[i]) + ax[i] for i in range(n)) % 2 == 1
+        return x, y, 0.0 if inside == bool(outside) else d, max(edge.value, span * 1e-7)
+
+    def scan(a, b, pa, pb, depth):
+        worst, m = max(pa[2], pb[2]), 0.5 * (a + b)
+        if depth >= 28 or count >= limit or not a < m < b:
+            return worst
+        pm = probe(m)
+        need = min(pm[3], pa[3], pb[3]) / per_chord
+        dx, dy = pb[0] - pa[0], pb[1] - pa[1]
+        l2 = dx * dx + dy * dy
+        t = min(1.0, max(0.0, ((pm[0] - pa[0]) * dx + (pm[1] - pa[1]) * dy) / l2)) if l2 > 0 else 0.0
+        qx, qy = pa[0] + dx * t - pm[0], pa[1] + dy * t - pm[1]
+        worst = max(worst, pm[2])
+        if math.sqrt(l2) <= need and math.sqrt(qx * qx + qy * qy) <= 0.25 * need:
+            return worst
+        return max(worst, scan(a, m, pa, pm, depth + 1), scan(m, b, pm, pb, depth + 1))
+
+    worst, before = 0.0, probe(seeds[0])
+    for a, b in zip(seeds, seeds[1:]):
+        after = probe(b)
+        limit = count + max(64, budget // (len(seeds) - 1))
+        worst, before = max(worst, scan(a, b, before, after, 0)), after
+    return worst, count
+
+
+def escape_matches_plain():
+    rnd = random.Random(12)
+    for case in range(24):
+        n, far = rnd.choice((3, 7, 8, 9, 40, 131)), rnd.choice((0, 1e6))
+        radii = [rnd.uniform(20, 60) for _ in range(n)]
+        ring = [(far + r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)) for i, r in enumerate(radii)]
+        if case % 4 == 0:                                       # points in rows: ties and level edges
+            ring = [(round(x / 5) * 5.0, round(y / 5) * 5.0) for x, y in ring]
+        curve = lambda t: (far + 45 * math.cos(t), 35 * math.sin(t))
+        seeds = [2 * math.pi * i / 6 for i in range(7)]
+        probes = C.c_int()
+        point = CURVE_POINT(lambda _, t, x, y: (x.__setitem__(0, curve(t)[0]), y.__setitem__(0, curve(t)[1]), 0)[2])
+        got = lib.on_max_escape(n, dbl([c for p in ring for c in p]), point, None, 7, dbl(seeds), case % 2, 4, 1200,
+                                C.byref(probes))
+        if (got, probes.value) != plain_escape(ring, curve, seeds, case % 2, 4, 1200):
+            return False
+    return True
 
 
 def summary(out, n):
@@ -505,6 +562,7 @@ def main():
     check(worst < 0.0011, f"squares and triangles from 0.002 to 25000 units: worst radius error {worst:.5f} of the size")
     rc, x, y, r = circle([[(0, 0), (3, 0), (3, 1), (0, 1)], [(0.2, 0.2), (1.4, 0.2), (1.4, 0.8), (0.2, 0.8)]], 0)
     check(rc == 0 and abs(r - 0.5) < 0.002 and x > 1.8, "a hole is avoided, and tolerance 0 works")
+    check(escape_matches_plain(), "the escape of a curve equals a plain search over every segment")
     stored_values()
     nfp()
     return bad > 0
