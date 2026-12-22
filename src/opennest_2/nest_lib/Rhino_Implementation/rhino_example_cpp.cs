@@ -218,7 +218,7 @@ namespace nest_lib
             }
 
             var counter = new Dictionary<int, int>();
-            var usedSheets = new HashSet<int>();
+            int lastSheet = -1;
             int N = context.Polygons.Count;
             for (int k = 0; k < N; k++)
             {
@@ -244,14 +244,16 @@ namespace nest_lib
                     poly.y = ty[k] + sheetOy[shid] + corrY;
                     poly.rotation = (float)ang[k];
                     poly.sheet = context.Sheets[shid];
-                    usedSheets.Add(shid);
+                    lastSheet = Math.Max(lastSheet, shid);
                 }
                 else
                 {
                     poly.x = -1000; poly.y = 0; poly.sheet = null;
                 }
             }
-            context.SheetsNotUsed = context.Sheets.Count - usedSheets.Count;
+            // Counted from the last sheet in use: the Sheet Ids are indices into the output sheets, so a sheet that
+            // took no part (too small, in a mix of sizes) has to stay in the list.
+            context.SheetsNotUsed = context.Sheets.Count - (lastSheet + 1);
         }
     }
 }

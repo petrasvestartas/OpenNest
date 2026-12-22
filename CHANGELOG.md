@@ -19,6 +19,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   the box unticked).
 - Fixed: OpenNest1, OpenNest2 and OpenNestCollision ended without output and without a message when a solve
   failed. They now show the reason, and how many parts were left out.
+- Fixed: OpenNest1 and OpenNest2 returned the wrong sheets when a sheet in a mix of sizes took no part.
 - Fixed: Geometry (Surfaces) in definitions from older versions, including the example file, stopped with
   "GetDataTree() can only be called on a parameter with access set to GH_ParamAccess.tree".
 - Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.

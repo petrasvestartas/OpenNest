@@ -33,6 +33,7 @@ internal static class Program
         Test("library missing: the reason is shown", () => SolverLibraryTest.Missing());   // before the next one, which loads it
         Test("library found although loaded from memory", () => SolverLibraryTest.Found(plugin));
         Test("parts left out are counted", SolverLibraryTest.LeftOut);
+        Test("an empty sheet stays in the output", MixedSheetsTest.Run);
         return failed;
     }
 }
