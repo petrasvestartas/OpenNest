@@ -52,11 +52,10 @@ namespace opennest_2
 
         // ---- live preview (~8 fps timer reading the in-flight solver) ----
         private readonly System.Timers.Timer _timer;
-        private volatile nest_lib.rhino_example _liveNest;        // the currently-solving try
+        private volatile nest_lib.rhino_example _liveNest;        // the solver at work
         private volatile List<Polyline> _previewBorders = new List<Polyline>();
         private List<Polyline> _previewSheets = new List<Polyline>();
         private int _totalGenerations = 1;
-        private volatile int _currentTry = 0;
 
         // ---- worker input snapshot (captured on the UI thread; the worker only reads these) ----
         private nest_rhino_lib.nest_sheets _snapSheets;
@@ -65,7 +64,6 @@ namespace opennest_2
         private int _snapIterations = 6;
         private int _snapTries = 1;
         private bool _snapInputOrder = false;
-        private int _snapBaseSeed = 1;
 
         // ---- best result of the multi-start sweep (published in PASS 2) ----
         private nest_lib.rhino_example _bestNest;
@@ -268,6 +266,13 @@ namespace opennest_2
             if (_out_sheetid != null) DA.SetDataTree(4, _out_sheetid);
         }
 
+        // The result of a superseded solve is dropped, so end it and free the engine for the next one.
+        private void StopSolver()
+        {
+            var solver = _liveNest;
+            if (solver != null && _phase == Phase.Computing) solver.StopRequested = true;
+        }
+
         private void ReleaseEngineIfHeld()
         {
             if (_haveEngine) { _haveEngine = false; EngineGate.Nfp.Release(); }
@@ -308,6 +313,7 @@ namespace opennest_2
             {
                 _prevRun = false;
                 _solveGen++;                                       // invalidate any in-flight worker's token
+                StopSolver();
                 EngineGate.Nfp.Dequeue(_wake);
                 if (_phase != Phase.Computing) ReleaseEngineIfHeld();   // a Computing worker frees the gate in its finally
                 _phase = Phase.Idle;
@@ -326,6 +332,7 @@ namespace opennest_2
             {
                 _prevRun = false;
                 _solveGen++;
+                StopSolver();
                 EngineGate.Nfp.Dequeue(_wake);
                 if (_phase != Phase.Computing) ReleaseEngineIfHeld();
                 _phase = Phase.Idle;
@@ -418,7 +425,6 @@ namespace opennest_2
             _snapIterations = Math.Max(1, iterations);
             _snapTries = Math.Max(1, this.tries);
             _snapInputOrder = this.inputOrder;
-            _snapBaseSeed = (parameters != null && parameters.Count > 4) ? (int)parameters[4] : 1;
             _lastSig = sig;
             _restartRequested = false;
             _bestNest = null; _bestGeo = null; _bestFitness = 0;
@@ -426,7 +432,6 @@ namespace opennest_2
             _previewBorders = new List<Polyline>();
             _previewSheets = new List<Polyline>();
             _liveNest = null;
-            _currentTry = 0;
 
             int myGen = ++_solveGen;
             _phase = Phase.Computing;
@@ -444,40 +449,28 @@ namespace opennest_2
             }
         }
 
-        // BACKGROUND THREAD: multi-start sweep — run _snapTries seeds, keep the tightest. Publishes only if its
+        // BACKGROUND THREAD: multi-start sweep over _snapTries seeds. Publishes only if its
         // generation token is still current (so a Reset / newer launch makes it drop silently). When done, flip
         // to Ready and re-expire on the UI thread (never call ExpireSolution off-thread).
         private void RunSolve(int myGen)
         {
             try
             {
-                double bestFit = double.MaxValue;
-                nest_lib.rhino_example bestNest = null;
-                nest_rhino_lib.nest_geo bestGeo = null;
+                // Seeds count up from the Seed input; the engine keeps the tightest layout. Spacing is applied
+                // UPSTREAM (geo + sheet offset), so the solver gets none.
+                var parameters = new List<double>(_snapParams);
+                if (parameters.Count > 3) parameters[3] = 0.0;
+                var geo = _snapTemplate.duplicate();
+                var sheets = _snapSheets;
+                var solver = new nest_lib.rhino_example(ref sheets, ref geo, parameters, _snapIterations);
+                solver.TryAllRotations = 0;   // first valid orientation per placement = far faster; GA still varies rotations
+                solver.InputOrder = _snapInputOrder ? 1 : 0;
+                solver.Tries = _snapTries;
 
-                for (int t = 0; t < _snapTries; t++)
-                {
-                    if (myGen != _solveGen) break;   // superseded (Reset / newer launch) -> stop the sweep
-                    _currentTry = t + 1;
-
-                    var geoTry = _snapTemplate.duplicate();
-                    var sheetsRef = _snapSheets;
-                    var paramsTry = new List<double>(_snapParams);
-                    if (paramsTry.Count > 4) paramsTry[4] = _snapBaseSeed + t;
-                    if (paramsTry.Count > 3) paramsTry[3] = 0.0;   // spacing applied UPSTREAM (geo+sheet offset) — don't double it in the solver
-
-                    var nestTry = new nest_lib.rhino_example(ref sheetsRef, ref geoTry, paramsTry, _snapIterations);
-                    nestTry.TryAllRotations = 0;   // first valid orientation per placement = far faster; GA still varies rotations
-                    nestTry.InputOrder = _snapInputOrder ? 1 : 0;
-
-                    _liveNest = nestTry;   // expose the in-flight try to the live preview
-                    nestTry.static_solver(ref geoTry);
-
-                    double fit = nestTry.CurrentFitness;
-                    if (bestNest == null || fit < bestFit) { bestFit = fit; bestNest = nestTry; bestGeo = geoTry; }
-                }
-
-                _bestNest = bestNest; _bestGeo = bestGeo; _bestFitness = bestFit;
+                _liveNest = solver;   // expose it to the live preview and to Reset
+                if (myGen != _solveGen) return;
+                solver.static_solver(ref geo);
+                _bestNest = solver; _bestGeo = geo; _bestFitness = solver.CurrentFitness;
             }
             catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngineIfHeld(); }   // free the engine + wake the next queued component (even if dropped)
@@ -498,7 +491,7 @@ namespace opennest_2
                 var ln = _liveNest;
                 int gen = ln != null ? ln.CurrentGeneration : 0;
                 double fit = ln != null ? ln.CurrentFitness : 0.0;
-                string tryTag = _snapTries > 1 ? ("   try " + _currentTry + "/" + _snapTries) : "";
+                string tryTag = _snapTries > 1 ? ("   try " + (ln != null ? ln.CurrentTry + 1 : 1) + "/" + _snapTries) : "";
                 this.Message = "gen " + gen + " / " + _totalGenerations + "   fit " + fit.ToString("F3") + tryTag;
                 Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                 {
@@ -532,6 +525,7 @@ namespace opennest_2
         public override void RemovedFromDocument(GH_Document document)
         {
             _solveGen++;   // invalidate any in-flight worker so it never marshals onto a dead component
+            StopSolver();
             StopClocks();
             try { EngineGate.Nfp.Dequeue(_wake); } catch { }
             try { if (_phase != Phase.Computing) ReleaseEngineIfHeld(); } catch { }
