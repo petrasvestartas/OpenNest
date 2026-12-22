@@ -334,27 +334,6 @@ def fig_rotation_per_part():
           "direction it was drawn in. Real solver output.", wide=True)
 
 
-def fig_order_of_parts():
-    """The parts and settings of order_of_parts.ghx, Input Order off and on."""
-    import derive_ghx as ex
-    parts, (w, h) = [], ex.ORDER_SHEET
-    for ring in saved_curves("opennest2/order_of_parts.ghx")["Parts 1-12"]:
-        owner = next((p for p in parts if Polygon(p.outer).contains(Polygon(ring))), None)
-        owner.holes.append(ring) if owner else parts.append(Part(ring))
-    assert len(parts) == len(ex.ORDER_PARTS)
-    panels = []
-    for on in (0, 1):
-        layout, used, n = as_component(parts, w, h, 4, 2, 2, rotations=4, seed=30, generations=5, inputOrder=on)
-        on_sheet = [[parts.index(p) + 1 for s, p, _ in layout if s == k] for k in range(used)]
-        print("  input order", on, f"{len(layout)} of {n}", on_sheet)
-        assert len(layout) == n
-        panels.append(sheets_svg(layout, w, h, used, f"Input Order {'on' if on else 'off'}: {used} sheets", per_row=3, unit=0.4,
-                                 note="; ".join(f"sheet {k + 1}: " + ", ".join(map(str, q)) for k, q in enumerate(on_sheet)),
-                                 accent=lambda p, i: False, fill_holes=True))
-    write("order_of_parts", panels, "The same twelve numbered parts, nested with OpenNest2. With <strong>Input Order</strong> on, the parts are placed "
-          "in the order 1 to 12; part 4 needs a second sheet, and 5, 7, 9 and 11 still go into gaps on the first. The numbers are cut out of the parts. Real solver output.", wide=True)
-
-
 def simplified(ring, amount):
     """The Simplify component (on_simplify_outline): fewer vertices, never inside the original."""
     out, off = (C.c_double * (4 * len(ring) + 64))(), C.c_double()
@@ -520,7 +499,7 @@ def painter(quads, view, proj):
     return out
 
 
-FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_per_part": fig_rotation_per_part, "order_of_parts": fig_order_of_parts, "outline_detail": fig_outline_detail,
+FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_per_part": fig_rotation_per_part, "outline_detail": fig_outline_detail,
         "constructive": fig_constructive, "nest3d": fig_nest3d}
 
 if __name__ == "__main__":

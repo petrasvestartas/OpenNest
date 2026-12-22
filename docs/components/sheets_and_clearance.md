@@ -42,7 +42,7 @@ name without spaces, then the text size:
 
 --8<-- "fit_modes.html"
 
-Global bin pack and group & fill are newer than release 2.96. Update OpenNest if you do not see them.
+Global bin pack and group & fill need release 2.97 or later. Update OpenNest if you do not see them.
 
 ## Batches
 
@@ -105,8 +105,6 @@ Switch both on if you want to place parts in order and also read the results in 
 Every part has its number cut out, so you can follow it. The parts are one flat list of curves, number 1 first, with
 **Keep Order** on. The file nests them three times: OpenNest2 with Input Order off, OpenNest2 with Input Order on, and
 OpenNest1 with Input Order on. Set one **Run** toggle to true at a time.
-
---8<-- "order_of_parts.html"
 
 --8<-- "wiring_order_of_parts.html"
 

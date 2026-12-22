@@ -52,8 +52,8 @@ Give groups of parts different rotation limits in one nest: use one Geometry (Su
 - In [OpenNestCollision](opennest_collision.md), a part with an empty or `0` value turns freely: the solver's
   **Rotations** option only sets how many start angles it tries, and the part can end at any angle in between.
 
-!!! note "Published release: one value per part"
-    In the current published release this component ignores a single value when it has more than one part. Give it one
+!!! note "Release 2.96 and older: one value per part"
+    There this component ignores a single value when it has more than one part. Give it one
     value per part: connect the value to **Repeat Data** and set its Length to the number of parts. After changing only
     Rotations, switch **Run** off and on again.
 

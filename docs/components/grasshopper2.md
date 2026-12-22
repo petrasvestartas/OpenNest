@@ -41,8 +41,8 @@ wires stay connected. Check these points afterwards:
 
 Install OpenNest with the Package Manager of Rhino 9 and restart Rhino.
 
-**Windows:** the OpenNest tab is there in Grasshopper 1 and in Grasshopper 2. Nothing has to be loaded by hand after release
-2.96. If you loaded `opennest_gh2.rhp` by hand for an older release, remove that entry in the plug-in window of
+**Windows:** the OpenNest tab is there in Grasshopper 1 and in Grasshopper 2. Nothing has to be loaded by hand since release
+2.97. If you loaded `opennest_gh2.rhp` by hand for an older release, remove that entry in the plug-in window of
 Grasshopper 2.
 
 **Mac, and releases up to 2.96:** the Grasshopper 2 files are in the folder `grasshopper2` of the package. Load them once
