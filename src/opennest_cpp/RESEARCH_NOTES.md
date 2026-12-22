@@ -301,7 +301,27 @@ albano -0.6).
   placement of the best order and rotations, better layout returned. Numbers: tools/simplify_bench.py.
 
 ### Placement type 3 = bottom-left (new; 0..2 unchanged)
-Leftmost free position, then lowest. See the comparison in the session report.
+Leftmost free position, then lowest; no bounding-box, gravity or contact term. Not wired in nest_job.cpp
+(it still maps 3 to squeeze). Median strip utilisation, 5 seeds, gravity / bottom-left / squeeze / box:
+albano 82.4 / 79.6 / 71.4 / 83.0, dagli 80.2 / 78.8 / 66.0 / 77.3, fu 82.6 / 79.9 / 61.0 / 75.9,
+jakobs1 61.2 / 75.4 / 33.8 / 40.8, mao 78.7 / 76.9 / 68.3 / 34.9, marques 82.4 / 78.6 / 81.1 / 35.5,
+shirts 81.8 / 81.4 / 82.2 / 81.5, swim 65.7 / 65.7 / 54.2 / 66.3, trousers 86.1 / 79.4 / 82.5 / 87.0.
+Gravity stays the best single rule; bottom-left beats squeeze on 6 of 9 and is 2 to 3 times faster.
+
+### REFUTED then fixed: flat union of the per-piece results
+The first levelled union merged the per-piece unions as one flat NonZero path list. A per-piece union can
+have a hole, and as a flat list that hole cancelled area covered by another piece, so the NFP missed
+forbidden positions (overlaps on 5 open rings + 5 bars). Groups are now merged pairwise as subject and clip.
+Guard: symmetric_and_convex_nfp_match_direct_sweep compares 507 pairs (stars, L, channel, open rings, bar,
+blob, comb) with the independent boundary sweep; tools/exact_mode_sweep.py has a `curved` family (rings,
+holes, sheet holes, blobs), which however did NOT catch this defect; tools/simplify_bench.py does.
+Lesson: an NFP speed change needs the pairwise area comparison on ring-like shapes, not only layout sweeps.
+
+### Old versus new at equal generations (strip_bench3.py, seeds 31 to 50, density points, s.e.)
+3 generations: jakobs2 +0.07 (0.07), dagli -0.02 (0.13), jakobs1 -0.01 (0.43), shapes1 -0.15 (0.21), mao and
+marques identical. 10 generations: jakobs2 -0.55 (0.56), dagli +0.15 (0.17), jakobs1 -0.30 (0.45),
+shapes1 -0.37 (0.21), mao identical, marques +0.18 (0.13). CPU time 0.6 to 0.9 of the old one on these
+small jobs. shapes1 is the only one beyond one standard error; not explained yet.
 
 ### Next
 - The GA stalls after a few generations (mao: same result at 3 and 30 generations). The order mutation is
