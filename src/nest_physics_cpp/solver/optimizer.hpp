@@ -131,6 +131,7 @@ struct RelaxWorker {
                                                          evaluator, sample_config, rng);
                 RigidTransform new_dt = best->first; // search always returns a sample
                 relocate_part(pk, new_dt);
+                NP_COUNT(moves);
                 stats.total_moves += 1;
                 stats.total_evals += n_evals;
             }
@@ -263,6 +264,7 @@ struct Relaxer {
 
     // Algorithm 10 (sequential best-of-N; see file header)
     SepStats relax_round() {
+        NP_COUNT(rounds);
         ++g_iter_count; // one relaxation round (the unit of iteration-based termination); thread_local => per-start budget
         g_iter_pub.fetch_add(1, std::memory_order_relaxed); // global sum, host progress readout only
         // workers==1 IN-PLACE fast path: best-of-1 needs no master snapshot and no best-pick — run

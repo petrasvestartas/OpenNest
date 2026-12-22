@@ -43,6 +43,7 @@ struct CollisionEngine {
     Rect bbox() const { return quadtree.bbox; }
 
     void register_obstacle(Obstacle obstacle) {
+        NP_COUNT(registers);
         ObstacleKey okey = obstacles_map.insert(std::move(obstacle));
         QuadtreeObstacle qt_hazard = QuadtreeObstacle::from_root(bbox(), obstacles_map[okey], okey);
         quadtree.register_obstacle(std::move(qt_hazard), obstacles_map);
