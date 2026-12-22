@@ -58,7 +58,41 @@ inline std::optional<CollisionHalf> edge_intersection_half(const Edge& e1, const
     return std::nullopt;
 }
 
+inline std::array<bool, 4> collides_with_quadrants_general(const Edge& e, const Rect& r, const std::array<Rect, 4>& qs);
+
 inline std::array<bool, 4> collides_with_quadrants(const Edge& e, const Rect& r, const std::array<Rect, 4>& qs) {
+    f32 ex_min = min_f(e.start.x, e.end.x), ex_max = max_f(e.start.x, e.end.x);
+    f32 ey_min = min_f(e.start.y, e.end.y), ey_max = max_f(e.start.y, e.end.y);
+    {
+        // Short cut for the usual case, an edge that is short against the node: every quadrant is either out of
+        // reach of the edge's bounding box or holds one of its end points. The quadrants share their ranges (Q0 and
+        // Q3 the right column, Q1 and Q2 the left one; Q0 and Q1 the top row, Q2 and Q3 the bottom one), so the
+        // tests of the general loop below are done once per column and row here. Same comparisons, same answers;
+        // anything left undecided falls through to the general code.
+        const Rect& right_top = qs[0];
+        const Rect& left_bottom = qs[2];
+        auto reaches = [](f32 lo, f32 hi, f32 q_lo, f32 q_hi) { return !(max_f(lo, q_lo) > min_f(hi, q_hi)); };
+        auto inside = [](f32 v, f32 q_lo, f32 q_hi) { return v >= q_lo && v <= q_hi; };
+        const bool reach_right = reaches(ex_min, ex_max, right_top.x_min, right_top.x_max);
+        const bool reach_left = reaches(ex_min, ex_max, left_bottom.x_min, left_bottom.x_max);
+        const bool reach_top = reaches(ey_min, ey_max, right_top.y_min, right_top.y_max);
+        const bool reach_bottom = reaches(ey_min, ey_max, left_bottom.y_min, left_bottom.y_max);
+        const bool s_right = inside(e.start.x, right_top.x_min, right_top.x_max), e_right = inside(e.end.x, right_top.x_min, right_top.x_max);
+        const bool s_left = inside(e.start.x, left_bottom.x_min, left_bottom.x_max), e_left = inside(e.end.x, left_bottom.x_min, left_bottom.x_max);
+        const bool s_top = inside(e.start.y, right_top.y_min, right_top.y_max), e_top = inside(e.end.y, right_top.y_min, right_top.y_max);
+        const bool s_bottom = inside(e.start.y, left_bottom.y_min, left_bottom.y_max), e_bottom = inside(e.end.y, left_bottom.y_min, left_bottom.y_max);
+        const bool reach[4] = {reach_right && reach_top, reach_left && reach_top, reach_left && reach_bottom, reach_right && reach_bottom};
+        const bool holds_end[4] = {(s_right && s_top) || (e_right && e_top), (s_left && s_top) || (e_left && e_top),
+                                   (s_left && s_bottom) || (e_left && e_bottom), (s_right && s_bottom) || (e_right && e_bottom)};
+        const bool undecided = (reach[0] && !holds_end[0]) || (reach[1] && !holds_end[1]) ||
+                               (reach[2] && !holds_end[2]) || (reach[3] && !holds_end[3]);
+        if (!undecided)
+            return {reach[0] && holds_end[0], reach[1] && holds_end[1], reach[2] && holds_end[2], reach[3] && holds_end[3]};
+    }
+    return collides_with_quadrants_general(e, r, qs);
+}
+
+inline std::array<bool, 4> collides_with_quadrants_general(const Edge& e, const Rect& r, const std::array<Rect, 4>& qs) {
     f32 ex_min = min_f(e.start.x, e.end.x), ex_max = max_f(e.start.x, e.end.x);
     f32 ey_min = min_f(e.start.y, e.end.y), ey_max = max_f(e.start.y, e.end.y);
     std::optional<bool> c[4];
