@@ -58,6 +58,7 @@ nav:
       - "Grasshopper 2": components/grasshopper2.md
       - "Example files": components/example_files.md
       - "Sheets, clearance and holes": components/sheets_and_clearance.md
+      - "Parts longer than the sheet": components/long_parts.md
       - "Speed and outline detail": components/outline_detail.md
       - "Common problems": components/common_problems.md
       - Nesting:

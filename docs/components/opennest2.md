@@ -10,9 +10,37 @@ Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each par
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
 - [⬇ opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) (Grasshopper 2)
 
---8<-- "wiring_opennest2.html"
+<figure class="shot" markdown>
+[![Rhino with one nested sheet on the left and the OpenNest2 definition in Grasshopper 1 on the right](img/opennest2/workspace.webp)](img/opennest2/workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the nested sheet in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![opennest2 — opennest2_screenshot](img/opennest2/opennest2_screenshot.png)
+=== "Grasshopper 1"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with Sheets, Geometry and OpenNest2](img/opennest2/opennest2_canvas.webp)](img/opennest2/opennest2_canvas.webp){ target=_blank }
+    <figcaption markdown>[Sheets](sheets.md) and [Geometry](geometry.md) feed the solver. The panels give every part its own number of **Copies** and its own **Rotations** limit.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![80 coloured parts nested on one sheet](img/opennest2/opennest2_rhino.webp)](img/opennest2/opennest2_rhino.webp){ target=_blank }
+    <figcaption markdown>80 parts on one sheet. Small parts also fill the hole of the frame. No **Offset** is set, so the parts touch.</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 2 definition with Sheets, Geometry and OpenNest2](img/opennest2/gh2_opennest2_canvas.webp)](img/opennest2/gh2_opennest2_canvas.webp){ target=_blank }
+    <figcaption markdown>The same parts in Grasshopper 2. The sliders set **Copies**; the last one sets **Offset** to 10.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Coloured parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
+    <figcaption markdown>The last few parts need a second sheet. With **Offset** 10 on Geometry, the parts are at least 20 apart.</figcaption>
+    </figure>
+
+!!! tip "A part longer than the sheet"
+    Leave its **Rotations** empty (Grasshopper 1) or 0 (Grasshopper 2): see [Parts longer than the sheet](long_parts.md).
 
 --8<-- "batch.html"
 

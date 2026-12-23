@@ -9,9 +9,15 @@ Builds nesting parts from referenced Rhino objects, separating outlines from att
 - [⬇ rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) (Rhino model)
 - [⬇ rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) (Grasshopper 1)
 
-![geometry_rhino — rhino_objects](img/geometry_rhino/rhino_objects.png)
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with Geometry (Rhino)](img/geometry_rhino/rhino_objects_canvas.webp)](img/geometry_rhino/rhino_objects_canvas.webp){ target=_blank }
+<figcaption markdown>Open the Rhino model first. **Layer** names the layer of the outlines, **Guid** holds the referenced objects. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![geometry_rhino — rhino_objects_screenshot](img/geometry_rhino/rhino_objects_screenshot.png)
+<figure class="shot" markdown>
+[![One closed outline from the Rhino model](img/geometry_rhino/rhino_objects_rhino.webp)](img/geometry_rhino/rhino_objects_rhino.webp){ target=_blank }
+<figcaption markdown>The outline that the component found on the layer, ready for a solver. [Merge](merge.md) shows two of these components in a complete nest.</figcaption>
+</figure>
 
 ## Inputs
 

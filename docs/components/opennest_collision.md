@@ -14,9 +14,34 @@ Nests parts onto sheets with the physics collision solver - packs tightly and ca
 - [⬇ opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) (Grasshopper 1)
 - [⬇ opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) (Grasshopper 2)
 
---8<-- "wiring_opennest_collision.html"
+<figure class="shot" markdown>
+[![Rhino with nested curved parts on the left and the OpenNestCollision definition in Grasshopper 1 on the right](img/opennest_collision/workspace.webp)](img/opennest_collision/workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the nested sheets in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![opennest_collision — opennestcollision_screenshot](img/opennest_collision/opennestcollision_screenshot.png)
+=== "Grasshopper 1"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with Sheets, Geometry and OpenNestCollision](img/opennest_collision/opennestcollision_canvas.webp)](img/opennest_collision/opennestcollision_canvas.webp){ target=_blank }
+    <figcaption markdown>The definition is the same as for OpenNest2, only the solver differs. **Iterations** is 10000.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![48 curved parts nested tightly on two sheets](img/opennest_collision/opennestcollision_rhino.webp)](img/opennest_collision/opennestcollision_rhino.webp){ target=_blank }
+    <figcaption markdown>48 curved parts. They turn to any angle and lie inside each other's curves. No **Offset** is set, so the parts nearly touch.</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 2 definition with Sheets, Geometry and OpenNestCollision](img/opennest_collision/gh2_opennest_collsions_canvas.webp)](img/opennest_collision/gh2_opennest_collsions_canvas.webp){ target=_blank }
+    <figcaption markdown>The same parts in Grasshopper 2, with the default options.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![48 curved parts nested tightly on two sheets](img/opennest_collision/gh2_opennest_collsions_rhino.webp)](img/opennest_collision/gh2_opennest_collsions_rhino.webp){ target=_blank }
+    <figcaption markdown>The first sheet is full, the rest of the parts are on the second one.</figcaption>
+    </figure>
 
 --8<-- "fit_modes.html"
 
