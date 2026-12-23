@@ -73,8 +73,9 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 **Files to download:**
 
 - [⬇ small_opennestconstructive.ghx](files/opennest_constructive/small_opennestconstructive.ghx) (Grasshopper 1), the example above
+- [⬇ small_opennestconstructive.ghz](files/examples_gh2/opennest_constructive/small_opennestconstructive.ghz) (Grasshopper 2), the example above
 - [⬇ opennestconstructive.ghx](files/opennest_constructive/opennestconstructive.ghx) (Grasshopper 1), the whole example
-- [⬇ opennestconstructive.ghz](files/examples_gh2/opennest_constructive/opennestconstructive.ghz) (Grasshopper 2)
+- [⬇ opennestconstructive.ghz](files/examples_gh2/opennest_constructive/opennestconstructive.ghz) (Grasshopper 2), the whole example
 
 === "Grasshopper 1"
 
@@ -96,7 +97,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
     </figure>
 
     <figure class="shot" markdown>
-    [![The same parts nested on two sheets in Grasshopper 2](img/opennest_constructive/gh2_opennestconstructive_rhino.webp)](img/opennest_constructive/gh2_opennestconstructive_rhino.webp){ target=_blank }
+    [![The same parts nested on one sheet in Grasshopper 2](img/opennest_constructive/gh2_opennestconstructive_rhino.webp)](img/opennest_constructive/gh2_opennestconstructive_rhino.webp){ target=_blank }
     <figcaption markdown>The solver works for a given time, so the layout can differ from one run to the next.</figcaption>
     </figure>
 

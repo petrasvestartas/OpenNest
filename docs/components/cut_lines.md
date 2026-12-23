@@ -72,8 +72,9 @@ Start with OpenNest2, **Rotations** 4 for right angles. Length saved, mean of te
 ## Example file
 
 - [⬇ small_cut_lines.ghx](files/cut_lines/small_cut_lines.ghx) (Grasshopper 1), the example above
+- [⬇ small_cut_lines.ghz](files/examples_gh2/cut_lines/small_cut_lines.ghz) (Grasshopper 2), the example above
 - [⬇ cut_lines.ghx](files/cut_lines/cut_lines.ghx) (Grasshopper 1), the whole example
-- [⬇ cut_lines.ghz](files/examples_gh2/cut_lines/cut_lines.ghz) (Grasshopper 2)
+- [⬇ cut_lines.ghz](files/examples_gh2/cut_lines/cut_lines.ghz) (Grasshopper 2), the whole example
 
 In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](../api/cpp/13_cut_lines.md) and [C#](../api/csharp/13_cut_lines.md).
 
@@ -110,5 +111,5 @@ In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](
 
         <figure class="shot" markdown>
         [![Mixed parts nested in Grasshopper 2 with orange shared lines](img/cut_lines/gh2_cut_lines_rhino.webp)](img/cut_lines/gh2_cut_lines_rhino.webp){ target=_blank }
-        <figcaption markdown>The mixed parts in Grasshopper 2. A circle touches its neighbours only in a point, so it saves nothing.</figcaption>
+        <figcaption markdown>The same parts in Grasshopper 2.</figcaption>
         </figure>

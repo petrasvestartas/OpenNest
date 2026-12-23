@@ -13,8 +13,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
   limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
 - Docs: the interactive examples of the solvers, Geometry, Sheets, Cut Lines and Input Order start with a small definition of 4 to 6 objects,
-  shown with the real components of Grasshopper 1 on white. Each is a file to download (`small_*.ghx`); the whole example stays beside it.
-- Example files `fixed_order.ghx` and `order_of_parts.ghx`: one nest instead of two or three on top of each other, only the part numbers as labels.
+  shown with the real components on white. A switch shows them in Grasshopper 1 or Grasshopper 2, on every page. Each is a file to download
+  for both (`small_*.ghx`, `small_*.ghz`); the whole example stays beside it.
+- Example files `fixed_order` and `order_of_parts` for Grasshopper 1 and 2: one nest instead of two or three on top of each other, only the part numbers as labels.
 - The finish takes some tenths of a second, one second at the most. Round parts stay where they are. ESC and Stop end it too.
 - C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
 - `opennest-mcp` 0.2.3: solvers of 2.101 through compas_nest 0.3.3: nests with a distance run faster, and the distance is exact in metres and inches.

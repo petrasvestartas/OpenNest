@@ -9,18 +9,18 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 
 | Component | Grasshopper 1 | Grasshopper 2 |
 | --- | --- | --- |
-| [OpenNest2](opennest2.md) | [small_opennest2.ghx](files/opennest2/small_opennest2.ghx), [opennest2.ghx](files/opennest2/opennest2.ghx), [order_of_parts.ghx](files/opennest2/order_of_parts.ghx) | [opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) |
-| [OpenNest1](opennest1.md) | [small_opennest1.ghx](files/opennest1/small_opennest1.ghx), [opennest1.ghx](files/opennest1/opennest1.ghx) | [opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) |
-| [OpenNestCollision](opennest_collision.md) | [small_opennestcollision.ghx](files/opennest_collision/small_opennestcollision.ghx), [opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) | [opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) |
+| [OpenNest2](opennest2.md) | [small_opennest2.ghx](files/opennest2/small_opennest2.ghx), [opennest2.ghx](files/opennest2/opennest2.ghx), [order_of_parts.ghx](files/opennest2/order_of_parts.ghx) | [small_opennest2.ghz](files/examples_gh2/opennest2/small_opennest2.ghz), [opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz), [order_of_parts.ghz](files/examples_gh2/opennest2/order_of_parts.ghz) |
+| [OpenNest1](opennest1.md) | [small_opennest1.ghx](files/opennest1/small_opennest1.ghx), [opennest1.ghx](files/opennest1/opennest1.ghx) | [small_opennest1.ghz](files/examples_gh2/opennest1/small_opennest1.ghz), [opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) |
+| [OpenNestCollision](opennest_collision.md) | [small_opennestcollision.ghx](files/opennest_collision/small_opennestcollision.ghx), [opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) | [small_opennestcollision.ghz](files/examples_gh2/opennest_collision/small_opennestcollision.ghz), [opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) |
 | [NestOptions](nest_options.md) | [nest_options.ghx](files/nest_options/nest_options.ghx) | none |
-| [OpenNestConstructive](opennest_constructive.md) | [small_opennestconstructive.ghx](files/opennest_constructive/small_opennestconstructive.ghx), [opennestconstructive.ghx](files/opennest_constructive/opennestconstructive.ghx) | [opennestconstructive.ghz](files/examples_gh2/opennest_constructive/opennestconstructive.ghz) |
+| [OpenNestConstructive](opennest_constructive.md) | [small_opennestconstructive.ghx](files/opennest_constructive/small_opennestconstructive.ghx), [opennestconstructive.ghx](files/opennest_constructive/opennestconstructive.ghx) | [small_opennestconstructive.ghz](files/examples_gh2/opennest_constructive/small_opennestconstructive.ghz), [opennestconstructive.ghz](files/examples_gh2/opennest_constructive/opennestconstructive.ghz) |
 | [OpenNest3D](opennest3d.md) | [opennest3d.ghx](files/opennest3d/opennest3d.ghx) | no component |
-| [Geometry](geometry.md) | [small_geometry.ghx](files/geometry/small_geometry.ghx), [geometry.ghx](files/geometry/geometry.ghx) | none |
+| [Geometry](geometry.md) | [small_geometry.ghx](files/geometry/small_geometry.ghx), [geometry.ghx](files/geometry/geometry.ghx) | [small_geometry.ghz](files/examples_gh2/geometry/small_geometry.ghz) |
 | [Parts longer than the sheet](long_parts.md) | [long_part.ghx](files/geometry/long_part.ghx) | [long_part.ghz](files/examples_gh2/geometry/long_part.ghz) |
 | [Geometry (Surfaces)](geometry_srf.md) | [geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx), [rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) | none |
 | [Geometry (Rhino)](geometry_rhino.md) | [rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) with [rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) | none |
 | [Merge](merge.md) | [merge.ghx](files/merge/merge.ghx) with [merge.3dm](files/merge/merge.3dm) | none |
-| [Sheets](sheets.md) | [small_sheets.ghx](files/sheets/small_sheets.ghx), [sheets.ghx](files/sheets/sheets.ghx) | none |
+| [Sheets](sheets.md) | [small_sheets.ghx](files/sheets/small_sheets.ghx), [sheets.ghx](files/sheets/sheets.ghx) | [small_sheets.ghz](files/examples_gh2/sheets/small_sheets.ghz) |
 | [Sheets (Surfaces)](sheets_surfaces.md) | [sheet_surface.ghx](files/sheets_surfaces/sheet_surface.ghx) | [sheet_surface.ghz](files/examples_gh2/sheets_surfaces/sheet_surface.ghz) |
 | [Transform Object](transform_guid.md) | [transform_object.ghx](files/transform_guid/transform_object.ghx) with [transform_object.3dm](files/transform_guid/transform_object.3dm) | none |
 | [Unroll](unroll.md) | [unroll.ghx](files/unroll/unroll.ghx) | [unroll.ghz](files/examples_gh2/unroll/unroll.ghz) |
@@ -34,7 +34,7 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [Box Packing](bin_packing.md) | [box_packing.ghx](files/bin_packing/box_packing.ghx), [box_packing_2d.ghx](files/bin_packing/box_packing_2d.ghx) | none |
 | [Bounding Box Edges](bbox_edges.md) | [bounding_box_edges.ghx](files/bbox_edges/bounding_box_edges.ghx) | no component |
 | [Simplify](simplify.md) | [simplify.ghx](files/simplify/simplify.ghx) | [simplify.ghz](files/examples_gh2/simplify/simplify.ghz) |
-| [Cut Lines](cut_lines.md) | [small_cut_lines.ghx](files/cut_lines/small_cut_lines.ghx), [cut_lines.ghx](files/cut_lines/cut_lines.ghx) | [cut_lines.ghz](files/examples_gh2/cut_lines/cut_lines.ghz) |
+| [Cut Lines](cut_lines.md) | [small_cut_lines.ghx](files/cut_lines/small_cut_lines.ghx), [cut_lines.ghx](files/cut_lines/cut_lines.ghx) | [small_cut_lines.ghz](files/examples_gh2/cut_lines/small_cut_lines.ghz), [cut_lines.ghz](files/examples_gh2/cut_lines/cut_lines.ghz) |
 
 ## Rhino command
 
