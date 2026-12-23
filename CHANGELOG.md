@@ -11,6 +11,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
   many starts it saves. With compas_nest 0.3, round parts nest much faster.
 - Grasshopper 2: the plane of Project to Plane has its origin in the middle of the polygon. Before, it could lie beside it.
+- Cut Lines: measured with OpenNestConstructive as well. OpenNest2 stays the first choice; see [Which solver](docs/components/cut_lines.md#which-solver).
 
 ## [2.99.0.0] - 2026-12-23
 - **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into

@@ -22,6 +22,9 @@ same outputs, so you can swap one for another and compare. The [Rhino command](.
 - **OpenNestConstructive** for several equal rectangular sheets, when you want to say how long it may take, or when parts may be
   turned over.
 
+For parts that touch and are cut with [Cut Lines](cut_lines.md#which-solver), start with OpenNest2 and compare OpenNestConstructive.
+OpenNestCollision leaves small gaps, so it saves less.
+
 No solver wins every job. If the sheet count matters, run two of them.
 
 ## Numbers
