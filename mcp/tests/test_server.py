@@ -2,6 +2,7 @@
 
 import base64
 import json
+import math
 import os
 import subprocess
 import sys
@@ -313,9 +314,13 @@ async def test_threads():
         pytest.skip("looks into /proc")
     async with connect() as client:
         for solver in ("nfp", "collision", "constructive"):
-            most = 0.0
+            most, answers = 0.0, []
+
+            async def nest(solver=solver, answers=answers):
+                answers.append(await client.call_tool("nest", HEAVY | {"solver": solver, "time_limit": 5, "threads": 2, "picture": False}))
+
             async with anyio.create_task_group() as tasks:
-                tasks.start_soon(client.call_tool, "nest", HEAVY | {"solver": solver, "time_limit": 5, "threads": 2, "picture": False})
+                tasks.start_soon(nest)
                 await wait_for_workers(True)
                 await anyio.sleep(1)
                 worker = workers()[0]
@@ -324,10 +329,13 @@ async def test_threads():
                     fields = Path(f"/proc/{worker}/stat").read_text().rsplit(")", 1)[1].split()
                     return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
 
-                first = cpu()
-                await anyio.sleep(2)
-                most = (cpu() - first) / 2
-            assert most < 2.3, (solver, most)
+                try:
+                    first = cpu()
+                    await anyio.sleep(2)
+                    most = (cpu() - first) / 2
+                except FileNotFoundError:
+                    most = math.inf  # the solver has ended too early, its answer below says why
+            assert not answers[0].is_error and most < 2.3, (solver, most, answers[0].content[0].text)
 
 
 def test_nothing_but_the_protocol_on_stdout():
