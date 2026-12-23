@@ -1,4 +1,6 @@
 #include "cut_lines.h"
+#include "cut_order.h"
+#include "point_tree.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,125 +17,17 @@
 //      same pieces, whatever their direction and length, so equal pieces are found by sorting.
 //   3. The pieces form a graph. At every node the pieces are paired, the straightest first. That gives one trail per
 //      two odd nodes, and closed loops, which are then joined to the trail they meet: the least number of starts.
-//   4. Points on a straight run are dropped, and the lines are ordered: what lies inside a part before its border.
+//   4. The lines are ordered: what lies inside a part before its border, and on request with short moves in between,
+//      see cut_order.h. Points on a straight run are dropped.
 // Nodes are always tested against the edges as they were given, so no line moves further than the tolerance.
 namespace on_core {
 namespace {
-
-struct Pt { double x = 0, y = 0; };
-Pt operator-(Pt a, Pt b) { return {a.x - b.x, a.y - b.y}; }
-double dot(Pt a, Pt b) { return a.x * b.x + a.y * b.y; }
-double cross(Pt a, Pt b) { return a.x * b.y - a.y * b.x; }
-double dist(Pt a, Pt b) { return std::hypot(a.x - b.x, a.y - b.y); }
-
-struct Box {
-    double x0 = std::numeric_limits<double>::infinity(), y0 = x0, x1 = -x0, y1 = -x0;
-    void add(Pt p) { x0 = std::min(x0, p.x); y0 = std::min(y0, p.y); x1 = std::max(x1, p.x); y1 = std::max(y1, p.y); }
-    bool holds(const Box& b) const { return b.x0 >= x0 && b.y0 >= y0 && b.x1 <= x1 && b.y1 <= y1; }
-    bool holds(Pt p) const { return p.x >= x0 && p.y >= y0 && p.x <= x1 && p.y <= y1; }
-    double diagonal() const { return x1 >= x0 ? std::hypot(x1 - x0, y1 - y0) : 0; }
-    double area() const { return (x1 - x0) * (y1 - y0); }
-};
 
 struct Joined {   // union-find
     std::vector<int> up;
     explicit Joined(size_t n) : up(n) { std::iota(up.begin(), up.end(), 0); }
     int root(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
     void join(int a, int b) { a = root(a); b = root(b); up[std::max(a, b)] = std::min(a, b); }
-};
-
-// k-d tree. Unlike a grid it stays fast when tiny and huge parts are mixed.
-class PointTree {
-public:
-    explicit PointTree(std::vector<Pt> points) : pts(std::move(points)), order(pts.size()), leaf(pts.size()), on(pts.size(), 0) {
-        std::iota(order.begin(), order.end(), 0);
-        if (!pts.empty()) build(0, static_cast<int>(pts.size()), -1);
-    }
-
-    // Calls found(i) for all points in the box around a-b widened by r on both sides of the segment, and maybe more.
-    template <class F>
-    void near_segment(Pt a, Pt b, double r, F&& found) const {
-        if (nodes.empty()) return;
-        std::vector<int> open{0};
-        while (!open.empty()) {
-            const Node& n = nodes[open.back()];
-            open.pop_back();
-            if (!meets(n.box, a, b, r)) continue;
-            if (n.left < 0) { for (int i = n.lo; i < n.hi; i++) found(order[i]); }
-            else { open.push_back(n.right); open.push_back(n.left); }
-        }
-    }
-
-    void switch_on(int i, bool state) {
-        if (static_cast<bool>(on[i]) == state) return;
-        on[i] = state;
-        for (int n = leaf[i]; n >= 0; n = nodes[n].up) nodes[n].count += state ? 1 : -1;
-    }
-
-    // Nearest point that is switched on, the lowest index among equals; -1 when all are off.
-    int nearest(Pt p) const {
-        int best = -1;
-        double best_d = std::numeric_limits<double>::infinity();
-        std::vector<std::pair<double, int>> open;
-        if (!nodes.empty()) open.push_back({0.0, 0});
-        while (!open.empty()) {
-            const auto [d, k] = open.back();
-            open.pop_back();
-            const Node& n = nodes[k];
-            if (!n.count || d > best_d) continue;
-            if (n.left < 0) {
-                for (int i = n.lo; i < n.hi; i++) {
-                    const int q = order[i];
-                    const double e = on[q] ? dist(p, pts[q]) : best_d;
-                    if (on[q] && (e < best_d || (e == best_d && q < best))) { best = q; best_d = e; }
-                }
-                continue;
-            }
-            std::pair<double, int> l{away(nodes[n.left].box, p), n.left}, r{away(nodes[n.right].box, p), n.right};
-            if (l.first < r.first) std::swap(l, r);
-            open.push_back(l);
-            open.push_back(r);
-        }
-        return best;
-    }
-
-private:
-    struct Node { Box box; int lo, hi, up, left = -1, right = -1, count = 0; };
-    std::vector<Pt> pts;
-    std::vector<int> order, leaf;
-    std::vector<char> on;
-    std::vector<Node> nodes;
-
-    int build(int lo, int hi, int up) {
-        const int k = static_cast<int>(nodes.size());
-        nodes.push_back({Box(), lo, hi, up});
-        Box box;
-        for (int i = lo; i < hi; i++) box.add(pts[order[i]]);
-        nodes[k].box = box;
-        if (hi - lo <= 8) {
-            for (int i = lo; i < hi; i++) leaf[order[i]] = k;
-            return k;
-        }
-        const bool wide = box.x1 - box.x0 > box.y1 - box.y0;
-        const int mid = (lo + hi) / 2;
-        std::nth_element(order.begin() + lo, order.begin() + mid, order.begin() + hi, [&](int a, int b) {
-            const double u = wide ? pts[a].x : pts[a].y, v = wide ? pts[b].x : pts[b].y;
-            return u != v ? u < v : a < b;
-        });
-        const int left = build(lo, mid, k), right = build(mid, hi, k);
-        nodes[k].left = left;
-        nodes[k].right = right;
-        return k;
-    }
-    static double away(const Box& b, Pt p) {
-        return std::hypot(std::max({b.x0 - p.x, 0.0, p.x - b.x1}), std::max({b.y0 - p.y, 0.0, p.y - b.y1}));
-    }
-    static bool meets(const Box& b, Pt p, Pt q, double r) {
-        if (std::max(p.x, q.x) < b.x0 - r || std::min(p.x, q.x) > b.x1 + r || std::max(p.y, q.y) < b.y0 - r ||
-            std::min(p.y, q.y) > b.y1 + r) return false;
-        const Pt d = q - p, c{(b.x0 + b.x1) / 2 - p.x, (b.y0 + b.y1) / 2 - p.y};   // side of the line
-        return std::fabs(cross(d, c)) <= std::fabs(d.y) * ((b.x1 - b.x0) / 2 + r) + std::fabs(d.x) * ((b.y1 - b.y0) / 2 + r);
-    }
 };
 
 struct Poly {
@@ -145,12 +39,18 @@ struct Poly {
 
 struct Edge { int a, b, poly; };   // unique piece between nodes a < b, and the first polyline that has it
 
-struct Trail { std::vector<int> nodes; bool closed; int part; int source; };   // part: connected group
+struct Trail {
+    std::vector<int> nodes;   // positions in the input
+    bool closed;
+    int part;                 // connected group
+    int source;
+    std::vector<int> all;     // of an open line made of pieces: every node on it
+};
 
 class SheetCut {
 public:
-    SheetCut(const std::vector<Pt>& points, const std::vector<Poly>& polys, double tolerance)
-        : pts(points), polys(polys), tol(tolerance), touched(polys.size(), 0) {}
+    SheetCut(const std::vector<Pt>& points, const std::vector<Poly>& polys, double tolerance, double share)
+        : pts(points), polys(polys), tol(tolerance), share(share), touched(polys.size(), 0) {}
 
     std::vector<CutLine> run(CutOrder order, CutReport& report) {
         make_nodes();
@@ -159,7 +59,7 @@ public:
         std::vector<Trail> trails = walk();
         for (size_t p = 0; p < polys.size(); p++) {     // what shares nothing stays as it is
             if (polys[p].kind == CutKind::SheetEdge || touched[p]) continue;
-            Trail t{polys[p].at, polys[p].kind != CutKind::Open, static_cast<int>(node_at.size() + p), polys[p].id};
+            Trail t{polys[p].at, polys[p].kind != CutKind::Open, static_cast<int>(node_at.size() + p), polys[p].id, {}};
             if (t.closed) t.nodes.push_back(t.nodes[0]);
             trails.push_back(std::move(t));
         }
@@ -170,6 +70,7 @@ private:
     const std::vector<Pt>& pts;
     const std::vector<Poly>& polys;
     const double tol;
+    const double share;                      // of the time for a good order
     std::vector<char> touched;               // shares a point or a line with something, itself included
     std::vector<int> node_at;                // input point of a node
     std::vector<std::vector<int>> node_of;   // node per polyline and vertex
@@ -388,13 +289,14 @@ private:
         std::vector<Trail> trails;
         std::vector<char> done(edges.size(), 0);
         const auto follow = [&](int h, bool closed) {
-            Trail t{{node_of_half(h)}, closed, group.root(node_of_half(h)), -1};
+            Trail t{{node_of_half(h)}, closed, group.root(node_of_half(h)), -1, {}};
             while (h >= 0 && !done[h >> 1]) {
                 done[h >> 1] = 1;
                 t.nodes.push_back(node_of_half(h ^ 1));
                 h = mate[h ^ 1];
             }
-            drop_straight(t);
+            if (!closed) t.all = t.nodes;
+            drop_straight(t.nodes, closed);
             for (int& n : t.nodes) n = node_at[n];
             trails.push_back(std::move(t));
         };
@@ -413,13 +315,12 @@ private:
         return std::min(tol - moved[v], noise);
     }
 
-    void drop_straight(Trail& t) const {
-        std::vector<int>& p = t.nodes;
+    void drop_straight(std::vector<int>& p, bool closed) const {
         const auto straight = [&](int u, int v, int w) {
             const Pt c = node(w) - node(u);
             return std::fabs(cross(c, node(v) - node(u))) <= slack(u, v, w) * std::sqrt(dot(c, c));
         };
-        if (t.closed) {         // start at a corner
+        if (closed) {           // start at a corner
             p.pop_back();
             const size_t n = p.size();
             for (size_t i = 0; i < n; i++)
@@ -487,14 +388,12 @@ private:
         Box all;
         for (const Box& b : box) { all.add({b.x0, b.y0}); all.add({b.x1, b.y1}); }
         Pt pen{all.x0, all.y0};
-        const auto cut = [&](int t, bool backwards) {
-            Trail& trail = trails[t];
-            if (backwards) std::reverse(trail.nodes.begin(), trail.nodes.end());
-            report.travel += dist(pen, pts[trail.nodes.front()]);
-            pen = pts[trail.nodes.back()];
+        const auto cut = [&](std::vector<int>&& points, int source) {
+            report.travel += dist(pen, pts[points.front()]);
+            pen = pts[points.back()];
             CutLine line;
-            line.points = std::move(trail.nodes);
-            line.source = trail.source;
+            line.points = std::move(points);
+            line.source = source;
             lines.push_back(std::move(line));
         };
 
@@ -512,27 +411,31 @@ private:
                     continue;
                 }
                 stack.pop_back();
-                for (const int t : of_group[g]) cut(t, false);
+                for (const int t : of_group[g]) cut(std::move(trails[t].nodes), trails[t].source);
             }
             return lines;
         }
-        std::vector<Pt> ends_at;         // both ends of every line; a closed line starts where it starts
-        for (const Trail& t : trails) { ends_at.push_back(pts[t.nodes.front()]); ends_at.push_back(pts[t.nodes.back()]); }
-        PointTree tree(ends_at);
-        std::vector<int> left(groups);
-        const auto release = [&](int g) {
-            for (const int t : of_group[g]) { tree.switch_on(2 * t, true); if (!trails[t].closed) tree.switch_on(2 * t + 1, true); }
-        };
-        for (int g = 0; g < groups; g++) {
-            left[g] = static_cast<int>(of_group[g].size());
-            if (!waiting[g]) release(g);
+        // Pieces are known by their nodes, the other lines get numbers of their own after them.
+        std::vector<Pt> at(node_at.size());
+        std::vector<int> input(node_at);
+        for (size_t n = 0; n < at.size(); n++) at[n] = node(static_cast<int>(n));
+        std::vector<OrderLine> open;
+        for (size_t t = 0; t < trails.size(); t++) {
+            OrderLine line{std::move(trails[t].all), trails[t].closed, trails[t].part, trails[t].source};
+            if (line.nodes.empty()) {
+                for (const int i : trails[t].nodes) {
+                    line.nodes.push_back(static_cast<int>(at.size()));
+                    at.push_back(pts[i]);
+                    input.push_back(i);
+                }
+                if (line.closed) line.nodes.back() = line.nodes.front();
+            }
+            open.push_back(std::move(line));
         }
-        for (int e; (e = tree.nearest(pen)) >= 0;) {
-            const int g = trails[e / 2].part;
-            tree.switch_on(e, false);
-            tree.switch_on(e ^ 1, false);
-            cut(e / 2, e & 1);
-            if (--left[g] == 0 && parent[g] >= 0 && --waiting[parent[g]] == 0) release(parent[g]);
+        for (OrderLine& line : CutPath(at, std::move(open), parent, pen, share).run()) {
+            if (!line.closed && line.source < 0) drop_straight(line.nodes, false);
+            for (int& n : line.nodes) n = input[n];
+            cut(std::move(line.nodes), line.source);
         }
         return lines;
     }
@@ -646,7 +549,7 @@ std::vector<CutLine> cut_lines(int count, const int* sizes, const double* xy, co
     std::vector<CutLine> lines;
     for (auto& [sheet, group] : by_sheet) {
         std::stable_partition(group.begin(), group.end(), [](const Poly& p) { return p.kind != CutKind::SheetEdge; });
-        SheetCut job(pts, group, report.tolerance);
+        SheetCut job(pts, group, report.tolerance, 1.0 / static_cast<double>(by_sheet.size()));
         for (CutLine& line : job.run(order, report)) {
             line.sheet = sheet;
             for (size_t k = 0; k + 1 < line.points.size(); k++)

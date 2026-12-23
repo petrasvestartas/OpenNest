@@ -30,7 +30,7 @@ typedef struct NfpParams {
     double spacing;         // gap between parts
     double sheetSpacing;    // gap inside sheet edge
     double rotationLimit;   // max continuous rotation jitter (degrees), default 360
-    int    useHoles;        // bool: nest into holes
+    int    useHoles;        // ignored, callers leave it 0 without meaning it: see NfpOptions::skipHoles
     int    exploreConcave;  // bool
     int    clipByHull;      // bool
     int    clipByRects;     // bool
@@ -119,6 +119,8 @@ typedef struct NfpOptions {
     // placement rule (compact, or shortest layout), layouts are ranked by used length, an individual is
     // never evaluated twice and whole-part moves are added to the mutation. Same number of evaluations.
     int extendedSearch;
+    // bool. Leave the holes of parts empty (default: false = small parts may be placed in them).
+    int skipHoles;
 } NfpOptions;
 
 // nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`

@@ -16,7 +16,7 @@ Cuts a line that two parts share only once. Nest with **Offset** 0, then wire **
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| **Lines** | Curve | Cutting lines in cutting order, joined to long polylines. Inner cuts come before the border. |
+| **Lines** | Curve | Cutting lines in cutting order with short moves in between, joined to long polylines. Inner cuts come before the border. |
 | **Length** | Number | Total length to cut |
 | **Saved** | Text | Length saved, and starts before and after |
 | **Starts** | Integer | How often the laser starts |

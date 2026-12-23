@@ -4,8 +4,8 @@ One function per example file. gen_players.py checks that the steps hold every c
 """
 import math
 
+import cut
 import geo
-from compas_nest import cut_lines as nest_cut_lines
 from compas_nest import opennest
 from gen_players import Example
 from shapely.geometry import Polygon
@@ -129,23 +129,18 @@ def cut_lines():
             geo.check(parts, sheets, places, 2 * v[f"offset{k}"], v[f"offset{k}"], f"cut_lines {v}")
             on = [[r for p in places if p[4] == k for r in geo.rings(geo.placed(geo.shape(parts[p[0]]), p))] for k in range(used_sheets(places))]
             rings = [r for q in on for r in q]
-            from compas_nest import nest_sheets
-            areas = nest_sheets()
-            for a in sheets:
-                areas.add_sheet(geo.line(a[0]))
-            r = nest_cut_lines([geo.line(q) for q in rings], sheets=areas)
+            once, sheet_ids, shared, r = cut.cut_lines(LIBS, rings, [a[0] for a in sheets])
             saved = r.length_before - r.length_after
-            once = [[tuple(p)[:2] for p in q.points] for q in r.polylines]
-            by_sheet = [[q for q, i in zip(once, r.sheet_ids) if i == j] for j in range(len(on))]
+            by_sheet = [[q for q, i in zip(once, sheet_ids) if i == j] for j in range(len(on))]
             homes = [tuple(min(p[a] for q in m for p in q) for a in (0, 1)) for m in by_sheet]
             home, sep = homes[0], nearest(on, homes[0])
             # The solver measures the moves sheet by sheet, each from the lowest corner of its lines. The player adds the way to the next sheet.
             assert abs(sum(map(travel, by_sheet, homes)) - r.travel) < 1, (by_sheet, r.travel)
             assert abs(sum(math.dist(a, b) for q in once for a, b in zip(q, q[1:])) - r.length_after) < 1
-            text = f"{saved:.0f} of {r.length_before:.0f} ({100 * saved / r.length_before:.1f} %), starts {len(rings)} -> {len(r.polylines)}"
+            text = f"{saved:.0f} of {r.length_before:.0f} ({100 * saved / r.length_before:.1f} %), starts {len(rings)} -> {r.lines}"
             n = used_sheets(places)
             return {"sh": [(s, *m) for m in moves[:n]], "p": [(first + p[0], *p[1:]) for p in places], "msg": {nodes["solver"]: f"5 gens  ->  {n} sheet(s)"}, "panels": {nodes["panel"]: text},
-                    "info": f"{100 * saved / r.length_before:.1f} % less to cut", "draw": [{"c": "accent", "r": [[tuple(a)[:2], tuple(b)[:2]] for a, b in r.shared]}] if r.shared else [],
+                    "info": f"{100 * saved / r.length_before:.1f} % less to cut", "draw": [{"c": "accent", "r": [[a, b] for a, b in shared]}] if shared else [],
                     "laser": {"sep": sep, "once": once, "home": [[home]]}}
         ex.solve(nodes["solver"], [control(f"copies{k}", "Copies per part", values, values[1], node=copies_node, inp=(nodes["geometry"], 3)),
                                    control(f"offset{k}", "Offset of Geometry", [0, 2], 0, inp=(nodes["geometry"], 4), help="With a gap, no line is shared." if not k else None)], run, run=run_node, sheets=nodes["sheets"], uses=[part_node], name=title)

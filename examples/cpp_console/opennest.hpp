@@ -150,7 +150,7 @@ struct NfpParams {
            stagnationGens, exactVoids, smartRotations;
     double rotationTiltDeg;
 };
-struct NfpOptions { int structSize, inputOrder; };
+struct NfpOptions { int structSize, inputOrder, simplifiedSearch, extendedSearch, skipHoles; };
 struct NpParams {
     int       num_rotations;
     double    spacing, simplify_tolerance;
@@ -204,18 +204,18 @@ inline nfp_nest_fn nfp_nest() {
     static auto fn = (nfp_nest_fn)load_symbol(names, "nfp_nest");
     return fn;
 }
-// nfp_nest, or nfp_nest_ex when the parts have to be placed in the order they were added.
-inline int nfp_solve(bool input_order, int pc, const int* pvc, const double* pxy, const int* pq, const int* prot,
+// nfp_nest, or nfp_nest_ex when the parts have to be placed in the order they were added or holes have to stay empty.
+inline int nfp_solve(bool input_order, bool use_holes, int pc, const int* pvc, const double* pxy, const int* pq, const int* prot,
                      const int* phc, const int* phvc, const double* phxy,
                      int sc, const int* svc, const double* sxy, const int* shc, const int* shvc, const double* shxy,
                      const NfpParams* p, double* tx, double* ty, double* ang, int* sid, int* pidx, int* ns, double* fit) {
-    if (!input_order)
+    if (!input_order && use_holes)
         return nfp_nest()(pc, pvc, pxy, pq, prot, phc, phvc, phxy, sc, svc, sxy, shc, shvc, shxy,
                           p, tx, ty, ang, sid, pidx, ns, fit);
     static const char* names[] = {"nfp_nest.dll", "./nfp_nest.dylib", "nfp_nest.dylib",
                                   "./nfp_nest.so", "nfp_nest.so", nullptr};
     static auto fn = (nfp_nest_ex_fn)load_symbol(names, "nfp_nest_ex");
-    const NfpOptions o{(int)sizeof(NfpOptions), 1};
+    const NfpOptions o{(int)sizeof(NfpOptions), input_order, 0, 0, !use_holes};
     return fn(pc, pvc, pxy, pq, prot, phc, phvc, phxy, sc, svc, sxy, shc, shvc, shxy,
               p, &o, tx, ty, ang, sid, pidx, ns, fit);
 }
@@ -342,7 +342,7 @@ struct opennest_nfp {
 
         std::vector<double> tx(instances), ty(instances), ang(instances);
         std::vector<int> sid(instances), pidx(instances); int n_sheets = 0; double fitness = 0;
-        nfp_solve(input_order, part_count, ip(parts.vcount), dp(parts.xy), qty.data(), nullptr,
+        nfp_solve(input_order, use_holes, part_count, ip(parts.vcount), dp(parts.xy), qty.data(), nullptr,
                    ip(parts.hole_count), ip(parts.hole_vcount), dp(parts.hole_xy),
                    sheet_count, ip(sh.vcount), dp(sh.xy), ip(sh.hole_count), ip(sh.hole_vcount), dp(sh.hole_xy),
                    &p, tx.data(), ty.data(), ang.data(), sid.data(), pidx.data(), &n_sheets, &fitness);
@@ -485,12 +485,12 @@ inline std::unique_ptr<live_handle> opennest_nfp::start(const nest_geo& geo, con
     p->numSeeds = 4; p->useParallel = 1; p->tryAllRotations = try_all_rotations ? 1 : 0; p->exactNfp = exact_nfp ? 1 : 0;
 
     auto out = std::make_shared<std::vector<double>>();   // scratch the native call writes into
-    const bool in_order = input_order;
+    const bool in_order = input_order, fill = use_holes;
     return std::make_unique<live_handle>(&geo, instances, [=]() {
         std::vector<double> tx(instances), ty(instances), ang(instances);
         std::vector<int> sid(instances), pidx(instances); int n_sheets = 0; double fitness = 0;
         nfp_sym<nfp_cancel_fn>("nfp_cancel_reset")();
-        nfp_solve(in_order, part_count, ip(parts->vcount), dp(parts->xy), qty->data(), nullptr,
+        nfp_solve(in_order, fill, part_count, ip(parts->vcount), dp(parts->xy), qty->data(), nullptr,
                    ip(parts->hole_count), ip(parts->hole_vcount), dp(parts->hole_xy),
                    sheet_count, ip(sh->vcount), dp(sh->xy), ip(sh->hole_count), ip(sh->hole_vcount), dp(sh->hole_xy),
                    p.get(), tx.data(), ty.data(), ang.data(), sid.data(), pidx.data(), &n_sheets, &fitness);
