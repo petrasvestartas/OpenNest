@@ -882,7 +882,7 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
     cfg.expl_cfg.time_limit_secs = budget * 0.8;
     cfg.cmpr_cfg.time_limit_secs = budget * 0.2;
     cfg.expl_cfg.max_conseq_failed_attempts = std::nullopt;
-    unsigned nw = resolve_n_workers();
+    unsigned nw = resolve_n_workers(ONE_SHEET_ATTEMPTS);   // this mode is there to save sheets
     cfg.expl_cfg.separator_config.n_workers = nw;
     cfg.cmpr_cfg.separator_config.n_workers = nw;
     // CHEAPER FAILURES (NP_BIN_STRIKES / NP_BIN_NOIMPR, fit 2 exploration only; defaults = today's 3 / 200):

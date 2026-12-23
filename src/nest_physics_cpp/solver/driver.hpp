@@ -26,8 +26,8 @@ namespace nest_physics {
 // counted separately (worker_threads). A time budget never repeats exactly: there one attempt per thread, so that a
 // small computer still gets through its rounds.
 //   ROUND_ATTEMPTS       the general number
-//   ONE_SHEET_ATTEMPTS   where they decide between one sheet and two: all parts could be on one sheet, and the first
-//                        pass has not put them there (run_strip)
+//   ONE_SHEET_ATTEMPTS   where they decide about a sheet: all parts could be on one, and the first pass has not put
+//                        them there (run_strip); the global bin pack (Fit 2)
 #ifdef OPENNEST_WEB
 inline constexpr unsigned ROUND_ATTEMPTS = 1, ONE_SHEET_ATTEMPTS = 1;   // figures of the documentation: no threads
 #else
