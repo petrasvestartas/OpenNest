@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.104.0.0] - 2026-12-23
 - New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,
   cut length and starts, where every part lies and what is left out, as text and as CSV file. The Rhino command prints a short version when it
   is done. C API: `on_nest_report`, `on_report_text`, `on_sheets_of_rings` (core, version 7).
@@ -29,6 +29,15 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Example files `opennest2.ghz` and `sheet_surface.ghz` for Grasshopper 2 without Entwine: it sometimes failed when other files had been open before, and parts were missing.
 - Example files `fixed_order.ghz` and `order_of_parts.ghz` for Grasshopper 2 with one nest, only the part numbers as labels.
 - Docs: the solvers that run in the browser are those of 2.103, with pairs, rows and the tidy finish.
+
+### Commits
+- Release: Nest Report, curved parts several times faster, blocks with a distance
+- Nest Report: pictures from the final build
+- Nest Report: pictures and example files; label picture with the open 0
+- Nest Report: parts in the order of the input, page and changelog
+- Nest Report for Grasshopper 1 and 2, summary after the Rhino command
+- Nest report in the C++ core: sheet use, parts, cutting, largest empty rectangle, text and CSV
+- Label: open 0 and 8, readable at small sizes
 
 ## [2.103.0.0] - 2026-12-23
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
