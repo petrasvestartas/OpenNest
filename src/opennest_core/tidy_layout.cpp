@@ -34,6 +34,7 @@ struct Shape {
     Path64 pattern;            // the outer ring drawn in by two units, negated: the moving side of a no-fit polygon
     Point64 inner{0, 0};       // a point of the drawn-in ring
     Rect64 box;
+    Rect64 keep;               // box of the outline as drawn, without the distance grown onto it
     std::vector<Edge> edges;
     double perimeter = 0;
     double longest = 0;        // its longest edge: a round part has none to share
@@ -84,6 +85,7 @@ Shape make_shape(Paths64 rings) {
     s.rings = std::move(rings);
     if (s.rings.empty()) return s;
     s.box = GetBounds(s.rings[0]);
+    s.keep = s.box;
     Path64 in = s.rings[0];
     double best = 0;
     for (Path64& p : InflatePaths(Paths64{s.rings[0]}, -2.0, JoinType::Miter, EndType::Polygon, 2.0))
@@ -245,9 +247,11 @@ private:
             rings.push_back(std::move(p));
         }
         rings = oriented(std::move(rings));
+        const Rect64 drawn = rings.empty() ? Rect64() : GetBounds(rings[0]);
         if (set_.gap > 0 && !rings.empty())
             rings = oriented(InflatePaths(rings, 0.5 * set_.gap * scale_, JoinType::Miter, EndType::Polygon, 4.0));
         shapes_.push_back(make_shape(std::move(rings)));
+        if (set_.gap > 0 && !shapes_.back().rings.empty()) shapes_.back().keep = drawn;
         return shape_ids_[key] = int(shapes_.size()) - 1;
     }
 
@@ -327,7 +331,7 @@ private:
         const Rect64 sb = GetBounds(sheet_);
         bx0_ = by0_ = 1e300; bx1_ = by1_ = -1e300;
         for (const Item& it : items_) {
-            const Rect64& b = shapes_[it.shape].box;
+            const Rect64& b = shapes_[it.shape].keep;
             bx0_ = std::min(bx0_, b.left + it.px); bx1_ = std::max(bx1_, b.right + it.px);
             by0_ = std::min(by0_, b.top + it.py); by1_ = std::max(by1_, b.bottom + it.py);
         }
@@ -427,7 +431,7 @@ private:
     // Corners of the region in which the shape's origin may lie: all positions that touch something.
     std::vector<Point64> corners(int shape, int skip1, int skip2, double& lox, double& hix, double& loy, double& hiy) {
         const Shape& B = shapes_[shape];
-        lox = bx0_ - B.box.left; hix = bx1_ - B.box.right; loy = by0_ - B.box.top; hiy = by1_ - B.box.bottom;
+        lox = bx0_ - B.keep.left; hix = bx1_ - B.keep.right; loy = by0_ - B.keep.top; hiy = by1_ - B.keep.bottom;
         if (hix < lox - 2 || hiy < loy - 2) return {};
         if (hix < lox) hix = lox = 0.5 * (lox + hix);
         if (hiy < loy) hiy = loy = 0.5 * (loy + hiy);
@@ -613,6 +617,12 @@ private:
         if (outer.size() != 1) return out;
         shapes_.push_back(make_shape(oriented(std::move(outer))));
         out.shape = int(shapes_.size()) - 1;
+        {
+            const Rect64 ka = shapes_[a].keep, kb = shapes_[b].keep;      // by value: shapes_ has grown
+            const int64_t mx = std::llround(bx), my = std::llround(by);
+            shapes_.back().keep = Rect64(std::min(ka.left, kb.left + mx), std::min(ka.top, kb.top + my),
+                                         std::max(ka.right, kb.right + mx), std::max(ka.bottom, kb.bottom + my));
+        }
         out.dx = bx; out.dy = by;
         out.ok = true;
         return out;

@@ -6,6 +6,7 @@ A finished layout must keep its sheets and the box around its parts, stay valid,
 """
 import ctypes as C
 import math
+import random
 import sys
 
 from shapely import affinity
@@ -81,6 +82,11 @@ def shapes(groups, copies):
     return [shape(groups[c[0]], c) if c[1] >= 0 else None for c in copies]
 
 
+def overlap(a, b):
+    """Area two parts share. Both are drawn in a little first: edges that lie on each other to 1e-5 mislead the overlay."""
+    return a.buffer(-0.005).intersection(b.buffer(-0.005)).area
+
+
 def shared(a, b, tol=0.01):
     """Length of a's outline that lies on b's."""
     return a.boundary.intersection(b.boundary.buffer(tol)).length
@@ -102,7 +108,7 @@ def problem(groups, sheets, before, after, gap=0.0, edge_gap=0.0):
             if b[0] < x0 - 0.01 or b[1] < y0 - 0.01 or b[2] > x1 + 0.01 or b[3] > y1 + 0.01:
                 return f"copy {k} leaves the box around the parts"
             for j in on:
-                if j < k and (new[k].distance(new[j]) < gap - 0.01 or new[k].intersection(new[j]).area > 0.05):
+                if j < k and (new[k].distance(new[j]) < gap - 0.01 or overlap(new[k], new[j]) > 0.05):
                     return f"copies {j} and {k} are too close"
     for k, (a, b) in enumerate(zip(before, after)):
         if a[:3] != b[:3] or (a[1] < 0 and a != b):
@@ -168,6 +174,26 @@ def direct():
         text = problem(small, sheets, inner, out, gap, edge)
         check(code >= 0 and not text and r.contact_after >= r.contact_before,
               f"distance {gap:g}, to the edge {edge:g}: kept, {code} copies moved, shared {r.contact_before:.0f} -> {r.contact_after:.0f} {text}")
+
+    # loose parts at any angle on a grid: the box around the outlines as drawn holds, also where a distance is grown onto sharp corners
+    rnd = random.Random(7)
+    kinds = [[rect(120, 60)], [[(0, 0), (150, 0), (0, 150)]], [[(0, 0), (160, 0), (160, 40), (40, 40), (40, 110), (0, 110)]], [[(0, 0), (140, 0), (100, 70), (40, 70)]]]
+    wrong, moved = [], 0
+    for trial in range(40):
+        gap = (0.0, 5.0)[trial % 2]
+        loose = []
+        for cell in rnd.sample(range(24), rnd.randint(8, 16)):
+            g = rnd.randrange(4)
+            turned = affinity.rotate(Polygon(kinds[g][0]), rnd.choice((0, 45, 90, 135, 180, 225, 270, 315)), origin=(0, 0), use_radians=False)
+            x0, y0, x1, y1 = turned.bounds
+            angle = math.atan2(turned.exterior.coords[1][1], turned.exterior.coords[1][0])
+            loose.append((g, 0, 0, angle, 20 + 240 * (cell % 6) + rnd.uniform(0, 230 - (x1 - x0)) - x0, 20 + 240 * (cell // 6) + rnd.uniform(0, 230 - (y1 - y0)) - y0))
+        code, out, r = tidy(kinds, [[rect(1480, 1000)]], loose, [8] * 4, gap=gap)
+        text = problem(kinds, [[rect(1480, 1000)]], loose, out, gap)
+        moved += code
+        if code < 0 or text or r.contact_after < r.contact_before:
+            wrong.append(f"layout {trial}: {text or code}")
+    check(not wrong and moved > 100, f"40 random loose layouts, distance 0 and 5: valid, in their box, {moved} copies moved " + ", ".join(wrong[:3]))
 
     # holes in parts and in the sheet, mirrored copies, copies that are not placed
     frame = [rect(300, 300), rect(200, 200, 50, 50)[::-1]]
@@ -242,7 +268,7 @@ def layout_problem(before, after, sheet, step=None):
             b = a.bounds
             if b[0] < x0 - 0.01 or b[1] < y0 - 0.01 or b[2] > x1 + 0.01 or b[3] > y1 + 0.01 or not sheet.buffer(0.01).covers(a):
                 return "a part leaves the box around the parts"
-            if any(a.intersection(c).area > 0.05 for c in new[:k]):
+            if any(overlap(a, c) > 0.05 for c in new[:k]):
                 return "parts overlap"
     if step and any(abs(p[3] / step - round(p[3] / step)) > 1e-6 for p in after):
         return "an angle is no whole step"
