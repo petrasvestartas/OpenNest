@@ -410,7 +410,7 @@ async def nest(
     else:
         used, placed = solver, await engine.solve(job, solver, time_limit, threads, order, progress)
     if order == "strict" and not engine.sheets_follow_order(placed):
-        raise JobError("The installed compas_nest does not know the strict order yet. Update compas_nest, or use input_order loose.")
+        raise JobError(engine.STRICT_NEEDS_UPDATE)
 
     check = await anyio.to_thread.run_sync(layout.check, job, placed)
     cut = await engine.cut_lines(job, placed, cut_tolerance) if cut_shared_once and placed and check.ok else None
