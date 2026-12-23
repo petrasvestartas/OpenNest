@@ -9,9 +9,11 @@ static on_nest* web_job = nullptr;
 
 // One layout tried by the genetic search. Rows in the candidate's own order of parts.
 void web_candidate_send(const NestingEngine& e, const SheetPlacement& layout) {
-    static double best = 0; static long number = 0;
+    static double best = 0; static int generation = 0, last = -1;
     const PopulationItem& gene = e.ga->population[layout.index];
-    if (e.nests.empty()) { number = 0; best = INFINITY; }
+    if (e.nests.empty()) { generation = 0; last = -1; best = INFINITY; }
+    if (layout.index <= last) generation++;   // a new round starts again at the front of the population
+    last = layout.index;
     const double fitness = layout.fitness.value_or(INFINITY);
     const bool improved = fitness < best;
     if (improved) best = fitness;
@@ -31,8 +33,7 @@ void web_candidate_send(const NestingEngine& e, const SheetPlacement& layout) {
             }
         rows.add(group, part->Id, sheet, at);
     }
-    send(WEB_CANDIDATE, rows, fitness, static_cast<double>(number / e.config.populationSize), layout.index, improved);
-    number++;
+    send(WEB_CANDIDATE, rows, fitness, generation, layout.index, improved);
     if (web_late()) on_nest_stop(web_job);
 }
 namespace nest { void web_candidate(const NestingEngine& e, const SheetPlacement& l) { web_candidate_send(e, l); } }

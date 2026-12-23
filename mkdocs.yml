@@ -50,6 +50,11 @@ exclude_docs: |
 
 extra_css:
   - stylesheets/extra.css
+  - stylesheets/solvers.css
+
+extra_javascript:
+  - javascripts/opennest_live.js
+  - javascripts/solver_loader.js
 
 nav:
   - Home: index.md
