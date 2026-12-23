@@ -15,6 +15,28 @@ namespace OpenNestCore
             public int Group;                   // thickness, thinnest first
             public int[] Solids;                // the equal plates, places in the input
             public Transform[] Moves;           // per plate: from the model to where the part lies
+
+            private Point3d? _spot;
+            // The place for a number on the flat part, clear of holes: the middle of a curved plate often lies outside of it.
+            public Point3d Spot
+            {
+                get
+                {
+                    if (_spot.HasValue) return _spot.Value;
+                    BoundingBox box = Rings[0].GetBoundingBox(false);
+                    double size = box.Diagonal.Length;
+                    var label = PartLabels.Run(new List<PartLabels.Part> { new PartLabels.Part { Rings = Rings } }, null, new[] { "0.0" }, 0, 1e-6 * size, false, 1e-3 * size);
+                    return (_spot = label.Items.Count > 0 ? label.Items[0].Plane.Origin : box.Center).Value;
+                }
+            }
+
+            // The same place on one of the equal plates in the model.
+            public Point3d SpotInModel(int plate)
+            {
+                Point3d p = Spot;
+                if (Moves[plate].TryGetInverse(out Transform back)) p.Transform(back);
+                return p;
+            }
         }
 
         public List<Part> Parts { get; } = new List<Part>();

@@ -135,9 +135,9 @@ namespace opennest_2
             {
                 FlatPlates.Part part = _plates.Parts[p];
                 foreach (Curve ring in part.Rings) args.Display.DrawCurve(ring, color, args.DefaultCurveThickness);
-                args.Display.DrawDot(part.Rings[0].GetBoundingBox(false).Center, p.ToString(), System.Drawing.Color.Black, System.Drawing.Color.White);
+                args.Display.DrawDot(part.Spot, p.ToString(), System.Drawing.Color.Black, System.Drawing.Color.White);
                 for (int k = 0; k < part.Solids.Length; k++)
-                    args.Display.DrawDot(_solids[part.Solids[k]].GetBoundingBox(false).Center, part.Solids.Length > 1 ? p + "." + k : p.ToString(), System.Drawing.Color.Black, System.Drawing.Color.White);
+                    args.Display.DrawDot(part.SpotInModel(k), part.Solids.Length > 1 ? p + "." + k : p.ToString(), System.Drawing.Color.Black, System.Drawing.Color.White);
             }
         }
         public override void DrawViewportMeshes(IGH_PreviewArgs args) { }

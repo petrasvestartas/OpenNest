@@ -77,7 +77,7 @@ namespace opennest_gh2.components
             NestGh2Util.SetTree(access, 4, NestGh2Util.ByPath(parts.SelectMany(p => p.Part.Moves.Select(m => (p.Path, m)))));
             access.SetTwig(5, solids.Where((s, i) => plates.Problems[i] != null).ToArray());
             NestGh2Util.SetTree(access, 6, NestGh2Util.ByPath(parts.SelectMany(p => p.Part.Solids.Select((s, k) =>
-                (p.Path, new TextDot(p.Part.Solids.Length > 1 ? p.Number + "." + k : p.Number.ToString(), solids[s].GetBoundingBox(false).Center))))));
+                (p.Path, new TextDot(p.Part.Solids.Length > 1 ? p.Number + "." + k : p.Number.ToString(), p.Part.SpotInModel(k)))))));
         }
     }
 }

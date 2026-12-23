@@ -47,7 +47,7 @@ namespace opennest_commands
         private class Pick { public GeometryBase Geom; public ObjectAttributes Attr; }
         // A nesting part: its boundary rings (outer + holes), the outer ring, source attributes, and the
         // attribute objects that were found inside it.
-        private class Part { public Curve[] Rings; public Curve Outer; public ObjectAttributes Attr; public int PickIndex; public List<Pick> Solids; public readonly List<Pick> Attrs = new List<Pick>(); }
+        private class Part { public Curve[] Rings; public Curve Outer; public ObjectAttributes Attr; public int PickIndex; public List<Pick> Solids; public OpenNestCore.FlatPlates.Part Plate; public readonly List<Pick> Attrs = new List<Pick>(); }
 
         protected override Result RunCommand(RhinoDoc doc, RunMode mode)
         {
@@ -321,9 +321,9 @@ namespace opennest_commands
 
                 // The same labels on the plates in the model, to find every part again.
                 if (s_labels)
-                    foreach (var p in named.Select((p, i) => (Label: names[p.Number], parts[counterToPart[geoLocal.boundary_sorted[i][0].Item1]].Solids)).Where(p => p.Solids != null))
-                        foreach (var solid in p.Solids)
-                            doc.Objects.AddTextDot(new TextDot(p.Label, solid.Geom.GetBoundingBox(false).Center),
+                    foreach (var p in named.Select((p, i) => (Label: names[p.Number], parts[counterToPart[geoLocal.boundary_sorted[i][0].Item1]].Plate)).Where(p => p.Plate != null))
+                        for (int k = 0; k < p.Plate.Solids.Length; k++)
+                            doc.Objects.AddTextDot(new TextDot(p.Label, p.Plate.SpotInModel(k)),
                                                    new ObjectAttributes { LayerIndex = EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) });
 
                 // Of the copies made for every thickness only the used ones count.
@@ -358,7 +358,7 @@ namespace opennest_commands
             foreach (string text in new[] { plates.LeftOutText(Shown), plates.SlantedText(Shown) }) if (text != null) RhinoApp.WriteLine("OpenNest: " + text);
             for (int g = 0; g < plates.Thickness.Length; g++)
                 foreach (var p in plates.Parts.Where(p => p.Group == g))
-                    parts.Add(new Part { Rings = p.Rings, Outer = p.Rings[0], Attr = solids[p.Solids[0]].Attr, PickIndex = picks.IndexOf(solids[p.Solids[0]]), Solids = p.Solids.Select(i => solids[i]).ToList() });
+                    parts.Add(new Part { Rings = p.Rings, Outer = p.Rings[0], Attr = solids[p.Solids[0]].Attr, PickIndex = picks.IndexOf(solids[p.Solids[0]]), Solids = p.Solids.Select(i => solids[i]).ToList(), Plate = p });
             return plates;
         }
 
