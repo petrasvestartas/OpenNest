@@ -276,7 +276,10 @@ private:
             const CutKind kind = polys[pieces[i].poly].kind;
             if (kind == CutKind::SheetEdge || !touched[pieces[i].poly]) continue;
             if (on_sheet(j)) report.sheet_edge += dist(at[pieces[i].a], at[pieces[i].b]);
-            else edges.push_back(pieces[i]);
+            else {
+                edges.push_back(pieces[i]);
+                if (j > i + 1) for (const int n : {pieces[i].a, pieces[i].b}) report.shared.push_back(node_at[n]);
+            }
         }
     }
 

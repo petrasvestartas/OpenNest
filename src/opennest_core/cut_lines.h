@@ -16,6 +16,7 @@ struct CutLine {
 struct CutReport {
     double length_before = 0, length_after = 0, sheet_edge = 0, travel = 0, tolerance = 0;
     int starts_before = 0;
+    std::vector<int> shared;   // pieces that two or more edges have in common: pairs of input points
 };
 
 // kinds and sheets may be null: all closed parts, all on one sheet or on the sheet outline around them.

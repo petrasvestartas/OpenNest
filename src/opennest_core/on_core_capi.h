@@ -269,7 +269,7 @@ typedef struct on_cut_report {
     double tolerance;       // the one used
     int starts_before;      // part polylines
     int lines, points;      // sizes the output needs; a line is one start
-    int reserved;
+    int shared;
 } on_cut_report;
 
 // Turns placed parts into cutting lines in which every piece of line comes once, also where parts touch, joined to as
@@ -287,8 +287,9 @@ typedef struct on_cut_report {
 // coordinates; a closed line ends with the index it starts with. out_sheets[k] is -1 when there is no sheet.
 // out_sources[k] is the input polyline when it shares nothing with others and is returned as it is, otherwise -1.
 // With order 1 an open one may run backwards.
-// Returns the number of lines, negated when max_lines or max_points is too small: see report->lines and points.
-// Zero lines are possible, with report->points = 0.
+// out_shared receives report->shared pairs of point positions: the pieces that parts have in common, for drawing.
+// Returns the number of lines, negated when a buffer is too small: see lines, points and shared in the report. Two
+// calls, the first one with zeros and null pointers, always work.
 ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets,
                         double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources,
-                        int max_points, int* out_points, on_cut_report* report);
+                        int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report);

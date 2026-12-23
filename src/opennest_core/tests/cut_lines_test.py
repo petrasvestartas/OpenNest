@@ -25,7 +25,7 @@ bad = 0
 
 class Report(C.Structure):
     _fields_ = [(n, C.c_double) for n in ("length_before", "length_after", "sheet_edge", "travel", "tolerance")] + \
-               [(n, C.c_int) for n in ("starts_before", "lines", "points", "reserved")]
+               [(n, C.c_int) for n in ("starts_before", "lines", "points", "shared")]
 
 
 class Settings(C.Structure):        # on_nfp_settings
@@ -68,18 +68,19 @@ def cut(polylines, tolerance=0.0, kinds=None, sheets=None, order=1):
     flat = np.array([p for r in polylines for p in r], dtype=float).reshape(-1, 2)
     xy, sizes, report = flat.ctypes.data_as(C.POINTER(C.c_double)), ints([len(r) for r in polylines]), Report()
     kinds, sheets = (ints(v) if v is not None else None for v in (kinds, sheets))
-    call = lambda n, m, *o: lib.on_cut_lines(len(polylines), sizes, xy, kinds, sheets, C.c_double(tolerance), order, n, *o[:3], m,
-                                             *o[3:], C.byref(report))
-    n = call(0, 0, None, None, None, None)
+    call = lambda n, m, s, *o: lib.on_cut_lines(len(polylines), sizes, xy, kinds, sheets, C.c_double(tolerance), order, n, *o[:3],
+                                                m, o[3], s, o[4], C.byref(report))
+    n = call(0, 0, 0, None, None, None, None, None)
     assert n <= 0 and n > -1000000000, n
     n, m = report.lines, report.points
-    size, sheet, source, at = ints([0] * n), ints([0] * n), ints([0] * n), ints([0] * m)
-    assert call(n, m, size, sheet, source, at) == n
+    size, sheet, source, at, both = ints([0] * n), ints([0] * n), ints([0] * n), ints([0] * m), ints([0] * 2 * report.shared)
+    assert call(n, m, report.shared, size, sheet, source, at, both) == n
     lines, i, flat = [], 0, flat.tolist()
     for k in range(n):
         index = at[i:i + size[k]]
         i += size[k]
         lines.append(Line([tuple(flat[j]) for j in index], index, sheet[k], source[k], len(index) > 2 and index[0] == index[-1]))
+    report.common = sum(math.dist(flat[a], flat[b]) for a, b in zip(both[::2], both[1::2])) if report.shared else 0.0
     return lines, report
 
 
@@ -269,6 +270,7 @@ def exact_grids():
     want = 4 * 840 + 6 * 400
     check(not problem([*cells, rect(0, 0, 840, 400)], lines, r, [RING] * 35 + [SHEET], left_out=True) and abs(r.length_after - want) < 1e-6
           and abs(r.sheet_edge - 2480) < 1e-6 and len(lines) == 10, "a full sheet needs only the straight cuts between the parts")
+    check(abs(r.common - want) < 1e-6, "the shared pieces are those cuts")
     check(all(len(l.points) == 2 for l in lines), "and every one of them is one straight line")
     lines, r = cut([[(x, y) for x, y in c] for c in moved(cells, 1, 0, 0, 0.3)], 0)
     check(not problem(moved(cells, 1, 0, 0, 0.3), lines, r, exact=True) and abs(r.length_after - (6 * 840 + 8 * 400)) < 1e-6 and len(lines) == 10,
@@ -381,7 +383,7 @@ def odd_input():
     lines, r = cut([rect(10 * i, 0, 10, 10) for i in range(20)], 50)
     check(r.length_after < r.length_before, "the same with touching parts")
     r = Report()
-    call = lambda sizes, xy, kinds=None: lib.on_cut_lines(1, ints(sizes), dbls(xy), kinds, None, C.c_double(0), 0, 0, None, None, None, 0, None, C.byref(r))
+    call = lambda sizes, xy, kinds=None: lib.on_cut_lines(1, ints(sizes), dbls(xy), kinds, None, C.c_double(0), 0, 0, None, None, None, 0, None, 0, None, C.byref(r))
     check(all(call(*c) == -2000000000 for c in (([-1], [0]), ([3], [0, 0, math.nan, 1, 2, 2]), ([3], [0, 0, math.inf, 1, 2, 2]),
                                                ([3], [0, 0, 1, 1, 2, 0], ints([3])))), "unusable input is refused")
     rnd = random.Random(1)

@@ -377,16 +377,18 @@ ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double
 
 ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets,
                         double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources,
-                        int max_points, int* out_points, on_cut_report* report) try {
+                        int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report) try {
     if (count < 0 || (count > 0 && (!sizes || !xy)) || !report || std::isnan(tolerance)) return ON_ERR_INPUT;
     CutReport r;
     const auto lines = cut_lines(count, sizes, xy, kinds, sheets, tolerance, order ? CutOrder::Travel : CutOrder::Input, r);
     const int n = static_cast<int>(lines.size());
+    const int shared = static_cast<int>(r.shared.size() / 2);
     int points = 0;
     for (const CutLine& l : lines) points += static_cast<int>(l.points.size());
-    *report = {r.length_before, r.length_after, r.sheet_edge, r.travel, r.tolerance, r.starts_before, n, points, 0};
-    if (n > max_lines || points > max_points) return -n;
-    if (n > 0 && (!out_sizes || !out_sheets || !out_sources || !out_points)) return ON_ERR_INPUT;
+    *report = {r.length_before, r.length_after, r.sheet_edge, r.travel, r.tolerance, r.starts_before, n, points, shared};
+    if (n > max_lines || points > max_points || shared > max_shared) return -n;
+    if (n > 0 && (!out_sizes || !out_sheets || !out_sources || !out_points || (shared > 0 && !out_shared))) return ON_ERR_INPUT;
+    std::copy(r.shared.begin(), r.shared.end(), out_shared);
     for (int k = 0; k < n; k++) {
         out_sizes[k] = static_cast<int>(lines[k].points.size());
         out_sheets[k] = lines[k].sheet;

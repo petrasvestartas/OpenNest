@@ -92,6 +92,21 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_slit_cuts(double p0, double p1, double q0, double q1, out int cut_p, out int cut_q);
 
+        // ---- cutting, see CutLines ----
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct CutReport
+        {
+            public double length_before, length_after, sheet_edge, travel, tolerance;
+            public int starts_before, lines, points, shared;
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_cut_lines(int count, int[] sizes, double[] xy, int[] kinds, int[] sheets, double tolerance,
+                                              int order, int max_lines, int[] out_sizes, int[] out_sheets, int[] out_sources,
+                                              int max_points, int[] out_points, int max_shared, int[] out_shared,
+                                              out CutReport report);
+
         // ---- nesting jobs, see NestJob ----
 
         internal sealed class JobHandle : SafeHandle
