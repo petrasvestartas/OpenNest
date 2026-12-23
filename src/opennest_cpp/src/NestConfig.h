@@ -36,6 +36,10 @@ struct NestConfig {
     // When true, the divergent C++ heuristics (clustering/SA/rebuild/adaptive mutation) are bypassed.
     bool faithful = false;
 
+    // Exact fit (NfpOptions::exactFit): a part exactly as wide as a convex sheet, or as the room left on it, is placed.
+    // The sheet region is widened by one step of clipperScale and the chosen position moved back onto the sheet.
+    bool exactFit = false;
+
     // Exact NFP: nest full-resolution parts (no Douglas-Peucker reduction, no conservative dilation).
     // NFP guarantees non-collision directly -> tightest packing (parts touch, no gap), but slower.
     bool exactNfp = false;
