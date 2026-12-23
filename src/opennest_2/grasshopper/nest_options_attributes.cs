@@ -159,9 +159,20 @@ namespace opennest_2
                 owner.Params.UnregisterInputParameter(p, false);
                 appended.Insert(0, p);
             }
+            int archivedOutputs = 0;
+            while (reader.FindChunk("param_output", archivedOutputs) != null) archivedOutputs++;
+            var appendedOutputs = new List<IGH_Param>();
+            var outputs = owner.Params.Output;
+            while (archivedOutputs > 0 && outputs.Count > archivedOutputs)
+            {
+                var p = outputs[outputs.Count - 1];
+                owner.Params.UnregisterOutputParameter(p, false);
+                appendedOutputs.Insert(0, p);
+            }
             bool ok = baseRead(reader);
             foreach (var p in appended) owner.Params.RegisterInputParam(p);
-            if (appended.Count > 0) owner.Params.OnParametersChanged();
+            foreach (var p in appendedOutputs) owner.Params.RegisterOutputParam(p);
+            if (appended.Count + appendedOutputs.Count > 0) owner.Params.OnParametersChanged();
             return ok;
         }
     }

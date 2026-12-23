@@ -33,6 +33,7 @@ internal static class Program
             if (!ok) failed++;
         }
         Test("inputs of older definitions", () => SavedInputsTest.Run(examples));
+        Test("Nest Report of older definitions: opens without messages, with the new inputs and output", () => SavedInputsTest.NestReport(examples));
         Test("Input Order: True and False of older definitions", () => PartOrderTest.SavedInputs(examples));
         Test("Input Order: Booleans, numbers and words on the wire", PartOrderTest.Wires);
         Test("Input Order: option lines", PartOrderTest.OptionLines);
