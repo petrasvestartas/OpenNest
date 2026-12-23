@@ -134,6 +134,12 @@ typedef struct NfpOptions {
     // one position per copy as always. Rotation limits hold. Parts with holes are not paired. Without such parts
     // only the usual search runs. Not with inputOrder and not in mode 0.
     int blocks;
+    // bool. Fewer points for the search (default: false). True: outlines with many points (circles, free curves)
+    // are nested in a form with fewer points that is never smaller than the part; holes never larger. Parts can
+    // therefore not overlap; curved parts may lie apart by up to the allowance, which is 0.1 % of the part's
+    // diagonal and never more than curveTolerance where that is set. Straight edges and corners stay where they
+    // are. Positions are returned for the outlines as given.
+    int thinOutlines;
 } NfpOptions;
 
 // nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`

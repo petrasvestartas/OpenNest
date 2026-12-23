@@ -352,7 +352,7 @@ class NfpParams(C.Structure):
 
 
 class NfpOptions(C.Structure):
-    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks".split()]
+    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks thinOutlines".split()]
 
 
 def options_struct():
@@ -374,12 +374,14 @@ def options_struct():
                              C.byref(options) if options else None, tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
         return rc, list(sid), [v.hex() for v in (*tx, *ty, *an)], [(q, tx[k], ty[k], an[k]) for k, q in enumerate(idx) if sid[k] >= 0]
 
-    check(C.sizeof(NfpOptions) == 28 and NfpOptions.skipHoles.offset == 16 and NfpOptions.tidy.offset == 20 and
-          NfpOptions.blocks.offset == 24, "NfpOptions: skipHoles at 16, tidy at 20, blocks at 24")
+    check(C.sizeof(NfpOptions) == 32 and NfpOptions.skipHoles.offset == 16 and NfpOptions.tidy.offset == 20 and
+          NfpOptions.blocks.offset == 24 and NfpOptions.thinOutlines.offset == 28, "NfpOptions: skipHoles at 16, tidy at 20, blocks at 24, thinOutlines at 28")
     plain = nest(None)
     # a short struct says nothing about the fields behind its end, whatever lies there in memory
     same = all(nest(NfpOptions(size, 0, 0, 0, hole, 1, 1))[:3] == plain[:3] for size, hole in ((8, 1), (12, 1), (16, 1), (20, 0)))
     check(nest(NfpOptions(24, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "NfpOptions of 24 bytes: blocks behind its end is not read")
+    check(nest(NfpOptions(28, 0, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "NfpOptions of 28 bytes: thinOutlines behind its end is not read")
+    check(nest(NfpOptions(32, 0, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "thinOutlines with straight parts only: the same layout")
     check(plain[0] == n and same, "NfpOptions of 8, 12, 16 and 20 bytes: the layout of a call without options")
     check(nest(NfpOptions(24, 0, 0, 0, 0, 0))[:3] == plain[:3], "NfpOptions of 24 bytes with tidy 0: the same layout")
     check(nest(NfpOptions(4, 0, 0, 0, 0, 0))[0] == -1, "NfpOptions of 4 bytes is refused")
@@ -516,6 +518,73 @@ def blocks():
     check(nest(lone, 1, on_)[3] == nest(lone, 1, off)[3], "blocks, no part to pair: the layout without blocks")
 
 
+def thin_outlines():
+    """NfpOptions.thinOutlines: circles and curves are searched with fewer points. The positions hold for the outlines as
+    given: no overlap, nothing off the sheet, straight edges where they are, in millimetres and in metres."""
+    disc = lambda r, n=257: [(r + r * math.cos(2 * math.pi * i / n), r + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+    def rounded(w, h, r, n=48):
+        out = []
+        for cx, cy, a0 in ((w - r, r, -90), (w - r, h - r, 0), (r, h - r, 90), (r, r, 180)):
+            out += [(cx + r * math.cos(math.radians(a0 + 90 * i / n)), cy + r * math.sin(math.radians(a0 + 90 * i / n))) for i in range(n + 1)]
+        return out
+
+    def nest(parts, sheet, options, unit=1.0, spacing=0.0, tolerance=1.0, generations=3):
+        parts = [([(x * unit, y * unit) for x, y in r], q) for r, q in parts]
+        sheet = [(x * unit, y * unit) for x, y in sheet]
+        n = sum(q for _, q in parts)
+        par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, curveTolerance=tolerance * unit,
+                        clipperScale=1e5, spacing=spacing * unit, rotationLimit=360, clipByRects=1, exploreConcave=1, mode=1,
+                        generations=generations, useParallel=1, edgeSamples=-1, tryAllRotations=1, exactNfp=1, stagnationGens=30,
+                        smartRotations=1)
+        tx, ty, an = ((D * n)() for _ in range(3))
+        sid, idx = (C.c_int * n)(), (C.c_int * n)()
+        ns, fit = C.c_int(), D()
+        start = time.time()
+        rc = lib.nfp_nest_ex(len(parts), ints([len(r) for r, _ in parts]), dbls([v for r, _ in parts for p in r for v in p]),
+                             ints([q for _, q in parts]), ints([0] * len(parts)), ints([0] * len(parts)), ints([]), dbls([]),
+                             1, ints([4]), dbls([v for p in sheet for v in p]), ints([0]), ints([]), dbls([]),
+                             C.byref(par), C.byref(options), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+        seconds = time.time() - start
+        order = [k for k, (_, q) in enumerate(parts) for _ in range(q)]
+        placed = [affinity.scale(affinity.translate(affinity.rotate(Polygon(parts[order[k]][0]), an[k], origin=(0, 0)), tx[k], ty[k]),
+                                 1 / unit, 1 / unit, origin=(0, 0)) for k in range(n) if sid[k] >= 0]
+        return rc, placed, seconds
+
+    def faults(placed, sheet, spacing=0.0):
+        on = Polygon(sheet).buffer(0.01)
+        off = sum(not on.covers(p) for p in placed)
+        over = max([overlap(a, b) for k, a in enumerate(placed) for b in placed[:k]] or [0.0])
+        close = min([a.distance(b) for k, a in enumerate(placed) for b in placed[:k]] or [0.0])
+        return off, over, close
+
+    off_, on_ = NfpOptions(32, 0, 0, 0, 0, 0, 0, 0), NfpOptions(32, 0, 0, 0, 0, 0, 0, 1)
+    sheet = rect(1200, 800)
+    curved = [(disc(90), 3), (disc(60), 5), (disc(35), 6), (rounded(300, 200, 40), 3), (rounded(200, 100, 25), 5)]
+    rc0, plain, slow = nest(curved, sheet, off_)
+    for unit, name in ((1.0, "mm"), (0.001, "m")):
+        rc1, thin, fast = nest(curved, sheet, on_, unit)
+        off, over, _ = faults(thin, sheet)
+        check(rc0 == 22 and rc1 == 22 and off == 0 and over < 0.05 and (unit != 1.0 or fast < 0.7 * slow),
+              f"thin outlines in {name}: 22 placed, off the sheet {off}, largest overlap {over:.3f}, {slow:.2f} s -> {fast:.2f} s")
+    rc, spaced, _ = nest(curved, sheet, on_, spacing=5.0)
+    off, over, close = faults(spaced, sheet, 5.0)
+    check(rc == 22 and off == 0 and over < 0.05 and close > 4.99, f"thin outlines, distance 5: closest parts {close:.3f}")
+    # the allowance is never more than the tolerance of the user: with a tiny one the outlines stay as they are
+    rc, tight, _ = nest(curved, sheet, on_, tolerance=1e-7, generations=1)
+    rc2, same, _ = nest(curved, sheet, off_, tolerance=1e-7, generations=1)
+    check(rc == rc2 and all(a.equals_exact(b, 1e-9) for a, b in zip(tight, same)), "thin outlines, tolerance of the user far below the allowance: the layout without thinning")
+    # straight edges stay where they are: rounded plates of 300 x 200 in a column lie edge on edge, not an allowance apart
+    column = rect(301, 802)
+    rc, stack, _ = nest([(rounded(300, 200, 40), 4)], column, on_)
+    rc_plain = nest([(rounded(300, 200, 40), 4)], column, off_)[0]
+    off, over, _ = faults(stack, column)
+    touching = sum(a.distance(b) < 1e-6 and shared(a, b, 1e-4) > 215 for k, a in enumerate(stack) for b in stack[:k])
+    nearly = sum(1e-6 <= a.distance(b) < 1.0 for k, a in enumerate(stack) for b in stack[:k])      # an allowance apart
+    check(rc == rc_plain and rc >= 3 and off == 0 and over < 0.05 and touching >= 2 and nearly == 0,
+          f"thin outlines: {rc} rounded plates of 300 x 200 in a column, {touching} pairs share their straight edge exactly, {nearly} lie a little apart")
+
+
 def round_parts():
     """Outlines with very many points: the finish ends in time, leaves round parts alone and still tidies the others."""
     for points in (500, 2000):
@@ -590,6 +659,7 @@ def main():
     jobs()
     round_parts()
     blocks()
+    thin_outlines()
     options_struct()
     print("passed" if not bad else f"{bad} failed")
     return bad > 0
