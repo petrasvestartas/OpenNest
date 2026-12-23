@@ -20,6 +20,23 @@ static bool sameShape(const NFP& a, const NFP& b) {
     return true;
 }
 
+// `drawn` turned by `degrees`, with what the search knows about the part `like`. A candidate angle (whole = false)
+// carries neither the lock of its gene nor the placement policy: both are read from the part as the individual
+// brought it.
+static std::shared_ptr<NFP> turnedCopy(const NFP& drawn, float degrees, const NFP& like, bool whole) {
+    auto r = std::make_shared<NFP>(NfpWorker::rotatePolygon(drawn, degrees));
+    r->Rotation = degrees;
+    r->source = like.source;
+    r->Id = like.Id;
+    r->rotationCount = like.rotationCount;
+    r->ownAngles = like.ownAngles;
+    if (whole) {
+        r->rotationLocked = like.rotationLocked;
+        r->placePolicy = like.placePolicy;
+    }
+    return r;
+}
+
 SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, std::vector<std::shared_ptr<NFP>> parts, const NestConfig& config, int nestindex) {
     SheetPlacement nullResult;
     nullResult.fitness = std::nullopt;
@@ -62,15 +79,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             if (geneRot < 0) geneRot += 360.0f;
         }
         if (config.inputOrder) geneRot = canonicalAngle(geneRot, parts[i]->rotationCount);
-        auto r = std::make_shared<NFP>(rotatePolygon(*parts[i], geneRot));
-        r->Rotation = geneRot;
-        r->source = parts[i]->source;
-        r->Id = parts[i]->Id;
-        r->rotationCount = parts[i]->rotationCount;
-        r->ownAngles = parts[i]->ownAngles;
-        r->rotationLocked = parts[i]->rotationLocked;
-        r->placePolicy = parts[i]->placePolicy;
-        rotated.push_back(r);
+        rotated.push_back(turnedCopy(*parts[i], geneRot, *parts[i], true));
     }
     parts = rotated;
 
@@ -140,14 +149,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             placements = again.placements[0][0].sheetplacements;
             for (const PlacementItem& at : placements) {
                 const auto& drawn = unrotatedById.at(at.id);
-                auto turned = std::make_shared<NFP>(rotatePolygon(*drawn, at.rotation));
-                turned->Rotation = at.rotation;
-                turned->source = drawn->source;
-                turned->Id = drawn->Id;
-                turned->rotationCount = drawn->rotationCount;
-                turned->ownAngles = drawn->ownAngles;
-                turned->rotationLocked = drawn->rotationLocked;
-                turned->placePolicy = drawn->placePolicy;
+                auto turned = turnedCopy(*drawn, at.rotation, *drawn, true);
                 placed.push_back(turned);
                 for (auto& p : parts) if (p->Id == turned->Id) p = turned;
             }
@@ -230,14 +232,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     if (config.inputOrder) for (float& a : angles) a = canonicalAngle(a, 0);
                     for (size_t ai = 0; ai < angles.size(); ai++) {
                         std::shared_ptr<NFP> cand = trialPart;   // ai == 0: the gene-rotated part
-                        if (ai > 0) {
-                            cand = std::make_shared<NFP>(rotatePolygon(*origIt->second, angles[ai]));
-                            cand->Rotation = angles[ai];
-                            cand->source = part->source;
-                            cand->Id = part->Id;
-                            cand->rotationCount = part->rotationCount;
-                            cand->ownAngles = part->ownAngles;
-                        }
+                        if (ai > 0) cand = turnedCopy(*origIt->second, angles[ai], *part, false);
                         if (tryCandidate(cand) && !config.tryAllRotations) break;
                     }
                 }
@@ -271,12 +266,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
                     // Rotate to next step
                     const float step = stepAfter(j);
-                    auto r = std::make_shared<NFP>(rotatePolygon(*trialPart, step));
+                    auto r = turnedCopy(*trialPart, step, *trialPart, false);
                     r->Rotation = trialPart->Rotation + step;
-                    r->source = trialPart->source;
-                    r->Id = trialPart->Id;
-                    r->rotationCount = trialPart->rotationCount;
-                    r->ownAngles = trialPart->ownAngles;
                     // >= so 360 normalizes to 0 — a float key of 360 is a DIFFERENT bit
                     // pattern than 0 and silently misses every rotation-keyed cache
                     // (DbCacheKey, clipCache).
@@ -320,12 +311,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         }
                         for (float a : angles) {
                             if (config.inputOrder) a = canonicalAngle(a, part->rotationCount);
-                            auto cand = std::make_shared<NFP>(rotatePolygon(*it->second, a));
-                            cand->Rotation = a;
-                            cand->source = part->source;
-                            cand->Id = part->Id;
-                            cand->rotationCount = part->rotationCount;
-                            cand->ownAngles = part->ownAngles;
+                            auto cand = turnedCopy(*it->second, a, *part, false);
                             if (tryCandidate(cand) && !config.tryAllRotations) break;
                         }
                     }
