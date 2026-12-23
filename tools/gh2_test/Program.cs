@@ -45,7 +45,7 @@ internal static class Program
         ("OpenNest2Component", 1, 0), ("OpenNestCollisionComponent", 1, 0), ("OpenNestConstructiveComponent", 1, 0), ("PackComponent", 5, 2),
         ("PartsComponent", 7, 2), ("PcaComponent", 1, 3), ("ProjectComponent", 1, 2), ("RegionSlitsComponent", 3, 1),
         ("RhinoObjectsComponent", 2, 2), ("SheetsComponent", 5, 2), ("SheetsSurfacesComponent", 4, 2), ("SimplifyComponent", 2, 3),
-        ("TextComponent", 4, 1), ("TransformGuidComponent", 3, 0), ("UnrollComponent", 5, 5),
+        ("TextComponent", 4, 1), ("TransformGuidComponent", 3, 0), ("UnrollComponent", 8, 8),
     };
 
     private const string Guid = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";

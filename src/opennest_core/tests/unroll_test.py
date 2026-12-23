@@ -312,6 +312,12 @@ def test_tangent_surface():
     if not QUICK:
         clean(run([face], tolerance=1e-6), "tangent surface, fine", 1e-6)
     check("tangent surface", near(result["faces"][0]["area"], numeric_area(point, 200 if QUICK else 400), 2e-5), "area against triangles")
+    # from the curve itself on, its edge of regression: there the surface has no normal, and no path may follow that edge
+    sharp = bezier_patch(lambda u, v: curve(u) + v * slope(u), 3, 1)
+    result = run([sharp], tolerance=0.01)
+    clean(result, "tangent surface with its edge of regression", 0.01)
+    ring = np.asarray(lines(result["parts"][0], OUTLINE)[0])
+    check("tangent surface with its edge of regression", near(result["faces"][0]["area"], numeric_area(lambda u, v: curve(u) + v * slope(u), 200), 1e-4), "area")
     # the same surface with mixed parameters: S(u + v/4, v), so that the rulings cross the parameter lines
     mixed = bezier_patch(lambda u, v: point(0.75 * u + 0.25 * v, v), 4, 4)
     both = run([face, mixed], rulings=4)

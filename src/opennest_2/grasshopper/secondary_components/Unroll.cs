@@ -50,6 +50,10 @@ namespace opennest_2
         // Files saved before Tolerance and the other new inputs and outputs existed.
         public override bool Read(GH_IO.Serialization.GH_IReader reader) => AppendedInputs.Read(this, reader, base.Read);
 
+        // Several Breps into one component: their flat parts lie in one row.
+        private double _rowX;
+        protected override void BeforeSolveInstance() { _rowX = 0; }
+
         protected override void SolveInstance(IGH_DataAccess DA) {
             object input = null;
             if (!DA.GetData(0, ref input) || input == null) return;
@@ -76,7 +80,7 @@ namespace opennest_2
             }
             var options = new UnrollRhino.Options {
                 Tolerance = tolerance > 0 ? tolerance : nest_rhino_lib.outline_input.tolerance(), Separate = separate, Rulings = Math.Max(0, rulings),
-                Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc)
+                Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc), StartX = _rowX
             };
 
             UnrollRhino flat = geometry == null ? null : UnrollRhino.Run(geometry, curves, points, texts, textPoints, options);
@@ -84,6 +88,7 @@ namespace opennest_2
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Needs a surface, polysurface or mesh.");
                 return;
             }
+            _rowX = flat.NextX;
             foreach (string problem in flat.Problems) AddRuntimeMessage(flat.Breps.Count == 0 ? GH_RuntimeMessageLevel.Error : GH_RuntimeMessageLevel.Warning, problem);
 
             DA.SetDataList(0, flat.Breps);

@@ -44,8 +44,10 @@ struct Flat {
 
 class FlatMap {
 public:
-    // tolerance: error allowed per path.
-    FlatMap(const NurbsSurface& surface, double tolerance);
+    // tolerance: error allowed per path. min_sine: a path ends as failed where the sine of the angle between Su and Sv
+    // falls below it. Along a line on which they are parallel (the edge of regression of a tangent surface) the
+    // normal is not known well enough to follow that line; a path that only ends there does not need it.
+    FlatMap(const NurbsSurface& surface, double tolerance, double min_sine = 0.0);
 
     // Carries `state` from (u0, v0) along the straight parameter line to (u1, v1). False when the integration does not
     // settle: a kink or a singular point on the way.
@@ -68,7 +70,7 @@ private:
     double turn_at_knot(const Path& path, const Crossing& crossing) const;
 
     const NurbsSurface& surface_;
-    double tolerance_, size_;
+    double tolerance_, min_sine_, size_;
 };
 
 // Numbers over the trimmed region of a face. Loops in (u, v): outer first, then holes, closed implicitly.

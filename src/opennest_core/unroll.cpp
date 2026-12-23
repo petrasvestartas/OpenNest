@@ -174,6 +174,7 @@ struct FlatLoop {
     std::vector<Sample> samples;
     std::vector<int> vertex_at;                 // sample of every point of the input loop
     Ring fine;                                  // the samples and three more points on every chord: for measuring
+    double gap = 0;                             // what the chain of paths round the loop misses when it is back at the start
     Ring ring() const {
         Ring out;
         for (const Sample& s : samples) out.push_back({s.flat.x, s.flat.y});
@@ -311,40 +312,70 @@ bool flat_sample(const Work& work, const FlatMap& map, double u, double v, const
     return map.advance(known->u, known->v, u, v, out.flat);
 }
 
+// The same for a point between two samples of an edge: from the sample before it, a short path that costs little.
+// `near` allows a sixteenth of the error of a path from the base point, because a sample is reached over a chain
+// of at most as many such steps as the edge is halved.
+bool flat_between(const Work& work, const FlatMap& map, const FlatMap& near, const Sample& from, double u, double v, Sample& out) {
+    out = {u, v, from.flat};
+    // On a knot line the frame may have two directions, and the sample holds the one of the side it was reached from.
+    const NurbsSurface& f = work.surface;
+    const bool two_sided = (from.u > f.u0() && from.u < f.u1() && on_knot(f.knots_u, from.u)) || (from.v > f.v0() && from.v < f.v1() && on_knot(f.knots_v, from.v));
+    if (!two_sided && near.advance(from.u, from.v, u, v, out.flat)) return true;
+    out.flat = Flat{};
+    return map.advance(work.base_u, work.base_v, u, v, out.flat);
+}
+
 double off_chord(const Sample& p, const Sample& a, const Sample& b) {
     return dist_to_segment(p.flat.x, p.flat.y, a.flat.x, a.flat.y, b.flat.x, b.flat.y);
 }
 
+const int HALVINGS = 14;                        // of an edge of a loop: 16384 chords at most
+
+// Paths from the base point, and short paths along the loops: from corner to corner (`along`), and between
+// neighbours on an edge (`near`: each of the three probes of a chord and each halving adds one). The short paths
+// are so much finer that a whole chain of them stays below the error of one far path.
+struct Maps {
+    FlatMap far, along, near;
+    Maps(const NurbsSurface& surface, double path_tolerance, size_t longest_loop)
+        : far(surface, path_tolerance), along(surface, path_tolerance / static_cast<double>(std::max<size_t>(longest_loop, 1)), MIN_SINE),
+          near(surface, path_tolerance / (16 * (HALVINGS + 1)), MIN_SINE) {}
+    static constexpr double MIN_SINE = 0.01;    // half a degree between Su and Sv: below it short paths give way to far ones
+};
+
 // Adds samples between a and b until the flat curve stays within `within` of the chords. Three probes per chord,
 // so that a curve that crosses its chord in the middle is not taken for straight.
-bool refine_edge(const Work& work, const FlatMap& map, const Sample& a, const Sample& b, double within, int depth, FlatLoop& out) {
+bool refine_edge(const Work& work, const Maps& maps, const Sample& a, const Sample& b, double within, int depth, FlatLoop& out) {
     Sample probe[3];
     bool straight = true;
     for (int k = 0; k < 3; k++) {
         const double t = 0.25 * (k + 1);
-        if (!flat_sample(work, map, a.u + t * (b.u - a.u), a.v + t * (b.v - a.v), &a, probe[k])) return false;
+        if (!flat_between(work, maps.far, maps.near, k ? probe[k - 1] : a, a.u + t * (b.u - a.u), a.v + t * (b.v - a.v), probe[k])) return false;
         straight = straight && off_chord(probe[k], a, b) <= within;
     }
-    const int MAX_DEPTH = 14;                   // 16384 chords per edge of the loop
-    if (straight || depth >= MAX_DEPTH) {
+    if (straight || depth >= HALVINGS) {
         for (const Sample& p : probe) out.fine.push_back({p.flat.x, p.flat.y});
         return true;
     }
-    if (!refine_edge(work, map, a, probe[1], within, depth + 1, out)) return false;
+    if (!refine_edge(work, maps, a, probe[1], within, depth + 1, out)) return false;
     out.samples.push_back(probe[1]);
     out.fine.push_back({probe[1].flat.x, probe[1].flat.y});
-    return refine_edge(work, map, probe[1], b, within, depth + 1, out);
+    return refine_edge(work, maps, probe[1], b, within, depth + 1, out);
 }
 
-bool flatten_loop(const Work& work, const FlatMap& map, const ParameterLoop& loop, double within, FlatLoop& out) {
+bool flatten_loop(const Work& work, const Maps& maps, const ParameterLoop& loop, double within, FlatLoop& out) {
     std::vector<Sample> corners(loop.size());
     for (size_t i = 0; i < loop.size(); i++)
-        if (!flat_sample(work, map, loop[i][0], loop[i][1], i ? &corners[i - 1] : nullptr, corners[i])) return false;
+        if (!(i ? flat_between(work, maps.far, maps.along, corners[i - 1], loop[i][0], loop[i][1], corners[i])
+                : flat_sample(work, maps.far, loop[i][0], loop[i][1], nullptr, corners[i]))) return false;
+    // Round the loop and back at the first corner: what is missing there is an error of the flat picture.
+    Sample back;
+    if (!flat_between(work, maps.far, maps.along, corners.back(), loop[0][0], loop[0][1], back)) return false;
+    out.gap = std::hypot(back.flat.x - corners[0].flat.x, back.flat.y - corners[0].flat.y);
     for (size_t i = 0; i < loop.size(); i++) {
         out.vertex_at.push_back(static_cast<int>(out.samples.size()));
         out.samples.push_back(corners[i]);
         out.fine.push_back({corners[i].flat.x, corners[i].flat.y});
-        if (!refine_edge(work, map, corners[i], corners[(i + 1) % loop.size()], within, 0, out)) return false;
+        if (!refine_edge(work, maps, corners[i], corners[(i + 1) % loop.size()], within, 0, out)) return false;
     }
     return true;
 }
@@ -399,18 +430,26 @@ void develop(Work& work, const Limits& limits) {
     const Point2a base = point_inside(work.surface, work.loops);
     work.base_u = base[0];
     work.base_v = base[1];
-    const FlatMap map(work.surface, 0.1 * limits.tolerance);    // a tenth for the paths, the rest for the chords
+    size_t longest = 0;
+    for (const ParameterLoop& loop : work.loops) longest = std::max(longest, loop.size());
+    const Maps maps(work.surface, 0.03 * limits.tolerance, longest);   // a tenth for the three kinds of paths; the rest for the chords
+    const FlatMap& map = maps.far;
     report.state = UNROLL_SINGULAR;
     for (const ParameterLoop& loop : work.loops) {
         work.flat.emplace_back();
-        if (!flatten_loop(work, map, loop, 0.4 * limits.tolerance, work.flat.back())) return;
+        if (!flatten_loop(work, maps, loop, 0.4 * limits.tolerance, work.flat.back())) return;
     }
     report.closure = closure_error(work, map);
+    for (const FlatLoop& loop : work.flat) report.closure = std::max(report.closure, loop.gap);
     report.length_error = length_error(work, map);
     report.area_error = std::fabs(flat_area(work) - measure.area) / measure.area;
     // A flat pattern whose lengths or area are not those of the face is not handed out, whatever the cause.
     const bool distorted = std::max(report.length_error, report.area_error) > limits.curvature;
-    report.state = measure.total_curvature > limits.curvature ? UNROLL_DOUBLE_CURVED : (distorted ? UNROLL_SINGULAR : UNROLLED);
+    // Double curved: more total curvature than allowed, and the flat picture really depends on the way across the
+    // face. A modelled surface is often developable only to its own accuracy; that alone is no reason to refuse.
+    const double CLOSURE = 1e-4;                // of the size of the face: a tenth of a millimetre per metre
+    const bool bent_twice = measure.total_curvature > limits.curvature && report.closure > std::max(limits.tolerance, CLOSURE * report.size);
+    report.state = bent_twice ? UNROLL_DOUBLE_CURVED : (distorted ? UNROLL_SINGULAR : UNROLLED);
 }
 
 // ---- joints --------------------------------------------------------------------------------------------

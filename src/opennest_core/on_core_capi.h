@@ -552,7 +552,8 @@ typedef struct on_unroll_settings {
     int reserved;            // 0
     double tolerance;        // length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model
     double join_tolerance;   // two flat edges this close are one crease. 0 = 10 x tolerance
-    double curvature_limit;  // a face with a larger total curvature (radians) is refused. 0 = 0.001
+    double curvature_limit;  // a face with a larger total curvature (radians) is refused, if two ways across it also
+                             // disagree in the flat pattern by more than the tolerance and a ten-thousandth of its size. 0 = 0.001
     double gap;              // distance between the parts in their row. Below 0 = a twentieth of the largest part
 } on_unroll_settings;
 

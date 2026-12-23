@@ -157,15 +157,15 @@ struct FlatMap::Rate {
     bool ok = false;
 };
 
-FlatMap::FlatMap(const NurbsSurface& surface, double tolerance)
-    : surface_(surface), tolerance_(tolerance), size_(surface.size()) {}
+FlatMap::FlatMap(const NurbsSurface& surface, double tolerance, double min_sine)
+    : surface_(surface), tolerance_(tolerance), min_sine_(min_sine), size_(surface.size()) {}
 
 FlatMap::Rate FlatMap::rate(const Path& path, double t) const {
     Rate r;
     const SurfacePoint q = surface_.at(path.u + t * path.du, path.v + t * path.dv);
     const V3 normal = cross(q.su, q.sv);
     const double length = norm(q.su), area = norm(normal);
-    if (!(area > 0) || !(length > 0)) return r;
+    if (!(area > 0) || !(length > 0) || area < min_sine_ * length * norm(q.sv)) return r;
     const V3 e1 = q.su * (1.0 / length), e2 = cross(normal * (1.0 / area), e1);
     // d e1 = (d Su - e1 <e1, d Su>) / |Su|, and e2 is at a right angle to e1
     r.turn = (dot(q.suu, e2) * path.du + dot(q.suv, e2) * path.dv) / length;
@@ -371,7 +371,11 @@ RegionMeasure measure_region(const NurbsSurface& surface, const std::vector<Para
             }
             return sum;
         };
-        const Pair band = integrate(row, low, high, AGREE_OUTER);
+        // A trim curve given by many points makes as many bands. Across a narrow one the rows hardly change, and
+        // one rule of five points is as good as the halving that would triple the work.
+        const double NARROW = 1.0 / 64;         // of the height of the surface in v
+        const bool narrow = high - low < NARROW * (surface.v1() - surface.v0());
+        const Pair band = narrow ? gauss5(row, low, high) : integrate(row, low, high, AGREE_OUTER);
         m.area += band[0];
         m.total_curvature += band[1];
     }

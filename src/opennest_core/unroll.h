@@ -34,7 +34,8 @@ struct UnrollCarried {
 struct UnrollSettings {
     double tolerance = 0;           // length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model
     double join_tolerance = 0;      // two flat edges this close are one crease. 0 = 10 x tolerance
-    double curvature_limit = 0;     // a face with a larger total curvature (radians) is refused. 0 = 0.001
+    double curvature_limit = 0;     // a face with a larger total curvature (radians) is refused, if two ways across it also
+                                    // disagree in the flat pattern by more than the tolerance and a ten-thousandth of its size. 0 = 0.001
     double gap = -1;                // distance between the parts in their row. Below 0 = a twentieth of the largest part
     bool separate = false;          // every face alone, joints are not used
     int rulings = 0;                // straight lines of the surface drawn on every curved face

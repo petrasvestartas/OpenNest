@@ -16,7 +16,8 @@ namespace OpenNestCore
     {
         public double Tolerance;            // length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model
         public double JoinTolerance;        // two flat edges this close are one crease. 0 = 10 x Tolerance
-        public double CurvatureLimit;       // a face with a larger total curvature (radians) is refused. 0 = 0.001
+        public double CurvatureLimit;       // a face with a larger total curvature (radians) is refused, if two ways across it also disagree
+                                            // in the flat pattern by more than the tolerance and a ten-thousandth of its size. 0 = 0.001
         public double Gap = -1;             // distance between the parts in their row. Below 0 = a twentieth of the largest part
         public bool Separate;               // every face alone, joints are not used
         public int Rulings;                 // straight lines of the surface drawn on every curved face, 0 = none

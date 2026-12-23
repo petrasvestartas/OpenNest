@@ -188,11 +188,8 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            var given = NestGh2Util.All<GeometryBase>(access, 0).FirstOrDefault(g => g != null);
-            if (given == null) { access.AddWarning("No geometry", "Connect a Brep, surface, extrusion or mesh to the first input."); return; }
-            // Grasshopper 2 works on several threads and RhinoCommon fills the edge list of a Brep without a lock:
-            // read from an own copy.
-            GeometryBase geometry = given.Duplicate();
+            var given = NestGh2Util.All<GeometryBase>(access, 0).Where(g => g != null).ToList();
+            if (given.Count == 0) { access.AddWarning("No geometry", "Connect a Brep, surface, extrusion or mesh to the first input."); return; }
             access.GetTolerance(out double fileTolerance);
             double tolerance = NestGh2Util.First(access, 5, 0.0);
             var options = new OpenNestCore.UnrollRhino.Options
@@ -200,26 +197,39 @@ namespace opennest_gh2.components
                 Tolerance = tolerance > 0 ? tolerance : fileTolerance, Separate = NestGh2Util.First(access, 6, false),
                 Rulings = Math.Max(0, NestGh2Util.First(access, 7, 0)), Unit = OpenNestCore.UnrollRhino.UnitName(RhinoDoc.ActiveDoc)
             };
-            var texts = NestGh2Util.All<string>(access, 3);
+            var curves = NestGh2Util.All<Curve>(access, 1).Where(c => c != null).Select(c => c.DuplicateCurve()).ToList();
+            var points = NestGh2Util.All<Point3d>(access, 2);
+            var texts = NestGh2Util.All<string>(access, 3).Select(t => t ?? "").ToList();
             var textPoints = NestGh2Util.All<Point3d>(access, 4);
             if (texts.Count != textPoints.Count) access.AddWarning("Text", "Text and Text point need the same number of items; the rest is left out.");
 
-            access.Solution.Token.ThrowIfCancellationRequested();
-            OpenNestCore.UnrollRhino flat = OpenNestCore.UnrollRhino.Run(geometry, NestGh2Util.All<Curve>(access, 1).Where(c => c != null).Select(c => c.DuplicateCurve()),
-                                                                         NestGh2Util.All<Point3d>(access, 2), texts.Select(t => t ?? "").ToList(), textPoints, options);
-            if (flat == null) { access.AddError("Invalid", "Needs a surface, polysurface or mesh, got " + given.GetType().Name + "."); return; }
-            foreach (string problem in flat.Problems)
-                if (flat.Breps.Count == 0) access.AddError("Not unrolled", problem); else access.AddWarning("Not unrolled", problem);
+            // Several Breps: their flat parts lie in one row. What is drawn goes with the first one, as before.
+            var all = new List<OpenNestCore.UnrollRhino>();
+            foreach (GeometryBase geometry in given)
+            {
+                access.Solution.Token.ThrowIfCancellationRequested();
+                bool first = all.Count == 0;
+                // Grasshopper 2 works on several threads and RhinoCommon fills the edge list of a Brep without a lock:
+                // read from an own copy.
+                OpenNestCore.UnrollRhino flat = OpenNestCore.UnrollRhino.Run(geometry.Duplicate(), first ? curves : null, first ? points : null,
+                                                                             first ? texts : null, first ? textPoints : null, options);
+                if (flat == null) { access.AddError("Invalid", "Needs a surface, polysurface or mesh, got " + geometry.GetType().Name + "."); return; }
+                options.StartX = flat.NextX;
+                all.Add(flat);
+            }
+            bool nothing = all.All(f => f.Breps.Count == 0);
+            foreach (string problem in all.SelectMany(f => f.Problems))
+                if (nothing) access.AddError("Not unrolled", problem); else access.AddWarning("Not unrolled", problem);
 
-            access.SetTwig(0, flat.Breps.ToArray());
-            access.SetTwig(1, flat.Curves.ToArray());
-            access.SetTwig(2, flat.Points.ToArray());
-            access.SetTwig(3, flat.TextPoints.ToArray());
-            access.SetTwig(4, flat.Texts.ToArray());
+            access.SetTwig(0, all.SelectMany(f => f.Breps).ToArray());
+            access.SetTwig(1, all.SelectMany(f => f.Curves).ToArray());
+            access.SetTwig(2, all.SelectMany(f => f.Points).ToArray());
+            access.SetTwig(3, all.SelectMany(f => f.TextPoints).ToArray());
+            access.SetTwig(4, all.SelectMany(f => f.Texts).ToArray());
             if (Parameters.OutputCount <= 7) return;        // a file saved before the outputs below existed
-            access.SetTwig(5, flat.Creases.ToArray());
-            access.SetTwig(6, flat.Rulings.ToArray());
-            access.SetTwig(7, new[] { flat.Report() });
+            access.SetTwig(5, all.SelectMany(f => f.Creases).ToArray());
+            access.SetTwig(6, all.SelectMany(f => f.Rulings).ToArray());
+            access.SetTwig(7, all.Select(f => f.Report()).ToArray());
         }
     }
 }

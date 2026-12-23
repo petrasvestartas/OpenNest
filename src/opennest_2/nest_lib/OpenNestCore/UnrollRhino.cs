@@ -20,6 +20,7 @@ namespace OpenNestCore
         public List<string> Problems { get; } = new List<string>();      // faces that could not be unrolled, in words
         public double LengthError { get; private set; }                  // flat against the model, relative, worst face
         public double AreaError { get; private set; }
+        public double NextX { get; private set; }                         // where the row goes on for the next thing to unroll
 
         // Texts of the inputs and outputs, the same in Grasshopper 1 and 2.
         public const string TOLERANCE_TEXT = "Length the flat outlines may be off, in model units. 0 or empty (default) = tolerance of the Rhino file.";
@@ -38,8 +39,8 @@ namespace OpenNestCore
         public string Report()
         {
             var plain = System.Globalization.CultureInfo.InvariantCulture;
-            string measured = Breps.Count + " part(s); flat against the model: length within " + (100 * LengthError).ToString("G2", plain) + " %, area within "
-                              + (100 * AreaError).ToString("G2", plain) + " %";
+            string measured = Breps.Count + (Breps.Count == 1 ? " part" : " parts") + ", length within " + (100 * LengthError).ToString("G2", plain) + " %, area within "
+                              + (100 * AreaError).ToString("G2", plain) + " % of the model";
             return string.Join("\n", new[] { measured }.Concat(Problems));
         }
 
@@ -49,13 +50,19 @@ namespace OpenNestCore
             public bool Separate;           // every face alone
             public int Rulings;             // lines per curved face
             public string Unit = "";        // written behind lengths in the problems
+            public double StartX;           // where the row of parts begins; see NextX
         }
 
         // texts and textPoints belong together one by one. A label, point or curve goes with the face nearest to it.
         public static UnrollRhino Run(GeometryBase geometry, IEnumerable<Curve> curves, IEnumerable<Point3d> points, IList<string> texts,
                                       IList<Point3d> textPoints, Options options)
         {
-            var job = new Unroll { Tolerance = options.Tolerance, Separate = options.Separate, Rulings = options.Rulings };
+            // Edges of joined faces agree only to the accuracy of the model, which is seldom as fine as the tolerance of the
+            // file: a ten-thousandth of the size of the model at least, as the core takes without a tolerance.
+            const double JOIN_SHARE = 1e-4;
+            double size = geometry.GetBoundingBox(false).Diagonal.Length;
+            var job = new Unroll { Tolerance = options.Tolerance, JoinTolerance = Math.Max(10 * options.Tolerance, JOIN_SHARE * size), Separate = options.Separate,
+                                   Rulings = options.Rulings };
             Func<Point3d, int> faceAt = Read(job, geometry, options);
             if (faceAt == null) return null;
 
@@ -80,6 +87,7 @@ namespace OpenNestCore
                     result.Texts.Add(texts[i]);
                 }
             result.AddReport(flat, options.Unit);
+            result.MoveAlongRow(options.StartX);
             return result;
         }
 
@@ -296,6 +304,25 @@ namespace OpenNestCore
                 if (surfaces == null || surfaces.Length == 0) { Problems.Add("A flat part could not be made into a surface."); continue; }
                 Breps.AddRange(surfaces);
             }
+        }
+
+        // Shifts everything to the start of the row and notes where the row ends, a twentieth of the largest part further.
+        private void MoveAlongRow(double startX)
+        {
+            var shift = Transform.Translation(startX, 0, 0);
+            double end = startX, largest = 0;
+            foreach (Brep brep in Breps)
+            {
+                brep.Transform(shift);
+                BoundingBox box = brep.GetBoundingBox(true);
+                end = Math.Max(end, box.Max.X);
+                largest = Math.Max(largest, Math.Max(box.Max.X - box.Min.X, box.Max.Y - box.Min.Y));
+            }
+            foreach (Curve curve in Curves.Concat(Creases).Concat(Rulings)) curve.Transform(shift);
+            for (int i = 0; i < Points.Count; i++) Points[i] = Points[i] + new Vector3d(startX, 0, 0);
+            for (int i = 0; i < TextPoints.Count; i++) TextPoints[i] = TextPoints[i] + new Vector3d(startX, 0, 0);
+            const double GAP = 0.05;            // as between the parts of one row
+            NextX = end + GAP * largest;
         }
 
         private void AddReport(UnrollResult flat, string unit)
