@@ -201,6 +201,9 @@ public:
     // Test hook only: false restores the bare boundary sweep (the defect fixed by minkowskiNfpLoops).
     static bool SweepFill;
     std::unordered_map<int, std::shared_ptr<std::vector<std::vector<int>>>> sourcePieces;   // (cacheMutex_)
+    // Pair NFP of two rotated parts from the convex pieces of their sources, for angles the symmetric cache does not
+    // take (360/7, 360/50 ...). Null when a source has no pieces.
+    std::shared_ptr<NFP> pairNfp(NFP& A, NFP& B);
     std::shared_ptr<NFP> baseOuterNfp(int sourceA, int sourceB, float relDegrees);
     std::shared_ptr<NFP> symmetricOuterNfp(NFP& A, NFP& B, bool& handled);
     // Compute, on up to maxThreads() threads, every base entry these (A@a, B@b) requests need.

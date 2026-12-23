@@ -207,6 +207,43 @@ def summary(out, n):
     return [n, lib.on_ring_area(n, out), min(xs), min(ys), max(xs), max(ys)]
 
 
+def clearance():
+    """The outline that keeps a distance: never too close, at most 2 % too far, few points, notches stay open."""
+    arc = lambda n, r: [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    comb = [(0, 0), (100, 0), (100, 60), (81, 60), (81, 20), (60, 20), (60, 60), (40, 60), (40, 20), (19, 20), (19, 60), (0, 60)]
+    shapes = {   # outline, most points when it grows, when it shrinks
+        "rectangle": ([(0, 0), (190, 0), (190, 80), (0, 80)], 16, 4), "triangle": ([(0, 0), (100, 0), (30, 70)], 18, 3),
+        "comb": (comb, 48, 0), "circle, 100 chords": (arc(100, 90), 100, 100), "circle, 400 chords": (arc(400, 90), 200, 200),
+        "blob": (blob(random.Random(2), 200, 40), 260, 0)}
+    out, edge = dbl([0.0] * 20000), D()
+    for name, (ring, most, most_hole) in shapes.items():
+        wrong = ""
+        for unit in (1.0, 0.001, 1 / 25.4):
+            for d in (1, 2, 5, 9):
+                counts = set()
+                for shrink in (0, 1) if most_hole else (0,):
+                    for turned in (0, 1):
+                        pts = [(unit * x + unit * 40, unit * y) for x, y in ring][::-1 if turned else 1]
+                        n = lib.on_clearance_ring(len(pts), flat(pts), D(unit * d), shrink, D(0), 10000, out)
+                        got = [(out[2 * i], out[2 * i + 1]) for i in range(n)]
+                        if not 3 <= n <= (most_hole if shrink else most):
+                            wrong += f" {n} points at {d}"
+                            continue
+                        area = lambda p: sum(a[0] * b[1] - a[1] * b[0] for a, b in zip(p, p[1:] + p[:1])) / 2
+                        if (area(got) > 0) != (area(pts) > 0) or (abs(area(got)) < abs(area(pts))) != bool(shrink):
+                            wrong += " winding or size"
+                        far = [lib.on_ring_distance(len(pts), flat(pts), D(a[0] + t * (b[0] - a[0])), D(a[1] + t * (b[1] - a[1])), C.byref(edge)) / (unit * d)
+                               for a, b in zip(got, got[1:] + got[:1]) for t in (0, 0.25, 0.5, 0.75)]
+                        if min(far) < 1 - 2e-6 or max(far) > 1.0201:
+                            wrong += f" {min(far):.6f} to {max(far):.4f} of {d}"
+                        counts.add((shrink, n))
+                if len(counts) > 1 + bool(most_hole):
+                    wrong += " point count depends on the winding"
+        check(not wrong, f"clearance outline of a {name}: exact to 2 %, few points" + wrong)
+    square = flat([(0, 0), (10, 0), (10, 10), (0, 10)])
+    check(lib.on_clearance_ring(4, square, D(6), 1, D(0), 100, out) == 0, "a hole smaller than the clearance is gone")
+
+
 def layouts():
     rnd, got = random.Random(6), {}
     dx, dy = dbl([0.0] * 9), dbl([0.0] * 9)
@@ -405,6 +442,16 @@ def nfp():
     lib.on_nest_stop(job.p)
     check(job.solve() == 0, "a stopped job solves no further batch")
     check(Job(sets, rect_groups()).solve() == 2, "but another job does")
+
+    # The same job in metres gives the same layout: tolerances meant for millimetres once let parts overlap there.
+    disc = [(30 * math.cos(math.pi * k / 40), 30 * math.sin(math.pi * k / 40), 0) for k in range(80)] + [(30, 0, 0)]
+    found = []
+    for unit in (1.0, 0.001):
+        small = lambda ring: [tuple(unit * c for c in p) for p in ring]
+        job = Job([[[small(rect(0, 0, 1000, 570))]]], [(0, [small(disc)], 9, 0, 0), (0, [small(rect(0, 0, 130, 45))], 5, 0, 1)])
+        job.solve(curve_tolerance=1.0)   # the interfaces pass 1 in any unit
+        found.append([[round(v, 3) for v in at[:4]] + [round(v / unit, 1) for v in at[4:6]] for at in job.result()[2]])
+    check(found[0] == found[1] and len(found[0]) == 14, "a job in metres nests as in millimetres")
 
     # Batches that share a sheet set get copies of it; four batches here, two sets, the second one further left.
     shared = [[[rect(500, 0, 100, 60)]], [[rect(100, 0, 100, 60)], [rect(220, 0, 100, 60)]]]
@@ -607,6 +654,7 @@ def main():
     rc, x, y, r = circle([[(0, 0), (3, 0), (3, 1), (0, 1)], [(0.2, 0.2), (1.4, 0.2), (1.4, 0.8), (0.2, 0.8)]], 0)
     check(rc == 0 and abs(r - 0.5) < 0.002 and x > 1.8, "a hole is avoided, and tolerance 0 works")
     check(escape_matches_plain(), "the escape of a curve equals a plain search over every segment")
+    clearance()
     stored_values()
     nfp()
     return bad > 0

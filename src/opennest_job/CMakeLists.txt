@@ -23,12 +23,15 @@ set(NEST_PHYSICS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../nest_physics_cpp)
 set(CLIPPER2_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_cpp/src)
 set(CLIPPER2_SOURCES ${CLIPPER2_ROOT}/clipper2/clipper.engine.cpp ${CLIPPER2_ROOT}/clipper2/clipper.offset.cpp
                      ${CLIPPER2_ROOT}/clipper2/clipper.rectclip.cpp)
+# The outline that keeps the spacing around a part, shared with the plug-ins.
+set(ON_CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core)
+set(ON_CORE_SOURCES ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp)
 
 # Fully static Linux binary (runs in a scratch/distroless container, no libstdc++ version coupling).
 option(OPENNEST_JOB_STATIC "Link opennest_job statically (GCC/Clang)" OFF)
 
-add_executable(opennest_job opennest_job.cpp ${NEST_PHYSICS_DIR}/nest_physics_capi.cpp ${CLIPPER2_SOURCES})
-target_include_directories(opennest_job PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NEST_PHYSICS_DIR} ${CLIPPER2_ROOT})
+add_executable(opennest_job opennest_job.cpp ${NEST_PHYSICS_DIR}/nest_physics_capi.cpp ${CLIPPER2_SOURCES} ${ON_CORE_SOURCES})
+target_include_directories(opennest_job PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NEST_PHYSICS_DIR} ${CLIPPER2_ROOT} ${ON_CORE_DIR})
 target_compile_definitions(opennest_job PRIVATE OPENNEST_JOB_VERSION="${OPENNEST_JOB_VERSION}")
 
 # Same optimisation as the shipped DLL: -O3 / /O2, NO fast-math and NO -march=native, so a binary built on

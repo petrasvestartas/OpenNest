@@ -56,4 +56,4 @@ In a flat list, **Copies** and **Rotations** follow the order of your outlines, 
     - A list with one value for every curve, holes included, is read as in release 2.99 and older. The component then shows a remark.
     - Files saved before **Keep Order** existed do not show it: place a new component.
     - Curved edges may deviate by 3.5e-6 of the diagonal of the largest part, 0.02 mm for a plate of 5.7 m, never less than the model tolerance.
-    - **Offset** is round: corners get exactly the gap you ask for.
+    - **Offset** is round. The gap is never smaller than asked for, and at most 2 % larger.
