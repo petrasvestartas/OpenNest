@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
-using namespace nest;
+using namespace nest_physics;
 
 static int g_failed = 0;
 #define CHECK(cond) do { if (!(cond)) { ++g_failed; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } } while (0)

@@ -5,7 +5,7 @@
 #pragma once
 #include "primitives.hpp"
 
-namespace nest {
+namespace nest_physics {
 
 constexpr int N_POLE_LIMITS = 3;
 
@@ -58,4 +58,4 @@ struct Surrogate {
     }
 };
 
-} // namespace nest
+} // namespace nest_physics

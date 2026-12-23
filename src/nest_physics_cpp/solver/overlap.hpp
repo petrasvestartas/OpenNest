@@ -8,8 +8,8 @@
 #include <limits>
 #include <atomic>
 
-namespace nest {
-using namespace nest;
+namespace nest_physics {
+using namespace nest_physics;
 
 // ---- overlap_proxy.rs : Algorithm 3 ----
 // Structure-of-arrays form that vectorises (4 lanes on SSE2 / NEON) under plain -O2/-O3 and MSVC /O2, no fast-math:
@@ -379,4 +379,4 @@ struct OverlapTracker {
 };
 using OverlapSnapshot = OverlapTracker;
 
-} // namespace nest
+} // namespace nest_physics

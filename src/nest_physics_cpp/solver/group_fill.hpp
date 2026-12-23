@@ -48,7 +48,7 @@
 #include <cstring>
 #include <cstdlib>
 
-namespace nest {
+namespace nest_physics {
 
 inline double gf_env_d(const char* n, double d) {
     if (const char* e = std::getenv(n)) { char* end = nullptr; double v = std::strtod(e, &end); if (end != e) return v; }
@@ -961,4 +961,4 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
     return best;
 }
 
-} // namespace nest
+} // namespace nest_physics

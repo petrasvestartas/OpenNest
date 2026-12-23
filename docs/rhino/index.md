@@ -107,7 +107,7 @@ Parts without room for a label are listed in the command line. See [Label](../co
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 3600 | Orientation angles each part may try; more = tighter, slower. |
+| **Rotations** | 3600 | Number of start angles; parts end at any angle. 1 = parts are not turned. |
 | **Seed** | 100 | Random seed; change it if a run spills to a second sheet. |
 | **Starts** | 1 | Multi‑start: run this many seeds and keep the densest. |
 | **Iterations** | 4000 | Relaxation rounds; higher packs tighter but is slower. |

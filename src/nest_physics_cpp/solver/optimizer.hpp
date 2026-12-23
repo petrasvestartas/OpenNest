@@ -17,8 +17,8 @@
 #include <functional>
 #include <memory>
 
-namespace nest {
-using namespace nest;
+namespace nest_physics {
+using namespace nest_physics;
 
 inline bool g_verbose = false;
 // NP_EXPL_VERBOSE=1 (diagnostic only): per-relax / per-width / per-perturb trace of the exploration and
@@ -751,4 +751,4 @@ inline StripSolution optimize(StripInstance instance, Rng rng, SolutionListener&
     return cmpr_sol;
 }
 
-} // namespace nest
+} // namespace nest_physics

@@ -2,7 +2,7 @@
 #pragma once
 #include "primitives.hpp"
 
-namespace nest {
+namespace nest_physics {
 
 inline f32 ch_cross(const Point& a, const Point& b, const Point& c) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -35,4 +35,4 @@ inline std::vector<Point> convex_hull_from_points(std::vector<Point> points) {
     return lower_hull;
 }
 
-} // namespace nest
+} // namespace nest_physics

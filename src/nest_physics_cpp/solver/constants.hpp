@@ -2,10 +2,10 @@
 #pragma once
 #include "../geometry/common.hpp"
 
-namespace nest {
-using nest::f32;
-using nest::usize;
-using nest::PI_F;
+namespace nest_physics {
+using nest_physics::f32;
+using nest_physics::usize;
+using nest_physics::PI_F;
 
 inline constexpr f32 to_radians(f32 deg) { return deg * (PI_F / 180.0f); }
 
@@ -29,4 +29,4 @@ inline constexpr f32 DEFAULT_COMPRESS_TIME_RATIO = 0.2f;
 inline constexpr usize DEFAULT_MAX_CONSEQ_FAILS_EXPL = 10;
 inline constexpr f32 DEFAULT_FAIL_DECAY_RATIO_CMPR = 0.9f;
 
-} // namespace nest
+} // namespace nest_physics

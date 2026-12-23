@@ -25,20 +25,30 @@ set(CLIPPER2_SOURCES ${CLIPPER2_ROOT}/clipper2/clipper.engine.cpp ${CLIPPER2_ROO
                      ${CLIPPER2_ROOT}/clipper2/clipper.rectclip.cpp)
 # The outline that keeps the spacing around a part, shared with the plug-ins.
 set(ON_CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core)
-set(ON_CORE_SOURCES ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp)
+# The job API of the core with the NFP engine behind it: on_nest_exact_fit (parts that fill a sheet exactly).
+set(NFP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_cpp)
+set(ON_CORE_SOURCES ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp ${ON_CORE_DIR}/on_core_capi.cpp
+    ${ON_CORE_DIR}/box_packing.cpp ${ON_CORE_DIR}/cut_lines.cpp ${ON_CORE_DIR}/inscribed_circle.cpp ${ON_CORE_DIR}/nest_job.cpp
+    ${ON_CORE_DIR}/nest_report.cpp ${ON_CORE_DIR}/plates.cpp ${ON_CORE_DIR}/oriented_box.cpp ${ON_CORE_DIR}/outline_simplify.cpp
+    ${ON_CORE_DIR}/part_labels.cpp ${ON_CORE_DIR}/quick_hull3.cpp ${ON_CORE_DIR}/sheet_layout.cpp ${ON_CORE_DIR}/tidy_layout.cpp)
+set(NFP_SOURCES ${NFP_DIR}/src/capi/nfp_nest_capi.cpp ${NFP_DIR}/src/GeometryUtil.cpp ${NFP_DIR}/src/MinkowskiConvolution.cpp
+    ${NFP_DIR}/src/NfpWorker.cpp ${NFP_DIR}/src/GeneticAlgorithm.cpp ${NFP_DIR}/src/NestingEngine.cpp ${NFP_DIR}/src/NestingContext.cpp)
 
 # Fully static Linux binary (runs in a scratch/distroless container, no libstdc++ version coupling).
 option(OPENNEST_JOB_STATIC "Link opennest_job statically (GCC/Clang)" OFF)
 
-add_executable(opennest_job opennest_job.cpp ${NEST_PHYSICS_DIR}/nest_physics_capi.cpp ${CLIPPER2_SOURCES} ${ON_CORE_SOURCES})
-target_include_directories(opennest_job PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NEST_PHYSICS_DIR} ${CLIPPER2_ROOT} ${ON_CORE_DIR})
+add_executable(opennest_job opennest_job.cpp ${NEST_PHYSICS_DIR}/nest_physics_capi.cpp ${CLIPPER2_SOURCES} ${ON_CORE_SOURCES} ${NFP_SOURCES})
+target_include_directories(opennest_job PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NEST_PHYSICS_DIR} ${CLIPPER2_ROOT} ${ON_CORE_DIR}
+                           ${NFP_DIR}/third_party/boost_min)
 target_compile_definitions(opennest_job PRIVATE OPENNEST_JOB_VERSION="${OPENNEST_JOB_VERSION}")
 
 # Same optimisation as the shipped DLL: -O3 / /O2, NO fast-math and NO -march=native, so a binary built on
 # one machine runs on any x86-64 server and iteration-count results stay reproducible.
 if(MSVC)
     target_compile_options(opennest_job PRIVATE /O2 /utf-8)
+    target_compile_definitions(opennest_job PRIVATE _USE_MATH_DEFINES)
 else()
+    set_source_files_properties(${ON_CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")   # as in nfp_nest
     target_compile_options(opennest_job PRIVATE -O3)
     find_package(Threads REQUIRED)
     target_link_libraries(opennest_job PRIVATE Threads::Threads)

@@ -78,6 +78,28 @@ CASES = {
                             "sheets": [{"id": "left-over", "count": 2, "outer": rect(30, 30)}, {"id": "full", "count": 1, "outer": rect(200, 150)},
                                        {"id": "strip", "count": 1, "outer": rect(400, 20)}, {"id": "full 2", "count": 2, "outer": rect(200, 150)}]},
                            (1, 2, 3), 0, 1e-3),
+    # Parts that fill their sheet exactly (on_nest_exact_fit after the collision solver).
+    "exact_row": ("four parts that fill the sheet as a row were not all placed",
+                  job([{"outer": rect(300, 200), "qty": 4, "rotations": 0}], rect(1200, 200), 1, 0.0, 0.0), (1, 2, 3), 0, 1e-3),
+    "exact_shifted": ("the same as a grid, parts and sheet drawn away from the origin",
+                      job([{"outer": rect(300, 200, 77, 913), "qty": 4, "rotations": 4}], rect(600, 400, 5000, -300), 1, 0.0, 0.0),
+                      (1, 2, 3), 0, 1e-3),
+    "exact_turned": ("the same where every part must be turned by a quarter",
+                     job([{"outer": rect(300, 200), "qty": 6, "rotations": 4}], rect(200, 1800), 1, 0.0, 0.0), (1, 2, 3), 0, 1e-3),
+    "exact_metres": ("the same in metres",
+                     job([{"outer": rect(0.3, 0.2), "qty": 4, "rotations": 0}], rect(1.2, 0.2), 1, 0.0, 0.0, "m"), (1, 2, 3), 0, 1e-6),
+    "exact_spacing": ("the same with spacing and margin: 290 x 190 at 10 apart and 5 from the edge fill 1200 x 200",
+                      job([{"outer": rect(290, 190), "qty": 4, "rotations": 0}], rect(1200, 200), 1, 10.0, 5.0), (1, 2, 3), 0, 1e-3),
+    "exact_two_sheets": ("the same on two different sheets, the second drawn elsewhere",
+                         {**job([{"outer": rect(300, 200), "qty": 8, "rotations": 4}], rect(600, 400), 1, 0.0, 0.0),
+                          "sheets": [{"id": "grid", "count": 1, "outer": rect(600, 400)}, {"id": "row", "count": 1, "outer": rect(1200, 200, 3000, 50)}]},
+                         (1, 2, 3), 0, 1e-3),
+    "one_rotation": ("num_rotations 1 turned parts without a limit of their own",
+                     {**job([{"outer": rect(300, 200), "qty": 6, "rotations": 0}], rect(200, 1800), 1, 0.0, 0.0), "params": {"num_rotations": 1}},
+                     (1, 2, 3), 6, 1e-3),
+    "one_rotation_fits": ("num_rotations 1: parts that fit as drawn are placed as drawn",
+                          {**job([{"outer": rect(300, 200), "qty": 4, "rotations": 0}], rect(1300, 450), 1, 0.0, 0.0), "params": {"num_rotations": 1}},
+                          (1, 2, 3), 0, 1e-3),
 }
 
 
@@ -99,13 +121,13 @@ def check(name, binary, folder):
     required = sum(int(p.get("qty", 1)) for p in j["parts"])
     found = []
     for seed in seeds:
-        jp, rp, res = solve(binary, {**j, "params": {"iter_mode": 1, "iter_budget": 500, "seed": seed}}, Path(folder) / f"{name}_s{seed}")
+        jp, rp, res = solve(binary, {**j, "params": {**j.get("params", {}), "iter_mode": 1, "iter_budget": 500, "seed": seed}}, Path(folder) / f"{name}_s{seed}")
         if res.get("status") == "error":
             found.append(f"seed {seed}: {res.get('error')}")
             continue
         placed = [p for p in res["placements"] if p["sheet"] >= 0]
         for p in placed:
-            n = rotations[p["part"]]
+            n = rotations[p["part"]] or (1 if j.get("params", {}).get("num_rotations") == 1 else 0)   # 1 = parts are not turned
             if n > 0:
                 k = p["angle"] / (2 * math.pi / n)
                 if abs(k - round(k)) * (2 * math.pi / n) > 1e-4:

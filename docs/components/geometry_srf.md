@@ -33,7 +33,7 @@ One component per group, each with its own **Rotations**, joined by [Merge](merg
 
 ??? note "Details"
 
-    - [OpenNestCollision](opennest_collision.md) turns a part without a limit freely. Its **Rotations** option only sets the number of start angles.
+    - [OpenNestCollision](opennest_collision.md) turns a part without a limit freely. Its **Rotations** option only sets the number of start angles; 1 = parts are not turned.
     - Release 2.96 and older ignore a single value for several parts: give one value per part.
 
 ## Example file

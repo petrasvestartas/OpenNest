@@ -40,7 +40,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 3600 | Number of start angles; parts end at any angle. A part's own **Rotations** value wins: see [Rotation limits](geometry_srf.md#rotation-limits-per-group). |
+| **Rotations** | 3600 | Number of start angles; parts end at any angle. 1 = parts are not turned. A part's own **Rotations** value wins: see [Rotation limits](geometry_srf.md#rotation-limits-per-group). |
 | **Seed** | 100 | Another number, another layout: try it when a few parts need one more sheet. Same number, same layout only with the same number of processor cores. |
 | **Starts** | 1 | Runs this many seeds (1 to 64), keeps the best. |
 | **Element Holes** | Fill | Fill: small parts go into holes after nesting. Fill First: before. Sheet holes always stay empty. |
