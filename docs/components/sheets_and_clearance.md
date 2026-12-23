@@ -80,7 +80,7 @@ A batch is a set of parts that stays together, for example one order: one Geomet
 - Geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1. Batches never share a sheet.
 - Fewer sheet branches than batches: the last one is copied to the right. To use only the sheets you have, give **every batch its own branch**.
 - [Geometry (Surfaces)](geometry_srf.md) makes one object per branch, [Geometry](geometry.md) a single one.
-- Grasshopper 2 shows the option but does not use it yet.
+- [Geometry (Solids)](geometry_solids.md) makes one branch per thickness. These batches lie below each other, one row per thickness.
 
 ## Fit
 

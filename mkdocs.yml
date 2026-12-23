@@ -81,6 +81,7 @@ nav:
           - "Geometry": components/geometry.md
           - "Geometry (Surfaces)": components/geometry_srf.md
           - "Geometry (Rhino)": components/geometry_rhino.md
+          - "Geometry (Solids)": components/geometry_solids.md
           - "Merge": components/merge.md
           - "Sheets": components/sheets.md
           - "Sheets (Surfaces)": components/sheets_surfaces.md

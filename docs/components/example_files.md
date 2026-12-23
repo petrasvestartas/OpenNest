@@ -25,6 +25,7 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [Transform Object](transform_guid.md) | [transform_object.ghx](files/transform_guid/transform_object.ghx) with [transform_object.3dm](files/transform_guid/transform_object.3dm) | none |
 | [Unroll](unroll.md) | [unroll.ghx](files/unroll/unroll.ghx) | [unroll.ghz](files/examples_gh2/unroll/unroll.ghz) |
 | [Project to Plane](project.md) | [project_to_plane.ghx](files/project/project_to_plane.ghx) | [project_to_plane.ghz](files/examples_gh2/project/project_to_plane.ghz) |
+| [Geometry (Solids)](geometry_solids.md) | [geometry_solids.ghx](files/geometry_solids/geometry_solids.ghx) | [geometry_solids.ghz](files/examples_gh2/geometry_solids/geometry_solids.ghz) |
 | [Region Slits](region_slits.md) | [region_slits.ghx](files/region_slits/region_slits.ghx) | [region_slits.ghz](files/examples_gh2/region_slits/region_slits.ghz) |
 | [Rhino Objects](rhino_objects.md) | [rhino_objects.ghx](files/rhino_objects/rhino_objects.ghx) with [rhino_objects.3dm](files/rhino_objects/rhino_objects.3dm) | none |
 | [Text](text.md) | [text.ghx](files/text/text.ghx) | [text.ghz](files/examples_gh2/text/text.ghz) |

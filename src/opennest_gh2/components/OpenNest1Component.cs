@@ -37,7 +37,7 @@ namespace opennest_gh2.components
 
         protected override void AddOutputs(OutputAdder outputs)
         {
-            outputs.AddCurve("Sheets", "Sheets", "The sheets as supplied — Spacing insets the nesting container internally but never the reported outline.", Access.Twig);
+            outputs.AddCurve("Sheets", "Sheets", "The sheets that hold parts, as supplied — Spacing insets the nesting container internally but never the reported outline.", Access.Twig);
             outputs.AddGeneric("Geo", "Geo", "The ORIGINAL parts moved onto the sheets (same curves in, same curves out — only the position changes). Spacing is applied to a SEPARATE nesting outline, so it shows up as the gap BETWEEN parts and never as a fatter curve.", Access.Twig);
             outputs.AddInteger("ID", "ID", "Part (group) id.", Access.Twig);
             outputs.AddTransform("Transform", "Transform", "Placement transform per part.", Access.Twig);
@@ -52,7 +52,7 @@ namespace opennest_gh2.components
             if (!run) { access.AddRemark("Stopped", "Set Run = true."); return; }
 
             var sheetCurves = ClosedCurves(access, 0);
-            var partCurves = ClosedCurves(access, 1);
+            var partCurves = ClosedCurves(access, 1).Where(c => outline_input.closed_polyline(c) != null).ToList();
             if (sheetCurves.Count == 0) { access.AddError("No sheets", "Connect closed sheet curves."); return; }
             if (partCurves.Count == 0) { access.AddError("No parts", "Connect closed part curves."); return; }
 
@@ -65,19 +65,15 @@ namespace opennest_gh2.components
             bool inputOrder = false;   // a component from an older file has no input 10
             if (Parameters.InputCount > 10) access.GetItem(10, out inputOrder);
 
-            var box = BoundingBox.Empty;
-            foreach (var curve in partCurves.Concat(sheetCurves)) box.Union(curve.GetBoundingBox(false));
-            double segment = box.Diagonal.Length * 0.01, gap = box.Diagonal.Length * 0.03;
-
             // One sheet per curve; no holes, those need the Sheets and Geometry components.
-            var helper = new nest_geo();
-            var outlines = sheetCurves.Select(c => helper.sheet_to_polylines(new[] { c }, segment, false)).Where(o => o.Count > 0).ToList();
+            var outlines = sheetCurves.Select(outline_input.closed_polyline).Where(o => o != null).Select(o => new List<Polyline> { o }).ToList();
             if (outlines.Count == 0) { access.AddError("No sheets", "The sheet curves have no usable outline."); return; }
-            AddOverflowSheets(outlines, partCurves, gap);
-            var sheets = new nest_sheets(outlines, new List<double> { gap, gap }, new List<int>(), outlines.Count);
-            var sheetsAsDrawn = NestGh2Util.Curves(OpenNestCore.NestJob.Usable(sheets));
+            AddOverflowSheets(outlines, partCurves);
+            var sheets = new nest_sheets(outlines, new List<double> { 0 }, new List<int> { 4 }, 0);
+            var sheetsAsDrawn = OpenNestCore.NestJob.Usable(sheets).Select(s => s.Select(r => new Polyline(r)).ToList()).ToList();
 
-            var geometry = nest_geo_util.geo_to_nest_geo(partCurves.Select(c => new[] { c }).ToList(), null, new List<double> { segment, 0 });
+            var geometry = nest_geo_util.geo_to_nest_geo(partCurves.Select(c => new Curve[] { outline_input.closed_polyline(c).ToNurbsCurve() }).ToList(),
+                null, new List<double> { 0, 0 }, null, true);
             if (geometry.boundary_sorted.Count == 0) { access.AddError("No parts", "Could not extract part boundaries."); return; }
 
             // Half the spacing goes on the parts and half on the sheets. Only the nesting outlines change; the
@@ -95,7 +91,7 @@ namespace opennest_gh2.components
             // rotations, (unused), placement, spacing, seed, curve tolerance, mutation, population, (unused)
             var nest = new nest_lib.rhino_example(ref sheets, ref geometry,
                 new List<double> { rotations, 0, placement, 0, seed, tolerance, 10, 10, 0 }, Math.Max(1, iterations))
-            { ExactNfp = 1, InputOrder = inputOrder ? 1 : 0 };
+            { TryAllRotations = 0, InputOrder = inputOrder ? 1 : 0 };
             var token = access.Solution.Token;
             try { NestSolver.Run(EngineGate.Nfp, token, () => nest.StopRequested = true, () => nest.static_solver(ref geometry)); }
             catch (Exception e) when (!(e is OperationCanceledException)) { access.AddError("Nest failed", nest_lib.NestMessages.Failure(e)); return; }
@@ -115,16 +111,16 @@ namespace opennest_gh2.components
                     int sheet = nest.output_polygon_sheet_ids[part][copy];
                     transforms.Add(move);
                     ids.Add(part);
-                    sheetIds.Add(sheet < 0 ? -1 : nest.output_sheet_indices[sheet]);   // the solver counts only the sheets it used
+                    sheetIds.Add(sheet);
                     foreach (int i in geometry.geometry_sorted[part])
                     {
-                        var moved = geometry.geometry[i].Duplicate();
+                        var moved = partCurves[i].Duplicate();   // not its chords
                         moved.Transform(move);
                         placed.Add(moved);
                     }
                 }
 
-            access.SetTwig(0, sheetsAsDrawn);
+            access.SetTwig(0, NestGh2Util.Curves(nest.output_sheet_indices.Select(i => sheetsAsDrawn[i])));
             access.SetTwig(1, placed.ToArray());
             access.SetTwig(2, ids.ToArray());
             access.SetTwig(3, transforms.ToArray());
@@ -140,7 +136,7 @@ namespace opennest_gh2.components
         }
 
         // Parts that do not fit go on copies of the sheets, to the right of them. The number follows from the areas.
-        private static void AddOverflowSheets(List<List<Polyline>> sheets, List<Curve> parts, double gap)
+        private static void AddOverflowSheets(List<List<Polyline>> sheets, List<Curve> parts)
         {
             double Area(BoundingBox b) => (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y);
             var all = BoundingBox.Empty;
@@ -150,7 +146,7 @@ namespace opennest_gh2.components
             var originals = sheets.ToList();
             for (int copy = 1; copy < copies; copy++)
             {
-                var move = Transform.Translation(copy * (all.Max.X - all.Min.X + gap), 0, 0);
+                var move = Transform.Translation(copy * (all.Max.X - all.Min.X + 0.01), 0, 0);
                 foreach (var sheet in originals)
                     sheets.Add(sheet.Select(ring => { var moved = new Polyline(ring); moved.Transform(move); return moved; }).ToList());
             }

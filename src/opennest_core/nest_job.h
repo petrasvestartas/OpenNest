@@ -64,7 +64,10 @@ public:
 
     // How far the sheets of a batch are moved in x: 0 for a batch with its own set. Further batches get copies of the
     // last set, side by side to the right of all sheets.
-    double batch_shift(int batch) const;
+    double batch_shift(int batch) const { return batch_move(batch).x; }
+    // With rows the copies go below all sheets instead, one row per batch, and only sheets with parts are listed.
+    bool rows = false;
+    Point3 batch_move(int batch) const;
 
     int batch_count() const { return batches; }
     const std::vector<Instance>& result() const { return instances; }

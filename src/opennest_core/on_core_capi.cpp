@@ -11,6 +11,7 @@
 #include "inscribed_circle.h"
 #include "nest_job.h"
 #include "nest_report.h"
+#include "plates.h"
 #include "oriented_box.h"
 #include "outline_simplify.h"
 #include "part_labels.h"
@@ -37,7 +38,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 7; }
+ON_API int on_core_version(void) { return 8; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -330,6 +331,18 @@ ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch) {
 }
 
 ON_API double on_nest_batch_shift(on_nest* job, int batch) { return job ? job->batch_shift(batch) : 0.0; }
+ON_API int on_nest_batch_rows(on_nest* job, int rows) {
+    if (!job) return ON_ERR_INPUT;
+    job->rows = rows != 0;
+    return 0;
+}
+ON_API int on_nest_batch_move(on_nest* job, int batch, double* out_xy) {
+    if (!job || !out_xy) return ON_ERR_INPUT;
+    const Point3 move = job->batch_move(batch);
+    out_xy[0] = move.x;
+    out_xy[1] = move.y;
+    return 0;
+}
 
 ON_API int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index) {
     return guarded(job, [&] {
@@ -602,6 +615,86 @@ ON_API int on_report_text(int kind, int sheet_count, const on_sheet_report* shee
     std::copy(text.begin(), text.end(), out);
     return size;
 } catch (...) { return ON_ERR_SOLVE; }
+
+// ---- flat plates out of solids -----------------------------------------------------------------------
+
+struct on_plates { Plates plates; };
+
+ON_API on_plates* on_plates_create(int solid_count, const int* face_counts, const int* face_planar, const int* loop_counts,
+                                   const int* loop_sizes, const double* loop_xyz, const int* normal_counts,
+                                   const double* normal_points, const double* normals, const int* kinds, double tolerance, double equal, int turn,
+                                   double x, double y, double gap) try {
+    if (solid_count < 0 || !(tolerance > 0) || !(equal > 0) || !(gap >= 0) || !std::isfinite(x + y + gap + equal + tolerance)) return nullptr;
+    if (solid_count > 0 && (!face_counts || !face_planar || !loop_counts || !loop_sizes || !loop_xyz || !normal_counts || !normal_points || !normals)) return nullptr;
+    std::vector<PlateSolid> solids(solid_count);
+    const auto points = [](int count, const double*& from) {
+        if (count < 0) throw std::invalid_argument("count");
+        std::vector<Point3a> out(count);
+        for (Point3a& p : out) for (double& v : p) { v = *from++; if (!std::isfinite(v)) throw std::invalid_argument("number"); }
+        return out;
+    };
+    for (int s = 0; s < solid_count; s++) {
+        if (face_counts[s] < 0) return nullptr;
+        for (int f = 0; f < face_counts[s]; f++) {
+            PlateFace face;
+            face.planar = *face_planar++ != 0;
+            for (int l = *loop_counts++; l > 0; l--) {
+                if (*loop_sizes < 1) return nullptr;
+                face.loops.push_back(points(*loop_sizes++, loop_xyz));
+            }
+            const int count = *normal_counts++;
+            face.points = points(count, normal_points);
+            face.normals = points(count, normals);
+            solids[s].push_back(std::move(face));
+        }
+    }
+    return new on_plates{find_plates(solids, kinds, tolerance, equal, turn != 0, x, y, gap)};
+} catch (...) { return nullptr; }
+
+ON_API void on_plates_destroy(on_plates* plates) { delete plates; }
+
+ON_API int on_plates_counts(const on_plates* plates, int* out4) {
+    if (!plates || !out4) return ON_ERR_INPUT;
+    const Plates& p = plates->plates;
+    out4[0] = static_cast<int>(p.parts.size());
+    out4[1] = static_cast<int>(p.groups.size());
+    out4[2] = out4[3] = 0;
+    for (const PlatePart& part : p.parts)
+        for (const PlateRing& ring : part.rings) { out4[2]++; out4[3] += static_cast<int>(ring.points.size()); }
+    return 0;
+}
+
+ON_API int on_plates_solids(const on_plates* plates, int* out_state, int* out_part, double* out_thickness, double* out_moves) {
+    if (!plates) return ON_ERR_INPUT;
+    const Plates& p = plates->plates;
+    if (out_state) std::copy(p.state.begin(), p.state.end(), out_state);
+    if (out_thickness) std::copy(p.thickness.begin(), p.thickness.end(), out_thickness);
+    if (out_moves) for (const auto& m : p.move) out_moves = std::copy(m.begin(), m.end(), out_moves);
+    if (out_part) {
+        std::fill(out_part, out_part + p.state.size(), -1);
+        for (size_t k = 0; k < p.parts.size(); k++) for (int s : p.parts[k].solids) out_part[s] = static_cast<int>(k);
+    }
+    return 0;
+}
+
+ON_API int on_plates_parts(const on_plates* plates, int* out_groups, int* out_twins, int* out_ring_counts, int* out_ring_sizes,
+                           int* out_ring_faces, int* out_ring_loops, double* out_xy, double* out_group_thickness) {
+    if (!plates) return ON_ERR_INPUT;
+    const Plates& p = plates->plates;
+    for (const PlatePart& part : p.parts) {
+        if (out_groups) *out_groups++ = part.group;
+        if (out_twins) *out_twins++ = part.turned_twin;
+        if (out_ring_counts) *out_ring_counts++ = static_cast<int>(part.rings.size());
+        for (const PlateRing& ring : part.rings) {
+            if (out_ring_sizes) *out_ring_sizes++ = static_cast<int>(ring.points.size());
+            if (out_ring_faces) *out_ring_faces++ = ring.face;
+            if (out_ring_loops) *out_ring_loops++ = ring.loop;
+            if (out_xy) for (const auto& q : ring.points) { *out_xy++ = q[0]; *out_xy++ = q[1]; }
+        }
+    }
+    if (out_group_thickness) std::copy(p.groups.begin(), p.groups.end(), out_group_thickness);
+    return 0;
+}
 
 // ---- tidy layouts ------------------------------------------------------------------------------------
 

@@ -101,12 +101,12 @@ namespace nest_lib
                 _job.AddSheets(s, sheet_sets[s]);
                 _sheetSets.Add(NestJob.Usable(sheet_sets[s]));
             }
+            _job.AddGroups(geometry, group_batch, input_ranks);
             int batches = 1;
             if (group_batch != null) foreach (int b in group_batch) batches = Math.Max(batches, b + 1);
             for (int b = 0; b < Math.Max(batches, _sheetSets.Count); b++)
                 foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
-                    foreach (Polyline ring in sheet) LiveSheets.Add(NestJob.Moved(Flat(ring, 0.0), _job.BatchShift(b)));
-            _job.AddGroups(geometry, group_batch, input_ranks);
+                    foreach (Polyline ring in sheet) LiveSheets.Add(NestJob.Moved(Flat(ring, 0.0), _job.BatchMove(b)));
             for (int g = 0; g < geometry.boundary_sorted.Count; g++)
             {
                 int item = geometry.geometry_sorted[g][0];
@@ -179,7 +179,7 @@ namespace nest_lib
             foreach (ResultSheet sheet in _job.ResultSheets())
             {
                 var rings = new List<Polyline>();
-                foreach (Polyline ring in _sheetSets[sheet.set][sheet.index]) rings.Add(NestJob.Moved(Flat(ring, 0.0), sheet.shift));
+                foreach (Polyline ring in _sheetSets[sheet.set][sheet.index]) rings.Add(NestJob.Moved(Flat(ring, 0.0), sheet.move));
                 output_sheets.Add(rings);
                 output_sheet_indices.Add(sheet.index);
             }

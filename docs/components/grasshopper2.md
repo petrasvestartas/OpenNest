@@ -17,15 +17,13 @@ work as in [Grasshopper 1](grasshopper1.md), so the same component tutorials app
 ## Differences from Grasshopper 1
 
 - There is no Bounding Box Edges or OpenNest3D component.
-- OpenNest2, OpenNestCollision and OpenNestConstructive take one Sheets and one Geometry object. There are no batches.
 - The options of these three are in the input panel of the component, not on the component itself. They are
   saved in the file. A line from **Nest Options** wins over the same option there. An option you change applies to the next run.
 - They do not solve again when an input changes: switch **Run** off and on. Off clears the result.
   ESC stops the solver and keeps the best layout so far.
 - The **Sheet Txt** output stays empty.
 - OpenNest1 takes curves only, not surfaces, and its **Run** input is true by default. Every curve is its own part, so
-  parts cannot have holes. It always simplifies the outlines, in steps of 1 % of the overall size of the input: use
-  OpenNest2 for tight fits.
+  parts cannot have holes. With the same curves the layout is the one of Grasshopper 1.
 - Geometry takes curves only; its first input is called **Parts**. For surfaces use Geometry (Surfaces), which puts all
   of them in one Geometry object.
 - **Rotations** on Geometry is 0 by default, which means no limit. In Grasshopper 1 you leave the input empty. This matters
