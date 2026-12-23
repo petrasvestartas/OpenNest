@@ -1,14 +1,36 @@
-// State and types shared by the parts of nfp_nest_capi.cpp (included there, in this order: solve_shared, search,
-// the stages). One nfp_nest_ex call runs several searches within itself; what they share lives here.
+// What the parts of the C API share: the views of a call's arrays (Job, Layout), the state of a call, and the
+// stages by name. nfp_nest_capi.cpp holds the entry points and solve(); every other part includes this header,
+// stands alone and can be included in any order (CMake target nfp_capi_parts compiles each alone).
+//
+// The parts are .inc files of ONE translation unit, not .cpp files of their own, for one reason: opennest_job,
+// tools/web/wasm.sh and compas_nest (another repository, which builds this folder as a submodule) list the
+// sources of the engine by name. A new .cpp would break the build of compas_nest until its list follows.
+#pragma once
 
-namespace {
+#include "capi/nfp_nest_capi.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <mutex>
+#include <utility>
+#include <vector>
+
+namespace nest {}      // the engine; every part says `using namespace nest`
+
+namespace nfp_capi {
+
 
 // ---- cross-thread state for cancel / progress / live preview ----------------
-std::atomic<bool>       g_cancel{false};
-thread_local int       g_depth = 0;            // nfp_nest_ex within nfp_nest_ex
-std::atomic<long long>  g_progress{0};
-std::atomic<double>     g_fitness{0.0};
-std::atomic<long long>  g_searches{0};          // searches run since the library was loaded (search()), for tests
+inline std::atomic<bool>       g_cancel{false};
+inline thread_local int       g_depth = 0;            // nfp_nest_ex within nfp_nest_ex
+inline std::atomic<long long>  g_progress{0};
+inline std::atomic<double>     g_fitness{0.0};
+inline std::atomic<long long>  g_searches{0};          // searches run since the library was loaded (search()), for tests
 
 struct Snapshot {
     std::mutex mtx;
@@ -17,11 +39,11 @@ struct Snapshot {
     std::vector<double> tx, ty, angle;
     std::vector<int>    sheetId, partIndex;
 };
-Snapshot g_snap;
+inline Snapshot g_snap;
 
 // Research switches without an ABI field: NFP_X_<NAME> in the environment (what tools/nfp_job.py
 // --set <name>=<value> writes for keys that are not NfpParams fields). Unset = the default.
-double envNumber(const char* name, double fallback) {
+inline double envNumber(const char* name, double fallback) {
     const char* v = std::getenv(name);
     if (!v || !*v) return fallback;
     char* end = nullptr;
@@ -30,15 +52,15 @@ double envNumber(const char* name, double fallback) {
 }
 
 // ---- what one search hands to the next within a call ----
-std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
-std::vector<int> g_lastOrder;          // see readOutputs
-std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
-bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
+inline std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
+inline std::vector<int> g_lastOrder;          // see readOutputs
+inline std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
+inline bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
                                        // so the live preview keeps the layout before it
-bool g_inStage = false;                // true while simplifiedSearch runs its two solves
-bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
+inline bool g_inStage = false;                // true while simplifiedSearch runs its two solves
+inline bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
 
-thread_local bool g_inHoles = false;   // true while the stage for the holes of parts runs its searches
+inline thread_local bool g_inHoles = false;   // true while the stage for the holes of parts runs its searches
 
 // The input arrays of one nfp_nest_ex call, named as there. A view: nothing is owned.
 struct Job {
@@ -79,15 +101,31 @@ struct Layout {
     double* fitness;
 };
 
-// nfp_nest_ex without its bookkeeping per call: the stages call it for the searches they run within themselves.
+// nfp_nest_ex without its bookkeeping per call (nfp_nest_capi.cpp): the stages call it for the searches they run
+// within themselves.
 int solve(const Job& given, const NfpParams* params, const NfpOptions* options, const Layout& out);
+
+// The stages, one file each. They return what nfp_nest_ex returns, or kStageSkipped when the job gives them
+// nothing to do (holes, thin outlines, simplified search).
+int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out);             // stage_holes.inc
+int tidySolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out);              // stage_tidy.inc
+int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out);          // stage_exact_fit.inc
+int thinOutlinesSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out);      // stage_thin_outlines.inc
+int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out);            // stage_blocks.inc
+int simplifiedSearchSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out);  // stage_simplified_search.inc
+
+// One search: the rectangle packer or the genetic search (search.inc).
+int search(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out);
+void clearPolled();                          // the layout a caller may poll is empty again
+double smallestPartSide(const Job& job);     // the shorter box side of the smallest part
+long long searchesRun();                     // searches since the library was loaded, for tests
 
 // True when the caller's options block is long enough to hold `field` (an older caller hands over a shorter one).
 #define NFP_HAS_OPTION(options, field) \
     ((options) && (options)->structSize >= static_cast<int>(offsetof(NfpOptions, field) + sizeof(int)))
 
 // The caller's options as a full block: the fields it does not know are 0.
-NfpOptions fullOptions(const NfpOptions* options) {
+inline NfpOptions fullOptions(const NfpOptions* options) {
     NfpOptions full{};
     std::memcpy(&full, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
     return full;
@@ -105,13 +143,13 @@ struct Quiet {
 };
 
 // What a stage returns when it has nothing to do for this job: the caller goes on as if the option were off.
-constexpr int kStageSkipped = -2;
+inline constexpr int kStageSkipped = -2;
 
-constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
+inline constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
 
 // The smallest width of a ring: the least distance between two parallel lines that hold it. It does not change when
 // the ring is turned, and what lies inside another ring is never wider than that ring: a sure test for "cannot fit".
-double leastWidth(const double* ring, int n) {
+inline double leastWidth(const double* ring, int n) {
     std::vector<std::pair<double, double>> p(n), hull;
     for (int k = 0; k < n; k++) p[k] = {ring[2 * k], ring[2 * k + 1]};
     std::sort(p.begin(), p.end());
@@ -141,8 +179,4 @@ double leastWidth(const double* ring, int n) {
     return std::isfinite(least) ? least : 0.0;
 }
 
-} // namespace
-
-namespace nfp_capi {
-long long searchesRun() { return g_searches.load(); }
-}
+} // namespace nfp_capi

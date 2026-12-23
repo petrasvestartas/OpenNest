@@ -1,6 +1,13 @@
 // NfpOptions::thinOutlines: the search works on outlines with fewer points that are never smaller than the part
 // (on_core::reduce_ring); the positions hold for the outlines as given. Notches a part of the job can enter stay open.
 
+#include "solve.h"
+#include "../../../opennest_core/clearance.h"
+#include "clipper2/clipper.h"
+
+namespace nfp_capi {
+using namespace nest;
+
 namespace {
 
 // True when the reduced ring `few` has closed a notch of `ring` that is at least `enter` wide. A slot no wider than the
@@ -97,6 +104,8 @@ void cutToReach(std::vector<double>& few, const double* ring, int n, int steps) 
     }
 }
 
+} // namespace
+
 // Returns kStageSkipped when no outline has points to lose: the caller then goes on with the job as it is.
 int thinOutlinesSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
     std::vector<int> vc, hvc;
@@ -155,4 +164,4 @@ int thinOutlinesSolve(const Job& job, const NfpParams* params, const NfpOptions*
                  params, &inner, out);
 }
 
-} // namespace
+} // namespace nfp_capi

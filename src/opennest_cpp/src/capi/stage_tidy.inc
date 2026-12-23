@@ -1,5 +1,12 @@
 // NfpOptions::tidy: when the search is done, loose parts are put where they touch most (on_core::tidy_layout).
 
+#include "solve.h"
+#include "../../../opennest_core/tidy_layout.h"
+#include <chrono>
+
+namespace nfp_capi {
+using namespace nest;
+
 namespace {
 
 // The finish on the layout in the output arrays. seconds > 0: it ends after that time.
@@ -57,6 +64,8 @@ void tidyOutputs(const Job& job, const NfpParams* params, const Layout& out, dou
     }
 }
 
+} // namespace
+
 // The search without the finish, then the finish on its layout.
 int tidySolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
     NfpOptions plain = fullOptions(options);
@@ -73,4 +82,4 @@ int tidySolve(const Job& job, const NfpParams* params, const NfpOptions* options
     return rc;
 }
 
-} // namespace
+} // namespace nfp_capi

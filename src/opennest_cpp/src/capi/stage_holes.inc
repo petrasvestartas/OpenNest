@@ -7,6 +7,13 @@
 // search runs as well; the layout with blocks is taken only when it leaves fewer parts out, needs fewer sheets
 // or, with as many, is not longer.
 
+#include "solve.h"
+#include "../../../opennest_core/unit_scale.h"
+#include <chrono>
+
+namespace nfp_capi {
+using namespace nest;
+
 namespace {
 
 double ringArea(const double* xy, int n) {
@@ -24,6 +31,8 @@ bool pointInRing(const std::vector<double>& ring, double x, double y) {
     }
     return in;
 }
+
+} // namespace
 
 // Returns kStageSkipped when no hole can take a part: then nothing is changed.
 int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
@@ -316,4 +325,4 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
     return placed;
 }
 
-} // namespace
+} // namespace nfp_capi

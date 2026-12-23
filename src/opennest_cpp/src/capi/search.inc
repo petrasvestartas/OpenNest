@@ -1,6 +1,25 @@
 // The search itself: one genetic search over the order and angles of the parts, with the no-fit polygon placement
 // of NfpWorker. Everything the stages do ends in calls of search().
 
+#include "solve.h"
+#include "NestingContext.h"
+#include "NestingEngine.h"
+#include "NfpWorker.h"
+#include "NFP.h"
+#include "GeometryUtil.h"
+#include "RectPack.h"
+#include "OuterSimplify.h"
+#include "../../../opennest_core/unit_scale.h"
+
+#include <chrono>
+#include <cstdio>
+#include <functional>
+#include <memory>
+#include <set>
+
+namespace nfp_capi {
+using namespace nest;
+
 namespace {
 
 NestConfig toConfig(const NfpParams* p) {
@@ -354,6 +373,9 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
     return readOutputs(ctx, instancePart, out);
 }
 
+} // namespace
+
+
 // Shorter bounding-box side of the smallest part of the job (0 when there is none).
 double smallestPartSide(const Job& job) {
     const int part_count = job.part_count;
@@ -387,6 +409,9 @@ void clearPolled() {
     g_snap.sheetId.clear(); g_snap.partIndex.clear();
 }
 
+namespace {
+
+
 // The engine settings of one search: NfpParams, the options that reach the engine, and what the search before
 // left for this one (g_seedRotations, g_sourceAlias; both are used up here).
 NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOptions* options) {
@@ -412,6 +437,9 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
     cfg.simplifyCap = 0.05 * smallestPartSide(job);
     return cfg;
 }
+
+} // namespace
+
 
 // One search with the job as it is: rectangles alone go to the rectangle packer, everything else to the genetic
 // search. Returns the number of placed copies.
@@ -605,4 +633,6 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     return readOutputs(ctx, instancePart, out);
 }
 
-} // namespace
+long long searchesRun() { return g_searches.load(); }
+
+} // namespace nfp_capi

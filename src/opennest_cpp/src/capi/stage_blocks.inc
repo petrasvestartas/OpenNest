@@ -1,7 +1,12 @@
 // NfpOptions::blocks, pairs before the search: two copies of a part that fill a box together much better than one
 // alone (on_core::pair_block) are also offered to the search as one part, two such pairs as a row of four.
 
-namespace {
+#include "solve.h"
+#include "../../../opennest_core/tidy_layout.h"
+#include <chrono>
+
+namespace nfp_capi {
+using namespace nest;
 
 // The job as it is, then the job with blocks on top of it with a third of the generations, and the better layout.
 // Without a part that offers a block only the usual search runs.
@@ -176,4 +181,4 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
     return placed;
 }
 
-} // namespace
+} // namespace nfp_capi

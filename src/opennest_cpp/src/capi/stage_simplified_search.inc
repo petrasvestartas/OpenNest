@@ -1,7 +1,14 @@
 // NfpOptions::simplifiedSearch: the search runs on simpler outlines that enclose the parts (OuterSimplify.h), then
 // the order and angles it found are placed once more on the outlines as given, and the better layout is returned.
 
-namespace {
+#include "solve.h"
+#include "OuterSimplify.h"
+#include "NFP.h"
+#include "GeometryUtil.h"
+#include <memory>
+
+namespace nfp_capi {
+using namespace nest;
 
 // Returns kStageSkipped when the outlines are already simple (the caller then solves as usual), else what
 // nfp_nest_ex returns.
@@ -121,4 +128,4 @@ int simplifiedSearchSolve(const Job& job, const NfpParams* params, const NfpOpti
     return rcA;
 }
 
-} // namespace
+} // namespace nfp_capi

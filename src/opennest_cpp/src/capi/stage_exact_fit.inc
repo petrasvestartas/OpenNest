@@ -9,6 +9,12 @@
 // 600 x 400) or two long frames that only fit side by side were out of reach. Then, if parts are still left out,
 // every part as its box, and short searches in which all parts stand at the same quarter turn.
 
+#include "solve.h"
+#include <chrono>
+
+namespace nfp_capi {
+using namespace nest;
+
 namespace {
 
 // A job with more area of parts than of sheets: the further searches run with 1/kOverfullShare of their
@@ -38,6 +44,8 @@ bool fitsABox(const double* ring, int n, int steps, const std::vector<Box>& boxe
     }
     return false;
 }
+
+} // namespace
 
 // The trial arrays with their own counters for one more search.
 Layout into(Layout trial, int* sheets, double* fitness) {
@@ -210,4 +218,4 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
     return rc;
 }
 
-} // namespace
+} // namespace nfp_capi

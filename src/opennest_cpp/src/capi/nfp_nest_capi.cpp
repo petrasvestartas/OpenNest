@@ -46,20 +46,20 @@ static_assert(sizeof(NfpOptions) == 36, "NfpOptions layout changed");
 #endif
 
 // The solver behind nfp_nest_ex, in parts (one translation unit: other projects compile this file by name).
-#include "solve_shared.inc"             // state of a call, Job and Layout, solve()
+#include "solve.h"                      // Job, Layout, the state of a call, the stages by name
 #include "search.inc"                   // one search: engine settings, rectangle packer, generations
-#include "stage_thin_outlines.inc"      // the stages: each changes the job or adds searches, and calls solve() again
-#include "stage_simplified_search.inc"
+#include "stage_holes.inc"              // the stages: each changes the job or adds searches, and calls solve() again
 #include "stage_tidy.inc"
-#include "stage_blocks.inc"
-#include "stage_holes.inc"
 #include "stage_exact_fit.inc"
+#include "stage_thin_outlines.inc"
+#include "stage_blocks.inc"
+#include "stage_simplified_search.inc"
+
+using namespace nfp_capi;
 
 #ifdef OPENNEST_WEB
 bool web_quiet() { return g_quiet; }   // tools/web/nfp_web.cpp
 #endif
-
-namespace {
 
 // The stages of a call, outermost first. Each one that applies takes the job, runs solve() again with its own
 // option switched off (or on other outlines) and returns the layout; kStageSkipped hands the job to the next one.
@@ -74,7 +74,7 @@ namespace {
 //
 // The order matters: a stage sees the outlines of the stages above it. No stage but the search runs in the faithful
 // mode (mode 0); holes, tidy and blocks do not run with an order of parts to keep.
-int solve(const Job& given, const NfpParams* params, const NfpOptions* options, const Layout& out) {
+int nfp_capi::solve(const Job& given, const NfpParams* params, const NfpOptions* options, const Layout& out) {
     if (!params || given.part_count <= 0 || given.sheet_count <= 0) return -1;
     if (options && !NFP_HAS_OPTION(options, inputOrder)) return -1;
     Job job = given;
@@ -104,8 +104,6 @@ int solve(const Job& given, const NfpParams* params, const NfpOptions* options, 
     }
     return search(job, params, options, out);
 }
-
-} // namespace
 
 NFP_API int nfp_nest_ex(
     int           part_count,
