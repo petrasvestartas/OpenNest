@@ -1,6 +1,6 @@
 # 07 · Pack (distance)
 
-Lay parts out in a grid, wrapping to a new row once a row reaches a maximum width.
+Parts in rows of a given width, without nesting.
 
 Project: [Download `07_pack_distance.zip`](downloads/07_pack_distance.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

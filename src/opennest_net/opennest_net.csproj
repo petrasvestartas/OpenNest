@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- OpenNest for C# programs without Rhino and Grasshopper: the declarations of the C API and the class Nesting. The
+       same files are part of opennest_2.gha. The solver libraries (nfp_nest, nest_physics, nest_constructive,
+       nest_spectral) have to lie next to the program. tools/api_test compares the declarations with the C headers. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <AssemblyName>opennest_net</AssemblyName>
+    <RootNamespace>OpenNestCore</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../opennest_2/nest_lib/OpenNestCore/CoreNative.cs" />
+    <Compile Include="../opennest_2/nest_lib/OpenNestCore/Nesting.cs" />
+    <Compile Include="../opennest_2/nest_lib/OpenNestCore/SolverSettings.cs" />
+    <Compile Include="../opennest_2/grasshopper/EngineGate.cs" />
+    <Compile Include="../opennest_2/nest_lib/NfpNestWrapper/NfpNestWrapper.cs" />
+    <Compile Include="../opennest_2/nest_lib/NestPhysicsWrapper/NestPhysicsWrapper.cs" />
+    <Compile Include="../opennest_2/nest_lib/NestConstructiveWrapper.cs" />
+    <Compile Include="../opennest_2/nest_lib/NestSpectralWrapper.cs" />
+  </ItemGroup>
+</Project>

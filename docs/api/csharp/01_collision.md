@@ -1,6 +1,6 @@
 # 01 · Collision
 
-Nest parts (one with a hole) into a sheet (with a hole) with the physics (collision) engine.
+Nest with OpenNestCollision.
 
 Project: [Download `01_collision.zip`](downloads/01_collision.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

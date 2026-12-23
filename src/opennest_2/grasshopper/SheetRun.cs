@@ -31,6 +31,10 @@ namespace opennest_2
         public bool Tidy = true;
         // Steps of a full turn for parts without their own number, 0 = any angle.
         protected abstract int TidyRotations { get; }
+        // False when the holes of parts stay empty.
+        protected abstract bool FillHoles { get; }
+        // on_nest_tidy knows no "leave holes empty" and would put loose parts into them.
+        private bool MayTidy { get { return Tidy && !_stop && (FillHoles || _geo.boundary_sorted.All(g => g.Count < 2)); } }
 
         // False when there is nothing to solve.
         public abstract bool Ready { get; }
@@ -132,7 +136,7 @@ namespace opennest_2
         {
             UnplacedCount = _job.Assemble();
             _finishing = true;
-            try { if (Tidy && !_stop) TidyMoved = _job.Tidy(TidyRotations); }
+            try { if (MayTidy) TidyMoved = _job.Tidy(TidyRotations); }
             finally { _finishing = false; }
             _finished = true;
         }
@@ -152,7 +156,7 @@ namespace opennest_2
             try
             {
                 if (_stop) return false;                    // Stop came between the two lines above
-                return _job.ExactFit(batch, rotations, seed, useHoles, Math.Max(0.25, Math.Min(3.0, 0.1 * solverSeconds)), inputOrder);
+                return _job.ExactFit(batch, rotations, seed, useHoles, SolverSettings.ExactFitSeconds(solverSeconds), inputOrder);
             }
             finally { _fitting = false; }
         }

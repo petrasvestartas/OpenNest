@@ -1,13 +1,11 @@
 # 12 · Rotation limits and fixed order
 
-Give every part its own rotation limit, then nest the same parts twice with `nfp_nest_ex`: in the order the solver prefers and in the order you supply.
-
-What the two settings do: [Rotation limits per group](../../components/geometry_srf.md#rotation-limits-per-group) and [Input order](../../components/sheets_and_clearance.md#input-order).
+A rotation limit per part, and the order of the parts: off, loose or strict.
 
 Project: [Download `12_rotation_and_order.zip`](downloads/12_rotation_and_order.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 
 ```csharp
-// 12 rotation and order — a rotation limit for every part, and parts placed in a fixed order.
+// 12 rotation and order — a rotation limit for every part, and the three orders of parts: off, loose, strict.
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -50,15 +48,16 @@ static class Program {
         var p = new NfpParams { placementType = 1, rotations = 12, mutationRate = 10, populationSize = 10, seed = 1, spacing = 2,
                                 curveTolerance = 0.3, clipperScale = 1e7, mode = 1, generations = 10, useParallel = 1, tryAllRotations = 1 };
 
-        foreach (bool fixedOrder in new[] { false, true }) {
-            // inputOrder 1 = place part 0 first, then 1, 2, 3
-            var o = new NfpOptions { structSize = Marshal.SizeOf<NfpOptions>(), inputOrder = fixedOrder ? 1 : 0 };
+        string[] orders = { "off: the solver chooses", "loose: as supplied, gaps on earlier sheets may still be filled",
+                            "strict: as supplied, no part goes back to an earlier sheet" };
+        for (int order = 0; order < 3; order++) {
+            var o = new NfpOptions { structSize = Marshal.SizeOf<NfpOptions>(), inputOrder = order };
             var tx = new double[N]; var ty = new double[N]; var ang = new double[N];
             var sid = new int[N]; var pidx = new int[N];
             int placed = nfp_nest_ex(4, pvc, pxy, pqty, prot, new int[4], null, null, Sheets, svc, sxy,
                                      new int[Sheets], null, null, ref p, ref o, tx, ty, ang, sid, pidx, out int nSheets, out double fitness);
 
-            Console.WriteLine($"input order {(fixedOrder ? "on" : "off")}: placed {placed}/{N} on {nSheets} sheet(s)");
+            Console.WriteLine($"{orders[order]}: placed {placed}/{N} on {nSheets} sheet(s)");
             for (int i = 0; i < N; i++)
                 Console.WriteLine($"  part {pidx[i]} (limit {prot[pidx[i]]}) -> sheet {sid[i]}  ({tx[i]:F2}, {ty[i]:F2}) @ {ang[i]:F1} deg");
         }
