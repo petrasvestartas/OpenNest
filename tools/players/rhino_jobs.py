@@ -7,7 +7,7 @@ import itertools
 
 JOBS = {
     "opennest2": ("opennest2/small_opennest2.ghx", None, 60, []),
-    "cut_lines": ("cut_lines/small_cut_lines.ghx", None, 60, [(0, 2, [0, 2])]),
+    "cut_lines": ("cut_lines/small_cut_lines.ghx", None, 60, [(1, 3, [2, 4, 6])]),
     "geometry": ("geometry/small_geometry.ghx", None, 60, [(4, None, [2, 4, 6]), (1, 4, [0, 10, 20])]),
     "label": ("label/small_label.ghx", None, 60, [(5, 3, [0, 30, 80])]),
     "long_part": ("geometry/long_part.ghx", None, 60, [(7, None, [1, 4, 12])]),

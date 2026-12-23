@@ -22,7 +22,7 @@
       <chunks count="5">
         <chunk name="DocumentHeader">
           <items count="5">
-            <item name="DocumentID" type_name="gh_guid" type_code="9">373f60b1-4ef3-46ed-b0f9-99e858052506</item>
+            <item name="DocumentID" type_name="gh_guid" type_code="9">fe99c725-ba7a-4273-b097-1787e714f603</item>
             <item name="Preview" type_name="gh_string" type_code="10">Shaded</item>
             <item name="PreviewMeshType" type_name="gh_int32" type_code="3">1</item>
             <item name="PreviewNormal" type_name="gh_drawing_color" type_code="36">
@@ -35,7 +35,7 @@
         </chunk>
         <chunk name="DefinitionProperties">
           <items count="4">
-            <item name="Date" type_name="gh_date" type_code="8">639336199374090374</item>
+            <item name="Date" type_name="gh_date" type_code="8">639336269949684908</item>
             <item name="Description" type_name="gh_string" type_code="10"></item>
             <item name="KeepOpen" type_name="gh_bool" type_code="1">false</item>
             <item name="Name" type_name="gh_string" type_code="10"></item>
@@ -99,56 +99,877 @@
           <chunks count="6">
             <chunk name="Object" index="0">
               <items count="3">
-                <item name="GUID" type_name="gh_guid" type_code="9">30400898-3a5a-434f-a703-864b9309d79e</item>
+                <item name="GUID" type_name="gh_guid" type_code="9">11e19ce6-e1a3-47b1-9a91-ecc987d1dfca</item>
                 <item name="Lib" type_name="gh_guid" type_code="9">69663e7d-f412-4b90-ba83-520c906eaeec</item>
-                <item name="Name" type_name="gh_string" type_code="10">OpenNest1</item>
+                <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
               </items>
               <chunks count="1">
                 <chunk name="Container">
                   <items count="4">
-                    <item name="Description" type_name="gh_string" type_code="10">Nests RAW curves/surfaces onto sheets with the no-fit-polygon solver (no Geometry component, no attributes). Runs on a background thread with a live preview, so Rhino stays responsive. Run = TRUE solves and re-solves on input change; Reset clears.</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">b7e4a906-8d7b-422e-ad94-34daac30fc61</item>
-                    <item name="Name" type_name="gh_string" type_code="10">OpenNest1</item>
-                    <item name="NickName" type_name="gh_string" type_code="10">OpenNest1</item>
+                    <item name="Description" type_name="gh_string" type_code="10">Defines the sheets to nest onto (with optional holes) from closed polylines; supports gap, rows and copies.</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">05593d28-291a-4d39-90f2-c4064a3e3956</item>
+                    <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
+                    <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                   </items>
-                  <chunks count="17">
+                  <chunks count="2">
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>190</X>
-                          <Y>18</Y>
-                          <W>165</W>
-                          <H>224</H>
+                          <Y>8</Y>
+                          <W>141</W>
+                          <H>104</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>275</X>
-                          <Y>130</Y>
+                          <X>259</X>
+                          <Y>60</Y>
+                        </item>
+                      </items>
+                    </chunk>
+                    <chunk name="ParameterData">
+                      <items count="9">
+                        <item name="InputCount" type_name="gh_int32" type_code="3">5</item>
+                        <item name="InputId" index="0" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
+                        <item name="InputId" index="1" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="InputId" index="2" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="InputId" index="3" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="InputId" index="4" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="OutputCount" type_name="gh_int32" type_code="3">2</item>
+                        <item name="OutputId" index="0" type_name="gh_guid" type_code="9">8ec86459-bf01-4409-baee-174d0d2b13d0</item>
+                        <item name="OutputId" index="1" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
+                      </items>
+                      <chunks count="7">
+                        <chunk name="InputParam" index="0">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Closed sheet outlines. Curved ones become polylines that stay inside the sheet. A curve inside another one in the same branch is a hole.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">69c2daf3-0498-4076-8b03-cd2167f6e509</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Polylines</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Polylines</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>10</Y>
+                                  <W>52</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>219.5</X>
+                                  <Y>20</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="4">
+                                        <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
+                                        <item name="ON_Data" type_name="gh_bytearray" type_code="20">
+                                          <stream length="305">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLJMFm67mn5uemlhRV6vmVFiUVO5cWlaWyMDAwsJdBLONKLErOyCxLNU7J5cwvSM3LA6liSUksSQQp4uDgYAK5U0CdgcGIgYGhcq4wDyczAwMDP4iwZGRgYPpVz8SgC/XU7/9MDCJQ/0kKro8L5L4iuP8fg0Azo9IHL6lK8T//mRi+QuUFQCaAAMh8VigbAT7YYwhBxPeji+DR6wChOKC0gAOmWjRwYBJULS7xTuzyOMUR4Oplief/65kaYHxuAAAAAP//AwA=</stream>
+                                        </item>
+                                        <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
+                                        <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="1">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Gap between sheets.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">67aca474-08a4-4c48-94d2-cdb1ace00adb</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Gap</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Gap</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>30</Y>
+                                  <W>52</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>219.5</X>
+                                  <Y>40</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_double" type_code="6">0.1</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="2">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Number of sheets per row; a list sets each row in turn. Empty = one row.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">f0b147ac-1fa4-47de-b0cd-323678390e9d</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Rows</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Rows</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>50</Y>
+                                  <W>52</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>219.5</X>
+                                  <Y>60</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="3">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">TOTAL number of sheets, not copies of each: several different sheets are repeated in turn until this number is reached. Empty = 100.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">dccddd13-d642-4c01-9d34-f4b412b8978f</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Copies</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Copies</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>70</Y>
+                                  <W>52</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>219.5</X>
+                                  <Y>80</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="4">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">Inward MARGIN for nesting (model units; 0 = OFF, fast). Parts keep this setback from the sheet edge; any sheet holes grow by it.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">757fce69-8a02-421a-b9a0-0bd1f9075c06</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Offset</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Offset</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>90</Y>
+                                  <W>52</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>219.5</X>
+                                  <Y>100</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_double" type_code="6">0</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="OutputParam" index="0">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">OpenNest nest_sheets data type.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">d8503761-456b-4380-acca-17ae04339a02</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>274</X>
+                                  <Y>10</Y>
+                                  <W>55</W>
+                                  <H>50</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>301.5</X>
+                                  <Y>35</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="OutputParam" index="1">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Generated sheet outline polylines.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">5e576713-73a1-4355-93b1-287dec3e33c3</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Polylines</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Polylines</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>274</X>
+                                  <Y>60</Y>
+                                  <W>55</W>
+                                  <H>50</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>301.5</X>
+                                  <Y>85</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                      </chunks>
+                    </chunk>
+                  </chunks>
+                </chunk>
+              </chunks>
+            </chunk>
+            <chunk name="Object" index="1">
+              <items count="3">
+                <item name="GUID" type_name="gh_guid" type_code="9">d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e</item>
+                <item name="Lib" type_name="gh_guid" type_code="9">69663e7d-f412-4b90-ba83-520c906eaeec</item>
+                <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
+              </items>
+              <chunks count="1">
+                <chunk name="Container">
+                  <items count="4">
+                    <item name="Description" type_name="gh_string" type_code="10">Prepares parts for nesting: separates outlines (with holes) from attached attributes; optional simplify, convex hull and copies.</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">d01975cd-6b5c-4f4e-8973-89e9009c2cdd</item>
+                    <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
+                    <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
+                  </items>
+                  <chunks count="2">
+                    <chunk name="Attributes">
+                      <items count="2">
+                        <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                          <X>190</X>
+                          <Y>133</Y>
+                          <W>160</W>
+                          <H>164</H>
+                        </item>
+                        <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                          <X>274</X>
+                          <Y>215</Y>
+                        </item>
+                      </items>
+                    </chunk>
+                    <chunk name="ParameterData">
+                      <items count="12">
+                        <item name="InputCount" type_name="gh_int32" type_code="3">8</item>
+                        <item name="InputId" index="0" type_name="gh_guid" type_code="9">ac2bc2cb-70fb-4dd5-9c78-7e1ea97fe278</item>
+                        <item name="InputId" index="1" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="InputId" index="2" type_name="gh_guid" type_code="9">cb95db89-6165-43b6-9c41-5702bc5bf137</item>
+                        <item name="InputId" index="3" type_name="gh_guid" type_code="9">2e3ab970-8545-46bb-836c-1c11e5610bce</item>
+                        <item name="InputId" index="4" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="InputId" index="5" type_name="gh_guid" type_code="9">2e3ab970-8545-46bb-836c-1c11e5610bce</item>
+                        <item name="InputId" index="6" type_name="gh_guid" type_code="9">cb95db89-6165-43b6-9c41-5702bc5bf137</item>
+                        <item name="InputId" index="7" type_name="gh_guid" type_code="9">ac2bc2cb-70fb-4dd5-9c78-7e1ea97fe278</item>
+                        <item name="OutputCount" type_name="gh_int32" type_code="3">2</item>
+                        <item name="OutputId" index="0" type_name="gh_guid" type_code="9">8ec86459-bf01-4409-baee-174d0d2b13d0</item>
+                        <item name="OutputId" index="1" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
+                      </items>
+                      <chunks count="10">
+                        <chunk name="InputParam" index="0">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Closed curves OR planar surfaces (cast per type internally).
+For parts with holes, put each part (outline and its holes) in its own data-tree branch.
+In a flat list, a curve inside another curve is taken as its hole.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">e419a590-9764-4364-a96a-cd55828ddd8a</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Outlines</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Outlines</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>135</Y>
+                                  <W>67</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>227</X>
+                                  <Y>145</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">4</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="4">
+                                    <chunk name="Item" index="0">
+                                      <items count="5">
+                                        <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
+                                        <item name="ON_Data" type_name="gh_bytearray" type_code="20">
+                                          <stream length="303">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpAgM4DKNwDRQ54xQ80oYrD5XGII5mDYTfMTId6mJ1Qfr8DyKfCM/S+/a9naoAp5wYAAAD//wMA</stream>
+                                        </item>
+                                        <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
+                                        <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
+                                        <item name="TypeName" type_name="gh_string" type_code="10">Grasshopper.Kernel.Types.GH_Curve</item>
+                                      </items>
+                                    </chunk>
+                                    <chunk name="Item" index="1">
+                                      <items count="5">
+                                        <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
+                                        <item name="ON_Data" type_name="gh_bytearray" type_code="20">
+                                          <stream length="311">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgaChzgDA6D8CEIOKN+MUftKKJQ83BJY5kDtxuOMiEqDlQBKEd6qH8JgeQT79lekz/X8/UAFPNDQAAAP//AwA=</stream>
+                                        </item>
+                                        <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
+                                        <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
+                                        <item name="TypeName" type_name="gh_string" type_code="10">Grasshopper.Kernel.Types.GH_Curve</item>
+                                      </items>
+                                    </chunk>
+                                    <chunk name="Item" index="2">
+                                      <items count="5">
+                                        <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
+                                        <item name="ON_Data" type_name="gh_bytearray" type_code="20">
+                                          <stream length="308">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iLjKwMDA9KueieEk1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEiVF4A5AowSGh2gDA6D8CEwOBBF3ZxuPoWHOII9XA74CDPQSYnrrW3uQFKtzqAfBJs9Y/1fz1TA0wVNwAAAP//AwA=</stream>
+                                        </item>
+                                        <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
+                                        <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
+                                        <item name="TypeName" type_name="gh_string" type_code="10">Grasshopper.Kernel.Types.GH_Curve</item>
+                                      </items>
+                                    </chunk>
+                                    <chunk name="Item" index="3">
+                                      <items count="5">
+                                        <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
+                                        <item name="ON_Data" type_name="gh_bytearray" type_code="20">
+                                          <stream length="326">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgONDjAGF0HoAJQVRMxi6uMAki7tCKKr6gD7s4FvPhdsPVFDmss3ovsECp2iF8bjlHgGEzhJ/U7gDyacMv70f/65kaYMq5AQAAAP//AwA=</stream>
+                                        </item>
+                                        <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
+                                        <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
+                                        <item name="TypeName" type_name="gh_string" type_code="10">Grasshopper.Kernel.Types.GH_Curve</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="1">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">How curves become polygons for nesting (your original curves are returned).
+0 = keep every vertex; curves are sampled finely.
+x&gt;0 = simplify: curves are divided into pieces of about this length and smaller details are dropped. Faster to nest; keep it small compared with the notches other parts must fit into.
+x&lt;0 = automatic: curves are sampled finely and straight runs are merged (the size of the number has no effect).</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">518ffdc9-6671-495f-b608-7d77514d65c2</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Simplify</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Simplify</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>155</Y>
+                                  <W>67</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>227</X>
+                                  <Y>165</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_double" type_code="6">-100</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="2">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">Replace each outline with its convex hull for nesting: faster, but it closes all notches, so no part can use them.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">437ed8b6-6229-43c8-bf2b-7fc3d4791e1d</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Hull</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Hull</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>175</Y>
+                                  <W>67</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>227</X>
+                                  <Y>185</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="boolean" type_name="gh_bool" type_code="1">false</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="3">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Number of copies per part: one value for all parts, or one per part (a shorter list repeats). In a flat list of outlines, holes do not count. Empty = 1.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">ec3f9e2f-60bb-44e3-b006-d60452119cdf</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Copies</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Copies</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>195</Y>
+                                  <W>67</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>227</X>
+                                  <Y>205</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_int32" type_code="3">6</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="4">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">Clearance offset for NESTING only (model units; 0 = OFF, fast).
+Each outline grows by this value and its holes shrink by it, so the gap between two parts is 2 x Offset.
+The ORIGINAL curves are still what get placed/output.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">138dbee2-cfc0-44bf-975b-d38ccefaf54e</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Offset</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Offset</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>215</Y>
+                                  <W>67</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>227</X>
+                                  <Y>225</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_double" type_code="6">0</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="5">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Description" type_name="gh_string" type_code="10">OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats). In a flat list of outlines, holes do not count.
+Empty / 0 = part inherits the solver's global Rotations setting (default).
+N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
+1 = fixed, no rotation (e.g. grain direction).
+Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">682bdcee-3978-4dd2-a005-938f1a9b4c33</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Rotations</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Rotations</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>235</Y>
+                                  <W>67</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>227</X>
+                                  <Y>245</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_int32" type_code="3">4</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="6">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">Order of the parts in the output when the outlines come as a flat list.
+True = the order you supply them in.
+False = largest part first (default).
+A data tree always keeps your order. The solver still chooses the order of placing; for that, see its Input Order option.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">d33a1bf6-ae0a-4383-a22d-ca5c82d3ed12</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Keep Order</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Keep Order</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>255</Y>
+                                  <W>67</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>227</X>
+                                  <Y>265</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="boolean" type_name="gh_bool" type_code="1">false</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="7">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Additional geometry: points, lines, surfaces, meshes... 
+Use data-tree, one list of additional geometry per branch..</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">a239857f-ec36-4e1b-900f-4340f1616c6b</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Attributes</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Attributes</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>192</X>
+                                  <Y>275</Y>
+                                  <W>67</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>227</X>
+                                  <Y>285</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="OutputParam" index="0">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Prepared parts ready for nesting</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">57ea96f5-b738-4be7-8744-4292f3e55f07</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>289</X>
+                                  <Y>135</Y>
+                                  <W>59</W>
+                                  <H>80</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>318.5</X>
+                                  <Y>175</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="OutputParam" index="1">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Outline border curves per part</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">eda555f4-f70f-44b9-8c22-5c2f049ee683</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Borders</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>289</X>
+                                  <Y>215</Y>
+                                  <W>59</W>
+                                  <H>80</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>318.5</X>
+                                  <Y>255</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                      </chunks>
+                    </chunk>
+                  </chunks>
+                </chunk>
+              </chunks>
+            </chunk>
+            <chunk name="Object" index="2">
+              <items count="3">
+                <item name="GUID" type_name="gh_guid" type_code="9">55f51cca-4e86-4498-8fce-38abbe131c8c</item>
+                <item name="Lib" type_name="gh_guid" type_code="9">69663e7d-f412-4b90-ba83-520c906eaeec</item>
+                <item name="Name" type_name="gh_string" type_code="10">OpenNest2</item>
+              </items>
+              <chunks count="1">
+                <chunk name="Container">
+                  <items count="15">
+                    <item name="Description" type_name="gh_string" type_code="10">Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each part's attributes. Feed it the Sheets and Geometry components.</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">30cd2cf6-70d5-4585-a140-bbc19bf3816a</item>
+                    <item name="Name" type_name="gh_string" type_code="10">OpenNest2</item>
+                    <item name="NickName" type_name="gh_string" type_code="10">OpenNest2</item>
+                    <item name="opt_all_rotations" type_name="gh_int32" type_code="3">1</item>
+                    <item name="opt_batch" type_name="gh_int32" type_code="3">1</item>
+                    <item name="opt_element_holes" type_name="gh_int32" type_code="3">1</item>
+                    <item name="opt_font" type_name="gh_string" type_code="10">MecSoft_Font-1 1</item>
+                    <item name="opt_input_order" type_name="gh_int32" type_code="3">0</item>
+                    <item name="opt_mutation" type_name="gh_double" type_code="6">10</item>
+                    <item name="opt_num_of_rotations" type_name="gh_double" type_code="6">4</item>
+                    <item name="opt_placement_type" type_name="gh_int32" type_code="3">1</item>
+                    <item name="opt_population" type_name="gh_double" type_code="6">10</item>
+                    <item name="opt_seed" type_name="gh_double" type_code="6">30</item>
+                    <item name="options_expanded" type_name="gh_bool" type_code="1">false</item>
+                  </items>
+                  <chunks count="13">
+                    <chunk name="Attributes">
+                      <items count="2">
+                        <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                          <X>420</X>
+                          <Y>131</Y>
+                          <W>167</W>
+                          <H>168</H>
+                        </item>
+                        <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                          <X>495</X>
+                          <Y>203</Y>
                         </item>
                       </items>
                     </chunk>
                     <chunk name="param_input" index="0">
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Sheets — closed planar surfaces (outer + holes) or closed curves. A single sheet is auto-copied so parts can overflow onto more.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">245e7ab8-c575-4968-afa2-2f9fdf1ff52b</item>
+                        <item name="Description" type_name="gh_string" type_code="10">From OpenNest tab, use component Sheets.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">e1988910-9068-4301-8aab-d1341f230e3d</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">2a80bce8-cdde-48e1-b452-b8adb9fe715f</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">d8503761-456b-4380-acca-17ae04339a02</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>20</Y>
-                              <W>68</W>
-                              <H>20</H>
+                              <X>422</X>
+                              <Y>133</Y>
+                              <W>58</W>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>30</Y>
+                              <X>452.5</X>
+                              <Y>147</Y>
                             </item>
                           </items>
                         </chunk>
@@ -157,220 +978,62 @@
                     <chunk name="param_input" index="1">
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Parts to nest — closed curves or planar surfaces. Multiple data-tree branches are combined into one nest (for one nest per branch use OpenNest2 or OpenNestCollision, which have a Batch option).</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">2f281dca-0274-4c10-8a9f-989e97aa8672</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Geo</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Geo</item>
+                        <item name="Description" type_name="gh_string" type_code="10">From OpenNest tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own batch on its own branch of Sheets; one branch is one combined nest.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">02c21207-d8bd-45e5-a0b8-b425e461104d</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">9a187934-726c-4172-8106-1d21a5440c6e</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">57ea96f5-b738-4be7-8744-4292f3e55f07</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>40</Y>
-                              <W>68</W>
-                              <H>20</H>
+                              <X>422</X>
+                              <Y>161</Y>
+                              <W>58</W>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>50</Y>
+                              <X>452.5</X>
+                              <Y>175</Y>
                             </item>
                           </items>
                         </chunk>
                       </chunks>
                     </chunk>
                     <chunk name="param_input" index="2">
-                      <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Gap to keep between placed parts AND from the sheet edge.
-Applied as a nesting offset directly to the parts and sheets (this component takes raw polylines, not nest_geo/nest_sheets), so it stands in for the Geometry/Sheets Offset inputs. The ORIGINAL geometry is still what gets output.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">d9d5fd81-6175-4d04-8bcc-e0fdc40bc828</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Spacing</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Spacing</item>
+                      <items count="7">
+                        <item name="Access" type_name="gh_int32" type_code="3">1</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Optional list of "key value" option strings — wire the Nest Options component here. Each line overrides the matching on-canvas option row (the rows below show the values actually used); unwired keys keep their on-canvas value. Examples: "num_of_rotations 8", "placement_type 1", "seed 5", "MecSoft_Font-1 1" (sheet font: name + size). Unknown lines raise a warning.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">ae1b223f-6d50-43bb-a1f9-5fd22a48edfd</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Options</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Options</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
-                      <chunks count="2">
+                      <chunks count="1">
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>60</Y>
-                              <W>68</W>
-                              <H>20</H>
+                              <X>422</X>
+                              <Y>189</Y>
+                              <W>58</W>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>70</Y>
+                              <X>452.5</X>
+                              <Y>203</Y>
                             </item>
                           </items>
-                        </chunk>
-                        <chunk name="PersistentData">
-                          <items count="1">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Branch" index="0">
-                              <items count="2">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Item" index="0">
-                                  <items count="1">
-                                    <item name="number" type_name="gh_double" type_code="6">0</item>
-                                  </items>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
                         </chunk>
                       </chunks>
                     </chunk>
                     <chunk name="param_input" index="3">
                       <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Placement strategy index (0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left: every part as far left as possible, then as low as possible).</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">bb30daf0-4da2-43ce-a176-f89a3c667761</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Placement</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Placement</item>
-                        <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                      </items>
-                      <chunks count="2">
-                        <chunk name="Attributes">
-                          <items count="2">
-                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>80</Y>
-                              <W>68</W>
-                              <H>20</H>
-                            </item>
-                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>90</Y>
-                            </item>
-                          </items>
-                        </chunk>
-                        <chunk name="PersistentData">
-                          <items count="1">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Branch" index="0">
-                              <items count="2">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Item" index="0">
-                                  <items count="1">
-                                    <item name="number" type_name="gh_int32" type_code="3">1</item>
-                                  </items>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                      </chunks>
-                    </chunk>
-                    <chunk name="param_input" index="4">
-                      <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">996e4822-d3e7-4311-8329-70f150acf631</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Tolerance</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Tolerance</item>
-                        <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                      </items>
-                      <chunks count="2">
-                        <chunk name="Attributes">
-                          <items count="2">
-                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>100</Y>
-                              <W>68</W>
-                              <H>20</H>
-                            </item>
-                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>110</Y>
-                            </item>
-                          </items>
-                        </chunk>
-                        <chunk name="PersistentData">
-                          <items count="1">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Branch" index="0">
-                              <items count="2">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Item" index="0">
-                                  <items count="1">
-                                    <item name="number" type_name="gh_double" type_code="6">0.1</item>
-                                  </items>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                      </chunks>
-                    </chunk>
-                    <chunk name="param_input" index="5">
-                      <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Orientation angles per part. Fewer = much faster on large sets (the cold NFP cache grows with rotations); more = slightly tighter.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">0ffb451c-8fd3-47ae-a4df-563dc913155f</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Rotations</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Rotations</item>
-                        <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                      </items>
-                      <chunks count="2">
-                        <chunk name="Attributes">
-                          <items count="2">
-                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>120</Y>
-                              <W>68</W>
-                              <H>20</H>
-                            </item>
-                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>130</Y>
-                            </item>
-                          </items>
-                        </chunk>
-                        <chunk name="PersistentData">
-                          <items count="1">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Branch" index="0">
-                              <items count="2">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Item" index="0">
-                                  <items count="1">
-                                    <item name="number" type_name="gh_int32" type_code="3">4</item>
-                                  </items>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                      </chunks>
-                    </chunk>
-                    <chunk name="param_input" index="6">
-                      <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Solver generations to evolve. You watch each one tighten in the preview; higher = tighter but slower. ~4–10 typical.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">b5495ba5-f5ed-41e5-8800-e563fe263463</item>
+                        <item name="Description" type_name="gh_string" type_code="10">GA generations to evolve. Each generation evaluates the whole population and keeps the best, so the result improves over generations. ~10-40 typical (a live orange preview tightens as it runs; press ESC to stop and keep the best). Pair with the 'population' option (default 10).</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">23de27da-aaaf-4b27-8935-4be22f4694bd</item>
                         <item name="Name" type_name="gh_string" type_code="10">Iterations</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Iterations</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -380,14 +1043,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>140</Y>
-                              <W>68</W>
-                              <H>20</H>
+                              <X>422</X>
+                              <Y>217</Y>
+                              <W>58</W>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>150</Y>
+                              <X>452.5</X>
+                              <Y>231</Y>
                             </item>
                           </items>
                         </chunk>
@@ -404,7 +1067,7 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                               <chunks count="1">
                                 <chunk name="Item" index="0">
                                   <items count="1">
-                                    <item name="number" type_name="gh_int32" type_code="3">6</item>
+                                    <item name="number" type_name="gh_int32" type_code="3">10</item>
                                   </items>
                                 </chunk>
                               </chunks>
@@ -413,166 +1076,28 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         </chunk>
                       </chunks>
                     </chunk>
-                    <chunk name="param_input" index="7">
-                      <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Random seed for reproducible results.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">d3646f93-1609-4d62-b345-0837aa690291</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Seed</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Seed</item>
-                        <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                      </items>
-                      <chunks count="2">
-                        <chunk name="Attributes">
-                          <items count="2">
-                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>160</Y>
-                              <W>68</W>
-                              <H>20</H>
-                            </item>
-                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>170</Y>
-                            </item>
-                          </items>
-                        </chunk>
-                        <chunk name="PersistentData">
-                          <items count="1">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Branch" index="0">
-                              <items count="2">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Item" index="0">
-                                  <items count="1">
-                                    <item name="number" type_name="gh_int32" type_code="3">1</item>
-                                  </items>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                      </chunks>
-                    </chunk>
-                    <chunk name="param_input" index="8">
-                      <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">5c030b26-bcd8-4200-93bf-fa06385cac1f</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Reset</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Reset</item>
-                        <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                      </items>
-                      <chunks count="2">
-                        <chunk name="Attributes">
-                          <items count="2">
-                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>180</Y>
-                              <W>68</W>
-                              <H>20</H>
-                            </item>
-                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>190</Y>
-                            </item>
-                          </items>
-                        </chunk>
-                        <chunk name="PersistentData">
-                          <items count="1">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Branch" index="0">
-                              <items count="2">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Item" index="0">
-                                  <items count="1">
-                                    <item name="boolean" type_name="gh_bool" type_code="1">false</item>
-                                  </items>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                      </chunks>
-                    </chunk>
-                    <chunk name="param_input" index="9">
+                    <chunk name="param_input" index="4">
                       <items count="7">
-                        <item name="Description" type_name="gh_string" type_code="10">Wire a Boolean Toggle. TRUE = solve now and re-solve automatically when an input changes (background thread, Rhino stays responsive, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview).</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">bec082f5-88a5-4719-85d3-58d2f2271356</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Wire a Boolean Toggle. TRUE = solve now and re-solve when an input changes (background thread, live preview); FALSE = output nothing and clear the previous result (blank outputs + cleared preview). (Options are still edited on the component body; ESC stops a running solve but keeps the partial result while Run is held TRUE.)</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">f3ee5362-7931-4b17-abaa-d96b9b545fb6</item>
                         <item name="Name" type_name="gh_string" type_code="10">Run</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Run</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">dd23566e-d5fe-4884-b55f-99af1f8eba2d</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">06b794ed-5057-4006-8690-5763d8c65807</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="2">
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>200</Y>
-                              <W>68</W>
-                              <H>20</H>
+                              <X>422</X>
+                              <Y>245</Y>
+                              <W>58</W>
+                              <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>210</Y>
-                            </item>
-                          </items>
-                        </chunk>
-                        <chunk name="PersistentData">
-                          <items count="1">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                          </items>
-                          <chunks count="1">
-                            <chunk name="Branch" index="0">
-                              <items count="2">
-                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
-                              </items>
-                              <chunks count="1">
-                                <chunk name="Item" index="0">
-                                  <items count="1">
-                                    <item name="boolean" type_name="gh_bool" type_code="1">false</item>
-                                  </items>
-                                </chunk>
-                              </chunks>
-                            </chunk>
-                          </chunks>
-                        </chunk>
-                      </chunks>
-                    </chunk>
-                    <chunk name="param_input" index="10">
-                      <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">f7a0b71a-cf41-4a20-8ee3-697b0f72208e</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Input Order</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Input Order</item>
-                        <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                      </items>
-                      <chunks count="2">
-                        <chunk name="Attributes">
-                          <items count="2">
-                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>220</Y>
-                              <W>68</W>
-                              <H>20</H>
-                            </item>
-                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>230</Y>
+                              <X>452.5</X>
+                              <Y>259</Y>
                             </item>
                           </items>
                         </chunk>
@@ -599,10 +1124,11 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                       </chunks>
                     </chunk>
                     <chunk name="param_output" index="0">
-                      <items count="7">
-                        <item name="Access" type_name="gh_int32" type_code="3">1</item>
-                        <item name="Description" type_name="gh_string" type_code="10">The sheets that got used, as supplied — Spacing insets the nesting container internally but never the reported outline.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">ba996877-f5a9-4a0a-9eee-8b2de2696c11</item>
+                      <items count="8">
+                        <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Polylines representing sheets.</item>
+                        <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">d670d079-8e8d-4f86-be97-bbd7a6e5d847</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -612,28 +1138,27 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>20</Y>
-                              <W>63</W>
-                              <H>44</H>
+                              <X>510</X>
+                              <Y>133</Y>
+                              <W>75</W>
+                              <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>42</Y>
+                              <X>547.5</X>
+                              <Y>143</Y>
                             </item>
                           </items>
                         </chunk>
                       </chunks>
                     </chunk>
                     <chunk name="param_output" index="1">
-                      <items count="7">
+                      <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">The ORIGINAL parts moved onto the sheets (same curves in, same curves out — only the position changes). Spacing is applied to a SEPARATE nesting outline, so it shows up as the gap BETWEEN parts and never as a fatter curve.
-Curved boundaries are nested through a polygon that circumscribes them, so the real gap is Spacing or a little more — never less.
-If a part or sheet outline cannot be offset (degenerate ring, or an inset that consumes it) the component raises a WARNING naming how many: those get NO gap.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">70bddacc-15d3-4aac-8d4b-53aa3b1c8c8a</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Geo</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Geo</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Placed part outline curves.</item>
+                        <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">e3e77cc6-7758-4f83-89fe-56d3875ccf2e</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Borders</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -641,26 +1166,27 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>64</Y>
-                              <W>63</W>
-                              <H>44</H>
+                              <X>510</X>
+                              <Y>153</Y>
+                              <W>75</W>
+                              <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>86</Y>
+                              <X>547.5</X>
+                              <Y>163</Y>
                             </item>
                           </items>
                         </chunk>
                       </chunks>
                     </chunk>
                     <chunk name="param_output" index="2">
-                      <items count="7">
-                        <item name="Access" type_name="gh_int32" type_code="3">1</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Polygon id number</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">5e2c9f92-3476-4638-9c5f-ebdbe6dfb423</item>
-                        <item name="Name" type_name="gh_string" type_code="10">ID</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">ID</item>
+                      <items count="8">
+                        <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                        <item name="Description" type_name="gh_string" type_code="10">All placed geometry, grouped per sheet.</item>
+                        <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">9c3d486b-2a3c-4372-a2a6-951215fe4b1d</item>
+                        <item name="Name" type_name="gh_string" type_code="10">All Geo</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">All Geometry</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -668,14 +1194,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>108</Y>
-                              <W>63</W>
-                              <H>44</H>
+                              <X>510</X>
+                              <Y>173</Y>
+                              <W>75</W>
+                              <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>130</Y>
+                              <X>547.5</X>
+                              <Y>183</Y>
                             </item>
                           </items>
                         </chunk>
@@ -683,11 +1209,11 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     </chunk>
                     <chunk name="param_output" index="3">
                       <items count="7">
-                        <item name="Access" type_name="gh_int32" type_code="3">1</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Placement transform per part.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">aeac40f4-b9e6-4f21-ad75-5ad42b9b35ed</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Transform</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Transform</item>
+                        <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Move/rotate transform placing each part.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">b200df78-1ddc-424d-b1cf-91acd80ebb77</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Transforms</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Transforms</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -695,14 +1221,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>152</Y>
-                              <W>63</W>
-                              <H>44</H>
+                              <X>510</X>
+                              <Y>193</Y>
+                              <W>75</W>
+                              <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>174</Y>
+                              <X>547.5</X>
+                              <Y>203</Y>
                             </item>
                           </items>
                         </chunk>
@@ -710,11 +1236,11 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     </chunk>
                     <chunk name="param_output" index="4">
                       <items count="7">
-                        <item name="Access" type_name="gh_int32" type_code="3">1</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Sheet id number</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">83b53218-f15f-43eb-a5ca-d70884a061cf</item>
-                        <item name="Name" type_name="gh_string" type_code="10">IDS</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">IDS</item>
+                        <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Sheet index each part landed on; -1 = did not fit.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">4e19c83f-4110-4bd8-83b0-c65eee298ab4</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Sheet Id</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Sheet Id</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -722,324 +1248,72 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>196</Y>
-                              <W>63</W>
-                              <H>44</H>
+                              <X>510</X>
+                              <Y>213</Y>
+                              <W>75</W>
+                              <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>218</Y>
+                              <X>547.5</X>
+                              <Y>223</Y>
                             </item>
                           </items>
                         </chunk>
                       </chunks>
                     </chunk>
-                  </chunks>
-                </chunk>
-              </chunks>
-            </chunk>
-            <chunk name="Object" index="1">
-              <items count="2">
-                <item name="GUID" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
-                <item name="Name" type_name="gh_string" type_code="10">Curve</item>
-              </items>
-              <chunks count="1">
-                <chunk name="Container">
-                  <items count="6">
-                    <item name="Description" type_name="gh_string" type_code="10">Contains a collection of generic curves</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">2a80bce8-cdde-48e1-b452-b8adb9fe715f</item>
-                    <item name="Name" type_name="gh_string" type_code="10">Curve</item>
-                    <item name="NickName" type_name="gh_string" type_code="10">Sheet</item>
-                    <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                    <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                  </items>
-                  <chunks count="2">
-                    <chunk name="Attributes">
-                      <items count="2">
-                        <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>70</X>
-                          <Y>6</Y>
-                          <W>50</W>
-                          <H>20</H>
-                        </item>
-                        <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>95</X>
-                          <Y>16</Y>
-                        </item>
-                      </items>
-                    </chunk>
-                    <chunk name="PersistentData">
-                      <items count="1">
-                        <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                    <chunk name="param_output" index="5">
+                      <items count="8">
+                        <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Sheet-number labels as text curves.</item>
+                        <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">30f4ced1-05c9-4477-99e5-208d964d9c74</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Sheet Txt</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Sheet Txt</item>
+                        <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
                       <chunks count="1">
-                        <chunk name="Branch" index="0">
+                        <chunk name="Attributes">
                           <items count="2">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
-                            <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                              <X>510</X>
+                              <Y>233</Y>
+                              <W>75</W>
+                              <H>20</H>
+                            </item>
+                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                              <X>547.5</X>
+                              <Y>243</Y>
+                            </item>
                           </items>
-                          <chunks count="1">
-                            <chunk name="Item" index="0">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="305">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLJMFm67mn5uemlhRV6vmVFiUVO5cWlaWyMDAwsJdBLONKLErOyCxLNU7J5cwvSM3LA6liSUksSQQp4uDgYAK5U0CdgcGIgYGhcq4wDyczAwMDP4iwZGRgYPpVz8SgC/XU7/9MDCJQ/0kKro8L5L4iuP8fg0Azo9IHL6lK8T//mRi+QuUFQCaAAMh8VigbAT7YYwhBxPeji+DR6wChOKC0gAOmWjRwYBJULS7xTuzyOMUR4Oplief/65kaYHxuAAAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                          </chunks>
                         </chunk>
                       </chunks>
                     </chunk>
-                  </chunks>
-                </chunk>
-              </chunks>
-            </chunk>
-            <chunk name="Object" index="2">
-              <items count="2">
-                <item name="GUID" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
-                <item name="Name" type_name="gh_string" type_code="10">Curve</item>
-              </items>
-              <chunks count="1">
-                <chunk name="Container">
-                  <items count="6">
-                    <item name="Description" type_name="gh_string" type_code="10">Contains a collection of generic curves</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">9a187934-726c-4172-8106-1d21a5440c6e</item>
-                    <item name="Name" type_name="gh_string" type_code="10">Curve</item>
-                    <item name="NickName" type_name="gh_string" type_code="10">Parts</item>
-                    <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                    <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                  </items>
-                  <chunks count="2">
-                    <chunk name="Attributes">
-                      <items count="2">
-                        <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>70</X>
-                          <Y>52</Y>
-                          <W>50</W>
-                          <H>20</H>
-                        </item>
-                        <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>95</X>
-                          <Y>62</Y>
-                        </item>
-                      </items>
-                    </chunk>
-                    <chunk name="PersistentData">
-                      <items count="1">
-                        <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                    <chunk name="param_output" index="6">
+                      <items count="8">
+                        <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Attribute geometry carried with each part.</item>
+                        <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">b364915e-c022-481b-bd7f-56af687e46cc</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Attributes</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Attributes</item>
+                        <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
                       <chunks count="1">
-                        <chunk name="Branch" index="0">
+                        <chunk name="Attributes">
                           <items count="2">
-                            <item name="Count" type_name="gh_int32" type_code="3">20</item>
-                            <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                              <X>510</X>
+                              <Y>253</Y>
+                              <W>75</W>
+                              <H>20</H>
+                            </item>
+                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                              <X>547.5</X>
+                              <Y>263</Y>
+                            </item>
                           </items>
-                          <chunks count="20">
-                            <chunk name="Item" index="0">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="303">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpAgM4DKNwDRQ54xQ80oYrD5XGII5mDYTfMTId6mJ1Qfr8DyKfCM/S+/a9naoAp5wYAAAD//wMA</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="1">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="303">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpAgM4DKNwDRQ54xQ80oYrD5XGII5mDYTfMTId6mJ1Qfr8DyKfCM/S+/a9naoAp5wYAAAD//wMA</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="2">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="303">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpAgM4DKNwDRQ54xQ80oYrD5XGII5mDYTfMTId6mJ1Qfr8DyKfCM/S+/a9naoAp5wYAAAD//wMA</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="3">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="303">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpAgM4DKNwDRQ54xQ80oYrD5XGII5mDYTfMTId6mJ1Qfr8DyKfCM/S+/a9naoAp5wYAAAD//wMA</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="4">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="303">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpAgM4DKNwDRQ54xQ80oYrD5XGII5mDYTfMTId6mJ1Qfr8DyKfCM/S+/a9naoAp5wYAAAD//wMA</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="5">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="311">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgaChzgDA6D8CEIOKN+MUftKKJQ83BJY5kDtxuOMiEqDlQBKEd6qH8JgeQT79lekz/X8/UAFPNDQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="6">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="311">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgaChzgDA6D8CEIOKN+MUftKKJQ83BJY5kDtxuOMiEqDlQBKEd6qH8JgeQT79lekz/X8/UAFPNDQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="7">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="311">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgaChzgDA6D8CEIOKN+MUftKKJQ83BJY5kDtxuOMiEqDlQBKEd6qH8JgeQT79lekz/X8/UAFPNDQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="8">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="311">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgaChzgDA6D8CEIOKN+MUftKKJQ83BJY5kDtxuOMiEqDlQBKEd6qH8JgeQT79lekz/X8/UAFPNDQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="9">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="311">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgaChzgDA6D8CEIOKN+MUftKKJQ83BJY5kDtxuOMiEqDlQBKEd6qH8JgeQT79lekz/X8/UAFPNDQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="10">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="308">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iLjKwMDA9KueieEk1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEiVF4A5AowSGh2gDA6D8CEwOBBF3ZxuPoWHOII9XA74CDPQSYnrrW3uQFKtzqAfBJs9Y/1fz1TA0wVNwAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="11">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="308">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iLjKwMDA9KueieEk1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEiVF4A5AowSGh2gDA6D8CEwOBBF3ZxuPoWHOII9XA74CDPQSYnrrW3uQFKtzqAfBJs9Y/1fz1TA0wVNwAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="12">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="308">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iLjKwMDA9KueieEk1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEiVF4A5AowSGh2gDA6D8CEwOBBF3ZxuPoWHOII9XA74CDPQSYnrrW3uQFKtzqAfBJs9Y/1fz1TA0wVNwAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="13">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="308">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iLjKwMDA9KueieEk1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEiVF4A5AowSGh2gDA6D8CEwOBBF3ZxuPoWHOII9XA74CDPQSYnrrW3uQFKtzqAfBJs9Y/1fz1TA0wVNwAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="14">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="308">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iLjKwMDA9KueieEk1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEiVF4A5AowSGh2gDA6D8CEwOBBF3ZxuPoWHOII9XA74CDPQSYnrrW3uQFKtzqAfBJs9Y/1fz1TA0wVNwAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="15">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="326">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgONDjAGF0HoAJQVRMxi6uMAki7tCKKr6gD7s4FvPhdsPVFDmss3ovsECp2iF8bjlHgGEzhJ/U7gDyacMv70f/65kaYMq5AQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="16">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="326">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgONDjAGF0HoAJQVRMxi6uMAki7tCKKr6gD7s4FvPhdsPVFDmss3ovsECp2iF8bjlHgGEzhJ/U7gDyacMv70f/65kaYMq5AQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="17">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="326">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgONDjAGF0HoAJQVRMxi6uMAki7tCKKr6gD7s4FvPhdsPVFDmss3ovsECp2iF8bjlHgGEzhJ/U7gDyacMv70f/65kaYMq5AQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="18">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="326">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgONDjAGF0HoAJQVRMxi6uMAki7tCKKr6gD7s4FvPhdsPVFDmss3ovsECp2iF8bjlHgGEzhJ/U7gDyacMv70f/65kaYMq5AQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                            <chunk name="Item" index="19">
-                              <items count="4">
-                                <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
-                                <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="326">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLZMBm67mn5uemlhRV6gXk51TmZOalOpcWlaWyMDAwsJdB7ONKLErOyCxLNU7J5cwvSM3LKy1KKmZJSSxJBCni4OBgAjlVQJ2BwYiBgaFyrjAPJzMDAwM/iPjKwMDA9KueieEl1Fu//zMxiEDZz65c93N/eVlw/1MGgWZGpQ9+c3bf/vOfiWEjVF6AFcpgONDjAGF0HoAJQVRMxi6uMAki7tCKKr6gD7s4FvPhdsPVFDmss3ovsECp2iF8bjlHgGEzhJ/U7gDyacMv70f/65kaYMq5AQAAAP//AwA=</stream>
-                                </item>
-                                <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
-                                <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
-                              </items>
-                            </chunk>
-                          </chunks>
                         </chunk>
                       </chunks>
                     </chunk>
@@ -1056,7 +1330,7 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                 <chunk name="Container">
                   <items count="7">
                     <item name="Description" type_name="gh_string" type_code="10">Boolean (true/false) toggle</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">dd23566e-d5fe-4884-b55f-99af1f8eba2d</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">06b794ed-5057-4006-8690-5763d8c65807</item>
                     <item name="Name" type_name="gh_string" type_code="10">Boolean Toggle</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Run</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1067,8 +1341,8 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="Attributes">
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>29</X>
-                          <Y>209</Y>
+                          <X>259</X>
+                          <Y>312</Y>
                           <W>91</W>
                           <H>22</H>
                         </item>
@@ -1088,7 +1362,7 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                 <chunk name="Container">
                   <items count="4">
                     <item name="Description" type_name="gh_string" type_code="10">Turns nested parts that touch into cutting lines: where two parts share a line it is cut only once, and the lines are joined to as few polylines as possible.</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">df91ba0a-31c5-4304-857b-dc08766c03a7</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">99a6b2e8-3adf-41ed-bdc5-ffab60696bb8</item>
                     <item name="Name" type_name="gh_string" type_code="10">Cut Lines</item>
                     <item name="NickName" type_name="gh_string" type_code="10">CutLines</item>
                   </items>
@@ -1096,14 +1370,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>400</X>
-                          <Y>48</Y>
+                          <X>667</X>
+                          <Y>145</Y>
                           <W>143</W>
                           <H>104</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>478</X>
-                          <Y>100</Y>
+                          <X>745</X>
+                          <Y>197</Y>
                         </item>
                       </items>
                     </chunk>
@@ -1111,25 +1385,25 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Outlines and holes of the placed parts: the Borders output of a solver, or any curves in the XY plane.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">05d10d53-8024-47db-a393-6fd711794324</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">3c9584ea-c559-4b9d-8920-a3c104ac8dd6</item>
                         <item name="Name" type_name="gh_string" type_code="10">Borders</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">70bddacc-15d3-4aac-8d4b-53aa3b1c8c8a</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">e3e77cc6-7758-4f83-89fe-56d3875ccf2e</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>402</X>
-                              <Y>50</Y>
+                              <X>669</X>
+                              <Y>147</Y>
                               <W>61</W>
                               <H>33</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>434</X>
-                              <Y>66.666664</Y>
+                              <X>701</X>
+                              <Y>163.66667</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1138,7 +1412,7 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="param_input" index="1">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Lines closer than this count as one line, in model units. No line moves further than this. 0 = automatic (default): 1/10000 of the middle part size, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision leaves larger gaps: try 0.5 mm.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">e696e867-9f86-45f9-89e4-c021807499d7</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">cc3080af-8a33-46cc-ac49-58f6270e5f1f</item>
                         <item name="Name" type_name="gh_string" type_code="10">Tolerance</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Tolerance</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1148,14 +1422,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>402</X>
-                              <Y>83</Y>
+                              <X>669</X>
+                              <Y>180</Y>
                               <W>61</W>
                               <H>33</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>434</X>
-                              <Y>99.99999</Y>
+                              <X>701</X>
+                              <Y>197</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1185,25 +1459,25 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Optional: the Sheets output of the solver. Lines on the edge of a sheet or of its holes are left out, because they need no cut, and the result has one branch per sheet. Empty (default) = every line is kept.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">264645c8-36a3-47f6-9de9-589e6b82d10e</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">727cae2a-88fe-454d-9d2c-590bbdf89d5d</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">ba996877-f5a9-4a0a-9eee-8b2de2696c11</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">d670d079-8e8d-4f86-be97-bbd7a6e5d847</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>402</X>
-                              <Y>116</Y>
+                              <X>669</X>
+                              <Y>213</Y>
                               <W>61</W>
-                              <H>34</H>
+                              <H>33</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>434</X>
-                              <Y>133.33333</Y>
+                              <X>701</X>
+                              <Y>230.33333</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1212,8 +1486,8 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="param_output" index="0">
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Cutting lines in cutting order: what lies inside a part before its border, then the nearest next start. One branch per sheet. A part that touches nothing comes back as the original curve.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">7786b39e-ef15-40a9-8309-1650eadd296d</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Cutting lines in cutting order: what lies inside a part before its border, with short moves in between. One branch per sheet. A part that touches nothing comes back as the original curve.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">662f7f65-bc38-4815-a3f1-3b431982965c</item>
                         <item name="Name" type_name="gh_string" type_code="10">Lines</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Lines</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1223,14 +1497,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>493</X>
-                              <Y>50</Y>
+                              <X>760</X>
+                              <Y>147</Y>
                               <W>48</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>517</X>
-                              <Y>60</Y>
+                              <X>784</X>
+                              <Y>157</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1239,7 +1513,7 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="param_output" index="1">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Total length to cut.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">46738544-79ab-4265-a75f-d4f3c2111c66</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">e39cfb33-b886-4e03-9296-96116ad180c6</item>
                         <item name="Name" type_name="gh_string" type_code="10">Length</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Length</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1249,14 +1523,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>493</X>
-                              <Y>70</Y>
+                              <X>760</X>
+                              <Y>167</Y>
                               <W>48</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>517</X>
-                              <Y>80</Y>
+                              <X>784</X>
+                              <Y>177</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1265,7 +1539,7 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="param_output" index="2">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Length saved, in model units and percent, and the number of starts before and after.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">9f214aea-1b62-4170-9c93-b9c6b4990b84</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c1d640f1-6c26-4f5e-8841-39293e64d944</item>
                         <item name="Name" type_name="gh_string" type_code="10">Saved</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Saved</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1275,14 +1549,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>493</X>
-                              <Y>90</Y>
+                              <X>760</X>
+                              <Y>187</Y>
                               <W>48</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>517</X>
-                              <Y>100</Y>
+                              <X>784</X>
+                              <Y>197</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1291,7 +1565,7 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="param_output" index="3">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">How often the laser starts: the number of lines.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">e7eb0d90-d2f8-41c8-9f51-c100e5bf0a95</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">5258b8f9-bf92-47bf-b018-a77f676fc915</item>
                         <item name="Name" type_name="gh_string" type_code="10">Starts</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Starts</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1301,14 +1575,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>493</X>
-                              <Y>110</Y>
+                              <X>760</X>
+                              <Y>207</Y>
                               <W>48</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>517</X>
-                              <Y>120</Y>
+                              <X>784</X>
+                              <Y>217</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1318,7 +1592,7 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">The lines that parts have in common, for display. They are already in Lines.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">eefafa7b-4dd5-4d7a-a1af-e57cd47a9168</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">8bccbdac-b135-4f79-b62e-bfde970b7a76</item>
                         <item name="Name" type_name="gh_string" type_code="10">Shared</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Shared</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1328,14 +1602,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>493</X>
-                              <Y>130</Y>
+                              <X>760</X>
+                              <Y>227</Y>
                               <W>48</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>517</X>
-                              <Y>140</Y>
+                              <X>784</X>
+                              <Y>237</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1354,12 +1628,12 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                 <chunk name="Container">
                   <items count="9">
                     <item name="Description" type_name="gh_string" type_code="10">A panel for custom notes and text values</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">05c5df0f-45d6-4a21-a7e5-124ed91c540e</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">1e742b97-f152-4d59-ad4e-7e3f0f291e91</item>
                     <item name="Name" type_name="gh_string" type_code="10">Panel</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Saved</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                     <item name="ScrollRatio" type_name="gh_double" type_code="6">0</item>
-                    <item name="Source" index="0" type_name="gh_guid" type_code="9">9f214aea-1b62-4170-9c93-b9c6b4990b84</item>
+                    <item name="Source" index="0" type_name="gh_guid" type_code="9">c1d640f1-6c26-4f5e-8841-39293e64d944</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                     <item name="UserText" type_name="gh_string" type_code="10">Double click to edit panel content…</item>
                   </items>
@@ -1367,8 +1641,8 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="Attributes">
                       <items count="4">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>590</X>
-                          <Y>60</Y>
+                          <X>870</X>
+                          <Y>159</Y>
                           <W>230</W>
                           <H>76</H>
                         </item>
