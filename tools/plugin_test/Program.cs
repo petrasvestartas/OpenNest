@@ -61,6 +61,21 @@ internal static class Program
             return Read() == "7 0 7 7 0" && Read(4) == "4 0 4 4 0" && Read(4, 1) == "4 0 1 4 0" && Read(1, 2, 3) == "1 0 2 3 0"
                 && Read(1, 2, 3, 4) == "1 0 2 3 0" && Read(1, 9, 2, 3, 9) == "per outline" && Read(4, 4, 4, 4, 4) == "4 0 4 4 0";
         });
+        Test("Outlines: files in mm and inch keep their tolerance, coarse ones in metres get a finer one", () =>
+        {
+            double Mm(double file, double millimeter) => nest_rhino_lib.outline_input.sampling_tolerance(file, millimeter) / millimeter;
+            return Mm(0.01, 1) == 0.01 && Mm(0.001, 1) == 0.001 && Math.Abs(Mm(0.001, 1 / 25.4) - 0.0254) < 1e-12   // the templates of Rhino
+                && Math.Abs(Mm(0.001, 0.001) - 0.0254) < 1e-12 && Math.Abs(Mm(0.01, 0.001) - 0.0254) < 1e-12;
+        });
+        Test("Geometry (Rhino): no curve of a part is lost when its curves are sorted", () =>
+        {
+            var order = new List<int> { 2, 0 };   // an outline (1) around a circle with a cross: the sorting returns the circle and the cross
+            nest_rhino_lib.nest_geo.add_missing(order, Enumerable.Range(0, 4));
+            return string.Join(" ", order) == "2 0 1 3";
+        });
+        Test("Batches: a message only when the branches of Sheets do not fit", () =>
+            nest_lib.NestMessages.Branches(3, 1, true) == null && nest_lib.NestMessages.Branches(3, 3, true) == null && nest_lib.NestMessages.Branches(0, 4, false) == null
+            && nest_lib.NestMessages.Branches(3, 2, true).EndsWith("below.") && nest_lib.NestMessages.Branches(3, 2, false).EndsWith("to the right.") && nest_lib.NestMessages.Branches(2, 3, false).Contains("not used"));
         Test("Keep Order: parts in the order of the input, their geometry with them", () =>
         {
             var geo = new nest_rhino_lib.nest_geo();

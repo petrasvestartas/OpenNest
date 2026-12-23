@@ -16,6 +16,43 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `opennest-mcp`: `input_order` takes `off`, `loose` and `strict`, besides true and false. Strict needs a newer compas_nest and says so if it is missing.
 - C API: `NfpOptions.inputOrder` and `on_nfp_settings.input_order` 2 = strict; `nest_constructive` flags 131072 (loose) and 262144 (strict);
   `on_constructive_settings.input_order`.
+- Fixed: parts drawn against each other that overlap by a hair were read as a part with a hole. In Grasshopper 1 they landed on top of other
+  parts, in Grasshopper 2 Geometry (Rhino) stopped with an error, as it did for an outline around a circle with a cross. A touching
+  neighbour now stays a part of its own.
+
+## [2.106.0.0] - 2026-12-23
+- New component [Geometry (Solids)](docs/components/geometry_solids.md) for Grasshopper 1 and 2: a model of flat plates in, parts for the
+  solver out. Every plate is laid flat, equal plates are copies of one part, every thickness gets its own sheets, one row per thickness, and
+  the numbers on the plates in the model are those of **Label** on the sheets. Bent plates, pockets, open solids and meshes are left out with
+  a message that says why.
+- The Rhino command takes closed solids in the same way. With **Labels** on, the plates in the model get the same numbers or names.
+- Grasshopper 2: OpenNest2, OpenNestCollision and OpenNestConstructive take several Geometry branches. With **Batch** on (default) each one
+  gets its own sheets, as in Grasshopper 1. Before, they took one Geometry object only.
+- Grasshopper 2: the solvers give out only sheets that hold parts, as in Grasshopper 1.
+- Grasshopper 2: OpenNest1 gives the same layout as in Grasshopper 1. It simplified the outlines and used other distances before.
+- Files in metres: curved outlines were read with an accuracy of 1 mm, the usual tolerance of such a file. They are now read to 0.025 mm.
+  Files in millimetres and inches give the same outlines as before.
+- Fixed: in Grasshopper 2 the solvers stopped with "Index was out of range" for parts from Geometry (Rhino). With **Merge**, attributes of a
+  second Geometry could land on the wrong parts after a Geometry (Rhino), also in Grasshopper 1.
+- C API: `on_plates_create`, `on_plates_counts`, `on_plates_solids`, `on_plates_parts`, `on_plates_destroy`, `on_nest_batch_rows`,
+  `on_nest_batch_move` (core, version 8).
+
+### Commits
+- Release: Geometry (Solids), Grasshopper 2 solvers with batches, Geometry (Rhino) works in Grasshopper 2
+- docs: pictures of Geometry (Solids)
+- docs: Geometry (Solids), example files and pictures
+- numbers in the model lie on the plate, also on curved plates
+- tests for outline sampling and batch messages; command counts only used sheets
+- OpenNest command nests closed solids by thickness; OpenNest1 reads and solves the same in both Grasshoppers
+- Grasshopper 2: Geometry (Solids); solvers take several Geometry branches as batches and give out only used sheets
+- outlines: sampled finer than the file tolerance in metres
+- Geometry (Solids): one row of sheets per thickness
+- core: batches of one thickness lie in rows (on_nest_batch_rows, on_nest_batch_move); default as before
+- Geometry (Solids): default tolerance follows the size of small models
+- Grasshopper 1: Geometry (Solids)
+- core: flat plates out of solids, with thickness groups and equal plates
+
+## [2.105.0.0] - 2026-12-23
 - OpenNest1 and OpenNest2 place parts that fill their sheet exactly: four rounded 300 x 200 parts on a 600 x 400 sheet, parts
   grown by Offset or held apart by Spacing, in millimetres, metres and inches. Before, such a job often left parts out. When parts
   are left out, or more sheets are used than the area of the parts asks for, further searches follow and are taken only if they
@@ -28,6 +65,13 @@ GitHub Releases. Each entry describes what the release actually changed.
 - C API: `NfpOptions.exactFit`.
 - `opennest-mcp` 0.3.0: tidy layouts and pairs of equal parts (compas_nest 0.4), names or numbers on the parts (`labels`, layer `LABELS`), cut
   length and starts of every sheet.
+- Docs: [Nest Report](docs/components/nest_report.md) has an interactive example, the solvers in the browser are those of 2.104, and pages no longer
+  move when the font arrives.
+
+### Commits
+- Release: parts that fit exactly are placed, equal curved parts share a sheet
+- mcp 0.3.0: names or numbers on the parts, tidy layouts, cut length and starts per sheet
+- mcp: a part that touches the edge of a hole is not read as a hole
 
 ## [2.104.0.0] - 2026-12-23
 - New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,

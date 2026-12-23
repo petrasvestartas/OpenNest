@@ -387,7 +387,7 @@ namespace opennest_2
                 // that PASS 2 consumes; `batchGeos` are the per-branch pieces (for the batch partition).
                 if (!ReadNestInputs(DA, out var nest_sheets, out var batchSheets, out var batchGeos, out var merged))
                 { ReleaseEngine(); Fail("missing Sheets/Geometry", nest_lib.NestMessages.MissingInput); return; }
-                // nest_sheets is already a combined duplicate (see CombineSheets); merged/batchGeos are dups too.
+                // nest_sheets is already a combined duplicate (see nest_sheets.Merge); merged/batchGeos are dups too.
                 this.nest_geos.Add(merged);
 
                 _pendingFont = _options.Find(o => o.Key == "font")?.EmitToken() ?? "MecSoft_Font-1 1";
@@ -405,12 +405,8 @@ namespace opennest_2
 
                 // Per-batch mode pairs geometry-branch b with sheet-branch b. Batches without their own
                 // sheet branch get copies of the last one, moved aside, so layouts never overlap.
-                if (batchCount > batchSheets.Count && batchSheets.Count > 1)
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                        batchCount + " geometry branches but only " + batchSheets.Count + " sheet branches: the further batches use copies of the last sheet branch, placed to the right.");
-                else if (batchCount >= 2 && batchSheets.Count > batchCount)
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                        batchSheets.Count + " sheet branches but only " + batchCount + " geometry branches: the further sheet branches are not used.");
+                string branches = nest_lib.NestMessages.Branches(batchCount, batchSheets.Count, merged.by_thickness);
+                if (branches != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, branches);
 
                 SheetRun pending;
                 try
@@ -712,26 +708,6 @@ namespace opennest_2
             return null;
         }
 
-        // Combine several nest_sheets objects into ONE (concatenate every non-empty sheet) so wiring multiple
-        // sheet objects makes ALL their sheets available to the solver — not just the first. Each source is
-        // DUPLICATED first (the solver offsets/transforms sheets in place), so the result is safe to mutate.
-        internal static nest_rhino_lib.nest_sheets CombineSheets(List<nest_rhino_lib.nest_sheets> list)
-        {
-            if (list == null || list.Count == 0) return null;
-            var dups = new List<nest_rhino_lib.nest_sheets>(list.Count);
-            foreach (var ns in list) if (ns != null) dups.Add(ns.duplicate());
-            if (dups.Count == 0) return null;
-            if (dups.Count == 1) return dups[0];
-            var all = new List<Polyline[]>();
-            foreach (var ns in dups)
-                if (ns.sheets != null)
-                    foreach (var sh in ns.sheets)
-                        if (sh != null && sh.Length > 0) all.Add(sh);
-            var combined = dups[0];
-            combined.sheets = all.ToArray();
-            return combined;
-        }
-
         // Read the Sheets + Geometry TREES. Sheets = the first nest_sheets found. Geometry = one batch geo per
         // NON-EMPTY branch (a branch's items merged), each DUPLICATED so the upstream is never mutated, plus
         // their overall merge (what PASS 2 consumes). Returns false if a sheet or any geometry is missing.
@@ -744,7 +720,7 @@ namespace opennest_2
 
             // Sheets tree: keep ONE nest_sheets per BRANCH (batchSheets, parallel to batchGeos) so a batch can
             // nest onto its OWN sheets; ALSO build the flat COMBINED pool (sheets) for the non-batch path. Each
-            // CombineSheets returns fresh duplicates — safe to mutate, upstream untouched.
+            // nest_sheets.Merge returns fresh duplicates — safe to mutate, upstream untouched.
             var sheetList = new List<nest_rhino_lib.nest_sheets>();
             if (DA.GetDataTree(0, out Grasshopper.Kernel.Data.GH_Structure<Grasshopper.Kernel.Types.IGH_Goo> stree) && stree != null)
                 foreach (var branch in stree.Branches)
@@ -752,9 +728,9 @@ namespace opennest_2
                     if (branch == null) continue;
                     var inBranch = new List<nest_rhino_lib.nest_sheets>();
                     foreach (var goo in branch) { var s = Unwrap<nest_rhino_lib.nest_sheets>(goo); if (s != null) { sheetList.Add(s); inBranch.Add(s); } }
-                    if (inBranch.Count > 0) { var bs = CombineSheets(inBranch); if (bs != null) batchSheets.Add(bs); }
+                    if (inBranch.Count > 0) { var bs = nest_rhino_lib.nest_sheets.Merge(inBranch); if (bs != null) batchSheets.Add(bs); }
                 }
-            sheets = CombineSheets(sheetList);
+            sheets = nest_rhino_lib.nest_sheets.Merge(sheetList);
 
             // ONE batch per BRANCH: the objects that share a data-tree branch are merged into a single nest_geo
             // for that batch, so the tree structure IS the batch definition (shape it upstream — Partition List,

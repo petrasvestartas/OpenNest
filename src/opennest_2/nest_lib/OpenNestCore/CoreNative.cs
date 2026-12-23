@@ -147,6 +147,29 @@ namespace OpenNestCore
         public static extern int on_report_text(int kind, int sheet_count, SheetReport[] sheets, int part_count, int[] part_groups,
                                                 int[] part_sheets, int group_count, byte[] names, int first_sheet, int max_out, [Out] byte[] text);
 
+        // ---- flat plates out of solids, see FlatPlates ----
+
+        internal sealed class PlatesHandle : SafeHandle
+        {
+            private PlatesHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_plates_destroy(handle); return true; }
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        internal static extern PlatesHandle on_plates_create(int solid_count, int[] face_counts, int[] face_planar, int[] loop_counts, int[] loop_sizes,
+                                                             double[] loop_xyz, int[] normal_counts, double[] normal_points, double[] normals, int[] kinds,
+                                                             double tolerance, double equal, int turn, double x, double y, double gap);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_plates_destroy(IntPtr plates);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        internal static extern int on_plates_counts(PlatesHandle plates, [Out] int[] out4);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        internal static extern int on_plates_solids(PlatesHandle plates, [Out] int[] state, [Out] int[] part, [Out] double[] thickness, [Out] double[] moves);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        internal static extern int on_plates_parts(PlatesHandle plates, [Out] int[] groups, [Out] int[] twins, [Out] int[] ring_counts, [Out] int[] ring_sizes,
+                                                   [Out] int[] ring_faces, [Out] int[] ring_loops, [Out] double[] xy, [Out] double[] group_thickness);
+
         // ---- nesting jobs, see NestJob ----
 
         internal sealed class JobHandle : SafeHandle
@@ -228,6 +251,10 @@ namespace OpenNestCore
         public static extern int on_nest_result_batches(JobHandle job, int max_out, int[] out_batch);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern double on_nest_batch_shift(JobHandle job, int batch);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_batch_rows(JobHandle job, int rows);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_batch_move(JobHandle job, int batch, [Out] double[] xy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern double on_nest_fitness(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]

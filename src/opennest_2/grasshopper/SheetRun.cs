@@ -109,7 +109,7 @@ namespace opennest_2
             for (int b = 0; b < BatchCount; b++)
                 foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
                     foreach (Polyline ring in sheet)
-                        if (ring != null) outlines.Add(NestJob.Moved(ring, _job.BatchShift(b)));
+                        if (ring != null) outlines.Add(NestJob.Moved(ring, _job.BatchMove(b)));
             _sheetOutlines = outlines;
             return outlines;
         }
@@ -152,7 +152,7 @@ namespace opennest_2
             foreach (ResultSheet sheet in _job.ResultSheets())
             {
                 var rings = new List<Polyline>();
-                foreach (Polyline ring in _sheetSets[sheet.set][sheet.index]) rings.Add(NestJob.Moved(ring, sheet.shift));
+                foreach (Polyline ring in _sheetSets[sheet.set][sheet.index]) rings.Add(NestJob.Moved(ring, sheet.move));
                 output_sheets.Add(rings);
             }
             _geo.xforms = output_transforms;

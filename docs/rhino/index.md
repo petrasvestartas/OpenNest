@@ -21,6 +21,7 @@ spatial containment — the same logic the Grasshopper *Geometry* components use
 | You draw… | …it becomes |
 | --- | --- |
 | A **planar surface** (or Brep / NURBS surface / SubD / extrusion) standing on its own | a **part** — its outer loop is the border, its **trimmed inner loops are holes** (kept empty) |
+| A **closed solid** that is a flat plate | a **part**, laid flat; equal plates are copies, every thickness gets its own sheets. See [Geometry (Solids)](../components/geometry_solids.md) |
 | A **closed curve** standing on its own | a **part** (no holes) |
 | **Any closed boundary inside a part** (surface / brep / subd / closed curve) | an **attribute** — kept verbatim and moved *with* its part |
 | **Any other geometry inside a part** — text, open curves, hatches, points, dots | an **attribute** — moved with its part |
@@ -84,6 +85,7 @@ The command line then shows how full every sheet is, its largest empty rectangle
 Pick the engine first; the options below switch to match it. Values are **sticky** for the Rhino session.
 
 **Labels** (Off / On, default Off) is there for every engine: it writes the name or number into each placed part.
+Plates out of a model get the same number in the model.
 Parts without room for a label are listed in the command line. See [Label](../components/label.md).
 
 ### Engine = NFP (no‑fit‑polygon + genetic algorithm)

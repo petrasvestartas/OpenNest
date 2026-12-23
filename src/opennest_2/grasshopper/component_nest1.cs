@@ -624,7 +624,7 @@ namespace opennest_2
                         Curve[] rings = BrepBoundaryCurves(brep, out string problem);
                         if (rings == null) NoteOffsetFailure("A sheet was left out: " + problem + ".");
                         if (rings != null)
-                            foreach (var c in rings) { var pl = CurveToClosedPolyline(c); if (pl != null) loops.Add(pl); }
+                            foreach (var c in rings) { var pl = nest_rhino_lib.outline_input.closed_polyline(c); if (pl != null) loops.Add(pl); }
                     }
                 }
                 else if (tn == "Mesh")
@@ -635,7 +635,7 @@ namespace opennest_2
                 else
                 {
                     Curve crv = nest_rhino_lib.outline_input.as_curve(goo);
-                    if (crv != null) { var pl = CurveToClosedPolyline(crv); if (pl != null) loops.Add(pl); }
+                    if (crv != null) { var pl = nest_rhino_lib.outline_input.closed_polyline(crv); if (pl != null) loops.Add(pl); }
                 }
                 if (loops.Count > 0) sheetSets.Add(loops);
             }
@@ -705,18 +705,6 @@ namespace opennest_2
             return ns;
         }
 
-        private Polyline CurveToClosedPolyline(Curve curve)
-        {
-            if (curve == null) return null;
-            Polyline polyline;
-            if (curve.TryGetPolyline(out polyline) && polyline != null && polyline.IsValid && polyline.Count > 2)
-                return polyline;
-            PolylineCurve pc = curve.ToPolyline(20, 1, 0, 0, 0, 0.01, 0, 0, true);
-            if (pc != null && pc.TryGetPolyline(out polyline) && polyline != null && polyline.IsValid && polyline.Count > 2)
-                return polyline;
-            return null;
-        }
-
         private Polyline[] MeshLoops(Mesh mesh)
         {
             Polyline[] outlines = mesh.GetOutlines(Plane.WorldXY);
@@ -750,12 +738,6 @@ namespace opennest_2
             Array.Sort<double, Polyline>(len, outlines);
             Polyline big = outlines[outlines.Length - 1];
             return (big != null && big.IsValid && big.Count >= 3) ? new Curve[] { big.ToNurbsCurve() } : null;
-        }
-
-        private double FastDistance(Point3d p1, Point3d p2)
-        {
-            double x = (p2.X - p1.X) * (p2.X - p1.X) + (p2.Y - p1.Y) * (p2.Y - p1.Y) + (p2.Z - p1.Z) * (p2.Z - p1.Z);
-            return x;
         }
 
         public (List<Curve[]>, List<GeometryBase[]>, List<int>) GooToOutlines(List<IGH_GeometricGoo> geo_)
@@ -796,20 +778,9 @@ namespace opennest_2
                 else if (typeName == "Curve")
                 {
                     Curve curve = nest_rhino_lib.outline_input.as_curve(goo);
-                    if (curve != null && curve.IsValid)
-                    {
-                        Polyline polyline;
-                        if (!curve.TryGetPolyline(out polyline))
-                        {
-                            PolylineCurve pc = curve.ToPolyline(20, 1, 0, 0, 0, 0.01, 0, 0, true);
-                            if (pc != null && pc.TryGetPolyline(out polyline) && polyline != null && polyline.IsValid && polyline.Count > 2)
-                                ring = new Curve[] { polyline.ToNurbsCurve() };
-                        }
-                        else if (polyline.IsValid && polyline.Count > 2 && FastDistance(polyline[0], polyline[polyline.Count - 1]) < 0.01)
-                        {
-                            ring = new Curve[] { polyline.ToNurbsCurve() };
-                        }
-                    }
+                    Polyline polyline = nest_rhino_lib.outline_input.closed_polyline(curve);
+                    if (polyline != null && (!curve.IsPolyline() || polyline[0].DistanceTo(polyline[polyline.Count - 1]) < 10 * nest_rhino_lib.outline_input.near()))
+                        ring = new Curve[] { polyline.ToNurbsCurve() };
                 }
 
                 if (ring == null || ring.Length == 0 || ring.Any(c => c == null))

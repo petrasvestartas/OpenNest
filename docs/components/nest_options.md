@@ -27,7 +27,8 @@ Wire its output into the **Options** input of the solver. A wired option wins ov
 
 --8<-- "solver_settings.html"
 
-- More **time** always helps, less and less. More **Rotations** often do not.
+- More **time** helps OpenNestCollision and OpenNestConstructive. OpenNest2 is close to its best after a few **Iterations**.
+- More **Rotations** often do not help.
 - A smaller **gap** saves the most.
 - **Simplify** on [Geometry](geometry.md) makes curved parts much faster: see [Outline detail](outline_detail.md).
 

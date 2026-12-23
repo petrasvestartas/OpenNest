@@ -64,6 +64,9 @@ namespace nest_rhino_lib
             return outer.Select(k => order.IndexOf(k)).ToList();
         }
 
+        // The parts of one thickness out of a model. Several such batches lie below each other, one row per thickness.
+        public bool by_thickness;
+
         // A remark for the user about how Copies or Rotations were read; null = none.
         public string input_note;
 
@@ -238,8 +241,7 @@ namespace nest_rhino_lib
             Curve[] segments = curve_explode.GetSegments(curve, true, 1);
             if (segments == null || segments.Length == 0) segments = new Curve[] { curve };
 
-            double mtol = (RhinoDoc.ActiveDoc != null) ? RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-            if (mtol <= 0) mtol = 0.001;
+            double mtol = outline_input.sampling_tolerance();
             // Simplify < 0 is an explicit request for a COARSE outline, so widen the sagitta budget there.
             // Coarse now costs only TIGHTNESS: role_allowance measures whatever the coarse chords give up and
             // offsets exactly that back, so a coarse outline can never cost clearance.
@@ -286,7 +288,7 @@ namespace nest_rhino_lib
             if (pts.Count == 0) pts.Add(curve.PointAtStart);
 
             Polyline polyline = new Polyline(pts);
-            if (polyline.Last().DistanceToSquared(polyline[0]) > 0.0001)
+            if (polyline.Last().DistanceTo(polyline[0]) > outline_input.near())
             {
                 polyline.Add(polyline[0]);
             }
@@ -676,8 +678,7 @@ namespace nest_rhino_lib
             }
             if (rings.Count == 0) return rings;
 
-            double mtol = (RhinoDoc.ActiveDoc != null) ? RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-            if (mtol <= 0) mtol = 0.001;
+            double mtol = outline_input.sampling_tolerance();
 
             var keys = new double[rings.Count];
             var order = new int[rings.Count];
@@ -805,7 +806,7 @@ namespace nest_rhino_lib
             {
                 curve.DivideByCount(Math.Min(30, Math.Max(3, (int)(curve.GetLength() / Math.Abs(segment_division_length)))), true, out point3dArray);
                 polyline.AddRange(point3dArray);
-                if (polyline.Last().DistanceToSquared(polyline[0]) > 0.0001)
+                if (polyline.Last().DistanceTo(polyline[0]) > outline_input.near())
                 {
                     polyline.Add(polyline[0]);
                 }
@@ -817,7 +818,7 @@ namespace nest_rhino_lib
                 polyline.Clear();
                 curve.DivideByCount(Math.Min(8, Math.Max(4, (int)(curve.GetLength() / Math.Abs(segment_division_length * 0.5)))), true, out point3dArray3);
                 polyline.AddRange(point3dArray3);
-                if (polyline.Last().DistanceToSquared(polyline[0]) > 0.0001)
+                if (polyline.Last().DistanceTo(polyline[0]) > outline_input.near())
                 {
                     polyline.Add(polyline[0]);
                 }
@@ -837,6 +838,7 @@ namespace nest_rhino_lib
                 copies = this.copies,
                 rotations = this.rotations,
                 part_numbers = this.part_numbers,
+                by_thickness = this.by_thickness,
                 attributes = this.attributes,
                 geometry_sorted = this.geometry_sorted,
                 boudary_indices_non_sorted = this.boudary_indices_non_sorted
@@ -958,8 +960,7 @@ namespace nest_rhino_lib
             // Applied to EVERY branch, curve_to_polyline_unfillet included — see apply_ring_roles.
             var group = plines_simplified.ToList();
             {
-                double mtol_roles = RhinoDoc.ActiveDoc != null ? RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-                apply_ring_roles(group, mtol_roles <= 0 ? 0.001 : mtol_roles);
+                apply_ring_roles(group, outline_input.sampling_tolerance());
             }
 
             this.geometry_sorted.Add(ids);
@@ -976,8 +977,7 @@ namespace nest_rhino_lib
             ///Identify groups in boundaries
             ////////////////////////////////////////////////////////////////////////////////////////
             int n = boundary_curves_non_sorted.Count;
-            double mtol_roles = Rhino.RhinoDoc.ActiveDoc != null ? Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-            if (mtol_roles <= 0) mtol_roles = 0.001;
+            double mtol_roles = outline_input.sampling_tolerance();
 
             var groups = new List<List<Tuple<int, Polyline, BoundingBox, Curve>>>();
             // chord-cap reference: the largest ring of the whole batch (curve_sampling.chord_fraction_of_ring_*)
@@ -1052,8 +1052,10 @@ namespace nest_rhino_lib
                     //iterate found polylines points while checking point inclusion in XY plane
                     for (int j = 0; j < plines_simplified[i].Item2.Count; j++)
                     {
-                        if (temp_curve.Contains(plines_simplified[id].Item2[j], testPlane, 0.01) == PointContainment.Inside)
+                        if (temp_curve.Contains(plines_simplified[id].Item2[j], testPlane, outline_input.near()) == PointContainment.Inside)
                         {
+                            // Parts drawn against each other can overlap by a hair: a corner inside does not make the neighbour a hole.
+                            if (!mostly_inside(plines_simplified[id].Item2, temp_curve, testPlane)) break;
                             visited.Add(id);
 
                             if (plines_simplified[id].Item4.ClosedCurveOrientation(testPlane) == CurveOrientation.CounterClockwise)
@@ -1099,6 +1101,10 @@ namespace nest_rhino_lib
             for (int i = 0; i < geometry.Count; i++)
                 tree_all_geo.Insert(geometry[i].GetBoundingBox(false), i);
 
+            var part_of_ring = new Dictionary<int, int>();
+            for (int i = 0; i < boundary_sorted.Count; i++)
+                foreach (var ring in boundary_sorted[i]) part_of_ring[ring.Item1] = i;
+
             for (int i = 0; i < boundary_sorted.Count; i++)
             {
                 //overwrite last search
@@ -1114,6 +1120,7 @@ namespace nest_rhino_lib
 
                 foreach (int id in ids)
                 {
+                    if (part_of_ring.TryGetValue(indices[id], out int owner) && owner != i) continue;   // the outline or hole of another part
                     string object_type = geometry[id].ObjectType.ToString();
 
                     Point3d check_point = Point3d.Unset;
@@ -1163,13 +1170,34 @@ namespace nest_rhino_lib
                     if (check_point == Point3d.Unset)
                         continue;
 
-                    if (boundary_sorted[i][0].Item4.Contains(check_point, Plane.WorldXY, 0.01) == PointContainment.Inside)
+                    if (boundary_sorted[i][0].Item4.Contains(check_point, Plane.WorldXY, outline_input.near()) == PointContainment.Inside)
                         group.Add(indices[id]);
                 }
 
+                add_missing(group, boundary_sorted[i].Select(ring => ring.Item1));
                 this.geometry_sorted.Add(group);
             }
 
+        }
+
+        // True if more points of the ring lie inside the outline than outside. A long ring is tested at about 24 points.
+        private static bool mostly_inside(Polyline ring, Curve outline, Plane plane)
+        {
+            int inside = 0, outside = 0, step = Math.Max(1, ring.Count / 24);
+            for (int i = 0; i < ring.Count - 1; i += step)
+            {
+                PointContainment where = outline.Contains(ring[i], plane, outline_input.near());
+                if (where == PointContainment.Inside) inside++;
+                else if (where == PointContainment.Outside) outside++;
+            }
+            return inside > outside || outside == 0;   // the caller has found a corner inside, the others may lie on the outline
+        }
+
+        // Puts what is not in the list yet at its end.
+        public static void add_missing(List<int> list, IEnumerable<int> wanted)
+        {
+            var known = new HashSet<int>(list);
+            foreach (int item in wanted) if (known.Add(item)) list.Add(item);
         }
 
         // identify_groups puts the largest part first. This puts the parts in the order of their outlines in the input.
@@ -1321,21 +1349,17 @@ namespace nest_rhino_lib
                         nums.Add(this.geometry_sorted[i][j]);
                     }
                 }
-                List<int> curvesInCurvesFlatList = (new sort_by_closed_curves(curves, split_into_open_and_closed)).curves_in_curves_flat_list;
+                List<int> order = (new sort_by_closed_curves(curves, split_into_open_and_closed)).curves_in_curves_flat_list;
+                // The sorting leaves out a closed curve that lies in none of the curves with open lines in them, for example
+                // an outline around a circle with a cross. It stays in its part, after the others.
+                add_missing(order, Enumerable.Range(0, nums.Count));
                 this.geometry_sorted[i].Clear();
-                Dictionary<int, int> nums2 = new Dictionary<int, int>(this.geometry_sorted[i].Count);
-                for (int k = 0; k < curvesInCurvesFlatList.Count; k++)
+                foreach (int num in order)
                 {
-                    int num = curvesInCurvesFlatList[k];
                     this.geometry_sorted[i].Add(nums[num]);
-                    nums2.Add(nums[k], nums[num]);
                     this.geometry[nums[num]] = curves[num];
                 }
                 this.geometry_sorted[i].AddRange(nums1);
-                for (int l = 0; l < this.boundary_sorted[i].Count; l++)
-                {
-                    this.boundary_sorted[i][l] = Tuple.Create<int, Polyline, BoundingBox, Curve>(nums2[this.boundary_sorted[i][l].Item1], this.boundary_sorted[i][l].Item2, this.boundary_sorted[i][l].Item3, this.boundary_sorted[i][l].Item4);
-                }
             }
         }
 
@@ -1364,6 +1388,7 @@ namespace nest_rhino_lib
                 if (source == null) 
                     continue;
                 
+                combined.by_thickness |= source.by_thickness;
                 // Add basic elements that can be directly merged
                 combined.geometry.AddRange(source.geometry);
                 combined.geometry_attributes.AddRange(source.geometry_attributes);
@@ -1372,6 +1397,12 @@ namespace nest_rhino_lib
                     combined.geometry_attribute_ports.AddRange(source.geometry_attribute_ports);
                 else
                     foreach (var ga in source.geometry_attributes) combined.geometry_attribute_ports.Add(new int[ga != null ? ga.Length : 0]);
+                // One entry per object, also for a source without attributes: otherwise those of the next source land on the wrong parts.
+                while (combined.geometry_attributes.Count < combined.geometry.Count)
+                {
+                    combined.geometry_attributes.Add(new GeometryBase[0]);
+                    combined.geometry_attribute_ports.Add(new int[0]);
+                }
                 combined.attribute_port_count = System.Math.Max(combined.attribute_port_count, source.attribute_port_count < 1 ? 1 : source.attribute_port_count);
                 combined.attributes.AddRange(source.attributes);
                 combined.disply_texts.AddRange(source.disply_texts);
