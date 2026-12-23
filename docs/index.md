@@ -9,7 +9,7 @@ hide:
 
 # OpenNest
 
-Packs parts onto sheets with little waste. For Rhino, Grasshopper, Python and AI assistants.
+Packs parts onto sheets with little waste. One engine in C++, for Rhino, Grasshopper, Python, .NET and AI assistants.
 
 [Install](install.md){ .md-button .md-button--primary } [First nest](components/opennest2.md){ .md-button } [Which solver?](components/which_solver.md){ .md-button }
 
