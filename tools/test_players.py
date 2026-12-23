@@ -29,6 +29,7 @@ with sync_playwright() as p:
             pg.add_init_script(f"try{{localStorage.setItem('opennest-grasshopper','{version}')}}catch(e){{}}")
             pg.goto(u,wait_until="domcontentloaded")
             R=pg.locator(f'.gh-player[data-player^="{n}.json"]'); R.scroll_into_view_if_needed(); pg.wait_for_selector(f'.gh-player[data-player^="{n}.json"][data-on=yes]',timeout=20000)
+            pg.evaluate("document.fonts.ready.then(()=>1)")   # the web font moves the page once
             P=f"document.querySelector('.gh-player[data-player^=\"{n}.json\"]').player"; E=lambda s,*a:pg.evaluate(s.replace('@',P),*a)
             def err(t): bad.append(f"{mode} {n} Grasshopper {version}: {t}"); print('BAD',bad[-1],flush=True)
             if dark and pg.evaluate("document.body.getAttribute('data-md-color-scheme')")!='slate': err('not dark')
@@ -61,7 +62,7 @@ with sync_playwright() as p:
                 for w_ in E("()=>@.step_().w"):
                     if E("w=>@.wires.has(w)",w_): continue
                     R.locator('.ghp-canvas').evaluate("e=>e.scrollIntoView({block:'center'})")
-                    q=E("""w=>{const p=@,[a,ao]=p.data.wires[w],m=s=>{const b=p.over.querySelector(s).getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]},r=p.canvas.getBoundingClientRect();return {box:[r.x,r.y,r.width,r.height],A:m(`[data-out="${a}-${ao}"]`),C:m(`[data-wire="${w}"]`)}}""",w_)
+                    pins=lambda:E("""w=>{const p=@,[a,ao]=p.data.wires[w],m=s=>{const b=p.over.querySelector(s).getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]},r=p.canvas.getBoundingClientRect();return {box:[r.x,r.y,r.width,r.height],A:m(`[data-out="${a}-${ao}"]`),C:m(`[data-wire="${w}"]`)}}""",w_); q=pins()
                     A,C=q['A'],q['C']
                     if touch:
                         cd.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":A[0],"y":A[1]}]})
@@ -69,7 +70,7 @@ with sync_playwright() as p:
                         cd.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
                     else:
                         pg.mouse.move(*A); pg.mouse.down()
-                        for t in range(1,5): pg.mouse.move(A[0]+(C[0]-A[0])*t/4,A[1]+(C[1]-A[1])*t/4)
+                        for t in range(1,6): C=pins()['C']; pg.mouse.move(A[0]+(C[0]-A[0])*min(t,4)/4,A[1]+(C[1]-A[1])*min(t,4)/4)   # follows the pin, as a visitor does: the text above may still wrap anew
                         pg.mouse.up()
                     pg.wait_for_timeout(30)
                     if E("w=>@.wires.has(w)",w_): drags+=1

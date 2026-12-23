@@ -70,7 +70,7 @@ GeneticAlgorithm::GeneticAlgorithm(const std::vector<std::shared_ptr<NFP>>& adam
 }
 
 bool GeneticAlgorithm::geneMatters(const NFP& part) const {
-    if (!Config.tryAllRotations) return true;
+    if (!Config.tryAllRotations || Config.exactFit) return true;   // exactFit: the first part of a sheet and the plain individuals follow it
     if (Config.smartRotations && part.rotationCount == 0 && !part.ownAngles.empty()) return true;
     const int n = part.rotationCount > 0 ? part.rotationCount : Config.rotations;
     return n > 8;          // <= 8: placement tries every orientation of the grid
