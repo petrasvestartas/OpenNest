@@ -689,10 +689,10 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
     inner.blocks = 0;
     inner.tidy = 0;
     NfpParams half_a = *params, half_b = *params;
-    // The job with blocks has about half the parts, so one of its generations costs less than half of a usual one:
-    // a third of the generations there is paid with a sixth of the usual ones.
+    // The job with blocks runs on top of the usual search with a third of its generations. It has about half the
+    // parts, so that is about a sixth more time. The generation counter stays where the usual search left it.
     half_b.generations = std::max(1, params->generations / 3);
-    half_a.generations = std::max(1, params->generations - (params->generations + 5) / 6);
+    half_a.generations = params->generations;         // the usual search loses nothing; a time budget is shared
     half_b.timeBudgetSecs = params->timeBudgetSecs / 6.0;
     half_a.timeBudgetSecs = params->timeBudgetSecs - half_b.timeBudgetSecs;
 
@@ -976,7 +976,7 @@ NFP_API int nfp_nest_ex(
         auto best = NestingContext::RunParallelSeeds(
             ctx.Polygons, ctx.Sheets, cfg, numSeeds, static_cast<int>(totalSteps),
             [&](int /*seed*/, int iter, const NestingContext& c) {
-                if (iter > g_progress) g_progress = iter;
+                if (!g_quiet && iter > g_progress) g_progress = iter;
                 if (c.HasCurrent()) g_fitness = c.Current().fitness.value_or(0.0);
             },
             shouldStop, effStagnation);
@@ -1034,7 +1034,7 @@ NFP_API int nfp_nest_ex(
                 break;
             }
             ctx.NestIterateGeneration();
-            g_progress = gen;
+            if (!g_quiet) g_progress = gen;
             double f = bestFit;
             if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_fitness = f; }
             updateSnapshot(ctx, instancePart);
@@ -1054,7 +1054,7 @@ NFP_API int nfp_nest_ex(
             ctx.NestIterate(1);
             if (profile) placeMsTotal += ctx.Nest.background.LastPlacePartTime;
             long genNow = (step - 1) / pop + 1;
-            g_progress = genNow;
+            if (!g_quiet) g_progress = genNow;
             double f = bestFit;
             if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_fitness = f; }
             updateSnapshot(ctx, instancePart);

@@ -501,7 +501,7 @@ def main():
                     print(f"# finish: shared {rep.contact_before:.0f} -> {rep.contact_after:.0f}, moved {rep.moved}, in blocks {rep.paired}", flush=True)
                   m = measure(libs, case, layout, a.gap)
                   row = [tag, name, solver, f"{a.gap:g}", seed, len(layout), n, m["sheets"], f"{m['length']:.1f}", f"{m['cut_before']:.0f}",
-                       f"{m['cut_after']:.0f}", m["starts"], f"{m['contact']:.3f}", f"{m['free']:.3f}", f"{valid(case, layout, a.gap):.2g}", f"{secs:.1f}"]
+                       f"{m['cut_after']:.0f}", m["starts"], f"{m['contact']:.3f}", f"{m['free']:.3f}", f"{valid(case, layout, a.gap):.2g}", f"{secs:.3f}"]
                   line = "\t".join(map(str, row))
                   print(line, flush=True)
                   if out:
