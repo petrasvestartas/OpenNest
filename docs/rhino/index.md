@@ -56,7 +56,7 @@ then pick everything (parts **and** their markup) and press **Enter**. Click **`
 
 ### 4 · Read the result
 
-It solves on a background thread (the prompt shows the live progress) and **bakes** into three layers,
+It solves on a background thread (the prompt shows the live progress; **ESC** stops and keeps the best layout so far) and **bakes** into three layers,
 with a **sublayer per source layer** (name **and** colour copied) so your layer structure and by‑layer colours
 are preserved. If the parts don't fit, extra sheet copies are added to the **right** automatically.
 

@@ -16,6 +16,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   Mirror). See [Which solver?](docs/components/which_solver.md).
 - Files made with the old OpenNest Constructive component from a build of the source: the inputs Angles, Mirror and Max Sheets are gone.
   Use the options Rotations and Mirror, and Copies on Sheets.
+- **Much faster OpenNest2 with round and curved parts**, in Grasshopper and as **Engine** NFP of the command: a job with discs, rings and
+  frames that took minutes takes seconds. The layouts are the same.
+- ESC stops the `OpenNest` command while it nests and keeps the best layout so far. Before, the command could not be stopped.
 - The `OpenNest` command shows the progress of the Collision engine as well.
 - Fixed: in Grasshopper 2, Geometry (Surfaces) and Sheets (Surfaces) could read a surface wrongly the first time, so that a part was left
   out or lost its hole and other parts were placed on it. Every surface is now checked: outline and holes must be its complete boundary,

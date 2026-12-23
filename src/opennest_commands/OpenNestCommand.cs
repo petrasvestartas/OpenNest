@@ -205,20 +205,43 @@ namespace opennest_commands
                 try { if (nfp != null) nfp.static_solver(ref geoLocal); else run.Solve(); }
                 catch (Exception ex) { solveError = ex; }
             });
-            while (!task.IsCompleted)
+            // ESC ends the solve with the best layout so far, as in the Grasshopper components.
+            bool stopped = false;
+            EventHandler onEscape = (sender, e) =>
             {
-                string msg = $"OpenNest [{engineName}] solving…  " + (nfp != null ? $"gen {SafeGen(nfp)}/{s_nfpIter}" : run.ProgressText());
-                RhinoApp.SetCommandPrompt(msg + "   (Rhino stays responsive)");
-                try { Eto.Forms.Application.Instance?.RunIteration(); } catch { }   // cross-platform UI pump (Win + Mac)
-                System.Threading.Thread.Sleep(40);
+                stopped = true;
+                if (nfp != null) nfp.StopRequested = true; else run.Stop();
+            };
+            RhinoApp.EscapeKeyPressed += onEscape;
+            try
+            {
+                while (!task.IsCompleted)
+                {
+                    string msg = $"OpenNest [{engineName}] " + (nfp != null ? $"gen {SafeGen(nfp)}/{s_nfpIter}" : run.ProgressText());
+                    RhinoApp.SetCommandPrompt(msg + (stopped ? "   stopping…" : "   (ESC stops and keeps the best layout)"));
+                    // Rhino sees ESC only in its own message loop, not in the one of Eto.
+                    if (Rhino.Runtime.HostUtils.RunningOnOSX) try { Eto.Forms.Application.Instance?.RunIteration(); } catch { }
+                    RhinoApp.Wait();
+                    System.Threading.Thread.Sleep(40);
+                }
             }
+            finally { RhinoApp.EscapeKeyPressed -= onEscape; }
             if (solveError != null)
             {
                 RhinoApp.WriteLine("OpenNest: " + nest_lib.NestMessages.Failure(solveError));
                 return Result.Failure;
             }
             if (run != null) run.Assemble();
-            string leftOut = nest_lib.NestMessages.LeftOut(nfp != null ? nfp.output_polygon_sheet_ids : run.output_polygon_sheet_ids);
+            var sheetIds = nfp != null ? nfp.output_polygon_sheet_ids : run.output_polygon_sheet_ids;
+            string leftOut = nest_lib.NestMessages.LeftOut(sheetIds);
+            if (stopped)
+            {
+                // Parts can be missing because the solver had no time for them, not because they do not fit.
+                int missing = sheetIds.Sum(ids => ids.Count(id => id < 0));
+                RhinoApp.WriteLine("OpenNest: stopped, this is the best layout so far."
+                                   + (missing > 0 ? $" {missing} part(s) are not placed yet; let the solver run longer." : ""));
+                leftOut = null;
+            }
             if (leftOut != null) RhinoApp.WriteLine("OpenNest: " + leftOut);
 
             // 7) BAKE into layers, preserving Rhino object data (UI thread, one undo record).
