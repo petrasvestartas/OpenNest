@@ -16,6 +16,10 @@ One engine in **C++**, used from:
 | **AI assistants (MCP)** | `uvx opennest-mcp`, [guide](https://petrasvestartas.github.io/OpenNest/mcp/) |
 | **C++** | [C++ API](https://petrasvestartas.github.io/OpenNest/api/cpp/) |
 
+Sheets can have any shape:
+
+![Hexagon panels nested inside the outline of a rhino head](docs/assets/screenshot05.png)
+
 Documentation: **https://petrasvestartas.github.io/OpenNest/**
 
 ## License
