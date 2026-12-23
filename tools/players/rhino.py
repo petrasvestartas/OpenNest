@@ -153,7 +153,7 @@ def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0),
                 first[i] = a[0][0]
             out.append((i, a[0][0][0] - first[i][0] + shift[0], a[0][0][1] - first[i][1] + shift[1]))
         n = len({p[4] for p in places if p[4] >= 0})
-        layout = {"sh": out, "p": places, "info": count(places, noun=noun) + (note(r, places, values) if note else ""), "msg": {node: msg(r, n) if msg else f"{iterations(r, node)} gens  ->  {n} sheet(s)"},
+        layout = {"sh": out, "p": places, "info": count(places, noun=noun) + (note(r, places, values) if note else ""), "msg": {node: msg(r, n)} if msg else {},
                 "panels": {w[2]: "\n".join(map(str, ids)) for w in ex.wires if w[0] == node and w[1] == 4 and ex.nodes[w[2]].kind == "panel"}}
         return extend(r, places, layout) if extend else layout
     first = {}
