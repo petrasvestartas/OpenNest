@@ -368,3 +368,13 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
 // distance already in them settings->gap is 0. rotations: steps of the groups without their own number, 0 = any angle.
 // Returns the number of copies moved.
 ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report);
+
+// Two copies of a part as one block that a search can place as one part: two right triangles as a rectangle, two L
+// shapes or trapezoids as a tighter block. rotations: N > 0 = the part may only turn by steps of 360 / N degrees.
+// out8: angle of the first copy, turn of the second one against it (radians), dx, dy of the second copy's origin,
+// share of the upright box the block fills, the same for one part alone, 1 if the outline is that box, 0.
+// A block placed at angle a and (tx, ty) puts the first copy at a + angle and (tx, ty), the second one at
+// a + angle + turn and (tx, ty) + R(a) * (dx, dy). The copies keep `gap`.
+// Returns the points of the block's outer ring written to out_xy, negated when max_points is too small, 0 = no block.
+ON_API int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap,
+                         int max_points, double* out_xy, double* out8);

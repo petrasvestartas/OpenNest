@@ -481,3 +481,22 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
         return r.moved;
     });
 }
+
+ON_API int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap,
+                         int max_points, double* out_xy, double* out8) try {
+    if (ring_count <= 0 || !ring_sizes || !xy || !out8 || max_points < 0 || (max_points > 0 && !out_xy)) return ON_ERR_INPUT;
+    TidyGroup group;
+    group.rotations = rotations;
+    for (int r = 0; r < ring_count; xy += 2 * ring_sizes[r++]) {
+        if (ring_sizes[r] < 0) return ON_ERR_INPUT;
+        group.rings.emplace_back(xy, xy + 2 * ring_sizes[r]);
+    }
+    const PairBlock b = pair_block(group, gap);
+    const double values[8] = {b.angle, b.turn, b.dx, b.dy, b.fill, b.single_fill, b.rectangle ? 1.0 : 0.0, 0.0};
+    std::copy(values, values + 8, out8);
+    if (!b.ok) return 0;
+    const int n = static_cast<int>(b.outline.size() / 2);
+    if (n > max_points) return -n;
+    std::copy(b.outline.begin(), b.outline.end(), out_xy);
+    return n;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }

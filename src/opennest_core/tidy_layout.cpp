@@ -164,6 +164,125 @@ public:
          const TidySettings& settings)
         : groups_(groups), sheets_in_(sheets), copies_(copies), set_(settings) {}
 
+    // pair_block of tidy_layout.h for group 0. There are no sheets and no copies.
+    PairBlock block() {
+        PairBlock out;
+        if (groups_.empty() || groups_[0].rings.empty() || groups_[0].rings[0].size() < 6) return out;
+        const std::vector<double>& r = groups_[0].rings[0];
+        double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300, reach = 0, area = 0;
+        for (size_t i = 0; i + 1 < r.size(); i += 2) {
+            const size_t j = (i + 2) % r.size();
+            x0 = std::min(x0, r[i]); x1 = std::max(x1, r[i]); y0 = std::min(y0, r[i + 1]); y1 = std::max(y1, r[i + 1]);
+            reach = std::max(reach, std::hypot(r[i], r[i + 1]));
+            area += 0.5 * (r[i] * r[j + 1] - r[j] * r[i + 1]);
+        }
+        area = std::fabs(area);
+        const double size = std::hypot(x1 - x0, y1 - y0);
+        if (!(area > 0) || !(size > 0)) return out;
+        scale_ = std::ldexp(1.0, int(std::floor(std::log2(double(1 << 28) / (3 * reach + 2 * size + set_.gap)))));
+        tol_ = std::max(2.0, std::min(std::max(1e-4 * size, 3e-5), 2e-3 * size) * scale_);
+        limit_ = 2e7;
+        const int n = groups_[0].rotations;
+        // the part as drawn, and with its longest edge along an axis where its steps allow that
+        // measured with each of its main edge directions along an axis, whether or not its steps allow it to stand so
+        std::vector<double> bases;
+        {
+            const Shape& drawn = shapes_[shape_of(0, false, 0.0)];
+            if (drawn.edges.empty() || drawn.longest < 0.04 * drawn.perimeter) return out;     // round
+            struct Way { double snap, length; };
+            std::vector<Way> ways;
+            for (const Edge& e : drawn.edges) {
+                const double phi = std::atan2(e.y1 - e.y0, e.x1 - e.x0);
+                double snap = std::round(phi / (kPi / 2)) * (kPi / 2) - phi;
+                if (std::fabs(snap) <= 1e-7) snap = 0.0;
+                auto same = std::find_if(ways.begin(), ways.end(), [&](const Way& w) { return std::fabs(w.snap - snap) <= 1e-7; });
+                if (same == ways.end()) { ways.push_back({snap, 0.0}); same = ways.end() - 1; }
+                same->length += std::hypot(e.x1 - e.x0, e.y1 - e.y0);
+            }
+            std::stable_sort(ways.begin(), ways.end(), [](const Way& a, const Way& b) { return a.length > b.length; });
+            if (ways.size() > 3) ways.resize(3);
+            for (const Way& w : ways) if (w.length >= 0.15 * drawn.perimeter) bases.push_back(w.snap);
+            if (bases.empty()) return out;
+        }
+        const double units = area * scale_ * scale_;
+        double best_mutual = 0, bx = 0, by = 0;
+        int best_a = -1, best_b = -1;
+        for (double base : bases) {
+            const int a = shape_of(0, false, base);
+            {
+                const Rect64 k = shapes_[a].keep;
+                out.single_fill = std::max(out.single_fill, units / (double(k.Width()) * double(k.Height())));
+            }
+            for (double turn : turns(0)) {
+                if (work_ >= limit_) break;
+                const int b = shape_of(0, false, base + turn);
+                const Paths64& places = nfp(a, b);
+                const Shape &A = shapes_[a], &B = shapes_[b];
+                for (const Path64& path : places) {
+                    if (Area(path) < 0) continue;        // not inside a hole of the other copy
+                    for (const Point64& p : path) {
+                        const double w = double(std::max(A.keep.right, B.keep.right + p.x) - std::min(A.keep.left, B.keep.left + p.x));
+                        const double h = double(std::max(A.keep.bottom, B.keep.bottom + p.y) - std::min(A.keep.top, B.keep.top + p.y));
+                        const double fill = 2 * units / (w * h);
+                        if (fill < out.fill - 1e-6) continue;
+                        double m = 0;
+                        for (const Edge& e : B.edges)
+                            for (const Edge& q : A.edges) m += seg_contact(e.x0 + p.x, e.y0 + p.y, e.x1 + p.x, e.y1 + p.y, q, tol_);
+                        work_ += double(A.edges.size()) * double(B.edges.size());
+                        if (m < 0.1 * A.perimeter) continue;
+                        if (fill > out.fill + 1e-6 || m > best_mutual + 2 * tol_) {
+                            out.fill = fill; best_mutual = m; bx = double(p.x); by = double(p.y); best_a = a; best_b = b;
+                            out.angle = base; out.turn = turn;
+                        }
+                    }
+                }
+            }
+        }
+        if (best_a < 0) return out;
+        const Shape A = shapes_[best_a], B = shapes_[best_b];
+        seat_on(B, bx, by, [&](double, double, double, double, auto&& found) { for (const Edge& q : A.edges) found(q); });
+        const int64_t mx = std::llround(bx), my = std::llround(by);
+        const Rect64 box(std::min(A.keep.left, B.keep.left + mx), std::min(A.keep.top, B.keep.top + my),
+                         std::max(A.keep.right, B.keep.right + mx), std::max(A.keep.bottom, B.keep.bottom + my));
+        out.fill = 2 * units / (double(box.Width()) * double(box.Height()));
+        Path64 ring;
+        {
+            Paths64 both = A.rings;
+            for (const Path64& q : B.rings) both.push_back(TranslatePath(q, mx, my));
+            // closed over the few units left between the two, then drawn in again by the distance grown onto them
+            const double grown = 0.5 * set_.gap * scale_;
+            Paths64 joined = InflatePaths(InflatePaths(Union(both, FillRule::NonZero), 4.0, JoinType::Miter, EndType::Polygon, 4.0),
+                                          -4.0 - grown, JoinType::Miter, EndType::Polygon, 4.0);
+            Paths64 outer;
+            for (Path64& q : joined) if (Area(q) > 0) outer.push_back(std::move(q));
+            if (outer.size() != 1) return out;
+            ring = TrimCollinear(outer[0]);
+            if (ring.size() < 3) return out;
+            const Rect64 around = GetBounds(ring);
+            if (Area(ring) >= 0.985 * double(around.Width()) * double(around.Height())) {
+                // it fills its box: the box, which also holds both copies
+                out.rectangle = true;
+                const Rect64 all(std::min(around.left, box.left), std::min(around.top, box.top),
+                                 std::max(around.right, box.right), std::max(around.bottom, box.bottom));
+                ring = {{all.left, all.top}, {all.right, all.top}, {all.right, all.bottom}, {all.left, all.bottom}};
+            }
+        }
+        for (const Point64& q : ring) { out.outline.push_back(double(q.x) / scale_); out.outline.push_back(double(q.y) / scale_); }
+        out.dx = bx / scale_; out.dy = by / scale_;
+        const double steps = n > 0 ? out.angle / (2 * kPi / n) : 0.0;
+        if (std::fabs(steps - std::round(steps)) >= 1e-9) {
+            // the part may not stand as measured: the block is given with the first copy as drawn
+            const double c = std::cos(-out.angle), sn = std::sin(-out.angle);
+            const auto turn_back = [&](double& x, double& y) { const double u = c * x - sn * y; y = sn * x + c * y; x = u; };
+            for (size_t k = 0; k + 1 < out.outline.size(); k += 2) turn_back(out.outline[k], out.outline[k + 1]);
+            turn_back(out.dx, out.dy);
+            out.angle = 0;
+            out.rectangle = false;
+        }
+        out.ok = true;
+        return out;
+    }
+
     TidyReport run() {
         TidyReport report;
         double far = 1e-9;
@@ -843,6 +962,15 @@ private:
 };
 
 } // namespace
+
+PairBlock pair_block(const TidyGroup& group, double gap) {
+    const std::vector<TidyGroup> groups{group};
+    const std::vector<TidySheet> sheets;
+    std::vector<TidyCopy> copies;
+    TidySettings settings;
+    settings.gap = std::max(0.0, gap);
+    return Tidy(groups, sheets, copies, settings).block();
+}
 
 TidyReport tidy_layout(const std::vector<TidyGroup>& groups, const std::vector<TidySheet>& sheets,
                        std::vector<TidyCopy>& copies, const TidySettings& settings) {
