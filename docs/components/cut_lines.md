@@ -71,7 +71,8 @@ Start with OpenNest2, **Rotations** 4 for right angles. Length saved, mean of te
 
 ## Example file
 
-- [⬇ cut_lines.ghx](files/cut_lines/cut_lines.ghx) (Grasshopper 1)
+- [⬇ small_cut_lines.ghx](files/cut_lines/small_cut_lines.ghx) (Grasshopper 1), the example above
+- [⬇ cut_lines.ghx](files/cut_lines/cut_lines.ghx) (Grasshopper 1), the whole example
 - [⬇ cut_lines.ghz](files/examples_gh2/cut_lines/cut_lines.ghz) (Grasshopper 2)
 
 In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](../api/cpp/13_cut_lines.md) and [C#](../api/csharp/13_cut_lines.md).
@@ -79,8 +80,8 @@ In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](
 ??? note "Pictures from Rhino"
 
     <figure class="shot" markdown>
-    [![Rhino with a nested sheet and orange shared lines on the left, the Cut Lines definition in Grasshopper 1 on the right](img/cut_lines/workspace.webp)](img/cut_lines/workspace.webp){ target=_blank }
-    <figcaption markdown>Mixed parts. Orange: lines that two parts share. Without Cut Lines the laser cuts them twice.</figcaption>
+    [![20 rectangles, triangles and trapezoids that touch, with orange shared lines](img/cut_lines/cut_lines_rhino.webp)](img/cut_lines/cut_lines_rhino.webp){ target=_blank }
+    <figcaption markdown>Orange: lines that two parts share. Without Cut Lines the laser cuts them twice.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
@@ -96,8 +97,8 @@ In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](
     === "Grasshopper 1"
 
         <figure class="shot" markdown>
-        [![Grasshopper 1 definition: Sheets and Geometry, OpenNest2, Cut Lines and a panel with the length saved](img/cut_lines/cut_lines_canvas.webp)](img/cut_lines/cut_lines_canvas.webp){ target=_blank }
-        <figcaption markdown>Grasshopper 1. **Borders** and **Sheets** of the solver go into Cut Lines.</figcaption>
+        [![Grasshopper 1 definition: sheet and parts, OpenNest1, Cut Lines and a panel with the length saved](img/cut_lines/cut_lines_canvas.webp)](img/cut_lines/cut_lines_canvas.webp){ target=_blank }
+        <figcaption markdown>Grasshopper 1. **Geo** and **Sheets** of the solver go into Cut Lines.</figcaption>
         </figure>
 
     === "Grasshopper 2"

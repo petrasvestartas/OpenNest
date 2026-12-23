@@ -23,21 +23,17 @@ Makes the sheets from closed curves. A curve inside another one is a hole and st
 
 ## Example file
 
-- [⬇ sheets.ghx](files/sheets/sheets.ghx) (Grasshopper 1)
+- [⬇ small_sheets.ghx](files/sheets/small_sheets.ghx) (Grasshopper 1), the example above
+- [⬇ sheets.ghx](files/sheets/sheets.ghx) (Grasshopper 1), the whole example
 
 ??? note "Pictures from Rhino"
 
     <figure class="shot" markdown>
-    [![Rhino with five irregular nested sheets on the left and the Sheets definition in Grasshopper 1 on the right](img/sheets/workspace.webp)](img/sheets/workspace.webp){ target=_blank }
-    <figcaption markdown>The whole workspace: the nested sheets in Rhino, the definition in Grasshopper.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
     [![Grasshopper 1 definition with Sheets, Geometry and OpenNest2](img/sheets/sheets_canvas.webp)](img/sheets/sheets_canvas.webp){ target=_blank }
-    <figcaption markdown>Three outlines with holes go into **Polylines**. **Gap**, **Rows**, **Copies** and **Offset** have sliders.</figcaption>
+    <figcaption markdown>Three outlines with holes go into **Polylines**; **Copies** says how many of each.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![Square parts nested on five irregular sheets with holes](img/sheets/sheets_rhino.webp)](img/sheets/sheets_rhino.webp){ target=_blank }
+    [![Square parts nested on three irregular sheets with holes](img/sheets/sheets_rhino.webp)](img/sheets/sheets_rhino.webp){ target=_blank }
     <figcaption markdown>Irregular sheets. The solver keeps the parts out of the holes, and **Offset** keeps them away from the edges.</figcaption>
     </figure>

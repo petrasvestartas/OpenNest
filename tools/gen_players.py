@@ -145,11 +145,11 @@ def graph(ex, nodes, wires):
 class Example:
     """Built by a function in examples.py. Coordinates are model units until write()."""
 
-    def __init__(self, name, file, title, foot=None):
+    def __init__(self, name, file, title, foot=None, whole=None):
         self.name, self.file, self.title = name, file, title
         self.nodes, self.wires = ghx.read(os.path.join(DOCS, "components", "files", file))
         self.skip, self.panels, self.messages, self.why, self.about = set(), {}, {}, {}, {}
-        self.steps, self.shapes, self.inputs, self.solves, self.extra = [], [], [], [], {}
+        self.steps, self.shapes, self.inputs, self.solves, self.extra = [], [], [], [], {"whole": whole} if whole else {}
         self.foot = foot or "Stored results of the real solver. Your Rhino may show a slightly different one."
 
     def step(self, add, say, main=None, run=None):
@@ -243,6 +243,13 @@ class Example:
         data = {"id": self.name, "title": self.title, "file": self.file, "q": q, "foot": self.foot, "nodes": nodes, "wires": self.wires, "groups": groups, "help": {n: page_help(n) for n in sorted(names)},
                 "why": self.why, "about": self.about, "steps": [{k: v for k, v in s.items() if v is not None} for s in self.steps], "shapes": shapes, "inputs": self.inputs,
                 "solves": [s | {"layouts": {k: layout(v) for k, v in s["layouts"].items()}} | ({"live": s["live"] | {"sheets": layout({"sh": s["live"]["sheets"]})["sh"]}} if s.get("live") else {}) for s in self.solves]} | self.extra
+        import rhino
+        kinds = rhino.kinds(self)
+        if kinds:
+            data["wires"] = [[*w, k] for w, k in zip(self.wires, kinds)]
+        photos = os.path.join(OUT, self.name + "_gh1.json")   # tools/players/photos.py
+        if os.path.exists(photos):
+            data["photo"] = json.load(open(photos, encoding="utf-8"))
         data = {k: v for k, v in data.items() if v not in ({}, None)}
         text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
         os.makedirs(OUT, exist_ok=True)

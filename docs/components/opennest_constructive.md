@@ -72,13 +72,9 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
 **Files to download:**
 
-- [⬇ opennestconstructive.ghx](files/opennest_constructive/opennestconstructive.ghx) (Grasshopper 1)
+- [⬇ small_opennestconstructive.ghx](files/opennest_constructive/small_opennestconstructive.ghx) (Grasshopper 1), the example above
+- [⬇ opennestconstructive.ghx](files/opennest_constructive/opennestconstructive.ghx) (Grasshopper 1), the whole example
 - [⬇ opennestconstructive.ghz](files/examples_gh2/opennest_constructive/opennestconstructive.ghz) (Grasshopper 2)
-
-<figure class="shot" markdown>
-[![Rhino with two nested sheets on the left and the OpenNestConstructive definition in Grasshopper 1 on the right](img/opennest_constructive/workspace.webp)](img/opennest_constructive/workspace.webp){ target=_blank }
-<figcaption markdown>The whole workspace: the nested sheets in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
-</figure>
 
 === "Grasshopper 1"
 
@@ -88,8 +84,8 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
     </figure>
 
     <figure class="shot" markdown>
-    [![Frames, rings and other parts nested on two sheets, small parts lie in the holes of larger ones](img/opennest_constructive/opennestconstructive_rhino.webp)](img/opennest_constructive/opennestconstructive_rhino.webp){ target=_blank }
-    <figcaption markdown>47 parts, 6 of them with holes, on two sheets. Discs and other small parts lie in the holes and notches of the larger ones. **Offset** 5 keeps the gaps.</figcaption>
+    [![Frames, rings and other parts nested on one sheet, small parts lie in the holes of larger ones](img/opennest_constructive/opennestconstructive_rhino.webp)](img/opennest_constructive/opennestconstructive_rhino.webp){ target=_blank }
+    <figcaption markdown>47 parts, 6 of them with holes, on one sheet. Discs and other small parts lie in the holes and notches of the larger ones. **Offset** 5 keeps the gaps.</figcaption>
     </figure>
 
 === "Grasshopper 2"

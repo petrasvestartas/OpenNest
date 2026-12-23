@@ -6,7 +6,7 @@ import geo
 import numpy as np
 import pack3d
 import rhino3dm
-from examples import control, example
+from examples import control, example, moved
 from gen_players import DOCS, Example
 from shapely.geometry import box as area_of
 from rhino import Result, Scene, box, flat, nest, outlines, xy
@@ -60,21 +60,14 @@ def model(path):
 # ---- parts and sheets ----------------------------------------------------------------------------------------------
 @example
 def geometry():
-    ex = Example("geometry", "geometry/geometry.ghx", "Geometry with outlines and attributes")
-    r = first(ex, "geometry", "2-0")
-    for n in (1, 3, 5, 22):
-        given(ex, r, n)
-    for n in (10, 12, 13):
-        size = r.all(1)[0]
-        ex.inputs.append({"n": n, "s": [ex.shape([q]) for o in r.all(n) for q in outlines(o, xy(size))], "role": "accent"})
-    nest(ex, "geometry", 35, [("Offset", 20, {"help": "The gap between two parts is twice this value."}), ("Copies", 1)], run=34, sheets=30, uses=(1, 3, 5, 10, 12, 13), gap=lambda v: 2 * v["Offset"], edge=lambda v: v["Offset"])
-    ex.step([1, 3, 5, 7, 2], "Outlines, one branch per part. The first one has a hole.")
-    ex.step([10, 12, 13, 8, 9], "**Attributes** move along: a line, a surface, points. Same branch, same part.")
-    ex.step([4, 6, 32, 33, 36], "**Geometry** makes the parts.")
-    ex.step([22, 24, 26, 25, 30], "**Sheets** makes the material.")
-    ex.step([35], "**OpenNest2** nests them.")
-    ex.step([34], "Set **Run** to True.", run=[0], main=35)
-    ex.step([20, 29, 31], "Every attribute went with its part.", main=35)
+    ex = Example("geometry", "geometry/small_geometry.ghx", "Geometry: parts and copies", whole="geometry/geometry.ghx")
+    given(ex, first(ex, "geometry", "2-0"), 3)
+    nest(ex, "geometry", 2, [("Copies", 6), ("Offset", 0, {"help": "The gap between two parts is twice this value."})], run=5, sheets=0, uses=(3,), gap=lambda v: 2 * v["Offset"], edge=lambda v: v["Offset"])
+    ex.step([3, 1], "**Geometry** turns outlines into parts. An outline inside another one is a hole.")
+    ex.step([4], "**Copies**: how many of each.", main=1)
+    ex.step([0], "**Sheets**, here with a stored outline.")
+    ex.step([2], "**OpenNest2** nests them.")
+    ex.step([5], "Set **Run** to True.", run=[0], main=2)
     return ex
 
 
@@ -152,16 +145,13 @@ def rotation_per_part():
 
 @example
 def sheets():
-    ex = Example("sheets", "sheets/sheets.ghx", "Sheets with holes and an offset")
-    r = first(ex, "sheets", "1-0")
-    for n in (2, 3, 4, 6):
-        given(ex, r, n)
-    nest(ex, "sheets", 20, [("Offset of Sheets", 3), ("Gap", 10)], run=21, sheets=17, uses=(2, 3, 4, 6), grow=lambda v: v["Offset of Sheets"], gap=lambda v: 40, edge=lambda v: 20 + v["Offset of Sheets"])
-    ex.step([2, 3, 4, 5, 10], "Three sheets. A curve inside another one is a hole.")
-    ex.step([11, 12, 13, 18, 17], "**Copies** is the total: 20 sheets, the three in turn.")
-    ex.step([6, 7, 8, 19, 22], "100 square parts.")
-    ex.step([20], "**OpenNest2** takes both.")
-    ex.step([21], "Set **Run** to True. Holes stay empty.", run=[0], main=20)
+    ex = Example("sheets", "sheets/small_sheets.ghx", "Sheets of any shape, with holes", whole="sheets/sheets.ghx")
+    given(ex, first(ex, "sheets", "1"), 3)
+    nest(ex, "sheets", 2, [("Offset of Sheets", 10, {"help": "Distance to the edge and to the holes."})], run=5, sheets=0, grow=lambda v: v["Offset of Sheets"], gap=lambda v: 10, edge=lambda v: 5 + v["Offset of Sheets"])
+    ex.step([3, 0], "**Sheets** takes any outline. A curve inside another one is a hole.")
+    ex.step([4], "**Copies** is the total: 3 sheets.", main=0)
+    ex.step([1, 2], "80 square parts.", main=1)
+    ex.step([5], "Set **Run** to True. Holes stay empty.", run=[0], main=2)
     return ex
 
 
@@ -203,27 +193,35 @@ def merge():
 
 @example
 def order_of_parts():
-    ex = Example("order_of_parts", "opennest2/order_of_parts.ghx", "Twelve parts, free and in their order")
-    ex.skip = {19}
-    r = first(ex, "order_of_parts")
-    given(ex, r, 0)
-    given(ex, r, 1)
-    down = 1.35 * max(y for _, y in xy(r.all(0)[0]))
-    ex.extra["apart"] = [0, 4, 6]
-    nest(ex, "order_of_parts", 6, run=7, sheets=3, uses=(1,), title="Free")
-    nest(ex, "order_of_parts", 10, run=11, uses=(1,), shift=(0, -down), title="Input Order")
-    nest(ex, "order_of_parts", 14, run=16, uses=(1,), shift=(0, -2 * down), title="OpenNest1")
-    ex.step([0, 3], "The sheets.")
-    ex.step([1, 2, 4], "Twelve parts, number 1 first. **Keep Order** keeps the outputs in that order.")
-    ex.step([6, 8], "**Input Order** is Off: the solver chooses.", main=6)
-    ex.step([7], "Set **Run** to True.", run=[0], main=6)
-    ex.step([10, 12], "The same parts, **Input Order** On.", main=10)
-    ex.step([11], "1, 2, 3 …: now one sheet more.", run=[1], main=10)
-    ex.step([15, 14, 17, 16], "**OpenNest1** has it as an input. It reads holes only from surfaces.", run=[2], main=14)
+    ex = Example("order_of_parts", "opennest2/order_of_parts.ghx", "Twelve parts in their order")
+    given(ex, first(ex, "order_of_parts", "1"), 2)
+    nest(ex, "order_of_parts", 0, [("Input Order", True, {"names": ["Off", "On"]})], run=3, uses=(2,), msg=fitness(), gap=lambda v: 1, edge=lambda v: 1)
+    ex.step([1, 2, 0], "Twelve parts, number 1 first.")
+    ex.step([4], "**Input Order**: True places them one after another.", main=0)
+    ex.step([3], "Set **Run** to True.", run=[0], main=0)
     return ex
 
 
 # ---- solvers -------------------------------------------------------------------------------------------------------
+@example
+def cut_lines():
+    ex = Example("cut_lines", "cut_lines/small_cut_lines.ghx", "Cut Lines after a solver", whole="cut_lines/cut_lines.ghx")
+    r = first(ex, "cut_lines", "0")
+    given(ex, r, 1)
+    given(ex, r, 2)
+
+    def lines(r, places, layout):
+        parts, sheets = [rings for rings, _, _ in ex.shapes], [moved(ex.shapes[i][0], x, y) for i, x, y in layout["sh"]]
+        more, saved = examples.laser(places, parts, sheets, examples.LIBS)
+        return layout | more | {"info": f"{saved:.1f} % less to cut", "msg": layout["msg"] | {4: r.node(4)["msg"]}, "panels": {5: r.all(4, 2)[0]}}
+    nest(ex, "cut_lines", 0, [("Spacing", 0, {"help": "With a gap, no line is shared."})], run=3, uses=(1, 2), msg=fitness(), gap=lambda v: v["Spacing"], edge=lambda v: v["Spacing"], extend=lines)
+    ex.step([1, 2, 0], "A solver with **Spacing** 0: the parts touch.")
+    ex.step([4], "**Cut Lines** takes **Geo** and **Sheets**. Lines on the sheet edge need no cut.")
+    ex.step([5], "**Saved** shows how much shorter the cut is.", main=4)
+    ex.step([3], "Set **Run** to True, then start the laser.", run=[0], main=0)
+    return ex
+
+
 @example
 def nest_options():
     ex = Example("nest_options", "nest_options/nest_options.ghx", "NestOptions for OpenNest2")
@@ -253,44 +251,52 @@ def normal(p):
     return [v / m for v in n]
 
 
+def fitness():
+    """OpenNest1 shows its own measure under the component."""
+    return lambda r, n: r.node(next(x.i for x in r.ex.nodes if x.name == "OpenNest1"))["msg"]
+
+
 @example
 def opennest1():
-    ex = Example("opennest1", "opennest1/opennest1.ghx", "OpenNest1: the panels of a dome")
-    r = first(ex, "opennest1", "2-0")
-    seen(ex, 1, dome(ex, 1, r, 1)[1])
-    nest(ex, "opennest1", 9, [("Rotations", 4), ("Seed", 1)], run=7, uses=(1,), gap=lambda v: 1, edge=lambda v: 1)
-    ex.step([1, 2], "**Project** makes the 61 panels of a dome flat.")
-    ex.step([3], "**Pack Objects** lays them on the XY plane.")
-    ex.step([0, 9], "**OpenNest1** takes the sheet and the curves directly.")
-    ex.step([8], "**Reset** starts again.", main=9)
-    ex.step([7], "Set **Run** to True. The sheet is repeated as needed.", run=[0], main=9)
+    ex = Example("opennest1", "opennest1/small_opennest1.ghx", "OpenNest1", whole="opennest1/opennest1.ghx")
+    given(ex, first(ex, "opennest1", "0-2"), 1)
+    given(ex, first(ex, "opennest1", "0-2"), 2)
+    nest(ex, "opennest1", 0, [("Spacing", 1), ("Rotations", 4)], run=3, uses=(1, 2), msg=fitness(), gap=lambda v: v["Spacing"], edge=lambda v: v["Spacing"])
+    ex.step([1, 2], "A sheet and 26 parts.")
+    ex.step([0], "**OpenNest1** takes both directly.")
+    ex.step([3], "Set **Run** to True. The sheet is repeated as needed.", run=[0], main=0)
     return ex
 
 
 @example
 def opennest_collision():
-    ex = Example("opennest_collision", "opennest_collision/opennestcollision.ghx", "OpenNestCollision")
+    ex = Example("opennest_collision", "opennest_collision/small_opennestcollision.ghx", "OpenNestCollision", whole="opennest_collision/opennestcollision.ghx")
     r = first(ex, "opennest_collision", "2")
-    given(ex, r, 5)
-    nest(ex, "opennest_collision", 10, [("Iterations", 10000, {"help": "More iterations, denser layouts."})], run=8, sheets=7, uses=(5,), msg=short)
-    ex.step([2, 4, 3, 7], "**Sheets** from a rectangle.")
-    ex.step([5, 9], "**Geometry** with 48 parts.")
-    ex.step([10, 6], "**OpenNestCollision** pushes the parts until none overlap.", main=10)
-    ex.step([8], "Set **Run** to True.", run=[0], main=10)
+    given(ex, r, 3)
+    given(ex, r, 4)
+    nest(ex, "opennest_collision", 2, [("Iterations", 4000, {"help": "More iterations, denser layouts."})], run=5, sheets=0, uses=(4,), msg=rounds)
+    ex.step([3, 0], "**Sheets** takes the outline.")
+    ex.step([4, 1], "**Geometry** takes 48 curved parts.")
+    ex.step([2], "**OpenNestCollision** pushes them until none overlap.")
+    ex.step([5], "Set **Run** to True.", run=[0], main=2)
     return ex
+
+
+def rounds(r, n):
+    return r.node(2)["msg"].replace("→", "->")
 
 
 @example
 def opennest_constructive():
-    ex = Example("opennest_constructive", "opennest_constructive/opennestconstructive.ghx", "OpenNestConstructive")
-    r = first(ex, "opennest_constructive", "1-1")
-    given(ex, r, 0)
+    ex = Example("opennest_constructive", "opennest_constructive/small_opennestconstructive.ghx", "OpenNestConstructive", whole="opennest_constructive/opennestconstructive.ghx")
+    r = first(ex, "opennest_constructive", "1")
+    given(ex, r, 3)
     given(ex, r, 4)
-    nest(ex, "opennest_constructive", 7, [("Offset", 5, {"help": "The gap between two parts is twice this value."}), ("Seconds", 10)], run=9, sheets=1, uses=(4,), msg=short, gap=lambda v: 2 * v["Offset"], edge=lambda v: v["Offset"])
-    ex.step([0, 2, 3, 1], "Four equal sheets.")
-    ex.step([4, 6, 5], "47 parts, 10 apart.")
-    ex.step([7, 8], "**OpenNestConstructive** places one part after another, the large ones first.", main=7)
-    ex.step([9], "Set **Run** to True.", run=[0], main=7)
+    nest(ex, "opennest_constructive", 2, [("Offset", 5, {"help": "The gap between two parts is twice this value."})], run=5, sheets=0, uses=(4,), msg=lambda r, n: f"10 s  ->  {n} sheet(s)", gap=lambda v: 2 * v["Offset"], edge=lambda v: v["Offset"])
+    ex.step([3, 0], "**Sheets** takes the outline.")
+    ex.step([4, 1], "**Geometry** takes 47 parts.")
+    ex.step([2], "**OpenNestConstructive** places one after another, the large ones first.")
+    ex.step([5], "Set **Run** to True.", run=[0], main=2)
     return ex
 
 

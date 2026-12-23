@@ -26,24 +26,20 @@ Prepares curves as parts: outlines, holes and what is drawn on them.
 
 ## Example file
 
-- [⬇ geometry.ghx](files/geometry/geometry.ghx) (Grasshopper 1)
+- [⬇ small_geometry.ghx](files/geometry/small_geometry.ghx) (Grasshopper 1), the example above
+- [⬇ geometry.ghx](files/geometry/geometry.ghx) (Grasshopper 1), the whole example
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1)
 
 ??? note "Pictures from Rhino"
 
     <figure class="shot" markdown>
-    [![Rhino with three nested parts on the left and the Geometry definition in Grasshopper 1 on the right](img/geometry/workspace.webp)](img/geometry/workspace.webp){ target=_blank }
-    <figcaption markdown>The whole workspace: the nested parts in Rhino, the definition in Grasshopper.</figcaption>
+    [![Grasshopper 1 definition with Sheets, Geometry and OpenNest2](img/geometry/geometry_canvas.webp)](img/geometry/geometry_canvas.webp){ target=_blank }
+    <figcaption markdown>The outlines go into **Outlines**, the number of each part into **Copies**.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![Grasshopper 1 definition with Geometry, its outlines and its attributes](img/geometry/geometry_canvas.webp)](img/geometry/geometry_canvas.webp){ target=_blank }
-    <figcaption markdown>The outlines go into **Outlines** and the engraving into **Attributes**, both as data trees: branch i of one belongs to branch i of the other.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Three nested parts with holes, engraving lines and points](img/geometry/geometry_rhino.webp)](img/geometry/geometry_rhino.webp){ target=_blank }
-    <figcaption markdown>The nested parts keep their hole, their engraving lines and their points. The sheet goes on to the right.</figcaption>
+    [![18 nested parts, small ones lie in the holes of the frames](img/geometry/geometry_rhino.webp)](img/geometry/geometry_rhino.webp){ target=_blank }
+    <figcaption markdown>Three outlines, six copies of each. The frames keep their holes, and small parts go in.</figcaption>
     </figure>
 
 ### One value per part
