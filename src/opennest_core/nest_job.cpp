@@ -348,7 +348,8 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
     std::vector<Instance> other = nfp_batch(batch, settings, seconds);
     const int left_b = left_and_used(other).first;
     if (left_b > left || (left_b == left && material(other) >= material_now * (1 - 1e-9))) return false;
-    // into the order of the given result (flats holds only the last run of sheets of different shape): a copy per entry, the copies of a group as the engine gave them
+    // into the order of the given result (flats holds only the last run of sheets of different shape): a copy
+    // per entry, the copies of a group as the engine gave them
     std::map<int, std::vector<Instance>> by_group;
     for (auto it = other.rbegin(); it != other.rend(); ++it) by_group[it->group].push_back(*it);
     std::vector<Instance> parts;

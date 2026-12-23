@@ -44,7 +44,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   and before the others.
 - OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
   sheets had to be the same rectangle.
-- C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 9).
+- C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 10).
 
 ## [2.106.0.0] - 2026-12-23
 - New component [Geometry (Solids)](docs/components/geometry_solids.md) for Grasshopper 1 and 2: a model of flat plates in, parts for the
