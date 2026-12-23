@@ -24,7 +24,7 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 - `input_order`: parts are placed in the order given, all copies of one part together. A later part may still fill a gap on an earlier sheet.
   Usually needs more material. Only `nfp`.
 - `time_limit`: 10 to 20 seconds for a first look, 60 to 300 for material that matters. Many parts with many points need more.
-- Sheets: give as many as are in stock. The solver uses as few as it can.
+- Sheets: give as many as are in stock. The solver uses as few as it can and fills them in the order given. Put a leftover first to use it up.
 
 ## Cut shared edges once
 

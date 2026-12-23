@@ -66,6 +66,7 @@ OpenNest places parts on sheets with little waste: laser, plasma and water jet c
 For a DXF, SVG or session file call inspect_parts first and tell the user about broken outlines or a missing unit. Then call nest.
 Ask for the sheet size and the spacing if the user did not give them. Lengths are in one unit per job.
 Always look at check.ok, not_placed and the picture of a result before you call it done. Paths must be absolute.
+The user may not see the picture, for example in a terminal: offer a .png in output_files.
 The resource opennest://guide says which solver and settings suit which job."""
 
 mcp = MCPServer("opennest", title="OpenNest", version=__version__, instructions=INSTRUCTIONS, website_url="https://petrasvestartas.github.io/OpenNest/mcp/", log_level="WARNING")
@@ -79,7 +80,7 @@ File = Annotated[
 Options = Annotated[FileOptions | None, Field(description="How to read the file: unit, layers, copies, settings of single parts.")]
 Sheets = Annotated[
     list[SheetIn] | None,
-    Field(description="Sheets in stock. Not needed if they are drawn in the file, on a layer or group named SHEET or SHEETS or on file_options.sheet_layer.", max_length=200),
+    Field(description="Sheets in stock. They are filled in the order given: put a leftover first to use it up. Not needed if they are drawn in the file, on a layer or group named SHEET or SHEETS or on file_options.sheet_layer.", max_length=200),
 ]
 Spacing = Annotated[Length | None, Field(description="Smallest distance between parts, for example the cut width. Default 0, or the value in a session file.")]
 Margin = Annotated[Length | None, Field(description="Smallest distance from parts to the edge and holes of the sheet. Default: same as spacing.")]
@@ -114,8 +115,8 @@ Outputs = Annotated[
     list[str] | None,
     Field(
         max_length=10,
-        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS; see cut_shared_once), .pb (session for laika_cpp and its viewer), "
-        ".json (complete layout, for validate_layout), .png.",
+        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, and MARKS for engraving found in the input file; part numbers are not drawn; see cut_shared_once), .pb (session for laika_cpp and its viewer), "
+        ".json (complete layout, for validate_layout), .png (the picture).",
     ),
 ]
 

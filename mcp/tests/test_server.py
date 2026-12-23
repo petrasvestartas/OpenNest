@@ -117,6 +117,20 @@ async def test_input_order_and_reasons():
         assert "input order" in await error(client, "nest", job | {"solver": "collision"})
 
 
+@pytest.mark.parametrize("solver", ["nfp", "collision"])
+async def test_sheets_fill_in_the_order_given(solver):
+    """A leftover given first is used up, given last it is only used if needed. The description of `sheets` says so."""
+    small, large = {"width": 300, "height": 220}, {"width": 1000, "height": 500}
+    job = {"parts": [{"width": 200, "height": 100, "copies": 6}], "spacing": 2, "solver": solver, "time_limit": 3, "picture": False}
+    async with connect() as client:
+        first = (await call(client, "nest", job | {"sheets": [small, large]})).structured_content
+        assert [(s["sheet"], s["width"]) for s in first["sheets"]] == [(1, 300), (2, 1000)] and first["placed"] == 6
+        last = (await call(client, "nest", job | {"sheets": [large, small]})).structured_content
+        assert [s["width"] for s in last["sheets"]] == [1000] and last["placed"] == 6
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+        assert "in the order given" in tools["nest"].input_schema["properties"]["sheets"]["description"]
+
+
 @pytest.mark.parametrize("units, factor", [("mm", 1.0), ("in", 1 / 25.4), ("m", 0.001)])
 async def test_files_in_and_out(tmp_path, bracket_dxf, units, factor):
     """A millimetre drawing nested in another unit, written to every format, and checked again from each file."""
