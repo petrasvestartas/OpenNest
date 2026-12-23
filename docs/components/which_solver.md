@@ -6,7 +6,7 @@ Start with OpenNest2. If a sheet matters, run a second one: the differences are 
 | --- | --- |
 | [OpenNest2](opennest2.md) | Most jobs, rectangles, a [given order](fixed_order.md) |
 | [OpenNestCollision](opennest_collision.md) | Curved parts at any angle, one long strip |
-| [OpenNestConstructive](opennest_constructive.md) | Many equal rectangular sheets, a time limit |
+| [OpenNestConstructive](opennest_constructive.md) | Many equal sheets, a time limit |
 | [OpenNest1](opennest1.md) | Quick tests with few settings |
 | [OpenNest3D](opennest3d.md) | Meshes in a box |
 
