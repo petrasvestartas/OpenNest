@@ -22,7 +22,7 @@
       <chunks count="5">
         <chunk name="DocumentHeader">
           <items count="5">
-            <item name="DocumentID" type_name="gh_guid" type_code="9">e20b863e-70f0-4211-bc7f-d713bc9ce2f7</item>
+            <item name="DocumentID" type_name="gh_guid" type_code="9">8d01c1db-9f04-4da9-ba14-07153c8f5858</item>
             <item name="Preview" type_name="gh_string" type_code="10">Shaded</item>
             <item name="PreviewMeshType" type_name="gh_int32" type_code="3">1</item>
             <item name="PreviewNormal" type_name="gh_drawing_color" type_code="36">
@@ -35,7 +35,7 @@
         </chunk>
         <chunk name="DefinitionProperties">
           <items count="4">
-            <item name="Date" type_name="gh_date" type_code="8">639336256798697000</item>
+            <item name="Date" type_name="gh_date" type_code="8">639336267825790469</item>
             <item name="Description" type_name="gh_string" type_code="10"></item>
             <item name="KeepOpen" type_name="gh_bool" type_code="1">false</item>
             <item name="Name" type_name="gh_string" type_code="10"></item>
@@ -107,7 +107,7 @@
                 <chunk name="Container">
                   <items count="4">
                     <item name="Description" type_name="gh_string" type_code="10">Defines the sheets to nest onto (with optional holes) from closed polylines; supports gap, rows and copies.</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">c347cc0b-f5cf-4fd0-a833-f5c22167c926</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">23e167dd-5bbf-42f8-b101-9386660a51b6</item>
                     <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                   </items>
@@ -143,11 +143,11 @@
                           <items count="8">
                             <item name="Access" type_name="gh_int32" type_code="3">2</item>
                             <item name="Description" type_name="gh_string" type_code="10">Closed sheet outlines. Curved ones become polylines that stay inside the sheet. A curve inside another one in the same branch is a hole.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">d641775c-895a-4334-a389-d7da63bf831c</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">1cccf33e-1200-453b-840b-5680df2fdabd</item>
                             <item name="Name" type_name="gh_string" type_code="10">Polylines</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Polylines</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                            <item name="Source" index="0" type_name="gh_guid" type_code="9">0a4e46bc-4596-473b-b357-7af1aeb8f2c4</item>
+                            <item name="Source" index="0" type_name="gh_guid" type_code="9">9742cf8c-50f5-4581-b12a-3ca1a947c027</item>
                             <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                           </items>
                           <chunks count="1">
@@ -171,11 +171,11 @@
                           <items count="8">
                             <item name="Access" type_name="gh_int32" type_code="3">1</item>
                             <item name="Description" type_name="gh_string" type_code="10">Gap between sheets.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">d9f8334c-d962-42c4-aed0-357eeaf529eb</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">eb566e9d-353d-4f43-9f72-ec6a4f36bb7b</item>
                             <item name="Name" type_name="gh_string" type_code="10">Gap</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Gap</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="Source" index="0" type_name="gh_guid" type_code="9">9b86c38d-6660-4df9-b432-d3c1a5562e58</item>
+                            <item name="Source" index="0" type_name="gh_guid" type_code="9">ad4b07b2-0636-410d-b409-d5be53e16765</item>
                             <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                           </items>
                           <chunks count="2">
@@ -219,7 +219,7 @@
                           <items count="7">
                             <item name="Access" type_name="gh_int32" type_code="3">1</item>
                             <item name="Description" type_name="gh_string" type_code="10">Number of sheets per row; a list sets each row in turn. Empty = one row.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">696c2ffb-1e9b-4d34-a443-6b080e146849</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">1e30d092-15bf-4b18-89da-e8666e5a1724</item>
                             <item name="Name" type_name="gh_string" type_code="10">Rows</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Rows</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -245,11 +245,11 @@
                         <chunk name="InputParam" index="3">
                           <items count="7">
                             <item name="Description" type_name="gh_string" type_code="10">TOTAL number of sheets, not copies of each: several different sheets are repeated in turn until this number is reached. Empty = 100.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">c52c0322-4e88-4cb3-b038-2643d0ce69fc</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">12bb6c6f-6c73-41ca-9cbb-54fe1be63e14</item>
                             <item name="Name" type_name="gh_string" type_code="10">Copies</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Copies</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="Source" index="0" type_name="gh_guid" type_code="9">c0ebd193-40ff-4176-a824-df1a1768f77a</item>
+                            <item name="Source" index="0" type_name="gh_guid" type_code="9">1485479f-8193-4db3-8d06-355ceb52c19e</item>
                             <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                           </items>
                           <chunks count="1">
@@ -272,7 +272,7 @@
                         <chunk name="InputParam" index="4">
                           <items count="6">
                             <item name="Description" type_name="gh_string" type_code="10">Inward MARGIN for nesting (model units; 0 = OFF, fast). Parts keep this setback from the sheet edge; any sheet holes grow by it.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">c0535a98-5a7a-48a0-bb59-66e6a2d68f6c</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">fba83cbe-8c62-462c-9159-c2550b13f5b0</item>
                             <item name="Name" type_name="gh_string" type_code="10">Offset</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Offset</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -318,7 +318,7 @@
                         <chunk name="OutputParam" index="0">
                           <items count="6">
                             <item name="Description" type_name="gh_string" type_code="10">OpenNest nest_sheets data type.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">307d80cd-fc7a-487b-a453-a19a645b8a96</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">b2aa704f-3363-4ffd-bb0f-8b646c8a3c4a</item>
                             <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -345,7 +345,7 @@
                           <items count="7">
                             <item name="Access" type_name="gh_int32" type_code="3">2</item>
                             <item name="Description" type_name="gh_string" type_code="10">Generated sheet outline polylines.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">580510fc-4880-4e23-b908-07cb9fadf56f</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">2ad8fd3b-9a71-499b-bdd7-fbe84dac909f</item>
                             <item name="Name" type_name="gh_string" type_code="10">Polylines</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Polylines</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -383,7 +383,7 @@
                 <chunk name="Container">
                   <items count="6">
                     <item name="Description" type_name="gh_string" type_code="10">Contains a collection of generic curves</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">0a4e46bc-4596-473b-b357-7af1aeb8f2c4</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">9742cf8c-50f5-4581-b12a-3ca1a947c027</item>
                     <item name="Name" type_name="gh_string" type_code="10">Curve</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Sheet 1200 x 800</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -442,7 +442,7 @@
                 <chunk name="Container">
                   <items count="6">
                     <item name="Description" type_name="gh_string" type_code="10">Numeric slider for single values</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">9b86c38d-6660-4df9-b432-d3c1a5562e58</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">ad4b07b2-0636-410d-b409-d5be53e16765</item>
                     <item name="Name" type_name="gh_string" type_code="10">Number Slider</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Gap</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -483,7 +483,7 @@
                 <chunk name="Container">
                   <items count="6">
                     <item name="Description" type_name="gh_string" type_code="10">Numeric slider for single values</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">c0ebd193-40ff-4176-a824-df1a1768f77a</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">1485479f-8193-4db3-8d06-355ceb52c19e</item>
                     <item name="Name" type_name="gh_string" type_code="10">Number Slider</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Copies</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -525,7 +525,7 @@
                 <chunk name="Container">
                   <items count="4">
                     <item name="Description" type_name="gh_string" type_code="10">Prepares parts for nesting: separates outlines (with holes) from attached attributes; optional simplify, convex hull and copies.</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">e317dd08-fcdb-42c3-98c1-1d7fa2a05fd8</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">3b3f4854-448d-4de4-9ae9-4c4c1c433f09</item>
                     <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
                   </items>
@@ -566,11 +566,11 @@
                             <item name="Description" type_name="gh_string" type_code="10">Closed curves OR planar surfaces (cast per type internally).
 For parts with holes, put each part (outline and its holes) in its own data-tree branch.
 In a flat list, a curve inside another curve is taken as its hole.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">ce7aea2b-1c5e-448e-a63c-bf94bd80e433</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">5dac16eb-77b7-44a6-9898-3c6ca7558b48</item>
                             <item name="Name" type_name="gh_string" type_code="10">Outlines</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Outlines</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                            <item name="Source" index="0" type_name="gh_guid" type_code="9">8e1c5a91-b333-47b4-834f-b4b2ad1ec4fd</item>
+                            <item name="Source" index="0" type_name="gh_guid" type_code="9">8d416569-bdd3-4c68-930d-4447e65fccc1</item>
                             <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                           </items>
                           <chunks count="1">
@@ -596,7 +596,7 @@ In a flat list, a curve inside another curve is taken as its hole.</item>
 0 = keep every vertex; curves are sampled finely.
 x&gt;0 = simplify: curves are divided into pieces of about this length and smaller details are dropped. Faster to nest; keep it small compared with the notches other parts must fit into.
 x&lt;0 = automatic: curves are sampled finely and straight runs are merged (the size of the number has no effect).</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">1d991b5c-8082-451a-9b29-eb6e7ac91087</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">411ab5d6-b05e-4d5f-aba7-d718247cb822</item>
                             <item name="Name" type_name="gh_string" type_code="10">Simplify</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Simplify</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -642,7 +642,7 @@ x&lt;0 = automatic: curves are sampled finely and straight runs are merged (the 
                         <chunk name="InputParam" index="2">
                           <items count="6">
                             <item name="Description" type_name="gh_string" type_code="10">Replace each outline with its convex hull for nesting: faster, but it closes all notches, so no part can use them.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">ff43101c-d1ba-4003-a8bd-7ed1f8c70fd6</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">e57ecd48-8bb4-4a73-861b-e4f048ffbf1d</item>
                             <item name="Name" type_name="gh_string" type_code="10">Hull</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Hull</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -689,11 +689,11 @@ x&lt;0 = automatic: curves are sampled finely and straight runs are merged (the 
                           <items count="8">
                             <item name="Access" type_name="gh_int32" type_code="3">1</item>
                             <item name="Description" type_name="gh_string" type_code="10">Number of copies per part: one value for all parts, or one per part (a shorter list repeats). In a flat list of outlines, holes do not count. Empty = 1.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">c05039a1-3a5d-4ae8-86b8-8d75e193cf7f</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">0d0a111d-3fbf-4ee7-81f7-7e429c5dbe33</item>
                             <item name="Name" type_name="gh_string" type_code="10">Copies</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Copies</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="Source" index="0" type_name="gh_guid" type_code="9">a7069469-1210-4332-b5e0-0a1a96916efe</item>
+                            <item name="Source" index="0" type_name="gh_guid" type_code="9">70af715a-a89c-4d9f-9be5-94fd90b7e5aa</item>
                             <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                           </items>
                           <chunks count="1">
@@ -718,11 +718,11 @@ x&lt;0 = automatic: curves are sampled finely and straight runs are merged (the 
                             <item name="Description" type_name="gh_string" type_code="10">Clearance offset for NESTING only (model units; 0 = OFF, fast).
 Each outline grows by this value and its holes shrink by it, so the gap between two parts is 2 x Offset.
 The ORIGINAL curves are still what get placed/output.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">b9f506ba-9cb6-4f0c-94aa-9533f331318c</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">9a1479f5-9fad-4085-99e7-6e0481358940</item>
                             <item name="Name" type_name="gh_string" type_code="10">Offset</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Offset</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                            <item name="Source" index="0" type_name="gh_guid" type_code="9">72e0b1bb-6576-4aa4-a562-8c6a788fb377</item>
+                            <item name="Source" index="0" type_name="gh_guid" type_code="9">8baac89a-b49b-4611-94b5-5a2082cbe3c4</item>
                             <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                           </items>
                           <chunks count="2">
@@ -770,7 +770,7 @@ Empty / 0 = part inherits the solver's global Rotations setting (default).
 N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
 1 = fixed, no rotation (e.g. grain direction).
 Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">93202105-8a16-424a-8a77-08574928c80b</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">c9b318b9-f3c8-4906-a2ed-e94b519855ac</item>
                             <item name="Name" type_name="gh_string" type_code="10">Rotations</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Rotations</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -799,7 +799,7 @@ Lets rectangular parts stay at 4 orientations while freeform parts rotate freely
 True = the order you supply them in.
 False = largest part first (default).
 A data tree always keeps your order. The solver still chooses the order of placing; for that, see its Input Order option.</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">6d2dd6d5-5f19-4eab-91ea-8d21cf891a01</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">bd2ec3d3-99da-4b54-974d-beadd5b7b885</item>
                             <item name="Name" type_name="gh_string" type_code="10">Keep Order</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Keep Order</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -847,7 +847,7 @@ A data tree always keeps your order. The solver still chooses the order of placi
                             <item name="Access" type_name="gh_int32" type_code="3">2</item>
                             <item name="Description" type_name="gh_string" type_code="10">Additional geometry: points, lines, surfaces, meshes... 
 Use data-tree, one list of additional geometry per branch..</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">b9760bff-eadd-4aef-a974-7bde69bf54de</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">80af0c39-c9a9-426c-9c09-d7181e8b8e18</item>
                             <item name="Name" type_name="gh_string" type_code="10">Attributes</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Attributes</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -874,7 +874,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                           <items count="7">
                             <item name="Access" type_name="gh_int32" type_code="3">1</item>
                             <item name="Description" type_name="gh_string" type_code="10">Prepared parts ready for nesting</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">e6bbf813-951d-4e8e-a952-622eeb10cc66</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">06973571-b477-4af3-93ec-842407965ae8</item>
                             <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -901,7 +901,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                           <items count="7">
                             <item name="Access" type_name="gh_int32" type_code="3">2</item>
                             <item name="Description" type_name="gh_string" type_code="10">Outline border curves per part</item>
-                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">096c4996-e332-44c6-aafb-d39ebdae302b</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">21dd02a2-3811-4b5d-8706-ee7145d0eb8a</item>
                             <item name="Name" type_name="gh_string" type_code="10">Borders</item>
                             <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -939,7 +939,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                 <chunk name="Container">
                   <items count="6">
                     <item name="Description" type_name="gh_string" type_code="10">Contains a collection of generic curves</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">8e1c5a91-b333-47b4-834f-b4b2ad1ec4fd</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">8d416569-bdd3-4c68-930d-4447e65fccc1</item>
                     <item name="Name" type_name="gh_string" type_code="10">Curve</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Parts</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1108,7 +1108,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                 <chunk name="Container">
                   <items count="6">
                     <item name="Description" type_name="gh_string" type_code="10">Numeric slider for single values</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">a7069469-1210-4332-b5e0-0a1a96916efe</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">70af715a-a89c-4d9f-9be5-94fd90b7e5aa</item>
                     <item name="Name" type_name="gh_string" type_code="10">Number Slider</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Copies</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1149,7 +1149,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                 <chunk name="Container">
                   <items count="6">
                     <item name="Description" type_name="gh_string" type_code="10">Numeric slider for single values</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">72e0b1bb-6576-4aa4-a562-8c6a788fb377</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">8baac89a-b49b-4611-94b5-5a2082cbe3c4</item>
                     <item name="Name" type_name="gh_string" type_code="10">Number Slider</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Offset</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1191,7 +1191,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                 <chunk name="Container">
                   <items count="15">
                     <item name="Description" type_name="gh_string" type_code="10">Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each part's attributes. Feed it the Sheets and Geometry components.</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">4c1f0cfe-8781-4640-bf96-ced8dcf08907</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">caadf046-65eb-40bf-8788-003012c3b489</item>
                     <item name="Name" type_name="gh_string" type_code="10">OpenNest2</item>
                     <item name="NickName" type_name="gh_string" type_code="10">OpenNest2</item>
                     <item name="opt_all_rotations" type_name="gh_int32" type_code="3">1</item>
@@ -1225,11 +1225,11 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">From OpenNest tab, use component Sheets.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">f4af94bf-d9be-45b7-84ae-9085cc2df03c</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">b99b67fc-2d12-4262-be2f-eafe4ddaee94</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">307d80cd-fc7a-487b-a453-a19a645b8a96</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">b2aa704f-3363-4ffd-bb0f-8b646c8a3c4a</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
@@ -1253,11 +1253,11 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">From OpenNest tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own batch on its own branch of Sheets; one branch is one combined nest.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">de246d15-9080-4efe-a97b-ee26526d5c41</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a453a3dc-ad07-4a89-96ef-fe3e4b984b68</item>
                         <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">e6bbf813-951d-4e8e-a952-622eeb10cc66</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">06973571-b477-4af3-93ec-842407965ae8</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
@@ -1281,7 +1281,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Optional list of "key value" option strings — wire the Nest Options component here. Each line overrides the matching on-canvas option row (the rows below show the values actually used); unwired keys keep their on-canvas value. Examples: "num_of_rotations 8", "placement_type 1", "seed 5", "MecSoft_Font-1 1" (sheet font: name + size). Unknown lines raise a warning.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a804efbd-6ff1-4d97-9c4f-d0327486e455</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">5cf330e7-fcd8-4da3-839a-8406d316c64e</item>
                         <item name="Name" type_name="gh_string" type_code="10">Options</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Options</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -1307,7 +1307,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                     <chunk name="param_input" index="3">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">GA generations to evolve. Each generation evaluates the whole population and keeps the best, so the result improves over generations. ~10-40 typical (a live orange preview tightens as it runs; press ESC to stop and keep the best). Pair with the 'population' option (default 10).</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">ba5f8105-b122-4321-8489-9b96e9330e0a</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">615bd3c3-5455-4298-bc49-d3116fadd9f0</item>
                         <item name="Name" type_name="gh_string" type_code="10">Iterations</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Iterations</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -1353,11 +1353,11 @@ Use data-tree, one list of additional geometry per branch..</item>
                     <chunk name="param_input" index="4">
                       <items count="7">
                         <item name="Description" type_name="gh_string" type_code="10">Wire a Boolean Toggle. TRUE = solve now and re-solve when an input changes (background thread, live preview); FALSE = output nothing and clear the previous result (blank outputs + cleared preview). (Options are still edited on the component body; ESC stops a running solve but keeps the partial result while Run is held TRUE.)</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">179cb0ba-dd3f-483d-95a0-0a20b8d0d5ff</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">17deece4-3ab9-4718-bc97-17a33b8d8161</item>
                         <item name="Name" type_name="gh_string" type_code="10">Run</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Run</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">e604abcf-cd50-446e-ae05-8d6911c090a0</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">7db20cbf-70d7-4ac7-a5e6-7a70db1c4c96</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="2">
@@ -1402,7 +1402,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Polylines representing sheets.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a24edacd-a89d-40fd-9346-a1606e4d5089</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c2dee6ec-89cc-401b-a7c0-9a3399d3052c</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1430,7 +1430,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Placed part outline curves.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c8937150-9b29-4294-b156-b84a91343d19</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">d1c09bf0-c6db-4bd0-aba4-d298c82200c2</item>
                         <item name="Name" type_name="gh_string" type_code="10">Borders</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1458,7 +1458,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">All placed geometry, grouped per sheet.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a590a003-d82b-48a5-a899-4e35ed2a204c</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">359343e9-0c9a-4717-a409-9c585dd8b1c6</item>
                         <item name="Name" type_name="gh_string" type_code="10">All Geo</item>
                         <item name="NickName" type_name="gh_string" type_code="10">All Geometry</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1485,7 +1485,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Move/rotate transform placing each part.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">0b60c47c-5561-4f74-b429-a93d835a3744</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">03372783-c8c8-42f5-b09e-941edba761d4</item>
                         <item name="Name" type_name="gh_string" type_code="10">Transforms</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Transforms</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1512,7 +1512,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Sheet index each part landed on; -1 = did not fit.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">65b53605-df39-459d-adcb-115b48d3eb60</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">1d242480-c6ae-4cda-92e9-134c64fcc92f</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheet Id</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheet Id</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1540,7 +1540,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Sheet-number labels as text curves.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">6b65cefe-2a36-4070-8b32-60f1bd3f0590</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">7e4d9fb5-a379-4a0d-a665-5b485caa75b7</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheet Txt</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheet Txt</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1568,7 +1568,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Attribute geometry carried with each part.</item>
                         <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">1c8194c3-f3a2-416d-88a1-9eb98af38cc6</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">69e9f2fb-af70-48c1-9844-4b5efbcec032</item>
                         <item name="Name" type_name="gh_string" type_code="10">Attributes</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Attributes</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1604,7 +1604,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                 <chunk name="Container">
                   <items count="7">
                     <item name="Description" type_name="gh_string" type_code="10">Boolean (true/false) toggle</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">e604abcf-cd50-446e-ae05-8d6911c090a0</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">7db20cbf-70d7-4ac7-a5e6-7a70db1c4c96</item>
                     <item name="Name" type_name="gh_string" type_code="10">Boolean Toggle</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Run</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1636,7 +1636,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                 <chunk name="Container">
                   <items count="4">
                     <item name="Description" type_name="gh_string" type_code="10">A report of the nest: how full the sheets are, where every part is, what is left out, how much there is to cut.</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">57e9aada-ea5a-47b3-beac-54d2d4a64573</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">c9b61ed1-f635-49a2-92df-c5749c17ee23</item>
                     <item name="Name" type_name="gh_string" type_code="10">Nest Report</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Report</item>
                   </items>
@@ -1659,11 +1659,11 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">The parts you give to the solver: the output of a Geometry component. For OpenNest1 the same curves or surfaces as in its Geo input.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">448935e8-da19-4e3e-94f0-0d356bac66f1</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">cf5448b2-02b5-49b6-86da-0ef2ee945bd5</item>
                         <item name="Name" type_name="gh_string" type_code="10">Geometry</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Geometry</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">e6bbf813-951d-4e8e-a952-622eeb10cc66</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">06973571-b477-4af3-93ec-842407965ae8</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
@@ -1687,11 +1687,11 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">The Transforms output of the solver: where every part lies.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a09d0ab4-6e9a-41b7-8a44-0d9bdf00989c</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a21f42f1-b868-406c-bea4-1f7fbd27f116</item>
                         <item name="Name" type_name="gh_string" type_code="10">Transforms</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Transforms</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">0b60c47c-5561-4f74-b429-a93d835a3744</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">03372783-c8c8-42f5-b09e-941edba761d4</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
@@ -1715,11 +1715,11 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">The Sheets output of the solver.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">107e12c5-c28a-4c42-aa2a-94d6b4184562</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">9011b33b-8969-49d2-982f-b41810b0628a</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">a24edacd-a89d-40fd-9346-a1606e4d5089</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">c2dee6ec-89cc-401b-a7c0-9a3399d3052c</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
@@ -1743,7 +1743,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
                         <item name="Description" type_name="gh_string" type_code="10">Optional: the Lines output of Cut Lines, or any curves you cut, to count their length and starts. Empty (default) = the outlines and holes of the parts, one start each.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">903b0852-af0f-4627-97c7-516784f42bff</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">aa21f3ac-73ef-48f3-b665-704f0aa4f9fc</item>
                         <item name="Name" type_name="gh_string" type_code="10">Cut Lines</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Cut Lines</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -1771,11 +1771,11 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Optional: one text per part, in the order of your outlines (a shorter list repeats). In a flat list of outlines, holes do not count.
 Empty (default) = the number of the part, from 0.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">552658dc-4153-4d44-9946-d431fc2d3808</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">809de01e-a958-4f10-9282-a9bd9b51dacf</item>
                         <item name="Name" type_name="gh_string" type_code="10">Names</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Names</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">abcf9f82-24d1-48a8-ac47-0f233ad837ef</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">7f7d2343-122c-4ee0-a4d6-d66ca4e08027</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
@@ -1798,7 +1798,7 @@ Empty (default) = the number of the part, from 0.</item>
                     <chunk name="param_input" index="5">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Optional: where to write the CSV, for example C:\jobs\nest.csv. An existing file is replaced. Empty (default) = no file.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">b7381029-d25f-4457-89d2-754312177e53</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">38178d0b-846e-4a01-83c8-676df7d6f65a</item>
                         <item name="Name" type_name="gh_string" type_code="10">File</item>
                         <item name="NickName" type_name="gh_string" type_code="10">File</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1845,7 +1845,7 @@ Empty (default) = the number of the part, from 0.</item>
                     <chunk name="param_input" index="6">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Write the file: connect a Button. False (default) = no file.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">8f1d7869-9821-4943-985a-cf9e592e7ee4</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">57e98db1-2206-444d-b9e0-16f2337982d6</item>
                         <item name="Name" type_name="gh_string" type_code="10">Write</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Write</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1891,7 +1891,7 @@ Empty (default) = the number of the part, from 0.</item>
                     <chunk name="param_output" index="0">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">The report as text, for a panel: sheets, parts left out, cutting, every sheet, every part. Lengths in model units.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">fa5d7f74-9688-4d7b-a67b-3b71364d57ff</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">bb267b3a-d43d-42aa-b04a-0359e01d911b</item>
                         <item name="Name" type_name="gh_string" type_code="10">Report</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Report</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1917,7 +1917,7 @@ Empty (default) = the number of the part, from 0.</item>
                     <chunk name="param_output" index="1">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">The same as CSV: a table of the sheets, an empty line, a table of the parts. For a spreadsheet, comma between columns and point in numbers.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">d8eb75a0-82e2-4e6c-8564-2f94f2c9267a</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">b776555b-e415-459d-8751-b230eeccbc34</item>
                         <item name="Name" type_name="gh_string" type_code="10">CSV</item>
                         <item name="NickName" type_name="gh_string" type_code="10">CSV</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1944,7 +1944,7 @@ Empty (default) = the number of the part, from 0.</item>
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">How full every sheet is, in percent of its area. Holes in parts are not counted as covered.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c77b1de7-c85e-48d2-bf0f-30c6b006cbe5</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a5fc31ff-42cc-42a5-8bb8-01cb82e9042f</item>
                         <item name="Name" type_name="gh_string" type_code="10">Used</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Used</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -1971,7 +1971,7 @@ Empty (default) = the number of the part, from 0.</item>
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">The largest empty rectangle of every sheet, parallel to the axes.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">76b24385-e6de-48f4-b430-9cae18c34acd</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">6f3a9ea2-db26-401b-866d-00997175e666</item>
                         <item name="Name" type_name="gh_string" type_code="10">Free</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Free</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -2007,7 +2007,7 @@ Empty (default) = the number of the part, from 0.</item>
                 <chunk name="Container">
                   <items count="8">
                     <item name="Description" type_name="gh_string" type_code="10">A panel for custom notes and text values</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">abcf9f82-24d1-48a8-ac47-0f233ad837ef</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">7f7d2343-122c-4ee0-a4d6-d66ca4e08027</item>
                     <item name="Name" type_name="gh_string" type_code="10">Panel</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Names</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -2062,12 +2062,12 @@ cap</item>
                 <chunk name="Container">
                   <items count="9">
                     <item name="Description" type_name="gh_string" type_code="10">A panel for custom notes and text values</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">eb607039-b631-4833-ac3c-1a573c5d4f1b</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">47ef5166-010d-4f26-9923-e6639b886dc0</item>
                     <item name="Name" type_name="gh_string" type_code="10">Panel</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Report</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                     <item name="ScrollRatio" type_name="gh_double" type_code="6">0</item>
-                    <item name="Source" index="0" type_name="gh_guid" type_code="9">fa5d7f74-9688-4d7b-a67b-3b71364d57ff</item>
+                    <item name="Source" index="0" type_name="gh_guid" type_code="9">bb267b3a-d43d-42aa-b04a-0359e01d911b</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                     <item name="UserText" type_name="gh_string" type_code="10"></item>
                   </items>
