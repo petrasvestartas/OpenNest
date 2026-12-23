@@ -59,6 +59,10 @@ struct Config {
                                     // up while it fills the sheets with the other parts.
     double large_grid=0.17453292519943295; // grid of the extra orientations in radians (10 degrees); 0: no grid
     double large_time=0.3;          // largest share of the layout-search time that placing the large parts alone may take
+    bool hole_places=true;          // a hole that another part fits into is cut out of the no-fit polygons, and a position inside
+                                    // a hole comes before open ground (the smallest hole first); false: the earlier search
+    bool fill_holes=true;           // after the search, parts on open ground move into free holes of other parts, and the parts
+                                    // left out are tried again (part_order: only on the part's own sheet, nothing is added)
     int part_order=0;               // 0: the search chooses the order of the parts. 1 loose, 2 strict: see ordered_search.hpp. Then
                                     // the constructions and the layout search do not run
 };
@@ -73,9 +77,13 @@ public:
     const std::vector<Variant>& variants() const;
     const std::vector<int>& variants_for(int part) const;
     // Every returned position has already passed valid() against `placed` on `sheet`.
+    // Positions inside a hole of a placed part come first, the smallest hole that holds the shape before larger
+    // ones. direction + 16 with limit 1: a position inside a hole, or none.
     std::vector<Point> positions(int moving,const std::vector<Placement>& placed,
                                 int sheet,int direction,int limit,const Stop& stop);
     bool valid(int moving,Point p,const std::vector<Placement>& placed,int sheet) const;
+    // Whether the variant at p lies inside a hole of one of `placed` on `sheet` (p is a valid position).
+    bool in_hole(int moving,Point p,const std::vector<Placement>& placed,int sheet) const;
     GeometryStats stats() const;
 private:
     struct Impl;
@@ -86,6 +94,8 @@ struct Result {
     int requested=0,sheets=0,iterations=0;
     int tail_rebuilds=0,retained_sheets=0;
     int refill_added=0;
+    int hole_moves=0,hole_added=0;                  // after the search: parts moved from open ground into holes, and parts
+                                                    // that were left out and found a place afterwards
     long long layout_moves=0,layout_improvements=0; // layout search: evaluated moves, new best layouts
     long long layout_entries=0;                     // layout search: forced entries of parts that stayed out
     int large_requested=0,large_placed=0;           // large parts first: copies of large parts, and how many of them
