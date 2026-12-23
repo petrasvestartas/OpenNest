@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.107.0.0] - 2026-12-23
 - Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or
   inches. Jobs with sheets below 100 units are now solved enlarged, by the same rule as the other solvers. Files in millimetres
   are unchanged.
@@ -43,6 +43,19 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: parts drawn against each other that overlap by a hair were read as a part with a hole. In Grasshopper 1 they landed on top of other
   parts, in Grasshopper 2 Geometry (Rhino) stopped with an error, as it did for an outline around a circle with a cross. A touching
   neighbour now stays a part of its own.
+
+### Commits
+- Release: order of parts off, loose, strict; exact fit in all solvers; preview and unit repairs
+- opennest_job: parts that fill a sheet exactly (on_nest_exact_fit)
+- Collision: namespace nest renamed to nest_physics
+- Collision: np_prof finds unit_scale.h
+- Collision: finished sheets stay in the live layout
+- NFP: the polled layout is cleared when a call begins
+- Collision: Rotations 1 means parts are not turned
+- MCP tests: a solver that ends too early shows its own error in test_threads
+- opennest-mcp: session files have black parts on light sheets, names are larger
+- Input Order in Grasshopper 2 takes a word, a number or a Boolean
+- Input Order: Off, Loose, Strict
 
 ## [2.106.0.0] - 2026-12-23
 - New component [Geometry (Solids)](docs/components/geometry_solids.md) for Grasshopper 1 and 2: a model of flat plates in, parts for the
