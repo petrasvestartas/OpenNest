@@ -298,6 +298,9 @@ a[href*="ko-fi.com"] img:hover {
 /* Screenshots of a definition (canvas) and of its result in Rhino. The pictures have a light background in both modes. */
 .md-typeset .shot { margin: 1.2em 0; width: 100%; max-width: 100%; text-align: left; }
 .md-typeset .shot img { display: block; margin: 0 auto; max-height: 34rem; width: auto; border: 1px solid var(--md-default-fg-color--lightest); background: #fff; }
+.md-typeset .shot.pair, .md-typeset .shot.pair p { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+.md-typeset .shot.pair a { flex: 1 1 18rem; min-width: 0; }
+.md-typeset .shot.pair img { width: 100%; }
 .md-typeset .shot figcaption { max-width: none; margin: 0.5em 0 0; font-style: normal; font-size: 0.7rem; color: var(--md-default-fg-color--light); }
 
 /* Code inside links keeps the link colour; names in tables do not break mid-word (wide tables scroll). */

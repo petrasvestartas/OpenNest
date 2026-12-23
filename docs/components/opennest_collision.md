@@ -4,6 +4,20 @@ Lets the parts overlap, then pushes them apart while the sheet gets narrower.
 
 --8<-- "player_opennest_collision.html"
 
+=== "Grasshopper 1"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 1: definition with OpenNestCollision](img/opennest_collision/capture_gh1_canvas.webp)](img/opennest_collision/capture_gh1_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/opennest_collision/capture_gh1_rhino.webp)](img/opennest_collision/capture_gh1_rhino.webp){ target=_blank }
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 2: definition with OpenNestCollision](img/opennest_collision/capture_gh2_canvas.webp)](img/opennest_collision/capture_gh2_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/opennest_collision/capture_gh2_rhino.webp)](img/opennest_collision/capture_gh2_rhino.webp){ target=_blank }
+    </figure>
+
 **Good for** curved parts at any angle, one full sheet or a long strip. For rectangles use [OpenNest2](opennest2.md).
 
 ## Inputs { .fold }
