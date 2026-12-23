@@ -253,7 +253,8 @@ namespace opennest_commands
                 int sheetLayer   = EnsureLayer(doc, "opennest_sheets",     Guid.Empty, System.Drawing.Color.Gray);
                 int outlineParent = EnsureLayer(doc, "opennest_outlines",   Guid.Empty, System.Drawing.Color.Black);
                 int attrParent    = EnsureLayer(doc, "opennest_attributes", Guid.Empty, System.Drawing.Color.DimGray);
-                var labels = s_labels ? Labels(doc, geoLocal, parts, counterToPart) : new Dictionary<(int, int), Curve[]>();
+                var named = NamedParts(geoLocal, parts, counterToPart, out string[] names);
+                var labels = s_labels ? Labels(doc, geoLocal, named, names) : new Dictionary<(int, int), Curve[]>();
                 int labelLayer = labels.Count > 0 ? EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) : -1;
                 int baked = 0;
                 var placedBoxes = new List<BoundingBox>();   // one per placed copy -> which sheets were used
@@ -307,16 +308,30 @@ namespace opennest_commands
                 int sheetsUsed = AddSheetFrames(doc, sheetFrames, sheetLayer, placedBoxes);
                 doc.Views.Redraw();
                 RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into opennest_outlines / opennest_attributes, on {sheetsUsed} sheet(s).");
+                // The layout is in the document by now; a report that fails must not undo that.
+                try
+                {
+                    RhinoApp.WriteLine(OpenNestCore.NestReport.Run(named, geoLocal.xforms, names, OpenNestCore.NestJob.Usable(sheetFrames).SelectMany(s => s).Select(r => (Curve)r.ToNurbsCurve()), null,
+                                                                   doc.ModelAbsoluteTolerance, 1).Text(false));
+                }
+                catch (Exception ex) { RhinoApp.WriteLine("OpenNest: no report, " + ex.Message); }
             }
             finally { doc.EndUndoRecord(undo); }
             return Result.Success;
         }
 
-        // The label of every placed part: the name of its Rhino object, or its number in the order the parts were picked, from 1.
-        private static Dictionary<(int, int), Curve[]> Labels(RhinoDoc doc, nest_geo geo, List<Part> parts, Dictionary<int, int> counterToPart)
+        // The parts in the order of the solver, and for every part in the order they were picked its name: the one of its Rhino
+        // object, or its number from 1.
+        private static List<OpenNestCore.PartLabels.Part> NamedParts(nest_geo geo, List<Part> parts, Dictionary<int, int> counterToPart, out string[] names)
         {
             var order = parts.Select(p => p.PickIndex).OrderBy(k => k).ToList();
-            var labelled = geo.boundary_sorted.Select((rings, i) =>
+            names = new string[parts.Count];
+            foreach (var part in parts)
+            {
+                int number = order.IndexOf(part.PickIndex);
+                names[number] = string.IsNullOrWhiteSpace(part.Attr?.Name) ? (number + 1).ToString() : part.Attr.Name;
+            }
+            return geo.boundary_sorted.Select((rings, i) =>
             {
                 Part part = parts[counterToPart[rings[0].Item1]];
                 return new OpenNestCore.PartLabels.Part
@@ -325,13 +340,12 @@ namespace opennest_commands
                     Number = order.IndexOf(part.PickIndex), Copies = geo.xforms[i].Count
                 };
             }).ToList();
-            var names = new string[parts.Count];
-            foreach (var part in parts)
-            {
-                int number = order.IndexOf(part.PickIndex);
-                names[number] = string.IsNullOrWhiteSpace(part.Attr?.Name) ? (number + 1).ToString() : part.Attr.Name;
-            }
-            var result = OpenNestCore.PartLabels.Run(labelled, geo.xforms, names, 0, 0, false, doc.ModelAbsoluteTolerance);
+        }
+
+        // The label of every placed part, by part and copy.
+        private static Dictionary<(int, int), Curve[]> Labels(RhinoDoc doc, nest_geo geo, List<OpenNestCore.PartLabels.Part> parts, string[] names)
+        {
+            var result = OpenNestCore.PartLabels.Run(parts, geo.xforms, names, 0, 0, false, doc.ModelAbsoluteTolerance);
             if (result.TooSmall.Count > 0) RhinoApp.WriteLine("OpenNest: too small for a label: " + string.Join(", ", result.TooSmall) + ".");
             return result.Items.ToDictionary(l => (l.Part, l.Copy), l => l.Curves);
         }

@@ -56,15 +56,8 @@ namespace opennest_2
             List<List<Transform>> moves = null;
             if (Params.Input[1].SourceCount > 0 || (transforms != null && transforms.DataCount > 0))
             {
-                var all = transforms.AllData(true).OfType<GH_Transform>().Select(t => t.Value).ToList();
-                if (all.Count == 0) return;   // the solver is not done yet
-                moves = PartLabels.Split(parts, all);
-                if (moves == null)
-                {
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, all.Count + " transforms do not fit " + parts.Sum(p => p.Copies)
-                        + " parts with their copies. Connect the same Geometry as the solver has.");
-                    return;
-                }
+                moves = Moves(this, parts, transforms);
+                if (moves == null) return;
             }
 
             var names = new List<string>();
@@ -103,8 +96,20 @@ namespace opennest_2
             DA.SetDataTree(3, heights);
         }
 
+        // The transforms sorted by part. Null while the solver is not done, or with a warning when they belong to other parts.
+        internal static List<List<Transform>> Moves(GH_Component component, List<PartLabels.Part> parts, GH_Structure<GH_Transform> transforms)
+        {
+            var all = transforms.AllData(true).OfType<GH_Transform>().Select(t => t.Value).ToList();
+            if (all.Count == 0) return null;
+            var moves = PartLabels.Split(parts, all);
+            if (moves == null)
+                component.AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, all.Count + " transforms do not fit " + parts.Sum(p => p.Copies)
+                    + " parts with their copies. Connect the same Geometry as the solver has.");
+            return moves;
+        }
+
         // Geometry objects merged as in the solvers, or loose curves and surfaces: each one is a part, as in OpenNest1.
-        private static List<PartLabels.Part> Parts(GH_Structure<IGH_Goo> tree)
+        internal static List<PartLabels.Part> Parts(GH_Structure<IGH_Goo> tree)
         {
             var items = tree.AllData(true).Where(g => g != null).ToList();
             var objects = items.Select(g => g.ScriptVariable() as nest_rhino_lib.nest_geo).Where(g => g != null).ToList();
