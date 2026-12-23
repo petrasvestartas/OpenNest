@@ -12,7 +12,7 @@ How the solvers use sheets, gaps, batches and holes. All figures are real result
 | [OpenNestCollision](opennest_collision.md), [OpenNestConstructive](opennest_constructive.md) | lie to the right of the sheets, **Sheet Id** `-1` |
 | [OpenNest1](opennest1.md), [Rhino command](../rhino/index.md) | get more sheets |
 
-Sheets may have any shape and holes. Only OpenNestConstructive needs equal upright rectangles.
+Sheets may have any shape and holes. They are filled in their order, [offcuts](offcuts.md) first.
 
 ### Sheet numbers
 

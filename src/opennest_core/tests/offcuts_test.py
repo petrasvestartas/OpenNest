@@ -13,6 +13,7 @@ from shapely import affinity
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.ops import unary_union
 
+sys.dont_write_bytecode = True
 import constructive_job_test as nc
 import tidy_test as t
 from tidy_test import C, P, check, dbls, ints, lib, rect

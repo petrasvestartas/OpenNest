@@ -39,6 +39,7 @@ All functions of the four native engines. The headers in the source are the full
 | `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](cpp/13_cut_lines.md) |
 | `on_place_labels` | Find the place, size and direction of a name or number on every part. `on_move_label` moves it with the part, `on_labels_beside` finds places next to parts without room. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Label](../components/label.md). | |
 | `on_nest_report` | Numbers about a finished layout: area used, parts, cut length, starts and the largest empty rectangle per sheet. `on_report_text` writes them as text or CSV, `on_sheets_of_rings` sorts loose outlines into sheets with holes. |
+| `on_sheet_rest` | What is left of every sheet behind one straight cut, as an outline for the next job. |
 | `on_plates_create` | Flat plates out of solids: thickness, outline with holes, equal plates, groups of one thickness and the move from the model to the sheet. `on_plates_counts`, `on_plates_solids` and `on_plates_parts` read the result, `on_plates_destroy` frees it. |
 | `nfp_poll_layout` | Best layout so far, while a solve runs on another thread | [03](cpp/03_live.md) |
 | `nfp_progress`, `nfp_fitness` | Generation and fitness reached so far | [03](cpp/03_live.md) |

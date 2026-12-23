@@ -70,6 +70,7 @@ are preserved. If the parts don't fit, extra sheet copies are added to the **rig
 | `opennest_sheets` | the frame of each used sheet |
 | `opennest_outlines` | placed part borders (+ holes), under a sublayer per source layer |
 | `opennest_attributes` | placed markings (text, curves, breps…), each keeping its own colour / material / name, under a sublayer per source layer |
+| `opennest_rest` | with **Rest** On: what is left of every sheet, to be kept |
 | `opennest_labels` | with **Labels** On: name of the part (its Rhino object name) or its number, from 1 in the order picked, as single lines in the part |
 
 Each placed part instance (outline + its attributes) is also put into its own **group**, so you can move a nested
@@ -87,6 +88,9 @@ Pick the engine first; the options below switch to match it. Values are **sticky
 **Labels** (Off / On, default Off) is there for every engine: it writes the name or number into each placed part.
 Plates out of a model get the same number in the model.
 Parts without room for a label are listed in the command line. See [Label](../components/label.md).
+
+**Rest** (Off / On, default Off) draws what is left of every sheet on the layer `opennest_rest`. Pick such a rest as a sheet in the next
+job: sheets on this layer are used once and before the others. See [Offcuts first](../components/offcuts.md).
 
 ### Engine = NFP (no‑fit‑polygon + genetic algorithm)
 
@@ -117,8 +121,6 @@ Parts without room for a label are listed in the command line. See [Label](../co
 | **Fit** | OneSheet | OneSheet = fill a single sheet (overflow placed outside); AllParts = use as many sheets as needed. |
 
 ### Engine = Constructive (part by part)
-
-All selected sheets must be the same upright rectangle, with the same holes.
 
 | Option | Default | Description |
 | --- | --- | --- |

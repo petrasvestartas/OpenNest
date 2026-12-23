@@ -2,9 +2,6 @@
 
 Places part after part, then takes some out and puts them back better, until the time is over.
 
-!!! warning "Equal sheets only"
-    All sheets must be the same upright rectangle, with the same holes.
-
 ## How it works
 
 --8<-- "solver_greedy.html"
@@ -25,7 +22,7 @@ It builds many layouts, each in another order and from another corner, and then 
 
 **Less good for**
 
-- sheets of other shapes or mixed sizes
+- many different sheets: they are filled one kind after the other and share the time
 - the same layout twice: the time decides how far it gets
 - a fixed order: not possible
 
@@ -103,7 +100,6 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
 ## Messages
 
-- **Error, all the same upright rectangle:** a sheet differs in size, shape or holes, or is turned. Use another solver.
 - **Warning, parts were not placed:** they lie to the right of the sheets with **Sheet Id** `-1`. Add sheets or time. A part longer
   than the sheet needs an empty **Rotations** on Geometry.
 

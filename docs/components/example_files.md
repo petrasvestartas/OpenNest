@@ -21,6 +21,7 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [Geometry (Rhino)](geometry_rhino.md) | [rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) with [rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) | none |
 | [Merge](merge.md) | [merge.ghx](files/merge/merge.ghx) with [merge.3dm](files/merge/merge.3dm) | none |
 | [Sheets](sheets.md) | [small_sheets.ghx](files/sheets/small_sheets.ghx), [sheets.ghx](files/sheets/sheets.ghx) | [small_sheets.ghz](files/examples_gh2/sheets/small_sheets.ghz) |
+| [Offcuts first](offcuts.md) | [offcuts.ghx](files/offcuts/offcuts.ghx) | [offcuts.ghz](files/examples_gh2/offcuts/offcuts.ghz) |
 | [Sheets (Surfaces)](sheets_surfaces.md) | [sheet_surface.ghx](files/sheets_surfaces/sheet_surface.ghx) | [sheet_surface.ghz](files/examples_gh2/sheets_surfaces/sheet_surface.ghz) |
 | [Transform Object](transform_guid.md) | [transform_object.ghx](files/transform_guid/transform_object.ghx) with [transform_object.3dm](files/transform_guid/transform_object.3dm) | none |
 | [Unroll](unroll.md) | [unroll.ghx](files/unroll/unroll.ghx) | [unroll.ghz](files/examples_gh2/unroll/unroll.ghz) |
