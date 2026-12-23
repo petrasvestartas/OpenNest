@@ -402,6 +402,17 @@ int main() {
             // Explicit angle lists are never changed.
             p.angles={{0}};require(solve(p,c,cancel).placements.empty(),"an explicit angle list was realigned");
         }
+        {
+            // Quick start: the first layout a watcher sees after the first sheet holds every part, long before the beam search
+            // would get there, and the search still ends with a layout that is at least as good.
+            Problem p;p.width=10;p.height=10;p.parts={rectangle(4,3),rectangle(2,2)};p.quantities={8,12};
+            auto c=cfg();c.max_sheets=4;c.restarts=2;
+            const auto calls=[&](Result& r){int n=0,full=0;r=solve(p,c,cancel,[&](const std::vector<Placement>& v,const Geometry&){++n;if(!full&&v.size()==20)full=n;});return full;};
+            Result plain,quick;const int before=calls(plain);c.quick_start=true;const int after=calls(quick);
+            verify(p,c,quick);
+            require(after>0&&after<=c.max_sheets&&after<before,"the quick start gave no complete layout first");
+            require(quick.placements.size()==20&&quick.sheets<=plain.sheets,"the quick start made the result worse");
+        }
         std::cout<<"constructive search contracts passed\n";
     } catch(const std::exception& e) { std::cerr<<e.what()<<"\n";return 1; }
 }

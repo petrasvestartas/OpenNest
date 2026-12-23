@@ -332,6 +332,18 @@ struct Search {
         publish(state);
         return state;
     }
+    // Every sheet by complete_greedily(): one position query per placed copy instead of a beam of branches.
+    void construct_quickly(const std::function<void(const State&)>& show) {
+        State state; state.used.assign(quantities.size(), 0);
+        for (int sheet = 0; sheet < config.max_sheets && !stop(); ++sheet) {
+            const std::size_t before = state.placed.size();
+            state.blocked.assign(quantities.size(), 0);
+            state = complete_greedily(std::move(state), sheet);
+            if (state.placed.size() == before) break;
+            show(state);
+            if (state.placed.size() == static_cast<std::size_t>(requested)) break;
+        }
+    }
     void compact(State& state, int immutable_sheets) {
         if (state.placed.empty() || stop()) return;
         int last = 0;
@@ -411,6 +423,9 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     State incumbent; incumbent.used.assign(quantities.size(), 0);
     Score incumbent_score;
     incumbent_score.complete = requested == 0;
+    // The quick layout is shown until the search has a better one. The search never sees it: as a start it is complete but
+    // plain, and hides a partial layout that the search would do better with.
+    State quick; Score quick_score;
     std::mutex best_mutex, error_mutex;
     detail::CoverageArchive<State> archive(8);
     detail::PrefixArchive<State> prefixes(config.max_sheets);
@@ -435,7 +450,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         archive.insert({value.complete,value.count,value.sheets,value.area,value.difficulty,value.last_extent},state);
         if (better(value, incumbent_score, config.area_first)) {
             incumbent = state; incumbent_score = value;
-            if (new_best) new_best(incumbent.placed, geometry);
+            if (new_best && !better(quick_score, value, config.area_first)) new_best(incumbent.placed, geometry);
             const auto now = Clock::now();
             if (trace && now - last_trace >= std::chrono::seconds(1)) {
                 last_trace = now;
@@ -446,6 +461,14 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                     static_cast<unsigned long long>(cache.hits),static_cast<unsigned long long>(cache.misses));
             }
         }
+    };
+    const auto show_quick = [&](const State& state) {
+        Search measure{problem, config, geometry, quantities, difficulty, requested, stop, {}, {}, 0, {}};
+        const Score value = measure.score(state);
+        std::lock_guard<std::mutex> lock(best_mutex);
+        if (!better(value, quick_score, config.area_first)) return;
+        quick = state; quick_score = value;
+        if (new_best && better(value, incumbent_score, config.area_first)) new_best(quick.placed, geometry);
     };
     const auto recombine = [&](bool force) {
         if(stop()||combining.exchange(true))return;
@@ -494,6 +517,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                     std::mt19937_64(static_cast<std::uint64_t>(config.seed) + 0x9e3779b97f4a7c15ULL * iteration), iteration, {}};
                 if (config.priority_feedback > 0) { std::lock_guard<std::mutex> lock(best_mutex); search.blame = blame; }
                 search.initialize_rank();
+                if (config.quick_start && iteration == 0) search.construct_quickly(show_quick);
                 search.publish_prefix=publish_prefix;
                 State seed; seed.used.assign(quantities.size(), 0);
                 int first_sheet = 0;
@@ -704,6 +728,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         for (auto& thread : threads) thread.join();
         if (error) std::rethrow_exception(error);
     }
+    if (better(quick_score, incumbent_score, config.area_first)) { incumbent = quick; incumbent_score = quick_score; }
     // Recheck the final immutable snapshot independently of beam bookkeeping.
     std::vector<Placement> verified;
     std::vector<std::vector<bool>> copies;

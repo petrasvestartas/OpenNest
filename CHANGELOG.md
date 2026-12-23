@@ -16,6 +16,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Geometry with a flat list of outlines: **Copies** and **Rotations** take one value per part, holes are not counted, in both Grasshoppers and
   for all three solvers. A list with one value for every outline, holes included, still works as before and shows a remark. A shorter list
   of different values now repeats over the parts, so such a definition with holes can give another result.
+- OpenNestConstructive shows a first layout sooner: where the sheets leave some room, every part is on a sheet after a fraction of a second
+  instead of 2 to 8 seconds. On tightly filled sheets it takes as long as before. The final layouts are as good as before.
 
 ## [2.99.0.0] - 2026-12-23
 - **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into

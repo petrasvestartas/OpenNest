@@ -74,6 +74,7 @@ constructive::Config config(const NcParams* p) {
         c.position_limit=p->position_limit;c.restarts=p->restarts;c.workers=p->workers;
         c.seed=p->seed;c.rotations=p->rotations;c.time_limit=p->time_limit;
         c.scan_step=p->scan_step;c.scale=p->scale;
+        c.quick_start=c.layout_search>0&&c.time_limit>0; // with a time limit somebody waits for the first layout
     }
     require(c.max_sheets>0&&c.max_sheets<=100000,"invalid max_sheets");
     require(c.beam_width>0&&c.beam_width<=64,"invalid beam_width");

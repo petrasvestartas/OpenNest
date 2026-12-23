@@ -49,6 +49,8 @@ struct Config {
     double proxy_tolerance=0;       // largest distance between proxy and exact outline, model units; 0: min(width,height)/2000
     int layout_force=-1;            // layout search, forced entry: a stalled search lets a waiting part enter among the first
                                     // `layout_force` places of a sheet, whatever it displaces; 0 off, -1 the default of the search
+    bool quick_start=false;         // a plain greedy layout of all sheets comes before the first construction, so that a caller who
+                                    // watches the solve, or stops it early, soon has every part on a sheet
     // Large parts first. Zero reproduces the earlier search exactly.
     double large_share=0;           // >0: a part without an angle list whose outline covers at least this share of the sheet
                                     // also gets the directions of its four longest hull edges and a grid of `large_grid` as
