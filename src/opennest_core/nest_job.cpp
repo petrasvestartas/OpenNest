@@ -1,4 +1,5 @@
 #include "nest_job.h"
+#include "clearance.h"
 
 #include <algorithm>
 #include <cmath>
@@ -89,15 +90,6 @@ struct NfpInput {
     std::vector<int> sheet_sizes, sheet_hole_counts, sheet_hole_sizes;
     std::vector<double> part_xy, hole_xy, sheet_xy, sheet_hole_xy;
 };
-
-// The NFP engine has tolerances meant for millimetres. Sheets below 100 units, drawn in metres or inches, are nested
-// this many times larger.
-double nfp_enlargement(const std::vector<double>& sheet_xy) {
-    double side = 0.0, times = 1.0;
-    for (double v : sheet_xy) side = std::max(side, std::fabs(v));
-    if (side > 0.0 && side < 100.0) while (times < 1e9 && times * side < 1000.0) times *= 10.0;
-    return times;
-}
 
 NfpParams nfp_params(const on_nfp_settings& s, int attempt, double enlarged) {
     NfpParams p{};

@@ -20,4 +20,8 @@ std::vector<double> clearance_ring(RingView ring, double distance, bool shrink, 
 // wrong side of the ring, and none further than `allowance` from it. Same winding.
 std::vector<double> reduce_ring(RingView ring, double allowance, bool hole);
 
+// The NFP engine has tolerances meant for millimetres. Sheets below 100 units, drawn in metres or inches, are nested
+// this many times larger. sheet_xy: every sheet in its own corner, so that the largest number is the largest side.
+double nfp_enlargement(const std::vector<double>& sheet_xy);
+
 } // namespace on_core

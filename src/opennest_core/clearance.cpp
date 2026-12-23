@@ -226,4 +226,11 @@ std::vector<double> clearance_ring(RingView r, double distance, bool shrink, dou
     return flat(out, centre);
 }
 
+double nfp_enlargement(const std::vector<double>& sheet_xy) {
+    double side = 0.0, times = 1.0;
+    for (double v : sheet_xy) side = std::max(side, std::fabs(v));
+    if (side > 0.0 && side < 100.0) while (times < 1e9 && times * side < 1000.0) times *= 10.0;
+    return times;
+}
+
 } // namespace on_core
