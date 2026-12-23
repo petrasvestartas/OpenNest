@@ -14,7 +14,7 @@ src="$root/src"; nfp="$src/opennest_cpp"; web="$root/tools/web"
 mkdir -p "$obj" "$out"
 
 flags=(-std=c++20 -include "$web/std.h" -DNDEBUG -DOPENNEST_WEB -fwasm-exceptions -flto -ffp-contract=off -fno-math-errno
-       -I"$src" -I"$nfp/src" -I"$nfp/src/capi" -I"$nfp/third_party/boost_min" -I"$src/nest_constructive_cpp/include")
+       -I"$src" -I"$src/opennest_core" -I"$nfp/src" -I"$nfp/src/capi" -I"$nfp/third_party/boost_min" -I"$src/nest_constructive_cpp/include")
 link=(-fwasm-exceptions -flto -sMODULARIZE -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=4MB
       -sMALLOC=emmalloc -sFILESYSTEM=0 -sEXPORTED_RUNTIME_METHODS=HEAPF64,HEAP32,UTF8ToString --js-library "$web/library.js")
 objects=()
@@ -31,7 +31,7 @@ fast="${WEB_OPT:--O2}"
 for f in clipper.engine clipper.offset clipper.rectclip; do cc "$fast" "$nfp/src/clipper2/$f.cpp"; done
 for f in GeometryUtil MinkowskiConvolution NfpWorker GeneticAlgorithm NestingEngine NestingContext; do cc "$fast" "$nfp/src/$f.cpp"; done
 cc "$fast" "$nfp/src/capi/nfp_nest_capi.cpp"
-for f in on_core_capi box_packing cut_lines inscribed_circle nest_job oriented_box outline_simplify part_labels quick_hull3 ring_math sheet_layout; do
+for f in on_core_capi box_packing clearance cut_lines inscribed_circle nest_job oriented_box outline_simplify part_labels quick_hull3 ring_math sheet_layout tidy_layout; do
     cc -Os "$src/opennest_core/$f.cpp"
 done
 cc -Os "$web/common_web.cpp"

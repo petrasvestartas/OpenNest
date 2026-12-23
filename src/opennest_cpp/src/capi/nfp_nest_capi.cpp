@@ -430,6 +430,9 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
 }
 
 } // namespace
+#ifdef OPENNEST_WEB
+bool web_quiet() { return g_quiet; }   // tools/web/nfp_web.cpp
+#endif
 
 
 // Shorter bounding-box side of the smallest part of the job (0 when there is none).
