@@ -8,6 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Cut Lines: much shorter moves between the lines, 14 to 48 % less on our test nests, and no long jumps left over at the end. The number of
+  lines and the length to cut stay the same. A closed curve may now start at another of its points.
 - Docs: [Claude (MCP)](docs/mcp.md) is now a guide. Installation step by step, and five recorded talks with Claude to play, with all settings
   and files.
 - `opennest-mcp` 0.2.2: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part

@@ -307,12 +307,12 @@ typedef struct on_cut_report {
 //               Null: all 0
 //   sheets      sheet number per polyline, 0 or more; lines of different sheets are never joined. Null: a polyline
 //               belongs to the sheet outline (kind 2, counted without those inside another) around its middle
-//   order       1: every line starts near the end of the last one. 0: as the parts were given. In both cases sheet
+//   order       1: short moves between the lines. 0: as the parts were given. In both cases sheet
 //               after sheet, and everything inside a closed part before its border
 // Line k has out_sizes[k] points. out_points holds their positions in the input, so that the caller finds the exact
 // coordinates; a closed line ends with the index it starts with. out_sheets[k] is -1 when there is no sheet.
 // out_sources[k] is the input polyline when it shares nothing with others and is returned as it is, otherwise -1.
-// With order 1 an open one may run backwards.
+// With order 1 an open one may run backwards, and a closed one may start at another of its points.
 // out_shared receives report->shared pairs of point positions: the pieces that parts have in common, for drawing.
 // Returns the number of lines, negated when a buffer is too small: see lines, points and shared in the report. Two
 // calls, the first one with zeros and null pointers, always work.
