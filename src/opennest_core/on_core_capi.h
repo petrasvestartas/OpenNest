@@ -191,7 +191,7 @@ typedef struct on_nfp_settings {
     int seed;                // of the first attempt; every further attempt adds one
     int mutation, population, generations;
     int attempts;            // independent solves; the one with the lowest fitness is kept
-    int all_rotations, exact_nfp, use_holes;             // bool
+    int all_rotations, exact_nfp, use_holes;             // bool. use_holes = 0: nothing is put into the holes of parts
     int simplify;            // no longer used: parts are never nested as convex hulls
     int input_order;         // bool: place the groups one after another by rank
     int reserved;

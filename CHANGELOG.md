@@ -10,6 +10,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - Cut Lines: much shorter moves between the lines, 14 to 48 % less on our test nests, and no long jumps left over at the end. The number of
   lines and the length to cut stay the same. A closed curve may now start at another of its points.
+- OpenNest2: the option **Element Holes** works. Off now leaves the holes of parts empty; before, small parts went in all the same. Fill, the default,
+  gives the same layouts as before. In code: `skipHoles` in `NfpOptions`; `useHoles` in `NfpParams` never had an effect and is ignored.
 - Docs: [Claude (MCP)](docs/mcp.md) is now a guide. Installation step by step, and five recorded talks with Claude to play, with all settings
   and files.
 - `opennest-mcp` 0.2.2: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part
