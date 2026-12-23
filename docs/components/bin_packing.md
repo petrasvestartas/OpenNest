@@ -22,29 +22,15 @@ Packs boxes into containers, one container after the other.
 
 Boxes stay upright and turn only by 90 degrees. What fits nowhere stays where it is, with a warning.
 
-## Example file
+## Example files
 
 - [⬇ box_packing.ghx](files/bin_packing/box_packing.ghx) (Grasshopper 1)
-- [⬇ box_packing_2d.ghx](files/bin_packing/box_packing_2d.ghx) (Grasshopper 1)
+- [⬇ box_packing.ghz](files/examples_gh2/bin_packing/box_packing.ghz) (Grasshopper 2)
+- [⬇ small_box_packing_2d.ghx](files/bin_packing/small_box_packing_2d.ghx) (Grasshopper 1), the example above
+- [⬇ small_box_packing_2d.ghz](files/examples_gh2/bin_packing/small_box_packing_2d.ghz) (Grasshopper 2), the example above
+- [⬇ box_packing_2d.ghx](files/bin_packing/box_packing_2d.ghx) (Grasshopper 1), the whole example
 
-??? note "Pictures from Rhino"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with Box Packing](img/bin_packing/box_packing_canvas.webp)](img/bin_packing/box_packing_canvas.webp){ target=_blank }
-    <figcaption markdown>**Con** is the container, **Geo** holds the boxes.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Boxes packed in a large box](img/bin_packing/box_packing_rhino.webp)](img/bin_packing/box_packing_rhino.webp){ target=_blank }
-    <figcaption markdown>The boxes in the container (outline).</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with Box Packing for flat parts](img/bin_packing/box_packing_2d_canvas.webp)](img/bin_packing/box_packing_2d_canvas.webp){ target=_blank }
-    <figcaption markdown>The second file packs flat rectangles: they are boxes with almost no height.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Rectangles packed in containers](img/bin_packing/box_packing_2d_rhino.webp)](img/bin_packing/box_packing_2d_rhino.webp){ target=_blank }
-    <figcaption markdown>The rectangles in their containers.</figcaption>
-    </figure>
+<figure class="shot" markdown>
+[![Boxes packed in a large box, in Rhino](img/bin_packing/box_packing_rhino.webp)](img/bin_packing/box_packing_rhino.webp){ target=_blank }
+<figcaption markdown>The boxes in Rhino.</figcaption>
+</figure>

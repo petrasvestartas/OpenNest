@@ -17,20 +17,9 @@ Joins parts with different settings for one solver. Zoom in and press + for more
 | --- | --- | --- |
 | **Geometry** (G) | Generic | All parts together |
 
-## Example file
+## Example files
 
-- [⬇ merge.3dm](files/merge/merge.3dm) (Rhino model)
-- [⬇ merge.ghx](files/merge/merge.ghx) (Grasshopper 1)
-- [⬇ rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) (Grasshopper 1)
-
-??? note "Pictures from Rhino"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with two Geometry (Rhino) components, Merge and OpenNest2](img/merge/merge_canvas.webp)](img/merge/merge_canvas.webp){ target=_blank }
-    <figcaption markdown>Open the Rhino model first. Two Geometry (Rhino) components with different **Layer** and **Copies** go through Merge into one solver.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Parts of both groups nested on one sheet](img/merge/merge_rhino.webp)](img/merge/merge_rhino.webp){ target=_blank }
-    <figcaption markdown>Parts of both groups share one sheet. The sheet goes on to the right.</figcaption>
-    </figure>
+- [⬇ merge.3dm](files/merge/merge.3dm) (Rhino model, open it first)
+- [⬇ small_merge.ghx](files/merge/small_merge.ghx) (Grasshopper 1), the example above
+- [⬇ small_merge.ghz](files/examples_gh2/merge/small_merge.ghz) (Grasshopper 2), the example above
+- [⬇ merge.ghx](files/merge/merge.ghx) (Grasshopper 1), the whole example
