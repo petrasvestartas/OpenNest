@@ -498,6 +498,31 @@ def nfp():
     check(result_sheets(layouts_of["collision"])[:3] == [(0, 500, 0, 600, 60), (1, 100, 0, 200, 60), (1, 220, 0, 320, 60)]
           and [s[0] for s in result_sheets(layouts_of["collision"])] == [0, 1, 1, 2, 3], "empty copies are not listed")
 
+    # One row per batch: the copies go below all sheets, and only sheets with parts are listed.
+    for engine in ("NFP", "collision"):
+        job = Job(shared, parts)
+        lib.on_nest_batch_rows(job.p, 1)
+        if engine == "NFP":
+            job.solve()
+        else:
+            for b in range(4):
+                f = Flat()
+                lib.on_nest_flatten(job.p, b, C.byref(f))
+                lib.on_nest_set_result(job.p, b, dbl([0, 40]), dbl([0, 0]), dbl([0, 0]), ints([b == 2] * 2), 1 + (b == 2))
+            lib.on_nest_assemble(job.p)
+        rows, pairs, batches = [], job.sheets(), ints([0] * 40)
+        lib.on_nest_result_batches(job.p, 40, batches)
+        for s, i, b in zip(pairs[::2], pairs[1::2], batches):
+            ring, move = shared[s][i][0], dbl([0, 0])
+            lib.on_nest_batch_move(job.p, b, move)
+            rows.append((b, ring[0][0] + move[0], ring[0][1] + move[1], ring[2][0] + move[0], ring[2][1] + move[1]))
+        check(all(rows[s][0] == parts[g][0] and x >= rows[s][1] - 1e-3 and X <= rows[s][3] + 1e-3 and y >= rows[s][2] - 1e-3
+                  and Y <= rows[s][4] + 1e-3 for g, s, x, y, X, Y in boxes(job)), f"{engine}, rows: every part is on its sheet")
+        tops = [max(r[4] for r in rows if r[0] == b) for b in range(4)]
+        check(tops[3] < min(r[2] for r in rows if r[0] == 2) and tops[2] < min(r[2] for r in rows if r[0] < 2)
+              and lib.on_nest_batch_shift(job.p, 3) == 0, f"{engine}, rows: one batch below the other")
+        check({s for s in range(len(rows))} == {s for _, s, *_ in boxes(job)}, f"{engine}, rows: only sheets with parts")
+
     # No part fits on the first and third sheet: only the others are listed, and the ids follow.
     job = Job([[[rect(0, 0, 5, 5)], [rect(10, 0, 45, 35)], [rect(60, 0, 5, 5)], [rect(70, 0, 45, 35)]]],
               [(0, [rect(0, -50, 40, 30)], 2, 0, 0)])

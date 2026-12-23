@@ -232,6 +232,12 @@ ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch);
 // Distance in x between a batch's sheets and the set they were taken from: 0 for a batch with its own set. Add all
 // sheets first.
 ON_API double on_nest_batch_shift(on_nest* job, int batch);
+// rows 1: batches without a set of their own get their copies of the last set below all sheets, one row per batch, and the
+// result lists only sheets that hold parts. For parts sorted by thickness. 0 (default): to the right, as above. Set it
+// before solving.
+ON_API int on_nest_batch_rows(on_nest* job, int rows);
+// on_nest_batch_shift in x and y.
+ON_API int on_nest_batch_move(on_nest* job, int batch, double* out_xy);
 ON_API double on_nest_fitness(on_nest* job);
 
 // Input arrays of np_nest for one batch. They belong to the job and stay valid while it exists.

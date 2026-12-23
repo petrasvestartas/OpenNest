@@ -331,6 +331,18 @@ ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch) {
 }
 
 ON_API double on_nest_batch_shift(on_nest* job, int batch) { return job ? job->batch_shift(batch) : 0.0; }
+ON_API int on_nest_batch_rows(on_nest* job, int rows) {
+    if (!job) return ON_ERR_INPUT;
+    job->rows = rows != 0;
+    return 0;
+}
+ON_API int on_nest_batch_move(on_nest* job, int batch, double* out_xy) {
+    if (!job || !out_xy) return ON_ERR_INPUT;
+    const Point3 move = job->batch_move(batch);
+    out_xy[0] = move.x;
+    out_xy[1] = move.y;
+    return 0;
+}
 
 ON_API int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index) {
     return guarded(job, [&] {
