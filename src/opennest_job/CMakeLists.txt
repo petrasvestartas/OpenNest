@@ -30,7 +30,8 @@ set(NFP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_cpp)
 set(ON_CORE_SOURCES ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp ${ON_CORE_DIR}/on_core_capi.cpp
     ${ON_CORE_DIR}/box_packing.cpp ${ON_CORE_DIR}/cut_lines.cpp ${ON_CORE_DIR}/inscribed_circle.cpp ${ON_CORE_DIR}/nest_job.cpp
     ${ON_CORE_DIR}/nest_report.cpp ${ON_CORE_DIR}/plates.cpp ${ON_CORE_DIR}/oriented_box.cpp ${ON_CORE_DIR}/outline_simplify.cpp
-    ${ON_CORE_DIR}/part_labels.cpp ${ON_CORE_DIR}/quick_hull3.cpp ${ON_CORE_DIR}/sheet_layout.cpp ${ON_CORE_DIR}/tidy_layout.cpp)
+    ${ON_CORE_DIR}/part_labels.cpp ${ON_CORE_DIR}/quick_hull3.cpp ${ON_CORE_DIR}/sheet_layout.cpp ${ON_CORE_DIR}/tidy_layout.cpp
+    ${ON_CORE_DIR}/nurbs_surface.cpp ${ON_CORE_DIR}/surface_develop.cpp ${ON_CORE_DIR}/unroll.cpp)
 set(NFP_SOURCES ${NFP_DIR}/src/capi/nfp_nest_capi.cpp ${NFP_DIR}/src/GeometryUtil.cpp ${NFP_DIR}/src/MinkowskiConvolution.cpp
     ${NFP_DIR}/src/NfpWorker.cpp ${NFP_DIR}/src/GeneticAlgorithm.cpp ${NFP_DIR}/src/NestingEngine.cpp ${NFP_DIR}/src/NestingContext.cpp)
 
