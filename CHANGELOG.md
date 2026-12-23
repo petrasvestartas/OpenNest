@@ -7,6 +7,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- OpenNest1/2 is faster where its search for exact fits could not help: with more parts than the sheets hold about a third less
+  computing time (seven test jobs: 4.2 s before, 2.7 s now, the same number of parts placed), and no extra search when
+  the only parts left out are larger than every sheet and no sheet can be saved.
+
 ## [2.108.0.0] - 2026-12-23
 - [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
   overview of all components. The guide for developers is now [DEVELOPING.md](DEVELOPING.md).

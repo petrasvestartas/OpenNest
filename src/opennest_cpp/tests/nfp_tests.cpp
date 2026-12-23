@@ -599,6 +599,77 @@ static void test_simplified_search_with_copies_is_valid() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// exactFit runs further searches when parts are left out. Two cases where it searched for nothing
+// (found by comparing versions): a part larger than every sheet at each of its angles, and more parts
+// than the sheets hold.
+namespace nfp_capi { long long searchesRun(); }      // nfp_nest_capi.cpp: searches run so far, for tests
+struct ExactFitRun { int placed; long long searches; std::vector<int> sheets; };
+static ExactFitRun exactFitRun(const std::vector<Ring>& shapes, const std::vector<int>& qty, const std::vector<int>& rots,
+                               double W, double H, int sheetCount, int exactFit) {
+    setenv("NFP_THREADS", "1", 1);
+    std::vector<int> counts, holes(shapes.size(), 0), sheetCounts(sheetCount, 4), sheetHoles(sheetCount, 0);
+    std::vector<double> xy, sheetXy;
+    int n = 0;
+    for (size_t i = 0; i < shapes.size(); i++) {
+        counts.push_back(static_cast<int>(shapes[i].size()));
+        for (auto& q : shapes[i]) { xy.push_back(q.first); xy.push_back(q.second); }
+        n += qty[i];
+    }
+    for (int k = 0; k < sheetCount; k++) sheetXy.insert(sheetXy.end(), {0, 0, W, 0, W, H, 0, H});
+    NfpParams p;
+    std::memset(&p, 0, sizeof p);
+    p.placementType = 1; p.rotations = 4; p.mutationRate = 10; p.populationSize = 10; p.seed = 1;
+    p.curveTolerance = 0.72; p.clipperScale = 1e5; p.rotationLimit = 360; p.useHoles = 1; p.clipByRects = 1; p.mode = 1;
+    p.generations = 16; p.edgeSamples = -1; p.tryAllRotations = 1; p.exactNfp = 1; p.stagnationGens = -1; p.smartRotations = 1;
+    NfpOptions o;
+    std::memset(&o, 0, sizeof o);
+    o.structSize = static_cast<int>(sizeof o);
+    o.exactFit = exactFit;
+    std::vector<double> tx(n), ty(n), ang(n);
+    ExactFitRun run;
+    run.sheets.assign(n, -1);
+    const long long before = nfp_capi::searchesRun();
+    std::vector<int> idx(n);
+    int ns = 0;
+    double fit = 0;
+    run.placed = nfp_nest_ex(static_cast<int>(shapes.size()), counts.data(), xy.data(), qty.data(), rots.data(), holes.data(), nullptr, nullptr,
+                             sheetCount, sheetCounts.data(), sheetXy.data(), sheetHoles.data(), nullptr, nullptr, &p, &o,
+                             tx.data(), ty.data(), ang.data(), run.sheets.data(), idx.data(), &ns, &fit);
+    run.searches = nfp_capi::searchesRun() - before;
+    return run;
+}
+
+static void test_exact_fit_does_not_search_for_parts_that_cannot_fit() {
+    // A bar 500 x 60 that may only stand at 0 or 180 degrees is longer than the sheets 300 x 400; the triangles fit.
+    const Ring bar = {{0, 0}, {500, 0}, {500, 60}, {0, 60}}, triangle = {{0, 0}, {120, 0}, {0, 90}};
+    const ExactFitRun off = exactFitRun({bar, triangle}, {1, 6}, {2, 0}, 300, 400, 2, 0);
+    const ExactFitRun on = exactFitRun({bar, triangle}, {1, 6}, {2, 0}, 300, 400, 2, 1);
+    CHECK(off.placed == 6 && on.placed == 6);
+    CHECK(on.sheets == off.sheets);
+    if (on.searches != off.searches) std::printf("  %lld searches with exactFit, %lld without\n", on.searches, off.searches);
+    CHECK(on.searches == off.searches);
+    // The same bar free to turn does fit (upright): it is placed, and nothing is given up.
+    const ExactFitRun free_bar = exactFitRun({{{0, 0}, {380, 0}, {380, 60}, {0, 60}}, triangle}, {1, 6}, {4, 0}, 300, 400, 2, 1);
+    CHECK(free_bar.placed == 7);
+}
+
+static void test_exact_fit_with_more_parts_than_the_sheets_hold() {
+    // 11 plates 300 x 200 for two sheets 600 x 400: 8 fill them exactly, 3 stay out.
+    const Ring plate = {{0, 0}, {300, 0}, {300, 200}, {0, 200}};
+    const ExactFitRun on = exactFitRun({plate}, {11}, {0}, 600, 400, 2, 1);
+    CHECK(on.placed == 8);
+    // Rounded plates take the search (the rectangle shortcut does not see them): still 8.
+    Ring rounded;
+    for (int c = 0; c < 4; c++)
+        for (int k = 0; k <= 6; k++) {
+            const double a = (c * 90 - 90 + 15.0 * k) * M_PI / 180, cx = (c == 0 || c == 1) ? 280 : 20, cy = (c == 1 || c == 2) ? 180 : 20;
+            rounded.push_back({cx + 20 * std::cos(a), cy + 20 * std::sin(a)});
+        }
+    const ExactFitRun round = exactFitRun({rounded}, {11}, {0}, 600, 400, 2, 1);
+    CHECK(round.placed == 8);
+}
+
+// ---------------------------------------------------------------------------------------------
 struct Test { const char* name; std::function<void()> fn; };
 static const Test kTests[] = {
     {"nfp_deep_overlap_fused_with_outer", test_nfp_deep_overlap_fused_with_outer},
@@ -610,6 +681,8 @@ static const Test kTests[] = {
     {"bottom_left_fills_columns_from_the_origin", test_bottom_left_fills_columns_from_the_origin},
     {"rotational_symmetry_order", test_rotational_symmetry_order},
     {"simplified_search_with_copies_is_valid", test_simplified_search_with_copies_is_valid},
+    {"exact_fit_does_not_search_for_parts_that_cannot_fit", test_exact_fit_does_not_search_for_parts_that_cannot_fit},
+    {"exact_fit_with_more_parts_than_the_sheets_hold", test_exact_fit_with_more_parts_than_the_sheets_hold},
 };
 
 int main(int argc, char** argv) {
