@@ -540,3 +540,70 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
 // Returns the points of the block's outer ring written to out_xy, negated when max_points is too small, 0 = no block.
 ON_API int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap,
                          int max_points, double* out_xy, double* out8);
+
+// ---- unrolling curved faces --------------------------------------------------------------------------
+
+typedef struct on_unroll on_unroll;
+
+typedef struct on_unroll_settings {
+    int struct_size;         // sizeof(on_unroll_settings), required
+    int separate;            // bool: every face alone, joints are not used
+    int rulings;             // straight lines of the surface drawn on every curved face, 0 = none
+    int reserved;            // 0
+    double tolerance;        // length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model
+    double join_tolerance;   // two flat edges this close are one crease. 0 = 10 x tolerance
+    double curvature_limit;  // a face with a larger total curvature (radians) is refused, if two ways across it also
+                             // disagree in the flat pattern by more than the tolerance and a ten-thousandth of its size. 0 = 0.001
+    double gap;              // distance between the parts in their row. Below 0 = a twentieth of the largest part
+} on_unroll_settings;
+
+typedef struct on_unroll_face {
+    int state;               // 0 unrolled; not unrolled: 1 bends in two directions, 2 kink inside the face or a parametrisation
+                             // that breaks down, 3 unusable input or a planar face that is not flat. 4 unrolled although not exactly developable:
+                             // up to 1 % off, the numbers below say how far
+    int part;                // the part it lies in, -1 = none
+    double size;             // diagonal of the box around the face
+    double area;             // in space
+    double total_curvature;  // integral of the absolute Gaussian curvature, radians, without unit: 0 on a face that unrolls
+    double ruling_bend;      // largest turn of the surface along its rulings over its size, radians
+    double closure;          // a length: how far two ways across the face disagree in the flat pattern
+    double length_error;     // flat against space, relative, worst loop
+    double area_error;       // flat against space, relative
+} on_unroll_face;
+
+// Lays faces flat without stretching: planes, cylinders, cones and tangent surfaces exactly, to the tolerance. Faces that
+// bend in two directions are refused, with the measured numbers in on_unroll_face.
+//   faces    degrees and counts: 2 numbers per face, in u and in v. Degree 0 = a planar face without a surface (a face of a
+//            mesh): its loop points are x, y, z. Otherwise a rational B-spline surface: knots in u, then in v (count + degree
+//            + 1 each, need not be clamped), then count_u * count_v control points x, y, z, w with index i * count_v + j;
+//            x, y, z is the position itself, not multiplied by the weight w
+//   loops    per face, points per loop, 3 numbers per point: u, v, 0 in the parameter plane of the surface. The outer loop
+//            first, then holes, closed without a last point. Between two points the edge is a straight line in u, v: an
+//            untrimmed face takes 4 points, a curved trim as many as its accuracy needs
+//   joints   8 numbers each: face, loop, first point and number of points of the same edge in two faces, the points in the
+//            order of the loop and around its end. Joined faces stay together where their flat edges agree within the
+//            join tolerance (always along a straight crease) and nothing comes to overlap; otherwise they part
+//   carried  polylines and single points in space, each on the face carried_faces names; they are laid flat with it
+// Null when the input is wrong. Free the result with on_unroll_destroy.
+ON_API on_unroll* on_unroll_create(int face_count, const int* degrees, const int* counts, const double* knots,
+                                   const double* control_points, const int* loop_counts, const int* loop_sizes,
+                                   const double* loop_points, int joint_count, const int* joints,
+                                   int carried_count, const int* carried_faces, const int* carried_sizes,
+                                   const double* carried_xyz, const on_unroll_settings* settings);
+ON_API void on_unroll_destroy(on_unroll* unrolled);
+
+// Counts: parts, lines of all parts, points of all lines, faces, points of all carried items.
+ON_API int on_unroll_counts(const on_unroll* unrolled, int* out5);
+
+// One record per face.
+ON_API int on_unroll_faces(const on_unroll* unrolled, on_unroll_face* out);
+
+// Per part: number of lines. Per line: kind, face (-1 = outline of several joined faces) and
+// number of points; all points x, y after each other. Kinds: 0 outline (closed, counter-clockwise), 1 hole (closed,
+// clockwise), 2 crease inside the part (open), 3 ruling (2 points). The parts lie
+// in a row along x, each with the low corner of its box on y = 0. Null = not wanted.
+ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int* out_kinds,
+                           int* out_faces, int* out_sizes, double* out_xy);
+
+// Per carried item its number of flat points (0 = its face is not unrolled), then all points x, y.
+ON_API int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* out_xy);

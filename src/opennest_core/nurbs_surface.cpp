@@ -1,0 +1,218 @@
+#include "nurbs_surface.h"
+
+#include <algorithm>
+#include <array>
+#include <limits>
+
+namespace on_core {
+namespace {
+
+// ---- basis functions -----------------------------------------------------------------------------------
+
+// The knot span that holds t: the last one that is not empty for t at or behind the end of the domain. On a knot it is
+// the span behind it, or the one before it when `from_below` is set: the two differ where the surface has a kink.
+int find_span(const std::vector<double>& knots, int degree, int count, double t, bool from_below) {
+    const auto first = knots.begin() + degree, last = knots.begin() + count;
+    int span = static_cast<int>((from_below ? std::lower_bound(first, last, t) : std::upper_bound(first, last, t)) - knots.begin()) - 1;
+    span = std::clamp(span, degree, count - 1);
+    while (span > degree && knots[span] >= knots[span + 1]) span--;
+    return span;
+}
+
+// The degree + 1 functions of `degree` that are not zero in the span (Cox - de Boor); out[r] belongs to control
+// point span - degree + r.
+void basis(const std::vector<double>& knots, int span, int degree, double t, std::vector<double>& out) {
+    out.assign(degree + 1, 0.0);
+    std::vector<double> left(degree + 1), right(degree + 1);
+    out[0] = 1.0;
+    for (int j = 1; j <= degree; j++) {
+        left[j] = t - knots[span + 1 - j];
+        right[j] = knots[span + j] - t;
+        double saved = 0.0;
+        for (int r = 0; r < j; r++) {
+            const double part = out[r] / (right[r + 1] + left[j - r]);
+            out[r] = saved + right[r + 1] * part;
+            saved = left[j - r] * part;
+        }
+        out[j] = saved;
+    }
+}
+
+// Value, first and second derivative of the functions of one direction.
+struct Basis {
+    int first = 0;                              // control point of entry 0
+    std::vector<double> d[3];
+};
+
+// A lower degree function by the index of its control point, 0 outside the span.
+double lower(const std::vector<double>& values, int first, int index) {
+    const int r = index - first;
+    return r >= 0 && r < static_cast<int>(values.size()) ? values[r] : 0.0;
+}
+
+// value / (knots[to] - knots[from]), 0 over an empty knot interval: the two terms of the derivative rule
+// N'(i, p) = p * (N(i, p-1) / (k[i+p] - k[i]) - N(i+1, p-1) / (k[i+p+1] - k[i+1])).
+double over(double value, const std::vector<double>& knots, int from, int to) {
+    const double width = knots[to] - knots[from];
+    return width > 0 ? value / width : 0.0;
+}
+
+Basis basis_with_derivatives(const std::vector<double>& knots, int degree, int count, double t, bool from_below) {
+    const int span = find_span(knots, degree, count, t, from_below);
+    Basis b;
+    b.first = span - degree;
+    basis(knots, span, degree, t, b.d[0]);
+    b.d[1].assign(degree + 1, 0.0);
+    b.d[2].assign(degree + 1, 0.0);
+    std::vector<double> one, two;               // the functions one and two degrees lower
+    basis(knots, span, degree - 1, t, one);
+    const int first_one = span - degree + 1, first_two = span - degree + 2;
+    if (degree >= 2) basis(knots, span, degree - 2, t, two);
+    // first derivative of the function of degree - 1 at control point i
+    const auto slope_one = [&](int i) {
+        if (degree < 2) return 0.0;
+        return (degree - 1) * (over(lower(two, first_two, i), knots, i, i + degree - 1)
+                               - over(lower(two, first_two, i + 1), knots, i + 1, i + degree));
+    };
+    for (int r = 0; r <= degree; r++) {
+        const int i = b.first + r;
+        b.d[1][r] = degree * (over(lower(one, first_one, i), knots, i, i + degree)
+                              - over(lower(one, first_one, i + 1), knots, i + 1, i + degree + 1));
+        b.d[2][r] = degree * (over(slope_one(i), knots, i, i + degree) - over(slope_one(i + 1), knots, i + 1, i + degree + 1));
+    }
+    return b;
+}
+
+// ---- closest point -------------------------------------------------------------------------------------
+
+struct Seed {
+    double distance, u, v;
+};
+
+// Moves the seed along (-du, -dv), kept inside the domain, by the largest of the shares 1, 1/2, 1/4, ... that brings
+// it nearer to p. A full step may overshoot where the surface bends or its parametrisation has a kink. A full step
+// that keeps the distance is taken too: next to the nearest point the distance no longer shows the last digits.
+bool step_nearer(const NurbsSurface& surface, const V3& p, double du, double dv, Seed& seed) {
+    const int HALVINGS = 12;                    // down to 1/4096 of the step: below that the direction is no descent
+    double share = 1.0;
+    for (int k = 0; k < HALVINGS; k++, share *= 0.5) {
+        const double u = std::clamp(seed.u - share * du, surface.u0(), surface.u1());
+        const double v = std::clamp(seed.v - share * dv, surface.v0(), surface.v1());
+        const double distance = norm(surface.at(u, v).s - p);
+        if (distance < seed.distance || (k == 0 && distance == seed.distance && (u != seed.u || v != seed.v))) {
+            seed = {distance, u, v};
+            return true;
+        }
+    }
+    return false;
+}
+
+// Newton steps on (S - p) . Su = 0 and (S - p) . Sv = 0. Where the full second derivative is no minimum, or its step
+// does not come nearer, the step without the curvature terms (Gauss-Newton), which always points downhill.
+Seed polish(const NurbsSurface& surface, const V3& p, Seed seed) {
+    const int MAX_STEPS = 60;                   // Newton doubles the digits per step; the rest is for damped steps far away
+    for (int step = 0; step < MAX_STEPS; step++) {
+        const SurfacePoint q = surface.at(seed.u, seed.v);
+        const V3 r = q.s - p;
+        const double fu = dot(r, q.su), fv = dot(r, q.sv);
+        const double a = dot(q.su, q.su), b = dot(q.su, q.sv), c = dot(q.sv, q.sv);
+        const double an = a + dot(r, q.suu), bn = b + dot(r, q.suv), cn = c + dot(r, q.svv);
+        const double newton = an * cn - bn * bn, gauss = a * c - b * b;
+        if (newton > 0 && an > 0 && step_nearer(surface, p, (cn * fu - bn * fv) / newton, (an * fv - bn * fu) / newton, seed)) continue;
+        if (!(gauss > 0) || !step_nearer(surface, p, (c * fu - b * fv) / gauss, (a * fv - b * fu) / gauss, seed)) break;
+    }
+    return seed;
+}
+
+} // namespace
+
+bool NurbsSurface::valid() const {
+    if (degree_u < 1 || degree_v < 1 || count_u <= degree_u || count_v <= degree_v) return false;
+    if (static_cast<int>(knots_u.size()) != count_u + degree_u + 1 || static_cast<int>(knots_v.size()) != count_v + degree_v + 1) return false;
+    if (points.size() != static_cast<size_t>(count_u) * count_v * 4) return false;
+    if (!std::is_sorted(knots_u.begin(), knots_u.end()) || !std::is_sorted(knots_v.begin(), knots_v.end())) return false;
+    if (!(u1() > u0()) || !(v1() > v0())) return false;
+    for (size_t i = 0; i < points.size(); i++)
+        if (!std::isfinite(points[i]) || (i % 4 == 3 && !(points[i] > 0))) return false;
+    return std::isfinite(knots_u.front() + knots_u.back() + knots_v.front() + knots_v.back());
+}
+
+// Homogeneous sums A(a, b) of the derivatives a in u and b in v, then the quotient rule for S = A / w
+// (Piegl and Tiller, The NURBS Book, equation 4.20).
+SurfacePoint NurbsSurface::at(double u, double v, bool u_from_below, bool v_from_below) const {
+    const Basis bu = basis_with_derivatives(knots_u, degree_u, count_u, u, u_from_below);
+    const Basis bv = basis_with_derivatives(knots_v, degree_v, count_v, v, v_from_below);
+    static const int ORDERS[6][2] = {{0, 0}, {1, 0}, {0, 1}, {2, 0}, {1, 1}, {0, 2}};
+    V3 a[6];
+    double w[6] = {0, 0, 0, 0, 0, 0};
+    for (int i = 0; i <= degree_u; i++)
+        for (int j = 0; j <= degree_v; j++) {
+            const double* p = &points[(static_cast<size_t>(bu.first + i) * count_v + bv.first + j) * 4];
+            const V3 weighted{p[0] * p[3], p[1] * p[3], p[2] * p[3]};
+            for (int k = 0; k < 6; k++) {
+                const double f = bu.d[ORDERS[k][0]][i] * bv.d[ORDERS[k][1]][j];
+                a[k] = a[k] + weighted * f;
+                w[k] += p[3] * f;
+            }
+        }
+    SurfacePoint q;
+    const double inv = 1.0 / w[0];
+    q.s = a[0] * inv;
+    q.su = (a[1] - q.s * w[1]) * inv;
+    q.sv = (a[2] - q.s * w[2]) * inv;
+    q.suu = (a[3] - q.su * (2 * w[1]) - q.s * w[3]) * inv;
+    q.suv = (a[4] - q.sv * w[1] - q.su * w[2] - q.s * w[4]) * inv;
+    q.svv = (a[5] - q.sv * (2 * w[2]) - q.s * w[5]) * inv;
+    return q;
+}
+
+double NurbsSurface::size() const {
+    double low[3], high[3];
+    std::fill(low, low + 3, std::numeric_limits<double>::max());
+    std::fill(high, high + 3, std::numeric_limits<double>::lowest());
+    for (size_t i = 0; i < points.size(); i += 4)
+        for (int k = 0; k < 3; k++) {
+            low[k] = std::min(low[k], points[i + k]);
+            high[k] = std::max(high[k], points[i + k]);
+        }
+    return norm({high[0] - low[0], high[1] - low[1], high[2] - low[2]});
+}
+
+double NurbsSurface::closest(const V3& p, double& u, double& v) const {
+    // Starting points: a grid fine enough to have a sample near every hump of the control net, bounded for speed.
+    const int nu = std::clamp(2 * count_u, 8, 48), nv = std::clamp(2 * count_v, 8, 48);
+    const int KEEP = 3;                         // the nearest grid points: the very nearest may lead to a side minimum
+    std::array<Seed, KEEP> best;
+    best.fill({std::numeric_limits<double>::max(), u0(), v0()});
+    for (int i = 0; i <= nu; i++)
+        for (int j = 0; j <= nv; j++) {
+            Seed s{0, u0() + (u1() - u0()) * i / nu, v0() + (v1() - v0()) * j / nv};
+            s.distance = norm(at(s.u, s.v).s - p);
+            for (int k = 0; k < KEEP; k++)
+                if (s.distance < best[k].distance) std::swap(s, best[k]);
+        }
+    Seed result = best[0];
+    for (const Seed& seed : best) {
+        const Seed polished = polish(*this, p, seed);
+        if (polished.distance < result.distance) result = polished;
+    }
+    u = result.u;
+    v = result.v;
+    return result.distance;
+}
+
+NurbsSurface plane_patch(const V3& origin, const V3& x, const V3& y, double u0, double u1, double v0, double v1) {
+    NurbsSurface s;
+    s.degree_u = s.degree_v = 1;
+    s.count_u = s.count_v = 2;
+    s.knots_u = {u0, u0, u1, u1};
+    s.knots_v = {v0, v0, v1, v1};
+    for (double u : {u0, u1})
+        for (double v : {v0, v1}) {
+            const V3 p = origin + x * u + y * v;
+            s.points.insert(s.points.end(), {p.x, p.y, p.z, 1.0});
+        }
+    return s;
+}
+
+} // namespace on_core

@@ -26,7 +26,8 @@ internal static class NestingRuns
             Layout(solver, "strict", n => n.Order = PartOrder.Strict),
         })).Append(Layout(Solver.Constructive, "mirror", n => { n.Mirror = true; n.Tidy = false; })).ToList(),
         stopped = Enum.GetValues<Solver>().Select(Stopped).ToList(),
-        faults = Faults()
+        faults = Faults(),
+        unroll = UnrollRuns.Run()
     };
 
     private static Nesting Job()

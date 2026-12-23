@@ -177,6 +177,46 @@ namespace OpenNestCore
         public static extern int on_plates_parts(PlatesHandle plates, [Out] int[] groups, [Out] int[] twins, [Out] int[] ring_counts, [Out] int[] ring_sizes,
                                                    [Out] int[] ring_faces, [Out] int[] ring_loops, [Out] double[] xy, [Out] double[] group_thickness);
 
+        // ---- unrolling curved faces, see Unroll ----
+
+        public sealed class UnrollHandle : SafeHandle
+        {
+            private UnrollHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_unroll_destroy(handle); return true; }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct UnrollSettings
+        {
+            public int struct_size, separate, rulings, reserved;
+            public double tolerance, join_tolerance, curvature_limit, gap;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct UnrollFace
+        {
+            public int state, part;
+            public double size, area, total_curvature, ruling_bend, closure, length_error, area_error;
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern UnrollHandle on_unroll_create(int face_count, int[] degrees, int[] counts, double[] knots, double[] control_points,
+                                                             int[] loop_counts, int[] loop_sizes, double[] loop_points, int joint_count,
+                                                             int[] joints, int carried_count, int[] carried_faces, int[] carried_sizes,
+                                                             double[] carried_xyz, ref UnrollSettings settings);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_unroll_destroy(IntPtr unrolled);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_unroll_counts(UnrollHandle unrolled, [Out] int[] out5);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_unroll_faces(UnrollHandle unrolled, [Out] UnrollFace[] faces);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_unroll_parts(UnrollHandle unrolled, [Out] int[] line_counts, [Out] int[] kinds,
+                                                   [Out] int[] faces, [Out] int[] sizes, [Out] double[] xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_unroll_carried(UnrollHandle unrolled, [Out] int[] sizes, [Out] double[] xy);
+
         // ---- nesting jobs, see NestJob ----
 
         public sealed class JobHandle : SafeHandle

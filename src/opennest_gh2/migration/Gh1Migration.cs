@@ -44,7 +44,7 @@ namespace opennest_gh2.migration
             Same("e47a4beb-a459-4915-90a7-a18adc56f33c", 4, 1),   // Text
             Same("3718d986-f4f1-40ee-4c0f-84ad2b4e1114", 3, 0),   // Transform Object
             Same("3278ccf2-1258-4896-ae14-1b125e122bbd", 2, 2),   // Rhino Objects
-            Same("3718d679-f4f1-10ee-4c0f-84ad2b4e7811", 5, 5),   // Unroll
+            Same("3718d679-f4f1-10ee-4c0f-84ad2b4e7811", 8, 8),   // Unroll
             Same("9bcf7312-b1fb-4a6e-8b4e-5c213154771c", 2, 2),   // Box Packing
             Same("7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31", 2, 3),   // Simplify
             Same("3278ccf2-7220-1478-ae14-1b111e786bbd", 5, 2),   // Pack Objects

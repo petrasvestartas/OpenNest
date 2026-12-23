@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Grasshopper.Kernel;
 using Rhino.Geometry;
 using System.Linq;
+using OpenNestCore;
 
 namespace opennest_2
 {
@@ -20,7 +21,7 @@ namespace opennest_2
             }
         }
 
-        public Unroll() : base("Unroll", "Unroll", "Unrolls a developable Brep or mesh to flat, carrying along its curves, points and text.", "Params", "OpenNest2") {
+        public Unroll() : base("Unroll", "Unroll", "Lays a Brep, surface or mesh flat: planes, cylinders, cones and other faces that bend in one direction only. Curves, points and text on it go along.", "Params", "OpenNest2") {
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
@@ -29,11 +30,10 @@ namespace opennest_2
             pManager.AddPointParameter("Points", "P", "Points to unroll along with the surface", GH_ParamAccess.list);
             pManager.AddTextParameter("Text", "TXT", "Text labels to unroll along with the surface", GH_ParamAccess.list);
             pManager.AddPointParameter("Text point", "TP", "Anchor points for the text labels", GH_ParamAccess.list);
-            pManager[0].Optional = true;
-            pManager[1].Optional = true;
-            pManager[2].Optional = true;
-            pManager[3].Optional = true;
-            pManager[4].Optional = true;
+            pManager.AddNumberParameter("Tolerance", "T", UnrollRhino.TOLERANCE_TEXT, GH_ParamAccess.item, 0.0);
+            pManager.AddBooleanParameter("Separate", "S", UnrollRhino.SEPARATE_TEXT, GH_ParamAccess.item, false);
+            pManager.AddIntegerParameter("Rulings", "R", UnrollRhino.RULINGS_TEXT, GH_ParamAccess.item, 0);
+            for (int i = 0; i < pManager.ParamCount; i++) pManager[i].Optional = true;
         }
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager) {
@@ -42,190 +42,67 @@ namespace opennest_2
             pManager.AddPointParameter("Points", "P", "Unrolled points", GH_ParamAccess.list);
             pManager.AddGenericParameter("TextDotsLocation", "TXT L", "Unrolled text label locations", GH_ParamAccess.list);
             pManager.AddGenericParameter("TextDots", "TXT", "Unrolled text labels", GH_ParamAccess.list);
+            pManager.AddCurveParameter("Creases", "Cr", UnrollRhino.CREASES_TEXT, GH_ParamAccess.list);
+            pManager.AddCurveParameter("Rulings", "R", UnrollRhino.RULING_LINES_TEXT, GH_ParamAccess.list);
+            pManager.AddTextParameter("Report", "Rep", UnrollRhino.REPORT_TEXT, GH_ParamAccess.item);
         }
+
+        // Files saved before Tolerance and the other new inputs and outputs existed.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => AppendedInputs.Read(this, reader, base.Read);
+
+        // Several Breps into one component: their flat parts lie in one row.
+        private double _rowX;
+        protected override void BeforeSolveInstance() { _rowX = 0; }
 
         protected override void SolveInstance(IGH_DataAccess DA) {
+            object input = null;
+            if (!DA.GetData(0, ref input) || input == null) return;
+            GeometryBase geometry = (input as Grasshopper.Kernel.Types.IGH_GeometricGoo)?.ScriptVariable() as GeometryBase;
+            // a box or a sphere of Grasshopper is no geometry object of Rhino, but it knows its Brep
+            if (geometry == null && input is Grasshopper.Kernel.Types.IGH_GeometricGoo goo && goo.CastTo(out Brep cast)) geometry = cast;
 
-            Object obj = new object();
-            bool flag = !DA.GetData<object>(0, ref obj);
+            var curves = new List<Curve>();
+            var points = new List<Point3d>();
+            var texts = new List<string>();
+            var textPoints = new List<Point3d>();
+            DA.GetDataList(1, curves);
+            DA.GetDataList(2, points);
+            DA.GetDataList(3, texts);
+            DA.GetDataList(4, textPoints);
+            if (texts.Count != textPoints.Count)
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Text and Text point need the same number of items; the rest is left out.");
 
-
-
-
-            checked {
-                if (!flag) {
-                    Brep brep = new Brep();
-                    Mesh mesh = new Mesh();
-                    if (obj.GetType() == typeof(Grasshopper.Kernel.Types.GH_Mesh)) {
-                        mesh = ((Grasshopper.Kernel.Types.GH_Mesh)obj).Value;
-
-                        //Mesh to brep
-                        List<Brep> faceBreps = new List<Brep>();
-                        foreach (MeshFace mf in mesh.Faces) {
-                            if (mf.IsQuad) {
-                                faceBreps.Add(
-                                    NurbsSurface.CreateFromCorners(mesh.Vertices[mf.A], mesh.Vertices[mf.B],
-                                        mesh.Vertices[mf.C], mesh.Vertices[mf.D]).ToBrep());
-                            } else {
-                                faceBreps.Add(
-                                    NurbsSurface.CreateFromCorners(mesh.Vertices[mf.A], mesh.Vertices[mf.B],
-                                        mesh.Vertices[mf.C]).ToBrep());
-
-                            }
-                        }
-                        brep = Brep.JoinBreps(faceBreps, nest_rhino_lib.outline_input.tolerance())[0];
-                    } else if (!(obj is Grasshopper.Kernel.Types.IGH_GeometricGoo goo && goo.CastTo<Brep>(out brep)) || brep == null) {
-                        AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Needs a surface, polysurface or mesh.");
-                        return;
-                    }
-
-
-                    flag = !brep.IsValid;
-                    if (!flag) {
-                        List<Curve> list = new List<Curve>();
-                        DA.GetDataList<Curve>(1, list);
-                        List<Point3d> list2 = new List<Point3d>();
-                        DA.GetDataList<Point3d>(2, list2);
-                        List<String> textDot = new List<String>();
-                        DA.GetDataList<String>(3, textDot);
-                        List<Point3d> textLoc = new List<Point3d>();
-                        DA.GetDataList<Point3d>(4, textLoc);
-                        Unroller unroller = new Unroller(brep);
-                        //unroller.AddFollowingGeometry(dotLocations, dotText);
-                    
-                        Curve[] array = null;
-                        Point3d[] array2 = null;
-                        //TextDot[] arrayText = null;
-                        flag = (list.Count > 0);
-                        if (flag) {
-                            unroller.AddFollowingGeometry(list);
-                        }
-                        flag = (list2.Count > 0);
-                        if (flag) {
-                            unroller.AddFollowingGeometry(list2);
-                        }
-
-                        if (textDot.Count != textLoc.Count)
-                            AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Text and Text point need the same number of items; the rest is left out.");
-                        for (int i = 0; i < Math.Min(textDot.Count, textLoc.Count); i++)
-                            unroller.AddFollowingGeometry(textLoc[i], textDot[i]);
-                        Unroller arg_9E_0 = unroller;
-                        TextDot[] array3 = null;
-                        Brep[] array4 = arg_9E_0.PerformUnroll(out array, out array2, out array3);
-
-                        if (array4 == null || array4.Length == 0) {
-                            AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Rhino could not unroll this shape. Every face must bend in one direction only.");
-                            return;
-                        }
-
-                        Transform transform = this.transformThem(array4);
-                        Brep[] array5 = array4;
-
-                        for (int i = 0; i < array5.Length; i++) {
-                            Brep brep2 = array5[i];
-                            brep2.Transform(transform);
-                        }
-
-
-                        Curve[] array6 = array;
-
-                        for (int j = 0; j < array6.Length; j++) {
-                            Curve curve = array6[j];
-                            curve.Transform(transform);
-                        }
-
-                        int arg_115_0 = 0;
-                        int num = array2.Count<Point3d>() - 1;
-                        int num2 = arg_115_0;
-                        while (true) {
-                            int arg_158_0 = num2;
-                            int num3 = num;
-                            if (arg_158_0 > num3) {
-                                break;
-                            }
-                            Point3d point3d = new Point3d(array2[num2]);
-                            point3d.Transform(transform);
-                            array2[num2] = point3d;
-                            num2++;
-                        }
-
-                        //Text
-                        int arg_115_1 = 0;
-                        int numA = array3.Count<TextDot>() - 1;
-                        int numB = arg_115_1;
-
-                        while (true) {
-                            int arg_158_0 = numB;
-                            int num3 = numA;
-                            if (arg_158_0 > num3) {
-                                break;
-                            }
-                            TextDot text = array3[numB];
-                            text.Transform(transform);
-                            array3[numB] = text;
-                            numB++;
-                        }
-
-                        //Dirty way of text dost
-                        List<string> txt = new List<string>();
-                        List<Point3d> pts = new List<Point3d>();
-
-                        foreach (var t in array3) {
-                            txt.Add(t.Text);
-                            pts.Add(t.Point);
-
-                        }
-
-                        Brep[] unrollBrep = Brep.JoinBreps(array4, nest_rhino_lib.outline_input.tolerance());
-
-
-                        DA.SetDataList(0, unrollBrep.ToList<Brep>());
-                        DA.SetDataList(1, array.ToList<Curve>());
-                        DA.SetDataList(2, array2.ToList<Point3d>());
-                        DA.SetDataList(3, pts);
-                        DA.SetDataList(4, txt);
-
-                    }
-                }
+            double tolerance = 0;
+            bool separate = false;
+            int rulings = 0;
+            if (Params.Input.Count > 7) {
+                DA.GetData(5, ref tolerance);
+                DA.GetData(6, ref separate);
+                DA.GetData(7, ref rulings);
             }
-        }
+            var options = new UnrollRhino.Options {
+                Tolerance = Math.Max(0, tolerance), FileTolerance = nest_rhino_lib.outline_input.tolerance(), Separate = separate, Rulings = Math.Max(0, rulings),
+                Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc), StartX = _rowX
+            };
 
-        public Transform transformThem(Brep[] breps) {
-            double[] array = new double[11];
-            Plane[] array2 = new Plane[11];
-            int num = 0;
-            int arg_1E5_0;
-            int num3;
-            do {
-                System.Collections.Generic.List<Point3d> list = new System.Collections.Generic.List<Point3d>();
-                double num2 = (double)num / 10.0 * 3.1415926535897931;
-                Plane plane = new Plane(Plane.WorldXY);
-                Transform transform = Transform.Rotation(num2, Point3d.Origin);
-                plane.Transform(transform);
-                checked {
-                    for (int i = 0; i < breps.Length; i++) {
-                        Brep brep = breps[i];
-                        Box box = new Box(plane, brep);
-                        list.AddRange(box.GetCorners());
-                    }
-                    Box box2 = new Box(plane, list);
-                    array[num] = unchecked(box2.GetCorners()[0].DistanceTo(box2.GetCorners()[1]) * box2.GetCorners()[0].DistanceTo(box2.GetCorners()[3]));
-                    Plane plane2 = default(Plane);
-                    bool flag = box2.GetCorners()[0].DistanceTo(box2.GetCorners()[1]) < box2.GetCorners()[0].DistanceTo(box2.GetCorners()[3]);
-                    if (flag) {
-                        plane2 = new Plane(box2.GetCorners()[0], box2.GetCorners()[1], box2.GetCorners()[3]);
-                    } else {
-                        plane2 = new Plane(box2.GetCorners()[0], box2.GetCorners()[3], box2.GetCorners()[1]);
-                    }
-                    array2[num] = plane2;
-                    num++;
-                    arg_1E5_0 = num;
-                    num3 = 10;
-                }
+            UnrollRhino flat = geometry == null ? null : UnrollRhino.Run(geometry, curves, points, texts, textPoints, options);
+            if (flat == null) {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Needs a surface, polysurface or mesh.");
+                return;
             }
-            while (arg_1E5_0 <= num3);
-            System.Array.Sort<double, Plane>(array, array2);
-            return Transform.PlaneToPlane(array2[0], Plane.WorldXY);
+            _rowX = flat.NextX;
+            foreach (string remark in flat.Remarks) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, remark);
+            foreach (string problem in flat.Problems) AddRuntimeMessage(flat.Breps.Count == 0 ? GH_RuntimeMessageLevel.Error : GH_RuntimeMessageLevel.Warning, problem);
+
+            DA.SetDataList(0, flat.Breps);
+            DA.SetDataList(1, flat.Curves);
+            DA.SetDataList(2, flat.Points);
+            DA.SetDataList(3, flat.TextPoints);
+            DA.SetDataList(4, flat.Texts);
+            if (Params.Output.Count <= 7) return;
+            DA.SetDataList(5, flat.Creases);
+            DA.SetDataList(6, flat.Rulings);
+            DA.SetData(7, flat.Report());
         }
     }
 }
