@@ -255,7 +255,7 @@ Dev env knobs (read per solve):
 
 ### Optional worker limits and warm repair research API
 
-`NP_WORKERS=12` limits the native worker pool for ordinary **single-start** cold C API calls, useful when several external processes pack independent sheets. Accepted values are integers from 1 through 256; invalid values are ignored. Unset preserves existing defaults. Multi-start portfolios continue to use `NP_STARTS_WORKERS`; `NP_WORKERS` does not override that path. Explicit warm calls use `NP_WARM_WORKERS` instead (a positive integer; unset uses the existing worker selection).
+Every relaxation round makes a number of independent attempts and keeps the best. With an iteration budget there are 24, on every computer, so that a seed gives the same layout everywhere; with a time budget one per thread. The attempts are shared by 75 % of the cores, or by `NP_THREADS` threads. `NP_WORKERS=12` sets the attempts for ordinary **single-start** cold C API calls, which changes the layout. Accepted values are integers from 1 through 256; invalid values are ignored. Multi-start portfolios continue to use `NP_STARTS_WORKERS`; `NP_WORKERS` does not override that path. Explicit warm calls use `NP_WARM_WORKERS` instead (a positive integer; unset uses the existing worker selection).
 
 `np_nest_warm_one` is an opt-in research API, not the default Grasshopper solve path. It accepts the existing `np_nest` arguments plus four arrays immediately after `part_rotations`: `warm_present`, `warm_tx`, `warm_ty`, `warm_angle`. Arrays contain one entry per input part, with transforms in the same source coordinates and radians as ordinary C API output. Supply one sheet; every input part is required. The Python research adapter is `tools/bench3dm/engines.py::solve_np_warm`.
 

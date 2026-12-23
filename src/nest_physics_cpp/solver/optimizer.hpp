@@ -14,8 +14,10 @@
 #include <thread>
 #include <mutex>
 #include <condition_variable>
+#include <exception>
 #include <functional>
 #include <memory>
+#include <utility>
 
 namespace nest_physics {
 using namespace nest_physics;
@@ -149,6 +151,16 @@ struct RelaxWorker {
     }
 };
 
+// Threads of one relaxer: 75 % of the cores (all of them would leave none for the host and slow each other down);
+// a portfolio thread of fit_mode 3 has its own share. With an iteration budget the number of threads changes the time,
+// never the result. NP_THREADS sets it (tests, shared machines).
+inline unsigned worker_threads() {
+    if (g_n_workers_tl > 0) return g_n_workers_tl;
+    if (const char* e = std::getenv("NP_THREADS")) { const int v = std::atoi(e); if (v > 0) return (unsigned)v; }
+    const unsigned cores = std::thread::hardware_concurrency();
+    return cores == 0 ? 8u : cores - cores / 4;
+}
+
 // ===================== WorkerPool (restores rayon parallelism) =====================
 // DEVIATION-REVERSAL: the port had replaced rayon with sequential best-of-N. This persistent
 // pool runs the N independent workers in parallel again. Workers are independent (each owns its
@@ -159,24 +171,26 @@ struct RelaxWorker {
 // The build for the documentation runs in a browser without threads: the same jobs, one after another.
 struct WorkerPool {
     int n;
-    explicit WorkerPool(int n_) : n(n_) {}
+    WorkerPool(int n_, int) : n(n_) {}
     void run(std::function<void(int)> f) { for (int i = 0; i < n; ++i) f(i); }
 };
 void web_round(const StripProblem& problem, f32 overlap);   // tools/web/collision_web.cpp
 #else
+// `n` jobs per batch on at most `max_threads` threads. The threads take the jobs one by one; which thread runs which
+// job does not matter, so the result depends on `n` alone, never on the number of cores.
 struct WorkerPool {
     int n;
     std::vector<std::thread> threads;
     std::mutex m;
     std::condition_variable cv, cv_done;
     std::function<void(int)> job;
-    std::vector<unsigned> seen;
-    unsigned gen = 0;
-    int done = 0;
+    int next = 0;       // next job of the batch that no thread has taken
+    int done = 0;       // jobs of the batch that are finished
     bool stop = false;
+    std::exception_ptr error;   // first exception of a job, thrown again by run() on the caller's thread
 
-    explicit WorkerPool(int n_) : n(n_), seen(n_ > 0 ? n_ : 0, 0u) {
-        for (int i = 0; i < n; ++i) threads.emplace_back([this, i] { loop(i); });
+    WorkerPool(int n_, int max_threads) : n(n_), next(n_), done(n_) {
+        for (int i = 0; i < std::min(n, std::max(1, max_threads)); ++i) threads.emplace_back([this] { loop(); });
     }
     ~WorkerPool() {
         { std::unique_lock<std::mutex> l(m); stop = true; }
@@ -186,16 +200,17 @@ struct WorkerPool {
     WorkerPool(const WorkerPool&) = delete;
     WorkerPool& operator=(const WorkerPool&) = delete;
 
-    void loop(int i) {
+    void loop() {
+        std::unique_lock<std::mutex> l(m);
         for (;;) {
-            std::unique_lock<std::mutex> l(m);
-            cv.wait(l, [&] { return stop || seen[i] != gen; });
+            cv.wait(l, [&] { return stop || next < n; });
             if (stop) return;
-            seen[i] = gen;
-            auto f = job; // copy under lock
+            const int i = next++;
             l.unlock();
-            f(i);
+            std::exception_ptr failed;
+            try { job(i); } catch (...) { failed = std::current_exception(); }
             l.lock();
+            if (failed && !error) error = failed;
             if (++done == n) cv_done.notify_one();
         }
     }
@@ -203,10 +218,11 @@ struct WorkerPool {
         if (n <= 0) return;
         std::unique_lock<std::mutex> l(m);
         job = std::move(f);
+        next = 0;
         done = 0;
-        ++gen;
         cv.notify_all();
         cv_done.wait(l, [&] { return done == n; });
+        if (error) std::rethrow_exception(std::exchange(error, nullptr));
     }
 };
 #endif
@@ -225,7 +241,7 @@ struct Relaxer {
         : instance(inst), rng(rng_), prob(std::move(prob_)), ct(prob.layout), config(cfg) {
         for (usize i = 0; i < config.n_workers; ++i)
             workers.push_back(RelaxWorker{instance, prob, ct, Rng(rng.next_u64()), config.sample_config});
-        pool = std::make_unique<WorkerPool>((int)config.n_workers);
+        pool = std::make_unique<WorkerPool>((int)config.n_workers, (int)worker_threads());
     }
 
     // Algorithm 9

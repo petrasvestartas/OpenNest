@@ -21,17 +21,19 @@
 #include <atomic>
 
 namespace nest_physics {
-// Resolve the worker count for best-of-N. g_n_workers if set, else ~75% of hardware cores. Using
-// ALL cores oversubscribes (N workers + the main thread + OS) and benchmarked ~2x SLOWER per round
-// from contention AND landed a worse basin; ~75% (e.g. 24 of 32) is the sweet spot — fastest, finds
-// the best packing, and leaves the machine responsive. See plan Lever 1.
+// Independent attempts per relaxation round, of which the best is kept. With an iteration budget a constant, so that a
+// seed gives the same layout on every computer (it was 75 % of the cores); the threads that share the attempts are
+// counted separately (worker_threads). A time budget never repeats exactly: there one attempt per thread, so that a
+// small computer still gets through its rounds.
+#ifdef OPENNEST_WEB
+inline constexpr unsigned ROUND_ATTEMPTS = 1;    // the figures of the documentation: no threads, every attempt costs time
+#else
+inline constexpr unsigned ROUND_ATTEMPTS = 24;
+#endif
 inline unsigned resolve_n_workers() {
     if (g_n_workers_tl > 0) return g_n_workers_tl;   // fit_mode 3 portfolio thread (0 elsewhere)
     if (g_n_workers > 0) return g_n_workers;
-    unsigned hc = std::thread::hardware_concurrency();
-    if (hc == 0) return 8u;
-    unsigned nw = hc - hc / 4; // ~75%
-    return nw > 0 ? nw : 1u;
+    return g_iter_mode ? ROUND_ATTEMPTS : worker_threads();
 }
 } // namespace nest_physics
 

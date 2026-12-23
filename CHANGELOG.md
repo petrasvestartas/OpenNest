@@ -8,6 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNestCollision: the same seed gives the same layout on every computer (with Iterations). It depended on the number of processor
+  cores. On computers with fewer than 32 threads a run takes longer than before and nests as on a large one.
 - Grasshopper 2: the icons are black, as in Grasshopper 1 (white on a dark theme). They were grey.
 - [Offcuts first](docs/components/offcuts.md): **Nest Report** has a new output **Rest**, what is left of every sheet behind one straight cut.
   **Sheets** has a new input **Offcuts**: each is used once and before the other sheets. In Grasshopper 1, zoom in and click + on a
