@@ -22,7 +22,7 @@ from .job import Ring
 from .job import move
 
 WRITABLE = (".svg", ".dxf", ".pb", ".json", ".png")
-PART, SHEET, LINE = "#8ECAE6", "#ECECEC", "#333333"
+PART, SHEET, LINE, LIGHT = "#010101", "#F4F4F4", "#333333", "#FFFFFF"  # parts are black shapes with a light edge
 MAX_PICTURED = 12
 
 # ---------------------------------------------------------------------------------------------------- picture
@@ -98,22 +98,24 @@ def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850
     for k, u in enumerate(shown):
         dx, dy = (k % columns) * (cell_w + gap), -(k // columns + 1) * (cell_h + gap)
         sheet = job.sheets[u.sheet - 1]
-        canvas.ring([(x + dx, y + dy) for x, y in sheet.outline], SHEET, LINE, 1.6)
+        canvas.ring([(x + dx, y + dy) for x, y in sheet.outline], SHEET, LINE, 1.0)
         for hole in sheet.holes:
-            canvas.ring([(x + dx, y + dy) for x, y in hole], "#FFFFFF", LINE, 1.0)
+            canvas.ring([(x + dx, y + dy) for x, y in hole], LIGHT, LINE, 1.0)
         here = [p for p in placed if p.sheet == u.sheet - 1]
         for p in sorted(here, key=lambda p: -_box_area(job.parts[p.part].outline)):  # parts in holes come last
             part = job.parts[p.part]
-            canvas.ring(move(part.outline, p, dx, dy), PART, width=0.8)
+            canvas.ring(move(part.outline, p, dx, dy), PART, LIGHT, 0.8)
             for hole in part.holes:
-                canvas.ring(move(hole, p, dx, dy), SHEET, width=0.8)
+                canvas.ring(move(hole, p, dx, dy), SHEET, SHEET, 0.8)
+        for ring in [sheet.outline, *sheet.holes]:  # again, parts on the edge have covered it
+            canvas.ring([(x + dx, y + dy) for x, y in ring], None)
         for p in here:
             part = job.parts[p.part]
             for mark in part.marks:
-                canvas.curve(move(mark, p, dx, dy), LINE, 0.8)
+                canvas.curve(move(mark, p, dx, dy), LIGHT, 1.3)
             spot, room = _label_spot(part.outline, part.holes)
             if room * canvas.scale > 7:
-                canvas.text(move([spot], p, dx, dy)[0], str(p.part + 1), min(16.0, room * canvas.scale * 0.9))
+                canvas.text(move([spot], p, dx, dy)[0], str(p.part + 1), min(16.0, room * canvas.scale * 0.9), LIGHT)
         title = f"Sheet {u.sheet}: {u.parts} parts, {u.used_percent:g} % used"
         if k == len(shown) - 1 and len(use) > len(shown):
             title += f"  (+ {len(use) - len(shown)} more sheets)"
@@ -135,20 +137,20 @@ def picture_of_drawing(arranged: Arranged, width: int = 1100, height: int = 850)
     box = min(x for x, _ in points), min(y for _, y in points), max(x for x, _ in points), max(y for _, y in points)
     canvas = _Canvas(box, width, height)
     for ring in sheets:
-        canvas.ring(ring, SHEET, LINE, 1.6)
+        canvas.ring(ring, SHEET, LINE, 1.0)
     boxes = [(min(x for x, _ in r), min(y for _, y in r), max(x for x, _ in r), max(y for _, y in r)) for r in sheets]
     for part in sorted(arranged.parts, key=lambda p: -_box_area(p.outline)):  # parts in holes come last
         x, y = part.outline[0]
         on_sheet = any(b[0] <= x <= b[2] and b[1] <= y <= b[3] for b in boxes)
-        canvas.ring(part.outline, PART, width=0.8)
+        canvas.ring(part.outline, PART, LIGHT, 0.8)
         for hole in part.holes:
-            canvas.ring(hole, SHEET if on_sheet else "#FFFFFF", width=0.8)
+            canvas.ring(hole, *[SHEET if on_sheet else LIGHT] * 2, 0.8)
         for mark in part.marks:
-            canvas.curve(mark, LINE, 0.8)
+            canvas.curve(mark, LIGHT, 1.3)
     for i, part in enumerate(arranged.parts):
         spot, room = _label_spot(part.outline, part.holes)
         if room * canvas.scale > 6:
-            canvas.text(spot, str(i + 1), min(16.0, room * canvas.scale * 0.9))
+            canvas.text(spot, str(i + 1), min(16.0, room * canvas.scale * 0.9), LIGHT)
     for problem in arranged.problems[: layout.MAX_PROBLEMS]:
         x, y = canvas.at((problem.near[0], problem.near[1]))
         r = 9 * canvas.OVER
