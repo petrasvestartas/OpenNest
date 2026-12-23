@@ -442,6 +442,59 @@ HolePass fill_holes(Geometry& geometry, const Config& config, const std::vector<
     }
     return pass;
 }
+// Options of the layout search for this configuration. The NC_LS_* variables are experiment switches and no
+// part of the interface (README.md lists them).
+detail::LayoutSearch::Options layout_options(const Config& config, bool trace) {
+    detail::LayoutSearch::Options options;
+    options.directions = config.pack_axis == 1 ? std::vector<int>{4} :
+                         config.pack_axis == 2 ? std::vector<int>{0} : std::vector<int>{0, 4};
+    options.variant_rule = config.layout_rule;
+    options.corners = config.pack_axis == 1 ? std::vector<int>{4, 6} :
+                      config.pack_axis == 2 ? std::vector<int>{0, 1} : std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7};
+    if (config.layout_force >= 0) options.force = config.layout_force;
+    options.trace = trace;
+    // Experiment switches (not part of the interface).
+    if (const char* v = std::getenv("NC_LS_SQUARES")) options.square_weight = std::atof(v);
+    if (const char* v = std::getenv("NC_LS_CERT")) options.certificates = std::atoi(v) != 0;
+    if (const char* v = std::getenv("NC_LS_FASTQ")) options.corner_query = std::atoi(v) != 0;
+    if (const char* v = std::getenv("NC_LS_KICK")) options.kick = std::atof(v);
+    if (const char* v = std::getenv("NC_LS_FOLLOW")) options.follow = std::atof(v);
+    if (const char* v = std::getenv("NC_LS_WISH")) { options.wish_turn = std::atof(v); options.wish_corner = options.wish_turn / 2; }
+    if (const char* v = std::getenv("NC_LS_TURN")) options.weight_turn = std::atof(v);
+    if (const char* v = std::getenv("NC_LS_CORNER")) options.weight_corner = std::atof(v);
+    if (const char* v = std::getenv("NC_LS_STARTS")) options.starts = std::atoi(v);
+    if (const char* v = std::getenv("NC_LS_RANK")) options.start_rank = std::atoi(v);
+    if (const char* v = std::getenv("NC_LS_HOLD")) options.hold = std::atoi(v);
+    if (const char* v = std::getenv("NC_LS_FORCE")) options.force = std::atoi(v);
+    if (const char* v = std::getenv("NC_LS_VARIANTS")) options.variants = std::atoi(v);
+    if (const char* v = std::getenv("NC_LS_RICH")) options.rich_choice = std::atoi(v) != 0;
+    if (const char* v = std::getenv("NC_LS_TEMPERATURE")) options.temperature = std::atof(v);
+    if (const char* v = std::getenv("NC_LS_COOLING")) options.cooling = std::atof(v);
+    if (const char* v = std::getenv("NC_LS_PATIENCE")) options.patience = std::atoi(v);
+    if (const char* v = std::getenv("NC_LS_DIRECTIONS")) {
+        options.directions.clear();
+        for (const char* c = v; *c; ++c) if (*c >= '0' && *c <= '7') options.directions.push_back(*c - '0');
+    }
+    return options;
+}
+// The layout that leaves the solver is tested once more, copy by copy, with the exact material test: whatever the
+// search kept in its books, no copy is given out twice, on a sheet that does not exist, or overlapping another.
+std::vector<Placement> verified_layout(const std::vector<Placement>& placed, const std::vector<int>& quantities,
+                                       const Config& config, const Geometry& geometry) {
+    std::vector<Placement> verified;
+    std::vector<std::vector<bool>> copies;
+    for (int q : quantities) copies.emplace_back(q, false);
+    for (const auto& p : placed) {
+        if (p.part < 0 || p.part >= static_cast<int>(quantities.size()) || p.copy < 0 ||
+            p.copy >= quantities[p.part] || copies[p.part][p.copy] || p.sheet < 0 || p.sheet >= config.max_sheets ||
+            p.variant < 0 || p.variant >= static_cast<int>(geometry.variants().size()) ||
+            geometry.variants()[p.variant].part != p.part || !geometry.valid(p.variant, {p.x,p.y}, verified, p.sheet))
+            throw std::runtime_error("constructive final snapshot verification failed");
+        copies[p.part][p.copy] = true;
+        verified.push_back(p);
+    }
+    return verified;
+}
 }
 
 Result solve(const Problem& problem, const Config& config, std::atomic<bool>& cancelled, const Watch& new_best) {
@@ -752,36 +805,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         const int searchers = std::max(1, std::min({config.workers, 32, static_cast<int>(hardware)}));
         auto layout_worker = [&](int index) {
             try {
-                detail::LayoutSearch::Options options;
-                options.directions = config.pack_axis == 1 ? std::vector<int>{4} :
-                                     config.pack_axis == 2 ? std::vector<int>{0} : std::vector<int>{0, 4};
-                options.variant_rule = config.layout_rule;
-                options.corners = config.pack_axis == 1 ? std::vector<int>{4, 6} :
-                                  config.pack_axis == 2 ? std::vector<int>{0, 1} : std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7};
-                if (config.layout_force >= 0) options.force = config.layout_force;
-                options.trace = trace;
-                // Experiment switches (not part of the interface).
-                if (const char* v = std::getenv("NC_LS_SQUARES")) options.square_weight = std::atof(v);
-                if (const char* v = std::getenv("NC_LS_CERT")) options.certificates = std::atoi(v) != 0;
-                if (const char* v = std::getenv("NC_LS_FASTQ")) options.corner_query = std::atoi(v) != 0;
-                if (const char* v = std::getenv("NC_LS_KICK")) options.kick = std::atof(v);
-                if (const char* v = std::getenv("NC_LS_FOLLOW")) options.follow = std::atof(v);
-                if (const char* v = std::getenv("NC_LS_WISH")) { options.wish_turn = std::atof(v); options.wish_corner = options.wish_turn / 2; }
-                if (const char* v = std::getenv("NC_LS_TURN")) options.weight_turn = std::atof(v);
-                if (const char* v = std::getenv("NC_LS_CORNER")) options.weight_corner = std::atof(v);
-                if (const char* v = std::getenv("NC_LS_STARTS")) options.starts = std::atoi(v);
-                if (const char* v = std::getenv("NC_LS_RANK")) options.start_rank = std::atoi(v);
-                if (const char* v = std::getenv("NC_LS_HOLD")) options.hold = std::atoi(v);
-                if (const char* v = std::getenv("NC_LS_FORCE")) options.force = std::atoi(v);
-                if (const char* v = std::getenv("NC_LS_VARIANTS")) options.variants = std::atoi(v);
-                if (const char* v = std::getenv("NC_LS_RICH")) options.rich_choice = std::atoi(v) != 0;
-                if (const char* v = std::getenv("NC_LS_TEMPERATURE")) options.temperature = std::atof(v);
-                if (const char* v = std::getenv("NC_LS_COOLING")) options.cooling = std::atof(v);
-                if (const char* v = std::getenv("NC_LS_PATIENCE")) options.patience = std::atoi(v);
-                if (const char* v = std::getenv("NC_LS_DIRECTIONS")) {
-                    options.directions.clear();
-                    for (const char* c = v; *c; ++c) if (*c >= '0' && *c <= '7') options.directions.push_back(*c - '0');
-                }
+                const detail::LayoutSearch::Options options = layout_options(config, trace);
                 detail::LayoutSearch search(problem, config, geometry, quantities, stop,
                     [&](const std::vector<Placement>& placed) {
                         State state; state.placed = placed; state.used.assign(quantities.size(), 0);
@@ -858,21 +882,8 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
             if (new_best) new_best(incumbent.placed, geometry);
         }
     }
-    // Recheck the final immutable snapshot independently of beam bookkeeping.
-    std::vector<Placement> verified;
-    std::vector<std::vector<bool>> copies;
-    for (int q : quantities) copies.emplace_back(q, false);
-    for (const auto& p : incumbent.placed) {
-        if (p.part < 0 || p.part >= static_cast<int>(quantities.size()) || p.copy < 0 ||
-            p.copy >= quantities[p.part] || copies[p.part][p.copy] || p.sheet < 0 || p.sheet >= config.max_sheets ||
-            p.variant < 0 || p.variant >= static_cast<int>(geometry.variants().size()) ||
-            geometry.variants()[p.variant].part != p.part || !geometry.valid(p.variant, {p.x,p.y}, verified, p.sheet))
-            throw std::runtime_error("constructive final snapshot verification failed");
-        copies[p.part][p.copy] = true;
-        verified.push_back(p);
-    }
     Result result;
-    result.placements = std::move(verified);
+    result.placements = verified_layout(incumbent.placed, quantities, config, geometry);
     result.requested = requested;
     result.sheets = incumbent_score.sheets;
     result.iterations = iterations.load();
