@@ -8,17 +8,44 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Docs: a switch shows the interactive examples of the solvers, Geometry, Sheets, Cut Lines and Input Order in Grasshopper 1 or Grasshopper 2, on every
+  page. The small definitions are files for both (`small_*.ghx`, `small_*.ghz`). [Label](docs/components/label.md) has an interactive example too.
+- Example files `fixed_order.ghz` and `order_of_parts.ghz` for Grasshopper 2 with one nest, only the part numbers as labels.
+- OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
+  Four triangles or trapezoids in turn are also offered as one row when parts touch (Spacing 0). The usual search still runs in full; the layout
+  with fewer sheets, then the shorter one is taken. About 10 % more time. Not with **Input Order**, not for parts with holes.
+- The tidy finish pushes the parts to their side of the sheet, so that more of the free space stays in one piece.
+- C API: `NfpOptions.blocks`, `on_pair_block` (core, version 6); `on_nfp_settings.tidy` is 1 for the finish, 2 for the pairs, 3 for both.
+
+## [2.102.0.0] - 2026-12-23
+- New component [Label](docs/components/label.md) for Grasshopper 1 and 2, and option **Labels** of the Rhino command: the number or your own name
+  on every nested part, as single lines for engraving. It lies inside the part, clear of holes and edges, is never mirrored, and gets smaller where
+  there is little room. C API: `on_place_labels`, `on_move_label`, `on_labels_beside` (core, version 6).
 - Sheets of different sizes: a sheet that takes no part is skipped in every mode of OpenNest1 and OpenNest2, also with **Input Order**; thousands of such sheets no longer slow the nest, a skipped sheet does not count in the fitness, the Rhino command draws and counts only sheets with parts, and `opennest_job` reports `n_sheets` as the sheets in use.
 - Tidy layouts in all three solvers: when the search is done, loose parts are laid where they share the greatest length with other parts and
   the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
   limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
 - Docs: the interactive examples of the solvers, Geometry, Sheets, Cut Lines and Input Order start with a small definition of 4 to 6 objects,
-  shown with the real components on white. A switch shows them in Grasshopper 1 or Grasshopper 2, on every page. Each is a file to download
-  for both (`small_*.ghx`, `small_*.ghz`); the whole example stays beside it.
-- Example files `fixed_order` and `order_of_parts` for Grasshopper 1 and 2: one nest instead of two or three on top of each other, only the part numbers as labels.
+  shown with the real components of Grasshopper 1 on white. Each is a file to download (`small_*.ghx`); the whole example stays beside it.
+- Example files `fixed_order.ghx` and `order_of_parts.ghx`: one nest instead of two or three on top of each other, only the part numbers as labels.
 - The finish takes some tenths of a second, one second at the most. Round parts stay where they are. ESC and Stop end it too.
 - C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
 - `opennest-mcp` 0.2.3: solvers of 2.101 through compas_nest 0.3.3: nests with a distance run faster, and the distance is exact in metres and inches.
+
+### Commits
+- Release: labels on parts, tidy layouts in all solvers, sheets without parts skipped
+- Docs: pictures and example files of the Label component
+- fix: Label icon of Grasshopper 2 shows its number
+- tidy finish: the box holds for the outlines as drawn, also with a distance between parts
+- Docs: page of the Label component, option Labels of the command
+- feat: Label component for Grasshopper 1 and 2, option Labels of the Rhino command
+- feat: on_place_labels, place and size of a name or number on every part
+- changelog and benchmark for the tidy finish
+- plug-in test for the tidy finish
+- tidy finish: work limit per sheet that follows the real cost
+- tidy finish: tests, parts may also stand on their other main edges
+- tidy finish: blocks of two, upright parts, entry points for all three solvers
+- core: on_tidy_layout, a finish that puts loose parts where they touch most
 
 ## [2.101.0.0] - 2026-12-23
 - New page [Nest in a given order](docs/components/fixed_order.md): 26 numbered parts go to the sheets one after another. Drag a part to

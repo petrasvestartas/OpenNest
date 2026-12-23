@@ -45,4 +45,20 @@ struct TidyReport {
 TidyReport tidy_layout(const std::vector<TidyGroup>& groups, const std::vector<TidySheet>& sheets,
                        std::vector<TidyCopy>& copies, const TidySettings& settings);
 
+// Two copies of a part as one block, for a search that places the block as one part.
+// In the block's own coordinates the first copy is R(angle) * x and the second one R(angle + turn) * x + (dx, dy).
+// A block placed at angle a and (tx, ty) puts the first copy at angle a + angle and (tx, ty), the second one at angle
+// a + angle + turn and (tx, ty) + R(a) * (dx, dy). The copies keep `gap` from each other.
+struct PairBlock {
+    bool ok = false;
+    double angle = 0, turn = 0, dx = 0, dy = 0;   // radians
+    double fill = 0, single_fill = 0;             // share of the upright box that the block and one part alone fill
+    bool rectangle = false;                       // the block fills its box: the outline is that box
+    std::vector<double> outline;                  // x,y of the block's outer ring
+};
+
+// The block of two copies of `group` that fills its upright box best, with the copies touching along an edge.
+// Only turns the group's rotations allow. ok = false: the part has no such block (a rectangle, a round part).
+PairBlock pair_block(const TidyGroup& group, double gap);
+
 } // namespace on_core

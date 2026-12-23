@@ -111,7 +111,7 @@ namespace opennest_2
         // Brep/Surface yields its boundary loops (naked edges joined -> outer + holes); a Mesh yields its
         // XY outline. Lets the parts input accept curves AND planar surfaces in the same port (no separate
         // "Geometry Srf" needed, no "Data conversion failed from Surface to Curve").
-        private static IEnumerable<Curve> GooToCurves(IGH_GeometricGoo goo, out string problem)
+        internal static IEnumerable<Curve> GooToCurves(IGH_GeometricGoo goo, out string problem)
         {
             problem = null;
             var outc = new List<Curve>();

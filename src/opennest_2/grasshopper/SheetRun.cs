@@ -121,13 +121,16 @@ namespace opennest_2
 
         private bool _finished;
         private volatile bool _finishing;
+        // True while the finish runs at the end of Solve; and how many copies it moved.
+        public bool Finishing { get { return _finishing; } }
+        public int TidyMoved { get; private set; }
 
         // BACKGROUND THREAD, at the end of Solve: builds the result and tidies it. A stopped solve is not tidied.
         protected void Finish()
         {
             UnplacedCount = _job.Assemble();
             _finishing = true;
-            try { if (Tidy && !_stop) _job.Tidy(TidyRotations); }
+            try { if (Tidy && !_stop) TidyMoved = _job.Tidy(TidyRotations); }
             finally { _finishing = false; }
             _finished = true;
         }

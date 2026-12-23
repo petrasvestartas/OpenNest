@@ -12,6 +12,7 @@
 #include "nest_job.h"
 #include "oriented_box.h"
 #include "outline_simplify.h"
+#include "part_labels.h"
 #include "ring_math.h"
 #include "sheet_layout.h"
 #include "tidy_layout.h"
@@ -35,7 +36,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 5; }
+ON_API int on_core_version(void) { return 6; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -427,6 +428,73 @@ ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int
     return n;
 } catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
 
+// ---- labels ------------------------------------------------------------------------------------------
+
+namespace {
+
+std::vector<LabelPart> label_parts(int count, const int* line_counts, const int* sizes, const double* xy, const int* kinds) {
+    std::vector<LabelPart> parts(count);
+    for (LabelPart& part : parts)
+        for (int k = *line_counts++; k > 0; k--) {
+            const int n = std::max(0, *sizes++);
+            auto& lines = kinds && *kinds++ != 0 ? part.markings : part.rings;
+            lines.emplace_back(xy, xy + 2 * n);
+            for (double v : lines.back()) if (!std::isfinite(v)) throw std::invalid_argument("points");
+            xy += 2 * n;
+        }
+    return parts;
+}
+
+on_label to_c(const Label& l) { return {l.x, l.y, l.dx, l.dy, l.height, static_cast<int>(l.state), 0}; }
+
+} // namespace
+
+ON_API int on_place_labels(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* kinds,
+                           const double* text_boxes, double height, double min_height, on_label* out, double* out_heights) try {
+    if (part_count < 0 || (part_count > 0 && (!line_counts || !sizes || !xy || !text_boxes || !out))) return ON_ERR_INPUT;
+    if (std::isnan(height) || std::isnan(min_height)) return ON_ERR_INPUT;
+    const auto parts = label_parts(part_count, line_counts, sizes, xy, kinds);
+    if (height <= 0) height = label_height(parts);
+    if (min_height <= 0) min_height = height / 4;
+    min_height = std::min(min_height, height);
+    int placed = 0;
+    for (int i = 0; i < part_count; i++) {
+        const Label label = place_label(parts[i], {text_boxes[2 * i], text_boxes[2 * i + 1]}, height, min_height);
+        placed += label.state == LabelState::Inside;
+        out[i] = to_c(label);
+    }
+    if (out_heights) { out_heights[0] = height; out_heights[1] = min_height; }
+    return placed;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_move_label(const on_label* label, const on_placement* move, on_label* out) {
+    if (!label || !move || !out) return ON_ERR_INPUT;
+    Label l;
+    l.x = label->x; l.y = label->y; l.dx = label->dx; l.dy = label->dy; l.height = label->height;
+    l.state = static_cast<LabelState>(label->state);
+    *out = to_c(move_label(l, move->m00, move->m01, move->m10, move->m11, move->tx, move->ty));
+    return 0;
+}
+
+ON_API int on_labels_beside(int part_count, const int* line_counts, const int* sizes, const double* xy, int label_count,
+                            const int* label_parts_of, const double* text_boxes, on_label* labels) try {
+    if (part_count < 0 || label_count < 0 || (part_count > 0 && (!line_counts || !sizes || !xy))) return ON_ERR_INPUT;
+    if (label_count > 0 && (!label_parts_of || !text_boxes || !labels)) return ON_ERR_INPUT;
+    const auto parts = label_parts(part_count, line_counts, sizes, xy, nullptr);
+    std::vector<Label> taken;
+    std::vector<TextBox> boxes;
+    for (int k = 0; k < label_count; k++) {
+        if (label_parts_of[k] < 0 || label_parts_of[k] >= part_count) return ON_ERR_INPUT;
+        const TextBox box{text_boxes[2 * k], text_boxes[2 * k + 1]};
+        const Label label = label_beside(parts, label_parts_of[k], box, labels[k].height, taken, boxes);
+        labels[k] = to_c(label);
+        if (label.state != LabelState::Beside) continue;
+        taken.push_back(label);
+        boxes.push_back(box);
+    }
+    return static_cast<int>(taken.size());
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
 // ---- tidy layouts ------------------------------------------------------------------------------------
 
 ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const int* ring_sizes, const double* xy,
@@ -481,3 +549,22 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
         return r.moved;
     });
 }
+
+ON_API int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap,
+                         int max_points, double* out_xy, double* out8) try {
+    if (ring_count <= 0 || !ring_sizes || !xy || !out8 || max_points < 0 || (max_points > 0 && !out_xy)) return ON_ERR_INPUT;
+    TidyGroup group;
+    group.rotations = rotations;
+    for (int r = 0; r < ring_count; xy += 2 * ring_sizes[r++]) {
+        if (ring_sizes[r] < 0) return ON_ERR_INPUT;
+        group.rings.emplace_back(xy, xy + 2 * ring_sizes[r]);
+    }
+    const PairBlock b = pair_block(group, gap);
+    const double values[8] = {b.angle, b.turn, b.dx, b.dy, b.fill, b.single_fill, b.rectangle ? 1.0 : 0.0, 0.0};
+    std::copy(values, values + 8, out8);
+    if (!b.ok) return 0;
+    const int n = static_cast<int>(b.outline.size() / 2);
+    if (n > max_points) return -n;
+    std::copy(b.outline.begin(), b.outline.end(), out_xy);
+    return n;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }

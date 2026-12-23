@@ -85,7 +85,7 @@ namespace OpenNestCore
         }
 
         // Arcs and free curves are divided evenly, piece by piece, so that the same arc on two parts gives the same points.
-        private static IEnumerable<Point3d> Points(Curve curve, double tolerance)
+        internal static IEnumerable<Point3d> Points(Curve curve, double tolerance)
         {
             Polyline polyline;
             if (curve.TryGetPolyline(out polyline)) return polyline;

@@ -202,7 +202,9 @@ typedef struct on_nfp_settings {
     int all_rotations, exact_nfp, use_holes;             // bool. use_holes = 0: nothing is put into the holes of parts
     int simplify;            // no longer used: parts are never nested as convex hulls
     int input_order;         // bool: place the groups one after another by rank
-    int tidy;                // bool: when the search is done, loose parts are put where they touch most (on_tidy_layout)
+    int tidy;                // 1: when the search is done, loose parts are put where they touch most (on_tidy_layout).
+                             // 2: pairs before the search, two equal parts are also offered as one block
+                             // (NfpOptions.blocks). 3: both. 0: neither
     double spacing;
     double curve_tolerance;  // 0 = outlines as drawn. Exact mode drops vertices closer than 1 % of it to a line;
                              // without exact_nfp outlines are simplified by up to 4 times it and grown as much.
@@ -328,6 +330,37 @@ ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int
                         double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources,
                         int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report);
 
+// ---- labels ------------------------------------------------------------------------------------------
+
+typedef struct on_label {
+    double x, y;             // middle of the text box
+    double dx, dy;           // reading direction, a unit vector
+    double height;           // text height; with state 0 the largest that fits inside the part
+    int state;               // 0 no room, 1 inside the part, 2 beside it
+    int reserved;
+} on_label;
+
+// Finds the place for a name or number on every part, before or after nesting: inside the material, a quarter of the text
+// height clear of edges and holes, as drawn where that fits (dx = 1) and otherwise turned. The text is as high as wanted
+// or smaller where the part needs it.
+//   line_counts, sizes, xy   polylines per part, points per polyline, all points one after the other
+//   kinds         0 outline or hole, 1 line to keep clear of where there is room, for example an engraving. Null: all 0
+//   text_boxes    width and height of every part's text when it is 1 high. No width = no label
+//   height        wanted text height. 0 or less: 0.12 x the square root of the middle part area
+//   min_height    smaller labels get state 0. 0 or less: a quarter of the wanted height
+// out receives one label per part, out_heights (may be null) the two heights used. Returns the number of labels placed.
+ON_API int on_place_labels(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* kinds,
+                           const double* text_boxes, double height, double min_height, on_label* out, double* out_heights);
+
+// The label of a part that was moved. It stays at the same place of the part, and is never mirrored.
+ON_API int on_move_label(const on_label* label, const on_placement* move, on_label* out);
+
+// Labels for parts without room, next to them after nesting. The polylines are the outlines of ALL placed parts. Label k
+// belongs to part label_parts[k] and has labels[k].height; it gets a place close to the part that touches no part and no
+// other of these labels, or state 0. Sheet edges are not looked at. Returns the number placed.
+ON_API int on_labels_beside(int part_count, const int* line_counts, const int* sizes, const double* xy, int label_count,
+                            const int* label_parts, const double* text_boxes, on_label* labels);
+
 // ---- tidy layouts ------------------------------------------------------------------------------------
 
 typedef struct on_tidy_settings {
@@ -368,3 +401,13 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
 // distance already in them settings->gap is 0. rotations: steps of the groups without their own number, 0 = any angle.
 // Returns the number of copies moved. on_nest_stop ends it at once; a stopped job is not tidied.
 ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report);
+
+// Two copies of a part as one block that a search can place as one part: two right triangles as a rectangle, two L
+// shapes or trapezoids as a tighter block. rotations: N > 0 = the part may only turn by steps of 360 / N degrees.
+// out8: angle of the first copy, turn of the second one against it (radians), dx, dy of the second copy's origin,
+// share of the upright box the block fills, the same for one part alone, 1 if the outline is that box, 0.
+// A block placed at angle a and (tx, ty) puts the first copy at a + angle and (tx, ty), the second one at
+// a + angle + turn and (tx, ty) + R(a) * (dx, dy). The copies keep `gap`.
+// Returns the points of the block's outer ring written to out_xy, negated when max_points is too small, 0 = no block.
+ON_API int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap,
+                         int max_points, double* out_xy, double* out8);
