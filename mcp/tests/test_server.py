@@ -60,6 +60,10 @@ async def wait_for_workers(running: bool, seconds: float = 20) -> None:
             await anyio.sleep(0.05)
 
 
+def parent(pid: int) -> int:
+    return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+
+
 def workers() -> list[int]:
     """Solver processes started by this test run (Linux only). Others on the computer do not count."""
     found = []
@@ -107,7 +111,7 @@ async def test_input_order_and_reasons():
         job = {"parts": parts, "sheets": [{"width": 500, "height": 400}], "time_limit": 3, "input_order": True, "picture": False}
         result = await call(client, "nest", job)
         data = result.structured_content
-        assert data["solver"] == "nfp" and not pictures(result)
+        assert data["solver"] == "nfp" and not pictures(result) and data["placed"] > 2
         reasons = {n["part"]: n["reason"] for n in data["not_placed"]}
         assert "Too large" in reasons[3] and "2000" in reasons[3] and "No room left" in reasons[2]
         assert "input order" in await error(client, "nest", job | {"solver": "collision"})
@@ -267,8 +271,7 @@ async def test_solver_ends_with_the_server():
             tasks.start_soon(lost_call, client)
             await wait_for_workers(True)
             await anyio.sleep(2)
-            server = int(Path(f"/proc/{workers()[0]}/stat").read_text().split()[3])
-            os.kill(server, 9)
+            os.kill(parent(workers()[0]), 9)
             await wait_for_workers(False)
 
 
