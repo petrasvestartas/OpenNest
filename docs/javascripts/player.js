@@ -234,7 +234,9 @@
       let pull = null, slide = null, pan = null, moved = 0;
       // wires: from the output to the input, or the other way round
       this.over.addEventListener('pointerdown', e => {
-        const b = e.target.closest('.ghp-grip'); if (!b || b.classList.contains('run')) return; e.preventDefault(); b.focus({ preventScroll: true }); this.hideCard(true); this.stop();
+        let b = e.target.closest('.ghp-grip'); if (!b || b.classList.contains('run')) return; e.preventDefault();
+        const far = g => { const r = g.getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY); };   // the areas for the finger overlap: the nearest pin counts
+        b = [...this.over.children].reduce((m, g) => far(g) < far(m) ? g : m, b); b.focus({ preventScroll: true }); this.hideCard(true); this.stop();
         pull = { b, ends: b.dataset.out ? this.pending().filter(w => this.data.wires[w].slice(0, 2).join('-') === b.dataset.out) : [+b.dataset.wire], out: !!b.dataset.out, id: e.pointerId, far: 0 }; box.setPointerCapture(e.pointerId); box.classList.add('pulling');
       });
       box.addEventListener('pointermove', e => {
@@ -348,6 +350,10 @@
     part() { return this.data.apart?.findLast(k => k <= this.step) ?? 0; }
     now() { const { solves, steps, apart } = this.data; if (this.focusRun != null && this.run.has(this.focusRun)) return this.focusRun; return Math.max(-1, ...[...this.run].filter(k => !apart || (solves[k].auto ?? steps.findIndex(s => (s.run ?? []).includes(k))) >= this.part())); }
     seen(k) { return this.run.has(k) && (!this.data.apart || k === this.now()); }
+    about() {   // with nests side by side: the inputs of the one the steps are at
+      const { data } = this; if (!data.apart) return null; const part = this.part(), next = data.apart.find(k => k > part) ?? 1e9, set = new Set(data.steps.slice(part, this.step + 1).flatMap(s => s.add));
+      data.solves.forEach((s, k) => { const i = s.auto ?? data.steps.findIndex(t => (t.run ?? []).includes(k)); if (i >= part && i < next) [...(s.uses ?? []), ...(s.from ?? [])].forEach(n => set.add(n)); }); return set;
+    }
 
     // ---- result: parts go from where they were drawn to their places ----
     layout(k) { return this.shown[k]; }
@@ -363,7 +369,7 @@
       this.sheetOn = sheetOn = sheetOn.map((on, k) => on && (!data.apart || (this.now() < 0 ? this.part() === 0 : this.seen(k))));
       this.v.sheets.innerHTML = data.solves.map((s, k) => sheetOn[k] ? now[k].sh.map(([i, x, y]) => `<path class="sheet" transform="translate(${x} ${y})" d="${data.shapes[i].d ??= shapePath(data.shapes[i])}"/>`).join('') : '').join('');
       const busy = new Set(); data.solves.forEach((s, k) => { if (this.seen(k)) (s.uses ?? []).forEach(n => busy.add(n)); if (sheetOn[k]) (s.from ?? []).forEach(n => busy.add(n)); });
-      const part = this.part(), here = data.apart && new Set(data.steps.slice(part, this.step + 1).flatMap(s => [...s.add, ...s.w.map(w => data.wires[w][0])]));
+      const here = this.about();
       this.v.drawn.innerHTML = data.inputs.filter(d => this.placed.has(d.n) && (!here || here.has(d.n))).map(d => d.s.map(i => { const s = data.shapes[i]; return `<path class="${d.role}${busy.has(d.n) ? ' used' : ''}" transform="translate(${s.c})" d="${s.d ??= shapePath(s)}"/>`; }).join('')).join('');
       // moving parts
       const want = data.solves.map((_, k) => this.seen(k) ? now[k].p : null), key = want.map((p, k) => p ? k + JSON.stringify(this.set) + (this.liveOf?.k === k ? 'live' + this.seed : '') : '').join('|');
@@ -391,7 +397,7 @@
       const pick = [...this.run].filter(k => this.seen(k));
       for (const k of pick) { const l = this.shown[k]; if (!l) continue; if (l.box) { b[0] = Math.min(b[0], l.box[0]); b[1] = Math.min(b[1], l.box[1]); b[2] = Math.max(b[2], l.box[2]); b[3] = Math.max(b[3], l.box[3]); } l.sh.forEach(([i, x, y]) => add(data.shapes[i], x, y)); for (let i = 0; i < l.p.length; i += 5) add(data.shapes[l.p[i]], l.p[i + 1], l.p[i + 2], l.p[i + 3] / 1e5); }
       if (!pick.length) data.solves.forEach((_, k) => { if (this.sheetOn?.[k]) this.shown[k].sh.forEach(([i, x, y]) => add(data.shapes[i], x, y)); });
-      if (!pick.length || data.keep) { const from = this.part(), now = new Set(data.steps.slice(from, this.step + 1).flatMap(s => s.add)), list = data.inputs.filter(d => now.has(d.n)); for (const d of list) for (const i of d.s) add(data.shapes[i], ...data.shapes[i].c); }
+      if (!pick.length || data.keep) { const here = this.about(), list = data.inputs.filter(d => this.placed.has(d.n) && (!here || here.has(d.n))); for (const d of list) for (const i of d.s) add(data.shapes[i], ...data.shapes[i].c); }
       return b[0] > b[2] ? null : b;
     }
     fitView(now) {

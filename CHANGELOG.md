@@ -9,7 +9,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 
 ## [Unreleased]
 - New page [Nest in a given order](docs/components/fixed_order.md): 26 numbered parts go to the sheets one after another. Drag a part to
-  another place in the order and the real solver nests again in the browser. With an example file for Grasshopper 1.
+  another place in the order and the real solver nests again in the browser. With example files for Grasshopper 1 and 2.
+- Every component page starts with an interactive example: build the definition of the example file step by step, drag the wires yourself,
+  press Run and change inputs. The layouts are real results from Rhino 9. The pages have about half the text; pictures and details are folded.
+- Example file `order_of_parts.ghx`: OpenNest1 now gets surfaces, so the cut-out numbers are holes and no longer parts of their own.
 
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how

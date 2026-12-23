@@ -24,9 +24,9 @@
 .ghp-canvas.pulling { cursor: grabbing; }
 .ghp-view { height: 330px; background: #e0dfdc; border-top: 1px solid #c9c8c4; }
 .ghp-canvas > .ghp-svg, .ghp-view > .ghp-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.md-typeset .gh-player .ghp-tag { position: absolute; left: 12px; top: 7px; font-size: 11.5px; color: #66645f; pointer-events: none; }
+.md-typeset .gh-player .ghp-tag { position: absolute; left: 12px; top: 7px; font-size: 11.5px; color: #66645f; background: #eaeae8e6; border-radius: 3px; padding: 0 4px; margin: 0 -4px; pointer-events: none; }
 .md-typeset .gh-player .ghp-info { position: absolute; right: 12px; top: 6px; font-size: 12.5px; font-weight: 600; color: #1d1d1f; text-align: right; max-width: 80%; }
-.md-typeset .gh-player .ghp-note { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 5px 12px; background: #1d1d1f; color: #fff; border-radius: 4px; font-size: 13px; pointer-events: none; white-space: nowrap; }
+.md-typeset .gh-player .ghp-note { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 12px; background: #1d1d1f; color: #fff; border-radius: 4px; font-size: 13px; pointer-events: none; white-space: nowrap; }
 .ghp-note:empty { display: none; }
 .ghp-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; background: #fff; border: 1px solid #c9c8c4; border-radius: 4px; }
 .gh-player .ghp-zoom button { width: 30px; height: 28px; font-size: 17px; line-height: 1; color: #1d1d1f; }
@@ -68,7 +68,7 @@
 .ghp-view .extra .fill2 { fill: #2b2b2d; stroke: #fff; stroke-width: 1; } .ghp-view .extra .fill3 { fill: #48484b; stroke: #fff; stroke-width: 1; } .ghp-view .extra circle.dot { fill: #d81b60; } .ghp-view .extra text { fill: #1d1d1f; text-anchor: middle; font-weight: 600; font-family: var(--md-text-font-family, Inter), system-ui, sans-serif; } .ghp-view .extra text.tw { fill: #fff; } .ghp-view .extra text.ta { fill: #d81b60; }
 
 /* laser: pure black ground, flat pink, no glow */
-.ghp-view.dark { background: #000; } .ghp-view.dark .part, .ghp-view.dark .extra, .ghp-view.dark .drawn { display: none; } .ghp-view.dark .sheet { fill: #000; stroke: #6d6d6d; } .md-typeset .gh-player .ghp-view.dark p { color: #fff; }
+.ghp-view.dark { background: #000; } .ghp-view.dark .part, .ghp-view.dark .extra, .ghp-view.dark .drawn { display: none; } .ghp-view.dark .sheet { fill: #000; stroke: #6d6d6d; } .md-typeset .gh-player .ghp-view.dark p { color: #fff; } .md-typeset .gh-player .ghp-view.dark .ghp-tag { background: none; }
 .ghp-view .beam path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .ghp-view .beam .air { stroke: #c8c8c8; stroke-width: 1; stroke-dasharray: 3 5; stroke-linecap: butt; } .ghp-dot.off::after { background: #000; border: 2px solid #d81b60; box-sizing: border-box; } .ghp-view .beam .todo { stroke: #d0d0d0; stroke-width: 1; } .ghp-view .beam .cut { stroke: #d81b60; stroke-width: 3; }
 .gh-player .ghp-dot { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; touch-action: none; cursor: grab; } .ghp-dot::after { content: ""; position: absolute; left: 15px; top: 15px; width: 14px; height: 14px; border-radius: 50%; background: #d81b60; }
 .ghp-laser { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; border-bottom: 1px solid var(--line); } .ghp-laser:not(.on) .ghp-scrub, .ghp-laser:not(.on) .ghp-num { display: none; }
@@ -80,7 +80,7 @@
 .gh-player .ghp-b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 5px; font-weight: 600; font-size: 14px; white-space: nowrap; }
 .gh-player .ghp-b:hover:not(:disabled) { border-color: currentColor; } .gh-player button:disabled { opacity: .42; cursor: default; }
 .gh-player .ghp-main { background: var(--hot); border-color: var(--hot); color: var(--onhot); min-width: 132px; } .gh-player .ghp-main.done { background: none; border-color: var(--line); color: var(--soft); opacity: 1; } .gh-player .ghp-quiet { border-color: transparent; font-weight: 500; }
-.ghp-dots { display: flex; flex: 1; justify-content: center; list-style: none; min-width: 0; } .md-typeset .gh-player .ghp-dots li { list-style: none; }
+.md-typeset .gh-player .ghp-dots:not([hidden]) { display: flex; flex: 1; justify-content: center; list-style: none; min-width: 0; margin: 0; padding: 0; } .md-typeset .gh-player .ghp-dots li { list-style: none; }
 .gh-player .ghp-dots button { width: 18px; height: 34px; display: grid; place-items: center; } .ghp-dots button::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line); } .ghp-dots .past::after { background: var(--soft); } .ghp-dots .here::after { background: var(--hot); width: 11px; height: 11px; } .ghp-dots button:hover::after { background: var(--hot); }
 .ghp-try { border-top: 1px solid var(--line); padding: 12px 16px 14px; } .ghp-try.sleep .ghp-set { opacity: .6; } .md-typeset .gh-player .ghp-tryt { font-weight: 600; margin-bottom: 8px; }
 .ghp-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; } .md-typeset .gh-player .ghp-live p { font-size: 13px; color: var(--soft); } .ghp-set { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: flex-start; } .ghp-set + .ghp-set { margin-top: 14px; } .ghp-set > .sub { width: 100%; margin-bottom: -6px !important; } .ghp-c > span { display: block; font-size: 12.5px; margin-bottom: 4px; } .ghp-c > div { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }

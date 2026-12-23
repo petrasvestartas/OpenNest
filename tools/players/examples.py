@@ -79,6 +79,8 @@ def opennest2():
                   control("offset", "Offset of Geometry", [0, 5, 10], 0, inp=(12, 4), help="The gap between two parts is twice this value."),
                   control("packing", "Packing", [0, 1, 2, 3], 1, names=["Box", "Gravity", "Squeeze", "Bottom Left"], help="Option of OpenNest2: how parts are pulled together.")],
              run, run=13, sheets=11, uses=(2, 3, 4, 5, 7))
+    ex.solves[-1]["live"] = {"solver": "OpenNest2", "parts": [[i, *p] for i, p in enumerate(zip(copies, limits))], "sheets": [(s, *m) for m in grid(sheet, 2)], "count": "$sheets", "seconds": 15,
+                             "options": {"spacing": "$offset*2", "placement": "$packing", "generations": 10, "rotations": 4, "seed": 30}}
     ex.step([8, 0, 11], "**Sheets**: the outline and how many copies.")
     ex.step([2, 3, 4, 5, 7, 1], "Five parts. The frame brings its hole along.")
     ex.step([12], "**Geometry** turns the curves into parts.")

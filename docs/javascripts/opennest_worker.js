@@ -1,4 +1,4 @@
-/* Runs one engine of OpenNest, compiled to WebAssembly by tools/web/build.sh, in a web worker.
+/* Runs one engine of OpenNest, compiled to WebAssembly by tools/web/wasm.sh, in a web worker.
    Used through opennest_live.js; tools/web/run.mjs loads the same file in Node. */
 (function (scope) {
   'use strict';

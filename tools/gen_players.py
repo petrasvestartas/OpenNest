@@ -242,7 +242,7 @@ class Example:
         names = {n.name for n in shown if n.name in PAGES}
         data = {"id": self.name, "title": self.title, "file": self.file, "q": q, "foot": self.foot, "nodes": nodes, "wires": self.wires, "groups": groups, "help": {n: page_help(n) for n in sorted(names)},
                 "why": self.why, "about": self.about, "steps": [{k: v for k, v in s.items() if v is not None} for s in self.steps], "shapes": shapes, "inputs": self.inputs,
-                "solves": [s | {"layouts": {k: layout(v) for k, v in s["layouts"].items()}} for s in self.solves]} | self.extra
+                "solves": [s | {"layouts": {k: layout(v) for k, v in s["layouts"].items()}} | ({"live": s["live"] | {"sheets": layout({"sh": s["live"]["sheets"]})["sh"]}} if s.get("live") else {}) for s in self.solves]} | self.extra
         data = {k: v for k, v in data.items() if v not in ({}, None)}
         text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
         os.makedirs(OUT, exist_ok=True)
