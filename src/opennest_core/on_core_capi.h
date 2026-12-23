@@ -402,6 +402,44 @@ ON_API int on_nest_report(int part_count, const int* line_counts, const int* siz
 ON_API int on_report_text(int kind, int sheet_count, const on_sheet_report* sheets, int part_count, const int* part_groups,
                           const int* part_sheets, int group_count, const char* names, int first_sheet, int max_out, char* out);
 
+// ---- flat plates out of solids -----------------------------------------------------------------------
+
+typedef struct on_plates on_plates;
+
+// Lays flat plates down: front and back, thickness, outline with holes, equal plates, groups of one thickness.
+//   solids   faces per solid. face_planar per face 1 = flat, 0 = curved
+//   loops    per face, points per loop (closed without a last point), all points x,y,z after each other. Two faces with
+//            a common edge need the same points on it
+//   normals  points on the face with their normal to the outside, per face: 1 for a flat one, some for a curved one
+//   kinds    one per solid: plates of different kinds are never equal, for example because they carry other engravings.
+//            Null = all of one kind
+//   tolerance  length for flat, parallel and at a right angle; equal: plates that differ by less are equal
+//   turn     1 = plates that are equal only when one is turned over are equal too
+//   x, y, gap  the parts lie in rows from here to the right and down, a new row for every thickness
+// Null when the input is wrong. Free the result with on_plates_destroy.
+ON_API on_plates* on_plates_create(int solid_count, const int* face_counts, const int* face_planar, const int* loop_counts,
+                                   const int* loop_sizes, const double* loop_xyz, const int* normal_counts,
+                                   const double* normal_points, const double* normals, const int* kinds, double tolerance, double equal, int turn,
+                                   double x, double y, double gap);
+ON_API void on_plates_destroy(on_plates* plates);
+
+// Counts: parts, thickness groups, rings of all parts, points of all rings.
+ON_API int on_plates_counts(const on_plates* plates, int* out4);
+
+// Per solid:
+//   out_state      0 plate; 1 plate with slanted or rounded edges, the outline is the larger one; no plate: 2 nothing flat to
+//                  lie on, 3 not flat, 4 pocket or step, 5 hole or groove in its edge, 6 thicker than wide
+//   out_part       the part it is a copy of, -1 = no plate
+//   out_thickness  0 = no plate
+//   out_moves      4 x 4, row by row: from the model to where the part lies, back on z = 0
+ON_API int on_plates_solids(const on_plates* plates, int* out_state, int* out_part, double* out_thickness, double* out_moves);
+
+// Per part, thinnest first, then as the solids came: thickness group, 1 = equal to an earlier part when turned over, rings
+// (outer first). Per ring: points, and the face and loop it comes from in the first solid of the part, -1 = in none.
+// Points x,y after each other where the part lies. out_group_thickness: one per group. Null = not wanted.
+ON_API int on_plates_parts(const on_plates* plates, int* out_groups, int* out_twins, int* out_ring_counts, int* out_ring_sizes,
+                           int* out_ring_faces, int* out_ring_loops, double* out_xy, double* out_group_thickness);
+
 // ---- tidy layouts ------------------------------------------------------------------------------------
 
 typedef struct on_tidy_settings {

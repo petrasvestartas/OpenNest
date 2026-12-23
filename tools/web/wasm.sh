@@ -31,7 +31,7 @@ fast="${WEB_OPT:--O2}"
 for f in clipper.engine clipper.offset clipper.rectclip; do cc "$fast" "$nfp/src/clipper2/$f.cpp"; done
 for f in GeometryUtil MinkowskiConvolution NfpWorker GeneticAlgorithm NestingEngine NestingContext; do cc "$fast" "$nfp/src/$f.cpp"; done
 cc "$fast" "$nfp/src/capi/nfp_nest_capi.cpp"
-for f in on_core_capi box_packing cut_lines inscribed_circle nest_job nest_report oriented_box outline_simplify part_labels quick_hull3 ring_math sheet_layout; do
+for f in on_core_capi box_packing cut_lines inscribed_circle nest_job nest_report oriented_box outline_simplify part_labels plates quick_hull3 ring_math sheet_layout; do
     cc -Os "$src/opennest_core/$f.cpp"
 done
 cc -Os "$web/common_web.cpp"
