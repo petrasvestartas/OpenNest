@@ -12,11 +12,17 @@ GitHub Releases. Each entry describes what the release actually changed.
   page. The small definitions are files for both (`small_*.ghx`, `small_*.ghz`). [Label](docs/components/label.md) has an interactive example too.
 - Example files `opennest2.ghz` and `sheet_surface.ghz` for Grasshopper 2 without Entwine: it sometimes failed when other files had been open before, and parts were missing.
 - Example files `fixed_order.ghz` and `order_of_parts.ghz` for Grasshopper 2 with one nest, only the part numbers as labels.
+
+## [2.103.0.0] - 2026-12-23
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
   Four triangles or trapezoids in turn are also offered as one row when parts touch (Spacing 0). The usual search still runs in full; the layout
   with fewer sheets, then the shorter one is taken. About 10 % more time. Not with **Input Order**, not for parts with holes.
 - The tidy finish pushes the parts to their side of the sheet, so that more of the free space stays in one piece.
 - C API: `NfpOptions.blocks`, `on_pair_block` (core, version 6); `on_nfp_settings.tidy` is 1 for the finish, 2 for the pairs, 3 for both.
+
+### Commits
+- Release: triangles as rectangles, trapezoids as rows, one compact rest
+- core: on_pair_block, two copies of a part as one block for the search
 
 ## [2.102.0.0] - 2026-12-23
 - New component [Label](docs/components/label.md) for Grasshopper 1 and 2, and option **Labels** of the Rhino command: the number or your own name
