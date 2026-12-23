@@ -7,6 +7,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- Fixed: parts drawn against each other that overlap by a hair were read as a part with a hole. In Grasshopper 1 they landed on top of other
+  parts, in Grasshopper 2 Geometry (Rhino) stopped with an error, as it did for an outline around a circle with a cross. A touching
+  neighbour now stays a part of its own.
+
 ## [2.106.0.0] - 2026-12-23
 - New component [Geometry (Solids)](docs/components/geometry_solids.md) for Grasshopper 1 and 2: a model of flat plates in, parts for the
   solver out. Every plate is laid flat, equal plates are copies of one part, every thickness gets its own sheets, one row per thickness, and

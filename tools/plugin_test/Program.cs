@@ -63,6 +63,12 @@ internal static class Program
             return Mm(0.01, 1) == 0.01 && Mm(0.001, 1) == 0.001 && Math.Abs(Mm(0.001, 1 / 25.4) - 0.0254) < 1e-12   // the templates of Rhino
                 && Math.Abs(Mm(0.001, 0.001) - 0.0254) < 1e-12 && Math.Abs(Mm(0.01, 0.001) - 0.0254) < 1e-12;
         });
+        Test("Geometry (Rhino): no curve of a part is lost when its curves are sorted", () =>
+        {
+            var order = new List<int> { 2, 0 };   // an outline (1) around a circle with a cross: the sorting returns the circle and the cross
+            nest_rhino_lib.nest_geo.add_missing(order, Enumerable.Range(0, 4));
+            return string.Join(" ", order) == "2 0 1 3";
+        });
         Test("Batches: a message only when the branches of Sheets do not fit", () =>
             nest_lib.NestMessages.Branches(3, 1, true) == null && nest_lib.NestMessages.Branches(3, 3, true) == null && nest_lib.NestMessages.Branches(0, 4, false) == null
             && nest_lib.NestMessages.Branches(3, 2, true).EndsWith("below.") && nest_lib.NestMessages.Branches(3, 2, false).EndsWith("to the right.") && nest_lib.NestMessages.Branches(2, 3, false).Contains("not used"));
