@@ -280,16 +280,16 @@ struct QuadtreeObstacleVec {
         n_active_edges_ += obs.n_edges();
         obstacles.insert(pos, std::move(obs));
     }
-    std::optional<QuadtreeObstacle> remove(ObstacleKey okey) {
+    // True when the obstacle was in this node. (It used to hand the removed entry back; nobody read it.)
+    bool remove(ObstacleKey okey) {
         for (usize i = 0; i < obstacles.size(); ++i) {
             if (obstacles[i].okey == okey) {
-                QuadtreeObstacle h = std::move(obstacles[i]);
-                n_active_edges_ -= h.n_edges();
+                n_active_edges_ -= obstacles[i].n_edges();
                 obstacles.erase(obstacles.begin() + i);
-                return h;
+                return true;
             }
         }
-        return std::nullopt;
+        return false;
     }
     template <class Filter>
     const QuadtreeObstacle* strongest(const Filter& filter) const {
@@ -363,7 +363,7 @@ struct QuadtreeNode {
     }
 
     void deregister_obstacle(ObstacleKey okey) {
-        bool modified = obstacles.remove(okey).has_value();
+        bool modified = obstacles.remove(okey);
         if (modified) {
             if (obstacles.no_partial_hazards()) {
                 children = nullptr;

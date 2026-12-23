@@ -34,7 +34,7 @@
 // NP_BIN_VERBOSE=1 prints the bin driver's k_lb/k_hi/LBF/final column counts, one line per SNAP and a summary.
 // Lever A/B (env, all default off): NP_BIN_ROTATE_COL=1, NP_BIN_EVICT=1 [NP_BIN_EVICT_EVERY=N], NP_SMART_ROT=1
 // [NP_SMART_ROT_P=p], NP_BIN_COLWALLS=1|2 [NP_BIN_SWEEP_AFTER=N], NP_BIN_BFD=1, NP_BIN_STRIKES=n / NP_BIN_NOIMPR=n,
-// NP_SMART_ROT_BIG=1 [NP_SMART_ROT_BIG_FRAC=f, NP_SMART_ROT_TILT=deg], NP_BIN_GROUPFILL=1 [NP_BIG_PIN=1, NP_GROUP_*]. With every one of them unset, all --dump files above must stay byte-identical.
+// NP_SMART_ROT_BIG=1 [NP_SMART_ROT_BIG_FRAC=f, NP_SMART_ROT_TILT=deg]. With every one of them unset, all --dump files above must stay byte-identical.
 //
 // QUALITY-GATE regression (np_last_quality). The gate is the thing under test here, so every run also
 // prints GATE CHECK: the engine's self-report next to this harness's INDEPENDENT measurement (exact
