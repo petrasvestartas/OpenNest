@@ -1229,6 +1229,9 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type, bool insid
     }
 
     // not found in cache
+    if (!inside && SymmetricNfp) nfp = {pairNfp(A, B)};      // null: the constructions below
+    if (nfp.empty() || !nfp.front()) {
+    nfp.clear();
     bool useClipper = !inside && A.children.empty();
     if (!inside && !A.children.empty() && !LegacyNfp) {
         // Part with holes: outline sweep + inner-fit of each hole, both with Clipper (the Boost
@@ -1307,6 +1310,7 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type, bool insid
         wrapper->Points = clipperNfpResult->Points;
         wrapper->children = clipperNfpResult->children;
         nfp = {wrapper};
+    }
     }
 
     if (nfp.empty()) return nullptr;
@@ -1466,6 +1470,24 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B,
         }
     }
     return nfp;
+}
+
+std::shared_ptr<NFP> NfpWorker::pairNfp(NFP& A, NFP& B) {
+    if (!A.source.has_value() || !B.source.has_value()) return nullptr;
+    std::shared_ptr<std::vector<std::vector<int>>> pa, pb;
+    {
+        std::lock_guard<std::mutex> lock(*cacheMutex_);
+        auto usable = [&](const NFP& part) -> std::shared_ptr<std::vector<std::vector<int>>> {
+            auto geom = sourceGeom.find(*part.source);
+            auto found = sourcePieces.find(*part.source);
+            if (geom == sourceGeom.end() || found == sourcePieces.end() || geom->second->length() != part.length()) return nullptr;
+            return found->second;
+        };
+        pa = usable(A);
+        pb = usable(B);
+    }
+    if (!pa || !pb) return nullptr;
+    return computeOuterNfp(A, B, pa.get(), pb.get());
 }
 
 std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float relDegrees) {
@@ -3382,6 +3404,16 @@ std::vector<NfpPair> NfpWorker::pmapDeepNest(std::vector<NfpPair>& pairs) {
 NfpPair NfpWorker::process(NfpPair pair) {
     auto A = rotatePolygon(*pair.A, pair.ARotation);
     auto B = rotatePolygon(*pair.B, pair.BRotation);
+    if (SymmetricNfp) {
+        A.source = pair.Asource;
+        B.source = pair.Bsource;
+        if (auto nfp = pairNfp(A, B)) {
+            pair.A = nullptr;
+            pair.B = nullptr;
+            pair.nfp = nfp;
+            return pair;
+        }
+    }
 
     auto Ac = ClipperUtil::ScaleUpPaths(A, 10000000);
     auto Bc = ClipperUtil::ScaleUpPaths(B, 10000000);

@@ -501,6 +501,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             d.ids.push_back(srcInd.placements[j]->Id);
             d.sources.push_back(srcInd.placements[j]->source.value());
             d.children.push_back(cl->children);   // isolated clone children
+            cl->source = srcInd.placements[j]->source;   // registerSources below needs it
             d.individual.placements.push_back(cl);
         }
         datas[k] = std::move(d);
