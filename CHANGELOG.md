@@ -8,6 +8,13 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- **New: OpenNestConstructive**, a third solver for flat parts, in Grasshopper 1, Grasshopper 2 and as **Engine** Constructive of the
+  `OpenNest` command. It places part after part on equal rectangular sheets and improves the layout until the time you give is over.
+  Holes, rotation limits per part, batches and NestOptions work as with the other solvers; parts can also be turned over (option
+  Mirror). See [Which solver?](docs/components/which_solver.md).
+- Files made with the old OpenNest Constructive component from a build of the source: the inputs Angles, Mirror and Max Sheets are gone.
+  Use the options Rotations and Mirror, and Copies on Sheets.
+- The `OpenNest` command shows the progress of the Collision engine as well.
 - Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
   with any limit, other parts with more than 8 angles.
 - Fixed: OpenNest2 could give a slightly different layout for the same input and seed, depending on the timing of the processor
