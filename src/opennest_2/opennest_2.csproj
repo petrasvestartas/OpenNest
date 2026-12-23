@@ -61,7 +61,7 @@
   </ItemGroup>
 
   <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <!-- Optional independent constructive engine; absence never changes legacy components. -->
+    <!-- Copy the nest_constructive solver DLL next to the .gha for OpenNestConstructive -->
     <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../nest_constructive_cpp/build/Release/nest_constructive.dll') " SourceFiles="../nest_constructive_cpp/build/Release/nest_constructive.dll" DestinationFolder="$(TargetDir)" />
     <!-- Copy the nest_physics solver DLL next to the .gha so the component_nest P/Invoke finds it.
          Read from the CMake build dir, exactly like the two engines below. It used to be copied from a
@@ -76,15 +76,18 @@
     <!-- macOS: the universal (x86_64 + arm64) dylibs, emitted with no "lib" prefix into each engine's build/ root -->
     <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../opennest_cpp/build/nfp_nest.dylib') " SourceFiles="../opennest_cpp/build/nfp_nest.dylib" DestinationFolder="$(TargetDir)" />
     <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../nest_physics_cpp/build/nest_physics.dylib') " SourceFiles="../nest_physics_cpp/build/nest_physics.dylib" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../nest_constructive_cpp/build/nest_constructive.dylib') " SourceFiles="../nest_constructive_cpp/build/nest_constructive.dylib" DestinationFolder="$(TargetDir)" />
     <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../nest_spectral_cpp/build/nest_spectral.dylib') " SourceFiles="../nest_spectral_cpp/build/nest_spectral.dylib" DestinationFolder="$(TargetDir)" />
     <!-- Every copy above is guarded by Exists(...), so a missing engine is a silent no-op and the .gha still
          builds - the P/Invoke then throws DllNotFoundException the first time the component runs, inside
-         Rhino, far from the build. Say so at build time instead. CI builds all three engines first (see
+         Rhino, far from the build. Say so at build time instead. CI builds all four engines first (see
          publish.yml steps 3), so these never fire on a release run. -->
     <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../opennest_cpp/build/Release/nfp_nest.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../opennest_cpp/build/nfp_nest.dylib')) "
              Text="nfp_nest engine not built - OpenNest2 will fail at runtime. Build src/opennest_cpp (docs/developing.md)." />
     <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../nest_physics_cpp/build/Release/nest_physics.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../nest_physics_cpp/build/nest_physics.dylib')) "
              Text="nest_physics engine not built - OpenNestCollision will fail at runtime. Build src/nest_physics_cpp (docs/developing.md)." />
+    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../nest_constructive_cpp/build/Release/nest_constructive.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../nest_constructive_cpp/build/nest_constructive.dylib')) "
+             Text="nest_constructive engine not built - OpenNestConstructive will fail at runtime. Build src/nest_constructive_cpp (docs/developing.md)." />
     <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../nest_spectral_cpp/build/Release/nest_spectral.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../nest_spectral_cpp/build/nest_spectral.dylib')) "
              Text="nest_spectral engine not built - OpenNest3D will fail at runtime. Build src/nest_spectral_cpp (docs/developing.md)." />
   </Target>

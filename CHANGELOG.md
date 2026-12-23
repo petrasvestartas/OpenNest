@@ -8,6 +8,21 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into
+  cutting lines in which every shared line appears once, joined to as few polylines as possible, and reports the length saved.
+- **New: OpenNestConstructive**, a third solver for flat parts, in Grasshopper 1, Grasshopper 2 and as **Engine** Constructive of the
+  `OpenNest` command. It places part after part on equal rectangular sheets and improves the layout until the time you give is over.
+  Holes, rotation limits per part, batches and NestOptions work as with the other solvers; parts can also be turned over (option
+  Mirror). See [Which solver?](docs/components/which_solver.md).
+- Files made with the old OpenNest Constructive component from a build of the source: the inputs Angles, Mirror and Max Sheets are gone.
+  Use the options Rotations and Mirror, and Copies on Sheets.
+- The `OpenNest` command shows the progress of the Collision engine as well.
+- Fixed: the `OpenNest` command stopped without a message when a flat surface with a curved edge, such as a round hole, was selected.
+- **OpenNest for Claude and other AI programs is on PyPI**, first version 0.1.1: `opennest-mcp` nests DXF, SVG and session files (.pb) or plain
+  sizes without Rhino. See [Claude (MCP)](https://petrasvestartas.github.io/OpenNest/mcp/).
+- The OpenNest logo has its original narrow letters again, as outlines, so that it looks the same everywhere.
+
+## [2.98.0.0] - 2026-12-23
 - Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
   with any limit, other parts with more than 8 angles.
 - Fixed: OpenNest2 could give a slightly different layout for the same input and seed, depending on the timing of the processor
@@ -17,6 +32,20 @@ GitHub Releases. Each entry describes what the release actually changed.
   [parts longer than the sheet](docs/components/long_parts.md) with an example file for Grasshopper 1 and 2.
 - Example files: new ones for OpenNest3D and Transform Object; OpenNestCollision, Inscribe Circle and Unroll for Grasshopper 2 and
   the two collision examples for Grasshopper 1 are repaired.
+
+### Commits
+- docs: screenshots of every definition and its result in Rhino; page about parts longer than the sheet (#11)
+- docs: new example files long_part, opennest3d, transform_object.3dm; repaired Grasshopper 2 examples; zips rebuilt
+- docs: wording for release 2.97; the drawn order-of-parts figure makes way for screenshots
+- docs: collision examples nest all parts (option Fit), not one sheet only
+- docs: remove the drawn wiring figures, screenshots replace them
+- docs: style for screenshots, tabs that follow the Grasshopper version
+- docs: page about OpenNest in Claude (MCP)
+- mcp: registry entry, release workflow for mcp-v tags, Claude plugin and marketplace, Claude Desktop bundle
+- mcp: tests with a real client, file round trips and session files
+- mcp: OpenNest as an MCP server: inspect, nest, compare, pack, validate; DXF, SVG and session files
+- ci: ids of the Grasshopper 2 components in the Rhino 9 packages, so that Grasshopper finds OpenNest for a file that needs it
+- fix(nfp): parts with their own rotation limit that only fit tilted are placed (#11)
 
 ## [2.97.0.0] - 2026-12-22
 - **New: Grasshopper 2 loads by itself in Rhino 9 for Windows.** The Package Manager is all you need; nothing has to be loaded

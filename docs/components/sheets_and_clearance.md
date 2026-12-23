@@ -9,20 +9,19 @@ Set the number of sheets on the [Sheets](sheets.md) component. **Copies** is the
 different outlines and Copies = 6 you get each outline three times, in turn.
 
 Sheets do not have to be rectangles and may have holes, which stay empty. Only
-[OpenNest Constructive](opennest_constructive.md) needs identical rectangular sheets.
+[OpenNestConstructive](opennest_constructive.md) needs identical upright rectangles.
 
 If the parts do not fit on your sheets:
 
 | Solver | What happens |
 | --- | --- |
 | [OpenNest2](opennest2.md) | Left-over parts stay where you drew them, with **Sheet Id** `-1` |
-| [OpenNestCollision](opennest_collision.md) | Left-over parts are laid out to the right of the sheets, with **Sheet Id** `-1` |
+| [OpenNestCollision](opennest_collision.md), [OpenNestConstructive](opennest_constructive.md) | Left-over parts are laid out to the right of the sheets, with **Sheet Id** `-1` |
 | [OpenNest1](opennest1.md) and the [Rhino command](../rhino/index.md) | Your set of sheets is copied to the right, as often as the area of the parts needs |
-| [OpenNest Constructive](opennest_constructive.md) | Left-over parts are not output, their **Sheet Id** is `-1` |
 
 ### Sheet numbers
 
-OpenNest2 and OpenNestCollision write a number on every sheet (output **Sheet Txt**). The **Sheet Font** option is a font
+OpenNest2, OpenNestCollision and OpenNestConstructive write a number on every sheet (output **Sheet Txt**). The **Sheet Font** option is a font
 name without spaces, then the text size:
 
 - above 0: the number is at the top right corner of the sheet;
@@ -46,8 +45,8 @@ Global bin pack and group & fill need release 2.97 or later. Update OpenNest if 
 
 ## Batches
 
-A **batch** is a set of parts that must stay together, for example one order. Both
-[OpenNest2](opennest2.md) and [OpenNestCollision](opennest_collision.md) have a **Batch** option, on by default.
+A **batch** is a set of parts that must stay together, for example one order.
+[OpenNest2](opennest2.md), [OpenNestCollision](opennest_collision.md) and [OpenNestConstructive](opennest_constructive.md) have a **Batch** option, on by default.
 
 - Wire several Geometry objects, one per data-tree branch. [Geometry (Surfaces)](geometry_srf.md) makes one per branch;
   [Geometry](geometry.md) always makes a single one.
@@ -56,7 +55,7 @@ A **batch** is a set of parts that must stay together, for example one order. Bo
   of different batches therefore never share a sheet.
 - A batch may use several sheets if its sheet branch has several.
 - To limit the sheets to those you have, give **every batch its own sheet branch**. The copies are extra sheets.
-- Both solvers work this way. Up to release 2.96 the layouts of batches that shared a sheet branch lay on top of each
+- All three work this way. Up to release 2.96 the layouts of batches that shared a sheet branch lay on top of each
   other.
 - With a single branch, or with **Batch** off, everything is nested together.
 
@@ -85,7 +84,7 @@ With the option on:
     large to small: small parts can still go into the gaps between large ones, but a large part placed late often needs a
     new sheet.
 
-OpenNestCollision and OpenNest Constructive do not have this option.
+OpenNestCollision and OpenNestConstructive do not have this option.
 
 ### Keep Order and Input Order
 
@@ -147,6 +146,8 @@ A part grown by its own offset also stays away from the sheet edge. The real dis
 
 For a gap `G` between parts and a distance `E` to the edge, use Geometry Offset = `G / 2` and Sheets Offset = `E - G / 2`.
 You always get your original curves back, never the grown ones.
+
+With Offset 0 parts touch. [Cut Lines](cut_lines.md) then cuts the lines they share only once.
 
 [OpenNest1](opennest1.md) has no Geometry and Sheets components in front of it. Its **Spacing** input is the gap itself:
 Spacing 10 keeps parts 10 apart and 10 away from the edge.

@@ -35,7 +35,7 @@ a length, so its behaviour depended on the document unit.
   the part areas; there are no instance-specific constants.
 
 - `3` all parts, GROUP & FILL (`solver/group_fill.hpp` `group_fill`, C++ port of the Python prototype
-  `tools/bench3dm/groupfill_nfp.py` + `sheetcover.py`). Decides explicitly which large parts share a sheet, then packs
+  `tools/bench3dm/groupfill_nfp.py`). Decides explicitly which large parts share a sheet, then packs
   every sheet as ONE joint pack with the one-sheet fit-1 machinery (`prio_fill_one`, E1 mandatory / placed-area path):
   1. classes: PLATES = area >= `NP_FM3_PLATE_FRAC` (0.05) of the largest usable sheet area (at most
      `NP_FM3_GROUP_MAX` = 24); LONG = not a plate, polygon diameter >= `NP_FM3_LONG_FRAC` (0.33) x the largest sheet

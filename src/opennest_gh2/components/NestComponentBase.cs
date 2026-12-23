@@ -19,7 +19,7 @@ using Path = Grasshopper2.Data.Path;
 
 namespace opennest_gh2.components
 {
-    // What OpenNest2 and OpenNestCollision share. A solve can take minutes and must not restart with every other
+    // What the solver components share. A solve can take minutes and must not restart with every other
     // change on the canvas, so it does not run inside Process:
     //   Run turns true -> Process reads the inputs, starts the solve on its own thread and returns
     //   while it runs  -> a timer draws the layout so far in the viewport and reports the progress
@@ -44,9 +44,14 @@ namespace opennest_gh2.components
         // ---- what a solver has to provide ----
         protected abstract EngineGate Engine { get; }
         protected abstract List<NestOption> DefaultOptions();
-        protected abstract int DefaultIterations { get; }
-        protected abstract string IterationsInfo { get; }
-        protected abstract bool Prepare(IDataAccess access, nest_sheets sheets, nest_geo geometry, int iterations, List<NestOption> options);
+        // Input 2: how long the solver may work. ReadBudget gets its index.
+        protected abstract void AddBudgetInput(InputAdder inputs);
+        protected virtual double ReadBudget(IDataAccess access, int input)
+        {
+            access.GetItem(input, out int iterations);
+            return Math.Max(1, iterations);
+        }
+        protected abstract bool Prepare(IDataAccess access, nest_sheets sheets, nest_geo geometry, double budget, List<NestOption> options);
         protected abstract void Solve();
         protected abstract void StopSolver();
         protected abstract Progress GetProgress();
@@ -70,13 +75,13 @@ namespace opennest_gh2.components
         }
 
         // ---- inputs and outputs ----
-        private const int SHEETS = 0, GEOMETRY = 1, ITERATIONS = 2, OPTIONS = 3, RUN = 4;
+        private const int SHEETS = 0, GEOMETRY = 1, BUDGET = 2, OPTIONS = 3, RUN = 4;
 
         protected override void AddInputs(InputAdder inputs)
         {
             inputs.AddGeneric("Sheets", "Sheets", "From OpenNest tab, use component Sheets.");
             inputs.AddGeneric("Geometry", "Geometry", "From OpenNest tab, use component Geometry.");
-            inputs.AddInteger("Iterations", "Iterations", IterationsInfo, Access.Item, Requirement.MayBeMissing).Set(DefaultIterations);
+            AddBudgetInput(inputs);
             inputs.AddText("Options", "Options",
                 "Optional list of \"key value\" lines; connect the Nest Options component here. A line here wins over the same option in the input panel of this component. "
                 + "Examples: \"num_of_rotations 8\", \"seed 5\". Unknown lines raise a warning.", Access.Twig, Requirement.MayBeMissing);
@@ -127,12 +132,8 @@ namespace opennest_gh2.components
             return number;
         }
 
-        protected static double Number(List<NestOption> options, string key) => options.First(o => o.Key == key).Value;
-        protected static int Choice(List<NestOption> options, string key)
-        {
-            var option = options.First(o => o.Key == key);
-            return int.Parse(option.ChoiceTokens[option.SelectedIndex]);
-        }
+        protected static double Number(List<NestOption> options, string key) => NestOptionCatalog.Number(options, key);
+        protected static int Choice(List<NestOption> options, string key) => NestOptionCatalog.Token(options, key);
 
         // ---- one pass ----
         protected override void Process(IDataAccess access)
@@ -172,14 +173,14 @@ namespace opennest_gh2.components
             Clear();
             if (!access.GetItem(SHEETS, out nest_sheets sheets) || sheets == null) { access.AddError("No sheets", "Connect the OpenNest Sheets output."); return; }
             if (!access.GetItem(GEOMETRY, out nest_geo geometry) || geometry == null) { access.AddError("No geometry", "Connect the OpenNest Geometry output."); return; }
-            access.GetItem(ITERATIONS, out int iterations);
+            double budget = ReadBudget(access, BUDGET);
 
             var options = SavedOptions();
             foreach (var line in NestOptionCatalog.ApplyTokens(options, NestGh2Util.Items<string>(access, OPTIONS)))
                 access.AddWarning("Unknown option", "Unknown option line ignored: \"" + line + "\"");
 
             // The solvers move sheets and parts in place, and other components may read the same ones.
-            if (!Prepare(access, sheets.duplicate(), geometry.duplicate(), Math.Max(1, iterations), options)) return;
+            if (!Prepare(access, sheets.duplicate(), geometry.duplicate(), budget, options)) return;
 
             _ranBefore = true;
             _discard = false;

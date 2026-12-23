@@ -17,18 +17,21 @@ internal static class Program
         "3718d986-f4f1-40ee-4c0f-84ad2b4e1114", "55f51cca-4e86-4498-8fce-38abbe131c8c", "7a1e9c20-1d44-4b8f-9c33-2e6a5b0d1f01",
         "7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31", "8eb83827-eb1d-457e-a45e-a29a241d314d", "9bcf7312-b1fb-4a6e-8b4e-5c213154771c",
         "a7f3d2c8-91b4-4e6a-b05d-3c8e7f2a1d96", "b2c4e8a6-3f17-4d92-8a05-1c7b9e0d2a02", "c3d5f9b7-4a28-4e03-9b16-2d8c0a1e3b03",
-        "d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e", "d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e", "e47a4beb-a459-4915-90a7-a18adc56f33c"
+        "76049ede-89de-4076-bf48-414661ac4fa4", "d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e", "d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e", "e47a4beb-a459-4915-90a7-a18adc56f33c",
+        "9f26532c-7e2b-4ac3-aeba-b9715f810ca3"
     };
 
     // Grasshopper 1 components without a Grasshopper 2 version yet.
-    private static readonly string[] OnlyGrasshopper1 = { "OpenNest3DComponent", "OpenNestConstructiveComponent", "BBoxEdges" };
+    private static readonly string[] OnlyGrasshopper1 = { "OpenNest3DComponent", "BBoxEdges" };
 
-    // Components that are migrated by input name: every Grasshopper 1 name but the first must exist here too.
+    // Components that are migrated by input name: every Grasshopper 1 name but the first must exist here too. New: the
+    // files that register the inputs. SheetSolverComponent holds the inputs OpenNestCollision and OpenNestConstructive share.
     private static readonly (string Old, string New)[] ByName =
     {
         ("component_geo_grasshopper", "GeometryComponent"), ("component_geo_grasshopper_surfaces", "GeometryComponent"),
         ("component_geo_rhino", "RemainingComponents"), ("component_nest1", "OpenNest1Component"),
-        ("component_nest2", "NestComponentBase"), ("component_nest", "NestComponentBase")
+        ("component_nest2", "NestComponentBase OpenNest2Component"), ("SheetSolverComponent", "NestComponentBase"),
+        ("component_nest", "OpenNestCollisionComponent"), ("OpenNestConstructiveComponent", "OpenNestConstructiveComponent")
     };
 
     private const string Guid = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
@@ -71,8 +74,9 @@ internal static class Program
         }));
         Check("rules by name: the names are the same in both Grasshoppers", ByName.SelectMany(pair =>
         {
-            string old = oldSource[pair.Old];
-            return Names(old.Substring(0, old.IndexOf("void RegisterOutputParams"))).Skip(1).Where(n => !source[pair.New].Contains("\"" + n + "\"")).Select(n => pair.Old + ": " + n);
+            string old = oldSource[pair.Old], code = string.Concat(pair.New.Split(' ').Select(f => source[f]));
+            int outputs = old.IndexOf("void RegisterOutputParams");   // a file without it adds one input to the shared ones
+            return (outputs < 0 ? Names(old) : Names(old.Substring(0, outputs)).Skip(1)).Where(n => !code.Contains("\"" + n + "\"")).Select(n => pair.Old + ": " + n);
         }));
 
         Console.WriteLine(_failed == 0 ? "passed" : _failed + " failed");

@@ -67,7 +67,7 @@ hide:
 
     ---
 
-    Four native engines through a plain C ABI; build from source with CMake. Twelve self‑contained examples.
+    Four native engines through a plain C ABI; build from source with CMake. Thirteen self‑contained examples.
 
     [:octicons-arrow-right-24: C++ examples](api/cpp/index.md)
 
@@ -75,7 +75,7 @@ hide:
 
     ---
 
-    P/Invoke the same engines from .NET, no Rhino required. The twelve examples mirror the C++ set.
+    P/Invoke the same engines from .NET, no Rhino required. The thirteen examples mirror the C++ set.
 
     [:octicons-arrow-right-24: C# examples](api/csharp/index.md)
 
@@ -99,7 +99,7 @@ hide:
 
 -   __Native C++ speed__
 
-    Four self‑contained C++ engines — `nfp_nest` (no‑fit‑polygon + genetic algorithm, with a rectangle fast path), `nest_physics` (collision / overlap‑relaxation), `nest_constructive` (constructive search on identical sheets) and `nest_spectral` (3D mesh packing) — with no heavy dependencies.
+    Four self‑contained C++ engines — `nfp_nest` (no‑fit‑polygon + genetic algorithm, with a rectangle fast path), `nest_physics` (collision / overlap‑relaxation), `nest_constructive` (part by part on equal sheets) and `nest_spectral` (3D mesh packing) — with no heavy dependencies.
 
 -   __Carries your data__
 

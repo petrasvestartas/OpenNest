@@ -4,8 +4,8 @@
     python tools/derive_ghx.py
 
   files/nest_options/nest_options.ghx                    <- opennest2.ghx + a NestOptions component
-  files/opennest_constructive/opennest_constructive_untested.ghx  <- opennestcollision.ghx, solver swapped
   files/opennest2/order_of_parts.ghx                              <- rotation_per_part.ghx, opennest2.ghx, opennest1.ghx
+  files/cut_lines/cut_lines.ghx                                   <- rotation_per_part.ghx, opennest2.ghx + Cut Lines
 
 Component ids, inputs and defaults follow the C# source. The files are written by this script, not saved by
 Grasshopper: until somebody opens and solves them they stay marked as untested (file name + pages).
@@ -13,6 +13,7 @@ Grasshopper: until somebody opens and solves them they stay marked as untested (
 import base64
 import copy
 import glob
+import math
 import os
 import re
 import struct
@@ -138,7 +139,7 @@ def nest_options():
     d.list.append(component(
         "nest_options", "9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4", "NestOptions", "NestOptions",
         "Builds the option strings for a nesting solver. Wire the output into the solver component's Options input.", 230, 430,
-        [opt("Solver", -1, "-1 = Auto (follow the wired solver); 0 = OpenNest2; 1 = OpenNestCollision."),
+        [opt("Solver", -1, "-1 = Auto (follow the wired solver); 0 = OpenNest2; 1 = OpenNestCollision; 2 = OpenNestConstructive."),
          opt("Rotations", 8, "Orientations each part may try (360/n). Range 1-3600. Default 4."),
          opt("Packing", 1, "0=Box, 1=Gravity, 2=Squeeze, 3=Bottom Left. Default 1."),
          opt("Seed", 30, "Random seed (same seed = same result). Default 30."),
@@ -156,30 +157,6 @@ def nest_options():
     count.text = "1"
     target.set("count", str(len(target)))
     d.save("nest_options/nest_options.ghx")
-
-
-def constructive():
-    d = Definition("opennest_collision/opennestcollision.ghx")
-    old = d.find("OpenNestCollision")
-    iterations = d.value(d.param(old, "param_input", "Iterations"), "Source")
-    toggle = d.value(d.param(old, "param_input", "Run"), "Source")
-    for o in list(d.list):      # drop the old solver and the slider that only fed its Iterations input
-        if o is old or any(i.get("name") == "InstanceGuid" and i.text == iterations for i in o.iter("item")):
-            d.list.remove(o)
-    d.list.append(component(
-        "constructive", "7b25f695-9c08-4f48-8b9c-872a720628d1", "OpenNest Constructive", "Constructive",
-        "Constructive search on identical rectangular sheets. Run starts on a rising edge.", 540, 56,
-        [("Sheets", "Sheets", "Prepared OpenNest Sheets.", 0, None, d.output("Sheets", "Sheets"), False),
-         ("Geometry", "Geometry", "Prepared OpenNest Geometry.", 0, None, d.output("Geometry", "Geometry"), False),
-         ("Seconds", "Seconds", "Deadline in seconds.", 0, 30.0, None, False),
-         ("Angles", "Angles", "Allowed orientations in degrees. Empty = 0, 45, ... 315.", 1, None, None, True),
-         ("Mirror", "Mirror", "Allow mirrored parts.", 0, False, None, False),
-         ("Max Sheets", "Max", "Maximum number of sheets to use.", 0, 5, None, False),
-         ("Run", "Run", "False -> true starts.", 0, False, toggle, False)],
-        [("Sheets", "Sheet outlines used by the solver.", 1), ("Borders", "Placed part borders.", 2),
-         ("Geometry", "Placed geometry.", 2), ("Transforms", "Transform per part and copy.", 2),
-         ("Sheet Id", "Sheet per part and copy; -1 = not placed.", 2), ("Status", "Completion and counts.", 0)]))
-    d.save("opennest_constructive/opennest_constructive_untested.ghx")
 
 
 # ---- files put together from components that Grasshopper saved ------------------------------------
@@ -517,7 +494,62 @@ def order_of_parts():
     c.save("opennest2/order_of_parts.ghx")
 
 
+# ---- cut_lines.ghx -------------------------------------------------------------------------------
+CUT_LINES = "9f26532c-7e2b-4ac3-aeba-b9715f810ca3"
+DISC = [(60 + 60 * math.cos(math.pi * k / 30), 60 + 60 * math.sin(math.pi * k / 30)) for k in range(60)]
+CUT_PARTS = (("Mixed parts", 4, [[[(0, 0), (300, 0), (300, 100), (100, 100), (100, 260), (0, 260)]], [rect_points(200, 160)],
+                                 [[(0, 0), (200, 0), (100, 170)]], [rect_points(260, 220), rect_points(160, 120, 50, 50)],
+                                 [rect_points(80, 60)], [DISC]]),
+             ("Parts with long straight edges", 6, [[rect_points(300, 200)], [rect_points(200, 100)],
+                                                    [[(0, 0), (240, 0), (0, 160)]], [[(0, 0), (300, 0), (240, 120), (60, 120)]]]))
+
+
+def cut_lines():
+    d, two = Definition("geometry_srf/rotation_per_part.ghx"), Definition("opennest2/opennest2.ghx")
+    c = Canvas("cut_lines", d)
+    curve, slider, toggle, panel, group = (d.find(n) for n in ("Curve", "Number Slider", "Boolean Toggle", "Panel", "Group"))
+    into, out = source_texts(CUT_LINES)
+    for n, (title, copies, parts) in enumerate(CUT_PARTS):
+        y, rings, x = 160 + 460 * n, [], 0
+        sheet = c.curves(f"sheet{n}", curve, [rect_points(1200, 800, 0, 1000 * n)], 30, y + 10, "Sheet 1200 x 800")
+        sheets = c.add(d.find("Sheets"), f"sheets{n}", 340, y - 10)
+        c.connect(sheet, sheets, "Polylines")
+        c.store(sheets, "Gap", 100.0)
+        c.store(sheets, "Copies", 3.0)
+        c.store(sheets, "Offset", 0.0)
+        for part in parts:                                  # drawn in a row below the sheets
+            rings += [[(u + x, v - 400 - 400 * n) for u, v in ring] for ring in part]
+            x += max(u for u, _ in part[0]) + 60
+        outlines = c.curves(f"parts{n}", curve, rings, 30, y + 150, title)
+        many = c.slider(f"copies{n}", slider, copies, 1, 10, 30, y + 190, "Copies")
+        geometry = c.add(two.find("Geometry"), f"geometry{n}", 340, y + 130)
+        c.connect(outlines, geometry, "Outlines")
+        c.connect(many, geometry, "Copies")
+        c.store(geometry, "Offset", 0.0)                    # zero distance: the parts touch
+        solver = c.add(d.find("OpenNest2"), f"solver{n}", 620, y - 10, "OpenNest2")
+        c.option(solver, num_of_rotations=4, seed=30, all_rotations=1, element_holes=1, batch=1)
+        c.connect(sheets, solver, "Sheets", "Sheets")
+        c.connect(geometry, solver, "Geometry", "Geometry")
+        run = c.toggle(f"run{n}", toggle, False, 440, y + 310, "Run")
+        c.connect(run, solver, "Run")
+        port = lambda name: c.value(next(p for p in c.ports(solver, "param_output") if c.value(p, "Name") == name), "InstanceGuid")
+        cut = component(f"cut{n}", CUT_LINES, "Cut Lines", "CutLines", "Turns nested parts that touch into cutting lines.", 900, y,
+                        [("Borders", "Borders", into["Borders"], 2, None, port("Borders"), False),
+                         ("Tolerance", "Tolerance", into["Tolerance"], 0, 0.0, None, False),
+                         ("Sheets", "Sheets", into["Sheets"], 2, None, port("Sheets"), True)],
+                        [(name, out[name], access) for name, access in (("Lines", 2), ("Length", 0), ("Saved", 0), ("Starts", 0), ("Shared", 1))])
+        c.keep.append(cut)
+        saved = c.panel(f"saved{n}", panel, "", 1130, y + 10, 260, 70, "Saved")
+        c.wire(c.body(saved), guid(f"cut{n}", "out", 2))
+        c.group(group, f"{n + 1}. {title}, Offset 0", [sheet, sheets, outlines, many, geometry, solver, run, cut, saved])
+    c.panel("note", panel, "Geometry has Offset 0, so the parts touch.\n"
+            "Cut Lines cuts every line that two parts share only once (orange in Rhino),\n"
+            "and leaves out what lies on the edge of the sheet.\n"
+            "Set Run to True.", 620, 0, 520, 105, "Read me")
+    c.save("cut_lines/cut_lines.ghx")
+
+
 if __name__ == "__main__":
     nest_options()
-    constructive()
     order_of_parts()
+    cut_lines()

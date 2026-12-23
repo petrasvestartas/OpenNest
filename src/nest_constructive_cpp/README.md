@@ -1,8 +1,8 @@
 # OpenNest constructive solver
 
 An independent C++17 solver alongside the other OpenNest engines. It places parts one after another on identical
-rectangular sheets and searches over order and position. The releases do not contain it; the `OpenNest Constructive`
-component uses it in a build from source.
+rectangular sheets and searches over order and position. The `OpenNestConstructive` components and the `OpenNest` command
+of Rhino use it.
 
 The DLL and command-line benchmark perform geometry, search, parallel strategy selection, cached no-fit calculations, and sheet-tail rebuilding in C++. They do not invoke the existing nesting or physics engines. Python utilities only export benchmark geometry and independently validate results.
 

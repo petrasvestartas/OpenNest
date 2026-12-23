@@ -2,7 +2,7 @@
 
 OpenNest runs in **Grasshopper 2** — the new node editor of **Rhino 9**. It does not run in Rhino 8. Most components
 work as in [Grasshopper 1](grasshopper1.md), so the same component tutorials apply — **Nesting** ([OpenNest2](opennest2.md), [OpenNest1](opennest1.md),
-[OpenNestCollision](opennest_collision.md)), **Geometry & sheets**, and **Utilities** (see the navigation).
+[OpenNestCollision](opennest_collision.md), [OpenNestConstructive](opennest_constructive.md)), **Geometry & sheets**, and **Utilities** (see the navigation).
 
 <figure class="shot" markdown>
 [![Rhino 9 with a nested sheet on the left and the OpenNest2 definition in Grasshopper 2 on the right](img/grasshopper2/opennest2_workspace.webp)](img/grasshopper2/opennest2_workspace.webp){ target=_blank }
@@ -16,11 +16,11 @@ work as in [Grasshopper 1](grasshopper1.md), so the same component tutorials app
 
 ## Differences from Grasshopper 1
 
-- There is no Bounding Box Edges, OpenNest3D or OpenNest Constructive component.
-- OpenNest2 and OpenNestCollision take one Sheets and one Geometry object. There are no batches.
-- The options of OpenNest2 and OpenNestCollision are in the input panel of the component, not on the component itself. They are
+- There is no Bounding Box Edges or OpenNest3D component.
+- OpenNest2, OpenNestCollision and OpenNestConstructive take one Sheets and one Geometry object. There are no batches.
+- The options of these three are in the input panel of the component, not on the component itself. They are
   saved in the file. A line from **Nest Options** wins over the same option there. An option you change applies to the next run.
-- OpenNest2 and OpenNestCollision do not solve again when an input changes: switch **Run** off and on. Off clears the result.
+- They do not solve again when an input changes: switch **Run** off and on. Off clears the result.
   ESC stops the solver and keeps the best layout so far.
 - The **Sheet Txt** output stays empty.
 - OpenNest1 takes curves only, not surfaces, and its **Run** input is true by default. Every curve is its own part, so
@@ -32,7 +32,7 @@ work as in [Grasshopper 1](grasshopper1.md), so the same component tutorials app
   for [parts longer than the sheet](long_parts.md).
 - Geometry and Geometry (Surfaces): **Simplify** is 0 by default (keep all vertices), in Grasshopper 1 it is -100.
 - Sheets (Surfaces): **Copies** is 100 by default, and there is no **Rows** input.
-- The order of some inputs differs. In OpenNest2 and OpenNestCollision, **Iterations** comes before **Options**.
+- The order of some inputs differs. In OpenNest2 and OpenNestCollision, **Iterations** comes before **Options**; in OpenNestConstructive, **Seconds** does.
 - Region Slits has no Topology output.
 - Transform Object moves an object once each time **Run** turns true, right after the solution. One Undo takes it back.
 

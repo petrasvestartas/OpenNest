@@ -92,6 +92,21 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_slit_cuts(double p0, double p1, double q0, double q1, out int cut_p, out int cut_q);
 
+        // ---- cutting, see CutLines ----
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct CutReport
+        {
+            public double length_before, length_after, sheet_edge, travel, tolerance;
+            public int starts_before, lines, points, shared;
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_cut_lines(int count, int[] sizes, double[] xy, int[] kinds, int[] sheets, double tolerance,
+                                              int order, int max_lines, int[] out_sizes, int[] out_sheets, int[] out_sources,
+                                              int max_points, int[] out_points, int max_shared, int[] out_shared,
+                                              out CutReport report);
+
         // ---- nesting jobs, see NestJob ----
 
         internal sealed class JobHandle : SafeHandle
@@ -129,6 +144,17 @@ namespace OpenNestCore
             public double width, height;
             public IntPtr xy, ring_starts, ring_sizes, ring_groups, ring_holes, quantities, mirrors;
             public IntPtr angles, angle_starts, angle_counts;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ConstructiveSettings { public int struct_size, rotations, mirror, use_holes, extra_angles; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ConstructiveBatch
+        {
+            public ConstructiveInput input;
+            public int copy_count, reserved;
+            public double scan_step, scale;
         }
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
@@ -175,11 +201,15 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_assemble(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_constructive(JobHandle job, int angle_count, double[] degrees, int mirror,
-                                                      int max_sheets, out ConstructiveInput input);
+        public static extern int on_nest_constructive_batch(JobHandle job, int batch, ref ConstructiveSettings settings,
+                                                            out ConstructiveBatch arrays);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_place_constructive(JobHandle job, int group, int sheet, double tx, double ty,
-                                                            double angle, int mirrored, out Placement at);
+        public static extern int on_nest_place_mirrored(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
+                                                        int[] sheet, int[] mirrored, int max_out, int[] out_group,
+                                                        [Out] Placement[] out_at);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_set_mirrored(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
+                                                      int[] sheet, int[] mirrored, int sheets_used);
 
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.

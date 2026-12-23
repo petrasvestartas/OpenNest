@@ -148,23 +148,8 @@ All scripts run from the repo root with `python -I`, always pass `--dll` explici
   `np_nest_prio` DLL), `--repack-knap`, `--hole-fill` (part-in-hole post pass), `--remnant-compact` (least-filled sheet
   re-packed to the minimal bounding rectangle = usable offcut), `--force-groups "a,b;c,d,e;..."` to replay a given
   plate assignment, `--engine nfp|np`.
-* `sheetcover.py` (Stage 2 of the constructive-covering strategy): candidate SHEETS = plate group x knapsack filler set,
-  joint-packed in parallel worker processes with plates mandatory; exact-cover ILP over feasible candidate sheets;
-  leftover repack, hole fill, remnant compaction, evaluation. `--cover-only` re-solves the cover on an existing
-  `candidates.json`; `--extra-cands` merges candidate files.
 * `instance_to_external_nester.py`: exports the instance to DXF parts + a parts CSV for an external nester's command line
   (black-box benchmark only; its licence forbids decompiling).
 * `render_png.py`: matplotlib renderer for placements (used for the reference layout and diagnostics).
 * `evaluate.py` now also reports `used_height`, `bbox_frac` per sheet, `remnant_bbox` and draws the used bounding box
   (dashed red) in `result.svg`.
-
-### Frozen small-part insertion
-
-`sheetcover_frozen.py` adds missing small parts to an existing placement file while keeping every incumbent transform unchanged. It uses incumbent outer rings as native sheet keep-outs, then validates each proposed addition against all actual solve polygons and source polygons, including occupants already inside holes. Accepted parts are assigned once across sheets. `--cavities` also samples existing part holes geometrically; `--cavities-only` skips native solving. Unsupported discrete orientations and invalid additions are rejected.
-
-```powershell
-python -I tools/bench3dm/sheetcover_frozen.py --instance instance.json --baseline placements.json --dll path/to/nest_physics.dll --out output/frozen --cap 30 --workers 5 --native-workers 4 --cavities
-python -I tools/bench3dm/test_sheetcover_frozen.py
-```
-
-The DLL must support the existing fixed-sheet-hole API; `NP_WORKERS` support is needed for the requested single-start worker limit. Native cancellation is cooperative, so wall time can exceed `--cap`. The tool currently requires quantity-one parts and contiguous nonempty sheet labels. The default small-part threshold is 5% of solve-sheet area (`--small-frac`). It saves reusable `candidates.json`, `placements.json`, raw proposals, arguments, remaining IDs, and strict metrics. Incomplete layouts remain explicitly incomplete; a successful insertion does not certify the requested sheet-count solution.

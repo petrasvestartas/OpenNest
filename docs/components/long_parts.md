@@ -10,6 +10,8 @@ the rotation of the part**:
 A number in **Rotations** is a **limit**, not a hint: 4 allows only 0, 90, 180 and 270 degrees, and 1 keeps the part as
 drawn. The part then stays outside the sheet, with **Sheet Id** `-1`.
 
+[OpenNestConstructive](opennest_constructive.md) works the same way if its option **Extra Angles** is on and **Rotations** is not 1.
+
 OpenNest1 has no limit per part. In Grasshopper 2 it simplifies the outlines, so use OpenNest2 there.
 
 !!! note "Since release 2.97"

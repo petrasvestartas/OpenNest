@@ -70,6 +70,11 @@ NC_API int nc_solve(const double* xy,int point_count,
     const double* angles,const int* angle_starts,const int* angle_counts,int angle_count,
     double width,double height,const NcParams* params,
     NcPlacement* output,int capacity,NcStats* stats);
+/* For another thread while nc_solve runs: the best layout so far, in the order of nc_solve's output.
+   Returns the number of placed copies (0 before the first layout and when no solve runs), or -2 when
+   capacity is below the requested quantity. Of stats, which may be null, it sets placed, requested,
+   sheets and elapsed; elapsed counts from the start of the solve. */
+NC_API int nc_poll(NcPlacement* output,int capacity,NcStats* stats);
 #ifdef __cplusplus
 }
 #endif

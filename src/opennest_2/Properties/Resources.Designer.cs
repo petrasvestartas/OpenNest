@@ -173,6 +173,16 @@ namespace opennest_2.Properties {
                 return ((System.Drawing.Bitmap)(obj));
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap nest_constructive {
+            get {
+                object obj = ResourceManager.GetObject("nest_constructive", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
 
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
@@ -180,6 +190,16 @@ namespace opennest_2.Properties {
         public static System.Drawing.Bitmap simplify {
             get {
                 object obj = ResourceManager.GetObject("simplify", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap cut_lines {
+            get {
+                object obj = ResourceManager.GetObject("cut_lines", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }

@@ -37,7 +37,7 @@ do not change or remove existing ones.
 | `src/opennest_cpp` | `nfp_nest.dll` — NFP/SVGnest GA engine. Vendored Clipper2 (static) + a minimal Boost.Polygon subset. C++17. The C ABI is in `src/capi/nfp_nest_capi.{h,cpp}`. |
 | `src/nest_physics_cpp` | `nest_physics.dll` — physics/overlap-relaxation (collision) solver. Header-only, threads only, no external deps. C++20. C ABI in `nest_physics_capi.{h,cpp}`. |
 | `src/nest_spectral_cpp` | `nest_spectral.dll` — 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). Vendored header-only pocketfft; CPU by default, optional cuFFT backend with `-DNEST_SPECTRAL_CUDA=ON`. C++17. C ABI in `nest_spectral_capi.{h,cpp}`. |
-| `src/nest_constructive_cpp` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNest Constructive` component). C++17. C ABI in `include/nest_constructive.h`. **Not built or shipped by `publish.yml` yet.** |
+| `src/nest_constructive_cpp` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNestConstructive` component). C++17. C ABI in `include/nest_constructive.h`. |
 | `src/opennest_core` | The shared core described above. No library of its own: its sources are compiled into `nfp_nest`. C ABI in `on_core_capi.h`, tests in `tests/core_test.py`. |
 | `src/opennest_job` | `opennest_job` — command-line worker, JSON in and out, on top of `nest_physics`. See [Command line and web service](api/web_service.md). |
 | `src/opennest_service` | Web page, HTTP API and job queue (Rust) that run `opennest_job`. |
@@ -66,8 +66,7 @@ Each engine is its own standalone CMake project, so you *can* configure and buil
     cmake --build build --config Release
     ```
 
-    Drop `-A x64` on macOS and Linux; there, add `-DCMAKE_BUILD_TYPE=Release`. To leave out `nest_constructive`, add
-    `-DOPENNEST_BUILD_CONSTRUCTIVE=OFF`. The per-folder commands below are still the way to pass per-engine flags such as `-DNEST_SPECTRAL_CUDA=ON` or `-DCMAKE_OSX_ARCHITECTURES`.
+    Drop `-A x64` on macOS and Linux; there, add `-DCMAKE_BUILD_TYPE=Release`. The per-folder commands below are still the way to pass per-engine flags such as `-DNEST_SPECTRAL_CUDA=ON` or `-DCMAKE_OSX_ARCHITECTURES`.
 
 !!! note "Self-contained DLLs"
     Every engine links the **static MSVC runtime** (`/MT`) on Windows (and `-static-libgcc -static-libstdc++` under GCC), so the resulting DLL/dylib has no external runtime dependency and loads in Rhino without the VC++ redistributable.
@@ -151,7 +150,7 @@ A `PostBuild` target copies each native engine library next to the `.gha`, strai
 | `nest_physics` | `../nest_physics_cpp/build/Release/nest_physics.dll` | `../nest_physics_cpp/build/nest_physics.dylib` |
 | `nfp_nest` | `../opennest_cpp/build/Release/nfp_nest.dll` | `../opennest_cpp/build/nfp_nest.dylib` |
 | `nest_spectral` | `../nest_spectral_cpp/build/Release/nest_spectral.dll` | `../nest_spectral_cpp/build/nest_spectral.dylib` |
-| `nest_constructive` | `../nest_constructive_cpp/build/Release/nest_constructive.dll` | not copied; do it by hand |
+| `nest_constructive` | `../nest_constructive_cpp/build/Release/nest_constructive.dll` | `../nest_constructive_cpp/build/nest_constructive.dylib` |
 
 !!! warning "Build the engines before the plug-in"
     Nothing is staged by hand any more. `nest_physics.dll` used to be copied from a **checked-in DLL next to the csproj**, so a rebuilt engine never reached the `.gha` (and never reached users); that file is gone and the copy now reads `build/Release/` like its siblings. Skip step 3 and each missing engine produces a build warning — `<engine> engine not built - <component> will fail at runtime` — and the corresponding P/Invoke throws `DllNotFoundException` once you run the component in Rhino.
@@ -213,6 +212,7 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 | What | Command |
 | --- | --- |
 | Shared core, for example box packing and inscribed circles | `python src/opennest_core/tests/core_test.py <nfp_nest>` |
+| Cut lines | `python src/opennest_core/tests/cut_lines_test.py <nfp_nest> [<nest_physics>]` |
 | Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |
 | Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
 | `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |

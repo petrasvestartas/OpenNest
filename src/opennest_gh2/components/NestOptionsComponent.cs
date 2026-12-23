@@ -13,12 +13,12 @@ using Rhino;
 
 namespace opennest_gh2.components
 {
-    // Builds the lines for the Options input of a solver. The two solvers have different options, so the inputs
+    // Builds the lines for the Options input of a solver. The solvers have different options, so the inputs
     // after Solver are exchanged for those of the solver this component is connected to.
     [IoId("a7f3d2c8-91b4-4e6a-b05d-3c8e7f2a1d96")]
     public sealed class NestOptionsComponent : Component
     {
-        public const int SOLVER_AUTO = -1, SOLVER_OPENNEST2 = 0, SOLVER_COLLISION = 1;
+        public const int SOLVER_AUTO = -1, SOLVER_OPENNEST2 = 0, SOLVER_COLLISION = 1, SOLVER_CONSTRUCTIVE = 2;
 
         private SolutionServer _solution;    // the one we listen to
         private bool _solverIsSet;           // the Solver input names a solver: do not follow the wire
@@ -27,7 +27,7 @@ namespace opennest_gh2.components
         public NestOptionsComponent()
             : base(new Nomen("NestOptions",
                 "Builds the option strings for a nesting solver. Solver = -1 (Auto, default) follows the solver this is "
-                + "wired into; 0 (OpenNest2) / 1 (OpenNestCollision) forces it. The remaining inputs swap to that "
+                + "wired into; 0 (OpenNest2) / 1 (OpenNestCollision) / 2 (OpenNestConstructive) forces it. The remaining inputs swap to that "
                 + "solver's option set. Wire the output into the solver component's Options input.",
                 "OpenNest", "Nest"))
         { DocumentChanged += (s, e) => Listen(); }
@@ -39,10 +39,13 @@ namespace opennest_gh2.components
         protected override IIcon IconInternal => NestIcon.Load("nest_options");
 
         private static List<NestOption> OptionsOf(int solver)
-            => solver == SOLVER_COLLISION ? NestOptionCatalog.Collision() : NestOptionCatalog.OpenNest2();
+            => solver == SOLVER_COLLISION ? NestOptionCatalog.Collision()
+             : solver == SOLVER_CONSTRUCTIVE ? NestOptionCatalog.Constructive() : NestOptionCatalog.OpenNest2();
 
-        // The solver the inputs belong to; only OpenNestCollision has Starts.
-        private int CurrentSolver => IndexOfInput("Starts") > 0 ? SOLVER_COLLISION : SOLVER_OPENNEST2;
+        // The solver the inputs belong to; only OpenNestCollision has Starts, only OpenNestConstructive has Layout Search.
+        private int CurrentSolver => SolverOf(name => IndexOfInput(name) > 0);
+        internal static int SolverOf(Func<string, bool> hasInput)
+            => hasInput("Starts") ? SOLVER_COLLISION : hasInput("Layout Search") ? SOLVER_CONSTRUCTIVE : SOLVER_OPENNEST2;
 
         private int IndexOfInput(string name) => Parameters.Inputs.ToList().FindIndex(p => p.Nomen.Name == name);
 
@@ -50,7 +53,7 @@ namespace opennest_gh2.components
         {
             inputs.AddInteger("Solver", "Solver",
                 "Which solver these options are for. -1 = Auto (follow the solver this output is wired into); "
-                + "0 = OpenNest2 (NFP + genetic algorithm); 1 = OpenNestCollision (physics). "
+                + "0 = OpenNest2 (NFP + genetic algorithm); 1 = OpenNestCollision (physics); 2 = OpenNestConstructive (part by part). "
                 + "Changing it swaps the inputs below to that solver's option set.",
                 Access.Item, Requirement.MayBeMissing).Set(SOLVER_AUTO);
             foreach (var option in OptionsOf(SOLVER_OPENNEST2)) inputs.Add(MakeInput(option), Requirement.MayBeMissing);
@@ -84,13 +87,13 @@ namespace opennest_gh2.components
         protected override void Process(IDataAccess access)
         {
             access.GetItem(0, out int solver);
-            _solverIsSet = solver == SOLVER_OPENNEST2 || solver == SOLVER_COLLISION;
+            _solverIsSet = solver >= SOLVER_OPENNEST2 && solver <= SOLVER_CONSTRUCTIVE;
             if (!_solverIsSet)
             {
                 if (solver != SOLVER_AUTO)
-                    access.AddWarning("Invalid solver", "Solver must be -1 (Auto), 0 (OpenNest2) or 1 (OpenNestCollision); using Auto.");
-                solver = ConnectedSolver(out bool both);
-                if (both) access.AddRemark("Auto", "Wired to both solvers; showing OpenNest2 options. Set Solver to 0 or 1 to choose.");
+                    access.AddWarning("Invalid solver", "Solver must be -1 (Auto), 0 (OpenNest2), 1 (OpenNestCollision) or 2 (OpenNestConstructive); using Auto.");
+                solver = ConnectedSolver(out bool several);
+                if (several) access.AddRemark("Auto", "Wired to several solvers; showing OpenNest2 options. Set Solver to 0, 1 or 2 to choose.");
             }
             if (solver != CurrentSolver) { SwitchTo(solver); return; }
 
@@ -130,13 +133,14 @@ namespace opennest_gh2.components
             if (!_solverIsSet && ConnectedSolver(out _) != CurrentSolver) SwitchTo(ConnectedSolver(out _));
         }
 
-        private int ConnectedSolver(out bool both)
+        private int ConnectedSolver(out bool several)
         {
             var owners = Document == null ? new List<IDocumentObject>()
                 : Parameters.Output(0).Connectivity.Outputs.Select(id => Document.Objects.FindParameter(id)?.ParentObject).ToList();
-            bool collision = owners.Any(o => o is OpenNestCollisionComponent), openNest2 = owners.Any(o => o is OpenNest2Component);
-            both = collision && openNest2;
-            return collision && !openNest2 ? SOLVER_COLLISION : SOLVER_OPENNEST2;
+            var solvers = owners.Select(o => o is OpenNest2Component ? SOLVER_OPENNEST2 : o is OpenNestCollisionComponent ? SOLVER_COLLISION
+                : o is OpenNestConstructiveComponent ? SOLVER_CONSTRUCTIVE : SOLVER_AUTO).Where(s => s != SOLVER_AUTO).Distinct().ToList();
+            several = solvers.Count > 1;
+            return solvers.Count == 1 ? solvers[0] : SOLVER_OPENNEST2;
         }
 
         private void SwitchTo(int solver)

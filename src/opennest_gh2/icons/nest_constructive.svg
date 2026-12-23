@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <polygon points="12.24 8.82 13.81 11.53 9.72 13.89 2.68 11.35 1.58 8.87 5.85 6.18 12.24 8.82" fill="gh:Foreground"/>
+  <polygon points="6.98 14.41 1.92 20.07 1.77 23.11 6.98 22.55 12.13 17.63 12.08 15.08 6.98 14.41" fill="gh:Foreground"/>
+  <polygon points="13.83 15.05 16.47 21.45 19.17 23.01 21.54 18.93 19.01 11.89 16.53 10.78 13.83 15.05" fill="gh:Foreground"/>
+  <polygon points="11.20 4.15 11.63 6.76 17.71 9.35 22.39 6.82 21.75 4.13 16.18 1.45 11.20 4.15" fill="none" stroke="gh:Foreground" stroke-width="1" stroke-miterlimit="10"/>
+  <line x1="16.8" y1="3.6" x2="16.8" y2="7.4" fill="gh:Foreground" stroke="gh:Foreground" stroke-width="1"/>
+  <line x1="14.9" y1="5.5" x2="18.7" y2="5.5" fill="gh:Foreground" stroke="gh:Foreground" stroke-width="1"/>
+</svg>

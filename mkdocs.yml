@@ -57,6 +57,7 @@ nav:
       - "Grasshopper 1": components/grasshopper1.md
       - "Grasshopper 2": components/grasshopper2.md
       - "Example files": components/example_files.md
+      - "Which solver?": components/which_solver.md
       - "Sheets, clearance and holes": components/sheets_and_clearance.md
       - "Parts longer than the sheet": components/long_parts.md
       - "Speed and outline detail": components/outline_detail.md
@@ -66,7 +67,7 @@ nav:
           - "OpenNest1": components/opennest1.md
           - "OpenNestCollision": components/opennest_collision.md
           - "NestOptions": components/nest_options.md
-          - "OpenNest Constructive": components/opennest_constructive.md
+          - "OpenNestConstructive": components/opennest_constructive.md
           - "OpenNest3D": components/opennest3d.md
       - Geometry & sheets:
           - "Geometry": components/geometry.md
@@ -88,6 +89,7 @@ nav:
           - "Box Packing": components/bin_packing.md
           - "Bounding Box Edges": components/bbox_edges.md
           - "Simplify": components/simplify.md
+          - "Cut Lines": components/cut_lines.md
   - Claude (MCP): mcp.md
   - Rhino Commands:
       - "OpenNest": rhino/index.md
@@ -108,6 +110,7 @@ nav:
           - "10 Constructive": api/cpp/10_constructive.md
           - "11 3D nesting": api/cpp/11_nest_3d.md
           - "12 Rotation limits and fixed order": api/cpp/12_rotation_and_order.md
+          - "13 Zero distance and cut lines": api/cpp/13_cut_lines.md
       - "C# Examples":
           - "Overview": api/csharp/index.md
           - "01 Collision": api/csharp/01_collision.md
@@ -122,6 +125,7 @@ nav:
           - "10 Constructive": api/csharp/10_constructive.md
           - "11 3D nesting": api/csharp/11_nest_3d.md
           - "12 Rotation limits and fixed order": api/csharp/12_rotation_and_order.md
+          - "13 Zero distance and cut lines": api/csharp/13_cut_lines.md
       - "Python Examples":
           - "Overview": api/python/index.md
           - "01 Collision": api/python/01_collision.md

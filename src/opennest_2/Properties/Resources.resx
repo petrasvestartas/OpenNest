@@ -148,11 +148,17 @@
   <data name="nest_collision" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\nest_collision.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
+  <data name="nest_constructive" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\nest_constructive.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
   <data name="nest_options" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\nest_options.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
   <data name="simplify" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\simplify.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="cut_lines" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\cut_lines.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
   <data name="nest_rhino_geo" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\nest_rhino_geo.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>

@@ -9,29 +9,30 @@ namespace opennest_2
 {
     // Builds the "key value" option strings for the wired "Options" input of the solver components.
     // Input 0 ("Solver") picks which solver the options are for, and the component REBUILDS its remaining
-    // inputs on the canvas to that solver's option set (the two solvers expose different options):
+    // inputs on the canvas to that solver's option set (the solvers expose different options):
     //   0 = OpenNest2 (NFP + genetic algorithm)  -> Rotations, Packing, Seed, Mutation, Population,
     //       All Rotations, Element Holes, Sheet Font
     //   1 = OpenNestCollision (physics solver)   -> Rotations, Seed, Starts, Element Holes, Poles, Compact,
-    //       Fit, Sheet Font
+    //       Fit, Batch, Sheet Font
+    //   2 = OpenNestConstructive (part by part) -> see NestOptionCatalog.Constructive
     // DEFAULT is Auto (-1): the component follows whichever solver its output is wired into and swaps the
-    // inputs to match; setting Solver to 0/1 explicitly overrides. Auto re-checks on SolutionEnd so it
+    // inputs to match; setting Solver to 0/1/2 explicitly overrides. Auto re-checks on SolutionEnd so it
     // adapts the moment a wire is connected (Grasshopper does not re-solve an upstream component when only
-    // its output is wired, so the on-wire switch needs that hook). When Auto is unwired or wired to BOTH
+    // its output is wired, so the on-wire switch needs that hook). When Auto is unwired or wired to SEVERAL
     // solvers it falls back to OpenNest2.
     // Every input is optional and documented from NestOptionCatalog (one source of truth with the on-canvas
     // option rows); choice options are integers whose VALUE is the emitted token (named values are attached,
-    // so right-clicking the input shows the meanings). The output is wired into OpenNest2/OpenNestCollision's
+    // so right-clicking the input shows the meanings). The output is wired into the solver component's
     // "Options" input, where it overrides the matching on-canvas rows.
     public class component_nest_options : GH_Component
     {
-        public const int SOLVER_AUTO = -1, SOLVER_OPENNEST2 = 0, SOLVER_COLLISION = 1;
+        public const int SOLVER_AUTO = -1, SOLVER_OPENNEST2 = 0, SOLVER_COLLISION = 1, SOLVER_CONSTRUCTIVE = 2;
         private int _solver = SOLVER_OPENNEST2;   // the solver whose option inputs are currently registered (never Auto)
 
         public component_nest_options()
             : base("NestOptions", "NestOptions",
                 "Builds the option strings for a nesting solver. Solver = -1 (Auto, default) follows the solver this is "
-                + "wired into; 0 (OpenNest2) / 1 (OpenNestCollision) forces it. The remaining inputs swap to that "
+                + "wired into; 0 (OpenNest2) / 1 (OpenNestCollision) / 2 (OpenNestConstructive) forces it. The remaining inputs swap to that "
                 + "solver's option set. Wire the output into the solver component's Options input.",
                 "Params", "OpenNest2")
         { }
@@ -41,7 +42,10 @@ namespace opennest_2
         public override Guid ComponentGuid => new Guid("9C4E1B27-6A8F-4D3B-8E52-71A0D2C5B9F4");
 
         private static List<NestOption> OptionsFor(int solver)
-            => solver == SOLVER_COLLISION ? NestOptionCatalog.Collision() : NestOptionCatalog.OpenNest2();
+            => solver == SOLVER_COLLISION ? NestOptionCatalog.Collision()
+             : solver == SOLVER_CONSTRUCTIVE ? NestOptionCatalog.Constructive() : NestOptionCatalog.OpenNest2();
+
+        private static bool IsSolver(int value) => value >= SOLVER_OPENNEST2 && value <= SOLVER_CONSTRUCTIVE;
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
@@ -49,13 +53,14 @@ namespace opennest_2
             {
                 Name = "Solver", NickName = "Solver",
                 Description = "Which solver these options are for. -1 = Auto (follow the solver this output is wired into); "
-                            + "0 = OpenNest2 (NFP + genetic algorithm); 1 = OpenNestCollision (physics). "
+                            + "0 = OpenNest2 (NFP + genetic algorithm); 1 = OpenNestCollision (physics); 2 = OpenNestConstructive (part by part). "
                             + "Changing it swaps the inputs below to that solver's option set.",
                 Access = GH_ParamAccess.item, Optional = true,
             };
             solver.AddNamedValue("Auto (follow wired solver)", SOLVER_AUTO);
             solver.AddNamedValue("OpenNest2 (NFP-GA)", SOLVER_OPENNEST2);
             solver.AddNamedValue("OpenNestCollision (physics)", SOLVER_COLLISION);
+            solver.AddNamedValue("OpenNestConstructive (part by part)", SOLVER_CONSTRUCTIVE);
             solver.SetPersistentData(SOLVER_AUTO);
             pManager.AddParameter(solver);
             foreach (var p in BuildOptionInputs(_solver)) pManager.AddParameter(p);
@@ -63,20 +68,22 @@ namespace opennest_2
 
         // ---- Auto mode: follow the downstream solver ----
         // Inspect the output's recipients and report which solver component(s) they belong to. Returns the
-        // detected solver; `both` is true when wired to BOTH (ambiguous -> caller falls back to OpenNest2).
-        private int DetectDownstreamSolver(out bool both)
+        // detected solver; `several` is true when wired to more than one kind (ambiguous -> OpenNest2).
+        private int DetectDownstreamSolver(out bool several)
         {
-            bool s2 = false, sc = false;
+            var solvers = new HashSet<int>();
             var recipients = Params.Output[0].Recipients;
             if (recipients != null)
                 foreach (var r in recipients)
                 {
                     var owner = r?.Attributes?.GetTopLevel?.DocObject;
-                    if (owner is component2_nest) s2 = true;
-                    else if (owner is component_nest) sc = true;
+                    if (owner is component2_nest) solvers.Add(SOLVER_OPENNEST2);
+                    else if (owner is component_nest) solvers.Add(SOLVER_COLLISION);
+                    else if (owner is OpenNestConstructiveComponent) solvers.Add(SOLVER_CONSTRUCTIVE);
                 }
-            both = s2 && sc;
-            return (sc && !s2) ? SOLVER_COLLISION : SOLVER_OPENNEST2;   // OpenNest2 also covers none/both
+            several = solvers.Count > 1;
+            foreach (int solver in solvers) if (!several) return solver;
+            return SOLVER_OPENNEST2;
         }
 
         public override void AddedToDocument(GH_Document document)
@@ -139,7 +146,7 @@ namespace opennest_2
         private void SyncToDownstream()
         {
             int solverInput = CurrentSolverInput();
-            if (solverInput == SOLVER_OPENNEST2 || solverInput == SOLVER_COLLISION) return;  // explicit override; don't auto-follow
+            if (IsSolver(solverInput)) return;  // explicit override; don't auto-follow
             int detected = DetectDownstreamSolver(out _);
             if (detected == _solver) return;
             _solver = detected;   // commit now; the scheduled callback below brings the params in line
@@ -203,16 +210,16 @@ namespace opennest_2
             DA.GetData(0, ref solverInput);
 
             int desired;
-            if (solverInput == SOLVER_OPENNEST2 || solverInput == SOLVER_COLLISION)
+            if (IsSolver(solverInput))
             {
                 desired = solverInput;          // explicit override
             }
             else
             {
                 if (solverInput != SOLVER_AUTO)
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Solver must be -1 (Auto), 0 (OpenNest2) or 1 (OpenNestCollision); using Auto.");
-                desired = DetectDownstreamSolver(out bool both);
-                if (both) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Auto: wired to both solvers; showing OpenNest2 options. Set Solver to 0 or 1 to choose.");
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Solver must be -1 (Auto), 0 (OpenNest2), 1 (OpenNestCollision) or 2 (OpenNestConstructive); using Auto.");
+                desired = DetectDownstreamSolver(out bool several);
+                if (several) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Auto: wired to several solvers; showing OpenNest2 options. Set Solver to 0, 1 or 2 to choose.");
             }
 
             // The registered inputs belong to the OTHER solver: params can't be changed mid-solve, so swap
@@ -291,7 +298,7 @@ namespace opennest_2
                 if (reader.ItemExists("nest_options_solver"))
                 {
                     int s = reader.GetInt32("nest_options_solver");
-                    if (s != _solver && (s == SOLVER_OPENNEST2 || s == SOLVER_COLLISION))
+                    if (s != _solver && IsSolver(s))
                     {
                         _solver = s;
                         RebuildOptionInputs();

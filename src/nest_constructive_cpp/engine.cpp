@@ -366,7 +366,7 @@ struct Search {
 };
 }
 
-Result solve(const Problem& problem, const Config& config, std::atomic<bool>& cancelled) {
+Result solve(const Problem& problem, const Config& config, std::atomic<bool>& cancelled, const Watch& new_best) {
     const auto start = Clock::now();
     if (!(problem.width > 0) || !(problem.height > 0) || config.beam_width < 1 ||
         config.branch_parts < 1 || config.position_limit < 1 || config.variant_limit < 1 || config.max_sheets < 0 ||
@@ -435,6 +435,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         archive.insert({value.complete,value.count,value.sheets,value.area,value.difficulty,value.last_extent},state);
         if (better(value, incumbent_score, config.area_first)) {
             incumbent = state; incumbent_score = value;
+            if (new_best) new_best(incumbent.placed, geometry);
             const auto now = Clock::now();
             if (trace && now - last_trace >= std::chrono::seconds(1)) {
                 last_trace = now;

@@ -6,7 +6,7 @@ All functions of the four native engines. The headers in the source are the full
 | --- | --- | --- |
 | `nfp_nest` | [`nfp_nest_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_cpp/src/capi/nfp_nest_capi.h) | OpenNest1, OpenNest2 |
 | `nest_physics` | [`nest_physics_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_physics_cpp/nest_physics_capi.h) | OpenNestCollision, `opennest_job` |
-| `nest_constructive` | [`nest_constructive.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_constructive_cpp/include/nest_constructive.h) | OpenNest Constructive |
+| `nest_constructive` | [`nest_constructive.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_constructive_cpp/include/nest_constructive.h) | OpenNestConstructive |
 | `nest_spectral` | [`nest_spectral_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_spectral_cpp/nest_spectral_capi.h) | OpenNest3D |
 
 ## Rules for all engines
@@ -36,6 +36,7 @@ All functions of the four native engines. The headers in the source are the full
 | `nfp_pack` | Lay parts out in a grid, without nesting | [06](cpp/06_pack_array.md), [07](cpp/07_pack_distance.md) |
 | `nfp_offset_polygon` | Grow or shrink one polygon | [04](cpp/04_offset.md) |
 | `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](cpp/08_text.md) |
+| `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](cpp/13_cut_lines.md) |
 | `nfp_poll_layout` | Best layout so far, while a solve runs on another thread | [03](cpp/03_live.md) |
 | `nfp_progress`, `nfp_fitness` | Generation and fitness reached so far | [03](cpp/03_live.md) |
 | `nfp_cancel`, `nfp_cancel_reset` | Stop a running solve; clear the stop request before the next one | [03](cpp/03_live.md) |
@@ -88,6 +89,7 @@ Main fields of `NpParams`:
 | Function | What it does | Example |
 | --- | --- | --- |
 | `nc_solve` | Nest on identical rectangular sheets. Returns 0 complete, 1 partial, below 0 error. | [10](cpp/10_constructive.md) |
+| `nc_poll` | From another thread: the best layout of the running solve | |
 | `nc_last_error` | Text of the last error on this thread | [10](cpp/10_constructive.md) |
 | `nc_version` | Name and version | [10](cpp/10_constructive.md) |
 | `nc_cancel` | Stop a running solve | none |

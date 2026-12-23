@@ -49,6 +49,8 @@ def tests(full, base):
     order = [*PY, "src/opennest_cpp/tools/input_order_test.py", nfp, *quick]
     sweep = [*PY, "src/opennest_cpp/tools/exact_mode_sweep.py", nfp]
     yield "core", [[*PY, "src/opennest_core/tests/core_test.py", nfp]], ["nfp"], []
+    yield "cut lines", [[*PY, "src/opennest_core/tests/cut_lines_test.py", nfp, str(built("physics", "nest_physics" + LIB)), *quick]], \
+        ["nfp", "physics"], ["numpy", "shapely"]
     yield "part rotations", [[*PY, "src/opennest_cpp/tests/part_rotations_test.py", nfp]], ["nfp"], []
     yield "same seed, same layout", [[*PY, "src/opennest_cpp/tests/same_seed_test.py", nfp]], ["nfp"], []
     yield "mixed sheets", [[*PY, "src/opennest_cpp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []
@@ -62,6 +64,8 @@ def tests(full, base):
     yield "3D jobs", [[*PY, "src/nest_spectral_cpp/tools/pack_bench.py", spectral, *quick]], ["spectral"], []
     yield "constructive", [["ctest", "--test-dir", str(BUILD / "constructive"), "-C", "Release", "--output-on-failure"]], \
         ["constructive"], []
+    yield "constructive jobs", [[*PY, "src/opennest_core/tests/constructive_job_test.py", nfp,
+                                 str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
     validation = ROOT / "tools" / "validation"
     if validation.exists():
         yield "layout validator", [[*PY, str(validation / "test_layout_validator.py")]], [], ["numpy"]
@@ -70,7 +74,6 @@ def tests(full, base):
     for file in sorted((ROOT / "tools" / "bench3dm").glob("test_*.py")):
         source = file.read_text(encoding="utf-8")
         needs = [m for m in ("numpy", "shapely") if m in source]
-        needs += ["scipy"] if file.stem in ("test_sheetcover", "test_sheetcover_planners", "test_sheetcover_warm") else []
         needs += ["rhino3dm"] if file.stem == "test_bench_geom" else []
         yield "bench3dm, " + file.stem[5:], [[*PY, str(file)]], \
             {"test_engines": ["nfp", "physics"], "test_multisheet": ["physics"]}.get(file.stem, []), needs
