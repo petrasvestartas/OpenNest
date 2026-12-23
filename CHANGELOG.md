@@ -8,6 +8,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > the previous tag), so a clear commit subject per push becomes the changelog line — refine an entry
 > here anytime if you want more detail.
 
+## [Unreleased]
+- **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into
+  cutting lines in which every shared line appears once, joined to as few polylines as possible, and reports the length saved.
+
 ## [2.97.0.0] - 2026-12-22
 - ci: the Yak tool also needs the .NET 10 desktop runtime
 - build: Grasshopper 1 and the Rhino command for Rhino 8 only, Grasshopper 2 for Rhino 9; current Yak tool
