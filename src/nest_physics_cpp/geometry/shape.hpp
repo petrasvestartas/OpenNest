@@ -13,23 +13,37 @@ inline f32 g_simpl_maxdev = 0.0f;
 // One-sided outline deviation: max over points of `mod`'s boundary (vertices + samples every step/2 along
 // each edge, at most 4096 per edge) of the distance to `exact`'s boundary. Distance is 1-Lipschitz along an
 // edge, so sampling at step/2 under-reads the true maximum by at most step/4.
+//
+// The work is points x edges, a noticeable part of the preparation of a job with many different outlines. Two short
+// cuts leave the result bit for bit the same (bench/np_speed_equiv_test.cpp compares with the plain loops): a point
+// whose distance to some edge is already no larger than the largest deviation found so far cannot raise the maximum,
+// so its search stops there; and the search starts at the edge that was nearest to the previous point, which is
+// almost always near this one too. Squared distances are compared and one square root is taken at the end (the
+// square root is monotone, so the largest squared distance gives the largest distance).
 inline f32 outline_deviation(const Polygon& mod, const Polygon& exact, f32 step) {
     const auto& M = mod.vertices;
     const auto& E = exact.vertices;
     if (M.empty() || E.size() < 2) return 0.0f;
-    auto dist_to_exact = [&](Point p) {
+    const usize m = E.size();
+    f32 dev_sq = 0.0f;
+    usize hint = 0;                       // edge of `exact` nearest to the previous point
+    auto raise_dev = [&](Point p) {
         f32 best = std::numeric_limits<f32>::max();
-        for (usize j = 0; j < E.size(); ++j) {
-            const Point& a = E[j]; const Point& b = E[(j + 1) % E.size()];
+        usize best_j = hint;
+        for (usize c = 0; c < m; ++c) {
+            const usize j = hint + c < m ? hint + c : hint + c - m;
+            const Point& a = E[j]; const Point& b = E[j + 1 < m ? j + 1 : 0];
             f32 dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
             f32 t = l2 > 0.0f ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0.0f;
             t = std::min(1.0f, std::max(0.0f, t));
             f32 qx = a.x + t * dx - p.x, qy = a.y + t * dy - p.y;
-            best = std::min(best, qx * qx + qy * qy);
+            const f32 d2 = qx * qx + qy * qy;
+            if (d2 < best) { best = d2; best_j = j; }
+            if (best <= dev_sq) break;    // this point is not the farthest one
         }
-        return std::sqrt(best);
+        hint = best_j;
+        if (best > dev_sq) dev_sq = best;
     };
-    f32 dev = 0.0f;
     const f32 h = std::max(step * 0.5f, 1e-6f);
     for (usize i = 0; i < M.size(); ++i) {
         const Point& a = M[i]; const Point& b = M[(i + 1) % M.size()];
@@ -38,10 +52,10 @@ inline f32 outline_deviation(const Polygon& mod, const Polygon& exact, f32 step)
         if (n < 1) n = 1;
         for (usize k = 0; k < n; ++k) {
             f32 t = (f32)k / (f32)n;
-            dev = std::max(dev, dist_to_exact(Point(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))));
+            raise_dev(Point(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)));
         }
     }
-    return dev;
+    return std::sqrt(dev_sq);
 }
 
 // NP_SIMPL_SYM (default on; 0 = the one-sided measure): the cap is applied to the distance in BOTH directions.

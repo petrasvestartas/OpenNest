@@ -502,12 +502,6 @@ inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
         pk2 = relaxer.rng.choose(others);
     }
     const PlacedPart* pi2 = &relaxer.prob.layout.placed_parts[pk2];
-    {   // NP_BIG_PIN: never swap a pinned part into another column (pin_pitch 0 => no-op)
-        f32 p1 = relaxer.prob.instance.part(pi1->part_id).pin_pitch, p2 = relaxer.prob.instance.part(pi2->part_id).pin_pitch;
-        f32 pitch = p1 > 0.0f ? p1 : p2;
-        if (pitch > 0.0f && std::floor(pi1->shape->centroid().x / pitch) != std::floor(pi2->shape->centroid().x / pitch))
-            return;
-    }
 
     RigidTransform dt1_old = pi1->d_transf, dt2_old = pi2->d_transf;
     usize id1 = pi1->part_id, id2 = pi2->part_id;

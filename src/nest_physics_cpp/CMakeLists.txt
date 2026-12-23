@@ -71,22 +71,33 @@ if(NEST_PHYSICS_BUILD_BENCH)
         find_package(Threads REQUIRED)
         target_link_libraries(np_bench PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
     endif()
-    # Geometry-kernel regression tests: header-only, run `np_geom_test`, exit code 0 = passed.
-    add_executable(np_geom_test bench/np_geom_test.cpp)
-    if(NOT MSVC)
-        target_link_libraries(np_geom_test PRIVATE Threads::Threads)
-    endif()
-    # Speed short cuts against the plain code they replace (randomised), exit code 0 = all equal.
-    add_executable(np_speed_equiv_test bench/np_speed_equiv_test.cpp)
-    target_include_directories(np_speed_equiv_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    set(NEST_PHYSICS_BUILD_TESTS ON)
     # Profiling and bit-identity harness (bench/np_prof.cpp); NP_COUNTERS adds the operation counters.
     add_executable(np_prof bench/np_prof.cpp)
     target_include_directories(np_prof PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core)
     target_compile_definitions(np_prof PRIVATE NP_COUNTERS)
     if(NOT MSVC)
-        target_link_libraries(np_speed_equiv_test PRIVATE Threads::Threads)
         target_link_libraries(np_prof PRIVATE Threads::Threads)
     endif()
+endif()
+
+# The two header-only test programs (tools/run_tests.py runs them). They do not touch the library: no test seams.
+option(NEST_PHYSICS_BUILD_TESTS "Build np_geom_test and np_speed_equiv_test" OFF)
+if(NEST_PHYSICS_BUILD_TESTS)
+    # Geometry, loss, contact skin, threads: exit code 0 = passed.
+    add_executable(np_geom_test bench/np_geom_test.cpp)
+    # Speed short cuts against the plain code they replace (randomised), exit code 0 = all equal.
+    add_executable(np_speed_equiv_test bench/np_speed_equiv_test.cpp)
+    foreach(test np_geom_test np_speed_equiv_test)
+        target_include_directories(${test} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core)
+        if(MSVC)
+            target_compile_options(${test} PRIVATE /O2)
+        else()
+            target_compile_options(${test} PRIVATE -O2)
+            find_package(Threads REQUIRED)
+            target_link_libraries(${test} PRIVATE Threads::Threads)
+        endif()
+    endforeach()
 endif()
 
 # Optional standalone CLI (the original `g++ nest_physics.cpp -o nest_physics`); off by default.

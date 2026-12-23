@@ -5,10 +5,12 @@
 //
 // Covered: point in polygon (clear-miss skip), edge against the four quadrants (shared ranges), the pole sum that
 // stops early (lower bound, and the full value when it is not stopped), the distance of the pole search (one square
-// root), CollisionEngine::restore (matching by part key against the pairwise search).
+// root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
+// stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches).
 #include "../solver/driver.hpp"
 
 #include <cstdio>
+#include <cstring>
 #include <random>
 
 using namespace nest_physics;
@@ -54,6 +56,57 @@ void restore(CollisionEngine& engine, const CollisionSnapshot& snapshot) {
     }
     for (auto& [okey, _] : to_remove) engine.deregister_hazard_by_key(okey);
     for (auto& obstacle : to_add) engine.register_obstacle(obstacle);
+}
+
+// outline_deviation before the early stop and the start at the last nearest edge.
+f32 outline_deviation(const Polygon& mod, const Polygon& exact, f32 step) {
+    const auto& M = mod.vertices;
+    const auto& E = exact.vertices;
+    if (M.empty() || E.size() < 2) return 0.0f;
+    auto dist_to_exact = [&](Point p) {
+        f32 best = std::numeric_limits<f32>::max();
+        for (usize j = 0; j < E.size(); ++j) {
+            const Point& a = E[j]; const Point& b = E[(j + 1) % E.size()];
+            f32 dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+            f32 t = l2 > 0.0f ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0.0f;
+            t = std::min(1.0f, std::max(0.0f, t));
+            f32 qx = a.x + t * dx - p.x, qy = a.y + t * dy - p.y;
+            best = std::min(best, qx * qx + qy * qy);
+        }
+        return std::sqrt(best);
+    };
+    f32 dev = 0.0f;
+    const f32 h = std::max(step * 0.5f, 1e-6f);
+    for (usize i = 0; i < M.size(); ++i) {
+        const Point& a = M[i]; const Point& b = M[(i + 1) % M.size()];
+        f32 len = a.distance_to(b);
+        usize n = (usize)std::min(4096.0f, std::ceil(len / h));
+        if (n < 1) n = 1;
+        for (usize k = 0; k < n; ++k) {
+            f32 t = (f32)k / (f32)n;
+            dev = std::max(dev, dist_to_exact(Point(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))));
+        }
+    }
+    return dev;
+}
+
+// generate_surrogate_poles before the searches of one part shared their outline measurements.
+std::vector<Circle> surrogate_poles(const Polygon& shape, const std::array<std::pair<usize, f32>, N_POLE_LIMITS>& limits) {
+    std::vector<Circle> all_poles = {shape.poi};
+    f32 total_pole_area = shape.poi.area();
+    while (true) {
+        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0]);   // no memo
+        if (!next) break;
+        total_pole_area += next->area();
+        all_poles.push_back(*next);
+        const f32 coverage = total_pole_area / shape.area;
+        bool have_limit = false;
+        usize active_limit = 0;
+        for (const auto& [n_poles, threshold] : limits)
+            if (coverage > threshold && (!have_limit || n_poles < active_limit)) { active_limit = n_poles; have_limit = true; }
+        if (have_limit && all_poles.size() >= active_limit) break;
+    }
+    return all_poles;
 }
 
 } // namespace plain
@@ -204,6 +257,41 @@ int main() {
         }
     }
     std::printf("engine restores: %lld\n", n_restores);
+
+    // 5. outline deviation: an outline against another one, against a simplified copy of itself and against itself
+    long long n_dev = 0;
+    for (int c = 0; c < 3000; ++c) {
+        const f32 scale = scales[c % 5], offset = offsets[(c / 5) % 3] * scale;
+        Polygon a = random_polygon(rng, scale, offset);
+        Polygon b = random_polygon(rng, scale, offset);
+        std::vector<Point> fewer;
+        for (usize i = 0; i < a.n_vertices(); ++i) if (i % 3 != 1 || a.n_vertices() < 6) fewer.push_back(a.vertices[i]);
+        Polygon a_less = a;
+        try { a_less = Polygon::create(fewer); } catch (const std::exception&) {}   // thinning can spoil an outline
+        const f32 step = scale * (0.002f + 0.05f * u(rng));
+        const Polygon* pairs[4][2] = {{&a, &b}, {&a_less, &a}, {&a, &a_less}, {&a, &a}};
+        for (const auto& pr : pairs) {
+            const f32 fast = outline_deviation(*pr[0], *pr[1], step), slow = plain::outline_deviation(*pr[0], *pr[1], step);
+            check(std::memcmp(&fast, &slow, sizeof(f32)) == 0, "outline deviation", n_dev);
+            ++n_dev;
+        }
+    }
+    std::printf("outline deviations: %lld\n", n_dev);
+
+    // 6. the poles of a part, with and without the shared outline measurements
+    long long n_pole_sets = 0, n_poles_total = 0;
+    for (int c = 0; c < 400; ++c) {
+        const f32 scale = scales[c % 5], offset = offsets[(c / 5) % 3] * scale;
+        Polygon poly = random_polygon(rng, scale, offset);
+        if (poly.n_vertices() < PoleSearchMemo::MIN_VERTICES) continue;
+        const std::array<std::pair<usize, f32>, N_POLE_LIMITS> limits = {{{(usize)48, 0.0f}, {(usize)32, 0.85f}, {(usize)16, 0.92f}}};
+        const std::vector<Circle> fast = generate_surrogate_poles(poly, limits), slow = plain::surrogate_poles(poly, limits);
+        bool equal = fast.size() == slow.size();
+        for (usize i = 0; equal && i < fast.size(); ++i) equal = std::memcmp(&fast[i], &slow[i], sizeof(Circle)) == 0;
+        check(equal, "surrogate poles", n_pole_sets);
+        ++n_pole_sets; n_poles_total += (long long)fast.size();
+    }
+    std::printf("pole sets: %lld with %lld poles\n", n_pole_sets, n_poles_total);
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;
