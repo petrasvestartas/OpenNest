@@ -473,7 +473,10 @@ namespace {
     /// Inner fit of B in a CONVEX outline C, both scaled: a position is valid when it lies inside every edge of C
     /// moved inwards by the reach of B, so the result is an intersection of half-planes. `negB` is B[0] - B.
     /// Returns false when C is not convex; otherwise `fit` holds one counter-clockwise loop or nothing.
-    bool convexInnerFit(Clipper2Lib::Path64 C, const Clipper2Lib::Path64& negB, Clipper2Lib::Paths64& fit) {
+    /// With `slack` > 0 (NestConfig::exactFit) a part that fits is given the region widened by `slack` on every side,
+    /// so a region of zero width (the part is exactly as wide as the sheet) and positions on its very edge keep an
+    /// area through the integer steps that follow; snapOntoSheet then brings the chosen position back onto the sheet.
+    bool convexInnerFit(Clipper2Lib::Path64 C, const Clipper2Lib::Path64& negB, Clipper2Lib::Paths64& fit, double slack = 0) {
         struct P { double x, y; };
         C.erase(std::unique(C.begin(), C.end()), C.end());
         while (C.size() > 1 && C.front() == C.back()) C.pop_back();
@@ -494,13 +497,16 @@ namespace {
         double x0 = 0, y0 = 0, x1 = 0, y1 = 0, nx0 = 0, ny0 = 0, nx1 = 0, ny1 = 0;
         for (auto& p : C) { x0 = std::min(x0, p.x - ox); x1 = std::max(x1, p.x - ox); y0 = std::min(y0, p.y - oy); y1 = std::max(y1, p.y - oy); }
         for (auto& p : negB) { nx0 = std::min(nx0, double(p.x)); nx1 = std::max(nx1, double(p.x)); ny0 = std::min(ny0, double(p.y)); ny1 = std::max(ny1, double(p.y)); }
-        std::vector<P> region{{x0 + nx0, y0 + ny0}, {x1 + nx1, y0 + ny0}, {x1 + nx1, y1 + ny1}, {x0 + nx0, y1 + ny1}}, next;
+        std::vector<P> region, next;
+        auto cut = [&](double wider) {
+        region = {{x0 + nx0 - wider, y0 + ny0 - wider}, {x1 + nx1 + wider, y0 + ny0 - wider},
+                  {x1 + nx1 + wider, y1 + ny1 + wider}, {x0 + nx0 - wider, y1 + ny1 + wider}};
         for (size_t i = 0; i < n && !region.empty(); i++) {
             const auto &a = C[i], &b = C[(i + 1) % n];
             const double ux = double(b.x - a.x), uy = double(b.y - a.y);
             double reach = -std::numeric_limits<double>::infinity();
             for (auto& p : negB) reach = std::max(reach, ux * p.y - uy * p.x);
-            const double limit = ux * (a.y - oy) - uy * (a.x - ox) + reach;
+            const double limit = ux * (a.y - oy) - uy * (a.x - ox) + reach - wider * std::hypot(ux, uy);
             next.clear();
             for (size_t k = 0; k < region.size(); k++) {
                 const P p = region[k], q = region[(k + 1) % region.size()];
@@ -513,6 +519,9 @@ namespace {
             }
             region.swap(next);
         }
+        };
+        cut(slack > 0 ? 0.5 : 0);                         // half a step: what the rounding of the input can hide
+        if (slack > 0 && !region.empty()) cut(std::max(slack, 1.0));
         Clipper2Lib::Path64 loop;
         loop.reserve(region.size());
         for (auto& p : region) {
@@ -553,7 +562,7 @@ namespace {
     /// sweep of C with -B. So, in reference-point coordinates, IFP = C minus (sweep + B[0]).
     /// One Clipper sweep and one difference; replaces the Boost.Polygon convolution of a frame with
     /// C as its hole, which could crash on near-degenerate input (see tests).
-    std::vector<std::shared_ptr<NFP>> clipperInnerFit(const NFP& C, const NFP& B) {
+    std::vector<std::shared_ptr<NFP>> clipperInnerFit(const NFP& C, const NFP& B, double slack = 0) {
         const double scale = 10000000;
         std::vector<std::shared_ptr<NFP>> out;
         if (C.length() < 3 || B.length() < 3) return out;
@@ -565,7 +574,7 @@ namespace {
         for (int i = 0; i < B.length(); i++)
             negB.emplace_back(b0x - std::llround(B[i].x * scale), b0y - std::llround(B[i].y * scale));
         Clipper2Lib::Paths64 fit;
-        if (!convexInnerFit(Cc, negB, fit)) {
+        if (!convexInnerFit(Cc, negB, fit, slack * scale)) {
             const Clipper2Lib::Paths64 sweep = edgeSweep(Cc, B, negB);
             Clipper2Lib::Clipper64 c;
             c.AddSubject(Clipper2Lib::Paths64{Cc});
@@ -580,6 +589,39 @@ namespace {
             out.push_back(n);
         }
         return out;
+    }
+    /// NestConfig::exactFit: the position (px, py) of `part`, taken from a sheet region widened by `slack`, is moved
+    /// back so that every point of the part lies on the convex `sheet`. The move is at most a few times `slack`; a
+    /// position that would need more is left alone, as is every position on a sheet that is not convex.
+    void snapOntoSheet(const NFP& sheet, const NFP& part, double& px, double& py, double slack) {
+        const int n = sheet.length(), m = part.length();
+        if (n < 3 || m < 1 || !(slack > 0)) return;
+        double area = 0, size = 0;
+        for (int i = 0; i < n; i++) {
+            const auto &a = sheet[i], &b = sheet[(i + 1) % n];
+            area += a.x * b.y - b.x * a.y;
+            size = std::max(size, std::hypot(b.x - a.x, b.y - a.y));
+        }
+        const double way = area < 0 ? -1.0 : 1.0;
+        for (int i = 0; i < n; i++) {
+            const auto &a = sheet[i], &b = sheet[(i + 1) % n], &c = sheet[(i + 2) % n];
+            if (way * ((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)) < -1e-12 * size * size) return;
+        }
+        double x = px, y = py;
+        for (int round = 0; round < 6; round++) {
+            double worst = 0;
+            for (int i = 0; i < n; i++) {
+                const auto &a = sheet[i], &b = sheet[(i + 1) % n];
+                const double len = std::hypot(b.x - a.x, b.y - a.y);
+                if (!(len > 0)) continue;
+                const double nx = -way * (b.y - a.y) / len, ny = way * (b.x - a.x) / len;   // into the sheet
+                double depth = std::numeric_limits<double>::infinity();
+                for (int k = 0; k < m; k++) depth = std::min(depth, nx * (part[k].x + x - a.x) + ny * (part[k].y + y - a.y));
+                if (depth < 0) { x -= depth * nx; y -= depth * ny; worst = std::max(worst, -depth); }
+            }
+            if (worst <= 1e-13 * size) break;
+        }
+        if (std::hypot(x - px, y - py) <= 4 * slack) { px = x; py = y; }
     }
     /// Brunn-Minkowski plausibility of an OUTER pair NFP: A (+) (-B) of two connected shapes is one
     /// region of area >= (sqrt|A| + sqrt|B|)^2. The Boost convolution used for parts WITH holes
@@ -1629,7 +1671,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             doc.B = B.source.value();
             doc.ARotation = 0;
             doc.BRotation = B.Rotation;
-            doc.Type = 3;
+            doc.Type = config.exactFit ? 5 : 3;
             window.db->insert(doc, true);
         }
         return {};
@@ -1644,7 +1686,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         // at 0, so without the Type tag the IFP key (sheet0, partJ, 0, rot) COLLIDES
         // with the outer pair-NFP key (part0@0°, partJ@rot) — whichever inserted first
         // poisoned the other (wrong feasible regions / lost placements).
-        cacheKey.Type = 1;
+        cacheKey.Type = config.exactFit ? 4 : 1;      // 4, 5: the widened regions of exactFit, kept apart
 
         auto res = window.db->find(cacheKey, true);
         if (!res.empty()) {
@@ -1657,7 +1699,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         // A part that does not fit the sheet at this angle has no inner-fit polygon. That answer is
         // remembered too (Type 3): it used to be computed again at every placement step, on every
         // sheet, for every candidate of the population.
-        cacheKey.Type = 3;
+        cacheKey.Type = config.exactFit ? 5 : 3;
         if (rememberEmpty && window.db->has(cacheKey)) return {};
     }
 
@@ -1673,7 +1715,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         ProfTimer pt(prof(4));
         profCount(kInnerComputed);
         nfpResult = std::make_shared<NFP>();
-        nfpResult->children = clipperInnerFit(A, B);
+        nfpResult->children = clipperInnerFit(A, B, config.exactFit ? 1.0 / config.clipperScale : 0.0);
     }
     if (!nfpResult || nfpResult->children.empty()) {
         return none();
@@ -1848,7 +1890,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             doc.B = B.source.value();
             doc.ARotation = 0;
             doc.BRotation = B.Rotation;
-            doc.Type = 1;   // inner-fit entry (see find above — avoids outer-key collision)
+            doc.Type = config.exactFit ? 4 : 1;   // inner-fit entry (see find above — avoids outer-key collision)
             doc.nfp = f;
             window.db->insert(doc, true);
         }
@@ -1883,7 +1925,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         doc.B = B.source.value();
         doc.ARotation = 0;
         doc.BRotation = B.Rotation;
-        doc.Type = 1;   // inner-fit entry (see find above — avoids outer-key collision)
+        doc.Type = config.exactFit ? 4 : 1;   // inner-fit entry (see find above — avoids outer-key collision)
         doc.nfp = ifpLoops;
         window.db->insert(doc, true);
     }
@@ -2242,7 +2284,10 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             const bool geneFirst = part->rotationLocked;
             const double partHeightWeight = (part->placePolicy >= 0 && !config.faithful)
                                                 ? config.policyHeightWeight(part->placePolicy) : config.heightWeight;
-            if (geneFirst && placed.empty())
+            // exactFit: the first part of a sheet takes the angle of its gene too. Below, the candidate with the
+            // smallest reference position wins, which is the same angle for a part whatever the search proposes;
+            // a sheet that only fills with the first part turned was out of reach.
+            if ((geneFirst || config.exactFit) && placed.empty())
                 rotationCandidates.erase(rotationCandidates.begin() + 1, rotationCandidates.end());
 
             hasPosition = false;
@@ -2281,6 +2326,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                               << " pos=(" << position.x << "," << position.y << ")\n";
                 }
                 parts[i] = part;
+                if (config.exactFit) snapOntoSheet(*sheet, *part, position.x, position.y, 1.0 / config.clipperScale);
                 placements.push_back(position);
                 placed.push_back(part);
                 placedEdges.add(*part, position.x, position.y);
@@ -2730,6 +2776,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 parts[i] = winnerPart;
                 placed.push_back(part);
                 totalPlaced++;
+                if (config.exactFit) snapOntoSheet(*sheet, *part, position.x, position.y, 1.0 / config.clipperScale);
                 placements.push_back(position);
                 placedEdges.add(*part, position.x, position.y);
             }
@@ -3039,6 +3086,7 @@ void NfpWorker::compactPlacements(
                     bestPos.y = bestSy;
                     bestPos.source = part->source.value();
                     bestPos.rotation = part->Rotation;
+                    if (config.exactFit) snapOntoSheet(sheet, *part, bestPos.x, bestPos.y, 1.0 / config.clipperScale);
                     placements[ci] = bestPos;
                     anyImproved = true;
                 }

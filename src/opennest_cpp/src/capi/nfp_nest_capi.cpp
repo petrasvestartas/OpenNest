@@ -40,7 +40,8 @@ static_assert(offsetof(NfpOptions, skipHoles) == 16, "NfpOptions layout changed"
 static_assert(offsetof(NfpOptions, tidy) == 20, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, blocks) == 24, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, thinOutlines) == 28, "NfpOptions layout changed");
-static_assert(sizeof(NfpOptions) == 32, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, exactFit) == 32, "NfpOptions layout changed");
+static_assert(sizeof(NfpOptions) == 36, "NfpOptions layout changed");
 #endif
 
 namespace {
@@ -407,7 +408,7 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         if (tilted && !straight) return -1;
     }
 
-    auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked, cfg.inputOrder);
+    auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked, cfg.inputOrder, cfg.exactFit);
 
     for (auto& p : ctx.Polygons) p->sheet = nullptr;   // reset; anything unplaced stays sheet==null
     for (const auto& pk : placed) {
@@ -710,7 +711,8 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
     }
     if (blocks == 0) return -2;
 
-    NfpOptions inner = *options;
+    NfpOptions inner{};                         // only the caller's bytes: its block may be an older, shorter one
+    std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
     inner.blocks = 0;
     inner.tidy = 0;
     NfpParams half_a = *params, half_b = *params;
@@ -758,8 +760,9 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
     const bool any_hole = std::any_of(hc.begin(), hc.end(), [](int h) { return h > 0; });
     struct Quiet {
         double fitness = g_fitness;
+        bool was = g_quiet;
         Quiet() { g_quiet = true; }
-        ~Quiet() { g_quiet = false; g_fitness = fitness; }
+        ~Quiet() { g_quiet = was; g_fitness = fitness; }
     } quiet;
     const int rc_b = nfp_nest_ex(static_cast<int>(vc.size()), vc.data(), xy.data(), qty.data(), rot.data(),
                                  any_hole ? hc.data() : nullptr, any_hole ? hvc.data() : nullptr,
@@ -890,7 +893,8 @@ NFP_API int nfp_nest_ex(
                 hole_at += 2 * m;
             }
         }
-        NfpOptions inner = *options;
+        NfpOptions inner{};                         // only the caller's bytes: its block may be an older, shorter one
+        std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
         inner.thinOutlines = 0;
         if (any)
             return nfp_nest_ex(part_count, vc.data(), xy.data(), part_quantities, part_rotations,
@@ -899,6 +903,58 @@ NFP_API int nfp_nest_ex(
                                sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
                                params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
                                out_n_sheets, out_fitness);
+    }
+
+    // exactFit 1: when parts are left out, one more short search in which every part keeps the angle of its gene.
+    // The usual search gives each part the angle that looks best at its own step, so a sheet that only fills with
+    // all parts at one angle (four rounded 300 x 200 on 600 x 400) was out of reach. It costs nothing when all parts
+    // are placed. 2 is the value this block passes on: the geometry of exactFit without the second search.
+    if (!g_inStage && params->mode != 0 && options &&
+        options->structSize >= static_cast<int>(offsetof(NfpOptions, exactFit) + sizeof(int)) && options->exactFit == 1) {
+        NfpOptions inner{};
+        std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
+        inner.exactFit = 2;
+        const int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                                   part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                                   sheet_count, sheet_vertex_counts, sheet_xy,
+                                   sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                                   params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                                   out_n_sheets, out_fitness);
+        int total = 0, left = 0;
+        for (int i = 0; i < part_count; i++) total += std::max(0, part_quantities[i]);
+        for (int k = 0; k < total; k++) left += out_sheet_id[k] < 0;
+        if (rc < 0 || left == 0 || g_cancel.load() || inner.inputOrder != 0 || params->tryAllRotations == 0) return rc;
+        NfpParams strict = *params;
+        inner.blocks = 0;
+        strict.tryAllRotations = 0;
+        // half the generations, six at least: with two the four plates above were found in no run, with six in all
+        strict.generations = std::max(std::min(params->generations, 6), params->generations / 2);
+        strict.timeBudgetSecs = params->timeBudgetSecs / 4.0;
+        std::vector<double> tx(total), ty(total), angle(total);
+        std::vector<int> sheet(total, -1), index(total, -1);
+        int sheets = 0, left_b = 0;
+        double fitness = 0;
+        struct Quiet {
+            double fitness = g_fitness;
+            bool was = g_quiet;
+            Quiet() { g_quiet = true; }
+            ~Quiet() { g_quiet = was; g_fitness = fitness; }
+        } quiet;
+        const int rc_b = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                                     part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                                     sheet_count, sheet_vertex_counts, sheet_xy,
+                                     sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                                     &strict, &inner, tx.data(), ty.data(), angle.data(), sheet.data(), index.data(),
+                                     &sheets, &fitness);
+        for (int k = 0; k < total; k++) left_b += sheet[k] < 0;
+        if (rc_b < 0 || left_b >= left) return rc;
+        for (int k = 0; k < total; k++) {
+            out_tx[k] = tx[k]; out_ty[k] = ty[k]; out_angle[k] = angle[k]; out_sheet_id[k] = sheet[k];
+            if (out_part_index) out_part_index[k] = index[k];
+        }
+        if (out_n_sheets) *out_n_sheets = sheets;
+        if (out_fitness) *out_fitness = fitness;
+        return rc_b;
     }
 
     if (!g_inStage && params->mode != 0 && options &&
@@ -961,6 +1017,7 @@ NFP_API int nfp_nest_ex(
     g_seedRotations.clear();
     {
         auto has = [&](size_t offset) { return options && options->structSize >= static_cast<int>(offset + sizeof(int)); };
+        cfg.exactFit = has(offsetof(NfpOptions, exactFit)) && options->exactFit != 0 && params->mode != 0;
         const bool extended = (has(offsetof(NfpOptions, extendedSearch)) && options->extendedSearch != 0) ||
                               envNumber("NFP_X_EXTENDEDSEARCH", 0) != 0;
         if (extended && params->mode != 0) {

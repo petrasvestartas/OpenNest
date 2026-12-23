@@ -140,6 +140,10 @@ typedef struct NfpOptions {
     // diagonal and never more than curveTolerance where that is set. Straight edges and corners stay where they
     // are. Positions are returned for the outlines as given.
     int thinOutlines;
+    // 1: parts that fill a convex sheet exactly are placed. A part as wide as the sheet, or as the room left beside
+    // its neighbours, has no room to spare; without this such a part is left out unless it is a rectangle. No part
+    // lies off the sheet for it: positions are moved back onto the sheet in full precision.
+    int exactFit;
 } NfpOptions;
 
 // nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`

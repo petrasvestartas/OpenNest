@@ -352,7 +352,7 @@ class NfpParams(C.Structure):
 
 
 class NfpOptions(C.Structure):
-    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks thinOutlines".split()]
+    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks thinOutlines exactFit".split()]
 
 
 def options_struct():
@@ -374,7 +374,7 @@ def options_struct():
                              C.byref(options) if options else None, tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
         return rc, list(sid), [v.hex() for v in (*tx, *ty, *an)], [(q, tx[k], ty[k], an[k]) for k, q in enumerate(idx) if sid[k] >= 0]
 
-    check(C.sizeof(NfpOptions) == 32 and NfpOptions.skipHoles.offset == 16 and NfpOptions.tidy.offset == 20 and
+    check(C.sizeof(NfpOptions) == 36 and NfpOptions.exactFit.offset == 32 and NfpOptions.skipHoles.offset == 16 and NfpOptions.tidy.offset == 20 and
           NfpOptions.blocks.offset == 24 and NfpOptions.thinOutlines.offset == 28, "NfpOptions: skipHoles at 16, tidy at 20, blocks at 24, thinOutlines at 28")
     plain = nest(None)
     # a short struct says nothing about the fields behind its end, whatever lies there in memory
