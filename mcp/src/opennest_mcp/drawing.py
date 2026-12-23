@@ -21,6 +21,7 @@ from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 from shapely.validation import explain_validity
 
+from . import labels
 from .job import MAX_FILE_MB
 from .job import MAX_PART_KINDS
 from .job import MAX_POINTS
@@ -46,6 +47,7 @@ class Curve:
     rotations: int = 0
     curved: bool = False  # flattened from an arc or spline
     turn: float = 0.0  # degrees, see Part.turn
+    is_text: bool = False  # strokes of a label: they move with the part, also when they are closed as in O
 
 
 @dataclass
@@ -330,12 +332,12 @@ def arrange(drawing: Drawing, layers: list[str] | None = None, sheet_layer: str 
         join_tolerance = 0.1 / MM_PER_UNIT[drawing.units] if drawing.units else 5e-5 * drawing.size
 
     wanted = {name.lower() for name in layers} if layers else None
-    sheet_curves, part_curves = [], []
+    sheet_curves, part_curves, texts = [], [], []
     for c in drawing.curves:
         if c.is_sheet or (sheet_layer and c.layer.lower() == sheet_layer.lower()):
             sheet_curves.append(c)
         elif wanted is None or c.layer.lower() in wanted:
-            part_curves.append(c)
+            (texts if c.is_text or (c.layer.upper() == labels.LAYER and wanted != {c.layer.lower()}) else part_curves).append(c)
 
     problems: list[DrawingProblem] = []
     notes = list(drawing.notes)
@@ -355,6 +357,7 @@ def arrange(drawing: Drawing, layers: list[str] | None = None, sheet_layer: str 
         raise JobError(f"The file has {len(nested)} parts, the limit is {MAX_PART_KINDS}. Split the drawing, or draw equal parts once and use copies.")
     parts = [Part([*o.points], [h.points for h in holes], [], o.copies, o.rotations, o.name or f"part {i}", o.layer, o.turn) for i, (o, holes) in enumerate(nested, 1)]
     layers = dict(Counter(c.layer for outline, holes in nested for c in [outline, *holes]))
+    loose += [Curve([*c.points, c.points[0]] if c.closed else c.points, False, c.layer) for c in texts]
     open_curves = loose
     loose = _marks(parts, loose, join_tolerance)
     if drawing.open_is_problem:
@@ -451,8 +454,9 @@ def _nest(rings: list[Curve], problems: list[DrawingProblem], notes: list[str]) 
     rank = {i: k for k, i in enumerate(order)}
     parents: list[list[int]] = [[] for _ in good]
     double, crossing = set(), 0
+    # a nested part that touches the edge of a hole may stick out of it by the rounding of the engine
+    slack = 2e-6 * max(max(p.bounds[2] for _, p in good) - min(p.bounds[0] for _, p in good), max(p.bounds[3] for _, p in good) - min(p.bounds[1] for _, p in good))
     for i, (c, polygon) in enumerate(good):
-        slack = 1e-9 * max(polygon.length, 1e-300)
         for j in map(int, tree.query(polygon)):
             if j == i or rank[j] < rank[i]:
                 continue
