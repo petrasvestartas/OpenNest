@@ -212,6 +212,7 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 | What | Command |
 | --- | --- |
 | Shared core, for example box packing and inscribed circles | `python src/opennest_core/tests/core_test.py <nfp_nest>` |
+| Cut lines | `python src/opennest_core/tests/cut_lines_test.py <nfp_nest> [<nest_physics>]` |
 | Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |
 | Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
 | `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |

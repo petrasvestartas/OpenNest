@@ -8,6 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into
+  cutting lines in which every shared line appears once, joined to as few polylines as possible, and reports the length saved.
 - **New: OpenNestConstructive**, a third solver for flat parts, in Grasshopper 1, Grasshopper 2 and as **Engine** Constructive of the
   `OpenNest` command. It places part after part on equal rectangular sheets and improves the layout until the time you give is over.
   Holes, rotation limits per part, batches and NestOptions work as with the other solvers; parts can also be turned over (option

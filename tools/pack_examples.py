@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SLUGS = ["01_collision", "02_nfp", "03_live", "04_offset", "05_attributes",
          "06_pack_array", "07_pack_distance", "08_text", "09_multi_sheet", "10_constructive", "11_nest_3d",
-         "12_rotation_and_order"]
+         "12_rotation_and_order", "13_cut_lines"]
 
 # language -> (example source filename, shared scaffolding files — same on every OS)
 LANGS = {
@@ -32,7 +32,7 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         for slug in SLUGS:
             src = os.path.join(ex_dir, slug, srcname)
-            if not os.path.exists(src):      # 10, 11 and 12 have no Python version
+            if not os.path.exists(src):      # 10 to 13 have no Python version
                 continue
             zpath = os.path.join(out_dir, f"{slug}.zip")
             with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:

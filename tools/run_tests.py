@@ -49,6 +49,8 @@ def tests(full, base):
     order = [*PY, "src/opennest_cpp/tools/input_order_test.py", nfp, *quick]
     sweep = [*PY, "src/opennest_cpp/tools/exact_mode_sweep.py", nfp]
     yield "core", [[*PY, "src/opennest_core/tests/core_test.py", nfp]], ["nfp"], []
+    yield "cut lines", [[*PY, "src/opennest_core/tests/cut_lines_test.py", nfp, str(built("physics", "nest_physics" + LIB)), *quick]], \
+        ["nfp", "physics"], ["numpy", "shapely"]
     yield "part rotations", [[*PY, "src/opennest_cpp/tests/part_rotations_test.py", nfp]], ["nfp"], []
     yield "same seed, same layout", [[*PY, "src/opennest_cpp/tests/same_seed_test.py", nfp]], ["nfp"], []
     yield "mixed sheets", [[*PY, "src/opennest_cpp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []

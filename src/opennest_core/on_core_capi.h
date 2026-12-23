@@ -284,3 +284,38 @@ ON_API int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, con
                                   on_placement* out_at);
 ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                                 const int* sheet, const int* mirrored, int sheets_used);
+
+// ---- cutting -----------------------------------------------------------------------------------------
+
+typedef struct on_cut_report {
+    double length_before;   // all part polylines
+    double length_after;
+    double sheet_edge;      // part of the difference: length on the sheet outlines, which is left out
+    double travel;          // moves between the lines, from the lowest corner of the first sheet's parts
+    double tolerance;       // the one used
+    int starts_before;      // part polylines
+    int lines, points;      // sizes the output needs; a line is one start
+    int shared;
+} on_cut_report;
+
+// Turns placed parts into cutting lines in which every piece of line comes once, also where parts touch, joined to as
+// few polylines as possible. Edges count as the same where they lie within `tolerance` of each other; no line moves
+// further than that. A tolerance of 0 or less means 1/10000 of the middle part size (bounding-box diagonal), at least
+// 0.00003 units, at most 1/500 of that size.
+//   sizes, xy   points per polyline, and all points one after the other
+//   kinds       0 closed part outline or hole, 1 open line, 2 sheet outline: only used to leave out what lies on it.
+//               Null: all 0
+//   sheets      sheet number per polyline, 0 or more; lines of different sheets are never joined. Null: a polyline
+//               belongs to the sheet outline (kind 2, counted without those inside another) around its middle
+//   order       1: every line starts near the end of the last one. 0: as the parts were given. In both cases sheet
+//               after sheet, and everything inside a closed part before its border
+// Line k has out_sizes[k] points. out_points holds their positions in the input, so that the caller finds the exact
+// coordinates; a closed line ends with the index it starts with. out_sheets[k] is -1 when there is no sheet.
+// out_sources[k] is the input polyline when it shares nothing with others and is returned as it is, otherwise -1.
+// With order 1 an open one may run backwards.
+// out_shared receives report->shared pairs of point positions: the pieces that parts have in common, for drawing.
+// Returns the number of lines, negated when a buffer is too small: see lines, points and shared in the report. Two
+// calls, the first one with zeros and null pointers, always work.
+ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets,
+                        double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources,
+                        int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report);
