@@ -1,0 +1,88 @@
+// The part of the session file (.pb) that OpenNest reads and writes. Field numbers are those of session_proto /
+// laika_proto (session.proto, objects.proto, tree.proto, polyline.proto, color.proto, xform.proto). The package and file
+// have their own names, so that this module can live in one process with session_py. Fields that are not listed
+// are kept as unknown fields. `bytes` stands for messages that are only counted.
+//
+// Generate again: python -m grpc_tools.protoc -I. --python_out=. opennest_session.proto   (grpcio-tools 1.76, protobuf 6)
+syntax = "proto3";
+package opennest_session;
+
+message Color {
+  string guid = 1;
+  float r = 2;
+  float g = 3;
+  float b = 4;
+  float a = 5;
+  string name = 6;
+}
+
+message Polyline {
+  string guid = 1;
+  string name = 2;
+  repeated double coords = 3;  // x, y, z, x, y, z, ...; a closed polyline repeats its first point
+  double width = 4;
+  Color linecolor = 5;
+  optional bool is_visible = 9;
+}
+
+message Component {
+  string type_name = 1;
+  string guid = 2;
+  string name = 3;
+  string json_data = 4;
+}
+
+message Objects {
+  string name = 1;
+  string guid = 2;
+  repeated bytes points = 3;
+  repeated bytes lines = 4;
+  repeated bytes planes = 5;
+  repeated bytes bboxes = 6;
+  repeated Polyline polylines = 7;
+  repeated bytes pointclouds = 8;
+  repeated bytes meshes = 9;
+  repeated bytes nurbscurves = 12;
+  repeated bytes nurbssurfaces = 13;
+  repeated bytes breps = 14;
+  repeated bytes elements = 15;
+  repeated Component components = 16;
+  repeated bytes sheets = 17;
+  repeated bytes instances = 18;
+}
+
+message TreeNode {
+  string guid = 1;
+  string name = 2;  // the guid of an object, or the name of a group
+  string parent_guid = 3;
+  repeated TreeNode children = 4;
+  Color color = 5;
+  uint32 parent_index = 6;
+}
+
+message Tree {
+  string guid = 1;
+  string name = 2;
+  TreeNode root = 3;            // nested tree: session kernels, OpenNest service
+  repeated TreeNode nodes = 4;  // flat tree of newer laika_cpp files, every parent before its children
+}
+
+message Xform {
+  string guid = 1;
+  string name = 2;
+  repeated double matrix = 3;  // 4 x 4, column by column
+}
+
+message XformEntry {
+  string guid = 1;
+  Xform xform = 2;
+}
+
+message Session {
+  string name = 1;
+  string guid = 2;
+  Objects objects = 3;
+  Tree tree = 4;
+  repeated XformEntry xforms = 7;
+  uint32 version = 10;
+}

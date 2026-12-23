@@ -119,6 +119,7 @@ struct Search {
             double shortest_long = std::numeric_limits<double>::infinity();
             double shortest_short = std::numeric_limits<double>::infinity();
             for (int vi : variants) {
+                if (geometry.variants()[vi].extra) continue; // the constructions do not use the extra orientations of large parts
                 const auto& b = geometry.variants()[vi].bounds;
                 const double w = b.max_x - b.min_x, h = b.max_y - b.min_y;
                 shortest_long = std::min(shortest_long, std::max(w, h));
@@ -175,7 +176,7 @@ struct Search {
                 const auto& allowed=geometry.variants_for(part);
                 if(allowed.empty()||geometry.variants()[allowed.front()].area>problem.width*problem.height-occupied){state.blocked[part]=1;break;}
                 std::vector<int> fitting;
-                for(int vi:allowed)if(fits_bounds(vi))fitting.push_back(vi);
+                for(int vi:allowed)if(fits_bounds(vi)&&!geometry.variants()[vi].extra)fitting.push_back(vi);
                 bool found=false;
                 for(int vi:detail::variant_order(fitting,config.variant_limit,strategy,static_cast<std::uint64_t>(config.seed))) {
                     const auto positions=geometry.positions(vi,state.placed,sheet,direction(),1,stop);
@@ -237,7 +238,7 @@ struct Search {
                     if(geometry.variants()[allowed.front()].area>free_area+area_tolerance) continue;
                     bool found = false;
                     std::vector<int> fitting;
-                    for(int vi:geometry.variants_for(part)) if(fits_bounds(vi)) fitting.push_back(vi);
+                    for(int vi:geometry.variants_for(part)) if(fits_bounds(vi)&&!geometry.variants()[vi].extra) fitting.push_back(vi);
                     const auto variants=detail::variant_order(fitting,config.variant_limit,strategy,
                                                               static_cast<std::uint64_t>(config.seed));
                     const std::size_t sampled=std::min(variants.size(),static_cast<std::size_t>(config.variant_limit));
@@ -348,7 +349,7 @@ struct Search {
                 Placement chosen = old;
                 for (int vi : geometry.variants_for(old.part)) {
                     if (stop()) break;
-                    if (!fits_bounds(vi)) continue;
+                    if (!fits_bounds(vi) || geometry.variants()[vi].extra) continue;
                     for (Point pos : geometry.positions(vi, others, last, config.pack_axis == 1 ? 4 : 0, config.position_limit, stop)) {
                         if (stop()) break;
                         state.placed[i] = {old.part, old.copy, last, vi, pos.x, pos.y};
@@ -371,7 +372,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         config.branch_parts < 1 || config.position_limit < 1 || config.variant_limit < 1 || config.max_sheets < 0 ||
         config.restarts < 0 || config.workers < 1 || config.time_limit < 0 ||
         config.pack_axis < 0 || config.pack_axis > 2 || !(config.layout_search >= 0) || config.layout_search > 1 ||
-        config.layout_moves < 0)
+        config.layout_moves < 0 || !(config.large_time >= 0) || config.large_time > 1)
         throw std::invalid_argument("invalid constructive search configuration");
     std::vector<int> quantities(problem.parts.size(), 1);
     if (!problem.quantities.empty()) {
@@ -387,6 +388,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     for (std::size_t p=0;p<difficulty.size();++p) {
         double longest=std::numeric_limits<double>::infinity(), shortest=longest;
         for(int vi:geometry.variants_for(static_cast<int>(p))) {
+            if(geometry.variants()[vi].extra)continue;
             const auto& b=geometry.variants()[vi].bounds;
             longest=std::min(longest,std::max(b.max_x-b.min_x,b.max_y-b.min_y));
             shortest=std::min(shortest,std::min(b.max_x-b.min_x,b.max_y-b.min_y));
@@ -597,6 +599,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         recombine(true);
     }
     std::atomic<long long> layout_moves{0}, layout_improvements{0}, layout_entries{0};
+    std::atomic<int> large_requested{0}, large_placed{0};
     if (config.layout_search > 0 && requested > 0 && !cancelled.load() && !abort.load()) {
         // Local search over whole layouts (layout_search.hpp), started from the best construction.
         searching.store(true);
@@ -618,6 +621,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                 options.corners = config.pack_axis == 1 ? std::vector<int>{4, 6} :
                                   config.pack_axis == 2 ? std::vector<int>{0, 1} : std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7};
                 if (config.layout_force >= 0) options.force = config.layout_force;
+                options.trace = trace;
                 // Experiment switches (not part of the interface).
                 if (const char* v = std::getenv("NC_LS_SQUARES")) options.square_weight = std::atof(v);
                 if (const char* v = std::getenv("NC_LS_CERT")) options.certificates = std::atoi(v) != 0;
@@ -631,6 +635,8 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                 if (const char* v = std::getenv("NC_LS_RANK")) options.start_rank = std::atoi(v);
                 if (const char* v = std::getenv("NC_LS_HOLD")) options.hold = std::atoi(v);
                 if (const char* v = std::getenv("NC_LS_FORCE")) options.force = std::atoi(v);
+                if (const char* v = std::getenv("NC_LS_VARIANTS")) options.variants = std::atoi(v);
+                if (const char* v = std::getenv("NC_LS_RICH")) options.rich_choice = std::atoi(v) != 0;
                 if (const char* v = std::getenv("NC_LS_TEMPERATURE")) options.temperature = std::atof(v);
                 if (const char* v = std::getenv("NC_LS_COOLING")) options.cooling = std::atof(v);
                 if (const char* v = std::getenv("NC_LS_PATIENCE")) options.patience = std::atoi(v);
@@ -646,8 +652,23 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                     },
                     static_cast<std::uint64_t>(config.seed) * 0x9e3779b97f4a7c15ULL + 0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(index + 1),
                     options);
-                search.start(base.placed);
                 const long long share = move_limit == unbounded ? unbounded : std::max(1LL, move_limit / searchers);
+                if (config.large_share > 0) {
+                    // Large parts first: they are placed alone, within a share of the time or of the moves.
+                    search.large_first([&] {
+                        return !(budget > 0) ||
+                            std::chrono::duration<double>(Clock::now() - search_start).count() < budget * config.large_time;
+                    }, share == unbounded ? unbounded : std::max(1LL, share / 4));
+                    if (search.large_requested() > 0 && search.large_placed() >= large_placed.load()) {
+                        large_requested.store(search.large_requested()); large_placed.store(search.large_placed());
+                    }
+                    if (trace) std::fprintf(stderr,"[nc-ls] worker=%d large first: placed=%d/%d moves=%lld sets_tested=%lld sets_fit=%lld entries=%lld queries=%lld positions=%lld elapsed=%.1f\n", index,
+                        search.large_placed(), search.large_requested(), search.counters().large_moves,
+                        search.counters().group_tests, search.counters().group_fits, search.counters().kicks,
+                        search.counters().queries, search.counters().positions,
+                        std::chrono::duration<double>(Clock::now() - start).count());
+                }
+                search.start(base.placed);
                 auto last_report = Clock::now();
                 long long done = 0;
                 while (!stop() && done < share) {
@@ -706,6 +727,8 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     result.layout_moves=layout_moves.load();
     result.layout_improvements=layout_improvements.load();
     result.layout_entries=layout_entries.load();
+    result.large_requested=large_requested.load();
+    result.large_placed=large_placed.load();
     result.cancelled = stop();
     result.elapsed = std::chrono::duration<double>(Clock::now() - start).count();
     result.geometry = geometry.stats();

@@ -9,9 +9,15 @@ Builds nesting parts from planar surfaces instead of curves; holes are read from
 - [⬇ geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx) (Grasshopper 1)
 - [⬇ rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) (Grasshopper 1), explained in [Example: three groups](#example-three-groups)
 
---8<-- "wiring_geometry_srf.html"
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with Geometry (Surfaces) and OpenNestCollision](img/geometry_srf/geometry_surface_canvas.webp)](img/geometry_srf/geometry_surface_canvas.webp){ target=_blank }
+<figcaption markdown>Planar surfaces go straight into Geometry (Surfaces). The options of the solver are open. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![geometry_srf — geometry_surface_screenshot](img/geometry_srf/geometry_surface_screenshot.png)
+<figure class="shot" markdown>
+[![Ring segments nested on four sheets](img/geometry_srf/geometry_surface_rhino.webp)](img/geometry_srf/geometry_surface_rhino.webp){ target=_blank }
+<figcaption markdown>The result in Rhino: ring segments lie inside each other. No **Offset** is set, so the parts nearly touch.</figcaption>
+</figure>
 
 ## Inputs
 
@@ -52,8 +58,8 @@ Give groups of parts different rotation limits in one nest: use one Geometry (Su
 - In [OpenNestCollision](opennest_collision.md), a part with an empty or `0` value turns freely: the solver's
   **Rotations** option only sets how many start angles it tries, and the part can end at any angle in between.
 
-!!! note "Published release: one value per part"
-    In the current published release this component ignores a single value when it has more than one part. Give it one
+!!! note "Release 2.96 and older: one value per part"
+    There this component ignores a single value when it has more than one part. Give it one
     value per part: connect the value to **Repeat Data** and set its Length to the number of parts. After changing only
     Rotations, switch **Run** off and on again.
 
@@ -76,4 +82,17 @@ limit. A free part also tries the directions of its own edges, so its angle need
 
 To try it: set **Run** to true, then change the **Rotations** slider of the fixed group from 1 to 2 and run again.
 
---8<-- "wiring_rotation_per_part.html"
+<figure class="shot" markdown>
+[![Rhino with 37 nested parts in three colours and the definition in Grasshopper 1](img/geometry_srf/rotation_workspace.webp)](img/geometry_srf/rotation_workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the nested sheet in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
+</figure>
+
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with three Geometry (Surfaces) components, Merge and OpenNest2](img/geometry_srf/rotation_per_part_canvas.webp)](img/geometry_srf/rotation_per_part_canvas.webp){ target=_blank }
+<figcaption markdown>Every group has its own Geometry (Surfaces) component with its own **Rotations**. [Merge](merge.md) joins them for one solver.</figcaption>
+</figure>
+
+<figure class="shot" markdown>
+[![Blue plates in one direction, yellow corner pieces at right angles, green strips at any angle](img/geometry_srf/rotation_per_part_rhino.webp)](img/geometry_srf/rotation_per_part_rhino.webp){ target=_blank }
+<figcaption markdown>The result in Rhino: the fixed plates (blue) all lie as drawn, the corner pieces (yellow) turn by right angles, and the strips (green) take any angle.</figcaption>
+</figure>

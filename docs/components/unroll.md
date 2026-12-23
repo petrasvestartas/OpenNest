@@ -9,9 +9,34 @@ Unrolls a developable Brep or mesh to flat, carrying along its curves, points an
 - [⬇ unroll.ghx](files/unroll/unroll.ghx) (Grasshopper 1)
 - [⬇ unroll.ghz](files/examples_gh2/unroll/unroll.ghz) (Grasshopper 2)
 
-![unroll — unroll](img/unroll/unroll.png)
+=== "Grasshopper 1"
 
-![unroll — unroll_screenshot](img/unroll/unroll_screenshot.png)
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with three Unroll examples](img/unroll/unroll_canvas.webp)](img/unroll/unroll_canvas.webp){ target=_blank }
+    <figcaption markdown>Three examples in one file: a box, many folded plates that are packed after unrolling, and text that is unrolled with its plate. Click a picture to see it in full size.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![A grey box and its flat blue pattern](img/unroll/unroll_rhino.webp)](img/unroll/unroll_rhino.webp){ target=_blank }
+    <figcaption markdown>The box (grey) and its flat pattern (blue).</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Rows of flat plates](img/unroll/unroll_many_rhino.webp)](img/unroll/unroll_many_rhino.webp){ target=_blank }
+    <figcaption markdown>The second example: all plates unrolled and laid out with [Pack Objects](pack.md).</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 2 definition with three Unroll examples](img/unroll/gh2_unroll_canvas.webp)](img/unroll/gh2_unroll_canvas.webp){ target=_blank }
+    <figcaption markdown>The same in Grasshopper 2.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![A grey box and its flat blue pattern](img/unroll/gh2_unroll_rhino.webp)](img/unroll/gh2_unroll_rhino.webp){ target=_blank }
+    <figcaption markdown>The box (grey) and its flat pattern (blue).</figcaption>
+    </figure>
 
 ## Inputs
 

@@ -41,6 +41,12 @@ typedef struct NcParams {
           32768 one-sided NFP proxies: the simplified outline leaves the exact one to the outside only,
                 straight edges and notches are kept exactly, nothing is inflated (includes bit 1;
                 placements are still checked against the exact outlines)
+          65536 large parts first (ignored without 8192): a part without an angle list that covers at least a
+                tenth of the sheet also gets the directions of its four longest hull edges and a grid
+                of 10 degrees as orientations; the layout search places these parts alone first (it
+                tests which sets of them fit on one sheet and takes the best split into such sets). If
+                that places more of them than its usual start, it keeps them and fills the sheets with
+                the other parts; otherwise it runs as without this bit (includes bit 256)
         4, 8, 32 and 128 are reserved and rejected. */
     double time_limit,scan_step,scale;
 } NcParams;

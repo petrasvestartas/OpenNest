@@ -1,0 +1,161 @@
+"""Start the worker process for a job, with hard limits on time and threads, and stop it when the request is cancelled."""
+
+import json
+import math
+import os
+import subprocess
+import sys
+from collections.abc import Awaitable
+from collections.abc import Callable
+from typing import Any
+
+import anyio
+import anyio.abc
+
+from .job import MM_PER_UNIT
+from .job import Job
+from .job import JobError
+from .job import Placed
+from .job import Ring
+from .job import Sheet
+from .job import turned
+
+GRACE = 15.0  # seconds after the time limit until the process is ended
+Progress = Callable[[float, float], Awaitable[None]]
+
+_one_at_a_time = anyio.Semaphore(1)  # so that the thread limit holds for the whole server
+
+
+def why_not(solver: str, job: Job, input_order: bool) -> str | None:
+    """Why a solver cannot take this job, or None."""
+    if solver != "nfp" and input_order:
+        return "only the nfp solver keeps the input order"
+    if solver == "constructive":
+        first = job.sheets[0]
+        if not all(s.is_rectangle() for s in job.sheets) or any(s.size != first.size or s.holes != first.holes for s in job.sheets):
+            return "the constructive solver needs equal rectangular sheets"
+    return None
+
+
+async def solve(job: Job, solver: str, seconds: float, threads: int, input_order: bool = False, progress: Progress | None = None) -> list[Placed]:
+    """Nest with one engine. Copies without a place are not in the result."""
+    # the spacing holds for the real curves, not only for the polylines the engine sees
+    extra = job.curve_tolerance
+    data = {
+        "solver": solver,
+        "spacing": job.spacing + 2 * extra if job.spacing > 0 else 0.0,
+        "margin": job.sheet_margin + extra if job.sheet_margin > 0 else 0.0,
+        "seconds": seconds,
+        "threads": threads,
+        "input_order": input_order,
+    }
+    return await _run(job, data, seconds, threads, progress)
+
+
+async def pack(job: Job, columns: int, gap: float, max_width: float | None) -> list[Placed]:
+    data = {"solver": "pack", "columns": columns, "gap": gap, "max_width": max_width}
+    return await _run(job, data, 30.0, 1, None)
+
+
+async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, progress: Progress | None) -> list[Placed]:
+    # Engines get millimetres, and parts with their corner at (0, 0), whatever the drawing uses
+    scale = MM_PER_UNIT.get(job.units, 1.0)
+    outlines = [turned(p.outline, p.turn) for p in job.parts]
+    corners = [(min(x for x, _ in o), min(y for _, y in o)) for o in outlines]
+
+    def ring(points: Ring, corner: tuple[float, float] = (0.0, 0.0)) -> Ring:
+        return [((x - corner[0]) * scale, (y - corner[1]) * scale) for x, y in points]
+
+    def sheet(s: Sheet) -> dict[str, Any]:
+        return {"outline": ring(s.outline), "holes": [ring(h) for h in s.holes]}
+
+    data["parts"] = [
+        {"outline": ring(o, c), "holes": [ring(turned(h, p.turn), c) for h in p.holes], "copies": p.copies, "rotations": p.rotations}
+        for p, o, c in zip(job.parts, outlines, corners, strict=True)
+    ]
+    data["sheets"] = [sheet(s) for s in job.sheets]
+    for key in ("spacing", "margin", "gap", "max_width"):
+        if data.get(key) is not None:
+            data[key] *= scale
+
+    async with _one_at_a_time:
+        answer = await _process(json.dumps(data), seconds, threads, progress)
+    if "error" in answer:
+        if answer.get("expected"):
+            raise JobError(f"The solver cannot use this input: {answer['error']}.")
+        raise JobError(f"The solver failed: {answer['error']}. Try another solver.")
+
+    placed: list[Placed] = []
+    copies: dict[int, int] = {}
+    for part, sheet_index, tx, ty, angle in answer["placements"]:
+        copy = copies.get(part, 0)
+        copies[part] = copy + 1
+        if sheet_index < 0:
+            continue
+        c, s = math.cos(angle), math.sin(angle)
+        cx, cy = corners[part]
+        x, y = tx / scale - (c * cx - s * cy), ty / scale - (s * cx + c * cy)
+        placed.append(Placed(part, copy, sheet_index, x, y, (math.degrees(angle) + job.parts[part].turn) % 360.0))
+    return placed
+
+
+async def _process(line: str, seconds: float, threads: int, progress: Progress | None) -> dict[str, Any]:
+    env = os.environ | {
+        "NFP_THREADS": str(threads),
+        "NP_WORKERS": str(threads),
+        "NP_STARTS_WORKERS": str(threads),
+        "NP_FM3_THREADS": str(threads),
+        "OMP_NUM_THREADS": str(threads),
+        "OPENBLAS_NUM_THREADS": "1",
+        "PYTHONIOENCODING": "utf-8",
+    }
+    # -P: do not import from the current folder, which may be anybody's
+    command = [sys.executable, "-P", "-m", "opennest_mcp.worker"]
+    flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+    process = await anyio.open_process(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, **flags)
+    assert process.stdin and process.stdout and process.stderr
+    out, tail = bytearray(), bytearray()
+
+    async def read_errors(stream: anyio.abc.ByteReceiveStream) -> None:
+        async for chunk in stream:
+            tail.extend(chunk)
+            del tail[:-2000]
+
+    async def watch() -> None:
+        started = anyio.current_time()
+        while True:
+            await anyio.sleep(1.0)
+            passed = anyio.current_time() - started
+            if progress:
+                await progress(min(passed, seconds), seconds)
+            if passed > seconds + 5.0:
+                break
+        await process.stdin.send(b"cancel\n")  # the engine is late: ask for the best layout so far
+
+    timed_out = False
+    try:
+        with anyio.move_on_after(seconds + GRACE) as scope:
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(read_errors, process.stderr)
+                tasks.start_soon(watch)
+                try:
+                    await process.stdin.send(line.encode() + b"\n")
+                    async for chunk in process.stdout:
+                        out.extend(chunk)
+                except (anyio.BrokenResourceError, anyio.ClosedResourceError):
+                    pass  # it has ended early, see below
+                tasks.cancel_scope.cancel()
+        timed_out = scope.cancelled_caught
+    finally:
+        with anyio.CancelScope(shield=True):
+            if process.returncode is None:
+                process.kill()
+            code = await process.wait()
+            await process.aclose()
+    if timed_out:
+        raise JobError(f"The solver did not stop within {seconds + GRACE:.0f} seconds and was ended. Use fewer or simpler parts, or another solver.")
+    try:
+        return json.loads(out)
+    except ValueError:
+        text = tail.decode("utf-8", "replace").strip().splitlines()
+        return {"error": f"the process ended with code {code}" + (f" ({text[-1]})" if text else "")}

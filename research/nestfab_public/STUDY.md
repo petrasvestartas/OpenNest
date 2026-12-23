@@ -277,6 +277,7 @@ the maintainer and are not part of this repository.
 | 5 angles by part size | tilts of a few degrees as extra angles under the beam: no gain. Aligned rotations for parts drawn tilted, value 16384 | aligned rotations kept as an option |
 | (new) simplification that keeps the shape | one-sided proxies, value 32768 | kept as an option |
 | (new) forced entry of parts that stay out | `Config::layout_force`, `NC_LS_FORCE` | kept as a switch that is off: no clear gain on generated jobs (8.4) |
+| (new) large parts first: more orientations for them, their groups chosen by tested sets | value 65536, `LayoutSearch::large_first` and `partition` | kept as an option that is off: a small gain on jobs made for it, none on the other generated jobs (8.5) |
 
 ### 8.2 Strip instances
 
@@ -355,7 +356,86 @@ fewer in two (over_capacity_1 and 2) and the same number in seven. Area first: b
 two, equal on one. A difference of one part in one seed is also what two runs of one configuration differ
 by. There is no clear gain on these jobs, so forced entry is off by default.
 
-### 8.5 What did not help
+### 8.5 Large parts first
+
+The rule (value 65536, with 8192; described in `src/nest_constructive_cpp/README.md`). A part without an
+angle list that covers at least a tenth of the sheet gets more orientations: the directions of its four
+longest hull edges in four quarter turns, and a grid of ten degrees. Before the search these parts are
+placed alone. If a greedy start does not place them all, the groups are chosen: sets of large parts are
+tested on one sheet, the answers are kept, and an exact table over the subsets gives the best split into
+sets that fit or are still open; the most doubtful set of that split is tested next, smaller sets first. If
+the result holds more large parts than the usual start of the search, the search starts from it, never
+gives a large part up and fills the sheets with the other parts; otherwise it runs as without the option.
+
+Two unit tests fix what the rule is for (`tests/search_tests.cpp`): two bars that are longer than the
+sheet and fit only diagonally, and six strips on two sheets that a greedy start groups wrongly (both high
+strips on one sheet, where one low strip then stays out).
+
+Paired runs of 20 s on one thread, the same search without the option in the other column (value 256,
+which the option includes, on both sides). Scores as in 8.3.
+
+Six generated jobs made for the rule (`tools/bench3dm/puzzle_jobs.py`): every sheet is designed from a few
+large convex pieces with slanted cuts and some small ones, drawn in arbitrary rotations; the parts fill
+82.5 % of the sheets. Parts first (24832 against 90112), seeds 100 to 103:
+
+| job | sheets | parts | large | without | with | runs better / equal / worse | first phase |
+|---|---:|---:|---:|---:|---:|---|---|
+| puzzle_1 | 3 | 18 | 10 | 2.8971 | 2.9046 | 1 / 2 / 1 | 6 sets tested |
+| puzzle_2 | 3 | 26 | 10 | 2.9081 | 2.8790 | 4 / 0 / 0 | 14 sets tested |
+| puzzle_3 | 4 | 30 | 12 | 3.9225 | 3.9151 | 2 / 2 / 0 | a greedy start places all |
+| puzzle_4 | 4 | 30 | 9 | 3.8493 | 3.8172 | 3 / 0 / 1 | a greedy start places all |
+| puzzle_5 | 5 | 41 | 12 | 4.7894 | 4.7844 | 3 / 0 / 1 | 14 sets tested |
+| puzzle_6 | 5 | 40 | 13 | 4.8716 | 4.8457 | 3 / 1 / 0 | 39 sets tested, 34 fit |
+
+48 runs, all valid, and every run of both columns placed all parts. With the option the emptiest sheet
+was used less in 16 of the 24 pairs, the same in 5 and more in 3; by job it is better on five and worse on
+one, by 0.005 to 0.03 of a sheet. These jobs are completed without the option too, so they show a small
+gain in the remnant and not a job that only the option completes.
+
+The fourteen generated jobs of 8.3 and 8.4, area first (8960 against 74240), seeds 100 and 101:
+
+| job | parts | large | without | with |
+|---|---:|---:|---:|---:|
+| concave_1 | 34 | 0 | 1.1731 | 1.1731 |
+| concave_2 | 34 | 0 | 1.1692 | 1.1692 |
+| holes_1 | 25 | 4 | 1.2672 | 1.2672 |
+| identical_1 | 36 | 0 | 0.8193 | 0.8193 |
+| long_sheet_1 | 24 | 0 | 0.6245 | 0.6239 |
+| multi_sheet_1 | 55 | 10 | 2.9265 | 2.9360 |
+| multi_sheet_2 | 55 | 10 | 2.7963 | 2.7999 |
+| multi_sheet_large_1 | 110 | 20 | 5.8794 | 5.8703 |
+| over_capacity_1 | 18 | 15 | 100.5975 (13/13 placed) | 100.5967 (14/13 placed) |
+| over_capacity_2 | 18 | 15 | 100.5532 (13/13 placed) | 100.5788 (12/13 placed) |
+| over_capacity_3 | 18 | 14 | 100.3974 (15/14 placed) | 100.4108 (15/14 placed) |
+| over_capacity_4 | 18 | 14 | 100.6048 (13/13 placed) | 100.5906 (13/14 placed) |
+| rotations_1 | 36 | 0 | 1.2667 | 1.2667 |
+| thin_1 | 26 | 0 | 0.8482 | 0.8482 |
+
+56 runs, all valid. 17 of the 28 pairs are identical, 4 are better with the option and 7 worse, each by at
+most 0.05 of a sheet or one part; by job six are equal, four better and four worse. Six jobs have no large
+part. In holes_1 and the multi_sheet jobs a greedy start places all large parts, and in the over_capacity
+jobs most parts are large and too many for the grouping step, so the option has nothing to settle; what
+differs there is the time the first phase takes and the timing of the runs (long_sheet_1 has no large part
+and still differs in one seed). No gain and no clear loss on these jobs.
+
+On the strip instances of 8.2 every part comes with an angle list, so no part gets extra orientations: with
+fixed work (two restarts, seed 1, 10496 against 75776) jakobs1, shapes0, fu and albano gave the same
+density with and without the option. The other options are not touched: with fixed work the final build
+gives the same placements as the build before this option in seven runs on five generated jobs (values 0,
+8704, 10240 and 25088).
+
+The first version fell back to the moves of the main search where the grouping step does not apply. On the
+over_capacity jobs that took a third of the search time and made all four worse (20 s, two seeds), so the
+fallback is removed: there the greedy result stands and the search runs as without the option. Other
+variants of the rule (the first phase by moves alone, other grids, extra orientations for the other parts,
+a hold that ends early) were judged on the private job only and are not reported here.
+
+Where it loses: the first phase takes up to 30 % of the search time, and the hold decides which parts stay
+out when a job does not fit. The large parts are placed, and several smaller ones may stay out instead, so
+the number of placed parts can be lower than without the option. For a job that is counted by parts,
+measure before turning it on.
+
+### 8.6 What did not help
 
 - More beam width, more positions per part, random restarts: a few expensive constructions that end alike
   (section 6).

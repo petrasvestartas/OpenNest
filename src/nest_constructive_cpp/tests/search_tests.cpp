@@ -346,6 +346,48 @@ int main() {
             }
         }
         {
+            // Large parts first: a bar of 12 x 1 fits a sheet of 10 x 10 only diagonally. With the four
+            // usual rotations the two bars stay out. As large parts they get a grid of orientations, are
+            // placed first, alone, and are kept while the squares fill the rest.
+            Problem p;p.width=10;p.height=10;
+            p.parts={rectangle(12,1),rectangle(2,2)};p.quantities={2,6};
+            auto c=cfg();c.max_sheets=1;c.restarts=2;c.rotations=4;c.smart_orientations=false;c.area_first=true;
+            c.layout_search=.5;c.layout_moves=400;
+            const auto bars=[](const Result& r){int n=0;for(const auto& v:r.placements)n+=v.part==0;return n;};
+            auto before=solve(p,c,cancel);verify(p,c,before);
+            require(bars(before)==0&&before.large_requested==0,"a bar longer than the sheet was placed without a diagonal orientation");
+            c.large_share=.1;
+            auto a=solve(p,c,cancel);verify(p,c,a);auto b=solve(p,c,cancel);
+            require(a.large_requested==2&&a.large_placed==2,"the first phase did not place the two large parts");
+            require(bars(a)==2,"the large parts were given up after the first phase");
+            require(a.placements.size()>2,"nothing was filled in beside the large parts");
+            require(a.placements.size()==b.placements.size(),"large parts first is not deterministic");
+            for(std::size_t i=0;i<a.placements.size();++i) {
+                const auto& x=a.placements[i];const auto& y=b.placements[i];
+                require(x.part==y.part&&x.sheet==y.sheet&&x.variant==y.variant&&x.x==y.x&&x.y==y.y,"large parts first is not deterministic");
+            }
+            // Without the layout search the option changes nothing: the constructions do not use the extra orientations.
+            c.layout_search=0;
+            auto plain=solve(p,c,cancel);verify(p,c,plain);
+            require(bars(plain)==0&&plain.placements.size()==6,"the constructions used an extra orientation");
+        }
+        {
+            // The groups of the large parts. Six strips as wide as the sheet, two of height 3.9 and four of
+            // height 2.9, on two sheets of 10 x 10. Largest first, the two high strips share a sheet and the
+            // fourth low one stays out. One high and two low strips per sheet place all six: the first
+            // phase finds that split by testing sets of strips on one sheet, before any move is made.
+            Problem p;p.width=10;p.height=10;
+            p.parts={rectangle(10,3.9),rectangle(10,2.9)};p.quantities={2,4};
+            auto c=cfg();c.max_sheets=2;c.restarts=1;c.rotations=4;c.smart_orientations=false;
+            c.layout_search=.5;c.layout_moves=400;c.large_share=.1;
+            auto r=solve(p,c,cancel);verify(p,c,r);
+            require(r.large_requested==6&&r.large_placed==6,"the sets of large parts were not chosen so that all of them fit");
+            require(r.placements.size()==6,"a strip was lost after the first phase");
+            int high[2]={0,0};
+            for(const auto& v:r.placements)if(v.part==0)++high[v.sheet];
+            require(high[0]==1&&high[1]==1,"the two high strips share a sheet");
+        }
+        {
             // Aligned rotations: a bar drawn at 30 degrees fits a sheet of its own size only when its
             // single allowed orientation starts from its bounding rectangle.
             Problem p;p.width=10.5;p.height=2.5;

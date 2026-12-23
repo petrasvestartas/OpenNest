@@ -42,7 +42,7 @@ name without spaces, then the text size:
 
 --8<-- "fit_modes.html"
 
-Global bin pack and group & fill are newer than release 2.96. Update OpenNest if you do not see them.
+Global bin pack and group & fill need release 2.97 or later. Update OpenNest if you do not see them.
 
 ## Batches
 
@@ -106,9 +106,25 @@ Every part has its number cut out, so you can follow it. The parts are one flat 
 **Keep Order** on. The file nests them three times: OpenNest2 with Input Order off, OpenNest2 with Input Order on, and
 OpenNest1 with Input Order on. Set one **Run** toggle to true at a time.
 
---8<-- "order_of_parts.html"
+<figure class="shot" markdown>
+[![Rhino with numbered parts on two sheets and the definition in Grasshopper 1](img/sheets_and_clearance/order_workspace.webp)](img/sheets_and_clearance/order_workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the first of the three nests in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
+</figure>
 
---8<-- "wiring_order_of_parts.html"
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with three solvers for the same parts](img/sheets_and_clearance/order_of_parts_canvas.webp)](img/sheets_and_clearance/order_of_parts_canvas.webp){ target=_blank }
+<figcaption markdown>The three nests in one definition. The options of both OpenNest2 components are open; only **Input Order**, the last row, differs.</figcaption>
+</figure>
+
+<figure class="shot" markdown>
+[![Twelve numbered parts on two sheets](img/sheets_and_clearance/order_off_rhino.webp)](img/sheets_and_clearance/order_off_rhino.webp){ target=_blank }
+<figcaption markdown>**Input Order** off: the solver starts with the large parts and needs two sheets.</figcaption>
+</figure>
+
+<figure class="shot" markdown>
+[![Twelve numbered parts on three sheets](img/sheets_and_clearance/order_on_rhino.webp)](img/sheets_and_clearance/order_on_rhino.webp){ target=_blank }
+<figcaption markdown>**Input Order** on: parts 1, 2, 3 and so on are placed one after another. Here that takes three sheets. A later part may still fill a gap on an earlier sheet.</figcaption>
+</figure>
 
 ## Clearance
 
@@ -123,6 +139,11 @@ A part grown by its own offset also stays away from the sheet edge. The real dis
 **Geometry Offset + Sheets Offset**.
 
 --8<-- "clearance.html"
+
+<figure class="shot" markdown>
+[![Coloured parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
+<figcaption markdown>A real nest with **Offset** 10 on Geometry: every gap between two parts is 20 or more. No offset is set on Sheets, so the parts are 10 from the edge.</figcaption>
+</figure>
 
 For a gap `G` between parts and a distance `E` to the edge, use Geometry Offset = `G / 2` and Sheets Offset = `E - G / 2`.
 You always get your original curves back, never the grown ones.

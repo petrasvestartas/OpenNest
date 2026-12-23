@@ -29,20 +29,24 @@ straight edges.
 <figcaption markdown>The result, **Lines**: one colour per polyline (colours repeat). 20 starts instead of 24, and no cut on the edge of the sheet.</figcaption>
 </figure>
 
-<figure class="shot" markdown>
-[![Grasshopper 1 definition: Sheets and Geometry, OpenNest2, Cut Lines and a panel with the length saved](img/cut_lines/cut_lines_canvas.webp)](img/cut_lines/cut_lines_canvas.webp){ target=_blank }
-<figcaption markdown>Grasshopper 1. **Borders** and **Sheets** of the solver go into Cut Lines.</figcaption>
-</figure>
+=== "Grasshopper 1"
 
-<figure class="shot" markdown>
-[![The same definition in Grasshopper 2](img/cut_lines/gh2_cut_lines_canvas.webp)](img/cut_lines/gh2_cut_lines_canvas.webp){ target=_blank }
-<figcaption markdown>Grasshopper 2.</figcaption>
-</figure>
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition: Sheets and Geometry, OpenNest2, Cut Lines and a panel with the length saved](img/cut_lines/cut_lines_canvas.webp)](img/cut_lines/cut_lines_canvas.webp){ target=_blank }
+    <figcaption markdown>Grasshopper 1. **Borders** and **Sheets** of the solver go into Cut Lines.</figcaption>
+    </figure>
 
-<figure class="shot" markdown>
-[![Mixed parts nested in Grasshopper 2 with red shared lines](img/cut_lines/gh2_cut_lines_rhino.webp)](img/cut_lines/gh2_cut_lines_rhino.webp){ target=_blank }
-<figcaption markdown>The mixed parts in Grasshopper 2. A circle touches its neighbours only in a point, so it saves nothing.</figcaption>
-</figure>
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![The same definition in Grasshopper 2](img/cut_lines/gh2_cut_lines_canvas.webp)](img/cut_lines/gh2_cut_lines_canvas.webp){ target=_blank }
+    <figcaption markdown>Grasshopper 2.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Mixed parts nested in Grasshopper 2 with red shared lines](img/cut_lines/gh2_cut_lines_rhino.webp)](img/cut_lines/gh2_cut_lines_rhino.webp){ target=_blank }
+    <figcaption markdown>The mixed parts in Grasshopper 2. A circle touches its neighbours only in a point, so it saves nothing.</figcaption>
+    </figure>
 
 ## Inputs
 

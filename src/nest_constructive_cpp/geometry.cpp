@@ -460,6 +460,10 @@ struct Geometry::Impl {
     Impl(const Problem& p,const Config& c):config(c),width(quantize(p.width,c.scale)),height(quantize(p.height,c.scale)),source_width(p.width),source_height(p.height) {
         if(!std::isfinite(c.scale)||c.scale<=0||width<=0||height<=0||c.rotations<1)
             throw std::invalid_argument("invalid geometry scale, stock, or rotations");
+        // A grid finer than one degree would multiply the orientations of every large part by hundreds.
+        if(!std::isfinite(c.large_share)||c.large_share<0||!std::isfinite(c.large_grid)||c.large_grid<0||
+           (c.large_grid>0&&c.large_grid<0.0174))
+            throw std::invalid_argument("invalid large-part share or grid");
         by_part.resize(p.parts.size());
         // Distance (integer units) by which a proxy outline may leave the exact one.
         const double proxy_tolerance=!(c.conservative_proxies||c.tight_proxies)?0:
@@ -468,6 +472,8 @@ struct Geometry::Impl {
         for(size_t part=0;part<p.parts.size();++part) {
             std::vector<double> angles = part<p.angles.size()?p.angles[part]:std::vector<double>{};
             double base=0;size_t aligned_first=0,aligned_count=0; // angles[aligned_first..+aligned_count) come from the aligned base
+            // angles[extra_first..) are the extra orientations of a large part; [hull_first..+hull_count) of them lay a hull edge along an axis
+            size_t extra_first=std::numeric_limits<size_t>::max(),hull_first=0,hull_count=0;
             if(angles.empty()) {
                 constexpr double tau=6.2831853071795864769;
                 // Uniform rotations start from the drawing orientation. With align_rotations a part
@@ -506,14 +512,58 @@ struct Geometry::Impl {
                         if(directions.size()>=4)break;
                     }
                 }
+                if(c.large_share>0) {
+                    // Large parts first: a part whose outline covers at least large_share of the sheet gets more
+                    // orientations, marked as extra. The directions of its four longest hull edges: laid along an
+                    // axis they are the orientations in which the part rests on a straight line with two points.
+                    // And a coarse grid, for the part that only fits diagonally between others.
+                    long double twice=0;
+                    const auto& ring=p.parts[part].outer;
+                    for(size_t i=0;i<ring.size();++i) {
+                        const auto& a=ring[i];const auto& b=ring[(i+1)%ring.size()];
+                        twice+=static_cast<long double>(a.x)*b.y-static_cast<long double>(b.x)*a.y;
+                    }
+                    const bool is_large=c.large_share>0&&std::abs(static_cast<double>(twice))/2>=c.large_share*p.width*p.height;
+                    if(is_large) {
+                        const double grid=c.large_grid;
+                        extra_first=hull_first=angles.size();
+                        auto outer=hull(path(ring,c.scale));
+                        std::vector<std::pair<long double,double>> edges;
+                        for(size_t i=0;i<outer.size();++i) {
+                            auto d=outer[(i+1)%outer.size()]-outer[i];
+                            edges.push_back({static_cast<long double>(d.x)*d.x+static_cast<long double>(d.y)*d.y,
+                                -std::atan2(static_cast<double>(d.y),static_cast<double>(d.x))});
+                        }
+                        std::stable_sort(edges.begin(),edges.end(),[](const auto& a,const auto& b){return a.first>b.first;});
+                        std::vector<double> directions;
+                        for(const auto& edge:edges) {
+                            const double a=std::remainder(edge.second,tau/4);
+                            if(std::any_of(directions.begin(),directions.end(),[&](double b){return std::abs(std::remainder(a-b,tau/4))<1e-6;}))continue;
+                            directions.push_back(a);
+                            for(int turn=0;turn<4;++turn) {
+                                const double angle=std::fmod(a+turn*tau/4+tau,tau);
+                                if(!std::any_of(angles.begin(),angles.end(),[&](double b){return std::abs(std::remainder(angle-b,tau))<1e-6;}))angles.push_back(angle);
+                            }
+                            if(directions.size()>=4)break;
+                        }
+                        hull_count=angles.size()-hull_first;
+                        if(grid>0)for(int k=0;k*grid<tau-1e-9;++k) {
+                            const double angle=k*grid;
+                            // A quarter of a degree, as for the aligned rotations: nearer than that an orientation is there already.
+                            if(!std::any_of(angles.begin(),angles.end(),[&](double b){return std::abs(std::remainder(angle-b,tau))<0.004363;}))angles.push_back(angle);
+                        }
+                    }
+                }
             }
             for(int mirrored=0;mirrored<((part<p.mirror.size()&&p.mirror[part])?2:1);++mirrored)
                 for(size_t angle_index=0;angle_index<angles.size();++angle_index) {
-                    // The mirror image of a part is aligned by the opposite turn.
+                    // The mirror image of a part is aligned by the opposite turn, and so are its hull edges.
                     const double a=mirrored&&angle_index>=aligned_first&&angle_index<aligned_first+aligned_count?
-                        std::remainder(angles[angle_index]-2*base,6.2831853071795864769):angles[angle_index];
+                        std::remainder(angles[angle_index]-2*base,6.2831853071795864769):
+                        mirrored&&angle_index>=hull_first&&angle_index<hull_first+hull_count?
+                        std::remainder(-angles[angle_index],6.2831853071795864769):angles[angle_index];
                     if(!std::isfinite(a))throw std::invalid_argument("nonfinite rotation");
-                    Variant v;v.part=static_cast<int>(part);v.angle=a;v.mirrored=mirrored!=0;
+                    Variant v;v.part=static_cast<int>(part);v.angle=a;v.mirrored=mirrored!=0;v.extra=angle_index>=extra_first?1:0;
                     v.shape=transformed(p.parts[part],a,v.mirrored);
                     std::shared_ptr<IntegerShape> shape;
                     try {shape=std::make_shared<IntegerShape>(material(v.shape,c.scale),proxy_tolerance,c.tight_proxies);}

@@ -8,9 +8,20 @@ Defines the sheets to nest onto (with optional holes) from closed polylines; sup
 
 - [⬇ sheets.ghx](files/sheets/sheets.ghx) (Grasshopper 1)
 
---8<-- "wiring_sheets.html"
+<figure class="shot" markdown>
+[![Rhino with five irregular nested sheets on the left and the Sheets definition in Grasshopper 1 on the right](img/sheets/workspace.webp)](img/sheets/workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the nested sheets in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![sheets — sheets_screenshot](img/sheets/sheets_screenshot.png)
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with Sheets, Geometry and OpenNest2](img/sheets/sheets_canvas.webp)](img/sheets/sheets_canvas.webp){ target=_blank }
+<figcaption markdown>Three outlines with holes go into **Polylines**. **Gap**, **Rows**, **Copies** and **Offset** have sliders.</figcaption>
+</figure>
+
+<figure class="shot" markdown>
+[![Square parts nested on five irregular sheets with holes](img/sheets/sheets_rhino.webp)](img/sheets/sheets_rhino.webp){ target=_blank }
+<figcaption markdown>Irregular sheets. The solver keeps the parts out of the holes, and **Offset** keeps them away from the edges.</figcaption>
+</figure>
 
 ## Inputs
 

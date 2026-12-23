@@ -283,6 +283,13 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
 !!! warning "git pull after every push to main"
     CI pushes a release commit (version bump + refreshed packages) back to `main`, so your local `main` falls behind after each push. Run `git pull --rebase` before your next push.
 
+### MCP server
+
+`mcp/` holds the Python package `opennest-mcp` ([Claude (MCP)](mcp.md)). It has its own workflow, `.github/workflows/mcp.yml`,
+which runs only for tags `mcp-v<version>`: tests, PyPI, then the MCP registry. For a new version change the number in
+`mcp/pyproject.toml`, `mcp/server.json`, `mcp/plugin/.claude-plugin/plugin.json` and `mcp/desktop/`. The solvers come from the
+released `compas_nest`.
+
 ## 8. Maintainer setup
 
 1. **Workflow permissions** — Settings → Actions → General → **Read and write permissions** (both workflows need `contents: write`).
@@ -296,7 +303,7 @@ The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this sit
 - **Trigger:** push to `main` touching `docs/**`, `mkdocs.yml`, or the workflow (also `workflow_dispatch`).
 - **What it does:** on `ubuntu-latest`, installs `mkdocs-material` and runs `mkdocs gh-deploy --force --no-history`, force-pushing a single-commit `gh-pages` branch that GitHub Pages serves.
 - **Example pages are generated:** the C++/C# example pages + the per-language download zips are produced by `tools/gen_example_docs.py` and `tools/pack_examples.py` — run them after changing an example under `examples/downloads/`.
-- **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results, and draws the wiring diagrams from the `.ghx` files. The output in `docs/_figures/` is committed. `gen_figures.py wiring` needs no engines. The script needs the Python package `shapely`.
+- **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results. The output in `docs/_figures/` is committed. The script needs the Python package `shapely`.
 - **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`. For a preview in the browser run `mkdocs serve` (`pip install mkdocs-material` first).
 
 The published site is at <https://petrasvestartas.github.io/OpenNest/>.

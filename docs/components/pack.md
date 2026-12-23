@@ -9,9 +9,29 @@ Lays objects out in a row, orienting each from 3D to 2D with a chosen spacing.
 - [⬇ pack_objects.ghx](files/pack/pack_objects.ghx) (Grasshopper 1)
 - [⬇ pack_objects.ghz](files/examples_gh2/pack/pack_objects.ghz) (Grasshopper 2)
 
-![pack — pack_objects](img/pack/pack_objects.png)
+=== "Grasshopper 1"
 
-![pack — pack_objects_screenshot](img/pack/pack_objects_screenshot.png)
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with Pack Objects](img/pack/pack_objects_canvas.webp)](img/pack/pack_objects_canvas.webp){ target=_blank }
+    <figcaption markdown>The objects go in with one plane each. Click a picture to see it in full size.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Coloured panels in rows](img/pack/pack_objects_rhino.webp)](img/pack/pack_objects_rhino.webp){ target=_blank }
+    <figcaption markdown>The panels lie flat, one row per branch.</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 2 definition with Pack Objects](img/pack/gh2_pack_objects_canvas.webp)](img/pack/gh2_pack_objects_canvas.webp){ target=_blank }
+    <figcaption markdown>The same in Grasshopper 2.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Coloured panels in rows](img/pack/gh2_pack_objects_rhino.webp)](img/pack/gh2_pack_objects_rhino.webp){ target=_blank }
+    <figcaption markdown>The same panels in Rhino.</figcaption>
+    </figure>
 
 Each data-tree branch becomes one row. Every branch needs as many planes as objects.
 

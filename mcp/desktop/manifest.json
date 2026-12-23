@@ -1,0 +1,31 @@
+{
+  "manifest_version": "0.4",
+  "name": "opennest",
+  "display_name": "OpenNest",
+  "version": "0.1.0",
+  "description": "Nest parts on sheets with little waste: DXF, SVG or plain shapes in, checked layout and picture out",
+  "author": { "name": "Petras Vestartas", "url": "https://github.com/petrasvestartas" },
+  "repository": { "type": "git", "url": "https://github.com/petrasvestartas/OpenNest.git" },
+  "homepage": "https://petrasvestartas.github.io/OpenNest/mcp/",
+  "documentation": "https://petrasvestartas.github.io/OpenNest/mcp/",
+  "support": "https://github.com/petrasvestartas/OpenNest/issues",
+  "license": "MIT",
+  "icon": "icon.png",
+  "keywords": ["nesting", "laser cutting", "cnc", "dxf", "svg"],
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": { "command": "uv", "args": ["run", "--directory", "${__dirname}", "src/server.py"] }
+  },
+  "tools": [
+    { "name": "inspect_parts", "description": "Read a drawing and list its parts and problems" },
+    { "name": "nest", "description": "Place parts on sheets with little waste" },
+    { "name": "compare_solvers", "description": "Run a job with every solver and compare" },
+    { "name": "pack_rows", "description": "Lay parts out in rows without nesting" },
+    { "name": "validate_layout", "description": "Check a layout for overlaps, spacing and margin" }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "python": ">=3.12" }
+  }
+}

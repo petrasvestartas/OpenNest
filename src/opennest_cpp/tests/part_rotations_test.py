@@ -3,7 +3,8 @@
     python part_rotations_test.py path/to/nfp_nest.so
 
 Rule: 0 = the solver's own setting; N > 0 = only multiples of 360/N degrees; 1 = never turned.
-Covers a mixed nest (limited and free parts together), the rectangle fast path, and All Rotations on/off.
+Covers a mixed nest (limited and free parts together), the rectangle fast path, and All Rotations on/off. A long
+part that fits the sheet at one of its own steps only must be placed there, however many steps it has.
 """
 import ctypes as C
 import math
@@ -53,6 +54,31 @@ RECT = [(0, 0), (90, 0), (90, 30), (0, 30)]
 STRIP = [(0, 0), (130, 0), (130, 25), (0, 25)]
 
 
+PLATE = [(0, 0), (1250, 0), (1250, 100), (0, 100)]         # on 1200 x 800: fits at 22 to 35 degrees only
+CUT = [(0, 0), (1250, 0), (1250, 90), (1240, 100), (0, 100)]  # the same, not a rectangle
+
+
+def tilted_only(lib):
+    """Number of wrong results for parts that fit a sheet at some of their steps only."""
+    bad = total = 0
+    small = [(0, 0), (200, 0), (200, 150), (0, 150)]
+    for shape in (PLATE, CUT):
+        for limit in (1, 2, 4, 8, 9, 12, 13, 16, 36, 72, 360):
+            fits = any(1250 * abs(math.cos(a)) + 100 * abs(math.sin(a)) < 1200 and
+                       1250 * abs(math.sin(a)) + 100 * abs(math.cos(a)) < 800
+                       for a in (2 * math.pi * k / limit for k in range(limit)))
+            for all_rot in (0, 1):
+                for seed in (1, 2, 3):
+                    for parts, rots, qty in (([shape], [limit], [1]), ([shape, small], [limit, 1], [2, 3])):
+                        got = solve(lib, parts, rots, qty, 4, seed, all_rot, sheet=(1200, 800), sheets=3)
+                        placed = [a for i, a in got if i == 0]
+                        total += 1
+                        bad += len(placed) != (qty[0] if fits else 0) or any(off_grid(a, limit) for a in placed) or \
+                            len(got) - len(placed) != sum(qty[1:])
+    print(f"{'FAIL' if bad else 'ok  '} parts that only fit tilted: {bad} of {total} jobs wrong")
+    return bad
+
+
 def main():
     lib = C.CDLL(sys.argv[1])
     bad = 0
@@ -79,6 +105,7 @@ def main():
         bad += wrong > 0
         extra = f", free parts used {len(free)} angles" if free else ""
         print(f"{'FAIL' if wrong else 'ok  '} {name}: {wrong} of {seen} placed parts at a forbidden angle{extra}")
+    bad += tilted_only(lib)
     return 1 if bad else 0
 
 

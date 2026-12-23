@@ -4,15 +4,116 @@ All notable changes to **OpenNest**, newest first. Version numbers match the Yak
 Manager releases (`https://yak.rhino3d.com/packages/opennest`) and the `v<version>` git tags /
 GitHub Releases. Each entry describes what the release actually changed.
 
-> New releases are appended automatically by the publish workflow (it lists the commits made since
-> the previous tag), so a clear commit subject per push becomes the changelog line — refine an entry
-> here anytime if you want more detail.
+> Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
+> entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
 - **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into
   cutting lines in which every shared line appears once, joined to as few polylines as possible, and reports the length saved.
+- Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
+  with any limit, other parts with more than 8 angles.
+- Fixed: OpenNest2 could give a slightly different layout for the same input and seed, depending on the timing of the processor
+  threads. A layout can differ from the one of 2.97 with the same seed; packing and speed are the same on average.
+- Rhino 9 packages list the Grasshopper 2 components, so that Grasshopper can find OpenNest for a file that needs it.
+- Documentation: screenshots of every Grasshopper definition and of its result in Rhino, and a page about
+  [parts longer than the sheet](docs/components/long_parts.md) with an example file for Grasshopper 1 and 2.
+- Example files: new ones for OpenNest3D and Transform Object; OpenNestCollision, Inscribe Circle and Unroll for Grasshopper 2 and
+  the two collision examples for Grasshopper 1 are repaired.
 
 ## [2.97.0.0] - 2026-12-22
+- **New: Grasshopper 2 loads by itself in Rhino 9 for Windows.** The Package Manager is all you need; nothing has to be loaded
+  by hand any more. On a Mac the manual step stays for now.
+- **Fixed: OpenNest2 and OpenNestCollision in Grasshopper 2** stopped with an error when Options was not connected, and in
+  files saved with an older release. Pack Objects had the same problem with older files.
+- Fixed: a part longer than the sheet that fits only at an angle was left out ([#11](https://github.com/petrasvestartas/OpenNest/issues/11)).
+  Keep Rotations empty (0) for such a part; the warning about parts left out now says so.
+- Grasshopper 1 and the Rhino command are built for Rhino 8 only and also run in Rhino 9; only Grasshopper 2 is built for Rhino 9.
+- OpenNest Constructive is not shown in the OpenNest tab when its solver library is missing, as in the released packages.
+- Fixed: the C# console examples passed too short a parameter struct to the solver.
+- docs: two new Grasshopper examples: `rotation_per_part.ghx` (fixed, limited and free groups in one nest) and `order_of_parts.ghx`
+  (Keep Order and Input Order), and a C++ and C# example with a rotation limit per part and a fixed order
+- **Fixed: a stopped OpenNestCollision run lost parts.** Stopping a large job could take half a minute longer and leave out
+  parts that fitted. It now ends within a few seconds and keeps every part.
+- **Fixed: the whole-job modes of OpenNestCollision keep the time limit.**
+- Changed: OpenNest1, OpenNest2 and the Rhino command need about a third less computing time, OpenNestCollision about a
+  quarter less. The angle reported for symmetric parts such as rectangles can differ from before.
+- **Changed: OpenNest3D is much faster** (48 to 286 times on seven test jobs) and gives the same layouts.
+- **Fixed: a part with more than about 1000 curves lost the rest of them** when its curves were sorted.
+- Changed: Rhino redraws the live preview only when the layout has changed; Rhino Objects finds the outline of an object faster.
+- feat(constructive): the part-by-part solver gives the same layouts faster, most of all with holes in parts; new search options, off by default; it now builds on Linux
+- feat(constructive): a longer search over whole layouts, strip packing along one direction, rotations aligned to tilted parts, and simplified outlines that keep notches and straight edges exactly; all off by default and not yet used by the Grasshopper components
+- fix(collision): with a sheet margin smaller than half the spacing, parts could stand slightly closer than the margin to the corners of a sheet hole
+- fix(collision): a time limit now also covers the passes after the nest
+- **Fixed: OpenNest1, OpenNest2 and the Rhino command could place a part inside another one.** It happened mostly with
+  parts whose edges fit exactly against each other and no spacing. Versions 2.91 to 2.96 are affected. Layouts can
+  differ from before for the same seed.
+- **Fixed: OpenNestCollision could turn parts with fixed or limited rotations** when it filled part holes and gaps on
+  the sheets. It now keeps the Rotations limit of every part.
+- Fixed: OpenNestCollision left out parts although they still fitted, failed the whole nest when one part fitted only in
+  a rotation it may not use, and could close deep narrow notches of a part. Layouts can differ from before.
+- **Changed: exact nesting of curves with many points is much faster in OpenNest1, OpenNest2 and the Rhino command**
+  (about 30 times on test jobs with 120 to 240 points per outline).
+- **Changed: Packing "Bottom Left" now is a bottom-left packing** in OpenNest1, OpenNest2 and the Rhino command: every
+  part as far left as possible, then as low as possible. Until now it gave the same layout as Squeeze, so files that
+  use it get another layout; choose Squeeze to get the old one.
+- **Changed: Spacing in the Rhino command also applies to the sheet edge**, as in OpenNest1. Before, parts could touch
+  the edge. Nothing changes with Spacing 0.
+- **New: Keep Order on Geometry** (default off). It keeps the parts of a flat list in the order you supply them;
+  without it the largest part comes first.
+- Fixed: opening a Grasshopper 1 file in Grasshopper 2 lost the wires to Attributes of Geometry.
+- **Fixed: sheets of different sizes.** OpenNest1, OpenNest2 and the Rhino command stopped at the first sheet that took
+  no part, so nothing was placed when a small sheet came first. They now go on with the next sheet of another shape.
+- Fixed: a rectangle that fits on the sheet only diagonally was never placed when all parts were rectangles
+  ([#11](https://github.com/petrasvestartas/OpenNest/issues/11)).
+- Changed: the fast outline mode (exact_nfp 0) now follows the size of the parts, so small parts keep their notches.
+- **Changed: Copies in Grasshopper 1.** A shorter Copies list now repeats as a pattern in Geometry, Geometry
+  (Surfaces) and Geometry (Rhino), as in Grasshopper 2: 2, 3 over five parts gives 2, 3, 2, 3, 2. Before, the
+  missing parts got the first value (2, 3, 2, 2, 2) or, in Geometry (Rhino), every part got 1. **Definitions
+  with a list shorter or longer than the number of parts can nest different quantities.** One value, or one
+  per part, works as before (in Geometry (Rhino) one value now applies to all parts).
+- Fixed: with "Memory load *.GHA assemblies using COFF byte arrays" ticked in GrasshopperDeveloperSettings, the
+  solvers did not find their library and gave no result (Rhino 8 with .NET; Rhino on .NET Framework still needs
+  the box unticked).
+- Fixed: OpenNest1, OpenNest2 and OpenNestCollision ended without output and without a message when a solve
+  failed. They now show the reason, and how many parts were left out.
+- Fixed: Geometry (Surfaces) in definitions from older versions, including the example file, stopped with
+  "GetDataTree() can only be called on a parameter with access set to GH_ParamAccess.tree".
+- Fixed: empty, invalid or open curves and surfaces without a boundary stopped the Sheets and Geometry components
+  with "Object reference not set". They are now left out and named in a warning. An open sheet polyline is closed.
+- Sheets and Sheets (Surfaces) take curved outlines. OpenNest1 takes circles, rectangles and extrusions, which it
+  left out without a message.
+- Fixed: Rhino Objects stopped on deleted objects and on outlines that are all curved. Components no longer need an open
+  document, for example in Rhino.Compute; only Text and baking do.
+- Fixed: Unroll read text only when points were connected too, and did not take a surface.
+- Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
+- Fixed: OpenNest1 with Tolerance 0 nested the convex hull of every part, so notches were lost. 0 now means outlines
+  as drawn. Layouts made with 0 change.
+- Fixed: ESC during a batch nest with OpenNestCollision ended only the running batch. It now stops all of them.
+- **Fixed: batches that share a sheet branch** were placed on top of each other, in OpenNest2 and OpenNestCollision.
+  Every batch without its own sheet branch now gets a copy of the last one, placed to the right of all sheets. **In
+  definitions with several geometry branches and one sheet branch, the second and later batches move.** Definitions
+  with one sheet branch per batch do not change.
+- **Fixed: Sheets output of OpenNest1 and OpenNest2 (Grasshopper 1).** It listed the first sheets, even if others were
+  used, for example when no part fits on a small first sheet. It now lists the sheets that hold parts, and Sheet Id
+  counts through that list. **Sheets and Sheet Id change in definitions where an earlier sheet stays empty.** The
+  placement of the parts does not.
+- Fixed: Pack Objects ignored the tolerance value. Above 0 it now tries turns in steps of that angle.
+- Changed: Box Packing uses a new packer. It fills containers better, has no size limit, and leaves out boxes
+  that do not fit (with a warning) instead of returning nothing.
+- **Changed: Grasshopper 2 needs Rhino 9.** The plug-in is built for the released Grasshopper 2. The packages for Rhino 8 no
+  longer contain Grasshopper 2 files. Grasshopper 1 works in Rhino 8 and 9 as before.
+- **Changed: the options of OpenNest2 and OpenNestCollision in Grasshopper 2 are in the input panel** of the component, no
+  longer on the component. They are now saved in the file. Batch and Sheet Font are gone there, they had no effect.
+- Fixed: opening a Grasshopper 1 file in Grasshopper 2 mixed up Options and Iterations of the solvers and lost the wires
+  to Rotations, to more than one Attributes input, to more than two Merge inputs, and Nest Options.
+- **Fixed: surfaces with curved edges disappeared without a message** in Sheets (Surfaces) and Geometry (Surfaces) of
+  Grasshopper 2. Curves and surfaces that cannot be used are now named in a warning.
+- Fixed: Transform Object in Grasshopper 2 moved the object again with every solution. It now moves it once each time Run
+  turns true, and Undo takes it back. Text no longer writes to the Rhino document.
+- OpenNest1 in Grasshopper 2 can be cancelled. Merge in Grasshopper 2 has a + for more inputs.
+- Grasshopper 2 icons follow the light and dark theme.
+
+### Commits
 - ci: the Yak tool also needs the .NET 10 desktop runtime
 - build: Grasshopper 1 and the Rhino command for Rhino 8 only, Grasshopper 2 for Rhino 9; current Yak tool
 - docs: example files tried in Rhino 9; hide OpenNest Constructive when its solver library is missing
@@ -158,99 +259,6 @@ GitHub Releases. Each entry describes what the release actually changed.
 - feat(service): OpenNest web service, browser page and session_viewer previews
 - wip: solver, Grasshopper and benchmark work from Oct 2026
 - feat(opennest_job): headless JSON job runner for Linux/Windows servers
-
-## [Unreleased]
-- **New: Grasshopper 2 loads by itself in Rhino 9 for Windows.** The Package Manager is all you need; nothing has to be loaded
-  by hand any more. On a Mac the manual step stays for now.
-- **Fixed: OpenNest2 and OpenNestCollision in Grasshopper 2** stopped with an error when Options was not connected, and in
-  files saved with an older release. Pack Objects had the same problem with older files.
-- Fixed: a part longer than the sheet that fits only at an angle was left out ([#11](https://github.com/petrasvestartas/OpenNest/issues/11)).
-  Keep Rotations empty (0) for such a part; the warning about parts left out now says so.
-- Grasshopper 1 and the Rhino command are built for Rhino 8 only and also run in Rhino 9; only Grasshopper 2 is built for Rhino 9.
-- OpenNest Constructive is not shown in the OpenNest tab when its solver library is missing, as in the released packages.
-- Fixed: the C# console examples passed too short a parameter struct to the solver.
-- docs: two new Grasshopper examples: `rotation_per_part.ghx` (fixed, limited and free groups in one nest) and `order_of_parts.ghx`
-  (Keep Order and Input Order), and a C++ and C# example with a rotation limit per part and a fixed order
-- **Fixed: a stopped OpenNestCollision run lost parts.** Stopping a large job could take half a minute longer and leave out
-  parts that fitted. It now ends within a few seconds and keeps every part.
-- **Fixed: the whole-job modes of OpenNestCollision keep the time limit.**
-- Changed: OpenNest1, OpenNest2 and the Rhino command need about a third less computing time, OpenNestCollision about a
-  quarter less. The angle reported for symmetric parts such as rectangles can differ from before.
-- **Changed: OpenNest3D is much faster** (48 to 286 times on seven test jobs) and gives the same layouts.
-- **Fixed: a part with more than about 1000 curves lost the rest of them** when its curves were sorted.
-- Changed: Rhino redraws the live preview only when the layout has changed; Rhino Objects finds the outline of an object faster.
-- feat(constructive): the part-by-part solver gives the same layouts faster, most of all with holes in parts; new search options, off by default; it now builds on Linux
-- feat(constructive): a longer search over whole layouts, strip packing along one direction, rotations aligned to tilted parts, and simplified outlines that keep notches and straight edges exactly; all off by default and not yet used by the Grasshopper components
-- fix(collision): with a sheet margin smaller than half the spacing, parts could stand slightly closer than the margin to the corners of a sheet hole
-- fix(collision): a time limit now also covers the passes after the nest
-- **Fixed: OpenNest1, OpenNest2 and the Rhino command could place a part inside another one.** It happened mostly with
-  parts whose edges fit exactly against each other and no spacing. Versions 2.91 to 2.96 are affected. Layouts can
-  differ from before for the same seed.
-- **Fixed: OpenNestCollision could turn parts with fixed or limited rotations** when it filled part holes and gaps on
-  the sheets. It now keeps the Rotations limit of every part.
-- Fixed: OpenNestCollision left out parts although they still fitted, failed the whole nest when one part fitted only in
-  a rotation it may not use, and could close deep narrow notches of a part. Layouts can differ from before.
-- **Changed: exact nesting of curves with many points is much faster in OpenNest1, OpenNest2 and the Rhino command**
-  (about 30 times on test jobs with 120 to 240 points per outline).
-- **Changed: Packing "Bottom Left" now is a bottom-left packing** in OpenNest1, OpenNest2 and the Rhino command: every
-  part as far left as possible, then as low as possible. Until now it gave the same layout as Squeeze, so files that
-  use it get another layout; choose Squeeze to get the old one.
-- **Changed: Spacing in the Rhino command also applies to the sheet edge**, as in OpenNest1. Before, parts could touch
-  the edge. Nothing changes with Spacing 0.
-- **New: Keep Order on Geometry** (default off). It keeps the parts of a flat list in the order you supply them;
-  without it the largest part comes first.
-- Fixed: opening a Grasshopper 1 file in Grasshopper 2 lost the wires to Attributes of Geometry.
-- **Fixed: sheets of different sizes.** OpenNest1, OpenNest2 and the Rhino command stopped at the first sheet that took
-  no part, so nothing was placed when a small sheet came first. They now go on with the next sheet of another shape.
-- Fixed: a rectangle that fits on the sheet only diagonally was never placed when all parts were rectangles
-  ([#11](https://github.com/petrasvestartas/OpenNest/issues/11)).
-- Changed: the fast outline mode (exact_nfp 0) now follows the size of the parts, so small parts keep their notches.
-- **Changed: Copies in Grasshopper 1.** A shorter Copies list now repeats as a pattern in Geometry, Geometry
-  (Surfaces) and Geometry (Rhino), as in Grasshopper 2: 2, 3 over five parts gives 2, 3, 2, 3, 2. Before, the
-  missing parts got the first value (2, 3, 2, 2, 2) or, in Geometry (Rhino), every part got 1. **Definitions
-  with a list shorter or longer than the number of parts can nest different quantities.** One value, or one
-  per part, works as before (in Geometry (Rhino) one value now applies to all parts).
-- Fixed: with "Memory load *.GHA assemblies using COFF byte arrays" ticked in GrasshopperDeveloperSettings, the
-  solvers did not find their library and gave no result (Rhino 8 with .NET; Rhino on .NET Framework still needs
-  the box unticked).
-- Fixed: OpenNest1, OpenNest2 and OpenNestCollision ended without output and without a message when a solve
-  failed. They now show the reason, and how many parts were left out.
-- Fixed: Geometry (Surfaces) in definitions from older versions, including the example file, stopped with
-  "GetDataTree() can only be called on a parameter with access set to GH_ParamAccess.tree".
-- Fixed: empty, invalid or open curves and surfaces without a boundary stopped the Sheets and Geometry components
-  with "Object reference not set". They are now left out and named in a warning. An open sheet polyline is closed.
-- Sheets and Sheets (Surfaces) take curved outlines. OpenNest1 takes circles, rectangles and extrusions, which it
-  left out without a message.
-- Fixed: Rhino Objects stopped on deleted objects and on outlines that are all curved. Components no longer need an open
-  document, for example in Rhino.Compute; only Text and baking do.
-- Fixed: Unroll read text only when points were connected too, and did not take a surface.
-- Fixed: Inscribed Circle rounded coordinates to whole units, so small outlines gave wrong or no circles.
-- Fixed: OpenNest1 with Tolerance 0 nested the convex hull of every part, so notches were lost. 0 now means outlines
-  as drawn. Layouts made with 0 change.
-- Fixed: ESC during a batch nest with OpenNestCollision ended only the running batch. It now stops all of them.
-- **Fixed: batches that share a sheet branch** were placed on top of each other, in OpenNest2 and OpenNestCollision.
-  Every batch without its own sheet branch now gets a copy of the last one, placed to the right of all sheets. **In
-  definitions with several geometry branches and one sheet branch, the second and later batches move.** Definitions
-  with one sheet branch per batch do not change.
-- **Fixed: Sheets output of OpenNest1 and OpenNest2 (Grasshopper 1).** It listed the first sheets, even if others were
-  used, for example when no part fits on a small first sheet. It now lists the sheets that hold parts, and Sheet Id
-  counts through that list. **Sheets and Sheet Id change in definitions where an earlier sheet stays empty.** The
-  placement of the parts does not.
-- Fixed: Pack Objects ignored the tolerance value. Above 0 it now tries turns in steps of that angle.
-- Changed: Box Packing uses a new packer. It fills containers better, has no size limit, and leaves out boxes
-  that do not fit (with a warning) instead of returning nothing.
-- **Changed: Grasshopper 2 needs Rhino 9.** The plug-in is built for the released Grasshopper 2. The packages for Rhino 8 no
-  longer contain Grasshopper 2 files. Grasshopper 1 works in Rhino 8 and 9 as before.
-- **Changed: the options of OpenNest2 and OpenNestCollision in Grasshopper 2 are in the input panel** of the component, no
-  longer on the component. They are now saved in the file. Batch and Sheet Font are gone there, they had no effect.
-- Fixed: opening a Grasshopper 1 file in Grasshopper 2 mixed up Options and Iterations of the solvers and lost the wires
-  to Rotations, to more than one Attributes input, to more than two Merge inputs, and Nest Options.
-- **Fixed: surfaces with curved edges disappeared without a message** in Sheets (Surfaces) and Geometry (Surfaces) of
-  Grasshopper 2. Curves and surfaces that cannot be used are now named in a warning.
-- Fixed: Transform Object in Grasshopper 2 moved the object again with every solution. It now moves it once each time Run
-  turns true, and Undo takes it back. Text no longer writes to the Rhino document.
-- OpenNest1 in Grasshopper 2 can be cancelled. Merge in Grasshopper 2 has a + for more inputs.
-- Grasshopper 2 icons follow the light and dark theme.
 
 ## [2.96.0.0] - 2026-09-07
 - Add GitHub Sponsors FUNDING.yml

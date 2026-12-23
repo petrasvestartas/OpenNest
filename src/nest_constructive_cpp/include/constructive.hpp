@@ -10,7 +10,8 @@ struct Point { double x=0, y=0; };
 using Ring = std::vector<Point>;
 struct Shape { Ring outer; std::vector<Ring> holes; };
 struct Bounds { double min_x=0,min_y=0,max_x=0,max_y=0; };
-struct Variant { int part=0; double angle=0; bool mirrored=false; Shape shape; Bounds bounds; double area=0; };
+struct Variant { int part=0; double angle=0; bool mirrored=false; Shape shape; Bounds bounds; double area=0;
+                 int extra=0; }; // extra: 1 an added orientation of a large part (Config::large_share)
 struct Placement { int part=0,copy=0,sheet=0,variant=0; double x=0,y=0; };
 struct Problem {
     std::vector<Shape> parts;
@@ -48,6 +49,14 @@ struct Config {
     double proxy_tolerance=0;       // largest distance between proxy and exact outline, model units; 0: min(width,height)/2000
     int layout_force=-1;            // layout search, forced entry: a stalled search lets a waiting part enter among the first
                                     // `layout_force` places of a sheet, whatever it displaces; 0 off, -1 the default of the search
+    // Large parts first. Zero reproduces the earlier search exactly.
+    double large_share=0;           // >0: a part without an angle list whose outline covers at least this share of the sheet
+                                    // also gets the directions of its four longest hull edges and a grid of `large_grid` as
+                                    // extra orientations. The constructions do not use them. The layout search first places
+                                    // these parts alone, where trying many orientations is cheap, and then never gives them
+                                    // up while it fills the sheets with the other parts.
+    double large_grid=0.17453292519943295; // grid of the extra orientations in radians (10 degrees); 0: no grid
+    double large_time=0.3;          // largest share of the layout-search time that placing the large parts alone may take
 };
 using Stop = std::function<bool()>;
 struct GeometryStats { std::uint64_t hits=0,misses=0; };
@@ -75,6 +84,8 @@ struct Result {
     int refill_added=0;
     long long layout_moves=0,layout_improvements=0; // layout search: evaluated moves, new best layouts
     long long layout_entries=0;                     // layout search: forced entries of parts that stayed out
+    int large_requested=0,large_placed=0;           // large parts first: copies of large parts, and how many of them
+                                                    // the first phase placed alone (0, 0: the phase did not run)
     bool cancelled=false;
     double elapsed=0;
     GeometryStats geometry;

@@ -9,11 +9,23 @@ Prepares parts for nesting: separates outlines (with holes) from attached attrib
 - [⬇ geometry.ghx](files/geometry/geometry.ghx) (Grasshopper 1)
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
 
---8<-- "wiring_geometry.html"
+<figure class="shot" markdown>
+[![Rhino with three nested parts on the left and the Geometry definition in Grasshopper 1 on the right](img/geometry/workspace.webp)](img/geometry/workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the nested parts in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![geometry — geometry_screenshot](img/geometry/geometry_screenshot.png)
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with Geometry, its outlines and its attributes](img/geometry/geometry_canvas.webp)](img/geometry/geometry_canvas.webp){ target=_blank }
+<figcaption markdown>The outlines go into **Outlines** and the engraving into **Attributes**, both as data trees: branch i of one belongs to branch i of the other.</figcaption>
+</figure>
 
-![geometry — geometry_simplification_screenshot](img/geometry/geometry_simplification_screenshot.png)
+<figure class="shot" markdown>
+[![Three nested parts with holes, engraving lines and points](img/geometry/geometry_rhino.webp)](img/geometry/geometry_rhino.webp){ target=_blank }
+<figcaption markdown>The nested parts keep their hole, their engraving lines and their points. The sheet goes on to the right.</figcaption>
+</figure>
+
+!!! tip "A part longer than the sheet"
+    Leave **Rotations** empty (Grasshopper 1) or 0 (Grasshopper 2). A number is a limit: see [Parts longer than the sheet](long_parts.md).
 
 ## Inputs
 
