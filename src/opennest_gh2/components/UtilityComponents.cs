@@ -203,7 +203,8 @@ namespace opennest_gh2.components
             access.SetItem(1, report.Csv);
             access.SetTwig(2, report.Used.ToArray());
             access.SetTwig(3, report.Free.Where(c => c != null).ToArray());
-            access.SetTwig(4, report.Rests(NestGh2Util.First(access, 7, 0.0), NestGh2Util.First(access, 8, 0.0)).Where(c => c != null).ToArray());
+            if (Parameters.OutputCount > 4)   // a file of 2.104 to 2.107 has no Rest
+                access.SetTwig(4, report.Rests(NestGh2Util.First(access, 7, 0.0), NestGh2Util.First(access, 8, 0.0)).Where(c => c != null).ToArray());
 
             if (!NestGh2Util.First(access, 6, false)) return;
             string file = NestGh2Util.First(access, 5, "");
