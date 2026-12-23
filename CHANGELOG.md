@@ -7,6 +7,13 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- OpenNest1/2: parts that fit into the holes of other parts go there, several to a hole and tightly. Every hole is nested as a small
+  sheet first (every allowed angle, exact fit included) and a part with its filled holes is then placed as one block; the layout
+  is taken only with fewer parts left out, fewer sheets or, with as many, no more length. Four frames with sixteen squares for
+  their holes: one sheet instead of two. Jobs without holes are unchanged; a job with fillable holes takes longer (measured: up to
+  two thirds).
+
 ## [2.107.0.0] - 2026-12-23
 - Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or
   inches. Jobs with sheets below 100 units are now solved enlarged, by the same rule as the other solvers. Files in millimetres
