@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------------------------------
-  # 1) macOS: build the three engines as UNIVERSAL dylibs (Intel x86_64 + Apple Silicon arm64) and upload
+  # 1) macOS: build the four engines as UNIVERSAL dylibs (Intel x86_64 + Apple Silicon arm64) and upload
   #    them. The Windows job then assembles the -mac Yak package with yak.exe (yak can tag either platform).
   # ---------------------------------------------------------------------------------------------------
   mac:
@@ -49,6 +49,8 @@ jobs:
           cmake --build src/opennest_cpp/build --target nfp_nest -j3
           cmake -S src/nest_physics_cpp -B src/nest_physics_cpp/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
           cmake --build src/nest_physics_cpp/build --target nest_physics -j3
+          cmake -S src/nest_constructive_cpp -B src/nest_constructive_cpp/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
+          cmake --build src/nest_constructive_cpp/build --target nest_constructive -j3
           cmake -S src/nest_spectral_cpp -B src/nest_spectral_cpp/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
           cmake --build src/nest_spectral_cpp/build --target nest_spectral -j3
 
@@ -58,6 +60,7 @@ jobs:
           mkdir -p mac_out
           cp src/opennest_cpp/build/nfp_nest.dylib          mac_out/
           cp src/nest_physics_cpp/build/nest_physics.dylib  mac_out/
+          cp src/nest_constructive_cpp/build/nest_constructive.dylib mac_out/
           cp src/nest_spectral_cpp/build/nest_spectral.dylib mac_out/
           for f in mac_out/*.dylib; do echo "== $f =="; lipo -archs "$f"; done
 
@@ -124,7 +127,7 @@ jobs:
         with:
           dotnet-version: '9.0.x'   # SDK 8 stops with NU1107 on opennest_gh2
 
-      # ---- 3) Build the three native engines FROM SOURCE (Windows x64) ----
+      # ---- 3) Build the four native engines FROM SOURCE (Windows x64) ----
       - name: Build nfp_nest.dll
         run: |
           cmake -S src/opennest_cpp -B src/opennest_cpp/build -A x64
@@ -134,6 +137,11 @@ jobs:
         run: |
           cmake -S src/nest_physics_cpp -B src/nest_physics_cpp/build -A x64
           cmake --build src/nest_physics_cpp/build --config Release --target nest_physics
+
+      - name: Build nest_constructive.dll
+        run: |
+          cmake -S src/nest_constructive_cpp -B src/nest_constructive_cpp/build -A x64
+          cmake --build src/nest_constructive_cpp/build --config Release --target nest_constructive
 
       - name: Build nest_spectral.dll
         run: |
@@ -206,7 +214,7 @@ jobs:
       #           * The package ROOT must contain NO .rhp/.gha — RH-76604: "For yak packages, it will only do
       #             this if there are no .rhp/.gha files directly in its root package folder." One stray
       #             root-level .gha silently disables the whole framework-folder mechanism.
-      #           * Each folder must be a COMPLETE payload: the .gha + its managed deps + the three native
+      #           * Each folder must be a COMPLETE payload: the .gha + its managed deps + the four native
       #             engines + the command .rhp (+ .deps/.runtimeconfig). Nothing is shared from the root.
       #           * Folder names are the dotnet SDK's own TFM directory names. `net7.0` is what both McNeel
       #             examples use and it roll-forwards (McNeel QA on RH-84510: "Works well for net7.0/net48 and
@@ -224,7 +232,7 @@ jobs:
           # and consumed by step 7, which re-checks the SHIPPED zip against it.
           $script:layout = @()
           # Stages ONE complete, self-sufficient runtime payload into $dest: the GH1 .gha with the managed
-          # dependencies its TFM needs, the three native engines, and the Rhino command .rhp. Called once for a
+          # dependencies its TFM needs, the four native engines, and the Rhino command .rhp. Called once for a
           # flat package, once per framework folder for a multi-targeted one.
           function Add-Payload($dest, $ghaDir, $cmdDir, $useDylibs) {
             if (-not (Test-Path "$ghaDir/opennest_2.gha"))         { throw "missing $ghaDir/opennest_2.gha - did the opennest_2 build cover this TFM?" }
@@ -234,7 +242,7 @@ jobs:
             # and ship the universal dylibs instead.
             Copy-Item "$ghaDir/*" $dest -Recurse -Force
             if ($useDylibs) {
-              Remove-Item "$dest/nfp_nest.dll","$dest/nest_physics.dll","$dest/nest_spectral.dll" -Force -ErrorAction SilentlyContinue
+              Remove-Item "$dest/nfp_nest.dll","$dest/nest_physics.dll","$dest/nest_constructive.dll","$dest/nest_spectral.dll" -Force -ErrorAction SilentlyContinue
               Copy-Item "mac_dylibs/*.dylib" $dest -Force
             }
             # Rhino command, built for Rhino 8 (runtimeconfig.json must be present for the .NET plug-in to start). It resolves opennest_2.gha out of its OWN folder
@@ -247,7 +255,7 @@ jobs:
             # A missing one is silently skipped there (Exists guard), and the P/Invokes would then throw
             # DllNotFoundException in Rhino — fail the release here instead.
             $ext = if ($useDylibs) { "dylib" } else { "dll" }
-            foreach ($e in @("nfp_nest", "nest_physics", "nest_spectral")) {
+            foreach ($e in @("nfp_nest", "nest_physics", "nest_constructive", "nest_spectral")) {
               if (-not (Test-Path "$dest/$e.$ext")) { throw "missing $dest/$e.$ext - the native engine never reached the package" }
             }
             # Record what this payload was built FROM so step 7 can diff the staged inputs against the files
@@ -348,7 +356,7 @@ jobs:
       #
       #         REPRODUCE: extract this step and step 6 from this YAML, run them over a tree containing
       #         src/opennest_{2,commands,gh2}/bin/Release/**, grasshopper_plugin/opennest_{win,mac}/ and a
-      #         mac_dylibs/ with the three dylibs, once per yak build, pointing GITHUB_WORKSPACE at the
+      #         mac_dylibs/ with the four dylibs, once per yak build, pointing GITHUB_WORKSPACE at the
       #         folder holding that yak. ----
       - name: Verify Yak package contents (framework payloads + guid keywords + distribution tag)
         shell: pwsh
@@ -381,7 +389,7 @@ jobs:
           #
           #         REPRODUCE: extract this step and step 6 from this YAML, run them over a tree containing
           #         src/opennest_{2,commands,gh2}/bin/Release/**, grasshopper_plugin/opennest_{win,mac}/ and a
-          #         mac_dylibs/ with the three dylibs, once per yak build, pointing GITHUB_WORKSPACE at the
+          #         mac_dylibs/ with the four dylibs, once per yak build, pointing GITHUB_WORKSPACE at the
           #         folder holding that yak. ----
           # ==============================================================================
 
@@ -486,7 +494,7 @@ jobs:
               foreach ($f in $requiredPayload) {
                 if (-not (Test-Path "$dir/$f")) { throw "$label is not a loadable payload - missing $f" }
               }
-              foreach ($e in @("nfp_nest", "nest_physics", "nest_spectral")) {
+              foreach ($e in @("nfp_nest", "nest_physics", "nest_constructive", "nest_spectral")) {
                 if (-not (Test-Path "$dir/$e.$($p.native)")) { throw "$label is missing native engine $e.$($p.native) - the P/Invokes would throw DllNotFoundException in Rhino" }
               }
               # Runtime identity. Two independent signals, so a copy/paste slip that stages the SAME .NET Core
@@ -511,8 +519,8 @@ jobs:
               }
               # Closure: everything the build emitted for this TFM has to be in the zip. Self-maintaining - it
               # follows whatever the SDK produced, so a new NuGet dependency is covered without editing a list.
-              # (On mac the three Windows engine .dll are deliberately swapped for .dylib, so skip those.)
-              $skip = if ($p.native -eq "dylib") { @("nfp_nest.dll", "nest_physics.dll", "nest_spectral.dll") } else { @() }
+              # (On mac the four Windows engine .dll are deliberately swapped for .dylib, so skip those.)
+              $skip = if ($p.native -eq "dylib") { @("nfp_nest.dll", "nest_physics.dll", "nest_constructive.dll", "nest_spectral.dll") } else { @() }
               $want = @(Get-RelFiles $p.ghaDir | Where-Object { $skip -notcontains $_ })
               $have = @(Get-RelFiles $dir)
               $miss = @($want | Where-Object { $have -notcontains $_ })
@@ -523,7 +531,7 @@ jobs:
             $gh2 = @(Get-RelFiles $root | Where-Object { $_ -like "*opennest_gh2.rhp" }) -join ", "
             $wantGh2 = @{ "yak_win_rh9" = "opennest_gh2.rhp"; "yak_mac_rh9" = "grasshopper2/opennest_gh2.rhp" }[$stage]
             if ($gh2 -ne "$wantGh2") { throw "$($y.Name): Grasshopper 2 plug-in expected at '$wantGh2', found '$gh2'" }
-            if ($wantGh2 -and [regex]::Matches((Get-Content "$root/manifest.yml" -Raw), '(?m)^\s*- ioid:').Count -lt 20) { throw "$($y.Name): the ids of the Grasshopper 2 components are missing in manifest.yml" }
+            if ($wantGh2 -and [regex]::Matches((Get-Content "$root/manifest.yml" -Raw), '(?m)^\s*- ioid:').Count -lt 23) { throw "$($y.Name): the ids of the Grasshopper 2 components are missing in manifest.yml" }
             # A multi-targeted package whose two .gha are byte-identical is one runtime shipped twice.
             if ($isMulti) {
               $h = @($wantFolders | ForEach-Object { (Get-FileHash "$root/$_/opennest_2.gha" -Algorithm SHA256).Hash })

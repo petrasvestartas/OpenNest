@@ -1,6 +1,6 @@
 # OpenNest Rhino commands (`opennest_commands.rhp`)
 
-Command-line (no Grasshopper) front-end for the two 2D nesting engines. A Grasshopper `.gha` **cannot**
+Command-line (no Grasshopper) front-end for the three 2D nesting engines. A Grasshopper `.gha` **cannot**
 expose Rhino commands, so these live in a separate Rhino plug-in (`.rhp`) that reuses the nesting code in
 `opennest_2` via a project reference. Both files install into the same folder from one Yak package.
 
@@ -9,9 +9,10 @@ There is one command, `OpenNest`. Its **Engine** option chooses the solver:
 | Engine | Method | Native DLL |
 |---|---|---|
 | Collision | penetration-depth overlap relaxation (`NpRun`) | `nest_physics.dll` / `np_nest` |
+| Constructive | part by part on equal rectangular sheets, for a given time (`NcRun`) | `nest_constructive.dll` / `nc_solve` |
 | NFP | NFP + genetic algorithm (`nest_lib.rhino_example`, `Engine="cpp"`) | `nfp_nest.dll` |
 
-Both engines reuse the **same** drivers the Grasshopper components use — no duplicated flatten/solve logic.
+All engines reuse the **same** drivers the Grasshopper components use — no duplicated flatten/solve logic.
 
 ## Workflow
 

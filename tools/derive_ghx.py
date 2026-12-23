@@ -4,7 +4,6 @@
     python tools/derive_ghx.py
 
   files/nest_options/nest_options.ghx                    <- opennest2.ghx + a NestOptions component
-  files/opennest_constructive/opennest_constructive_untested.ghx  <- opennestcollision.ghx, solver swapped
   files/opennest2/order_of_parts.ghx                              <- rotation_per_part.ghx, opennest2.ghx, opennest1.ghx
   files/cut_lines/cut_lines.ghx                                   <- rotation_per_part.ghx, opennest2.ghx + Cut Lines
 
@@ -140,7 +139,7 @@ def nest_options():
     d.list.append(component(
         "nest_options", "9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4", "NestOptions", "NestOptions",
         "Builds the option strings for a nesting solver. Wire the output into the solver component's Options input.", 230, 430,
-        [opt("Solver", -1, "-1 = Auto (follow the wired solver); 0 = OpenNest2; 1 = OpenNestCollision."),
+        [opt("Solver", -1, "-1 = Auto (follow the wired solver); 0 = OpenNest2; 1 = OpenNestCollision; 2 = OpenNestConstructive."),
          opt("Rotations", 8, "Orientations each part may try (360/n). Range 1-3600. Default 4."),
          opt("Packing", 1, "0=Box, 1=Gravity, 2=Squeeze, 3=Bottom Left. Default 1."),
          opt("Seed", 30, "Random seed (same seed = same result). Default 30."),
@@ -158,30 +157,6 @@ def nest_options():
     count.text = "1"
     target.set("count", str(len(target)))
     d.save("nest_options/nest_options.ghx")
-
-
-def constructive():
-    d = Definition("opennest_collision/opennestcollision.ghx")
-    old = d.find("OpenNestCollision")
-    iterations = d.value(d.param(old, "param_input", "Iterations"), "Source")
-    toggle = d.value(d.param(old, "param_input", "Run"), "Source")
-    for o in list(d.list):      # drop the old solver and the slider that only fed its Iterations input
-        if o is old or any(i.get("name") == "InstanceGuid" and i.text == iterations for i in o.iter("item")):
-            d.list.remove(o)
-    d.list.append(component(
-        "constructive", "7b25f695-9c08-4f48-8b9c-872a720628d1", "OpenNest Constructive", "Constructive",
-        "Constructive search on identical rectangular sheets. Run starts on a rising edge.", 540, 56,
-        [("Sheets", "Sheets", "Prepared OpenNest Sheets.", 0, None, d.output("Sheets", "Sheets"), False),
-         ("Geometry", "Geometry", "Prepared OpenNest Geometry.", 0, None, d.output("Geometry", "Geometry"), False),
-         ("Seconds", "Seconds", "Deadline in seconds.", 0, 30.0, None, False),
-         ("Angles", "Angles", "Allowed orientations in degrees. Empty = 0, 45, ... 315.", 1, None, None, True),
-         ("Mirror", "Mirror", "Allow mirrored parts.", 0, False, None, False),
-         ("Max Sheets", "Max", "Maximum number of sheets to use.", 0, 5, None, False),
-         ("Run", "Run", "False -> true starts.", 0, False, toggle, False)],
-        [("Sheets", "Sheet outlines used by the solver.", 1), ("Borders", "Placed part borders.", 2),
-         ("Geometry", "Placed geometry.", 2), ("Transforms", "Transform per part and copy.", 2),
-         ("Sheet Id", "Sheet per part and copy; -1 = not placed.", 2), ("Status", "Completion and counts.", 0)]))
-    d.save("opennest_constructive/opennest_constructive_untested.ghx")
 
 
 # ---- files put together from components that Grasshopper saved ------------------------------------
@@ -576,6 +551,5 @@ def cut_lines():
 
 if __name__ == "__main__":
     nest_options()
-    constructive()
     order_of_parts()
     cut_lines()

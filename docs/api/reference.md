@@ -6,7 +6,7 @@ All functions of the four native engines. The headers in the source are the full
 | --- | --- | --- |
 | `nfp_nest` | [`nfp_nest_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_cpp/src/capi/nfp_nest_capi.h) | OpenNest1, OpenNest2 |
 | `nest_physics` | [`nest_physics_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_physics_cpp/nest_physics_capi.h) | OpenNestCollision, `opennest_job` |
-| `nest_constructive` | [`nest_constructive.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_constructive_cpp/include/nest_constructive.h) | OpenNest Constructive |
+| `nest_constructive` | [`nest_constructive.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_constructive_cpp/include/nest_constructive.h) | OpenNestConstructive |
 | `nest_spectral` | [`nest_spectral_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_spectral_cpp/nest_spectral_capi.h) | OpenNest3D |
 
 ## Rules for all engines
@@ -89,6 +89,7 @@ Main fields of `NpParams`:
 | Function | What it does | Example |
 | --- | --- | --- |
 | `nc_solve` | Nest on identical rectangular sheets. Returns 0 complete, 1 partial, below 0 error. | [10](cpp/10_constructive.md) |
+| `nc_poll` | From another thread: the best layout of the running solve | |
 | `nc_last_error` | Text of the last error on this thread | [10](cpp/10_constructive.md) |
 | `nc_version` | Name and version | [10](cpp/10_constructive.md) |
 | `nc_cancel` | Stop a running solve | none |

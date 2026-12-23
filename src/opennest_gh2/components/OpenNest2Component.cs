@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Grasshopper2.Components;
+using Grasshopper2.Parameters;
 using Grasshopper2.UI;
 using Grasshopper2.UI.Icon;
 using GrasshopperIO;
@@ -23,10 +24,10 @@ namespace opennest_gh2.components
 
         protected override EngineGate Engine => EngineGate.Nfp;
         protected override List<NestOption> DefaultOptions() => NestOptionCatalog.OpenNest2();
-        protected override int DefaultIterations => 10;
-        protected override string IterationsInfo => "GA generations to evolve (~10-40 typical).";
+        protected override void AddBudgetInput(InputAdder inputs) => inputs.AddInteger("Iterations", "Iterations",
+            "GA generations to evolve (~10-40 typical).", Access.Item, Requirement.MayBeMissing).Set(10);
 
-        protected override bool Prepare(IDataAccess access, nest_sheets sheets, nest_geo geometry, int iterations, List<NestOption> options)
+        protected override bool Prepare(IDataAccess access, nest_sheets sheets, nest_geo geometry, double iterations, List<NestOption> options)
         {
             // rotations, (unused), placement, spacing, seed, curve tolerance, mutation, population, (unused)
             var parameters = new List<double>
@@ -34,7 +35,7 @@ namespace opennest_gh2.components
                 Number(options, "num_of_rotations"), 0, Choice(options, "placement_type"), 0,
                 Number(options, "seed"), 1.0, Number(options, "mutation"), Number(options, "population"), 0
             };
-            _nest = new nest_lib.rhino_example(ref sheets, ref geometry, parameters, iterations)
+            _nest = new nest_lib.rhino_example(ref sheets, ref geometry, parameters, (int)iterations)
             {
                 ExactNfp = 1,
                 TryAllRotations = Choice(options, "all_rotations"),
@@ -43,7 +44,7 @@ namespace opennest_gh2.components
             };
             _sheets = sheets;
             _geometry = geometry;
-            _generations = iterations;
+            _generations = (int)iterations;
             return true;
         }
 

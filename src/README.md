@@ -12,7 +12,7 @@ pocketfft in `nest_spectral_cpp`).
 | `opennest_core/` | Geometry and layout helpers (C++) shared by the Grasshopper plug‑ins, the Rhino command and compas_nest: offsets, curve sampling, packing. C ABI in `on_core_capi.h`. | compiled into `nfp_nest` |
 | `nest_physics_cpp/` | The **`nest_physics`** engine (C++): packs parts by overlap‑relaxation — it lets parts overlap, then slides them apart until they fit. | `nest_physics.dll` / `nest_physics.dylib` |
 | `nest_spectral_cpp/` | The **`nest_spectral`** engine (C++): 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). | `nest_spectral.dll` / `nest_spectral.dylib` |
-| `nest_constructive_cpp/` | The **`nest_constructive`** engine (C++): constructive search on identical rectangular sheets (the `OpenNest Constructive` component). Not built or shipped by `publish.yml` yet. | `nest_constructive.dll` / `nest_constructive.dylib` |
+| `nest_constructive_cpp/` | The **`nest_constructive`** engine (C++): constructive search on identical rectangular sheets (the `OpenNestConstructive` component). | `nest_constructive.dll` / `nest_constructive.dylib` |
 | `opennest_2/` | The **Grasshopper 1 plugin** (C#): the components, the UI, geometry intake, and the wrappers that drive the engines. | `opennest_2.gha` |
 | `opennest_commands/` | The **Rhino command** plug‑in (`OpenNest`). Reuses `opennest_2` via a project reference. | `opennest_commands.rhp` |
 | `opennest_gh2/` | The **Grasshopper 2** plug‑in (Rhino 9 only). | `opennest_gh2.rhp` |

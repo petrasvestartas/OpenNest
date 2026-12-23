@@ -184,7 +184,8 @@ int main() {
             Problem p;p.width=20;p.height=20;p.parts={rectangle(50,50),rectangle(10,10)};p.quantities={1,2};
             auto c=cfg();c.branch_parts=1;c.max_sheets=1;auto r=solve(p,c,cancel);
             require(r.requested==3 && r.placements.size()==2,"oversized demand retained and smaller parts eligible");
-            for(auto v:r.placements)require(v.part==1,"oversized part was placed");verify(p,c,r);
+            for(auto v:r.placements)require(v.part==1,"oversized part was placed");
+            verify(p,c,r);
         }
         {
             Problem p;p.width=20;p.height=20;p.parts={rectangle(20,20)};p.quantities={3};

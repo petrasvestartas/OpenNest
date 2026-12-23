@@ -12,12 +12,14 @@ namespace opennest_2
     /// There is one gate PER ENGINE:
     ///   <see cref="Nfp"/>     -> nfp_nest.dll      (OpenNest1 + OpenNest2 share it)
     ///   <see cref="Physics"/> -> nest_physics.dll  (OpenNestCollision)
+    ///   <see cref="Constructive"/> -> nest_constructive.dll  (OpenNestConstructive)
     /// Components on DIFFERENT engines never block each other.
     /// </summary>
     public sealed class EngineGate
     {
         public static readonly EngineGate Nfp = new EngineGate();
         public static readonly EngineGate Physics = new EngineGate();
+        public static readonly EngineGate Constructive = new EngineGate();
 
         private readonly object _gate = new object();
         private bool _busy = false;

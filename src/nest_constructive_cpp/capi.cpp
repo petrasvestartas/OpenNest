@@ -1,6 +1,7 @@
 #include "nest_constructive.h"
 #include "constructive.hpp"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
@@ -16,6 +17,15 @@ std::mutex solve_mutex;
 std::atomic<bool> cancel_flag{false};
 thread_local std::string last_error;
 void require(bool ok,const char* message) { if(!ok) throw std::invalid_argument(message); }
+// The running solve as nc_poll shows it.
+struct Live {
+    std::mutex mutex;
+    bool running=false;
+    std::chrono::steady_clock::time_point start;
+    std::vector<NcPlacement> best;
+    int placed=0,sheets=0;
+} live;
+struct LiveEnd { ~LiveEnd() {std::lock_guard<std::mutex> lock(live.mutex);live.running=false;live.best.clear();} };
 bool is_finite(double x) { return std::isfinite(x); }
 constructive::Config config(const NcParams* p) {
     constructive::Config c;
@@ -155,14 +165,30 @@ int nc_solve(const double* xy,int point_count,
             output[k++]={i,copy,-1,0,0,0,0};
         if(stats) {*stats={};stats->struct_size=sizeof(NcStats);stats->requested=requested;}
         if(requested==0) return 0;
-        auto result=constructive::solve(p,c,cancel_flag);
+        std::vector<int> offsets(part_count,0);
+        for(int i=1;i<part_count;++i) offsets[i]=offsets[i-1]+p.quantities[i-1];
+        {
+            std::lock_guard<std::mutex> live_lock(live.mutex);
+            live.running=true;live.start=std::chrono::steady_clock::now();
+            live.best.assign(output,output+requested);live.placed=live.sheets=0;
+        }
+        const std::vector<NcPlacement> none(output,output+requested);
+        const LiveEnd live_end;
+        const auto new_best=[&](const std::vector<constructive::Placement>& placed,const constructive::Geometry& g) {
+            std::lock_guard<std::mutex> live_lock(live.mutex);
+            live.best=none;live.placed=static_cast<int>(placed.size());live.sheets=0;
+            for(const auto& q:placed) {
+                const auto& v=g.variants()[q.variant];
+                live.best[offsets[q.part]+q.copy]={q.part,q.copy,q.sheet,v.mirrored?1:0,q.x,q.y,v.angle};
+                live.sheets=std::max(live.sheets,q.sheet+1);
+            }
+        };
+        auto result=constructive::solve(p,c,cancel_flag,new_best);
         // Variant numbering is stable and supplied by the geometry backend. Resolve
         // angle/mirror without recomputing expensive polygon caches.
         // The search exports the actual variant ordinal; rebuilding Geometry creates
         // only transformed material, never the lazy pair NFP cache.
         constructive::Geometry geometry(p,c);
-        std::vector<int> offsets(part_count,0);
-        for(int i=1;i<part_count;++i) offsets[i]=offsets[i-1]+p.quantities[i-1];
         std::vector<bool> seen(requested,false);
         std::vector<constructive::Placement> accepted;
         int sheets=0;
@@ -189,5 +215,16 @@ int nc_solve(const double* xy,int point_count,
         return static_cast<int>(accepted.size())==requested?0:1;
     } catch(const std::exception& e) {last_error=e.what();return -1;}
       catch(...) {last_error="unknown constructive solver error";return -1;}
+}
+int nc_poll(NcPlacement* output,int capacity,NcStats* stats) {
+    std::lock_guard<std::mutex> lock(live.mutex);
+    if(!live.running) return 0;
+    if(capacity<static_cast<int>(live.best.size())) return -2;
+    if(output) std::copy(live.best.begin(),live.best.end(),output);
+    if(stats) {
+        stats->placed=live.placed;stats->requested=static_cast<int>(live.best.size());stats->sheets=live.sheets;
+        stats->elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-live.start).count();
+    }
+    return live.placed;
 }
 }

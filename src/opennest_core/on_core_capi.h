@@ -259,6 +259,32 @@ ON_API int on_nest_constructive(on_nest* job, int angle_count, const double* deg
 ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double tx, double ty, double angle,
                                       int mirrored, on_placement* out);
 
+// The same job batch by batch, like the collision engine: on_nest_constructive_batch, nc_solve and
+// on_nest_set_mirrored for every batch, then on_nest_assemble.
+typedef struct on_constructive_settings {
+    int struct_size;         // sizeof(on_constructive_settings), required
+    int rotations;           // even steps of a full turn for groups without their own number; 1 = not turned
+    int mirror, use_holes;   // bool. use_holes = 0: nothing is put into the holes of parts
+    int extra_angles;        // bool: a group without its own number that fits the sheet at none of the steps gets the
+                             // angles at which it fits. Meant for a solve with value 16384 (aligned rotations).
+} on_constructive_settings;
+typedef struct on_constructive_batch {
+    on_constructive_input input;    // group numbers count within the batch; sheet_limit = sheets of the batch
+    int copy_count;                 // entries nc_solve writes
+    int reserved;
+    double scan_step, scale;        // for NcParams
+} on_constructive_batch;
+// Refuses sheets that are not all the same axis-aligned rectangle with the same holes. A group's own rotation number
+// N gives exactly its N steps.
+ON_API int on_nest_constructive_batch(on_nest* job, int batch, const on_constructive_settings* settings,
+                                      on_constructive_batch* out);
+// on_nest_place and on_nest_set_result for output with mirrored copies, angles in radians. Copies in nc_solve's order.
+ON_API int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                                  const int* sheet, const int* mirrored, int max_out, int* out_group,
+                                  on_placement* out_at);
+ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                                const int* sheet, const int* mirrored, int sheets_used);
+
 // ---- cutting -----------------------------------------------------------------------------------------
 
 typedef struct on_cut_report {

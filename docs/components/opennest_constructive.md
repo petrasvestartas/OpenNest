@@ -1,14 +1,10 @@
-# OpenNest Constructive
+# OpenNestConstructive
 
-Places parts one after another on identical rectangular sheets and searches over the order and position. Parts only get
-the angles you list. Feed it the [Sheets](sheets.md) and [Geometry](geometry.md) components.
+Places parts one after another, each at the best free position, then improves the layout until the time is over. Feed it the
+[Sheets](sheets.md) and [Geometry](geometry.md) components.
 
-!!! warning "Not in the released package yet"
-    The releases do not include its native library `nest_constructive`, and without it the component is not shown in the
-    OpenNest tab. To use it now, [build OpenNest from source](../developing.md). It is Grasshopper 1 only.
-
-Choose it when parts may only turn to a few fixed angles, or may be mirrored. For other work use
-[OpenNest2](opennest2.md) or [OpenNestCollision](opennest_collision.md).
+All sheets must be the **same upright rectangle**, with the same holes. For other sheets use [OpenNest2](opennest2.md) or
+[OpenNestCollision](opennest_collision.md); [Which solver?](which_solver.md) compares the three.
 
 --8<-- "constructive.html"
 
@@ -16,15 +12,37 @@ Choose it when parts may only turn to a few fixed angles, or may be mirrored. Fo
 
 **Files to download:**
 
-- [⬇ opennest_constructive_untested.ghx](files/opennest_constructive/opennest_constructive_untested.ghx) (Grasshopper 1)
-
-!!! note "Needs the solver library"
-    The file opens in Rhino 9, but nests only with a build of OpenNest that has `nest_constructive`.
+- [⬇ opennestconstructive.ghx](files/opennest_constructive/opennestconstructive.ghx) (Grasshopper 1)
+- [⬇ opennestconstructive.ghz](files/examples_gh2/opennest_constructive/opennestconstructive.ghz) (Grasshopper 2)
 
 <figure class="shot" markdown>
-[![Grasshopper 1 definition with Sheets, Geometry and OpenNest Constructive](img/opennest_constructive/opennest_constructive_canvas.webp)](img/opennest_constructive/opennest_constructive_canvas.webp){ target=_blank }
-<figcaption markdown>Sheets and Geometry feed the solver, as for the other solvers. **Status** reports the search. Here **Run** is still off. Click a picture to see it in full size.</figcaption>
+[![Rhino with two nested sheets on the left and the OpenNestConstructive definition in Grasshopper 1 on the right](img/opennest_constructive/workspace.webp)](img/opennest_constructive/workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the nested sheets in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
 </figure>
+
+=== "Grasshopper 1"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with Sheets, Geometry and OpenNestConstructive](img/opennest_constructive/opennestconstructive_canvas.webp)](img/opennest_constructive/opennestconstructive_canvas.webp){ target=_blank }
+    <figcaption markdown>The definition is the same as for the other solvers, only **Seconds** takes the place of **Iterations**.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Frames, rings and other parts nested on two sheets, small parts lie in the holes of larger ones](img/opennest_constructive/opennestconstructive_rhino.webp)](img/opennest_constructive/opennestconstructive_rhino.webp){ target=_blank }
+    <figcaption markdown>47 parts, 6 of them with holes, on two sheets. Discs and other small parts lie in the holes and notches of the larger ones. **Offset** 5 keeps the gaps.</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 2 definition with Sheets, Geometry and OpenNestConstructive](img/opennest_constructive/gh2_opennestconstructive_canvas.webp)](img/opennest_constructive/gh2_opennestconstructive_canvas.webp){ target=_blank }
+    <figcaption markdown>The same parts in Grasshopper 2, with the default options.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![The same parts nested on two sheets in Grasshopper 2](img/opennest_constructive/gh2_opennestconstructive_rhino.webp)](img/opennest_constructive/gh2_opennestconstructive_rhino.webp){ target=_blank }
+    <figcaption markdown>The solver works for a given time, so the layout can differ from one run to the next.</figcaption>
+    </figure>
 
 The same engine from code: [C++](../api/cpp/10_constructive.md), [C#](../api/csharp/10_constructive.md).
 
@@ -32,29 +50,66 @@ The same engine from code: [C++](../api/cpp/10_constructive.md), [C#](../api/csh
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Sheets** | Generic | item | From the Sheets component. All sheets must be the same axis-aligned rectangle with the same holes. |
-| **Geometry** | Generic | item | From a Geometry component. Holes, copies, offset and per-part rotations are used. |
-| **Seconds** | Number | item | Time limit. When it is reached you get the best layout so far, which may miss parts. _Default: 60._ |
-| **Angles** | Number | list | Allowed angles in degrees. Empty = every 45 degrees. A part's own **Rotations** value limits them further. |
-| **Mirror** | Boolean | item | True lets every part be mirrored. Leave it off if the material has a good side. _Default: false._ |
-| **Max Sheets** (Max) | Integer | item | Highest number of sheets to use. _Default: 5._ |
-| **Run** | Boolean | item | Starts when it changes from false to true. False or ESC stops the search. After changing an input, switch it off and on again. _Default: false._ |
+| **Sheets** | Generic | tree | From a Sheets component. With **Batch** on, sheet branch 0 serves geometry branch 0, and so on; further geometry branches get copies of the last sheet branch, placed to the right. |
+| **Geometry** | Generic | tree | From a Geometry component. Holes, copies, offset and rotation limits are used. With **Batch** on, each data-tree branch is nested as its own batch. |
+| **Options** | Text | list | Optional list of "key value" lines: wire the [NestOptions](nest_options.md) component here. A line wins over the same option on the component. |
+| **Seconds** | Number | item | Time the solver may use. It uses all of it. More = a denser layout or fewer sheets. 0 or less counts as 1. With several batches, every batch gets this time. _Default: 10._ |
+| **Run** | Boolean | item | True nests now and again when an input changes, on a background thread with a live preview. False clears the result. ESC stops a running solve and keeps the best layout so far. _Default: false._ |
 
 ## Outputs
 
-Part outputs are data trees with the path `{part; copy}`.
+The same as [OpenNestCollision](opennest_collision.md#outputs). With **Batch** on and more than one geometry branch, the batch
+number is the first index of the output paths.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| **Sheets** | Curve | Outlines of the sheets that were used, including holes. If Sheets has an Offset, this is the reduced outline. |
-| **Borders** | Curve | Placed part outlines, without the offset |
-| **Geometry** | Geometry | Placed parts with their attributes |
-| **Transforms** | Transform | Transform of each placed copy |
-| **Sheet Id** | Integer | Sheet number of each copy, `-1` if it was not placed |
-| **Status** | Text | Complete or partial, number of placed parts, sheets and seconds |
+| **Sheets** | Curve | Outlines of the sheets that were used. |
+| **Borders** | Curve | Placed part outline curves. |
+| **All Geo** (All Geometry) | Geometry | All placed part geometry. |
+| **Transforms** | Transform | Placement transforms for each part. |
+| **Sheet Id** | Integer | Index of the sheet each part landed on, `-1` if it did not fit. |
+| **Sheet Txt** | Curve | Sheet-number label curves. |
+| **Attributes** | Geometry | Per-part attribute geometry. |
 
-## Limits
+## Options
 
-- Sheets that are not identical rectangles are refused with an error. Irregular offcuts need another solver.
-- If an Offset cannot be applied to a part or sheet, the component stops with an error instead of nesting without the gap.
-- Unplaced parts are not laid out beside the sheets. Read them from **Sheet Id**.
+In Grasshopper 1 they are on the component (click **Options**), in Grasshopper 2 in its input panel. The
+[NestOptions](nest_options.md) component sets the same options from the canvas.
+
+| Option | Default | Choices | Description |
+| --- | --- | --- | --- |
+| **Rotations** | 8 | 1 – 360 | Even steps of 360/n degrees each part may turn. 1 = parts are not turned. A part's own **Rotations** value wins: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
+| **Extra Angles** | On | Off · On | Also try a part drawn tilted with its smallest rectangle upright, and tilt a part that fits the sheet at none of these angles until it fits. Not used for parts with their own **Rotations** value, or when Rotations is 1. |
+| **Layout Search** | On | Off · On | On: a quarter of the time builds layouts, the rest improves the best one. Off: only builds layouts, with another order of the parts every time. |
+| **Seed** | 100 | 0 – 100000 | Another number gives another layout. |
+| **Threads** | 2 | 1 – 32 | Processor threads that search at the same time. |
+| **Element Holes** | Fill | Off · Fill | Nest smaller parts into the holes of larger ones. Holes of sheets always stay empty. |
+| **Mirror** | Off | Off · On | On: parts may also be turned over. Only for material with two equal sides. |
+| **Batch** | On | Off · On | See [Batches](sheets_and_clearance.md#batches). |
+| **Sheet Font** | `MecSoft_Font-1 1` | — | See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
+
+## How long?
+
+Eight public test jobs on equal sheets. The numbers are sheets used, the last one counted by its used length; mean of two seeds,
+one thread, all parts placed. Less is better.
+
+| Job | Parts | Sheets | 10 s | 30 s | 30 s, Layout Search off |
+| --- | --- | --- | --- | --- | --- |
+| puzzle_2 | 26 | 3 | 2.93 | 2.90 | 2.96 |
+| puzzle_4 | 30 | 4 | 3.84 | 3.78 | 3.87 |
+| puzzle_6 | 40 | 5 | 4.87 | 4.81 | 4.87 |
+| swim | 48 | 3 | 2.85 | 2.86 | 3.10 |
+| shirts | 99 | 3 | 2.35 | 2.33 | 2.38 |
+| trousers | 64 | 3 | 2.39 | 2.33 | 2.37 |
+| albano | 24 | 3 | 2.36 | 2.40 | 2.50 |
+| dagli | 30 | 3 | 2.39 | 2.39 | 2.54 |
+| **Mean** | | | **3.00** | **2.97** | **3.07** |
+
+30 seconds instead of 10 save about 1 % of the material, Layout Search about 3 %.
+
+## Messages
+
+- **Error, all the same upright rectangle:** one of the sheets has another size, shape or hole, or is turned. Use another solver.
+- **Warning, parts were not placed:** they are laid out in a row to the right of the sheets with **Sheet Id** `-1`. Add sheets, or
+  allow more time. A part longer than the sheet can fit at an angle: leave its **Rotations** on the Geometry component empty. With
+  a number there only those angles are tried.

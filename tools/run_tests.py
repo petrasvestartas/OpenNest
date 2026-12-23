@@ -64,6 +64,8 @@ def tests(full, base):
     yield "3D jobs", [[*PY, "src/nest_spectral_cpp/tools/pack_bench.py", spectral, *quick]], ["spectral"], []
     yield "constructive", [["ctest", "--test-dir", str(BUILD / "constructive"), "-C", "Release", "--output-on-failure"]], \
         ["constructive"], []
+    yield "constructive jobs", [[*PY, "src/opennest_core/tests/constructive_job_test.py", nfp,
+                                 str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
     validation = ROOT / "tools" / "validation"
     if validation.exists():
         yield "layout validator", [[*PY, str(validation / "test_layout_validator.py")]], [], ["numpy"]

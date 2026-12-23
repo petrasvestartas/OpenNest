@@ -18,7 +18,7 @@ jobs:
         run: |
           set -e
           mkdir -p mac_out
-          for e in "opennest_cpp nfp_nest" "nest_physics_cpp nest_physics" "nest_spectral_cpp nest_spectral"; do
+          for e in "opennest_cpp nfp_nest" "nest_physics_cpp nest_physics" "nest_constructive_cpp nest_constructive" "nest_spectral_cpp nest_spectral"; do
             set -- $e
             cmake -S src/$1 -B src/$1/build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64"
             cmake --build src/$1/build --target $2 -j3
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          for e in "opennest_cpp nfp_nest" "nest_physics_cpp nest_physics" "nest_spectral_cpp nest_spectral"; do
+          for e in "opennest_cpp nfp_nest" "nest_physics_cpp nest_physics" "nest_constructive_cpp nest_constructive" "nest_spectral_cpp nest_spectral"; do
             set -- $e
             cmake -S src/$1 -B src/$1/build -A x64
             cmake --build src/$1/build --config Release --target $2
@@ -74,10 +74,10 @@ jobs:
           collect out/rhino8_windows_net     net7.0-windows net7.0-windows
           collect out/rhino8_windows_net48   net48          net48
           collect out/rhino8_mac             net7.0         net7.0
-          rm -f out/rhino8_mac/nfp_nest.dll out/rhino8_mac/nest_physics.dll out/rhino8_mac/nest_spectral.dll
+          rm -f out/rhino8_mac/nfp_nest.dll out/rhino8_mac/nest_physics.dll out/rhino8_mac/nest_constructive.dll out/rhino8_mac/nest_spectral.dll
           cp mac_engines/*.dylib out/rhino8_mac/
           for d in out/rhino8_windows_net out/rhino8_windows_net48; do
-            for e in nfp_nest nest_physics nest_spectral; do test -f $d/$e.dll || { echo "missing $d/$e.dll"; exit 1; }; done
+            for e in nfp_nest nest_physics nest_constructive nest_spectral; do test -f $d/$e.dll || { echo "missing $d/$e.dll"; exit 1; }; done
           done
           mkdir -p out/rhino9_grasshopper2
           cp src/opennest_gh2/bin/Release/net8.0/opennest_gh2.* out/rhino9_grasshopper2/
