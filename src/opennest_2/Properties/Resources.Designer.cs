@@ -217,6 +217,16 @@ namespace opennest_2.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
+        public static System.Drawing.Bitmap element_solid {
+            get {
+                object obj = ResourceManager.GetObject("element_solid", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
         public static System.Drawing.Bitmap nest_report {
             get {
                 object obj = ResourceManager.GetObject("nest_report", resourceCulture);
