@@ -507,7 +507,7 @@ private:
             while (!stack.empty()) {
                 const int g = stack.back();
                 if (!children[g].empty()) {
-                    stack.insert(stack.end(), children[g].begin(), children[g].end());
+                    for (const int child : children[g]) stack.push_back(child);
                     children[g].clear();
                     continue;
                 }
