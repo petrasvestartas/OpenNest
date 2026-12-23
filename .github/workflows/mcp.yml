@@ -4,6 +4,7 @@ name: MCP server (PyPI + MCP registry)
 # has nothing to do with the Yak release in publish.yml, which runs for pushes to main.
 # A tag on a commit with "[skip ci]" in its message does not start it; then start it by hand for the tag:
 #   gh workflow run mcp.yml --ref mcp-v0.1.0
+# Started by hand on main it only runs the tests: gh workflow run mcp.yml --ref main
 # Needs once: a trusted publisher on PyPI for project opennest-mcp, repository petrasvestartas/OpenNest, workflow mcp.yml,
 # environment pypi. The registry needs no secret, it takes the identity of this repository.
 on:
@@ -20,7 +21,6 @@ concurrency:
 
 jobs:
   test:
-    if: startsWith(github.ref, 'refs/tags/mcp-v')
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
@@ -37,6 +37,7 @@ jobs:
       - run: uv run --group dev pytest -q
 
   build:
+    if: startsWith(github.ref, 'refs/tags/mcp-v')
     needs: test
     runs-on: ubuntu-latest
     steps:

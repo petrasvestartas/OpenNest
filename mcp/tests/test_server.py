@@ -51,13 +51,18 @@ def pictures(result) -> list[bytes]:
     return [base64.b64decode(c.data) for c in result.content if c.type == "image" and c.mime_type == "image/png"]
 
 
+def parent(pid: int) -> int:
+    return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+
+
 def workers() -> list[int]:
-    """Solver processes of this user that run now (Linux only)."""
+    """Solver processes that servers of this test run have started and that run now (Linux only)."""
     found = []
     for path in Path("/proc").glob("[0-9]*/cmdline"):
         try:
-            if b"opennest_mcp.worker" in path.read_bytes():
-                found.append(int(path.parent.name))
+            pid = int(path.parent.name)
+            if b"opennest_mcp.worker" in path.read_bytes() and parent(parent(pid)) == os.getpid():
+                found.append(pid)
         except OSError:
             pass
     return found
@@ -98,7 +103,7 @@ async def test_input_order_and_reasons():
         job = {"parts": parts, "sheets": [{"width": 500, "height": 400}], "time_limit": 3, "input_order": True, "picture": False}
         result = await call(client, "nest", job)
         data = result.structured_content
-        assert data["solver"] == "nfp" and not pictures(result)
+        assert data["solver"] == "nfp" and not pictures(result) and data["placed"] > 2
         reasons = {n["part"]: n["reason"] for n in data["not_placed"]}
         assert "Too large" in reasons[3] and "2000" in reasons[3] and "No room left" in reasons[2]
         assert "input order" in await error(client, "nest", job | {"solver": "collision"})
@@ -260,10 +265,9 @@ async def test_solver_ends_with_the_server():
             await anyio.sleep(3)
             new = set(workers()) - before
             assert new
-            server = int(Path(f"/proc/{next(iter(new))}/stat").read_text().split()[3])
-            os.kill(server, 9)
+            os.kill(parent(next(iter(new))), 9)
             await anyio.sleep(1)
-            assert not set(workers()) - before
+            assert not [pid for pid in new if Path(f"/proc/{pid}").exists()]
 
 
 async def test_threads():
