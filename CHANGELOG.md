@@ -11,8 +11,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision puts jobs that nearly fit on one sheet more often: when the area of the parts fits the sheet and only a little
   is missing, the search goes on from its best layout instead of opening a second sheet, within the Iterations or the time that are
   set. 24 test jobs of 14 parts, 80 % full: 24 on one sheet, before 3.
-- OpenNestCollision: the same seed gives the same layout on every computer (with Iterations). It depended on the number of processor
-  cores.
+- OpenNestCollision: with Iterations, the same seed gives the same layout with any number of processor cores. Before, it changed with them.
 - OpenNest1/2 is faster where its search for exact fits could not help: with more parts than the sheets hold about a third less
   computing time (seven test jobs: 4.2 s before, 2.7 s now, the same number of parts placed), and no extra search when
   the only parts left out are larger than every sheet and no sheet can be saved.

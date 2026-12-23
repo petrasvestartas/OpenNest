@@ -22,7 +22,7 @@
 
 namespace nest_physics {
 // Independent attempts per relaxation round, of which the best is kept. With an iteration budget a constant, so that a
-// seed gives the same layout on every computer (it was 75 % of the cores); the threads that share the attempts are
+// seed gives the same layout with any number of cores (it was 75 % of them); the threads that share the attempts are
 // counted separately (worker_threads). A time budget never repeats exactly: there one attempt per thread, so that a
 // small computer still gets through its rounds.
 //   ROUND_ATTEMPTS       the general number
