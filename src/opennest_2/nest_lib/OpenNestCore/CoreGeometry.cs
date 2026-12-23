@@ -128,11 +128,12 @@ namespace OpenNestCore
             return corners;
         }
 
-        internal static void Require(int code)
+        internal static int Require(int code)
         {
             if (code <= CoreNative.ERR_INPUT)
                 throw new InvalidOperationException(code == CoreNative.ERR_INPUT
                     ? "OpenNest core: unusable input" : "OpenNest core: no solution for this input");
+            return code;
         }
 
         internal static double[] Flatten(IList<Point3d> points)

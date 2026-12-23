@@ -127,6 +127,26 @@ namespace OpenNestCore
         public static extern int on_labels_beside(int part_count, int[] line_counts, int[] sizes, double[] xy, int label_count,
                                                   int[] label_parts, double[] text_boxes, [In, Out] Label[] labels);
 
+        // ---- report, see NestReport ----
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SheetReport
+        {
+            public double width, height, area, part_area, free_x, free_y, free_width, free_height, cut_length;
+            public int parts, starts;
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheets_of_rings(int count, int[] sizes, double[] xy, int[] out_sheet);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_report(int part_count, int[] line_counts, int[] sizes, double[] xy, int[] part_sheets,
+                                                int sheet_count, int[] sheet_line_counts, int[] sheet_sizes, double[] sheet_xy,
+                                                int cut_count, int[] cut_sizes, double[] cut_xy, [Out] SheetReport[] sheets,
+                                                [Out] int[] out_sheets, out SheetReport total);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_report_text(int kind, int sheet_count, SheetReport[] sheets, int part_count, int[] part_groups,
+                                                int[] part_sheets, int group_count, byte[] names, int first_sheet, int max_out, [Out] byte[] text);
+
         // ---- nesting jobs, see NestJob ----
 
         internal sealed class JobHandle : SafeHandle

@@ -20,11 +20,27 @@ namespace nest_rhino_lib
 
             Regular = new Typewriter(regularFont);
             Bold = new Typewriter(boldFont);
+
+            // Regular has a 0 and an 8 with sides so close that they run together in small texts.
+            Label = new Typewriter(regularFont);
+            foreach (var letter in Font.Load(new StringReader(OpenDigits)).Letters) Label.Letters[letter.Character] = letter;
         }
+
+        private const string OpenDigits = @"<bbfont name=""label"" style=""regular"" version=""1"">
+  <letter code=""48"" start=""0.1"" end=""0.6"">
+    <path x=""0.15"" y=""0.25""><to x=""0.55"" y=""0.25"" b=""-1"" /><to x=""0.55"" y=""0.75"" /><to x=""0.15"" y=""0.75"" b=""-1"" /><to x=""0.15"" y=""0.25"" /></path>
+  </letter>
+  <letter code=""56"" start=""0.1"" end=""0.6"">
+    <path x=""0.35"" y=""0.55""><to x=""0.55"" y=""0.35"" b=""0.4142135623731"" /><to x=""0.55"" y=""0.25"" /><to x=""0.15"" y=""0.25"" b=""1"" /><to x=""0.15"" y=""0.35"" /><to x=""0.35"" y=""0.55"" b=""0.4142135623731"" /><to x=""0.35"" y=""0.95"" b=""-1"" /><to x=""0.35"" y=""0.55"" b=""-1"" /></path>
+  </letter>
+</bbfont>";
 
         public static readonly Typewriter Regular;
 
         public static readonly Typewriter Bold;
+
+        // Regular with an open 0 and 8, for the numbers on parts.
+        public static readonly Typewriter Label;
 
 
         public Typewriter(Font font)

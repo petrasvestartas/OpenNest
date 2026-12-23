@@ -367,14 +367,14 @@ public:
             const std::vector<Item> start = items_;
             const int passes = set_.passes > 0 ? set_.passes : 3;
             straighten();
-            gather();
+            gather(1.0 / 3);        // the moves that follow keep most of the work
             free_floor_ = free_rect();
             for (int pass = 0; pass < passes && !over(); pass++) {
                 bool any = singles();
                 if (set_.pairs && pairs(report)) any = true;
                 if (!any) break;
             }
-            gather();
+            gather(1.0);
             report.contact_after += shared_length();
             for (size_t k = 0; k < items_.size(); k++) {
                 const Item& it = items_[k];
@@ -762,13 +762,16 @@ private:
 
     // Pushes all parts to the side of the sheet they lie at, so that the free space comes together at the other side.
     // Kept if the largest free rectangle grew, or stayed and the parts share no less than before.
-    void gather() {
+    // share: the part of the sheet's work it may use up.
+    void gather(double share) {
+        const double until = begin_ + share * (limit_ - begin_);
+        const auto spent = [&] { return work_ >= until || over(); };
         const std::vector<Item> start = items_;
         const double free_before = free_rect(), shared_before = shared_length();
         const int dx = bx0_ - sx0_ <= sx1_ - bx1_ ? -1 : 1, dy = by0_ - sy0_ <= sy1_ - by1_ ? -1 : 1;
         std::vector<int> order;       // round parts stay where they are
         for (size_t k = 0; k < items_.size(); k++) if (shapes_[items_[k].shape].movable) order.push_back(int(k));
-        for (int round = 0; round < 3 && !over(); round++) {
+        for (int round = 0; round < 3 && !spent(); round++) {
             bool any = false;
             for (int axis = 0; axis < 2; axis++) {
                 // those nearest to the side first
@@ -779,7 +782,7 @@ private:
                     return u < v;
                 });
                 for (int k : order) {
-                    if (over()) break;
+                    if (spent()) break;
                     if (axis == 0 ? slide(k, 0, dy) : slide(k, dx, 0)) any = true;
                 }
             }

@@ -74,6 +74,9 @@ are preserved. If the parts don't fit, extra sheet copies are added to the **rig
 Each placed part instance (outline + its attributes) is also put into its own **group**, so you can move a nested
 part as a unit.
 
+The command line then shows how full every sheet is, its largest empty rectangle, and cut length and starts, as in
+[Nest Report](../components/nest_report.md). Sheets count from 1 there.
+
 ---
 
 ## Parameters

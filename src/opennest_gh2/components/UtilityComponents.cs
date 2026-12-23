@@ -109,24 +109,14 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            var items = NestGh2Util.All<object>(access, 0);
-            var geometry = items.OfType<nest_rhino_lib.nest_geo>().ToList();
-            var parts = geometry.Count > 0
-                ? OpenNestCore.PartLabels.Parts(nest_rhino_lib.nest_geo.Merge(geometry))
-                : items.OfType<Curve>().Where(c => c.IsClosed).Select((c, i) => new OpenNestCore.PartLabels.Part { Rings = new[] { c }, Number = i }).ToList();
-            if (parts.Count == 0) { access.AddWarning("No parts", "Connect a Geometry component, or closed curves."); return; }
+            var parts = Parts(access);
+            if (parts == null) return;
 
             List<List<Transform>> moves = null;
             if (Parameters.Input(1).Inputs.Count > 0)
             {
-                var transforms = NestGh2Util.All<Transform>(access, 1);
-                if (transforms.Count == 0) return;   // the solver is not done yet
-                moves = OpenNestCore.PartLabels.Split(parts, transforms);
-                if (moves == null)
-                {
-                    access.AddWarning("Other parts", transforms.Count + " transforms do not fit " + parts.Sum(p => p.Copies) + " parts with their copies. Connect the same Geometry as the solver has.");
-                    return;
-                }
+                moves = Moves(access, parts);
+                if (moves == null) return;
             }
 
             var names = NestGh2Util.All<string>(access, 2);
@@ -142,6 +132,80 @@ namespace opennest_gh2.components
             access.SetTwig(1, labels.Items.Select(l => l.Text).ToArray());
             access.SetTwig(2, labels.Items.Select(l => l.Plane).ToArray());
             access.SetTwig(3, labels.Items.Select(l => l.Height).ToArray());
+        }
+
+        internal static List<OpenNestCore.PartLabels.Part> Parts(IDataAccess access)
+        {
+            var items = NestGh2Util.All<object>(access, 0);
+            var geometry = items.OfType<nest_rhino_lib.nest_geo>().ToList();
+            var parts = geometry.Count > 0
+                ? OpenNestCore.PartLabels.Parts(nest_rhino_lib.nest_geo.Merge(geometry))
+                : items.OfType<Curve>().Where(c => c.IsClosed).Select((c, i) => new OpenNestCore.PartLabels.Part { Rings = new[] { c }, Number = i }).ToList();
+            if (parts.Count > 0) return parts;
+            access.AddWarning("No parts", "Connect a Geometry component, or closed curves.");
+            return null;
+        }
+
+        // The transforms sorted by part. Null while the solver is not done, or with a warning when they belong to other parts.
+        internal static List<List<Transform>> Moves(IDataAccess access, List<OpenNestCore.PartLabels.Part> parts)
+        {
+            var transforms = NestGh2Util.All<Transform>(access, 1);
+            if (transforms.Count == 0) return null;
+            var moves = OpenNestCore.PartLabels.Split(parts, transforms);
+            if (moves == null)
+                access.AddWarning("Other parts", transforms.Count + " transforms do not fit " + parts.Sum(p => p.Copies) + " parts with their copies. Connect the same Geometry as the solver has.");
+            return moves;
+        }
+    }
+
+    [IoId("8258b14e-4e4d-481f-85ed-1f4e70d949fc")]
+    public sealed class NestReportComponent : Component
+    {
+        public NestReportComponent() : base(new Nomen("Nest Report", "A report of the nest: how full the sheets are, where every part is, what is left out, how much there is to cut.", "OpenNest", "Util")) { }
+        public NestReportComponent(IReader reader) : base(reader) { }
+        protected override IIcon IconInternal => NestIcon.Load("nest_report");
+
+        protected override void AddInputs(InputAdder inputs)
+        {
+            inputs.AddGeneric("Geometry", "Geometry", "The parts you give to the solver: the output of a Geometry component. For OpenNest1 the same curves or surfaces as in its Geo input.", Access.Tree);
+            inputs.AddTransform("Transforms", "Transforms", "The Transforms output of the solver: where every part lies.", Access.Tree);
+            inputs.AddCurve("Sheets", "Sheets", "The Sheets output of the solver.", Access.Tree);
+            inputs.AddCurve("Cut Lines", "Cut Lines", "Optional: the Lines output of Cut Lines, or any curves you cut, to count their length and starts. Empty (default) = the outlines and holes of the parts, one start each.", Access.Tree, Requirement.MayBeMissing);
+            inputs.AddText("Names", "Names", "Optional: one text per part, in the order of your outlines (a shorter list repeats). In a flat list of outlines, holes do not count.\nEmpty (default) = the number of the part, from 0.", Access.Tree, Requirement.MayBeMissing);
+            inputs.AddText("File", "File", "Optional: where to write the CSV, for example C:\\jobs\\nest.csv. An existing file is replaced. Empty (default) = no file.", Access.Tree, Requirement.MayBeMissing);
+            inputs.AddBoolean("Write", "Write", "Write the file: connect a Button. False (default) = no file.", Access.Tree, Requirement.MayBeMissing).Set(false);
+        }
+        protected override void AddOutputs(OutputAdder outputs)
+        {
+            outputs.AddText("Report", "Report", "The report as text, for a panel: sheets, parts left out, cutting, every sheet, every part. Lengths in model units.", Access.Item);
+            outputs.AddText("CSV", "CSV", "The same as CSV: a table of the sheets, an empty line, a table of the parts. For a spreadsheet, comma between columns and point in numbers.", Access.Item);
+            outputs.AddNumber("Used", "Used", "How full every sheet is, in percent of its area. Holes in parts are not counted as covered.", Access.Twig);
+            outputs.AddCurve("Free", "Free", "The largest empty rectangle of every sheet, parallel to the axes.", Access.Twig);
+        }
+
+        protected override void Process(IDataAccess access)
+        {
+            var parts = LabelComponent.Parts(access);
+            var moves = parts == null ? null : LabelComponent.Moves(access, parts);
+            if (moves == null) return;
+            var names = NestGh2Util.All<string>(access, 4);
+            string note = OpenNestCore.PartLabels.NamesNote(parts, names);
+            if (note != null) access.AddRemark("Names", note);
+
+            access.GetTolerance(out double tolerance);
+            var cuts = NestGh2Util.All<Curve>(access, 3);
+            var report = OpenNestCore.NestReport.Run(parts, moves, names, NestGh2Util.All<Curve>(access, 2),
+                                                     cuts.Count > 0 || Parameters.Input(3).Inputs.Count > 0 ? cuts : null, tolerance);
+            access.SetItem(0, report.Text(true));
+            access.SetItem(1, report.Csv);
+            access.SetTwig(2, report.Used.ToArray());
+            access.SetTwig(3, report.Free.Where(c => c != null).ToArray());
+
+            if (!NestGh2Util.First(access, 6, false)) return;
+            string file = NestGh2Util.First(access, 5, "");
+            if (string.IsNullOrWhiteSpace(file)) { access.AddWarning("No file", "Write is on, but File is empty."); return; }
+            try { access.AddRemark("Written", report.Save(file)); }
+            catch (Exception e) { access.AddError("Not written", "The file could not be written: " + e.Message); }
         }
     }
 }

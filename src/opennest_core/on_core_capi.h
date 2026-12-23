@@ -361,6 +361,47 @@ ON_API int on_move_label(const on_label* label, const on_placement* move, on_lab
 ON_API int on_labels_beside(int part_count, const int* line_counts, const int* sizes, const double* xy, int label_count,
                             const int* label_parts, const double* text_boxes, on_label* labels);
 
+// ---- report ------------------------------------------------------------------------------------------
+
+typedef struct on_sheet_report {
+    double width, height;               // bounding box of the sheet
+    double area, part_area;             // material only, holes do not count. Share used = part_area / area
+    double free_x, free_y;              // low corner of the largest empty rectangle parallel to the axes
+    double free_width, free_height;     // its size, 0 when there is none
+    double cut_length;
+    int parts, starts;
+} on_sheet_report;
+
+// Sorts loose outlines and holes into sheets: a ring that lies in no other one, or in an even number of them, is a new
+// sheet, the others are its holes. out_sheet receives the sheet of every ring, counted in the order of the outlines.
+// Returns the number of sheets.
+ON_API int on_sheets_of_rings(int count, const int* sizes, const double* xy, int* out_sheet);
+
+// Numbers about a finished layout of any solver.
+//   parts   every placed or left-out copy where it lies now: outlines and holes per copy, points per polyline, all points
+//           x,y. part_sheets: its sheet, below 0 = left out. Null: the sheet around its middle, or left out
+//   sheets  outlines and holes per sheet
+//   cuts    the lines to cut, open or closed (first point again at the end). They count on the sheet around their middle.
+//           cut_count below 0: the outlines and holes of the placed parts, one start each
+// out receives one report per sheet; out_sheets (may be null) the sheet of every copy, -1 = left out; total (may be null)
+// the sum over the sheets that hold parts, with the largest of their empty rectangles and without width and height.
+// The empty rectangle never reaches into a part. It is the largest one where all edges are parallel to the axes, and
+// otherwise close to it. Returns the number of copies placed.
+ON_API int on_nest_report(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* part_sheets,
+                          int sheet_count, const int* sheet_line_counts, const int* sheet_sizes, const double* sheet_xy,
+                          int cut_count, const int* cut_sizes, const double* cut_xy, on_sheet_report* out, int* out_sheets,
+                          on_sheet_report* total);
+
+// The same as text, UTF-8 without a closing zero.
+//   kind         0 lines to read, 1 the same without the list of parts, 2 CSV: a table of the sheets that hold parts, an
+//                empty line, a table with the copies of every part per sheet. Comma between columns, point in numbers
+//   sheets       from on_nest_report; part_sheets its out_sheets; part_groups the part every copy belongs to
+//   names        one per group, each closed by a zero
+//   first_sheet  number of the first sheet, 0 or 1
+// Returns the length in bytes, negated when max_out is too small.
+ON_API int on_report_text(int kind, int sheet_count, const on_sheet_report* sheets, int part_count, const int* part_groups,
+                          const int* part_sheets, int group_count, const char* names, int first_sheet, int max_out, char* out);
+
 // ---- tidy layouts ------------------------------------------------------------------------------------
 
 typedef struct on_tidy_settings {

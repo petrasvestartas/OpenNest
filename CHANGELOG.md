@@ -8,10 +8,22 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,
+  cut length and starts, where every part lies and what is left out, as text and as CSV file. The Rhino command prints a short version when it
+  is done. C API: `on_nest_report`, `on_report_text`, `on_sheets_of_rings` (core, version 7).
+- **Label**: 0 and 8 are open and easy to read, also in small texts.
+- OpenNest1 and OpenNest2 are several times faster with circles and free curves: outlines with many points are searched in a form with
+  fewer points that is never smaller than the part (holes never larger), so parts cannot overlap. Curved parts may lie apart by up to
+  0.1 % of their size, never more than **Tolerance**; straight edges and corners stay where they are. Ten jobs of curved parts: 6 times
+  faster, same sheets, used length within 0.3 %.
+- Rows of four triangles or trapezoids are also offered with a distance between parts (Spacing, Offset): the parts of a block lie at
+  exactly that distance.
+- C API: `NfpOptions.thinOutlines`.
 - Docs: a switch shows the interactive examples of the solvers, Geometry, Sheets, Cut Lines and Input Order in Grasshopper 1 or Grasshopper 2, on every
   page. The small definitions are files for both (`small_*.ghx`, `small_*.ghz`). [Label](docs/components/label.md) has an interactive example too.
 - Example files `opennest2.ghz` and `sheet_surface.ghz` for Grasshopper 2 without Entwine: it sometimes failed when other files had been open before, and parts were missing.
 - Example files `fixed_order.ghz` and `order_of_parts.ghz` for Grasshopper 2 with one nest, only the part numbers as labels.
+- Docs: the solvers that run in the browser are those of 2.103, with pairs, rows and the tidy finish.
 
 ## [2.103.0.0] - 2026-12-23
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
