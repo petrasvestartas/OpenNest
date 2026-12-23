@@ -24,7 +24,7 @@ Start with OpenNest2. If a sheet matters, run a second one: the differences are 
 | [Fixed order](fixed_order.md) | Option **Input Order** | no | Option **Input Order** |
 | Turning parts over | no | no | Option **Mirror** |
 | You limit it by | **Iterations** | **Iterations** | **Seconds** |
-| Same seed, same layout | yes | with the same number of processor cores | not always |
+| Same seed, same layout | yes | yes, with Iterations | not always |
 | Sheets used, mean of six jobs | 1.79 | 1.80 | 1.76 |
 | Processor time, mean of six jobs | 1 s | 15 s | 20 s |
 

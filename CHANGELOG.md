@@ -8,6 +8,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNestCollision puts jobs that nearly fit on one sheet more often: when the area of the parts fits the sheet and only a little
+  is missing, the search goes on from its best layout instead of opening a second sheet, within the Iterations or the time that are
+  set. 24 test jobs of 14 parts, 80 % full: 24 on one sheet, before 3.
+- OpenNestCollision: with Iterations, the same seed gives the same layout with any number of processor cores. Before, it changed with them.
 - OpenNest1/2 is faster where its search for exact fits could not help: with more parts than the sheets hold about a third less
   computing time (seven test jobs: 4.2 s before, 2.7 s now, the same number of parts placed), and no extra search when
   the only parts left out are larger than every sheet and no sheet can be saved.
@@ -37,6 +41,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: with Element Holes Off, OpenNestCollision and OpenNestConstructive could still put loose parts into the holes of others at the
   end of the solve. With holes off, the last tidying step is now left out for jobs that have parts with holes.
 - Fixed: OpenNestCollision with Fit "All parts (group & fill)" could end the whole program when one small part was left over.
+- OpenNestCollision prepares the parts faster: about 13 % less computing on jobs with many different outlines of many points. The
+  layouts are the same.
+- OpenNestCollision: an internal error on one of the solver's own threads (group & fill, the search over several sheets, several
+  starts side by side) can no longer end Rhino; the solve returns as failed. `np_nest_multi` no longer lets an error pass to the caller.
 - `opennest-mcp` 0.4.1: the SVG written beside a `.pb` file is now a picture for the browser: solid black parts, all sheets, fitted to the
   window. An SVG that you ask for by name is still the drawing to cut. `svg_style` chooses, and the answer says which one it is.
 - C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 10).

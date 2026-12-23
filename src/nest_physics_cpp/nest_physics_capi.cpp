@@ -884,6 +884,8 @@ static int np_nest_units(
         g_smart_rot = !legacy;
         if (const char* e = std::getenv("NP_SMART_ROT")) g_smart_rot = (std::atoi(e) != 0);
         g_expl_step0 = 0.0f;     // research prototype, see solver/optimizer.hpp exploration_phase
+        g_near_fit = !legacy;
+        if (const char* e = std::getenv("NP_NEAR_FIT")) g_near_fit = (std::atoi(e) != 0);
         if (const char* e = std::getenv("NP_EXPL_STEP0")) { float v = (float)std::atof(e); if (v > 0.0f && v <= 0.2f) g_expl_step0 = v; }
         // NP_SIMPL_MAXDEV (model units): cap the collision-outline simplification error (shape.hpp). Must be
         // set before build_part and before any container/hole is converted. Unset/<=0 => off (byte-identical).
@@ -975,7 +977,7 @@ static int np_nest_units(
         if (const char* e = std::getenv("NP_EXPL_VERBOSE")) g_expl_trace = (std::atoi(e) != 0);
 
         bool preview = g_iter_mode && P.iter_budget > 0 && P.iter_budget < 500;
-        g_n_workers = preview ? 4u : 0u;   // 0 => resolve to ~75% of cores
+        g_n_workers = preview ? 4u : 0u;   // 0 => resolve_n_workers()
         if (warm) {
             if (const char* e = std::getenv("NP_WARM_WORKERS")) {
                 int workers = std::atoi(e);
@@ -1372,14 +1374,14 @@ static int np_nest_units(
             have = true;
         } else {
             // MULTI-START portfolio. DEFAULT = SEQUENTIAL full-worker starts: each start gets the FULL
-            // best-of-~75%-cores worker pool (strongest per start; the proven 47/1 recipe), run one at a
+            // number of attempts per round (strongest per start; the proven 47/1 recipe), run one at a
             // time, keeping the densest by `score`, with EARLY-EXIT the instant a start lands one sheet
             // (the goal -> no point continuing). On a ~1/6-per-start instance this needs ~6 starts on
             // average to hit one sheet, but stops as soon as it does. Set NP_PARALLEL_STARTS to force the
             // old concurrent portfolio (shorter wall, but each start is weaker -> less reliable here).
             const bool parallel_starts = (std::getenv("NP_PARALLEL_STARTS") != nullptr);
             if (!parallel_starts) {
-                g_n_workers = preview ? 4u : 0u;   // full strength per start (0 => ~75% cores)
+                g_n_workers = preview ? 4u : 0u;   // full strength per start (0 => resolve_n_workers())
                 if (const char* e = std::getenv("NP_STARTS_WORKERS")) { int w = std::atoi(e); if (w > 0) g_n_workers = (unsigned)w; }
                 for (int s = 0; s < n_starts && !g_cancel.load(); ++s) {
                     uint64_t st_seed = seed + (uint64_t)s * 1009ull;
@@ -1414,15 +1416,19 @@ static int np_nest_units(
                 for (int base = 0; base < n_starts && !g_cancel.load(); base += conc) {
                     int hi = std::min(n_starts, base + conc);
                     std::vector<std::thread> ths;
+                    ThreadErrors errors;       // an exception must not leave a thread: thrown again after the joins
                     for (int s = base; s < hi; ++s) {
                         uint64_t st_seed = seed + (uint64_t)s * 1009ull;
                         bool pub = (s == 0);   // only the first start streams the live preview
                         ths.emplace_back([&, s, st_seed, pub]() {
-                            results[(size_t)s] = run_one(st_seed, pub);
-                            done[(size_t)s] = 1;
+                            errors.guard([&] {
+                                results[(size_t)s] = run_one(st_seed, pub);
+                                done[(size_t)s] = 1;
+                            });
                         });
                     }
                     for (auto& t : ths) t.join();
+                    errors.rethrow();
                     for (int s = base; s < hi; ++s) {           // fold in this wave, then early-exit on one sheet
                         if (!done[(size_t)s]) continue;
                         if (!have || better(results[(size_t)s], res)) { res = results[(size_t)s]; have = true; }
@@ -1874,7 +1880,7 @@ extern "C" NP_EXPORT int np_nest_multi(
     const NpParams* params, int flags, int legs, const char* checkpoint_path,
     double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets,
     double* state_tx, double* state_ty, double* state_angle, int* state_sheet)
-{
+try {
     if (part_count <= 0 || sheet_count <= 0 || !params || !part_vertex_counts || !part_xy ||
         !sheet_outer_vertex_counts || !sheet_outer_xy || !out_tx || !out_ty || !out_angle || !out_sheet_id) return 2;
     if (warm_sheet && (!warm_tx || !warm_ty || !warm_angle)) return 2;
@@ -2067,4 +2073,10 @@ extern "C" NP_EXPORT int np_nest_multi(
     g_q_overlap_pairs.store(best.q[0]); g_q_out_of_bounds.store(best.q[1]); g_q_unplaced.store(part_count - c_best);
     g_q_cancelled.store(best.q[3]); g_q_demoted.store(best.q[4]);
     return (best.any && c_best == part_count && best.q[0] == 0 && best.q[1] == 0) ? 0 : 1;
+} catch (...) {
+    // The legs themselves are caught in np_nest_impl; this is for what runs around them (lists, the checkpoint
+    // file). No exception may cross the C interface: nothing is reported as placed.
+    if (out_sheet_id) for (int i = 0; i < part_count; ++i) out_sheet_id[i] = -1;
+    if (out_n_sheets) *out_n_sheets = 0;
+    return 1;
 }

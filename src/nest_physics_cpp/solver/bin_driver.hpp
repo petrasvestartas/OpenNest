@@ -31,7 +31,6 @@
 #include <cmath>
 #include <limits>
 #include <algorithm>
-#include <map>
 #include <functional>
 #include <memory>
 
@@ -698,7 +697,7 @@ inline std::vector<usize> lbf_order(const StripInstance& inst) {
     return ids;
 }
 
-// Best-fit-decreasing fill (NP_BIN_BFD start, NP_BIN_GROUPFILL fillers): each part of `ids` (in order)
+// Best-fit-decreasing fill (NP_BIN_BFD start): each part of `ids` (in order)
 // tries the open columns with the most free area first (least placed_area) and is placed by the LBF
 // evaluator sampled inside that column (collision-free only); a part no column accepts opens column kc+1.
 // Returns false if some part could not be placed even with k_max columns.
@@ -734,58 +733,12 @@ inline bool bfd_fill(StripProblem& prob, Rng& rng, const StripInstance& inst, co
     return ok;
 }
 
-// ---- LEVER (NP_BIN_GROUPFILL=1): group-and-fill start ----
+// Result of packing one group of large parts on a sheet of its own (solver/group_fill.hpp, Fit 3).
 struct GroupTest {
     bool feasible = false;
     f32 w = 0.0f;                                             // used width of the single-sheet test pack
     std::vector<std::pair<usize, RigidTransform>> layout;     // (inst part id, pose in a [0,W]x[0,H] sheet)
 };
-struct GroupPartition {
-    std::vector<std::vector<usize>> groups;                   // inst part ids per column (big parts only)
-    double sum_w = 0.0;
-    int k = 0;
-};
-
-// Single-sheet pack test of `g` (inst ids): LBF into a W' x H strip, then (if wider than W') the plain
-// exploration strip shrink for `rounds` relaxation rounds. Feasible iff the best layout's x_max <= W'.
-// `compact`: run the shrink even when LBF already fits (minimise the group's used width so the column's
-// free space is one band on the right, where the fillers go).
-inline GroupTest test_group(const StripInstance& inst, const std::vector<usize>& g, const CollisionConfig& engine,
-                            f32 Wt, f32 H, usize rounds, unsigned nw, Rng rng, bool compact = false) {
-    GroupTest t;
-    auto gp = subset_items(inst.parts, g);
-    Strip s(H, engine, part_modify(), Wt);
-    StripInstance gi(gp, s);
-    InitialPlacer gip(gi, Rng(rng.next_u64()), INITIAL_SAMPLE_CONFIG);
-    gip.construct();
-    auto xmax_of = [](const LayoutSnapshot& ls) {
-        f32 m = 0.0f;
-        ls.placed_parts.for_each([&](PartKey, const PlacedPart& pi) { m = max_f(m, pi.shape->bbox.x_max); });
-        return m;
-    };
-    StripSolution sol = gip.prob.save();
-    f32 w = xmax_of(sol.layout_snapshot);
-    if ((w > Wt || compact) && rounds > 0 && !g_cancel.load(std::memory_order_relaxed)) {
-        SolverConfig sc = default_solver_config();
-        ExplorationConfig ec = sc.expl_cfg;
-        ec.max_conseq_failed_attempts = std::nullopt;
-        ec.separator_config.n_workers = nw;
-        IterationTerminator it;
-        it.new_timeout((double)rounds);
-        Relaxer rr(gi, std::move(gip.prob), Rng(rng.next_u64()), ec.separator_config);
-        DummySolListener dl;
-        auto sols = exploration_phase(gi, rr, dl, it, ec);
-        sol = sols.back();
-        w = xmax_of(sol.layout_snapshot);
-    }
-    t.w = w;
-    t.feasible = (w <= Wt) && sol.layout_snapshot.placed_parts.size() == g.size();
-    if (t.feasible)
-        sol.layout_snapshot.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            t.layout.emplace_back(g[pi.part_id], pi.d_transf);
-        });
-    return t;
-}
 
 // fit_mode 2 entry point (uniform sheets W x H). Same signature family as greedy_fill; returns Sheets so
 // every downstream post-pass in the C ABI runs unchanged.
@@ -849,21 +802,6 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
 
     auto sub = subset_items(parts, idx);
 
-    // GROUP-AND-FILL (NP_BIN_GROUPFILL=1): the BIG set = parts with area >= NP_GROUP_MIN_FRAC (default 0.05)
-    // of the sheet, at most NP_GROUP_MAX (default 24) of them by area. NP_BIG_PIN=1 pins them to their column.
-    bool use_group = false;
-    if (const char* e = std::getenv("NP_BIN_GROUPFILL")) use_group = (std::atoi(e) != 0);
-    std::vector<usize> bigs;   // sub/inst ids, area descending
-    if (use_group) {
-        f32 fmin = bin_env_f32("NP_GROUP_MIN_FRAC", 0.05f);
-        int gmax = 24;
-        if (const char* e = std::getenv("NP_GROUP_MAX")) { int v = std::atoi(e); if (v > 0) gmax = std::min(v, 24); }
-        for (usize i = 0; i < sub.size(); ++i)
-            if ((double)sub[i].first.area() >= (double)fmin * sheet_area) bigs.push_back(i);
-        std::stable_sort(bigs.begin(), bigs.end(), [&](usize a, usize b2) { return sub[a].first.area() > sub[b2].first.area(); });
-        if ((int)bigs.size() > gmax) bigs.resize((usize)gmax);
-    }
-
     // 2. LBF directly on the wide strip. Gap holes are pre-populated for 2*k_hi columns (holes beyond
     //    the strip are inert); the strip widens x1.2 when a part finds no clear spot, capped there.
     const int k_lbf = 2 * k_hi;
@@ -876,262 +814,7 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
     InitialPlacer ip(inst, next_rng(), INITIAL_SAMPLE_CONFIG);
     bool use_bfd = false;
     if (const char* e = std::getenv("NP_BIN_BFD")) use_bfd = (std::atoi(e) != 0);
-    unsigned nw_tests = resolve_n_workers();
-    // pool of partitions (group-and-fill), consumed by the start builder and the retry loop below
-    std::vector<GroupPartition> gpool;
-    std::map<std::vector<usize>, GroupTest> gcache;
-    unsigned long long group_rounds = 0;
-    double group_secs = 0.0;
-    if (use_group && !bigs.empty()) {
-        const unsigned long long r_start = g_iter_count;
-        const double t_start = now_seconds();
-        const f32 frac_budget = bin_env_f32("NP_GROUP_BUDGET_FRAC", 0.25f);
-        usize test_rounds = 150;
-        if (const char* e = std::getenv("NP_GROUP_TEST_ROUNDS")) { int v = std::atoi(e); if (v >= 0) test_rounds = (usize)v; }
-        // Test caps: LBF-only tests consume wall time but no relaxation rounds, so the round budget alone
-        // cannot bound them. Tests run most-promising first (largest combined area), so a cap keeps the
-        // groups that matter.
-        int max_tests = 4000;
-        if (const char* e = std::getenv("NP_GROUP_MAX_TESTS")) { int v = std::atoi(e); if (v > 0) max_tests = v; }
-        double max_secs = (double)bin_env_f32("NP_GROUP_MAX_SECS", 120.0f);
-        // time budgets: the group tests (LBF tests included) stay within their share of the user's time limit
-        if (g_time_budget_total && !g_iter_mode) max_secs = std::min(max_secs, (double)frac_budget * budget);
-        const f32 Wt = W - 2.0f * cg.guard;
-        const double area_cap = 0.98 * sheet_area;
-        auto over_budget = [&]() {
-            if (g_cancel.load(std::memory_order_relaxed)) return true;
-            if (now_seconds() - t_start > max_secs) return true;
-            if (g_iter_mode) return (double)(g_iter_count - r_start) > frac_budget * budget;
-            return now_seconds() - t_start > frac_budget * budget;
-        };
-        const usize m = bigs.size();
-        auto area_of = [&](const std::vector<usize>& g) { double a = 0; for (usize i : g) a += inst.part(i).area(); return a; };
-        int n_tests = 0, n_feas[5] = {0, 0, 0, 0, 0}, n_run[5] = {0, 0, 0, 0, 0}, n_up = 0, n_up_ok = 0;
-        bool budget_hit = false;
-        // Phase 1 test: LBF only (no relaxation rounds; bounded by the test count / wall caps).
-        auto lbf_test = [&](const std::vector<usize>& g) {   // g = indices into bigs, ascending
-            if (gcache.count(g)) return;
-            if (n_tests >= max_tests || now_seconds() - t_start > max_secs || g_cancel.load(std::memory_order_relaxed)) { budget_hit = true; return; }
-            std::vector<usize> ids; for (usize j : g) ids.push_back(bigs[j]);
-            ++n_tests; n_run[g.size()]++;
-            GroupTest t = test_group(inst, ids, engine, Wt, H, 0, nw_tests, next_rng());
-            if (t.feasible) n_feas[g.size()]++;
-            gcache[g] = std::move(t);
-        };
-        // Phase 2: re-test LBF failures with the strip-shrink exploration (NP_GROUP_TEST_ROUNDS each),
-        // closest-to-fitting first (LBF width <= 1.25 W'), while the round budget lasts.
-        auto upgrade = [&](const std::vector<std::vector<usize>>& cands) {
-            // most-constrained first: groups whose least-connected member has the fewest feasible partners
-            // (a big plate with no feasible pair forces a column of its own), then by LBF width.
-            std::vector<int> partners(m, 0);
-            for (const auto& [gg, t] : gcache) if (t.feasible && gg.size() >= 2) for (usize j : gg) partners[j]++;
-            std::vector<std::pair<std::pair<int, f32>, std::vector<usize>>> todo;
-            for (const auto& g : cands) {
-                auto it = gcache.find(g);
-                if (it != gcache.end() && !it->second.feasible && it->second.w <= 1.25f * Wt) {
-                    int pc = std::numeric_limits<int>::max();
-                    for (usize j : g) pc = std::min(pc, partners[j]);
-                    todo.push_back({{pc, it->second.w}, g});
-                }
-            }
-            std::stable_sort(todo.begin(), todo.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
-            for (auto& [key, g] : todo) {
-                if (test_rounds == 0 || over_budget()) { if (test_rounds) budget_hit = true; break; }
-                std::vector<usize> ids; for (usize j : g) ids.push_back(bigs[j]);
-                ++n_up;
-                GroupTest t = test_group(inst, ids, engine, Wt, H, test_rounds, nw_tests, next_rng());
-                if (t.feasible) { n_feas[g.size()]++; n_up_ok++; gcache[g] = std::move(t); }
-            }
-        };
-        auto known_feasible = [&](const std::vector<usize>& g) { auto it = gcache.find(g); return it != gcache.end() && it->second.feasible; };
-        auto by_area_desc = [&](std::vector<std::vector<usize>>& v) {
-            std::stable_sort(v.begin(), v.end(), [&](const std::vector<usize>& x, const std::vector<usize>& y) {
-                double ax = 0, ay = 0; for (usize j : x) ax += inst.part(bigs[j]).area(); for (usize j : y) ay += inst.part(bigs[j]).area();
-                return ax > ay; });
-        };
-        // singles; pairs; triples whose pairs all fit; quads whose triples all fit (largest area first)
-        for (usize i = 0; i < m; ++i) lbf_test({i});
-        std::vector<std::vector<usize>> cand;
-        for (usize i = 0; i < m; ++i) for (usize j = i + 1; j < m; ++j)
-            if (known_feasible({i}) && known_feasible({j})) {
-                std::vector<usize> ids{bigs[i], bigs[j]};
-                if (area_of(ids) <= area_cap) cand.push_back({i, j});
-            }
-        by_area_desc(cand);
-        for (auto& g : cand) lbf_test(g);
-        upgrade(cand);
-        for (int size = 3; size <= 4; ++size) {
-            cand.clear();
-            std::vector<usize> g(size);
-            std::function<void(usize, int)> gen = [&](usize from, int d) {
-                if (d == size) {
-                    std::vector<usize> ids; for (usize j : g) ids.push_back(bigs[j]);
-                    if (area_of(ids) > area_cap) return;
-                    for (int drop = 0; drop < size; ++drop) {   // every (size-1)-subset must be feasible
-                        std::vector<usize> s2; for (int q = 0; q < size; ++q) if (q != drop) s2.push_back(g[(usize)q]);
-                        if (!known_feasible(s2)) return;
-                    }
-                    cand.push_back(g);
-                    return;
-                }
-                for (usize i = from; i < m; ++i) { g[(usize)d] = i; gen(i + 1, d + 1); }
-            };
-            gen(0, 0);
-            by_area_desc(cand);
-            for (auto& gg : cand) lbf_test(gg);
-            upgrade(cand);
-        }
-        // PARTITION: cover the big set with <= k feasible groups (k from k_lb up), free area >= fillers x (1+slack),
-        // minimise the sum of the groups' used widths. DFS with a node cap; keep the best few.
-        std::vector<std::pair<uint32_t, std::pair<double, std::vector<usize>>>> groups;   // mask, (w, bigs idx)
-        for (auto& [g, t] : gcache) if (t.feasible) {
-            uint32_t mask = 0; for (usize j : g) mask |= (1u << j);
-            groups.push_back({mask, {(double)t.w, g}});
-        }
-        std::vector<std::vector<int>> by_low(m);
-        for (int gi = 0; gi < (int)groups.size(); ++gi) {
-            uint32_t mk = groups[(usize)gi].first; int low = 0; while (!((mk >> low) & 1u)) ++low;
-            by_low[(usize)low].push_back(gi);
-        }
-        for (auto& v : by_low) std::stable_sort(v.begin(), v.end(), [&](int x, int y) {
-            return bin_popcount(groups[(usize)x].first) > bin_popcount(groups[(usize)y].first); });
-        double big_area_all = 0; for (usize i : bigs) big_area_all += inst.part(i).area();
-        const f32 slack = bin_env_f32("NP_GROUP_SLACK", 0.10f);
-        const usize POOL = 5;
-        long long nodes = 0;
-        usize nb_used = 0;
-        // k ascending; for each k try to cover the nb largest big parts (nb = m down to 1) with <= k feasible
-        // groups such that the free area covers the rest (fillers + uncovered big parts) x (1 + slack).
-        // pass 0: FULL cover of the big set at the smallest k; pass 1 (fallback): cover the nb largest.
-        for (int pass = 0; pass < 2 && gpool.empty(); ++pass)
-        for (int k = k_lb; k <= k_hi && gpool.empty(); ++k) {
-            for (usize nb = m; nb >= 1 && gpool.empty(); --nb) {
-                if (pass == 0 && nb < m) break;
-                double cov_area = 0; for (usize j = 0; j < nb; ++j) cov_area += inst.part(bigs[j]).area();
-                if ((double)k * sheet_area - cov_area < ((double)A - cov_area) * (1.0 + slack)) continue;
-                const uint32_t full = (nb >= 32) ? 0xffffffffu : ((1u << nb) - 1u);
-                std::vector<int> chosen;
-                nodes = 0;
-                std::function<void(uint32_t, double)> dfs = [&](uint32_t cov, double sw) {
-                    if (++nodes > 200000) return;
-                    if (cov == full) {
-                        GroupPartition p; p.k = k; p.sum_w = sw;
-                        for (int gi : chosen) { std::vector<usize> ids; for (usize j : groups[(usize)gi].second.second) ids.push_back(bigs[j]); p.groups.push_back(ids); }
-                        gpool.push_back(std::move(p));
-                        std::stable_sort(gpool.begin(), gpool.end(), [](const GroupPartition& x, const GroupPartition& y) { return x.sum_w < y.sum_w; });
-                        if (gpool.size() > POOL) gpool.pop_back();
-                        return;
-                    }
-                    if ((int)chosen.size() >= k) return;
-                    int rem = (int)nb - bin_popcount(cov);
-                    if ((int)chosen.size() + (rem + 3) / 4 > k) return;
-                    if (gpool.size() >= POOL && sw >= gpool.back().sum_w) return;
-                    int low = 0; while ((cov >> low) & 1u) ++low;
-                    for (int gi : by_low[(usize)low]) {
-                        if (groups[(usize)gi].first & (cov | ~full)) continue;   // overlap, or uses an uncovered-set part
-                        chosen.push_back(gi);
-                        dfs(cov | groups[(usize)gi].first, sw + groups[(usize)gi].second.first);
-                        chosen.pop_back();
-                    }
-                };
-                dfs(0u, 0.0);
-                if (!gpool.empty()) nb_used = nb;
-                if (nb == 1) break;
-            }
-        }
-        const double big_area = big_area_all;
-        group_rounds = g_iter_count - r_start;
-        group_secs = now_seconds() - t_start;
-        if (verbose) {
-            if (!gpool.empty() && nb_used < m) std::fprintf(stderr, "[bin] GROUPFILL partition covers the %zu largest of %zu big parts (rest are fillers)\n", nb_used, m);
-            std::fprintf(stderr, "[bin] GROUPFILL |B|=%zu (%.1f%% of material) LBF tests run/feasible-after-all: 1:%d/%d 2:%d/%d 3:%d/%d 4:%d/%d, exploration re-tests %d (%d now fit)%s, %llu rounds, %.1fs\n",
-                         m, 100.0 * big_area / (double)A, n_run[1], n_feas[1], n_run[2], n_feas[2], n_run[3], n_feas[3],
-                         n_run[4], n_feas[4], n_up, n_up_ok, budget_hit ? " [budget hit]" : "", group_rounds, group_secs);
-            if (gpool.empty()) std::fprintf(stderr, "[bin] GROUPFILL no partition found -> fallback start\n");
-            for (usize pi = 0; pi < gpool.size(); ++pi) {
-                std::fprintf(stderr, "[bin] GROUPFILL partition %zu: k=%d sum_w=%.1f%% of W:", pi, gpool[pi].k, 100.0 * gpool[pi].sum_w / W);
-                for (auto& g : gpool[pi].groups) {
-                    std::vector<usize> key; for (usize id : g) for (usize j = 0; j < m; ++j) if (bigs[j] == id) key.push_back(j);
-                    std::sort(key.begin(), key.end());
-                    std::fprintf(stderr, " {");
-                    for (usize q = 0; q < g.size(); ++q) std::fprintf(stderr, "%s%zu", q ? "," : "", idx[g[q]]);
-                    std::fprintf(stderr, "}w=%.0f%%", 100.0 * gcache[key].w / W);
-                }
-                std::fprintf(stderr, "\n");
-            }
-        }
-    }
-    // Lay a partition into `prob` (fresh StripProblem of inst): group test layouts into columns 0..,
-    // then the fillers by BFD. Returns the number of fillers that had to open a column beyond p.k.
-    auto build_group_start = [&](const GroupPartition& p, StripProblem& prob, Rng& r, bool& lost_flag) -> int {
-        int kc = p.k;
-        prob.change_strip_width(columns_width(cg, kc));
-        std::vector<double> placed_area((usize)k_lbf, 0.0);
-        std::vector<char> is_big(inst.parts.size(), 0);   // = placed by its group layout
-        for (const auto& g : p.groups) for (usize i : g) is_big[i] = 1;
-        for (usize c = 0; c < p.groups.size(); ++c) {
-            std::vector<usize> key; for (usize id : p.groups[c]) for (usize j = 0; j < bigs.size(); ++j) if (bigs[j] == id) key.push_back(j);
-            std::sort(key.begin(), key.end());
-            const GroupTest& t = gcache[key];
-            for (const auto& [id, dt0] : t.layout) {
-                RigidTransform dt = dt0; dt.tx += (f32)((double)c * cg.P) + cg.guard;
-                prob.place_item(Placement{id, dt});
-                placed_area[c] += inst.part(id).area();
-            }
-        }
-        std::vector<usize> fill;
-        for (usize id : lbf_order(inst)) if (!is_big[id]) fill.push_back(id);
-        if (!bfd_fill(prob, r, inst, cg, fill, kc, k_lbf, placed_area)) lost_flag = true;
-        return kc - p.k;
-    };
-    // Compact the chosen partition's group layouts (NP_GROUP_COMPACT_ROUNDS, default 300 per group).
-    if (!gpool.empty()) {
-        usize crounds = 300;
-        if (const char* e = std::getenv("NP_GROUP_COMPACT_ROUNDS")) { int v = std::atoi(e); if (v >= 0) crounds = (usize)v; }
-        const unsigned long long r_c = g_iter_count;
-        const double t_c = now_seconds();
-        if (crounds > 0)
-            for (const auto& g : gpool[0].groups) {
-                if (g_cancel.load()) break;
-                std::vector<usize> key; for (usize id : g) for (usize j = 0; j < bigs.size(); ++j) if (bigs[j] == id) key.push_back(j);
-                std::sort(key.begin(), key.end());
-                GroupTest t = test_group(inst, g, engine, W - 2.0f * cg.guard, H, crounds, nw_tests, next_rng(), true);
-                if (t.feasible && t.w < gcache[key].w) gcache[key] = std::move(t);
-            }
-        group_rounds += g_iter_count - r_c;
-        group_secs += now_seconds() - t_c;
-        if (verbose) {
-            std::fprintf(stderr, "[bin] GROUPFILL compacted groups (w %% of W):");
-            for (const auto& g : gpool[0].groups) {
-                std::vector<usize> key; for (usize id : g) for (usize j = 0; j < bigs.size(); ++j) if (bigs[j] == id) key.push_back(j);
-                std::sort(key.begin(), key.end());
-                std::fprintf(stderr, " %.0f", 100.0 * gcache[key].w / W);
-            }
-            std::fprintf(stderr, "\n");
-        }
-    }
-    // A group start must be FEASIBLE (the group tests ignore per-sheet keep-outs, and fillers are only
-    // placed where clear): verify with a fresh tracker, else fall back to the BFD / LBF start.
-    auto start_is_feasible = [&](const StripProblem& p) { return OverlapTracker(p.layout).get_total_loss() == 0.0f; };
-    bool group_start = false;
-    if (!gpool.empty()) {
-        bool lost_g = false;
-        int extra = build_group_start(gpool[0], ip.prob, ip.rng, lost_g);
-        if (!lost_g && start_is_feasible(ip.prob)) {
-            group_start = true;
-            if (verbose) std::fprintf(stderr, "[bin] GROUPFILL start: k=%d, fillers needed %d extra column(s)\n", gpool[0].k, extra);
-            // NP_BIG_PIN=1: pin the parts the partition placed in groups to their column (Relaxers copy `inst`
-            // after this point; the start builder above used its own copy).
-            bool pin = false;
-            if (const char* e = std::getenv("NP_BIG_PIN")) pin = (std::atoi(e) != 0);
-            if (pin) for (const auto& g : gpool[0].groups) for (usize i : g) { inst.parts[i].first.pin_pitch = cg.P; inst.parts[i].first.pin_w = W; }
-        } else {
-            if (verbose) std::fprintf(stderr, "[bin] GROUPFILL start infeasible (keep-outs / unplaced) -> fallback start\n");
-            ip.prob = StripProblem(inst);
-            gpool.clear();
-        }
-    }
-    if (!group_start && use_bfd) {
+    if (use_bfd) {
         // BALANCED START (NP_BIN_BFD=1): best-fit-decreasing over k_lb+1 pre-created columns. Parts in the
         // LBF order; each tries the columns with the MOST free area first and is placed with the LBF
         // evaluator, sampled inside that column only (must be collision-free); a part no column accepts
@@ -1140,7 +823,7 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
         ip.prob.change_strip_width(columns_width(cg, kc));
         std::vector<double> placed_area((usize)k_lbf, 0.0);
         if (!bfd_fill(ip.prob, ip.rng, inst, cg, lbf_order(inst), kc, k_lbf, placed_area)) lost = true;
-    } else if (!group_start) {
+    } else {
         usize n_parts = inst.parts.size();
         std::vector<usize> ids;
         for (usize i = 0; i < n_parts; ++i) ids.push_back(i);
@@ -1160,7 +843,7 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
             }
         }
     }
-    if ((use_bfd || group_start) && verbose) {
+    if (use_bfd && verbose) {
         std::vector<double> a((usize)k_lbf, 0.0);
         std::vector<int> n((usize)k_lbf, 0);
         int kk = 1;
@@ -1168,7 +851,7 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
             int c = column_of(cg, pi.shape->centroid().x, k_lbf);
             a[(usize)c] += inst.part(pi.part_id).area(); n[(usize)c]++; kk = std::max(kk, c + 1);
         });
-        std::fprintf(stderr, "[bin] %s start: %d columns, fill (parts / %% of sheet area):", group_start ? "GROUPFILL" : "BFD", kk);
+        std::fprintf(stderr, "[bin] BFD start: %d columns, fill (parts / %% of sheet area):", kk);
         for (int c = 0; c < kk; ++c) std::fprintf(stderr, " %d/%.1f%%", n[(usize)c], 100.0 * a[(usize)c] / sheet_area);
         std::fprintf(stderr, "\n");
     }
@@ -1199,7 +882,7 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
     cfg.expl_cfg.time_limit_secs = budget * 0.8;
     cfg.cmpr_cfg.time_limit_secs = budget * 0.2;
     cfg.expl_cfg.max_conseq_failed_attempts = std::nullopt;
-    unsigned nw = resolve_n_workers();
+    unsigned nw = resolve_n_workers(ONE_SHEET_ATTEMPTS);   // this mode is there to save sheets
     cfg.expl_cfg.separator_config.n_workers = nw;
     cfg.cmpr_cfg.separator_config.n_workers = nw;
     // CHEAPER FAILURES (NP_BIN_STRIKES / NP_BIN_NOIMPR, fit 2 exploration only; defaults = today's 3 / 200):
@@ -1207,52 +890,14 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
     if (const char* e = std::getenv("NP_BIN_STRIKES")) { int v = std::atoi(e); if (v > 0) cfg.expl_cfg.separator_config.strike_limit = (usize)v; }
     if (const char* e = std::getenv("NP_BIN_NOIMPR")) { int v = std::atoi(e); if (v > 0) cfg.expl_cfg.separator_config.iter_no_imprv_limit = (usize)v; }
 
-    // 3. column exploration (80%, minus what the group tests used)
-    double expl_budget = cfg.expl_cfg.time_limit_secs;
-    if (group_rounds > 0 || group_secs > 0.0)
-        expl_budget = std::max(0.1 * expl_budget, expl_budget - (g_iter_mode ? (double)group_rounds : group_secs));
+    // 3. column exploration (80%)
+    const double expl_budget = cfg.expl_cfg.time_limit_secs;
     BinStats st;
     std::unique_ptr<Relaxer> expl_relaxer;
     BinSolution best;
-    long long retry_rounds = 0;
-    if (const char* e = std::getenv("NP_GROUP_RETRY_ROUNDS")) retry_rounds = std::atoll(e);
-    if (group_start && retry_rounds > 0 && g_iter_mode && gpool.size() > 1) {
-        // RETRY: give each pooled partition `retry_rounds` to reach its k; keep the first that does (else the
-        // best seen), then spend the rest of the exploration budget on it.
-        const unsigned long long r0 = g_iter_count;
-        StripProblem first = std::move(ip.prob);
-        for (usize pi = 0; pi < gpool.size(); ++pi) {
-            StripProblem sp = (pi == 0) ? std::move(first) : StripProblem(inst);
-            int kk0 = k0;
-            if (pi > 0) {
-                bool lost_p = false;
-                build_group_start(gpool[pi], sp, ip.rng, lost_p);
-                if (lost_p || !start_is_feasible(sp)) continue;
-                kk0 = 1;
-                sp.layout.placed_parts.for_each([&](PartKey, const PlacedPart& q) { kk0 = std::max(kk0, column_of(cg, q.shape->bbox.x_max, k_lbf) + 1); });
-                sp.strip.set_holes(column_holes(cg, kk0, per_sheet_holes));
-                sp.change_strip_width(columns_width(cg, kk0));
-            }
-            auto rx = std::make_unique<Relaxer>(inst, std::move(sp), next_rng(), cfg.expl_cfg.separator_config);
-            term.new_timeout((double)retry_rounds);
-            BinSolution b = column_exploration_phase(inst, *rx, listener, term, cfg.expl_cfg, cg, kk0, per_sheet_holes, bp, st);
-            if (verbose) std::fprintf(stderr, "[bin] GROUPFILL try partition %zu: k=%d after %lld rounds (target %d)\n", pi, b.k, retry_rounds, gpool[pi].k);
-            bool better = !expl_relaxer || b.k < best.k || (b.k == best.k && b.last_w < best.last_w);
-            if (better) { best = b; expl_relaxer = std::move(rx); }
-            if (best.k <= gpool[pi].k || g_cancel.load()) break;
-        }
-        double left = expl_budget - (double)(g_iter_count - r0);
-        if (left > 0 && !g_cancel.load()) {
-            expl_relaxer->rollback(best.sol, nullptr);
-            term.new_timeout(left);
-            BinSolution b = column_exploration_phase(inst, *expl_relaxer, listener, term, cfg.expl_cfg, cg, best.k, per_sheet_holes, bp, st);
-            if (b.k < best.k || (b.k == best.k && b.last_w <= best.last_w)) best = b;
-        }
-    } else {
-        term.new_timeout(expl_budget);
-        expl_relaxer = std::make_unique<Relaxer>(inst, std::move(ip.prob), next_rng(), cfg.expl_cfg.separator_config);
-        best = column_exploration_phase(inst, *expl_relaxer, listener, term, cfg.expl_cfg, cg, k0, per_sheet_holes, bp, st);
-    }
+    term.new_timeout(expl_budget);
+    expl_relaxer = std::make_unique<Relaxer>(inst, std::move(ip.prob), next_rng(), cfg.expl_cfg.separator_config);
+    best = column_exploration_phase(inst, *expl_relaxer, listener, term, cfg.expl_cfg, cg, k0, per_sheet_holes, bp, st);
     const unsigned long long expl_rounds = g_iter_count - st.start_round;
     const int k_expl = best.k;
     // 4. last-column compression (20%)

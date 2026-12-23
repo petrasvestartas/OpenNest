@@ -224,20 +224,24 @@ inline GroupTest gf_test(const GfEnv& E, int type, const std::vector<usize>& gid
 inline void gf_parallel(int n_threads, usize n_jobs, const std::function<void(usize)>& job, unsigned workers = 1) {
     if (n_jobs == 0) return;
     std::atomic<usize> next{0};
+    ThreadErrors errors;
     auto run = [&]() {
         g_n_workers_tl = workers; g_quiet_tl = true;
         g_prio_alone_cap_tl = std::max(0, gf_env_i("NP_FM3_ALONE_CAP", 4));
-        for (;;) {
-            usize i = next.fetch_add(1);
-            if (i >= n_jobs) break;
-            job(i);
-        }
+        errors.guard([&] {
+            for (;;) {
+                usize i = next.fetch_add(1);
+                if (i >= n_jobs || errors.any.load(std::memory_order_relaxed)) break;
+                job(i);
+            }
+        });
         g_n_workers_tl = 0; g_quiet_tl = false; g_prio_alone_cap_tl = -1; g_prio_retries_tl = -1;
     };
     int nt = std::max(1, std::min<int>(n_threads, (int)n_jobs));
     std::vector<std::thread> th;
     for (int t = 0; t < nt; ++t) th.emplace_back(run);
     for (auto& t : th) t.join();
+    errors.rethrow();      // on the calling thread, where the C interface catches it
 }
 
 inline uint64_t gf_hash(uint64_t seed, int type, const std::vector<usize>& ids) {
@@ -281,7 +285,10 @@ inline GfTests gf_group_tests(const GfEnv& E, int n_threads, uint64_t seed) {
             if (E.out_of_time()) return;
             std::vector<usize> ids;
             for (usize j = 0; j < m; ++j) if (todo[i].second >> j & 1u) ids.push_back(E.plates[j]);
-            res[i] = gf_test(E, todo[i].first, ids, rnds, gf_hash(seed, todo[i].first, ids));
+            // A group that cannot be laid out (a plate that fits the sheet by its size but nowhere between the
+            // keep-outs makes the first placement give up) is a group that does not fit, not a failed solve.
+            try { res[i] = gf_test(E, todo[i].first, ids, rnds, gf_hash(seed, todo[i].first, ids)); }
+            catch (const std::exception&) { res[i] = GroupTest(); }
         });
         for (usize i = 0; i < todo.size(); ++i) {
             auto& slot = R.cache[todo[i]];
@@ -918,8 +925,11 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
     gf_parallel(n_threads, (usize)n_chains, [&](usize c) {
         const GfPartition& P = parts_pool[c % parts_pool.size()];
         uint64_t sd = seed + 1000003ull * (uint64_t)(c / parts_pool.size()) + 7ull * (uint64_t)c;
-        chains[c] = gf_chain(E, P, sd, (int)c);
-        chains[c].tag = "chain" + std::to_string(c);
+        // A chain that fails is left out (valid stays false); the other chains and the plain run still answer.
+        try {
+            chains[c] = gf_chain(E, P, sd, (int)c);
+            chains[c].tag = "chain" + std::to_string(c);
+        } catch (const std::exception&) { chains[c] = GfLayout(); }
     });
     auto dims_of = [&](int s) -> std::pair<f32, f32> {
         if (s >= 0 && s < (int)E.slots.size()) return {E.slots[(usize)s].W, E.slots[(usize)s].H};

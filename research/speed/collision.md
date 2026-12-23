@@ -141,6 +141,33 @@ reason. What remains was not traced; candidates are its newer quadtree setting (
   edges; no less CPU time. Layouts stay the same.
 - A grid of bounding boxes for the gap filling: no gain, the exact overlap test behind it dominates. Removed again.
 
+## Versions compared, 2026-12-23
+
+`tools/bench3dm/np_versions.py`: June 2026 (bc2ea14), v2.97, v2.100, v2.104, v2.107 and the state of the day, each
+built from `git archive`. 43 public or generated jobs, same seed, 4000 rounds asked for, 2 workers in every build
+(old builds take the workers from the cores, so `hardware_concurrency` is made to answer 2), CPU time, layouts
+checked with shapely on the original outlines.
+
+- No job where the state of the day is worse than an older version by more than the spread between seeds. v2.97,
+  v2.100 and v2.104 give the same numbers; v2.107 changed jobs on sheets under 100 units (they are solved enlarged:
+  metres now equal millimetres; jakobs1 11.96 to 12.05 on 11 seeds, standard deviation 0.10).
+- Against June, same work: 0.4 to 0.5 of the CPU time, widths 0.2 to 7 % smaller on 17 of 20 jobs with free
+  rotation (free-rotation strips: albano 10890 to 10130, trousers 259.1 to 250.9, swim 6233 to 6104, shirts 65.4
+  to 63.6; 80 mixed parts on two sheets 1674 to 1644 at 27 against 15 CPU s). June has no rotation limit per
+  part: its numbers on such jobs are for another job.
+- Fit 2 and Fit 3 spend the whole budget also when all parts fit one sheet: 33 CPU s against 2.8 s of Fit 0 for
+  24 parts, for 7 % and 1.5 % less width.
+- The engine reads only the bounding box of a sheet outline. Another outline must come as keep-outs, as the
+  interfaces send it; 12 rectangles that fill a sheet exactly need two sheets without the exact-fit step of the
+  interfaces, in every version.
+
+Done the same day, layouts byte-identical: the pole searches of one part share the outline measurements of the
+search tree, the outline deviation stops early, split quadtree cells move their edge lists. Best of three, one
+worker, 650 rounds: gear (60 parts, 7200 points) 5.69 to 4.88 CPU s, mix (120 parts, 5200 points) 3.20 to 2.78,
+swim 1.04 to 0.98, shirts 0.91 to 0.90. Part preparation on mix: 26 % to 15 % of the samples. What is left of it is
+mostly `Polygon::create`, which searches the widest inner circle of every intermediate outline of the
+simplification (7.5 %); making that search lazy touches every user of `poi`.
+
 ## Proposed, not done
 
 | Proposal | Gain | Effort | Risk |
@@ -166,5 +193,5 @@ reason. What remains was not traced; candidates are its newer quadtree setting (
   no change in behaviour.
 - `greedy_fill` in `solver/driver.hpp` is 200 lines with the stop path inside; the stop path and the cutting into
   sheets are worth their own functions.
-- Old compiler warnings remain in `sampler.hpp` (342), `quadtree.hpp` (286) and `nest_physics_capi.cpp` (1644); they
+- Old compiler warnings remain in `sampler.hpp` (227, 342, 385) and `nest_physics_capi.cpp` (1729); they
   are false alarms about uninitialised values and indentation and were not touched.

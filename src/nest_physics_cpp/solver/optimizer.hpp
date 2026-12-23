@@ -14,8 +14,10 @@
 #include <thread>
 #include <mutex>
 #include <condition_variable>
+#include <exception>
 #include <functional>
 #include <memory>
+#include <utility>
 
 namespace nest_physics {
 using namespace nest_physics;
@@ -34,6 +36,14 @@ inline thread_local f32 g_expl_target = 0.0f;
 // (run_strip, fit 0/1). 0 => the defaults (3 / 200), byte-identical.
 inline usize g_expl_strikes = 0, g_expl_noimpr = 0;
 inline f32 g_expl_step0 = 0.0f;   // research prototype, see exploration_phase
+// Width of the sheet when the area of all parts fits it, else 0 (set by run_strip): as long as the strip is longer, the
+// exploration shrinks it in coarse steps (exploration_phase), because the rounds are needed near the sheet width.
+inline thread_local f32 g_coarse_above = 0.0f;
+inline constexpr f32 COARSE_STEP = 0.02f;
+// With a target width (g_expl_target): end the search as soon as a feasible layout is that narrow. Set by run_strip for
+// the passes that only have to bring a nearly fitting layout onto its sheet.
+inline thread_local bool g_stop_at_fit = false;
+inline bool narrow_enough(f32 width) { return g_stop_at_fit && g_expl_target > 0.0f && width <= g_expl_target; }
 
 // ===================== InitialPlacer (lbf.rs) =====================
 struct InitialPlacer {
@@ -149,6 +159,16 @@ struct RelaxWorker {
     }
 };
 
+// Threads of one relaxer: 75 % of the cores (all of them would leave none for the host and slow each other down);
+// a portfolio thread of fit_mode 3 has its own share. With an iteration budget the number of threads changes the time,
+// never the result. NP_THREADS sets it (tests, shared machines).
+inline unsigned worker_threads() {
+    if (g_n_workers_tl > 0) return g_n_workers_tl;
+    if (const char* e = std::getenv("NP_THREADS")) { const int v = std::atoi(e); if (v > 0) return (unsigned)v; }
+    const unsigned cores = std::thread::hardware_concurrency();
+    return cores == 0 ? 8u : cores - cores / 4;
+}
+
 // ===================== WorkerPool (restores rayon parallelism) =====================
 // DEVIATION-REVERSAL: the port had replaced rayon with sequential best-of-N. This persistent
 // pool runs the N independent workers in parallel again. Workers are independent (each owns its
@@ -159,24 +179,26 @@ struct RelaxWorker {
 // The build for the documentation runs in a browser without threads: the same jobs, one after another.
 struct WorkerPool {
     int n;
-    explicit WorkerPool(int n_) : n(n_) {}
+    WorkerPool(int n_, int) : n(n_) {}
     void run(std::function<void(int)> f) { for (int i = 0; i < n; ++i) f(i); }
 };
 void web_round(const StripProblem& problem, f32 overlap);   // tools/web/collision_web.cpp
 #else
+// `n` jobs per batch on at most `max_threads` threads. The threads take the jobs one by one; which thread runs which
+// job does not matter, so the result depends on `n` alone, never on the number of cores.
 struct WorkerPool {
     int n;
     std::vector<std::thread> threads;
     std::mutex m;
     std::condition_variable cv, cv_done;
     std::function<void(int)> job;
-    std::vector<unsigned> seen;
-    unsigned gen = 0;
-    int done = 0;
+    int next = 0;       // next job of the batch that no thread has taken
+    int done = 0;       // jobs of the batch that are finished
     bool stop = false;
+    std::exception_ptr error;   // first exception of a job, thrown again by run() on the caller's thread
 
-    explicit WorkerPool(int n_) : n(n_), seen(n_ > 0 ? n_ : 0, 0u) {
-        for (int i = 0; i < n; ++i) threads.emplace_back([this, i] { loop(i); });
+    WorkerPool(int n_, int max_threads) : n(n_), next(n_), done(n_) {
+        for (int i = 0; i < std::min(n, std::max(1, max_threads)); ++i) threads.emplace_back([this] { loop(); });
     }
     ~WorkerPool() {
         { std::unique_lock<std::mutex> l(m); stop = true; }
@@ -186,16 +208,17 @@ struct WorkerPool {
     WorkerPool(const WorkerPool&) = delete;
     WorkerPool& operator=(const WorkerPool&) = delete;
 
-    void loop(int i) {
+    void loop() {
+        std::unique_lock<std::mutex> l(m);
         for (;;) {
-            std::unique_lock<std::mutex> l(m);
-            cv.wait(l, [&] { return stop || seen[i] != gen; });
+            cv.wait(l, [&] { return stop || next < n; });
             if (stop) return;
-            seen[i] = gen;
-            auto f = job; // copy under lock
+            const int i = next++;
             l.unlock();
-            f(i);
+            std::exception_ptr failed;
+            try { job(i); } catch (...) { failed = std::current_exception(); }
             l.lock();
+            if (failed && !error) error = failed;
             if (++done == n) cv_done.notify_one();
         }
     }
@@ -203,10 +226,11 @@ struct WorkerPool {
         if (n <= 0) return;
         std::unique_lock<std::mutex> l(m);
         job = std::move(f);
+        next = 0;
         done = 0;
-        ++gen;
         cv.notify_all();
         cv_done.wait(l, [&] { return done == n; });
+        if (error) std::rethrow_exception(std::exchange(error, nullptr));
     }
 };
 #endif
@@ -225,7 +249,7 @@ struct Relaxer {
         : instance(inst), rng(rng_), prob(std::move(prob_)), ct(prob.layout), config(cfg) {
         for (usize i = 0; i < config.n_workers; ++i)
             workers.push_back(RelaxWorker{instance, prob, ct, Rng(rng.next_u64()), config.sample_config});
-        pool = std::make_unique<WorkerPool>((int)config.n_workers);
+        pool = std::make_unique<WorkerPool>((int)config.n_workers, (int)worker_threads());
     }
 
     // Algorithm 9
@@ -478,12 +502,6 @@ inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
         pk2 = relaxer.rng.choose(others);
     }
     const PlacedPart* pi2 = &relaxer.prob.layout.placed_parts[pk2];
-    {   // NP_BIG_PIN: never swap a pinned part into another column (pin_pitch 0 => no-op)
-        f32 p1 = relaxer.prob.instance.part(pi1->part_id).pin_pitch, p2 = relaxer.prob.instance.part(pi2->part_id).pin_pitch;
-        f32 pitch = p1 > 0.0f ? p1 : p2;
-        if (pitch > 0.0f && std::floor(pi1->shape->centroid().x / pitch) != std::floor(pi2->shape->centroid().x / pitch))
-            return;
-    }
 
     RigidTransform dt1_old = pi1->d_transf, dt2_old = pi2->d_transf;
     usize id1 = pi1->part_id, id2 = pi2->part_id;
@@ -590,13 +608,14 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
     // and the best feasible, relaxing the best feasible layout) for up to BISECT_K halvings before falling
     // through to the perturb path. OFF => cur_step stays == shrink_step and failures perturb (bit-identical).
     f32 cur_step = config.shrink_step;
-    // Research prototype NP_EXPL_STEP0=<fraction> (0 = off, byte-identical): coarse-to-fine shrinking. Start with
+    // Coarse-to-fine shrinking, above g_coarse_above, or everywhere with NP_EXPL_STEP0=<fraction>. Start with
     // a large step, keep it while separation succeeds, halve it on every failure (restarting from the best
     // feasible layout, no perturbation) until it is back at the configured step; from then on the normal
     // exploration runs. Dunnock (arXiv:2612.29492) cuts 4 % and halves down to 0.2 %; Umetani & Murakami
     // (arXiv:2104.04525) shrink 2 % on success. sparrow's flat 0.1 % is tuned for 20-minute runs.
-    bool coarse = g_expl_step0 > config.shrink_step;
-    if (coarse) cur_step = g_expl_step0;
+    const bool coarse_everywhere = g_expl_step0 > config.shrink_step;
+    bool coarse = coarse_everywhere || (g_coarse_above > 0.0f && current_width > g_coarse_above);
+    if (coarse) cur_step = coarse_everywhere ? g_expl_step0 : COARSE_STEP;
     int halvings = 0;
     const int BISECT_K = 6;
 
@@ -614,7 +633,10 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
                                             current_width, relaxer.prob.density() * 100.0);
             }
             if (g_expl_bisect && !coarse) { cur_step = std::min(config.shrink_step, cur_step * 2.0f); halvings = 0; }
+            if (narrow_enough(current_width)) return feasible_sols;
+            if (coarse && !coarse_everywhere && current_width <= g_coarse_above) { coarse = false; cur_step = config.shrink_step; }
             f32 next_width = current_width * (1.0f - cur_step);
+            if (coarse && !coarse_everywhere) next_width = std::max(next_width, g_coarse_above);
             // NP_EXPL_TARGET: never step PAST the width the caller needs (the sheet width): a flat 0.1%
             // step from just above it overshoots by up to one step and then fights an over-tight wall.
             if (g_expl_target > 0.0f && current_width > g_expl_target && next_width < g_expl_target)
@@ -706,7 +728,7 @@ inline StripSolution compression_phase(const StripInstance& instance, Relaxer& r
     };
 
     const f32 min_w_lb = strip_min_width_bound(instance, relaxer.prob.strip.fixed_height);   // 0 when off
-    while (!term.kill()) {
+    while (!term.kill() && !narrow_enough(best_sol.strip_width())) {
         f32 step = shrink_step_size(n_failed);
         if (step < config.shrink_range.second) break;
         if (min_width_stop(best_sol.strip_width() * (1.0f - step), best_sol.strip_width(), min_w_lb)) {

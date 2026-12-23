@@ -1317,9 +1317,21 @@ inline Sheets multi_sheet_search(const std::vector<std::pair<Part, usize>>& part
     if (n_chains == 1) {
         run_chain(0);
     } else {
+        ThreadErrors errors;
+        std::vector<char> failed((usize)n_chains, 0);
         std::vector<std::thread> ths;
-        for (unsigned ci = 0; ci < n_chains; ++ci) ths.emplace_back([&, ci] { run_chain(ci); });
+        for (unsigned ci = 0; ci < n_chains; ++ci)
+            ths.emplace_back([&, ci] {
+                errors.guard([&] {
+                    try { run_chain(ci); }
+                    catch (...) { failed[(usize)ci] = 1; throw; }
+                });
+                // A chain that ended by an exception never reached the end of MsChain::run, where it signs off;
+                // without this the other chains would wait for it at the next rendezvous for ever.
+                if (failed[(usize)ci]) sync.finish(false);
+            });
         for (auto& t : ths) t.join();
+        errors.rethrow();
     }
 
     if (mp.verbose)

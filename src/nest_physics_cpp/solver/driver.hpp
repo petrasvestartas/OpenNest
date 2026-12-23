@@ -21,17 +21,22 @@
 #include <atomic>
 
 namespace nest_physics {
-// Resolve the worker count for best-of-N. g_n_workers if set, else ~75% of hardware cores. Using
-// ALL cores oversubscribes (N workers + the main thread + OS) and benchmarked ~2x SLOWER per round
-// from contention AND landed a worse basin; ~75% (e.g. 24 of 32) is the sweet spot — fastest, finds
-// the best packing, and leaves the machine responsive. See plan Lever 1.
-inline unsigned resolve_n_workers() {
+// Independent attempts per relaxation round, of which the best is kept. With an iteration budget a constant, so that a
+// seed gives the same layout with any number of cores (it was 75 % of them); the threads that share the attempts are
+// counted separately (worker_threads). A time budget never repeats exactly: there one attempt per thread, so that a
+// small computer still gets through its rounds.
+//   ROUND_ATTEMPTS       the general number
+//   ONE_SHEET_ATTEMPTS   where they decide about a sheet: all parts could be on one, and the first pass has not put
+//                        them there (run_strip); the global bin pack (Fit 2)
+#ifdef OPENNEST_WEB
+inline constexpr unsigned ROUND_ATTEMPTS = 1, ONE_SHEET_ATTEMPTS = 1;   // figures of the documentation: no threads
+#else
+inline constexpr unsigned ROUND_ATTEMPTS = 12, ONE_SHEET_ATTEMPTS = 24;
+#endif
+inline unsigned resolve_n_workers(unsigned attempts = ROUND_ATTEMPTS) {
     if (g_n_workers_tl > 0) return g_n_workers_tl;   // fit_mode 3 portfolio thread (0 elsewhere)
     if (g_n_workers > 0) return g_n_workers;
-    unsigned hc = std::thread::hardware_concurrency();
-    if (hc == 0) return 8u;
-    unsigned nw = hc - hc / 4; // ~75%
-    return nw > 0 ? nw : 1u;
+    return g_iter_mode ? attempts : worker_threads();
 }
 } // namespace nest_physics
 
@@ -187,6 +192,19 @@ inline std::vector<std::pair<Part, usize>> subset_items(
     return out;
 }
 
+// ONE SHEET FIRST (NP_NEAR_FIT, default on, off under NP_LEGACY). When the area of all parts still to place fits the
+// sheet, the strip shrinks in coarse steps until it is as long as the sheet, and when it stays a little longer, the search
+// goes on from its best layout instead of cutting it and opening another sheet for the rest.
+inline bool g_near_fit = true;
+inline constexpr f32 NEAR_FIT_AREA = 0.98f;      // the parts cover at most this share of the free sheet
+inline constexpr f32 NEAR_FIT_WIDTH = 1.12f;     // "a little": at most this many times the length of the sheet
+inline constexpr double NEAR_FIT_BUDGET = 0.35;   // share of the whole budget for it: what the first sheet (0.65) leaves
+inline bool may_fit_one_sheet(f32 part_area, f32 sheet_w, f32 sheet_h, const std::vector<Polygon>* holes) {
+    f32 free_area = sheet_w * sheet_h;
+    if (holes) for (const Polygon& h : *holes) free_area -= h.area;
+    return part_area <= NEAR_FIT_AREA * free_area;
+}
+
 struct StripResult {
     StripSolution sol;
     StripInstance inst;
@@ -249,12 +267,14 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
                              const std::vector<Polygon>* holes = nullptr,
                              SolutionListener* ext_listener = nullptr,
                              f32 rank_cut_w = 0.0f,
-                             const std::vector<Placement>* warm = nullptr, f32 warm_width = 0.0f) {
+                             const std::vector<Placement>* warm = nullptr, f32 warm_width = 0.0f,
+                             bool stop_at_fit = false) {
     // E1 extras (both default off => the original code path byte for byte):
     //   rank_cut_w > 0  return the best FEASIBLE layout by cut_score at that cut (CutRankListener) when it
     //                   beats the narrowest one by cut_better; the passes themselves are unchanged.
     //   warm            pass 0 starts from these placements (subset ids) on a strip of warm_width instead
     //                   of a cold LBF build (the fit-1 eviction retry resumes the previous layout).
+    //   stop_at_fit     the search aims at perp_limit and ends with the first layout that narrow.
     std::vector<std::pair<Part, usize>> parts = items_master;
     f32 total_area = 0.0f;
     for (auto& pr : parts) total_area += pr.first.area() * (f32)pr.second;
@@ -300,10 +320,15 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
     bool have = false;
     // NP_EXPL_TARGET: expose perp_limit to exploration for this strip only (restored on every exit path).
     struct TargetScope {
-        f32 saved;
-        explicit TargetScope(f32 t) : saved(g_expl_target) { g_expl_target = t; }
-        ~TargetScope() { g_expl_target = saved; }
-    } target_scope(g_expl_target_on ? perp_limit : 0.0f);
+        f32 saved, saved_coarse;
+        bool saved_stop;
+        TargetScope(f32 t, bool stop, f32 coarse) : saved(g_expl_target), saved_coarse(g_coarse_above), saved_stop(g_stop_at_fit) {
+            g_expl_target = t; g_stop_at_fit = stop; g_coarse_above = coarse;
+        }
+        ~TargetScope() { g_expl_target = saved; g_stop_at_fit = saved_stop; g_coarse_above = saved_coarse; }
+    };
+    const bool one_sheet = g_near_fit && may_fit_one_sheet(total_area, perp_limit, fixed_height, holes);
+    TargetScope target_scope(g_expl_target_on || stop_at_fit ? perp_limit : 0.0f, stop_at_fit, one_sheet ? perp_limit : 0.0f);
     for (int pass = 0; pass < n_passes; ++pass) {
         SolverConfig cfg = default_solver_config();
         cfg.expl_cfg.time_limit_secs = per * 0.8;
@@ -312,9 +337,7 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
         // NP_EXPL_STRIKES / NP_EXPL_NOIMPR: cheaper failed widths in the strip exploration (0 = keep 3 / 200).
         if (g_expl_strikes) cfg.expl_cfg.separator_config.strike_limit = g_expl_strikes;
         if (g_expl_noimpr) cfg.expl_cfg.separator_config.iter_no_imprv_limit = g_expl_noimpr;
-        // Use more of the 24-core machine: best-of-N workers run in parallel (WorkerPool), so a
-        // larger N gives better moves per iteration at ~the same wall-time => faster convergence.
-        unsigned nw = resolve_n_workers();
+        const unsigned nw = resolve_n_workers(one_sheet && (pass > 0 || stop_at_fit) ? ONE_SHEET_ATTEMPTS : ROUND_ATTEMPTS);
         cfg.expl_cfg.separator_config.n_workers = nw;
         cfg.cmpr_cfg.separator_config.n_workers = nw;
         Rng rng(seed + (uint64_t)pass);
@@ -339,6 +362,26 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
     r.fits = (r.width <= perp_limit);
     r.sol = std::move(best);
     r.inst = std::move(inst);
+    return r;
+}
+
+// Continues a strip run whose layout is a little longer than the sheet, in passes of `per_pass` rounds or seconds, each
+// from the best layout so far. Ends when all parts are on the sheet, when `budget` is used, on cancel, or when a pass
+// brings less than a quarter of what is needed at this pace.
+inline StripResult push_onto_sheet(StripResult r, const std::vector<std::pair<Part, usize>>& parts, const CollisionConfig& engine,
+                                   f32 sheet_w, f32 sheet_h, double budget, double per_pass, uint64_t seed,
+                                   const std::vector<Polygon>* holes, SolutionListener* listener) {
+    while (budget > 0.0 && !r.fits && r.width <= NEAR_FIT_WIDTH * sheet_w && !g_cancel.load()) {
+        const double now = std::min(per_pass, budget);
+        std::vector<Placement> start;
+        r.sol.layout_snapshot.placed_parts.for_each(
+            [&](PartKey, const PlacedPart& pi) { start.push_back({pi.part_id, pi.d_transf}); });
+        StripResult next = run_strip(parts, engine, sheet_h, sheet_w, now, seed += 101, 1, holes, listener, 0.0f, &start, r.width, true);
+        const f32 gain = r.width - next.width, missing = r.width - sheet_w;
+        if (gain > 0.0f) r = std::move(next);
+        if (gain * (f32)(budget / now) < 0.25f * missing) break;
+        budget -= now;
+    }
     return r;
 }
 
@@ -738,6 +781,22 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
             g_live.sheet_w = cur_w; g_live.max_bins = max_bins;
         }
         StripResult R = run_strip(sub, engine, cur_h, cur_w, b, base_seed + (uint64_t)sheet * 7, passes, holes, listener);
+        f32 sub_area = 0.0f;
+        for (const auto& pr : sub) sub_area += pr.first.area() * (f32)pr.second;
+        if (g_near_fit && !g_strip_full_budget && !R.fits && defer.empty() && may_fit_one_sheet(sub_area, cur_w, cur_h, holes)) {
+            // A time budget keeps some of the time that is left for a second sheet.
+            const double more = g_iter_mode ? NEAR_FIT_BUDGET * total_budget
+                                            : std::min(NEAR_FIT_BUDGET * total_budget, 0.6 * (total_budget - (now_seconds() - t_start)));
+            if (more > 0.0) {
+                StripResult pushed = push_onto_sheet(R, sub, engine, cur_w, cur_h, more, total_budget * 0.65 / 3.0,
+                                                     base_seed + (uint64_t)sheet * 7 + 1000, holes, listener);
+                // Not on one sheet after all: the first layout stays, as if nothing had been tried; with one sheet
+                // the layout that keeps more on it.
+                if (pushed.fits || (max_bins == 1 && cut_better(cut_score(pushed.sol.layout_snapshot, pushed.inst, pushed.width, cur_w),
+                                                                cut_score(R.sol.layout_snapshot, R.inst, R.width, cur_w))))
+                    R = std::move(pushed);
+            }
+        }
         Layout live = Layout::from_snapshot(R.sol.layout_snapshot);
 
         // CANCELLED (host pressed ESC): freeze the current strip as-is. Emit every part THAT WENT INTO

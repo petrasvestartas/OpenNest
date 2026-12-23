@@ -24,7 +24,7 @@ def symbolize(binary, pcs):
         if out[i].startswith("0x"):
             cur = int(out[i], 16); table[cur] = []; i += 1
         else:
-            fn = re.sub(r"\(.*", "", out[i]).replace("nest::", "")
+            fn = re.sub(r"\(.*", "", out[i]).replace("nest_physics::", "").replace("nest::", "")
             loc = out[i + 1].split(" ")[0]
             loc = "/".join(loc.split("/")[-2:])
             table[cur].append((fn, loc)); i += 2

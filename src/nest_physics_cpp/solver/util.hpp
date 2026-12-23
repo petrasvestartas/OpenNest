@@ -3,6 +3,8 @@
 #include "../geometry/strip_packing.hpp"
 #include <optional>
 #include <atomic>
+#include <exception>
+#include <mutex>
 
 namespace nest_physics {
 using namespace nest_physics;
@@ -11,6 +13,25 @@ using namespace nest_physics;
 // terminators so a long solve stops at the next relaxation round and returns the best layout so far
 // (the Grasshopper component sets this on ESC). Atomic: written from the UI thread, read by workers.
 inline std::atomic<bool> g_cancel{false};
+
+// An exception that leaves a thread ends the whole program (std::terminate), and with it Rhino. Every thread
+// the solver starts therefore runs its work inside `guard`, which keeps the first exception; the thread that
+// started them calls `rethrow` after the join, so the error travels on to the try block of the C interface
+// (np_nest returns an error code) like one from the calling thread itself.
+struct ThreadErrors {
+    std::mutex m;
+    std::exception_ptr first;
+    std::atomic<bool> any{false};      // cheap test for the other threads: stop taking new work
+    template <class F> void guard(F&& work) noexcept {
+        try { work(); }
+        catch (...) {
+            std::lock_guard<std::mutex> l(m);
+            if (!first) first = std::current_exception();
+            any.store(true, std::memory_order_relaxed);
+        }
+    }
+    void rethrow() { if (first) std::rethrow_exception(first); }
+};
 
 // ---- terminator.rs ----
 struct Terminator {

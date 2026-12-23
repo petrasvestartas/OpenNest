@@ -139,6 +139,7 @@ struct QuadtreePartial {
 
     static QuadtreePartial from_entire_shape(const Polygon& shape) {
         QuadtreePartial p;
+        p.edges.reserve(shape.n_vertices());
         for (usize i = 0; i < shape.n_vertices(); ++i) p.edges.push_back(shape.edge(i));
         p.ff_bbox = shape.bbox;
         return p;
@@ -212,7 +213,7 @@ struct QuadtreeObstacle {
                 h.qt_bbox = quadrants[i]; h.okey = okey; h.entity = entity;
                 if (i == enclosed) { h.presence = presence; h.partial = partial; }
                 else h.presence = QuadtreePresence::None;
-                out[i] = h;
+                out[i] = std::move(h);      // moved, here and below: an entry owns its list of edges
             }
             return out;
         }
@@ -226,7 +227,7 @@ struct QuadtreeObstacle {
                 QuadtreeObstacle h;
                 h.qt_bbox = q; h.okey = okey; h.entity = entity; h.presence = QuadtreePresence::Partial;
                 h.partial = QuadtreePartial::from_parent(*partial, std::move(colliding));
-                constricted[i] = h;
+                constricted[i] = std::move(h);
             }
         }
         for (int i = 0; i < 4; ++i) {
@@ -250,10 +251,10 @@ struct QuadtreeObstacle {
             }
             QuadtreeObstacle h;
             h.qt_bbox = quadrant; h.okey = okey; h.entity = entity; h.presence = pres;
-            constricted[i] = h;
+            constricted[i] = std::move(h);
         }
         std::array<QuadtreeObstacle, 4> out;
-        for (int i = 0; i < 4; ++i) out[i] = *constricted[i];
+        for (int i = 0; i < 4; ++i) out[i] = std::move(*constricted[i]);
         return out;
     }
 };
@@ -280,16 +281,16 @@ struct QuadtreeObstacleVec {
         n_active_edges_ += obs.n_edges();
         obstacles.insert(pos, std::move(obs));
     }
-    std::optional<QuadtreeObstacle> remove(ObstacleKey okey) {
+    // True when the obstacle was in this node. (It used to hand the removed entry back; nobody read it.)
+    bool remove(ObstacleKey okey) {
         for (usize i = 0; i < obstacles.size(); ++i) {
             if (obstacles[i].okey == okey) {
-                QuadtreeObstacle h = std::move(obstacles[i]);
-                n_active_edges_ -= h.n_edges();
+                n_active_edges_ -= obstacles[i].n_edges();
                 obstacles.erase(obstacles.begin() + i);
-                return h;
+                return true;
             }
         }
-        return std::nullopt;
+        return false;
     }
     template <class Filter>
     const QuadtreeObstacle* strongest(const Filter& filter) const {
@@ -363,7 +364,7 @@ struct QuadtreeNode {
     }
 
     void deregister_obstacle(ObstacleKey okey) {
-        bool modified = obstacles.remove(okey).has_value();
+        bool modified = obstacles.remove(okey);
         if (modified) {
             if (obstacles.no_partial_hazards()) {
                 children = nullptr;

@@ -428,17 +428,8 @@ inline std::pair<std::optional<std::pair<RigidTransform, SampleEval>>, usize> se
         Rect pi_bbox = l.placed_parts[*ref_pk].shape->bbox;
         focussed_sampler = UniformBBoxSampler::make(pi_bbox, part, l.container.collision_outer->bbox);
     }
-    Rect sample_box = l.container.collision_outer->bbox;
-    if (part.pin_pitch > 0.0f && ref_pk) {   // NP_BIG_PIN: stay inside the current column
-        const Rect cb = l.container.collision_outer->bbox;
-        f32 cx = l.placed_parts[*ref_pk].shape->centroid().x;
-        f32 x0 = std::floor(cx / part.pin_pitch) * part.pin_pitch;
-        f32 x1 = min_f(x0 + part.pin_w, cb.x_max);
-        x0 = max_f(x0, cb.x_min);
-        if (x0 < x1) sample_box = Rect(x0, cb.y_min, x1, cb.y_max);
-    }
     std::optional<UniformBBoxSampler> container_sampler =
-        UniformBBoxSampler::make(sample_box, part, l.container.collision_outer->bbox);
+        UniformBBoxSampler::make(l.container.collision_outer->bbox, part, l.container.collision_outer->bbox);
 
     if (focussed_sampler) {
         for (usize i = 0; i < sample_config.n_focussed_samples; ++i) {

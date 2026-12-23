@@ -51,7 +51,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | Option | Default | Description |
 | --- | --- | --- |
 | **Rotations** | 3600 | Number of start angles; parts end at any angle. 1 = parts are not turned. A part's own **Rotations** value wins: see [Rotation limits](geometry_srf.md#rotation-limits-per-group). |
-| **Seed** | 100 | Another number, another layout: try it when a few parts need one more sheet. Same number, same layout only with the same number of processor cores. |
+| **Seed** | 100 | Another number, another layout: try it when a few parts need one more sheet. Same number, same layout, with any number of processor cores. |
 | **Starts** | 1 | Runs this many seeds (1 to 64), keeps the best. |
 | **Element Holes** | Fill | Fill: small parts go into holes after nesting. Fill First: before. Sheet holes always stay empty. |
 | **Poles** | 48 | Circles per part (4 to 64). Fewer is faster and can pack looser. |
@@ -66,7 +66,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 - **Warning, parts did not fit:** they lie to the right of the sheets with **Sheet Id** `-1`. Add sheets.
 - Small gaps stay between parts, so [Cut Lines](cut_lines.md#which-solver) saves less.
 - It cannot keep a [given order](fixed_order.md).
-- Another number of processor cores gives another layout from the same seed.
+- **All parts almost fit one sheet:** set **Iterations** to 10000, **Poles** to 16 and **Starts** to 3, as in the larger example. It stops at the first single sheet.
 
 ## How it works { .fold }
 
