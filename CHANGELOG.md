@@ -11,6 +11,14 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: parts drawn against each other that overlap by a hair were read as a part with a hole. In Grasshopper 1 they landed on top of other
   parts, in Grasshopper 2 Geometry (Rhino) stopped with an error, as it did for an outline around a circle with a cross. A touching
   neighbour now stays a part of its own.
+- [Offcuts first](docs/components/offcuts.md): **Nest Report** has a new output **Rest**, what is left of every sheet behind one straight cut.
+  **Sheets** has a new input **Offcuts**: each is used once and before the other sheets. In Grasshopper 1, zoom in and click + on a
+  Sheets component of an older file to get the input.
+- The Rhino command has the option **Rest**: it draws the rests on the layer `opennest_rest`. Sheets picked from this layer are used once
+  and before the others.
+- OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
+  sheets had to be the same rectangle.
+- C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 9).
 
 ## [2.106.0.0] - 2026-12-23
 - New component [Geometry (Solids)](docs/components/geometry_solids.md) for Grasshopper 1 and 2: a model of flat plates in, parts for the
@@ -26,14 +34,6 @@ GitHub Releases. Each entry describes what the release actually changed.
   Files in millimetres and inches give the same outlines as before.
 - Fixed: in Grasshopper 2 the solvers stopped with "Index was out of range" for parts from Geometry (Rhino). With **Merge**, attributes of a
   second Geometry could land on the wrong parts after a Geometry (Rhino), also in Grasshopper 1.
-- [Offcuts first](docs/components/offcuts.md): **Nest Report** has a new output **Rest**, what is left of every sheet behind one straight cut.
-  **Sheets** has a new input **Offcuts**: each is used once and before the other sheets. In Grasshopper 1, zoom in and click + on a
-  Sheets component of an older file to get the input.
-- The Rhino command has the option **Rest**: it draws the rests on the layer `opennest_rest`. Sheets picked from this layer are used once
-  and before the others.
-- OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
-  sheets had to be the same rectangle.
-- C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 9).
 - C API: `on_plates_create`, `on_plates_counts`, `on_plates_solids`, `on_plates_parts`, `on_plates_destroy`, `on_nest_batch_rows`,
   `on_nest_batch_move` (core, version 8).
 

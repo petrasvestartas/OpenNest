@@ -25,7 +25,7 @@ Keep the rest of a sheet, and the next job starts on it. A full sheet is opened 
 
     <figure class="shot" markdown>
     [![The same definition in Grasshopper 2](img/offcuts/gh2_offcuts_canvas.webp)](img/offcuts/gh2_offcuts_canvas.webp){ target=_blank }
-    <figcaption markdown>Grasshopper 2.</figcaption>
+    <figcaption markdown>Grasshopper 2. Switch **Run** of job 2 on when job 1 is done.</figcaption>
     </figure>
 
 It works with OpenNest2, OpenNestCollision and OpenNestConstructive.
