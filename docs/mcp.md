@@ -83,7 +83,17 @@ uvx opennest-mcp --version
 
 ## Examples
 
-Real talks with Claude. Open the line with the tool name to see the settings.
+### Drawing in, nest out
+
+A drawing goes in, a layout comes out: `nest.pb` and `nest.svg`. The SVG holds the outlines to cut and opens in any drawing program or browser.
+
+[![In the terminal the request to nest parts.svg, beside it the drawing with 35 loose parts and the finished sheet](assets/mcp/drawing/drawing_to_nest.webp)](assets/mcp/drawing/drawing_to_nest.webp){ target=_blank }
+
+[parts.svg](assets/mcp/drawing/parts.svg){ download } · [nest.pb](assets/mcp/drawing/nest.pb){ download } · [nest.svg](assets/mcp/drawing/nest.svg){ download } · real talk with Antigravity, opennest-mcp 0.4.0
+
+## Talks with Claude
+
+Real talks. Open the line with the tool name to see the settings.
 
 ### Wood grain
 
