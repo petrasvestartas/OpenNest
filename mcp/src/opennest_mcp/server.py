@@ -133,8 +133,16 @@ Outputs = Annotated[
     list[str] | None,
     Field(
         max_length=10,
-        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS for engraving found in the input file, LABELS with labels; see cut_shared_once), .pb (session file; an .svg of the same name is written beside it, for everybody without a viewer), "
+        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS for engraving found in the input file, LABELS with labels; see cut_shared_once), .pb (session file; if no .svg is named, one of the same name is written beside it as a picture for everybody without a viewer), "
         ".json (complete layout, for validate_layout), .png (the picture).",
+    ),
+]
+
+Svg = Annotated[
+    output.SvgStyle,
+    Field(
+        description="What an .svg is. cut = drawing for the machine: outlines on layers, real size. picture = to look at in a browser: solid black parts, all sheets, fits the window, not for cutting. "
+        "auto (default) = cut for an .svg named in output_files, picture for the one written beside a .pb."
     ),
 ]
 
@@ -272,11 +280,24 @@ def cut_result(cut: cutting.CutLines) -> CutResult:
     )
 
 
-def _write(paths: list[Path], overwrite: bool, job: Job, placed: list[Placed], solver: str, cut: cutting.CutLines | None = None, labels: texts.Labels | None = None) -> list[str]:
-    data = [(path, output.render(path.suffix.lower(), job, placed, solver, cut, labels)) for path in paths]
+def _write(
+    paths: dict[Path, bool], overwrite: bool, job: Job, placed: list[Placed], solver: str, cut: cutting.CutLines | None = None, labels: texts.Labels | None = None
+) -> list[str]:
+    data = [(path, output.render(path.suffix.lower(), job, placed, solver, cut, labels, look)) for path, look in paths.items()]
     for path, content in data:
         output.write(path, content, overwrite)
     return [str(path) for path in paths]
+
+
+def _which_svg(paths: dict[Path, bool]) -> list[str]:
+    """Notes that say what the written .svg files are."""
+    return [
+        f"{path.name} is a picture to look at in a browser, not for cutting. For the machine name a .dxf or .svg in output_files."
+        if look
+        else f"{path.name} is the drawing to cut: outlines on layers. For a picture set svg_style to picture."
+        for path, look in paths.items()
+        if path.suffix.lower() == ".svg"
+    ]
 
 
 def _outlines_only(written: list[str], job: Job, placed: list[Placed]) -> list[str]:
@@ -378,6 +399,7 @@ async def nest(
     units: JobUnits = None,
     file_options: Options = None,
     output_files: Outputs = None,
+    svg_style: Svg = "auto",
     overwrite: Overwrite = False,
     threads: Threads = 2,
     picture: Picture = True,
@@ -386,7 +408,7 @@ async def nest(
 
     Example: parts=[{"width": 200, "height": 100, "copies": 10}, {"diameter": 60, "copies": 8}], sheets=[{"width": 1000, "height": 500, "count": 3}], spacing=2, units="mm"."""
     started = time.monotonic()
-    paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [])
+    paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [], svg_style)
     job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units))
     if cut_shared_once:
         cutting.refuse(job, cut_tolerance)
@@ -437,7 +459,7 @@ async def nest(
                 notes.append("The collision solver leaves small gaps between parts. With nfp they touch and share more edges.")
             if any(p.rotations == 0 for p in job.parts):
                 notes.append("With rotations 4 parts with right angles usually share more edges than with free rotation.")
-            if any(p.suffix.lower() in (".dxf", ".svg") for p in paths):
+            if any(p.suffix.lower() in (".dxf", ".svg") and not look for p, look in paths.items()):
                 notes.append(
                     f"The drawing has the lines to cut on layer {cutting.LAYER}, not the single parts, so validate_layout cannot check it. It reads the .json and .pb of this call."
                 )
@@ -450,7 +472,7 @@ async def nest(
         written: list[str] = []
         if check.ok:
             written = _write(paths, overwrite, job, placed, used, cut, written_on)
-            notes.extend(_outlines_only(written, job, placed))
+            notes.extend([*_which_svg(paths), *_outlines_only(written, job, placed)])
         elif paths:
             notes.append("The layout did not pass the check, so no files were written. Try solver nfp, or more time.")
         listed, left_out = _placements(placed)
@@ -563,11 +585,12 @@ async def pack_rows(
     units: JobUnits = None,
     file_options: Options = None,
     output_files: Outputs = None,
+    svg_style: Svg = "auto",
     overwrite: Overwrite = False,
     picture: Picture = True,
 ) -> Annotated[CallToolResult, PackResult]:
     """Lay parts out in rows without nesting and without turning them: an overview, a label sheet or a clean drawing. To save material use nest, also for plain rectangles."""
-    paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [])
+    paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [], svg_style)
     job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, None, 0.0, 0.0, None, units, need_sheets=False))
     job.parts = [p for p in job.parts if p.copies]
     if gap is None:
@@ -586,7 +609,7 @@ async def pack_rows(
         job.sheets = [Sheet(rectangle(width, height))]
         listed, left_out = _placements(placed)
         written = _write(paths, overwrite, job, placed, "pack_rows")
-        job.notes.extend(_outlines_only(written, job, placed))
+        job.notes.extend([*_which_svg(paths), *_outlines_only(written, job, placed)])
         result = PackResult(
             units=job.units, placed=len(placed), width=round(width, 4), height=round(height, 4), placements=listed, placements_left_out=left_out, files=written, notes=job.notes
         )

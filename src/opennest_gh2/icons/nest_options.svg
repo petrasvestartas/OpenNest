@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <line x1="3.11" y1="5.59" x2="20.63" y2="5.59" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <line x1="3.06" y1="12.32" x2="20.59" y2="12.32" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <line x1="3.56" y1="19.05" x2="20.56" y2="19.05" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <circle cx="6.59" cy="5.43" r="2.08" fill="gh:Foreground"/>
-  <circle cx="16.1" cy="12.4" r="2.08" fill="gh:Foreground"/>
-  <circle cx="7.21" cy="19.1" r="2.08" fill="gh:Foreground"/>
+  <line x1="3.11" y1="5.59" x2="20.63" y2="5.59" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <line x1="3.06" y1="12.32" x2="20.59" y2="12.32" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <line x1="3.56" y1="19.05" x2="20.56" y2="19.05" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <circle cx="6.59" cy="5.43" r="2.08" fill="gh:ForegroundStark"/>
+  <circle cx="16.1" cy="12.4" r="2.08" fill="gh:ForegroundStark"/>
+  <circle cx="7.21" cy="19.1" r="2.08" fill="gh:ForegroundStark"/>
 </svg>

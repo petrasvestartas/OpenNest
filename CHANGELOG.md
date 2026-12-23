@@ -8,6 +8,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Grasshopper 2: the icons are black, as in Grasshopper 1 (white on a dark theme). They were grey.
 - [Offcuts first](docs/components/offcuts.md): **Nest Report** has a new output **Rest**, what is left of every sheet behind one straight cut.
   **Sheets** has a new input **Offcuts**: each is used once and before the other sheets. In Grasshopper 1, zoom in and click + on a
   Sheets component of an older file to get the input.
@@ -15,7 +16,14 @@ GitHub Releases. Each entry describes what the release actually changed.
   and before the others.
 - OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
   sheets had to be the same rectangle.
+- `opennest-mcp` 0.4.1: the SVG written beside a `.pb` file is now a picture for the browser: solid black parts, all sheets, fitted to the
+  window. An SVG that you ask for by name is still the drawing to cut. `svg_style` chooses, and the answer says which one it is.
 - C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 10).
+- OpenNest1/2: parts that fit into the holes of other parts go there, several to a hole and tightly. Every hole is nested as a small
+  sheet first (every allowed angle, exact fit included) and a part with its filled holes is then placed as one block; the layout
+  is taken only with fewer parts left out, fewer sheets or, with as many, no more length. Four frames with sixteen squares for
+  their holes: one sheet instead of two. Jobs without holes are unchanged; a job with fillable holes takes longer (measured: up to
+  two thirds).
 
 ## [2.107.0.0] - 2026-12-23
 - Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or

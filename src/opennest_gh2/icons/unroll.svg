@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <line x1="13.18" y1="21.63" x2="5.74" y2="14.18" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <line x1="13.18" y1="15.62" x2="13.18" y2="21.63" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <line x1="5.74" y1="6.75" x2="5.74" y2="14.18" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <path d="M14.19,16.63c1.35,1.35,3.53,1.35,4.87,0,1.35-1.35,1.35-3.53,0-4.87h0" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <circle cx="9.18" cy="6.75" r="3.44" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <line x1="11.62" y1="4.31" x2="19.06" y2="11.76" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <line x1="6.75" y1="9.18" x2="14.19" y2="16.63" fill="none" stroke="gh:Foreground" stroke-width="1"/>
+  <line x1="13.18" y1="21.63" x2="5.74" y2="14.18" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <line x1="13.18" y1="15.62" x2="13.18" y2="21.63" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <line x1="5.74" y1="6.75" x2="5.74" y2="14.18" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <path d="M14.19,16.63c1.35,1.35,3.53,1.35,4.87,0,1.35-1.35,1.35-3.53,0-4.87h0" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <circle cx="9.18" cy="6.75" r="3.44" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <line x1="11.62" y1="4.31" x2="19.06" y2="11.76" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <line x1="6.75" y1="9.18" x2="14.19" y2="16.63" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
 </svg>

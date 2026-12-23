@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <polygon points="13.5 13.84 13.55 16.39 8.4 21.31 3.19 21.87 3.34 18.83 8.4 13.17 13.5 13.84" fill="gh:Foreground"/>
-  <line x1="13.35" y1="1.79" x2="13.35" y2="11.06" fill="gh:Foreground" stroke="gh:Foreground" stroke-width="2"/>
-  <path d="M16.59,2.84h2.06c1.44,0,2.6,1.17,2.6,2.6v2.27c0,1.26-1.02,2.29-2.29,2.29h-2.38V2.84h0Z" fill="none" stroke="gh:Foreground" stroke-width="2"/>
-  <polyline points="3.67 2.24 3.67 10.52 8.33 10.52" fill="none" stroke="gh:Foreground" stroke-width="2"/>
+  <polygon points="13.5 13.84 13.55 16.39 8.4 21.31 3.19 21.87 3.34 18.83 8.4 13.17 13.5 13.84" fill="gh:ForegroundStark"/>
+  <line x1="13.35" y1="1.79" x2="13.35" y2="11.06" fill="gh:ForegroundStark" stroke="gh:ForegroundStark" stroke-width="2"/>
+  <path d="M16.59,2.84h2.06c1.44,0,2.6,1.17,2.6,2.6v2.27c0,1.26-1.02,2.29-2.29,2.29h-2.38V2.84h0Z" fill="none" stroke="gh:ForegroundStark" stroke-width="2"/>
+  <polyline points="3.67 2.24 3.67 10.52 8.33 10.52" fill="none" stroke="gh:ForegroundStark" stroke-width="2"/>
   <polygon points="21.29 18.98 19.82 21.08 12.77 22.04 8.23 19.42 10.13 17.05 17.55 15.45 21.29 18.98" fill="#808080"/>
 </svg>

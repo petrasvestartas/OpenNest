@@ -1176,6 +1176,69 @@ def live_layouts(engines):
           f"Collision: finished sheets stay in the live layout ({later} polls during the second sheet, {lost} without the first; most parts shown {most} of {m}; final {final})")
 
 
+def part_holes():
+    """Parts that fit into the holes of other parts go there, several to a hole, tightly: four frames with sixteen
+    parts for their holes need one sheet. Through the engine as it is (no options, eight angles from the genes) and
+    through the job as the plug-ins call it; with distance and without, round holes, several sizes, metres."""
+    circle = lambda r, cx, cy, n: [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+    def cases(u):
+        S = lambda ring: [(x * u, y * u) for x, y in ring]
+        frame = [S(rect(480, 480)), S(rect(400, 400, 40, 40))]
+        return {"squares": ([(frame, 4), ([S(rect(180, 180))], 16)], 5 * u, S(rect(1000, 1000))),
+                "no distance": ([(frame, 4), ([S(rect(200, 200))], 16)], 0.0, S(rect(960, 960))),
+                "round": ([([S(rect(480, 480)), S(circle(210, 240, 240, 48))], 4), ([S(circle(80, 80, 80, 32))], 16)], 5 * u, S(rect(1000, 1000))),
+                "sizes": ([(frame, 4), ([S(rect(240, 180))], 4), ([S(rect(140, 180))], 4), ([S(rect(180, 180))], 8)], 5 * u, S(rect(1000, 1000)))}
+
+    def plain(groups, gap, sheet, seed, u):
+        n = sum(q for _, q in groups)
+        par = NfpParams(placementType=1, rotations=8, mutationRate=10, populationSize=10, seed=seed, curveTolerance=0.3 * u, clipperScale=1e7,
+                        spacing=gap, rotationLimit=360, useHoles=1, mode=1, generations=10, numSeeds=4, useParallel=1)
+        tx, ty, an = ((D * n)() for _ in range(3))
+        sid, idx, ns, fit = (C.c_int * n)(), (C.c_int * n)(), C.c_int(), D()
+        holes = [r for rings, _ in groups for r in rings[1:]]
+        lib.nfp_nest_ex(len(groups), ints([len(r[0]) for r, _ in groups]), dbls([v for r, _ in groups for p in r[0] for v in p]),
+                        ints([q for _, q in groups]), ints([0] * len(groups)), ints([len(r) - 1 for r, _ in groups]), ints([len(h) for h in holes]),
+                        dbls([v for h in holes for p in h for v in p]), 3, ints([4] * 3), dbls([v for p in sheet for v in p] * 3), ints([0] * 3),
+                        ints([]), dbls([]), C.byref(par), None, tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+        out, k = [], 0
+        for g, (rings, q) in enumerate(groups):
+            for _ in range(q):
+                if sid[k] >= 0:
+                    turn = lambda ring: [(math.cos(math.radians(an[k])) * x - math.sin(math.radians(an[k])) * y + tx[k],
+                                          math.sin(math.radians(an[k])) * x + math.cos(math.radians(an[k])) * y + ty[k]) for x, y in ring]
+                    out.append((g, sid[k], Polygon(turn(rings[0]), [turn(r) for r in rings[1:]])))
+                k += 1
+        return out
+
+    def plugin(groups, gap, sheet, seed, u):
+        job = Job([[sheet]] * 3, [(rings, q, 0) for rings, q in groups])
+        job.solve(rotations=4, placement=1, seed=seed, mutation=10, population=10, generations=20, all_rotations=1, exact_nfp=1, use_holes=1,
+                  tidy=2, spacing=gap)
+        return [(g, s, p) for g, s, p, _ in job.polygons() if s >= 0]
+
+    for mode, nest in (("engine without options", plain), ("job as the plug-ins call it", plugin)):
+        wrong, count = [], 0
+        for unit, u in (("mm", 1.0), ("m", 0.001)):
+            for name, (groups, gap, sheet) in cases(u).items():
+                if nest is plain and u != 1.0 and gap == 0.0:
+                    continue          # frames that fill the sheet exactly, in metres: the job enlarges small units, the bare engine does not
+                for seed in (1, 2, 3):
+                    out = nest(groups, gap, sheet, seed, u)
+                    count += 1
+                    total = sum(q for _, q in groups)
+                    frames = [(s, Polygon(p.exterior)) for g, s, p in out if g == 0]
+                    inside = sum(any(s == t and f.contains(p.buffer(-1e-6 * u)) for t, f in frames) for g, s, p in out if g > 0)
+                    area = Polygon(sheet)
+                    close = any(a[1] == b[1] and a[2].distance(b[2]) < gap - 0.02 * u - 1e-6 * u for i, a in enumerate(out) for b in out[:i])
+                    over = any(a[1] == b[1] and a[2].buffer(-1e-4 * u).intersects(b[2].buffer(-1e-4 * u)) for i, a in enumerate(out) for b in out[:i])
+                    off = any(not area.buffer(1e-4 * u).contains(p) for _, _, p in out)
+                    if len(out) != total or len({s for _, s, _ in out}) != 1 or inside != 16 or close or over or off:
+                        wrong.append(f"{name} {unit} seed {seed}: {len(out)} of {total} placed, {len({s for _, s, _ in out})} sheets, {inside} of 16 in holes"
+                                     + (", too close" if close else "") + (", overlap" if over else "") + (", off the sheet" if off else ""))
+        check(not wrong, f"parts into holes, {mode}: {count} layouts on one sheet with all 16 parts in the holes, distances kept {wrong[:4]}")
+
+
 def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
     direct()
@@ -1183,6 +1246,7 @@ def main():
     sheet_holes(engines)
     round_parts()
     blocks()
+    part_holes()
     thin_outlines()
     exact_fit()
     other_solvers(engines)
