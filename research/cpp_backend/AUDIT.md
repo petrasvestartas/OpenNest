@@ -90,8 +90,8 @@ Grasshopper, UI, drawing, web).
 
 - `opennest_job`: C++ already.
 - `opennest_service`: Rust web service that starts `opennest_job`; web page in JavaScript. Serving, stays.
-- `tools/bench3dm`: offline research and validation. `sheetcover_*.py` holds layout-improvement
-  experiments with no product caller; anything promoted to the product must be rewritten in C++.
+- `tools/bench3dm`: offline research and validation. Anything promoted to the product must be
+  rewritten in C++.
   `rhino_sampling.py` mirrors `curve_sampling.cs` (660 lines) and can call the C ABI once ported.
 
 ## 7. compas_nest
