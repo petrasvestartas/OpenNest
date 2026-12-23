@@ -8,7 +8,7 @@ Joined surfaces stay together where they can lie flat without overlap; the joint
 
 [![Grasshopper 1 definition: three joined surfaces go into Unroll, a panel shows the report](img/unroll/curved_unroll_canvas.webp)](img/unroll/curved_unroll_canvas.webp){ target=_blank }
 
-[![Rhino, top view: the flat parts as black areas with white creases, the three shells below them](img/unroll/curved_unroll_rhino.webp)](img/unroll/curved_unroll_rhino.webp){ target=_blank }
+[![Rhino: three shells, in front of each its flat parts as black areas with white creases](img/unroll/curved_unroll_rhino.webp)](img/unroll/curved_unroll_rhino.webp){ target=_blank }
 
 --8<-- "player_unroll.html"
 
@@ -44,7 +44,7 @@ The flat pattern is computed from the surface itself, not from a mesh of strips:
 
 <div class="files" markdown>
 
-<b>Curved example</b> [Grasshopper 1](files/unroll/curved_unroll.ghx){ title="curved_unroll.ghx" }
+<b>Curved example</b> [Grasshopper 1](files/unroll/curved_unroll.ghx){ title="curved_unroll.ghx" } [Grasshopper 2](files/examples_gh2/unroll/curved_unroll.ghz){ title="curved_unroll.ghz" }
 
 <b>Example</b> [Grasshopper 1](files/unroll/small_unroll.ghx){ title="small_unroll.ghx" } [Grasshopper 2](files/examples_gh2/unroll/small_unroll.ghz){ title="small_unroll.ghz" }
 

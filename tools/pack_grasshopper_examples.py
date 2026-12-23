@@ -30,7 +30,7 @@ EXAMPLES = [
     ("12_cut_lines", "cut_lines/small_cut_lines", "=", None, "Edges shared by two parts are cut once."),
     ("13_label", "label/small_label", "=", None, "Names on the nested parts."),
     ("14_nest_report", "nest_report/small_nest_report", "=", None, "Area used, part list, CSV."),
-    ("15_unroll", "unroll/curved_unroll", None, None, "Curved surfaces laid flat."),
+    ("15_unroll", "unroll/curved_unroll", "=", None, "Curved surfaces laid flat."),
     ("16_box_packing_2d", "bin_packing/small_box_packing_2d", "=", None, "Flat parts by their bounding rectangles."),
     ("17_nesting_3d", "opennest3d/small_opennest3d", None, None, "Meshes in a box."),
     ("18_project_to_plane", "project/project_to_plane", "=", None, "Panels in space laid flat."),
