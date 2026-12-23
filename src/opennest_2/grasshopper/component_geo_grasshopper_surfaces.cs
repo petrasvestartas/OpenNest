@@ -169,9 +169,9 @@ namespace opennest_2
                 if (geo_current[j].Faces[0].IsPlanar(nest_rhino_lib.outline_input.tolerance()*2) == false)
                     this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Input must be a planar surface");
 
-                Curve[] boundary_curves = nest_rhino_lib.outline_input.surface_loops(geo_current[j]);
-                if (boundary_curves.Length == 0)
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + j + " has no boundary (a closed solid?) and was left out.");
+                Curve[] boundary_curves = nest_rhino_lib.outline_input.surface_loops(geo_current[j], out string problem);
+                if (problem != null)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + j + " was left out: " + problem + ".");
                 curves.Add(boundary_curves);
             }
             if (curves.Sum(c => c.Length) == 0)
