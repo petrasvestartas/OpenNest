@@ -470,6 +470,83 @@ namespace {
         if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, out)) return sweep;
         return out;
     }
+    /// Inner fit of B in a CONVEX outline C, both scaled: a position is valid when it lies inside every edge of C
+    /// moved inwards by the reach of B, so the result is an intersection of half-planes. `negB` is B[0] - B.
+    /// Returns false when C is not convex; otherwise `fit` holds one counter-clockwise loop or nothing.
+    bool convexInnerFit(Clipper2Lib::Path64 C, const Clipper2Lib::Path64& negB, Clipper2Lib::Paths64& fit) {
+        struct P { double x, y; };
+        C.erase(std::unique(C.begin(), C.end()), C.end());
+        while (C.size() > 1 && C.front() == C.back()) C.pop_back();
+        const size_t n = C.size();
+        if (n < 3) return false;
+        if (Clipper2Lib::Area(C) < 0) std::reverse(C.begin(), C.end());
+        double turned = 0;
+        for (size_t i = 0; i < n; i++) {
+            const auto &a = C[i], &b = C[(i + 1) % n], &c = C[(i + 2) % n];
+            const double ux = double(b.x - a.x), uy = double(b.y - a.y), vx = double(c.x - b.x), vy = double(c.y - b.y);
+            const double cross = ux * vy - uy * vx, dot = ux * vx + uy * vy;
+            if (cross < 0 || (cross == 0 && dot < 0)) return false;
+            turned += std::atan2(cross, dot);
+        }
+        if (turned > 3 * M_PI) return false;              // winds round more than once
+
+        const double ox = double(C[0].x), oy = double(C[0].y);   // small numbers for the products
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0, nx0 = 0, ny0 = 0, nx1 = 0, ny1 = 0;
+        for (auto& p : C) { x0 = std::min(x0, p.x - ox); x1 = std::max(x1, p.x - ox); y0 = std::min(y0, p.y - oy); y1 = std::max(y1, p.y - oy); }
+        for (auto& p : negB) { nx0 = std::min(nx0, double(p.x)); nx1 = std::max(nx1, double(p.x)); ny0 = std::min(ny0, double(p.y)); ny1 = std::max(ny1, double(p.y)); }
+        std::vector<P> region{{x0 + nx0, y0 + ny0}, {x1 + nx1, y0 + ny0}, {x1 + nx1, y1 + ny1}, {x0 + nx0, y1 + ny1}}, next;
+        for (size_t i = 0; i < n && !region.empty(); i++) {
+            const auto &a = C[i], &b = C[(i + 1) % n];
+            const double ux = double(b.x - a.x), uy = double(b.y - a.y);
+            double reach = -std::numeric_limits<double>::infinity();
+            for (auto& p : negB) reach = std::max(reach, ux * p.y - uy * p.x);
+            const double limit = ux * (a.y - oy) - uy * (a.x - ox) + reach;
+            next.clear();
+            for (size_t k = 0; k < region.size(); k++) {
+                const P p = region[k], q = region[(k + 1) % region.size()];
+                const double dp = ux * p.y - uy * p.x - limit, dq = ux * q.y - uy * q.x - limit;
+                if (dp >= 0) next.push_back(p);
+                if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0)) {
+                    const double t = dp / (dp - dq);
+                    next.push_back({p.x + t * (q.x - p.x), p.y + t * (q.y - p.y)});
+                }
+            }
+            region.swap(next);
+        }
+        Clipper2Lib::Path64 loop;
+        loop.reserve(region.size());
+        for (auto& p : region) {
+            const Clipper2Lib::Point64 q(std::llround(p.x + ox), std::llround(p.y + oy));
+            if (loop.empty() || !(loop.back() == q)) loop.push_back(q);
+        }
+        while (loop.size() > 1 && loop.front() == loop.back()) loop.pop_back();
+        fit.clear();
+        if (loop.size() >= 3 && Clipper2Lib::Area(loop) > 0) fit.push_back(std::move(loop));
+        return true;
+    }
+
+    /// The positions at which B crosses the outline C, both scaled; `negB` is B[0] - B. Each convex piece of B is
+    /// swept along each edge of C as one polygon. Sweeping the outlines takes |C| x |B| quads that overlap each other
+    /// along a long edge, which is slow for parts with many vertices; it stays for a B that has no decomposition.
+    Clipper2Lib::Paths64 edgeSweep(const Clipper2Lib::Path64& C, const NFP& B, const Clipper2Lib::Path64& negB) {
+        std::vector<std::vector<int>> pieces;
+        if (!convexdecomp::decompose(B.Points, pieces)) return Clipper2Lib::MinkowskiSum(C, negB, true);
+        Clipper2Lib::Paths64 hulls, sweep;
+        for (auto& piece : pieces) {
+            Clipper2Lib::Path64 h;
+            h.reserve(piece.size());
+            for (int i : piece) h.push_back(negB[i]);
+            h = convexdecomp::hull(std::move(h));
+            if (h.size() >= 3) hulls.push_back(std::move(h));
+        }
+        sweep.reserve(C.size() * hulls.size());
+        for (size_t i = 0; i < C.size(); i++) {
+            const auto &a = C[i], &b = C[(i + 1) % C.size()];
+            if (a == b) continue;
+            for (auto& h : hulls) sweep.push_back(convexdecomp::minkowskiConvex({a, b}, h));
+        }
+        return sweep;
+    }
     /// Inner-fit loops of B in the simple outline C: the positions of B's reference vertex B[0]
     /// for which B lies inside C. B + t is inside C exactly when one vertex of it is (t in C - b0)
     /// and the two OUTLINES do not cross, and the translations at which they cross are the boundary
@@ -487,12 +564,14 @@ namespace {
         // -B moved by +B[0]: the sweep then is in reference-point coordinates directly
         for (int i = 0; i < B.length(); i++)
             negB.emplace_back(b0x - std::llround(B[i].x * scale), b0y - std::llround(B[i].y * scale));
-        Clipper2Lib::Paths64 sweep = Clipper2Lib::MinkowskiSum(Cc, negB, true);
-        Clipper2Lib::Clipper64 c;
-        c.AddSubject(Clipper2Lib::Paths64{Cc});
-        c.AddClip(sweep);
         Clipper2Lib::Paths64 fit;
-        if (!c.Execute(Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::NonZero, fit)) return out;
+        if (!convexInnerFit(Cc, negB, fit)) {
+            const Clipper2Lib::Paths64 sweep = edgeSweep(Cc, B, negB);
+            Clipper2Lib::Clipper64 c;
+            c.AddSubject(Clipper2Lib::Paths64{Cc});
+            c.AddClip(sweep);
+            if (!c.Execute(Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::NonZero, fit)) return out;
+        }
         for (auto& loop : fit) {
             if (loop.size() < 3) continue;
             auto n = std::make_shared<NFP>();
