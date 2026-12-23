@@ -10,8 +10,8 @@
 #include <cstdint>
 #include <vector>
 
-namespace nest {
-using namespace nest;
+namespace nest_physics {
+using namespace nest_physics;
 
 // ---- sample_eval.rs : SampleEval (Clear < Collision < Invalid) ----
 enum class SampleKind { Clear, Collision, Invalid };
@@ -259,4 +259,4 @@ struct RelaxEvaluator : SampleEvaluator {
     usize n_evals() const override { return n_evals_; }
 };
 
-} // namespace nest
+} // namespace nest_physics

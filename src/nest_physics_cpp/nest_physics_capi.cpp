@@ -18,7 +18,7 @@
 #include <cstring>
 #include <cstdint>
 
-using namespace nest;
+using namespace nest_physics;
 
 // Sheet sizes are UNIFORM when every entry matches the first (or none were supplied). Three post-passes
 // below RENUMBER sheets to close gaps left by cross-sheet relocation; that is only safe when the sheets

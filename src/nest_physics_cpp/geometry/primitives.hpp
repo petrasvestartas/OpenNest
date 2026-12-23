@@ -7,7 +7,7 @@
 #include "common.hpp"
 #include "transform.hpp"
 
-namespace nest {
+namespace nest_physics {
 
 // ===================== Point =====================
 struct Point {
@@ -400,4 +400,4 @@ inline f32 distance_to(const Circle& c, const Edge& e) {
 }
 inline f32 sq_distance_to(const Circle& c, const Edge& e) { return sq(distance_to(c, e)); }
 
-} // namespace nest
+} // namespace nest_physics

@@ -4,8 +4,8 @@
 #include <optional>
 #include <atomic>
 
-namespace nest {
-using namespace nest;
+namespace nest_physics {
+using namespace nest_physics;
 
 // Cooperative cancel flag (set by the host's np_cancel(); reset at np_nest start). Checked by BOTH
 // terminators so a long solve stops at the next relaxation round and returns the best layout so far
@@ -153,4 +153,4 @@ struct DummySolListener : SolutionListener {
     void report(ReportType, const StripSolution&, const StripInstance&) override {}
 };
 
-} // namespace nest
+} // namespace nest_physics

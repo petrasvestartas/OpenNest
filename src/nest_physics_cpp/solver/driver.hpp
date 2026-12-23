@@ -20,7 +20,7 @@
 #include <mutex>
 #include <atomic>
 
-namespace nest {
+namespace nest_physics {
 // Resolve the worker count for best-of-N. g_n_workers if set, else ~75% of hardware cores. Using
 // ALL cores oversubscribes (N workers + the main thread + OS) and benchmarked ~2x SLOWER per round
 // from contention AND landed a worse basin; ~75% (e.g. 24 of 32) is the sweet spot — fastest, finds
@@ -33,9 +33,9 @@ inline unsigned resolve_n_workers() {
     unsigned nw = hc - hc / 4; // ~75%
     return nw > 0 ? nw : 1u;
 }
-} // namespace nest
+} // namespace nest_physics
 
-namespace nest {
+namespace nest_physics {
 
 inline SurrogateConfig surrogate_config() {
     // Denser poles than the Rust default {{64,0},{16,0.8},{8,0.9}}: thin ribbons need more
@@ -1244,4 +1244,4 @@ inline Sheets warm_repair_one(const std::vector<std::pair<Part, usize>>& parts,
     return out;
 }
 
-} // namespace nest
+} // namespace nest_physics

@@ -3,7 +3,7 @@
 #pragma once
 #include "driver.hpp"
 
-namespace nest {
+namespace nest_physics {
 
 // NP_POST_FIXES (default on, off under NP_LEGACY): the one-sided skin of real_overlap below, and the permitted
 // rotations in the hole / gap filling passes of nest_physics_capi.cpp.
@@ -104,4 +104,4 @@ inline bool real_overlap(const Polygon& a, const Polygon& b, const Polygon* sa, 
     return brute_overlap(sa ? *sa : a, sb ? *sb : b);
 }
 
-} // namespace nest
+} // namespace nest_physics

@@ -5,7 +5,7 @@
 #include "slotmap.hpp"
 #include <memory>
 
-namespace nest {
+namespace nest_physics {
 
 using ObstacleKey = SlotKey;   // key into CollisionEngine::obstacles_map
 using PartKey = SlotKey; // key into Layout::placed_parts
@@ -115,4 +115,4 @@ struct ObstacleCollector {
     void for_each(F f) const { map.for_each(f); }
 };
 
-} // namespace nest
+} // namespace nest_physics

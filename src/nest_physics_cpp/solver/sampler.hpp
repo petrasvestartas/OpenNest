@@ -6,8 +6,8 @@
 #include "rng.hpp"
 #include "../geometry/scene.hpp"
 
-namespace nest {
-using namespace nest;
+namespace nest_physics {
+using namespace nest_physics;
 
 struct SampleConfig {
     usize n_container_samples;
@@ -468,4 +468,4 @@ inline std::pair<std::optional<std::pair<RigidTransform, SampleEval>>, usize> se
     return {final_sample, evaluator.n_evals()};
 }
 
-} // namespace nest
+} // namespace nest_physics

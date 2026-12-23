@@ -11,7 +11,7 @@
 #include <cstdio>
 #include <random>
 
-using namespace nest;
+using namespace nest_physics;
 
 namespace plain {
 

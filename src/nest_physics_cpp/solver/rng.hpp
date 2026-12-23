@@ -6,9 +6,9 @@
 #include <cstdint>
 #include <vector>
 
-namespace nest {
-using nest::f32;
-using nest::usize;
+namespace nest_physics {
+using nest_physics::f32;
+using nest_physics::usize;
 
 struct SplitMix64 {
     uint64_t state;
@@ -78,8 +78,8 @@ struct Rng {
         f32 u1 = gen_f32();
         if (u1 < 1e-9f) u1 = 1e-9f;
         f32 u2 = gen_f32();
-        return std::sqrt(-2.0f * std::log(u1)) * std::cos(2.0f * nest::PI_F * u2);
+        return std::sqrt(-2.0f * std::log(u1)) * std::cos(2.0f * nest_physics::PI_F * u2);
     }
 };
 
-} // namespace nest
+} // namespace nest_physics
