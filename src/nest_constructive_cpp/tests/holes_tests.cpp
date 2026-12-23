@@ -130,11 +130,13 @@ int main() {
             Problem p; p.width = 2005; p.height = 1005;
             p.parts = {Shape{rounded(485, 2.5), {square(395, 45, 45)}}, Shape{rounded(185, 2.5), {}}};
             p.quantities = {4, 16};
-            auto c = cfg(0.75); c.layout_moves = 0; c.restarts = 1000000; c.time_limit = 1.5;
+            auto c = cfg(0.75); c.layout_moves = 0; c.restarts = 1000000; c.time_limit = 3;
             const auto r = run(p, c);
             const auto n = count(p, c, r, 1);
             require(n.placed == 20 && n.inside == 16, "time limit: placed " + std::to_string(n.placed) + " inside " + std::to_string(n.inside));
-            require(r.elapsed <= c.time_limit + 0.5, "time limit of 1.5 s: solve took " + std::to_string(r.elapsed) + " s");
+            require(r.elapsed <= c.time_limit + 0.5, "time limit of 3 s: solve took " + std::to_string(r.elapsed) + " s");
+            // 5 % of the limit (0.15 s) is set aside at first; the pass takes some milliseconds here, and the search gets the rest.
+            require(r.hole_reserve > 0 && r.hole_reserve < 0.15, "time kept for the hole pass: " + std::to_string(r.hole_reserve) + " s");
         }
         std::cout << "constructive hole tests passed\n";
         return 0;
