@@ -506,6 +506,20 @@ def nfp():
           all(abs(a[4] - (10, 70)[s]) < 6 for s, a in zip(job.result()[1], job.result()[2])),
           "NFP lists the sheets that hold parts, and ids point into that list")
 
+    # Element Holes: small parts go into the hole of the frame, or stay out of it.
+    frames = [[[rect(0, 0, 420, 220)]]], [(0, [rect(0, 0, 100, 100), rect(10, 10, 80, 80)[::-1]], 2, 0, 0), (0, [rect(0, 0, 30, 20)], 12, 0, 1)]
+    for order in (0, 1):
+        for holes in (1, 0):
+            job = Job(*frames)
+            job.solve(use_holes=holes, input_order=order)
+            group, sheet, at = job.result()
+            boxes_ = [[f(a[0] * x + a[1] * y + a[4] for x, y, _ in ring) for f in (min, max)] + [f(a[2] * x + a[3] * y + a[5] for x, y, _ in ring) for f in (min, max)]
+                      for g, a in zip(group, at) for ring in [frames[1][g][1][0]]]
+            big_, small = boxes_[:2], boxes_[2:]
+            inside = sum(any(b[0] < s[0] and s[1] < b[1] and b[2] < s[2] and s[3] < b[3] for b in big_) for s in small)
+            check(min(sheet) == 0 and (inside > 0 if holes else inside == 0),
+                  f"element holes {'fill' if holes else 'off'}, input order {order}: {inside} of 12 small parts in a hole")
+
     # GitHub issue 11: a 1250 x 100 rectangle fits on 1200 x 800 only at 22 to 35 degrees.
     big = [[[rect(0, 0, 1200, 800)]]]
     for spacing in (0, 5):

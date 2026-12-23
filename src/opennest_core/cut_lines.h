@@ -10,7 +10,7 @@ enum class CutOrder { Input = 0, Travel = 1 };
 struct CutLine {
     std::vector<int> points;   // indices of input points; a closed line ends with the index it starts with
     int sheet = 0;
-    int source = -1;           // the input polyline this is, when it shares nothing
+    int source = -1;           // the input polyline this is, when it shares nothing; it may start elsewhere
 };
 
 struct CutReport {

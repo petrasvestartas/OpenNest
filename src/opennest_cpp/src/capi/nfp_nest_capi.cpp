@@ -34,6 +34,7 @@ static_assert(sizeof(NfpParams) == 152, "NfpParams layout changed");
 static_assert(offsetof(NfpOptions, inputOrder) == 4, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, simplifiedSearch) == 8, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, extendedSearch) == 12, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, skipHoles) == 16, "NfpOptions layout changed");
 #endif
 
 namespace {
@@ -85,8 +86,7 @@ NestConfig toConfig(const NfpParams* p) {
     c.exactNfp       = (p->exactNfp != 0);
     // Dedicated opt-in: exact Minkowski void/hole exclusion. Off => fast convex-hull approximation
     // (unchanged default behavior); on => tight packing around non-convex voids (identical for
-    // convex voids). Kept separate from useHoles (which remains a no-op) so enabling hole nesting
-    // does not silently change existing layouts.
+    // convex voids). useHoles is ignored: older callers send 0 without meaning it, NfpOptions::skipHoles says it.
     c.exactVoids     = (p->exactVoids != 0);
     c.parallelPopulation = (p->mode == 1) && (p->useParallel != 0);
     if (c.faithful) {
@@ -596,6 +596,8 @@ NFP_API int nfp_nest_ex(
 {
     if (!params || part_count <= 0 || sheet_count <= 0) return -1;
     if (options && options->structSize < static_cast<int>(offsetof(NfpOptions, inputOrder) + sizeof(int))) return -1;
+    if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, skipHoles) + sizeof(int)) && options->skipHoles != 0)
+        part_hole_counts = nullptr;    // a part that shows no hole offers no place in it
 
     if (!g_inStage && params->mode != 0 &&
         ((options && options->structSize >= static_cast<int>(offsetof(NfpOptions, simplifiedSearch) + sizeof(int)) &&

@@ -68,7 +68,12 @@ namespace OpenNestCore
                 if (source[k] >= 0)
                 {
                     line = curves[source[k]].DuplicateCurve();
-                    if (!line.IsClosed && at[first] != starts[source[k]]) line.Reverse();
+                    if (at[first] != starts[source[k]])
+                    {
+                        double t;
+                        if (!line.IsClosed) line.Reverse();
+                        else if (line.ClosestPoint(points[at[first]], out t)) line.ChangeClosedCurveSeam(t);
+                    }
                 }
                 else line = new PolylineCurve(Enumerable.Range(first, size[k]).Select(i => points[at[i]]));
                 (sheet[k] >= 0 ? result.Lines[sheet[k]] : outside).Add(line);

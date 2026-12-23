@@ -14,7 +14,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNest2: **Input Order** with turned parts, and rotation counts such as 7, 11 or 50, took up to 100 times too long. Fixed.
 - OpenNest2: sheets drawn in metres or inches keep the gap exactly. Before, parts could come too close or overlap slightly.
 - Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
-  and files.
+- Cut Lines: much shorter moves between the lines, 14 to 48 % less on our test nests, and no long jumps left over at the end. The number of
+  lines and the length to cut stay the same. A closed curve may now start at another of its points.
+- OpenNest2: the option **Element Holes** works. Off now leaves the holes of parts empty; before, small parts went in all the same. Fill, the default,
+  gives the same layouts as before. In code: `skipHoles` in `NfpOptions`; `useHoles` in `NfpParams` never had an effect and is ignored.
 - `opennest-mcp` 0.2.2: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part
   names of up to 4 characters are written on the parts in the picture. Tells Claude that sheets are filled in the order given, so a left-over
   piece goes first, and to offer a picture file where a terminal cannot show one.
@@ -26,6 +29,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Documentation corrected: a seed of OpenNestCollision gives the same layout only with the same number of processor cores.
 - OpenNest3D: parts no longer overlap and always keep the **Clearance**, also to the walls. Before, round, slanted and thin parts could reach
   into each other or through a wall, by more than a voxel. Such parts now need a little more room; boxes of whole voxels pack as before.
+- Package manager: OpenNest is found by laser, cnc, cutting, sheet, true shape and similar words, with a longer description.
 
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
