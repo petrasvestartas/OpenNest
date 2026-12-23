@@ -6,6 +6,7 @@ A finished layout must keep its sheets and the box around its parts, stay valid,
 """
 import ctypes as C
 import math
+import time
 import random
 import sys
 
@@ -57,11 +58,11 @@ def rect(w, h, x=0.0, y=0.0):
     return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
 
 
-def tidy(groups, sheets, copies, rotations=None, gap=0.0, edge_gap=0.0, pairs=1, struct_size=None):
+def tidy(groups, sheets, copies, rotations=None, gap=0.0, edge_gap=0.0, pairs=1, struct_size=None, work=0.0):
     """groups, sheets: lists of ring lists. copies: (group, sheet, mirrored, angle, tx, ty). Returns code, copies, report."""
     n = len(copies)
     angle, tx, ty = dbls([c[3] for c in copies]), dbls([c[4] for c in copies]), dbls([c[5] for c in copies])
-    settings = Tidy(C.sizeof(Tidy) if struct_size is None else struct_size, 0, pairs, 0, gap, edge_gap, 0.0, 0.0)
+    settings = Tidy(C.sizeof(Tidy) if struct_size is None else struct_size, 0, pairs, 0, gap, edge_gap, 0.0, work)
     report = Report()
     flat = lambda owners: (ints([len(o) for o in owners]), ints([len(r) for o in owners for r in o]),
                            dbls([v for o in owners for r in o for p in r for v in p]))
@@ -328,6 +329,17 @@ def jobs():
     check(code > 0 and not text and length_shared(b) > length_shared(a) + 500 and report.contact_after > report.contact_before,
           f"job of another engine: {code} copies moved, shared length {length_shared(a):.0f} -> {length_shared(b):.0f} {text}")
 
+    # a stopped job is not tidied
+    job = Job([sheet], [([rect(300, 200)], 4, 0), ([[(0, 0), (200, 0), (0, 200)]], 4, 0)])
+    assert lib.on_nest_flatten(job.p, 0, flat) >= 0
+    assert lib.on_nest_set_result(job.p, 0, dbls(tx), dbls(ty), dbls([0.0] * 8), ints([0] * 8), 1) >= 0
+    lib.on_nest_assemble(job.p)
+    a = job.polygons()
+    lib.on_nest_stop(job.p)
+    code = lib.on_nest_tidy(job.p, C.byref(settings), 4, C.byref(report))
+    same = all(p[2].equals(q[2]) for p, q in zip(a, job.polygons()))
+    check(code == 0 and same, f"stopped job: the finish moves nothing (code {code})")
+
 
 class NfpParams(C.Structure):
     _fields_ = [(n, C.c_int) for n in "placementType rotations mutationRate populationSize seed".split()] + \
@@ -384,9 +396,62 @@ def options_struct():
     check(nest(NfpOptions(24, 0, 0, 0, 0, 1))[2] == done[2], "tidy 1: same seed, same layout")
 
 
+def round_parts():
+    """Outlines with very many points: the finish ends in time, leaves round parts alone and still tidies the others."""
+    for points in (500, 2000):
+        disc = lambda r, x=0.0, y=0.0: [(x + r * math.cos(2 * math.pi * i / points), y + r * math.sin(2 * math.pi * i / points))
+                                        for i in range(points)]
+        groups = [[disc(80)],                                                        # disc
+                  [disc(80), disc(48)[::-1]],                                        # ring
+                  [rect(260, 160), disc(28, 50, 80)[::-1], disc(28, 130, 80)[::-1], disc(28, 210, 80)[::-1]],   # plate with holes
+                  [rect(200, 100)],
+                  [[(0, 0), (150, 0), (0, 150)]]]
+        sheets = [[rect(1600, 1250, 2000.0 * s, 0)] for s in range(4)]
+        copies = []
+        for s in range(4):
+            x0 = 2000.0 * s
+            for i in range(5):       # 25 on every sheet, loose on a grid: 100 parts
+                copies.append((0, s, 0, 0.0, x0 + 100 + 300 * i, 100.0))
+                copies.append((1, s, 0, 0.0, x0 + 100 + 300 * i, 300.0))
+                copies.append((2, s, 0, 0.0, x0 + 10 + 300 * i, 420.0))
+                copies.append((3, s, 0, 0.0, x0 + 20 + 300 * i, 620.0 + 7 * i))
+                copies.append((4, s, 0, math.pi if i % 2 else 0.0, x0 + (190 if i % 2 else 20) + 300 * i, 950.0 if i % 2 else 780.0))
+        check(len(copies) == 100, "round parts: 100 parts")
+        start = time.time()
+        code, after, report = tidy(groups, sheets, copies, rotations=[4] * len(groups))
+        seconds = time.time() - start
+        check(code >= 0, f"{points} points per circle: the finish runs (code {code})")
+        check(seconds < 1.0, f"{points} points per circle, 100 parts on 4 sheets: {seconds:.2f} s, less than 1 s")
+        still = all(a == b for a, b in zip(copies, after) if a[0] < 2)
+        check(still, f"{points} points per circle: discs and rings stay where they are")
+        moved = [s for s in range(4) if any(a != b for a, b in zip(copies, after) if a[1] == s and a[0] >= 3)]
+        check(len(moved) == 4, f"{points} points per circle: rectangles and triangles are tidied on every sheet ({moved})")
+        check(report.contact_after > report.contact_before + 1000,
+              f"{points} points per circle: shared length {report.contact_before:.0f} -> {report.contact_after:.0f}")
+        again = tidy(groups, sheets, copies, rotations=[4] * len(groups))[1]
+        check(again == after, f"{points} points per circle: the same layout twice")
+        if points == 500:
+            wrong = problem(groups, sheets, copies, after)
+            check(not wrong, f"{points} points per circle: the layout is valid {wrong}")
+        # with a work limit far too high it still ends: by itself or by the clock
+        start = time.time()
+        code, late, _ = tidy(groups, sheets, copies, rotations=[4] * len(groups), work=1e15)
+        seconds = time.time() - start
+        check(code >= 0 and seconds < 2.0, f"{points} points per circle, work limit far too high: ends after {seconds:.2f} s")
+    # only round parts: nothing to do, and no time spent
+    points = 2000
+    disc = [(60 * math.cos(2 * math.pi * i / points), 60 * math.sin(2 * math.pi * i / points)) for i in range(points)]
+    copies = [(0, 0, 0, 0.0, 80 + 140.0 * (k % 10), 80 + 140.0 * (k // 10)) for k in range(100)]
+    start = time.time()
+    code, after, report = tidy([[disc]], [[rect(1500, 1500)]], copies)
+    seconds = time.time() - start
+    check(code == 0 and after == copies and seconds < 0.2, f"100 discs of 2000 points: nothing moved, {seconds:.3f} s")
+
+
 def main():
     direct()
     jobs()
+    round_parts()
     options_struct()
     print("passed" if not bad else f"{bad} failed")
     return bad > 0

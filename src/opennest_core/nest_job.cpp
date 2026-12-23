@@ -728,7 +728,9 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         c.ty = i.at.m10 * first.x + i.at.m11 * first.y + i.at.ty - corner[c.sheet].y;
     }
     const std::vector<TidyCopy> before = copies;
-    const TidyReport report = tidy_layout(shapes, on, copies, settings);
+    TidySettings with_stop = settings;
+    with_stop.stopped = [this] { return static_cast<bool>(stop_requested); };     // on_nest_stop ends the finish too
+    const TidyReport report = stop_requested ? TidyReport{} : tidy_layout(shapes, on, copies, with_stop);
     for (size_t k = 0; k < copies.size(); k++) {
         const TidyCopy &c = copies[k], &b = before[k];
         if (c.sheet < 0 || (c.angle == b.angle && c.tx == b.tx && c.ty == b.ty)) continue;

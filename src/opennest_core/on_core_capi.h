@@ -369,7 +369,7 @@ typedef struct on_tidy_settings {
     double gap;              // distance the parts keep from each other
     double edge_gap;         // distance to the sheet edge and to sheet holes
     double tolerance;        // edges this close share their length; 0 = as on_cut_lines
-    double work;             // limit of the geometry work per sheet, 0 = default (a second or two)
+    double work;             // limit of the geometry work over all sheets, 0 = default (some tenths of a second)
 } on_tidy_settings;
 
 typedef struct on_tidy_report {
@@ -380,7 +380,7 @@ typedef struct on_tidy_report {
 // Makes a finished layout of any solver tidy: loose copies are taken out and put back where they share the greatest
 // length with other parts and the sheet edge, alone or two equal ones as a block (two right triangles as a rectangle).
 // No copy leaves the box around the parts of its sheet, so sheets and used length stay. The same input gives the same
-// output.
+// output. It ends by a count of its work, after a second at the latest. Round parts and fine curves stay as they are.
 //   groups   parts as drawn: rings per group (outer first, then holes), points per ring, all points x,y.
 //            group_rotations: N > 0 = a copy may only turn by steps of 360 / N degrees, 0 = any angle. Null: all 0
 //   sheets   rings per sheet (outer first, then holes), in the coordinates the copies are placed in
@@ -397,5 +397,5 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
 // on_tidy_layout on the result of a job: after on_nest_assemble for the collision and the constructive engine. (The
 // NFP engine does it itself with on_nfp_settings.tidy.) The groups must be the outlines the engine nested, so with a
 // distance already in them settings->gap is 0. rotations: steps of the groups without their own number, 0 = any angle.
-// Returns the number of copies moved.
+// Returns the number of copies moved. on_nest_stop ends it at once; a stopped job is not tidied.
 ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report);

@@ -11,6 +11,17 @@ GitHub Releases. Each entry describes what the release actually changed.
 - New component [Label](docs/components/label.md) for Grasshopper 1 and 2, and option **Labels** of the Rhino command: the number or your own name
   on every nested part, as single lines for engraving. It lies inside the part, clear of holes and edges, is never mirrored, and gets smaller where
   there is little room. C API: `on_place_labels`, `on_move_label`, `on_labels_beside` (core, version 6).
+- Sheets of different sizes: a sheet that takes no part is skipped in every mode of OpenNest1 and OpenNest2, also with **Input Order**; thousands of such sheets no longer slow the nest, a skipped sheet does not count in the fitness, the Rhino command draws and counts only sheets with parts, and `opennest_job` reports `n_sheets` as the sheets in use.
+- Tidy layouts in all three solvers: when the search is done, loose parts are laid where they share the greatest length with other parts and
+  the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
+  limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
+- The tidy finish takes some tenths of a second, one second at the most, also for round parts with thousands of points
+  (before: minutes, and Rhino did not answer). Round parts stay where they are. ESC and Stop end it; it runs beside the
+  window, not in it.
+- C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
+- `opennest-mcp` 0.2.3: solvers of 2.101 through compas_nest 0.3.3: nests with a distance run faster, and the distance is exact in metres and inches.
+
+## [2.101.0.0] - 2026-12-23
 - New page [Nest in a given order](docs/components/fixed_order.md): 26 numbered parts go to the sheets one after another. Drag a part to
   another place in the order and the real solver nests again in the browser. With example files for Grasshopper 1 and 2.
 - Every component page starts with an interactive example: the finished definition of the example file with its result. Play builds it in a few
@@ -21,11 +32,6 @@ GitHub Releases. Each entry describes what the release actually changed.
   Existing definitions with an offset can give another layout.
 - OpenNest2: **Input Order** with turned parts, and rotation counts such as 7, 11 or 50, took up to 100 times too long. Fixed.
 - OpenNest2: sheets drawn in metres or inches keep the gap exactly. Before, parts could come too close or overlap slightly.
-- Sheets of different sizes: a sheet that takes no part is skipped in every mode of OpenNest1 and OpenNest2, also with **Input Order**; thousands of such sheets no longer slow the nest, a skipped sheet does not count in the fitness, the Rhino command draws and counts only sheets with parts, and `opennest_job` reports `n_sheets` as the sheets in use.
-- Tidy layouts in all three solvers: when the search is done, loose parts are laid where they share the greatest length with other parts and
-  the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
-  limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
-- C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
 - Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
 - Cut Lines: much shorter moves between the lines, 14 to 48 % less on our test nests, and no long jumps left over at the end. The number of
   lines and the length to cut stay the same. A closed curve may now start at another of its points.
@@ -43,6 +49,32 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNest3D: parts no longer overlap and always keep the **Clearance**, also to the walls. Before, round, slanted and thin parts could reach
   into each other or through a wall, by more than a voxel. Such parts now need a little more room; boxes of whole voxels pack as before.
 - Package manager: OpenNest is found by laser, cnc, cutting, sheet, true shape and similar words, with a longer description.
+
+### Commits
+- release: the last three package keywords without spaces
+- release: package keywords without spaces, and a check for them
+- release: exact gaps with fewer points, shorter laser path, OpenNest3D keeps the clearance, Element Holes
+- Web: nfp module with Element Holes
+- OpenNest2: Element Holes Off leaves the holes of parts empty
+- Cut Lines: short moves between the lines
+- core: nfp_enlargement next to the clearance outline, for compas_nest too
+- core: an outline with nothing to reduce comes back bit for bit
+- OpenNest3D: parts never overlap and keep the clearance
+- core test: round parts in metres nest as in millimetres
+- tests and docs for the clearance outline, odd rotation counts and models in metres
+- opennest_job: parts and holes keep the spacing with the shared clearance outline
+- core: clearance outline with few points that is never too small; models in metres and inches keep it
+- Docs: interactive examples for all example files, made from results of Rhino 9; holes for OpenNest1 in order_of_parts.ghx
+- Docs: solver pages cut to figures and tables, measured comparison
+- nfp: angles like 57.99 or 360/7 use the convex-piece no-fit polygons too
+- Docs: Claude (MCP) much shorter, buttons below the talk, free and given order side by side
+- Docs: Claude (MCP) as a guide with five recorded talks to play
+- Docs: rebuild notes for the live solvers, corrected credits, changelog
+- MCP: inspect_parts counts holes and marks on their own layer; short part names on the picture
+- Docs: how OpenNest1, Collision, Constructive and 3D work, with figures
+- Docs: OpenNest2 explained with interactive figures
+- MCP: say that sheets fill in the order given, what MARKS holds, and that a terminal shows no picture
+- Docs: the real solvers in the browser, compiled to WebAssembly
 
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
