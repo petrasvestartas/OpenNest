@@ -41,7 +41,9 @@ namespace OpenNestCore
         {
             var plain = System.Globalization.CultureInfo.InvariantCulture;
             string measured = Breps.Count + (Breps.Count == 1 ? " part" : " parts");
-            if (Breps.Count > 0)
+            const double EQUAL = 1e-5;          // 0.001 %: a hundredth of a millimetre per metre, below what a model holds
+            if (Breps.Count > 0 && Math.Max(LengthError, AreaError) <= EQUAL) measured += ", lengths and area as in the model";
+            else if (Breps.Count > 0)
                 measured += ", length within " + (100 * LengthError).ToString("G2", plain) + " %, area within " + (100 * AreaError).ToString("G2", plain) + " % of the model";
             return string.Join("\n", new[] { measured }.Concat(Remarks).Concat(Problems));
         }

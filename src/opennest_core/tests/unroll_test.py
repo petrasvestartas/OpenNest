@@ -509,6 +509,9 @@ def test_sphere():
     check("slight belly", allowed["faces"][0]["state"] == UNROLLED and len(allowed["parts"]) == 1, "not exact when the caller allows the curvature")
     stout = run([belly(1.3)])
     check("stout belly", stout["faces"][0]["state"] == DOUBLE_CURVED and not stout["parts"], f"state {stout['faces'][0]['state']}")
+    # a face not much larger than the tolerance: what the outline is off is no distortion
+    small = run([cylinder(0.2, 0.4)], tolerance=1e-3)
+    check("small face", small["faces"][0]["state"] == UNROLLED, f"state {small['faces'][0]['state']}, {small['faces'][0]}")
     # a saddle between four corners: refused; a loft whose rulings are slightly twisted: laid flat with a mark
     saddle = lambda lift: surface((1, 1), [0, 0, 1, 1], [0, 0, 1, 1], [[(0, 0, 0, 1), (0, 100, lift, 1)], [(100, 0, lift, 1), (100, 100, 0, 1)]])
     check("saddle", run([saddle(40.0)])["faces"][0]["state"] == DOUBLE_CURVED, "not refused")

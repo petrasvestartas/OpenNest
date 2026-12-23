@@ -518,9 +518,14 @@ void develop(Work& work, const Limits& limits) {
     const double CLOSURE = 1e-4;                // of the size of the face: a tenth of a millimetre per metre
     const double NEARLY = 0.01;                 // 1 % in length or area: what sheet material takes up when it is bent,
                                                 // and far below a sphere (tens of percent) or a saddle (several)
-    const bool distorted = std::max(report.length_error, report.area_error) > limits.curvature;
+    // On a small face the tolerance of the outline alone is a visible share of its length and area: that is not
+    // distortion. An outline that is off by the tolerance changes the area by the tolerance times its length.
+    double outline = 0;
+    for (const FlatLoop& loop : work.flat) outline += closed_length(loop.fine);
+    const bool distorted = report.length_error > limits.curvature + limits.tolerance / report.size
+                           || report.area_error > limits.curvature + limits.tolerance * outline / measure.area;
     const bool bent_twice = measure.total_curvature > limits.curvature && report.closure > std::max(limits.tolerance, CLOSURE * report.size);
-    const double deviation = std::max({report.length_error, report.area_error, report.closure / report.size});
+    const double deviation = std::max({report.length_error - limits.tolerance / report.size, report.area_error - limits.tolerance * outline / measure.area, report.closure / report.size});
     if (!distorted && !bent_twice) report.state = UNROLLED;
     else if (deviation <= NEARLY) report.state = UNROLLED_NEARLY;
     else report.state = measure.total_curvature > limits.curvature ? UNROLL_DOUBLE_CURVED : UNROLL_SINGULAR;
