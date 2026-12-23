@@ -1,6 +1,6 @@
-# Claude (MCP)
+# AI assistants (MCP)
 
-Tell Claude which parts and sheets you have, and it nests them with OpenNest. Press **Play**:
+Tell Claude, Antigravity, Codex or another assistant which parts and sheets you have. It nests them with OpenNest. Press **Play**:
 
 --8<-- "mcp_shelves.html"
 
@@ -47,8 +47,33 @@ uvx opennest-mcp --version
     ??? plain "It is not in the list, or it finds no drawing"
         - Write the full path in place of `uvx`. `which uvx` shows it, on Windows `where uvx`. Windows paths need `\\` for each `\`.
         - Give the full path of a drawing. A file dropped into the chat cannot be read.
-        - These steps follow the [official guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers). We tested Claude Code on
-          Linux only.
+        - These steps follow the [official guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers). We tested Claude Code,
+          Codex and the terminal version of Antigravity, on Linux.
+
+=== "Antigravity"
+
+    In the terminal:
+
+    ```sh
+    agy mcp add opennest uvx opennest-mcp
+    ```
+
+    **Check it:** `agy mcp list` lists `opennest`. In the editor, open the raw MCP config and add the lines of the Claude Desktop tab.
+
+=== "Codex"
+
+    ```sh
+    codex mcp add opennest -- uvx opennest-mcp
+    ```
+
+    **Check it:** `codex mcp list` lists `opennest`.
+
+    ??? plain "Searches longer than a minute"
+        Codex stops a tool after 60 seconds. For more, add this line under `[mcp_servers.opennest]` in `~/.codex/config.toml`:
+
+        ```toml
+        tool_timeout_sec = 600
+        ```
 
 === "Other programs"
 

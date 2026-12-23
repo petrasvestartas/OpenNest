@@ -98,7 +98,7 @@ nav:
           - "Bounding Box Edges": components/bbox_edges.md
           - "Simplify": components/simplify.md
           - "Cut Lines": components/cut_lines.md
-  - Claude (MCP): mcp.md
+  - AI (MCP): mcp.md
   - Rhino Commands:
       - "OpenNest": rhino/index.md
   - API Reference:

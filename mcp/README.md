@@ -23,6 +23,10 @@ some programs wait.
 
 or only the server: `claude mcp add --scope user opennest -- uvx opennest-mcp` (without `--scope user` it works in one folder only)
 
+**Antigravity**: `agy mcp add opennest uvx opennest-mcp`
+
+**Codex**: `codex mcp add opennest -- uvx opennest-mcp`
+
 **Claude Desktop** (Settings → Developer → Edit Config) and other programs with local MCP servers:
 
 ```json
