@@ -8,7 +8,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
-- The OpenNest logo has bold Helvetica letters, as outlines, so that it looks the same everywhere.
+- The OpenNest logo has its original narrow letters again, as outlines, so that it looks the same everywhere.
 
 ## [2.98.0.0] - 2026-12-23
 - Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
