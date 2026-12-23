@@ -63,20 +63,16 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
 **Files to download:**
 
-- [⬇ opennest2.ghx](files/opennest2/opennest2.ghx) (Grasshopper 1)
+- [⬇ small_opennest2.ghx](files/opennest2/small_opennest2.ghx) (Grasshopper 1), the example above
+- [⬇ opennest2.ghx](files/opennest2/opennest2.ghx) (Grasshopper 1), the whole example
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
 - [⬇ opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) (Grasshopper 2)
-
-<figure class="shot" markdown>
-[![Rhino with one nested sheet on the left and the OpenNest2 definition in Grasshopper 1 on the right](img/opennest2/workspace.webp)](img/opennest2/workspace.webp){ target=_blank }
-<figcaption markdown>The whole workspace: the nested sheet in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
-</figure>
 
 === "Grasshopper 1"
 
     <figure class="shot" markdown>
     [![Grasshopper 1 definition with Sheets, Geometry and OpenNest2](img/opennest2/opennest2_canvas.webp)](img/opennest2/opennest2_canvas.webp){ target=_blank }
-    <figcaption markdown>[Sheets](sheets.md) and [Geometry](geometry.md) feed the solver. The panels give every part its own number of **Copies** and its own **Rotations** limit.</figcaption>
+    <figcaption markdown>[Sheets](sheets.md) and [Geometry](geometry.md) feed the solver.</figcaption>
     </figure>
 
     <figure class="shot" markdown>

@@ -4,8 +4,6 @@
     python tools/derive_ghx.py
 
   files/nest_options/nest_options.ghx                    <- opennest2.ghx + a NestOptions component
-  files/opennest2/order_of_parts.ghx                              <- rotation_per_part.ghx, opennest2.ghx, opennest1.ghx
-  files/fixed_order/fixed_order.ghx                               <- the same; the job is in tools/players/order_job.py
   files/cut_lines/cut_lines.ghx                                   <- rotation_per_part.ghx, opennest2.ghx + Cut Lines
 
 Component ids, inputs and defaults follow the C# source. The files are written by this script, not saved by
@@ -18,7 +16,6 @@ import math
 import os
 import re
 import struct
-import sys
 import uuid
 import xml.etree.ElementTree as ET
 import zlib
@@ -394,206 +391,8 @@ class Canvas:
         self.d.save(rel)
 
 
-# ---- order_of_parts.ghx --------------------------------------------------------------------------
-# Twelve made-up parts, large and small mixed on purpose. Each one carries its number as cut-outs, so the number is
-# visible before and after nesting, in every solver.
-ORDER_SHEET = (600, 400)
-ORDER_PARTS = [([(0, 0), (150, 0), (150, 90), (0, 90)], (40, 22)),
-               ([(0, 0), (330, 0), (330, 110), (120, 110), (120, 270), (0, 270)], (30, 30)),
-               ([(0, 0), (170, 0), (0, 150)], (24, 22)),
-               ([(0, 0), (260, 0), (300, 150), (40, 190)], (130, 65)),
-               ([(0, 0), (120, 0), (120, 120), (0, 120)], (43, 35)),
-               ([(0, 0), (420, 0), (420, 100), (0, 100)], (190, 25)),
-               ([(0, 0), (190, 0), (150, 110), (40, 110)], (75, 28)),
-               ([(0, 0), (300, 0), (300, 240), (190, 240), (190, 100), (0, 100)], (225, 120)),
-               ([(0, 0), (140, 0), (100, 130)], (64, 20)),
-               ([(0, 0), (240, 0), (240, 200), (0, 200)], (80, 70)),
-               ([(0, 0), (200, 0), (200, 70), (0, 70)], (62, 10)),
-               ([(0, 0), (310, 0), (230, 170), (80, 170)], (115, 50))]
-SEGMENTS = {"a": (8, 42, 26, 50), "b": (26, 26, 34, 42), "c": (26, 8, 34, 24), "d": (8, 0, 26, 8), "e": (0, 8, 8, 24),
-            "f": (0, 26, 8, 42), "g": (10, 21, 24, 29), "_": (6, -12, 28, -5)}
-DIGITS = dict(zip("0123456789", ("abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg_", "abc", "abcdefg", "abcdfg_")))   # a bar tells 6 from 9
-
-
 def rect_points(w, h, x=0, y=0):
     return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
-
-
-def order_part(k):
-    """Outline and number cut-outs of part k (0 = the first)."""
-    outline, (x, y) = ORDER_PARTS[k]
-    holes = []
-    for n, digit in enumerate(str(k + 1)):
-        for a, b, c, d in (SEGMENTS[s] for s in DIGITS[digit]):
-            holes.append([(x + 42 * n + u, y + v) for u, v in ((a, b), (c, b), (c, d), (a, d))])
-    return outline, holes
-
-
-def add_input(c, obj, like, at, name, description):
-    """A further input, copied from the input `like`; later inputs move down by one row."""
-    ports = c.ports(obj, "param_input")
-    parent = next(p for p in obj.iter("chunks") if ports[0] in list(p))
-    old = next(p for p in ports if c.value(p, "Name") == like)
-    new = copy.deepcopy(old)
-    c.wire(new)
-    for n, text in (("InstanceGuid", guid(c.key, c.ident(obj), "input", name)), ("Name", name), ("NickName", name), ("Description", description)):
-        next(i for i in new.findall("./items/item") if i.get("name") == n).text = text
-    top = lambda p: next(i for i in p.iter("item") if i.get("name") == "Bounds").find("Y")
-    start = float(top(ports[0]).text)
-    parent.insert(list(parent).index(ports[0]) + at, new)
-    parent.set("count", str(len(parent)))
-    for n, p in enumerate(c.ports(obj, "param_input")):
-        p.set("index", str(n))
-        for i in p.iter("item"):
-            if i.get("name") in ("Bounds", "Pivot"):
-                i.find("Y").text = f"{start + 20 * n + (10 if i.get('name') == 'Pivot' else 0):g}"
-    height = next(i for i in obj.iter("item") if i.get("name") == "Bounds").find("H")
-    height.text = f"{float(height.text) + 20:g}"
-    data = next((d for d in obj.iter("chunk") if d.get("name") == "ParameterData"), None)
-    if data is not None:                                  # components with +/- inputs also list the type of every input
-        items = data.find("items")
-        ids = [i for i in items if i.get("name") == "InputId"]
-        kinds = [i.text for i in ids]
-        kinds.insert(at, kinds[ports.index(old)])
-        first = list(items).index(ids[0])
-        for i in ids:
-            items.remove(i)
-        for n, k in enumerate(kinds):
-            items.insert(first + n, item("InputId", "gh_guid", k, index=str(n)))
-        items.set("count", str(len(items)))
-        c.set(data, "InputCount", "gh_int32", len(kinds))
-    return new
-
-
-def order_of_parts():
-    d = Definition("geometry_srf/rotation_per_part.ghx")
-    two, one = Definition("opennest2/opennest2.ghx"), Definition("opennest1/opennest1.ghx")
-    c = Canvas("order_of_parts", d)
-    curve, slider, toggle, panel, group = (d.find(n) for n in ("Curve", "Number Slider", "Boolean Toggle", "Panel", "Group"))
-    texts = {k: source_texts(d.value(o, "GUID"))[0] for k, o in (("geometry", two.find("Geometry")), ("one", one.find("OpenNest1")))}
-    rings, (w, h) = [], ORDER_SHEET
-    for k in range(len(ORDER_PARTS)):                       # drawn in two rows below the sheet, in order
-        outline, holes = order_part(k)
-        x, y = 450 * (k % 6), -350 - 350 * (k // 6)
-        rings += [[(u + x, v + y) for u, v in ring] for ring in (outline, *holes)]
-
-    sheet = c.curves("sheet", curve, [rect_points(w, h)], 30, 60, "Sheet")
-    parts = c.curves("parts", curve, rings, 30, 252, "Parts 1-12")
-    keep = c.toggle("keep", toggle, True, 170, 340, "Keep Order")
-    sheets = c.add(d.find("Sheets"), "sheets", 340, 40)
-    c.connect(sheet, sheets, "Polylines")
-    c.store(sheets, "Gap", 60.0)
-    c.store(sheets, "Copies", 4.0)
-    c.store(sheets, "Offset", 2.0)
-    geometry = c.add(two.find("Geometry"), "geometry", 340, 240)
-    add_input(c, geometry, "Hull", 6, "Keep Order", texts["geometry"]["Keep Order"])
-    c.connect(parts, geometry, "Outlines")
-    c.connect(keep, geometry, "Keep Order")
-    c.store(geometry, "Offset", 2.0)
-    first = [sheet, parts, keep, sheets, geometry]
-    c.group(group, "Parts and sheets. The parts are one flat list, number 1 first.", first)
-
-    for n, (name, order) in enumerate((("Input Order off", 0), ("Input Order on", 1))):
-        y = 40 + 420 * n
-        solver = c.add(d.find("OpenNest2"), f"solver{n}", 760, y, "OpenNest2")
-        c.option(solver, num_of_rotations=4, seed=30, all_rotations=1, element_holes=1, batch=1, input_order=order)
-        c.connect(sheets, solver, "Sheets", "Sheets")
-        c.connect(geometry, solver, "Geometry", "Geometry")
-        run = c.toggle(f"run{n}", toggle, False, 600, y + 115, "Run")
-        c.connect(run, solver, "Run")
-        ids = c.panel(f"ids{n}", panel, "", 980, y + 20, 160, 300, "Sheet Id")
-        c.wire(c.body(ids), c.value(next(p for p in c.ports(solver, "param_output") if c.value(p, "Name") == "Sheet Id"), "InstanceGuid"))
-        c.group(group, f"{n + 1}. OpenNest2, {name}", [solver, run, ids])
-
-    solver = c.add(one.find("OpenNest1"), "one", 340, 560)
-    add_input(c, solver, "Run", 10, "Input Order", texts["one"]["Input Order"])
-    for p in c.ports(solver, "param_input")[:2]:
-        c.set(p, "Access", "gh_int32", 2)
-    c.connect(sheet, solver, "Sheets")
-    surfaces = c.add(Definition("geometry_srf/rotation_per_part.ghx").find("Boundary Surfaces"), "surfaces", 190, 580)   # OpenNest1 takes holes only from surfaces
-    c.connect(parts, surfaces, "Edges")
-    c.connect(surfaces, solver, "Geo", "Surfaces")
-    c.store(solver, "Spacing", 4.0)
-    run, order = c.toggle("run_one", toggle, False, 170, 731, "Run"), c.toggle("order_one", toggle, True, 170, 761, "Input Order")
-    c.connect(run, solver, "Run")
-    c.connect(order, solver, "Input Order")
-    c.group(group, "3. OpenNest1, Input Order on", [surfaces, solver, run, order])
-    c.panel("note", panel, "Keep Order: the parts leave Geometry in your order, so branch 0 of the outputs is part 1.\n"
-            "Input Order: the solver places the parts one after another in your order.\n"
-            "Later parts may still fill gaps on earlier sheets.\n"
-            "Set one Run toggle to True at a time and compare.", 30, -110, 520, 90, "Read me")
-    c.save("opennest2/order_of_parts.ghx")
-
-
-# ---- fixed_order.ghx -----------------------------------------------------------------------------
-def widest(rings):
-    """Middle and radius of the largest circle in a part, on a grid that gets finer: the place for its number."""
-    def inside(x, y):
-        hit, near = False, 1e9
-        for r in rings:
-            for (x1, y1), (x2, y2) in zip(r, r[1:] + r[:1]):
-                if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-                    hit = not hit
-                t = max(0, min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)))
-                near = min(near, math.hypot(x1 + t * (x2 - x1) - x, y1 + t * (y2 - y1) - y))
-        return near if hit else -near
-    xs, ys = [p[0] for p in rings[0]], [p[1] for p in rings[0]]
-    cx, cy, w, h, best = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys), None
-    for _ in range(5):
-        best = max((round(inside(cx + w * i / 24, cy + h * j / 24), 6), -abs(i) - abs(j), cx + w * i / 24, cy + h * j / 24) for i in range(-12, 13) for j in range(-12, 13))
-        cx, cy, w, h = best[2], best[3], w / 8, h / 8
-    return round(cx, 1), round(cy, 1), round(best[0], 1)
-
-
-def fixed_order():
-    sys.path.insert(0, os.path.join(ROOT, "tools", "players"))
-    import order_job as job
-    d, two = Definition("geometry_srf/rotation_per_part.ghx"), Definition("opennest2/opennest2.ghx")
-    c = Canvas("fixed_order", d)
-    curve, toggle, panel, group = (d.find(n) for n in ("Curve", "Boolean Toggle", "Panel", "Group"))
-    outlines, numbers, x, y, high = [], [], 0, -100, 0
-    for k, part in enumerate(job.PARTS):                    # drawn in rows below the sheet, number 1 first
-        w, h = max(p[0] for p in part[0]), max(p[1] for p in part[0])
-        if x + w > 3600:
-            x, y, high = 0, y - high - 80, 0
-        (cx, cy, r), text = widest(part), str(k + 1)
-        s = min(1.6, 1.5 * r / (42 * len(text) + 8 * (len(text) == 1)))      # as large as it fits
-        digits = [[(cx + s * (42 * (n - len(text) / 2) + u), cy + s * (v - 25)) for u, v in ((a, b), (e, b), (e, f), (a, f))]
-                  for n, digit in enumerate(text) for a, b, e, f in (SEGMENTS[q] for q in DIGITS[digit] if q != "_")]
-        outlines.append([[(u + x, v + y - h) for u, v in ring] for ring in part])
-        numbers.append([[(u + x, v + y - h) for u, v in ring] for ring in digits])
-        x, high = x + w + 60, max(high, h)
-
-    sheet = c.curves("sheet", curve, [rect_points(*job.SHEET)], 30, 60, f"Sheet {job.SHEET[0]} x {job.SHEET[1]}")
-    parts = c.curve_tree("parts", curve, outlines, 30, 242, f"Parts 1-{len(job.PARTS)}")
-    texts = c.curve_tree("numbers", curve, numbers, 30, 362, "Numbers")
-    sheets = c.add(d.find("Sheets"), "sheets", 340, 40)
-    c.connect(sheet, sheets, "Polylines")
-    for name, value in (("Gap", job.GAP), ("Copies", job.SHEETS), ("Offset", job.OFFSET)):
-        c.store(sheets, name, float(value))
-    geometry = c.add(two.find("Geometry"), "geometry", 340, 240)
-    c.connect(parts, geometry, "Outlines")
-    c.connect(texts, geometry, "Attributes")                # one branch per part in both, so every number stays on its part
-    c.store(geometry, "Offset", float(job.OFFSET))
-    c.store(geometry, "Rotations", job.ROTATIONS)           # exactly 0, 90, 180 and 270 degrees
-    c.group(group, "One branch per part, part 1 first", [parts, texts, geometry])
-    for n, (name, order) in enumerate((("Input Order on: as given", 1), ("Input Order off: free", 0))):
-        y = 40 + 420 * n
-        solver = c.add(d.find("OpenNest2"), f"solver{n}", 760, y, "OpenNest2")
-        c.option(solver, num_of_rotations=job.ROTATIONS, seed=job.SEED, all_rotations=1, element_holes=1, batch=1, input_order=order)
-        c.store(solver, "Iterations", job.ITERATIONS)
-        c.connect(sheets, solver, "Sheets", "Sheets")
-        c.connect(geometry, solver, "Geometry", "Geometry")
-        run = c.toggle(f"run{n}", toggle, False, 600, y + 115, "Run")
-        c.connect(run, solver, "Run")
-        ids = c.panel(f"ids{n}", panel, "", 980, y + 20, 160, 300, "Sheet Id")
-        c.wire(c.body(ids), c.value(next(p for p in c.ports(solver, "param_output") if c.value(p, "Name") == "Sheet Id"), "InstanceGuid"))
-        c.group(group, f"{n + 1}. {name}", [solver, run, ids])
-    c.panel("note", panel, "Input Order (last option of OpenNest2) places the parts one after another: 1, 2, 3 ...\n"
-            "A later part may still fill a gap on an earlier sheet.\n"
-            "Branch 0 of the outputs is part 1, because the parts are a data tree with one branch per part.\n"
-            "Set one Run toggle to True and compare.", 30, -140, 640, 122, "Read me")
-    c.save("fixed_order/fixed_order.ghx")
 
 
 # ---- cut_lines.ghx -------------------------------------------------------------------------------
@@ -653,6 +452,4 @@ def cut_lines():
 
 if __name__ == "__main__":
     nest_options()
-    order_of_parts()
-    fixed_order()
     cut_lines()

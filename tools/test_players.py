@@ -20,7 +20,7 @@ with sync_playwright() as p:
     for mode,w,h,touch,dark in (("desktop light",1440,1000,0,0),("desktop dark",1440,1000,0,1),("phone light",380,800,1,0),("phone dark",380,800,1,1)):
         c=b.new_context(viewport={"width":w,"height":h},has_touch=bool(touch),is_mobile=bool(touch),reduced_motion="reduce",color_scheme="dark" if dark else "light")
         for n in names:
-            pg=c.new_page(); msgs=[]; pg.on("console",lambda m:msgs.append(m.text+' '+(m.location or {}).get('url','')) if m.type in('error','warning') else None); pg.on("pageerror",lambda e:msgs.append('ERR '+str(e)))
+            pg=c.new_page(); msgs=[]; pg.on("console",lambda m:msgs.append(m.text+' '+(m.location or {}).get('url','')) if m.type in('error','warning') and not re.search('GPU stall|GL Driver Message',m.text) else None); pg.on("pageerror",lambda e:msgs.append('ERR '+str(e)))
             pg.route("**/api.github.com/**",lambda r:r.fulfill(body="{}",content_type="application/json"))
             d=page.get(n) or solver[n]; u=B+d+'/'
             if n not in page: pg.route(u,lambda r,_q,d=d,n=n:r.fulfill(body=re.sub(r'(</h1>)',lambda m:m[1]+open(f'docs/_figures/player_{n}.html').read(),open(f'{SITE}/components/{d}/index.html').read(),count=1),content_type='text/html'))
@@ -32,7 +32,7 @@ with sync_playwright() as p:
             if dark and pg.evaluate("document.body.getAttribute('data-md-color-scheme')")!='slate': err('not dark')
             if mode=="desktop light":   # every wire of the file
                 data=json.load(open(f'docs/assets/players/{n}.json')); N,W=ghx.read('docs/components/files/'+data['file'].split('files/')[-1]); have={x['id'] for x in data['nodes']}
-                W2={tuple(x) for x in W}; mine={tuple(x) for x in data['wires']}; lost=[x for x in W2-mine if x[0] in have and x[2] in have]; skipped=[x for x in W2-mine if x not in lost]
+                W2={tuple(x) for x in W}; mine={tuple(x[:4]) for x in data['wires']}; lost=[x for x in W2-mine if x[0] in have and x[2] in have]; skipped=[x for x in W2-mine if x not in lost]
                 if lost: err(f'wires missing {lost}')
                 if skipped: print('note',n,'wires of left out objects',skipped)
                 st=[x for q in data['steps'] for x in q['w']]

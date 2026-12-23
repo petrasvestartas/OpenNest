@@ -330,6 +330,37 @@ ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int
                         double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources,
                         int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report);
 
+// ---- labels ------------------------------------------------------------------------------------------
+
+typedef struct on_label {
+    double x, y;             // middle of the text box
+    double dx, dy;           // reading direction, a unit vector
+    double height;           // text height; with state 0 the largest that fits inside the part
+    int state;               // 0 no room, 1 inside the part, 2 beside it
+    int reserved;
+} on_label;
+
+// Finds the place for a name or number on every part, before or after nesting: inside the material, a quarter of the text
+// height clear of edges and holes, as drawn where that fits (dx = 1) and otherwise turned. The text is as high as wanted
+// or smaller where the part needs it.
+//   line_counts, sizes, xy   polylines per part, points per polyline, all points one after the other
+//   kinds         0 outline or hole, 1 line to keep clear of where there is room, for example an engraving. Null: all 0
+//   text_boxes    width and height of every part's text when it is 1 high. No width = no label
+//   height        wanted text height. 0 or less: 0.12 x the square root of the middle part area
+//   min_height    smaller labels get state 0. 0 or less: a quarter of the wanted height
+// out receives one label per part, out_heights (may be null) the two heights used. Returns the number of labels placed.
+ON_API int on_place_labels(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* kinds,
+                           const double* text_boxes, double height, double min_height, on_label* out, double* out_heights);
+
+// The label of a part that was moved. It stays at the same place of the part, and is never mirrored.
+ON_API int on_move_label(const on_label* label, const on_placement* move, on_label* out);
+
+// Labels for parts without room, next to them after nesting. The polylines are the outlines of ALL placed parts. Label k
+// belongs to part label_parts[k] and has labels[k].height; it gets a place close to the part that touches no part and no
+// other of these labels, or state 0. Sheet edges are not looked at. Returns the number placed.
+ON_API int on_labels_beside(int part_count, const int* line_counts, const int* sizes, const double* xy, int label_count,
+                            const int* label_parts, const double* text_boxes, on_label* labels);
+
 // ---- tidy layouts ------------------------------------------------------------------------------------
 
 typedef struct on_tidy_settings {

@@ -213,6 +213,7 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 | --- | --- |
 | Shared core, for example box packing and inscribed circles | `python src/opennest_core/tests/core_test.py <nfp_nest>` |
 | Cut lines | `python src/opennest_core/tests/cut_lines_test.py <nfp_nest> [<nest_physics>]` |
+| Labels | `python src/opennest_core/tests/labels_test.py <nfp_nest>` |
 | Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |
 | Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
 | `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |
@@ -324,6 +325,8 @@ layouts from results of Rhino, checks every layout for overlap, gap and edge dis
 - **Results from Rhino** (not committed): `rhino_jobs.py` lists the files and the values to try, `dump.cs` holds the C# functions that
   set a value in an open definition and write every parameter to JSON. Call them from any Rhino plug-in once the solver has finished.
 - **Needs** `compas_nest`, `shapely`, `rhino3dm`; `--pictures` (the still picture without JavaScript) also `playwright` and Chrome.
+- **Components** are photos from Grasshopper 1, one per state (value, toggle, message). `tools/players/photos.py` lists the photos a player
+  needs and packs them into `docs/assets/players/<name>_gh1.webp`; positions and wires are the numbers of Grasshopper. Without photos a player draws simple boxes.
 - **Test:** `mkdocs build --strict -d site`, then `python tools/test_players.py site`. It drags every wire, presses every Run and
   every value, with mouse and touch, light and dark.
 

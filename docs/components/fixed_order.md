@@ -80,26 +80,16 @@ OpenNestCollision and OpenNestConstructive do not have it. **Keep Order** on Geo
 
 ??? note "Pictures from Rhino"
 
-    <figure class="shot" markdown>
-    [![Rhino with numbered parts on sheets, and the definition in Grasshopper 1](img/fixed_order/workspace.webp)](img/fixed_order/workspace.webp){ target=_blank }
-    <figcaption markdown>**Input Order** on. Click a picture to see it in full size.</figcaption>
-    </figure>
-
     === "Grasshopper 1"
 
         <figure class="shot" markdown>
-        [![Grasshopper 1 definition with two OpenNest2 components](img/fixed_order/fixed_order_canvas.webp)](img/fixed_order/fixed_order_canvas.webp){ target=_blank }
-        <figcaption markdown>Top: on. Bottom: off. The panels show the sheet of every part.</figcaption>
+        [![Grasshopper 1 definition with one OpenNest2 component](img/fixed_order/fixed_order_canvas.webp)](img/fixed_order/fixed_order_canvas.webp){ target=_blank }
+        <figcaption markdown>**Input Order** is the last row of the options.</figcaption>
         </figure>
 
         <figure class="shot" markdown>
-        [![Numbered parts on four sheets, in their order](img/fixed_order/fixed_order_on_rhino.webp)](img/fixed_order/fixed_order_on_rhino.webp){ target=_blank }
+        [![Numbered parts on sheets, in their order](img/fixed_order/fixed_order_on_rhino.webp)](img/fixed_order/fixed_order_on_rhino.webp){ target=_blank }
         <figcaption markdown>On: in the given order.</figcaption>
-        </figure>
-
-        <figure class="shot" markdown>
-        [![Numbered parts on three sheets, mixed](img/fixed_order/fixed_order_off_rhino.webp)](img/fixed_order/fixed_order_off_rhino.webp){ target=_blank }
-        <figcaption markdown>Off: one sheet less, numbers mixed.</figcaption>
         </figure>
 
     === "Grasshopper 2"

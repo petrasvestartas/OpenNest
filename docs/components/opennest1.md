@@ -62,25 +62,21 @@ Like [OpenNest2](opennest2.md#how-it-works), but every part takes the first angl
 
 **Files to download:**
 
-- [⬇ opennest1.ghx](files/opennest1/opennest1.ghx) (Grasshopper 1)
+- [⬇ small_opennest1.ghx](files/opennest1/small_opennest1.ghx) (Grasshopper 1), the example above
+- [⬇ opennest1.ghx](files/opennest1/opennest1.ghx) (Grasshopper 1), the whole example
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
 - [⬇ opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) (Grasshopper 2)
-
-<figure class="shot" markdown>
-[![Rhino with three nested sheets on the left and the OpenNest1 definition in Grasshopper 1 on the right](img/opennest1/workspace.webp)](img/opennest1/workspace.webp){ target=_blank }
-<figcaption markdown>The whole workspace: the nested sheets in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
-</figure>
 
 === "Grasshopper 1"
 
     <figure class="shot" markdown>
     [![Grasshopper 1 definition with OpenNest1](img/opennest1/opennest1_canvas.webp)](img/opennest1/opennest1_canvas.webp){ target=_blank }
-    <figcaption markdown>The curves go into **Geo**, one rectangle into **Sheets**.</figcaption>
+    <figcaption markdown>The parts go into **Geo**, one rectangle into **Sheets**.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![Parts nested on three sheets](img/opennest1/opennest1_rhino.webp)](img/opennest1/opennest1_rhino.webp){ target=_blank }
-    <figcaption markdown>The first three of six sheets, **Spacing** 1.</figcaption>
+    [![Parts nested on two sheets](img/opennest1/opennest1_rhino.webp)](img/opennest1/opennest1_rhino.webp){ target=_blank }
+    <figcaption markdown>26 parts on two sheets.</figcaption>
     </figure>
 
 === "Grasshopper 2"
