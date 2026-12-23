@@ -207,6 +207,10 @@ def _triangles(outline: Ring, holes: list[Ring]) -> list[Ring]:
     return [list(shapely.geometry.polygon.orient(t).exterior.coords)[:3] for t in found.geoms]
 
 
+def has_faces(job: Job, placed: list[Placed]) -> bool:
+    return sum(len(r) for p in placed for r in [job.parts[p.part].outline, *job.parts[p.part].holes]) <= MAX_FACE_POINTS
+
+
 def layout_bytes(job: Job, placed: list[Placed], offsets: dict[int, tuple[float, float]], name: str, cut: CutLines | None = None, labels: Labels | None = None) -> bytes:
     """A layout as a session file. `offsets` has the position of every sheet in use."""
     session = pb.Session(name=name, guid=str(uuid.uuid4()))
@@ -241,10 +245,10 @@ def layout_bytes(job: Job, placed: list[Placed], offsets: dict[int, tuple[float,
         session.objects.meshes.append(mesh.SerializeToString())
         parent.children.add(name=mesh.guid, guid=str(uuid.uuid4()), parent_guid=parent.guid)
 
-    filled = sum(len(r) for p in placed for r in [job.parts[p.part].outline, *job.parts[p.part].holes]) <= MAX_FACE_POINTS
+    filled = has_faces(job, placed)
     below = max((max(job.sheets[s].size) for s in offsets), default=0.0) / 1000  # one step down, so that the outlines stay visible
     areas = {k: _triangles(job.parts[k].outline, job.parts[k].holes) for k in {p.part for p in placed}} if filled else {}
-    strokes = {(label.part, label.copy): label.strokes for label in (labels.placed if labels else [])}
+    strokes = {(label.part, label.copy): label.strokes for label in (labels.shown if labels else [])}
     records = []
     for number, sheet in enumerate(sorted(offsets), 1):
         dx, dy = offsets[sheet]

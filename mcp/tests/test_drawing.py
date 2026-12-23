@@ -169,6 +169,12 @@ def test_bad_files_give_a_clear_error(tmp_path, name, content):
         arranged(tmp_path / name)
 
 
+def test_dwg_is_told_to_become_dxf(tmp_path):
+    (tmp_path / "a.DWG").write_bytes(b"AC1032")
+    with pytest.raises(JobError, match="Save the drawing as DXF"):
+        drawing.read(tmp_path / "a.DWG")
+
+
 def test_reading_writes_nothing(tmp_path, bracket_dxf):
     """ezdxf would write a font cache into the home folder."""
     import os

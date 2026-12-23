@@ -134,7 +134,7 @@ def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850
             spot, room = _label_spot(part.outline, part.holes)
             if room * canvas.scale > 7:
                 canvas.text(move([spot], p, dx, dy)[0], label[p.part], min(canvas.size[0] / 45, room * canvas.scale * (0.9 if len(label[p.part]) < 3 else 0.7)), LIGHT)
-        for written in labels.placed if labels else []:
+        for written in labels.shown if labels else []:
             for stroke in written.strokes if written.sheet == u.sheet - 1 else []:
                 canvas.curve([(x + dx, y + dy) for x, y in stroke], LIGHT, 1.3)
         title = f"Sheet {u.sheet}: {u.parts} parts, {u.used_percent:g} % used"
