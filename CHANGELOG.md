@@ -8,6 +8,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Tidy layouts in all three solvers: when the search is done, loose parts are laid where they share the greatest length with other parts and
+  the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
+  limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
+- C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
 - Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
   and files.
 - `opennest-mcp` 0.2.2: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part
