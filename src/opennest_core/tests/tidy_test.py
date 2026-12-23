@@ -382,6 +382,8 @@ def options_struct():
     check(nest(NfpOptions(24, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "NfpOptions of 24 bytes: blocks behind its end is not read")
     check(nest(NfpOptions(28, 0, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "NfpOptions of 28 bytes: thinOutlines behind its end is not read")
     check(nest(NfpOptions(32, 0, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "thinOutlines with straight parts only: the same layout")
+    check(nest(NfpOptions(32, 0, 0, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "NfpOptions of 32 bytes: exactFit behind its end is not read")
+    check(nest(NfpOptions(36, 0, 0, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "exactFit with all parts placed on the sheets their area asks for: the same layout")
     check(plain[0] == n and same, "NfpOptions of 8, 12, 16 and 20 bytes: the layout of a call without options")
     check(nest(NfpOptions(24, 0, 0, 0, 0, 0))[:3] == plain[:3], "NfpOptions of 24 bytes with tidy 0: the same layout")
     check(nest(NfpOptions(4, 0, 0, 0, 0, 0))[0] == -1, "NfpOptions of 4 bytes is refused")
@@ -583,6 +585,127 @@ def thin_outlines():
     nearly = sum(1e-6 <= a.distance(b) < 1.0 for k, a in enumerate(stack) for b in stack[:k])      # an allowance apart
     check(rc == rc_plain and rc >= 3 and off == 0 and over < 0.05 and touching >= 2 and nearly == 0,
           f"thin outlines: {rc} rounded plates of 300 x 200 in a column, {touching} pairs share their straight edge exactly, {nearly} lie a little apart")
+
+
+def exact_fit():
+    """NfpOptions.exactFit, as on_nest_solve_nfp sets it: parts that fill their sheet as a plain grid are all placed, in
+    millimetres, metres and inches, with and without a distance; more angles never cost a sheet; notches a part can
+    enter stay open in the thinned outlines; under a time limit pairs and finish cost no placed part."""
+    from shapely.geometry import LineString
+    arc = lambda cx, cy, r, a0, a1, n=24: [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+    rounded = lambda w, h, r: arc(w - r, r, r, -90, 0, 48) + arc(w - r, h - r, r, 0, 90, 48) + arc(r, h - r, r, 90, 180, 48) + arc(r, r, r, 180, 270, 48)
+    half_round = [(0.0, 0.0)] + arc(200, 100, 100, -90, 90, 48) + [(0.0, 200.0)]        # reaches x = 300 at one point
+    reach = (300 * 300 / 4 + 200 * 200 / 4) / 200
+    up = arc(150, 100 - reach * math.cos(math.asin(150 / reach)), reach, 90 + math.degrees(math.asin(150 / reach)), 90 - math.degrees(math.asin(150 / reach)), 48)
+    lens = [(x, 200 - y) for x, y in up] + up[::-1][1:-1]                              # reaches y = 0 and y = 200 at one point each
+    kinds = {"straight": rect(300, 200), "rounded": rounded(300, 200, 40), "half round": half_round, "lens": lens}
+    missed, cases = [], 0
+    for kind, part in kinds.items():
+        for unit, u in (("mm", 1.0), ("m", 0.001), ("inch", 1 / 25.4)):
+            for cols, rows, turned in ((2, 2, 0), (4, 1, 1), (2, 3, 0)):
+                for mode in ("none", "grown", "spacing"):
+                    gap = 0 if mode == "none" else 5
+                    w, h = (200, 300) if turned else (300, 200)
+                    pad = gap if mode == "grown" else 0                   # the plug-ins grow the parts by half the distance
+                    width, height, n = cols * (w + gap) - gap + pad, rows * (h + gap) - gap + pad, cols * rows
+                    ring = [(x * u, y * u) for x, y in part]
+                    if mode == "grown":
+                        ring = [tuple(q) for q in Polygon(ring).buffer(gap * u / 2, join_style="round", quad_segs=16).exterior.coords[:-1]]
+                    sheet = [(x * u, y * u) for x, y in rect(width, height)]
+                    job = Job([[sheet]], [([ring], n, 0)])
+                    job.solve(rotations=4, placement=1, seed=30, mutation=10, population=10, generations=20, all_rotations=1, exact_nfp=1,
+                              tidy=3, curve_tolerance=1.0, spacing=gap * u if mode == "spacing" else 0.0)
+                    placed = [q[2] for q in job.polygons() if q[1] >= 0]
+                    size = max(width, height) * u
+                    inner = [q.buffer(-1e-6 * size) for q in placed]
+                    over = max([inner[i].intersection(inner[j]).area for i in range(len(placed)) for j in range(i)] or [0.0])
+                    off = max([max(0.0, -q.bounds[0], -q.bounds[1], q.bounds[2] - width * u, q.bounds[3] - height * u) for q in placed] or [0.0]) / size
+                    near = min([placed[i].distance(placed[j]) for i in range(len(placed)) for j in range(i)] or [9e9])
+                    cases += 1
+                    if len(placed) != n or over > 0 or off > 1e-6 or (mode == "spacing" and near < gap * u - 1e-6 * size):
+                        missed.append(f"{kind} {unit} {cols}x{rows} {mode}: {len(placed)} of {n}, overlap {over:.2g}, off {off:.2g}")
+    check(not missed, f"exact fit: {cases} sheets filled as a plain grid, all parts placed, none off the sheet by more than 1e-6 {missed[:3]}")
+
+    def band(width, leg, radius, sweep, rise, n, start):
+        """A long frame: a straight leg that runs into an arc."""
+        a = math.radians(rise)
+        line = [(0.0, 0.0), (leg * math.cos(a), leg * math.sin(a))]
+        cx, cy = line[1][0] + radius * math.sin(a), line[1][1] - radius * math.cos(a)
+        line += [(cx + radius * math.cos(math.radians(90 + rise - sweep * k / n)), cy + radius * math.sin(math.radians(90 + rise - sweep * k / n))) for k in range(1, n + 1)]
+        p = LineString(line).buffer(width / 2, cap_style="flat", join_style="round", quad_segs=6)
+        ring = [(x - p.bounds[0], y - p.bounds[1]) for x, y in p.exterior.coords[:-1]]
+        return ring[start:] + ring[:start]
+
+    def sheets_used(ring, copies, all_rotations):
+        job = Job([[rect(2500, 1250)]] * copies, [([ring], copies, 0)])
+        job.solve(rotations=4, placement=1, seed=30, mutation=10, population=10, generations=20, all_rotations=all_rotations, exact_nfp=1, tidy=3, curve_tolerance=1.0)
+        on = [q[1] for q in job.polygons() if q[1] >= 0]
+        return len(set(on)) if len(on) == copies else 99
+
+    # the first part of a sheet took the angle with the smallest position, at which the second frame found no room
+    frames = {"frame a": band(154, 995, 1298, 76, 39, 40, 0), "frame b": band(178, 1206, 1025, 87, 38, 24, 50)}
+    for name, ring in frames.items():
+        for copies in (2, 6):
+            all_angles, plain = sheets_used(ring, copies, 1), sheets_used(ring, copies, 0)
+            check(all_angles <= plain and (copies > 2 or all_angles == 1), f"{copies} of {name}: {all_angles} sheets with all angles tried, {plain} with the plain angles only")
+
+    def nest(parts, sheet, thin=1, unit=1.0, seconds=0.0, tidy=0, sheets=1, generations=6):
+        parts = [([(x * unit, y * unit) for x, y in r], q) for r, q in parts]
+        on = [(x * unit, y * unit) for x, y in sheet]
+        n = sum(q for _, q in parts)
+        par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, curveTolerance=unit, clipperScale=1e5 / unit,
+                        rotationLimit=360, clipByRects=1, exploreConcave=1, mode=1, generations=generations, useParallel=1, edgeSamples=-1,
+                        tryAllRotations=1, exactNfp=1, stagnationGens=30, smartRotations=1, timeBudgetSecs=seconds)
+        tx, ty, an = ((D * n)() for _ in range(3))
+        sid, idx = (C.c_int * n)(), (C.c_int * n)()
+        ns, fit = C.c_int(), D()
+        start = time.time()
+        lib.nfp_nest_ex(len(parts), ints([len(r) for r, _ in parts]), dbls([v for r, _ in parts for q in r for v in q]), ints([q for _, q in parts]),
+                        ints([0] * len(parts)), ints([0] * len(parts)), ints([]), dbls([]), sheets, ints([len(on)] * sheets),
+                        dbls([v for _ in range(sheets) for q in on for v in q]), ints([0] * sheets), ints([]), dbls([]), C.byref(par),
+                        C.byref(NfpOptions(36, 0, 0, 0, 0, tidy, tidy, thin, 1)), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+        order = [k for k, (_, q) in enumerate(parts) for _ in range(q)]
+        return [affinity.scale(affinity.translate(affinity.rotate(Polygon(parts[order[k]][0]), an[k], origin=(0, 0)), tx[k], ty[k]), 1 / unit, 1 / unit, origin=(0, 0))
+                for k in range(n) if sid[k] >= 0], time.time() - start
+
+    def sound(placed, sheet, count):
+        on = Polygon(sheet).buffer(1e-6 * max(x for x, y in sheet))
+        inner = [q.buffer(-1e-6 * max(x for x, y in sheet)) for q in placed]
+        return len(placed) == count and all(on.covers(q) for q in placed) and not any(inner[i].intersection(inner[j]).area > 0 for i in range(len(placed)) for j in range(i))
+
+    # a slot far narrower than the thinning allowance (0.5 for this plate): the tongue still goes in
+    w, h, r = 400.0, 300.0, 40.0
+    closed = []
+    for unit in (1.0, 0.001):
+        for share in (0.0005, 0.001, 0.005, 0.01):
+            slot = share * math.hypot(w, h)
+            plate = arc(w - r, r, r, -90, 0) + arc(w - r, h - r, r, 0, 90) + [(w / 2 + slot / 2, h), (w / 2 + slot / 2, h - 120), (w / 2 - slot / 2, h - 120), (w / 2 - slot / 2, h)] + \
+                arc(r, h - r, r, 90, 180) + arc(r, r, r, 180, 270)
+            if not sound(nest([(plate, 1), (rect(0.8 * slot, 100.0), 1)], rect(w, h), unit=unit)[0], rect(w, h), 2):
+                closed.append(f"slot {slot:.2f} at unit {unit}")
+        for gap in (0.05, 1.0):                                                        # a dovetail: tail and socket, `gap` apart
+            a, b, d, half = 30.0, 50.0, 40.0, 150.0
+            socket = arc(w - r, r, r, -90, 0) + [(w, half), (w / 2 + a, half), (w / 2 + b, half - d), (w / 2 - b, half - d), (w / 2 - a, half), (0, half)] + arc(r, r, r, 180, 270)
+            upper = Polygon([(0, half + gap), (w, half + gap)] + arc(w - r, 2 * half + gap - r, r, 0, 90) + arc(r, 2 * half + gap - r, r, 90, 180))
+            tail = upper.union(Polygon([(w / 2 - a - 5, half + gap + 1), (w / 2 - b - 5, half - d), (w / 2 + b + 5, half - d), (w / 2 + a + 5, half + gap + 1)]))
+            tail = tail.difference(Polygon(socket).buffer(gap, join_style="mitre", mitre_limit=10))
+            tail = max(tail.geoms, key=lambda g: g.area) if tail.geom_type == "MultiPolygon" else tail
+            ring = [(x - tail.bounds[0], y - tail.bounds[1]) for x, y in tail.exterior.coords[:-1]][::(1 if tail.exterior.is_ccw else -1)]
+            if not sound(nest([(socket, 1), (ring, 1)], rect(w, 2 * half + gap), unit=unit)[0], rect(w, 2 * half + gap), 2):
+                closed.append(f"dovetail {gap} at unit {unit}")
+    check(not closed, f"thinned outlines: slots of 0.05 to 1 % of the diagonal and dovetails stay open, in mm and m {closed}")
+
+    # short of time: the usual search comes first and gets all of it
+    rng = random.Random(7)
+    many = []
+    for _ in range(200):
+        n, a, b = rng.randint(5, 9), rng.uniform(60, 220), rng.uniform(40, 160)
+        many.append(([(a * math.cos(t) * rng.uniform(0.6, 1.0), b * math.sin(t) * rng.uniform(0.6, 1.0)) for t in sorted(rng.uniform(0, 2 * math.pi) for _ in range(n))], 2))
+    for seconds in (2.0, 6.0, 8.0):
+        without = len(nest(many, rect(2500, 1250), seconds=seconds, sheets=12, generations=100000)[0])
+        placed, took = nest(many, rect(2500, 1250), seconds=seconds, tidy=1, sheets=12, generations=100000)
+        check(len(placed) >= without - 8 and took <= seconds + 0.8,
+              f"limit {seconds:g} s, 400 parts: {len(placed)} placed with pairs and finish, {without} without, in {took:.2f} s")
 
 
 def round_parts():
@@ -858,6 +981,7 @@ def main():
     round_parts()
     blocks()
     thin_outlines()
+    exact_fit()
     options_struct()
     print("passed" if not bad else f"{bad} failed")
     return bad > 0
