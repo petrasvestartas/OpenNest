@@ -11,6 +11,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNest1/2 is faster where its search for exact fits could not help: with more parts than the sheets hold about a third less
   computing time (seven test jobs: 4.2 s before, 2.7 s now, the same number of parts placed), and no extra search when
   the only parts left out are larger than every sheet and no sheet can be saved.
+- OpenNestConstructive uses the whole time limit on jobs with holes that parts fit into. It ended at 0.95 of the limit, because a
+  twentieth was kept for the last step, which mostly needs some milliseconds.
+- OpenNestConstructive compared with 2.99, 2.100, 2.104 and 2.107 on 37 public jobs: with the same work the layouts are the same as in
+  every one of these versions, except on jobs with fillable holes, where no job has fewer parts or more sheets. Same work in 30 % less time.
+- opennest-mcp 0.4.2: guide and package text for any AI assistant.
 
 ## [2.108.0.0] - 2026-12-23
 - [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
@@ -25,10 +30,6 @@ GitHub Releases. Each entry describes what the release actually changed.
   sheets had to be the same rectangle.
 - OpenNestConstructive fills the holes of parts with other parts, several to a hole. Four frames with sixteen squares for their holes: one
   sheet instead of two. With the same work it is faster than 2.107 on all 19 test jobs, with and without holes, on some in half the time.
-- OpenNestConstructive uses the whole time limit on jobs with holes that parts fit into. It ended at 0.95 of the limit, because a
-  twentieth was kept for the last step, which mostly needs some milliseconds.
-- OpenNestConstructive compared with 2.99, 2.100, 2.104 and 2.107 on 37 public jobs: with the same work the layouts are the same as in
-  every one of these versions, except on jobs with fillable holes, where no job has fewer parts or more sheets. Same work in 30 % less time.
 - C#: the class [`Nesting`](docs/api/csharp/index.md) nests with all three solvers, without Rhino and Grasshopper: spacing, margin, holes,
   rotation limits, order of parts, rest of a sheet, report and cut lines. For other programs it is the small library `src/opennest_net`.
 - C#: every function, struct and option of the C API is declared and public, for example the later fields of `NfpOptions` (`exactFit`,
