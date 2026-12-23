@@ -37,7 +37,7 @@ namespace opennest_2
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
-            pManager.AddCurveParameter("Lines", "Lines", "Cutting lines in cutting order: what lies inside a part before its border, then the nearest next start. One branch per sheet. A part that touches nothing comes back as the original curve.", GH_ParamAccess.tree);
+            pManager.AddCurveParameter("Lines", "Lines", "Cutting lines in cutting order: what lies inside a part before its border, with short moves in between. One branch per sheet. A part that touches nothing comes back as the original curve.", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Length", "Length", "Total length to cut.", GH_ParamAccess.item);
             pManager.AddTextParameter("Saved", "Saved", "Length saved, in model units and percent, and the number of starts before and after.", GH_ParamAccess.item);
             pManager.AddIntegerParameter("Starts", "Starts", "How often the laser starts: the number of lines.", GH_ParamAccess.item);

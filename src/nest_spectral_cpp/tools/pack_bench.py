@@ -3,7 +3,8 @@
     python pack_bench.py LIB [--base OLD_LIB] [--quick] [--threads 1] [--repeat 1]
 
 Prints the CPU seconds of every job. With --base every job runs through both libraries, and any difference in the
-output (compared bit for bit) is a failure. Every layout is also checked: placed parts stay inside the container.
+output (compared bit for bit) is a failure. A base from before the voxels covered the parts lets parts overlap: then only
+the jobs with boxes of whole voxels must be the same. Every layout is also checked: placed parts stay inside the container.
 """
 import argparse
 import ctypes as C
@@ -61,6 +62,9 @@ def jobs(quick):
     """name, parts, copies of each, container, resolution, orientations, clearance"""
     rng = random.Random(3)
     few, many = mixed(rng, 6), mixed(rng, 15)
+    whole = [box(16, 12, 10), box(10, 10, 20), box(24, 8, 8), box(14, 14, 14)]
+    yield "whole voxels", whole, 6, (48, 40, 36), 48, 6, 0
+    yield "whole voxels, clearance 2", whole, 3, (60, 48, 40), 30, 24, 2.0
     yield "boxes, 6 turns", [box(16, 12, 10), box(10, 10, 20), box(24, 8, 8), box(14, 14, 14)], 5, (60, 60, 60), 40, 6, 0
     yield "mixed, no turns", few, 4, (100, 80, 70), 48, 1, 0
     yield "mixed, 24 turns", few, 2, (90, 80, 70), 32, 24, 0
@@ -103,6 +107,12 @@ def outside(parts, container, res, result):
     return worst * res / max(container)
 
 
+def overlapping(lib):
+    """Does the engine lay two boxes of 10.4 voxels into each other?"""
+    _, placed, (tx, *_) = solve(lib, [box(10.4, 10.4, 10.4)], 2, (40, 11, 11), 40, 1, 0, 1)
+    return placed == 2 and abs(tx[0] - tx[1]) < 10.4
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lib")
@@ -112,7 +122,8 @@ def main():
     ap.add_argument("--repeat", type=int, default=1)
     a = ap.parse_args()
     libs = [C.CDLL(p) for p in (a.lib, a.base) if p]
-    bad = 0
+    old = a.base and overlapping(libs[1])
+    bad = overlapping(libs[0])
     for name, parts, copies, container, res, turns, clearance in jobs(a.quick):
         rows = []
         for lib in libs:
@@ -120,9 +131,10 @@ def main():
             rows.append((statistics.median(r[0] for r in runs), runs[0][1], runs[0][2]))
         seconds, placed, result = rows[0]
         far = outside(parts, container, res, result)
-        ok = placed > 0 and far <= 1.0 and all(r[1:] == rows[0][1:] for r in rows)
+        same = all(r[1:] == rows[0][1:] for r in rows)
+        ok = placed > 0 and far <= 1e-3 and (same or old and not name.startswith("whole"))
         bad += not ok
-        base = f", base {rows[1][0]:.3f} s, {rows[1][0] / max(seconds, 1e-9):.1f} times" if a.base else ""
+        base = f", base {rows[1][0]:.3f} s, {rows[1][0] / max(seconds, 1e-9):.1f} times, {rows[1][1]} placed{'' if same else ', other layout'}" if a.base else ""
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {placed} of {len(parts) * copies} placed, {seconds:.3f} s{base}", flush=True)
     return 1 if bad else 0
 

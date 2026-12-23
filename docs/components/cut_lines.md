@@ -60,7 +60,7 @@ straight edges.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| **Lines** | Curve | Cutting lines in cutting order: what lies inside a part before its border, then the nearest next start. One branch per sheet. A part that touches nothing comes back as the original curve. |
+| **Lines** | Curve | Cutting lines in cutting order: what lies inside a part before its border, with short moves in between. One branch per sheet. A part that touches nothing comes back as the original curve. |
 | **Length** | Number | Total length to cut. |
 | **Saved** | Text | Length saved, in model units and percent, and the number of starts before and after. |
 | **Starts** | Integer | How often the laser starts: the number of lines. |

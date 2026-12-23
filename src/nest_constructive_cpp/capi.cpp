@@ -12,6 +12,9 @@
 #include <string>
 #include <vector>
 
+#ifdef OPENNEST_WEB
+void web_best(); // tools/web/constructive_web.cpp
+#endif
 namespace {
 std::mutex solve_mutex;
 std::atomic<bool> cancel_flag{false};
@@ -183,6 +186,9 @@ int nc_solve(const double* xy,int point_count,
                 live.best[offsets[q.part]+q.copy]={q.part,q.copy,q.sheet,v.mirrored?1:0,q.x,q.y,v.angle};
                 live.sheets=std::max(live.sheets,q.sheet+1);
             }
+#ifdef OPENNEST_WEB
+            web_best();
+#endif
         };
         auto result=constructive::solve(p,c,cancel_flag,new_best);
         // Variant numbering is stable and supplied by the geometry backend. Resolve

@@ -303,9 +303,65 @@ def jobs():
           f"job of another engine: {code} copies moved, shared length {length_shared(a):.0f} -> {length_shared(b):.0f} {text}")
 
 
+class NfpParams(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "placementType rotations mutationRate populationSize seed".split()] + \
+               [(n, D) for n in "curveTolerance clipperScale spacing sheetSpacing rotationLimit".split()] + \
+               [(n, C.c_int) for n in ("useHoles exploreConcave clipByHull clipByRects simplify mode generations "
+                                       "numSeeds useParallel").split()] + [("timeBudgetSecs", D)] + \
+               [(n, C.c_int) for n in ("maxSheets edgeSamples compactionPasses tryAllRotations exactNfp "
+                                       "stagnationGens exactVoids smartRotations").split()] + \
+               [("rotationTiltDeg", D)]
+
+
+class NfpOptions(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy".split()]
+
+
+def options_struct():
+    """NfpOptions grows at its end only: a caller built before a field was added keeps its layout."""
+    parts = [(rect(400, 300), 6), (rect(300, 200), 8), ([(0, 0), (200, 0), (0, 200)], 12), (rect(300, 100), 6)]
+    n = sum(q for _, q in parts)
+    sheet = rect(1700, 1250)
+
+    def nest(options):
+        par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=3, clipperScale=1e5,
+                        rotationLimit=360, clipByRects=1, mode=1, generations=12, useParallel=1, edgeSamples=-1, exactNfp=1,
+                        stagnationGens=30)
+        tx, ty, an = ((D * n)() for _ in range(3))
+        sid, idx = (C.c_int * n)(), (C.c_int * n)()
+        ns, fit = C.c_int(), D()
+        rc = lib.nfp_nest_ex(len(parts), ints([len(r) for r, _ in parts]), dbls([v for r, _ in parts for p in r for v in p]),
+                             ints([q for _, q in parts]), ints([0] * 4), ints([0] * 4), ints([]), dbls([]),
+                             1, ints([4]), dbls([v for p in sheet for v in p]), ints([0]), ints([]), dbls([]), C.byref(par),
+                             C.byref(options) if options else None, tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+        return rc, list(sid), [v.hex() for v in (*tx, *ty, *an)], [(q, tx[k], ty[k], an[k]) for k, q in enumerate(idx) if sid[k] >= 0]
+
+    check(C.sizeof(NfpOptions) == 24 and NfpOptions.skipHoles.offset == 16 and NfpOptions.tidy.offset == 20, "NfpOptions: skipHoles at 16, tidy at 20")
+    plain = nest(None)
+    # a short struct says nothing about the fields behind its end, whatever lies there in memory
+    same = all(nest(NfpOptions(size, 0, 0, 0, hole, 1))[:3] == plain[:3] for size, hole in ((8, 1), (12, 1), (16, 1), (20, 0)))
+    check(plain[0] == n and same, "NfpOptions of 8, 12, 16 and 20 bytes: the layout of a call without options")
+    check(nest(NfpOptions(24, 0, 0, 0, 0, 0))[:3] == plain[:3], "NfpOptions of 24 bytes with tidy 0: the same layout")
+    check(nest(NfpOptions(4, 0, 0, 0, 0, 0))[0] == -1, "NfpOptions of 4 bytes is refused")
+    done = nest(NfpOptions(24, 0, 0, 0, 0, 1))
+
+    def polygons(result):
+        out = []
+        for q, x, y, a in result[3]:
+            out.append((q, 0, affinity.translate(affinity.rotate(Polygon(parts[q][0]), a, origin=(0, 0)), x, y), a))
+        return out
+    a, b = polygons(plain), polygons(done)
+    on = Polygon(sheet)
+    text = layout_problem(a, b, on)
+    check(done[:2] == plain[:2] and done[2] != plain[2] and not text and length_shared(b, on) > length_shared(a, on),
+          f"NfpOptions of 24 bytes with tidy 1: same sheets, shared length {length_shared(a, on):.0f} -> {length_shared(b, on):.0f} {text}")
+    check(nest(NfpOptions(24, 0, 0, 0, 0, 1))[2] == done[2], "tidy 1: same seed, same layout")
+
+
 def main():
     direct()
     jobs()
+    options_struct()
     print("passed" if not bad else f"{bad} failed")
     return bad > 0
 

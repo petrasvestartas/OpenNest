@@ -44,7 +44,7 @@ dbls = lambda v: (C.c_double * max(1, len(v)))(*v)
 
 
 class Options(C.Structure):
-    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch tidy".split()]
+    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy".split()]
 
 
 class NpParams(C.Structure):
@@ -147,7 +147,7 @@ def solve_nfp(libs, case, seed, gap, a):
                        clipperScale=1e5, spacing=gap, sheetSpacing=gap / 2, rotationLimit=360, useHoles=1, mode=1,
                        generations=100000 if a.secs > 0 else a.generations, numSeeds=4, useParallel=1, timeBudgetSecs=a.secs,
                        edgeSamples=-1, compactionPasses=0, tryAllRotations=1, exactNfp=1, stagnationGens=-1)
-    opt = Options(C.sizeof(Options) if a.tidy else 16, 0, 0, a.extended, a.tidy)
+    opt = Options(C.sizeof(Options) if a.tidy else 16, 0, 0, a.extended, 0, a.tidy)
     tx, ty, an = ((C.c_double * n)() for _ in range(3))
     sid, idx, ns, fit = (C.c_int * n)(), (C.c_int * n)(), C.c_int(), C.c_double()
     outer, holes = flat_parts(P)

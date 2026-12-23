@@ -1,0 +1,84 @@
+// Writes the figures of the solver pages with a still picture, which stays when JavaScript is off:
+// node tools/web/stills.mjs -> docs/_figures/solver_*.html. Run it after figures.mjs.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../docs');
+const data = name => JSON.parse(readFileSync(path.join(root, 'javascripts/data', name + '.json'), 'utf8'));
+const kit = data('kit'), r1 = v => Math.round(v * 10) / 10;
+const turn = (ring, x, y, a) => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); return ring.map(p => [c * p[0] - s * p[1] + x, s * p[0] + c * p[1] + y]); };
+const loops = rings => rings.map(r => 'M' + r.map(p => r1(p[0]) + ' ' + r1(p[1])).join('L') + 'Z').join('');
+const put = (name, x, y, a, c = 'sf-part') => `<path class="${c}" d="${loops([kit[name].outline, ...(kit[name].holes ?? [])].map(r => turn(r, x, y, a)))}"/>`;
+const rect = (x, y, w, h, c = 'sf-sheet') => `<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+const svg = (w, h, inner, label) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}"><g transform="matrix(1 0 0 -1 0 ${h})">${inner}</g></svg>`;
+
+const RUNS = 'Runs the real solver', STORED = 'Real result, stored', IDEA = 'Drawing of the idea';
+const pictures = {
+  nofit() {
+    const d = data('nofit'), s = d.scenes[0], a = s.angles[0], o = [204, 84];
+    return svg(d.width, d.height, rect(0, 0, d.width, d.height) + `<path class="sf-free" d="${loops(a.allowed)}"/>` + s.placed.map(p => put(...p)).join('') +
+      a.noFit.map(l => `<path class="sf-nofit" d="${loops(l)}"/>`).join('') + put(s.moving, o[0], o[1], 0) + `<circle class="sf-dot" cx="${o[0]}" cy="${o[1]}" r="4.5"/>`, 'A fixed part, its no-fit outline and a part beside it');
+  },
+  steps() { const d = data('steps'); return svg(d.width, d.height, rect(0, 0, d.width, d.height) + d.rules[0].steps.map(s => put(s.part, s.x, s.y, s.angle)).join(''), 'Ten parts placed by OpenNest2'); },
+  generations() {
+    const d = data('generations'), best = d.runs.reduce((a, b) => b.f < a.f ? b : a), gap = 14;
+    const one = (r, x) => rect(x, 0, d.width, d.height) + r.p.filter(p => p[1] === 0).map(p => put(d.parts[p[0]], p[2] + x, p[3], p[4])).join('');
+    return svg(2 * d.width + gap, d.height, one(d.runs[0], 0) + one(best, d.width + gap), 'First sheet of the first layout and of the best one');
+  },
+  circles() {
+    const c = data('circles').bracket;
+    return svg(260, 130, rect(0, 0, 260, 130) + put('bracket', 60, 28, 0) + put('clamp', 110, 48, 0) + c.map(q => `<circle cx="${q[0] + 60}" cy="${q[1] + 28}" r="${q[2]}" fill="none" stroke="#fff" stroke-width=".7"/>`).join(''), 'Two overlapping parts and circles inside one of them');
+  },
+  squeeze() { const d = data('squeeze'); return svg(d.width, d.height, rect(0, 0, d.width, d.height) + d.final.map(p => put(d.parts[p[0]][0], p[1], p[2], p[3])).join(''), 'Sixteen parts on one sheet'); },
+  greedy() { const d = data('greedy'); return svg(d.width, d.height, rect(0, 0, d.width, d.height) + d.corners[0].map(s => put(s.part, s.tries[0].x, s.tries[0].y, s.tries[0].angle)).join(''), 'Eleven parts placed from the lower left corner'); },
+  improve() {
+    const d = data('improve'), l = d.layouts.at(-1), gap = 14, n = 1 + Math.max(...l.p.map(p => p[1]));
+    return svg(n * (d.width + gap) - gap, d.height, Array.from({ length: n }, (_, k) => rect(k * (d.width + gap), 0, d.width, d.height)).join('') + l.p.map(p => put(d.parts[p[0]], p[2] + p[1] * (d.width + gap), p[3], p[4])).join(''), 'The best layout');
+  },
+  settings() {
+    const d = data('settings'), l = d.sweeps[0].rows.filter(r => r.p).at(-1), gap = 14, n = 1 + Math.max(...l.p.map(p => p[1]));
+    return svg(n * (d.width + gap) - gap, d.height, Array.from({ length: n }, (_, k) => rect(k * (d.width + gap), 0, d.width, d.height)).join('') + l.p.map(p => `<path class="sf-part" d="${loops([turn(d.parts[p[0]].outline, p[2] + p[1] * (d.width + gap), p[3], p[4])])}"/>`).join(''), 'One of the layouts');
+  },
+  voxels() {
+    let s = rect(0, 0, 300, 160);
+    for (let i = 0; i < 30; i++) for (let j = 0; j < 16; j++) if ((j < 2 && i < 7) || (j < 5 && i < 2) || (j < 2 && i > 8 && i < 19)) s += `<rect x="${10 * i + .4}" y="${10 * j + .4}" width="9.2" height="9.2" fill="#010101"/>`;
+    return svg(300, 160, s, 'Parts made of square cells');
+  },
+  spacing: () => svg(260, 110, rect(0, 0, 260, 110) + put('bracket', 8, 8, 0) + put('clamp', 90, 8, 0), 'Two parts with a gap'),
+  pack3d: () => svg(300, 20, '', 'Empty'),
+  live: () => svg(300, 200, rect(0, 0, 300, 200), 'An empty sheet'),
+};
+const NOJS = '<noscript><p class="sf-say">Switch JavaScript on to use this figure.</p></noscript>';
+const figures = {
+  nofit: ['Where may a part go?', STORED, 'Drag the black part with the dot around the fixed one.', 'Pink line: the path of the dot when the part slides around the fixed one. Pink area: where the dot may be. Arrow keys move, R turns.'],
+  steps: ['One part after another', STORED, 'Each part goes to the allowed place with the lowest score.', 'Small dots: the places that are compared.'],
+  generations: ['Trying many orders', STORED, 'The solver places all parts again and again, each time in another order.', 'Each dot is a complete layout, pink ones were the best so far. White numbers: order of placing.'],
+  circles: ['How much do two parts overlap?', IDEA, 'Drag the right part onto the left one.', 'The solver uses these circles; “Push apart” is a simple imitation.'],
+  squeeze: ['Pressing the strip together', STORED, 'The pink line is the end of the strip. It moves left as soon as no parts overlap.', 'Pink marks overlap. One processor core, seed 6.'],
+  greedy: ['The best place for the next part', STORED, 'The grey outlines are the best place at each of eight angles.', 'Click a bar to compare another angle.'],
+  improve: ['From a first layout to a better one', STORED, 'Every better layout the solver found in 20 seconds.', 'Pink parts are new or have moved. One run, one processor core.'],
+  voxels: ['Every position at once', IDEA, 'The box and the parts are made of small cells.', 'A flat drawing. The solver does the same with cubes.'],
+  pack3d: ['Pack 19 parts', RUNS, 'Press Run to pack 19 parts into a box.', 'The C++ code of the component, compiled for the browser. One processor core.'],
+  spacing: ['Where the gap comes from', IDEA, 'Every outline grows by half the spacing.', 'Pale pink: added around each part, taken away from the sheet.'],
+  settings: ['What one setting changes', STORED, 'Click a column. Each dot is one seed, lower is better.',
+    'Mean of four made-up jobs, gap 4, one processor core, OpenNestConstructive with 5 seconds. 2.4 means two full sheets and 40 % of a third.'],
+};
+const live = {
+  live_opennest2: ['OpenNest2', 'Try OpenNest2'], live_opennest1: ['OpenNest1', 'Try OpenNest1'], live_collision: ['OpenNestCollision', 'Try OpenNestCollision'],
+  live_constructive: ['OpenNestConstructive', 'Try OpenNestConstructive'], live_race: ['OpenNest2 OpenNestCollision OpenNestConstructive', 'The same parts, three solvers'],
+};
+for (const [file, [solvers, title]] of Object.entries(live)) figures[file] = [title, RUNS, 'Press Run to nest the parts.',
+  'The C++ code of the component, compiled for the browser. One processor core per solver, so Rhino is faster. Nothing leaves your computer.', solvers];
+
+for (const [name, [title, kind, say, caption, solvers]] of Object.entries(figures)) {
+  const sf = solvers ? 'live' : name;
+  let picture;
+  try { picture = pictures[sf](); } catch (e) { console.log('left out:', name, e.message); continue; }
+  writeFileSync(path.join(root, '_figures', `solver_${name}.html`), `<figure class="sf" data-sf="${sf}"${solvers ? ` data-solvers="${solvers}"` : ''}>
+<div class="sf-head"><div class="sf-title"><b>${title}</b><span>${kind}</span></div><p class="sf-say">${say}</p>${NOJS}</div>
+<div class="sf-stage"><div class="sf-still">${picture}</div></div>
+<figcaption>${caption}</figcaption>
+</figure>
+`);
+}
