@@ -514,6 +514,23 @@ def round_parts():
         code, late, _ = tidy(groups, sheets, copies, rotations=[4] * len(groups), work=1e15)
         seconds = time.time() - start
         check(code >= 0 and seconds < 2.0, f"{points} points per circle, work limit far too high: ends after {seconds:.2f} s")
+    # the clock: combs of 80 points, loose, and a work limit that never ends the finish
+    comb = [(0.0, 0.0), (200.0, 0.0), (200.0, 60.0)]
+    for t in range(19):
+        comb += [(195.0 - 10 * t, 60.0), (195.0 - 10 * t, 35.0), (190.0 - 10 * t, 35.0), (190.0 - 10 * t, 60.0)]
+    comb.append((0.0, 60.0))
+    copies = [(0, 0, 0, 0.0, 15 + 230.0 * (k % 8), 12 + 85.0 * (k // 8) + 3 * (k % 8)) for k in range(96)]
+    groups, sheets = [[comb]], [[rect(1900, 1100)]]
+    start = time.time()
+    code, after, _ = tidy(groups, sheets, copies, rotations=[4], work=1e15)
+    seconds = time.time() - start
+    wrong = problem(groups, sheets, copies, after)
+    check(code >= 0 and 0.9 < seconds < 1.6 and not wrong, f"work limit far too high: the clock ends the finish after {seconds:.2f} s, {code} moved {wrong}")
+    start = time.time()
+    code, after, _ = tidy(groups, sheets, copies, rotations=[4])
+    seconds = time.time() - start
+    check(code >= 0 and seconds < 0.6 and not problem(groups, sheets, copies, after), f"the same with the usual work limit: {seconds:.2f} s")
+
     # only round parts: nothing to do, and no time spent
     points = 2000
     disc = [(60 * math.cos(2 * math.pi * i / points), 60 * math.sin(2 * math.pi * i / points)) for i in range(points)]

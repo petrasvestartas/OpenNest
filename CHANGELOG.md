@@ -13,7 +13,12 @@ GitHub Releases. Each entry describes what the release actually changed.
   the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
   limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
 - The finish takes some tenths of a second, one second at the most. Round parts stay where they are. ESC and Stop end it too.
-- C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
+- OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a
+  block. The usual search still runs, and the layout with fewer sheets, then the shorter one is taken; the time is the same. Not
+  with **Input Order**, not for parts with holes.
+- The tidy finish pushes the parts to their side of the sheet, so that more of the free space stays in one piece.
+- C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `NfpOptions.blocks`, `on_pair_block`;
+  `on_nfp_settings.tidy` is 1 for the finish, 2 for the pairs, 3 for both.
 - `opennest-mcp` 0.2.3: solvers of 2.101 through compas_nest 0.3.3: nests with a distance run faster, and the distance is exact in metres and inches.
 
 ## [2.101.0.0] - 2026-12-23
