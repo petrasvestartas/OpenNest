@@ -2,7 +2,7 @@
 """Check the docs against the repository. No packages needed:  python tools/check_docs.py
 
 - every relative link and image in docs/**/*.md exists
-- every example file under docs/ is linked from a page (todo_* folders are only listed)
+- every example file under docs/ is linked from a page
 - the two zips with all Grasshopper examples equal the single files
 - every OpenNest component in a .ghx exists in the source, with the inputs the file stores
 - docs/api/*/downloads/*.zip equal the sources under examples/downloads
@@ -17,7 +17,7 @@ import pack_grasshopper_examples
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
-errors, notes = [], []
+errors = []
 rel = lambda p: os.path.relpath(p, ROOT)
 read = lambda p: open(p, "rb").read()
 unix = lambda b: b.replace(b"\r\n", b"\n")
@@ -41,7 +41,7 @@ for page in walk(DOCS, ".md"):
 
 for f in walk(DOCS, ".ghx", ".ghz", ".3dm", ".zip"):
     if f not in linked:
-        (notes if "todo_" in f else errors).append(f"{rel(f)}: no page links to it")
+        errors.append(f"{rel(f)}: no page links to it")
 
 files = os.path.join(DOCS, "components", "files")
 for gh in (1, 2):
@@ -73,7 +73,7 @@ for f in walk(files, ".ghx"):
         # inputs are bound by position, so an old spelling ("tolerabce") still loads
         for p in (c for c in o.iter("chunk") if c.get("name") in ("param_input", "InputParam")):
             if f'"{get(p, "Name")}"' not in text and not re.match(r"(Attributes|Geometry|tolerabce$)", get(p, "Name")):
-                (notes if "todo_" in f else errors).append(f"{rel(f)}: {name} has an unknown input {get(p, 'Name')}")
+                errors.append(f"{rel(f)}: {name} has an unknown input {get(p, 'Name')}")
 
 main = {"cpp": "main.cpp", "csharp": "Program.cs", "python": "main.py"}
 for lang, src in main.items():
@@ -95,6 +95,5 @@ for system in ("win", "mac"):
         keywords = re.findall(r"^- (.*)$", f.read().split("\nkeywords:")[1], re.M)
     errors += [f"{rel(path)}: keyword '{k}' may only have letters, numbers, - and _" for k in keywords if not re.fullmatch(r"(guid:)?[\w-]+", k, re.A)]
 
-print("\n".join("note   " + n for n in notes))
 print("\n".join("ERROR  " + e for e in errors) or "docs check passed")
 sys.exit(bool(errors))
