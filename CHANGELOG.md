@@ -7,6 +7,21 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [2.98.0.0] - 2026-12-23
+- Release: long parts with a rotation limit, repeatable layouts, screenshots in the documentation
+- docs: screenshots of every definition and its result in Rhino; page about parts longer than the sheet (#11)
+- docs: new example files long_part, opennest3d, transform_object.3dm; repaired Grasshopper 2 examples; zips rebuilt
+- docs: wording for release 2.97; the drawn order-of-parts figure makes way for screenshots
+- docs: collision examples nest all parts (option Fit), not one sheet only
+- docs: remove the drawn wiring figures, screenshots replace them
+- docs: style for screenshots, tabs that follow the Grasshopper version
+- docs: page about OpenNest in Claude (MCP)
+- mcp: registry entry, release workflow for mcp-v tags, Claude plugin and marketplace, Claude Desktop bundle
+- mcp: tests with a real client, file round trips and session files
+- mcp: OpenNest as an MCP server: inspect, nest, compare, pack, validate; DXF, SVG and session files
+- ci: ids of the Grasshopper 2 components in the Rhino 9 packages, so that Grasshopper finds OpenNest for a file that needs it
+- fix(nfp): parts with their own rotation limit that only fit tilted are placed (#11)
+
 ## [Unreleased]
 - Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
   with any limit, other parts with more than 8 angles.
