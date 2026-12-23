@@ -155,6 +155,15 @@ struct RelaxWorker {
 // StripProblem/CollisionEngine/OverlapTracker/Rng; the master state is read-only during the batch), and
 // the best-of-N pick is deterministic, so the RESULT is identical to the sequential version —
 // only wall-clock differs. Each thread i runs job(i) once per dispatch generation.
+#ifdef OPENNEST_WEB
+// The build for the documentation runs in a browser without threads: the same jobs, one after another.
+struct WorkerPool {
+    int n;
+    explicit WorkerPool(int n_) : n(n_) {}
+    void run(std::function<void(int)> f) { for (int i = 0; i < n; ++i) f(i); }
+};
+void web_round(const StripProblem& problem, f32 overlap);   // tools/web/collision_web.cpp
+#else
 struct WorkerPool {
     int n;
     std::vector<std::thread> threads;
@@ -200,6 +209,7 @@ struct WorkerPool {
         cv_done.wait(l, [&] { return done == n; });
     }
 };
+#endif
 
 // ===================== Relaxer (separator.rs) =====================
 struct Relaxer {
@@ -280,6 +290,9 @@ struct Relaxer {
             SepStats report = w.relax_parts();
             prob = std::move(w.prob);
             ct = std::move(w.ct);
+#ifdef OPENNEST_WEB
+            web_round(prob, ct.get_total_loss());
+#endif
             return report;
         }
         StripSolution master_sol = prob.save();
