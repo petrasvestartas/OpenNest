@@ -4,6 +4,7 @@ using Rhino.Collections;
 using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace nest_rhino_lib
@@ -44,6 +45,15 @@ namespace nest_rhino_lib
         public bool[] overwrite = new bool[6];
 
         public double[] overwrite_values = new double[] { 2000, 100, 300, 300, 2, 10 };
+
+        // All sheets of several objects in one, as copies: the solvers change sheets in place. Null when there is none.
+        public static nest_sheets Merge(IEnumerable<nest_sheets> list)
+        {
+            List<nest_sheets> copies = list.Where(s => s != null).Select(s => s.duplicate()).ToList();
+            if (copies.Count < 2) return copies.FirstOrDefault();
+            copies[0].sheets = copies.Where(s => s.sheets != null).SelectMany(s => s.sheets).Where(s => s != null && s.Length > 0).ToArray();
+            return copies[0];
+        }
 
         // Deep copy. A solver transforms / offsets its sheets IN PLACE (see offset_sheet_boundary and the
         // placement transforms), so two nesting components fed by the SAME Sheets component would corrupt

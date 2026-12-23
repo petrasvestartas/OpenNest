@@ -51,11 +51,20 @@ namespace opennest_gh2.components
             access.GetItem(input, out int iterations);
             return Math.Max(1, iterations);
         }
-        protected abstract bool Prepare(IDataAccess access, nest_sheets sheets, nest_geo geometry, double budget, List<NestOption> options);
+        protected abstract bool Prepare(IDataAccess access, Inputs inputs, double budget, List<NestOption> options);
         protected abstract void Solve();
         protected abstract void StopSolver();
         protected abstract Progress GetProgress();
         protected abstract Layout GetLayout();
+
+        // Everything to nest, as copies. With batches, part g belongs to batch Batch[g] and is number Local[g] there.
+        protected sealed class Inputs
+        {
+            public List<nest_sheets> Sheets;     // one per batch; further batches get copies of the last
+            public nest_geo Geometry;
+            public int Batches;                  // 0 = one nest of everything
+            public int[] Batch, Local;
+        }
 
         protected sealed class Progress
         {
@@ -66,11 +75,11 @@ namespace opennest_gh2.components
 
         protected sealed class Layout
         {
-            public Curve[] Sheets, Borders;
-            public GeometryBase[] Geometry;
-            public Transform[] Transforms;
-            public int[] SheetIds;
-            public Tree<GeometryBase> Attributes;
+            public Curve[] Sheets;
+            public Tree<Curve> Borders;
+            public Tree<GeometryBase> Geometry, Attributes;
+            public Tree<Transform> Transforms;
+            public Tree<int> SheetIds;
             public string LeftOut;
         }
 
@@ -79,8 +88,8 @@ namespace opennest_gh2.components
 
         protected override void AddInputs(InputAdder inputs)
         {
-            inputs.AddGeneric("Sheets", "Sheets", "From OpenNest tab, use component Sheets.");
-            inputs.AddGeneric("Geometry", "Geometry", "From OpenNest tab, use component Geometry.");
+            inputs.AddGeneric("Sheets", "Sheets", "From OpenNest tab, use component Sheets. With batches, one branch for every branch of Geometry, or one for all.", Access.Tree);
+            inputs.AddGeneric("Geometry", "Geometry", "From OpenNest tab, use a Geometry component. Every branch is nested on sheets of its own, unless Batch is off in the input panel.", Access.Tree);
             AddBudgetInput(inputs);
             inputs.AddText("Options", "Options",
                 "Optional list of \"key value\" lines; connect the Nest Options component here. A line here wins over the same option in the input panel of this component. "
@@ -91,10 +100,10 @@ namespace opennest_gh2.components
         protected override void AddOutputs(OutputAdder outputs)
         {
             outputs.AddCurve("Sheets", "Sheets", "Sheet outlines.", Access.Twig);
-            outputs.AddCurve("Borders", "Borders", "Placed part outline curves.", Access.Twig);
-            outputs.AddGeneric("All Geometry", "All Geo", "All placed part geometry.", Access.Twig);
-            outputs.AddTransform("Transforms", "Transforms", "Move/rotate transform placing each part.", Access.Twig);
-            outputs.AddInteger("Sheet Id", "Sheet Id", "Sheet index each part landed on; -1 = did not fit.", Access.Twig);
+            outputs.AddCurve("Borders", "Borders", "Placed part outline curves. With batches one branch per part: {batch; part}, here and in the next outputs.", Access.Tree);
+            outputs.AddGeneric("All Geometry", "All Geo", "All placed part geometry.", Access.Tree);
+            outputs.AddTransform("Transforms", "Transforms", "Move/rotate transform placing each part.", Access.Tree);
+            outputs.AddInteger("Sheet Id", "Sheet Id", "Sheet index each part landed on; -1 = did not fit.", Access.Tree);
             outputs.AddCurve("Sheet Txt", "Sheet Txt", "Always empty in Grasshopper 2 for now (sheet numbers in Grasshopper 1).", Access.Twig);
             outputs.AddGeneric("Attributes", "Attributes", "Attribute geometry carried with each part. One attribute input => {part}; multiple Attributes inputs (via +) => {part; input-port} sub-branches.", Access.Tree);
         }
@@ -114,8 +123,8 @@ namespace opennest_gh2.components
             base.AppendToInputPanel(panel);
             using (panel.BeginCategory("Nesting options"))
                 foreach (var option in SavedOptions())
-                    // sheet numbers and batches are not in Grasshopper 2 yet
-                    if (option.Kind != NestOptionKind.Text && option.Key != "batch")
+                    // sheet numbers are not in Grasshopper 2 yet
+                    if (option.Kind != NestOptionKind.Text)
                         panel.Add(new TableLayout(new TableRow(new TableCell(new Label { Text = option.Label, ToolTip = option.Tooltip }, true), Editor(option))));
         }
 
@@ -140,7 +149,7 @@ namespace opennest_gh2.components
         {
             if (access.Iterations > 1)
             {
-                access.AddError("Too many inputs", "Connect one Sheets and one Geometry. Several Geometry go through Merge first.");
+                access.AddError("Too many inputs", "Budget, Options and Run take one branch. In a component from an older file also Sheets and Geometry: put a new one in its place to nest several branches.");
                 return;
             }
 
@@ -171,8 +180,10 @@ namespace opennest_gh2.components
         private void Launch(IDataAccess access)
         {
             Clear();
-            if (!access.GetItem(SHEETS, out nest_sheets sheets) || sheets == null) { access.AddError("No sheets", "Connect the OpenNest Sheets output."); return; }
-            if (!access.GetItem(GEOMETRY, out nest_geo geometry) || geometry == null) { access.AddError("No geometry", "Connect the OpenNest Geometry output."); return; }
+            var sheets = Branches<nest_sheets>(access, SHEETS);
+            var geometry = Branches<nest_geo>(access, GEOMETRY);
+            if (sheets.Count == 0) { access.AddError("No sheets", "Connect the OpenNest Sheets output."); return; }
+            if (geometry.Count == 0) { access.AddError("No geometry", "Connect the OpenNest Geometry output."); return; }
             double budget = ReadBudget(access, BUDGET);
 
             var options = SavedOptions();
@@ -180,7 +191,14 @@ namespace opennest_gh2.components
                 access.AddWarning("Unknown option", "Unknown option line ignored: \"" + line + "\"");
 
             // The solvers move sheets and parts in place, and other components may read the same ones.
-            if (!Prepare(access, sheets.duplicate(), geometry.duplicate(), budget, options)) return;
+            var parts = geometry.Select(branch => nest_geo.Merge(branch.Select(g => g.duplicate()).ToList())).ToList();
+            var inputs = new Inputs { Geometry = parts.Count == 1 ? parts[0] : nest_geo.Merge(parts) };
+            if (Choice(options, "batch") != 0) inputs.Batches = OpenNestCore.NestJob.BatchRanges(parts, out inputs.Batch, out inputs.Local);
+            if (inputs.Batches < 2) { inputs.Batches = 0; inputs.Batch = inputs.Local = null; }
+            inputs.Sheets = inputs.Batches > 0 ? sheets.Select(nest_sheets.Merge).ToList() : new List<nest_sheets> { nest_sheets.Merge(sheets.SelectMany(b => b)) };
+            string note = nest_lib.NestMessages.Branches(inputs.Batches, sheets.Count, inputs.Geometry.by_thickness);
+            if (note != null) access.AddWarning("Branches", note);
+            if (!Prepare(access, inputs, budget, options)) return;
 
             _ranBefore = true;
             _discard = false;
@@ -192,6 +210,16 @@ namespace opennest_gh2.components
             var token = _cancel.Token;
             var solve = Task.Run(() => NestSolver.Run(Engine, token, StopSolver, Solve), token);
             Task.Run(() => Watch(solve));
+        }
+
+        // The OpenNest objects of an input by branch, without empty branches.
+        private static List<List<T>> Branches<T>(IDataAccess access, int input) where T : class
+        {
+            var all = new List<List<T>>();
+            if (!NestGh2Util.Tree(access, input, out Tree<T> tree)) return all;
+            tree.ToArrays(out T[][] branches);
+            all.AddRange(branches.Select(b => (b ?? new T[0]).Where(i => i != null).ToList()).Where(b => b.Count > 0));
+            return all;
         }
 
         // Runs beside the solve: shows the progress until it ends, then asks for the pass that sets the outputs.
@@ -234,7 +262,7 @@ namespace opennest_gh2.components
                 try { _layout = GetLayout(); }
                 catch (Exception e) { _failure = e; }
             }
-            if (_failure == null) { _preview.ShowResult(_layout.Sheets.Concat(_layout.Borders).ToList()); return; }
+            if (_failure == null) { _preview.ShowResult(_layout.Sheets.Concat(_layout.Borders.AllItems).ToList()); return; }
             RhinoApp.WriteLine(_failure.ToString());
             _preview.Stop();
         }
@@ -246,10 +274,10 @@ namespace opennest_gh2.components
             if (_layout == null) return;
             if (_layout.LeftOut != null) access.AddWarning("Parts left out", _layout.LeftOut);
             access.SetTwig(0, _layout.Sheets);
-            access.SetTwig(1, _layout.Borders);
-            access.SetTwig(2, _layout.Geometry);
-            access.SetTwig(3, _layout.Transforms);
-            access.SetTwig(4, _layout.SheetIds);
+            NestGh2Util.SetTree(access, 1, _layout.Borders);
+            NestGh2Util.SetTree(access, 2, _layout.Geometry);
+            NestGh2Util.SetTree(access, 3, _layout.Transforms);
+            NestGh2Util.SetTree(access, 4, _layout.SheetIds);
             access.SetTwig(5, new Curve[0]);
             NestGh2Util.SetTree(access, 6, _layout.Attributes);
         }
@@ -269,12 +297,15 @@ namespace opennest_gh2.components
         }
 
         // The original geometry moved to its place. transforms and sheetIds: one list per part, one entry per copy.
-        protected static Layout MakeLayout(IEnumerable<IEnumerable<Polyline>> sheets, nest_geo geometry, List<List<Transform>> transforms, List<List<int>> sheetIds)
+        // Without batches everything lies in one branch, the attributes by part.
+        protected static Layout MakeLayout(IEnumerable<IEnumerable<Polyline>> sheets, Inputs inputs, List<List<Transform>> transforms, List<List<int>> sheetIds)
         {
-            var borders = new List<Curve>();
-            var placed = new List<GeometryBase>();
-            var moves = new List<Transform>();
-            var ids = new List<int>();
+            nest_geo geometry = inputs.Geometry;
+            Path PartPath(int part) => inputs.Batches > 0 ? new Path(inputs.Batch[part], inputs.Local[part]) : new Path(part);
+            var borders = new List<(Path Path, Curve Item)>();
+            var placed = new List<(Path Path, GeometryBase Item)>();
+            var moves = new List<(Path Path, Transform Item)>();
+            var ids = new List<(Path Path, int Item)>();
             var attributes = new List<(Path Path, GeometryBase Item)>();
             bool perPort = geometry.attribute_port_count > 1;
 
@@ -282,28 +313,28 @@ namespace opennest_gh2.components
                 for (int copy = 0; copy < transforms[part].Count; copy++)
                 {
                     Transform move = transforms[part][copy];
-                    moves.Add(move);
-                    ids.Add(sheetIds[part][copy]);
+                    Path path = PartPath(part), branch = inputs.Batches > 0 ? path : new Path(0);
+                    moves.Add((branch, move));
+                    ids.Add((branch, sheetIds[part][copy]));
                     foreach (var ring in geometry.boundary_sorted[part])
-                        borders.Add(Moved(ring.Item4 ?? ring.Item2.ToNurbsCurve(), move));   // Item2 is simplified
+                        borders.Add((branch, Moved(ring.Item4 ?? ring.Item2.ToNurbsCurve(), move)));   // Item2 is simplified
                     foreach (int i in geometry.geometry_sorted[part])
                     {
-                        placed.Add(Moved(geometry.geometry[i], move));
+                        placed.Add((branch, Moved(geometry.geometry[i], move)));
                         for (int a = 0; a < geometry.geometry_attributes[i].Length; a++)
-                            attributes.Add((perPort ? new Path(part, geometry.geometry_attribute_ports[i][a]) : new Path(part),
+                            attributes.Add((perPort ? path.AppendElement(geometry.geometry_attribute_ports[i][a]) : path,
                                             Moved(geometry.geometry_attributes[i][a], move)));
                     }
                 }
 
-            var branches = attributes.GroupBy(a => a.Path, a => a.Item).OrderBy(b => b.Key).ToList();
             return new Layout
             {
                 Sheets = sheets.SelectMany(s => s).Where(p => p != null && p.Count > 1).Select(p => (Curve)p.ToNurbsCurve()).ToArray(),
-                Borders = borders.ToArray(),
-                Geometry = placed.ToArray(),
-                Transforms = moves.ToArray(),
-                SheetIds = ids.ToArray(),
-                Attributes = Garden.TreeFromUnchecked(branches.Select(b => b.Key), branches.Select(b => Garden.TwigFromList(b))),
+                Borders = NestGh2Util.ByPath(borders),
+                Geometry = NestGh2Util.ByPath(placed),
+                Transforms = NestGh2Util.ByPath(moves),
+                SheetIds = NestGh2Util.ByPath(ids),
+                Attributes = NestGh2Util.ByPath(attributes),
                 LeftOut = nest_lib.NestMessages.LeftOut(sheetIds)
             };
         }

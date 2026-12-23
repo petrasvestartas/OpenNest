@@ -40,6 +40,12 @@ namespace opennest_gh2.components
             else access.SetTwig(output, tree.AllItems.ToArray());
         }
 
+        public static Tree<T> ByPath<T>(IEnumerable<(Path Path, T Item)> items)
+        {
+            var branches = items.GroupBy(i => i.Path, i => i.Item).OrderBy(b => b.Key).ToList();
+            return Garden.TreeFromUnchecked(branches.Select(b => b.Key), branches.Select(b => Garden.TwigFromList(b)));
+        }
+
         public static Curve[] Curves(IEnumerable<IEnumerable<Polyline>> outlines)
             => outlines.Where(o => o != null).SelectMany(o => o).Where(p => p != null && p.Count > 1).Select(p => (Curve)p.ToNurbsCurve()).ToArray();
     }

@@ -38,6 +38,15 @@ namespace nest_lib
                  + "number there allows only those angles.";
         }
 
+        // Null when the branches of Sheets fit the batches; one branch of Sheets for all is fine.
+        public static string Branches(int batches, int sheetBranches, bool rows)
+        {
+            if (batches < 2 || sheetBranches < 2 || batches == sheetBranches) return null;
+            return batches > sheetBranches
+                ? batches + " geometry branches but only " + sheetBranches + " sheet branches: the further batches use copies of the last sheet branch, placed " + (rows ? "below." : "to the right.")
+                : sheetBranches + " sheet branches but only " + batches + " geometry branches: the further sheet branches are not used.";
+        }
+
         // The wire is connected but carries something else, or nothing.
         public const string MissingInput = "Nothing to nest. Sheets needs the output of the Sheets component and Geometry "
             + "the output of the Geometry component; curves and surfaces cannot be connected directly.";
