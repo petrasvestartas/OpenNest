@@ -8,6 +8,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNest1/2 is faster where its search for exact fits could not help: with more parts than the sheets hold about a third less
+  computing time (seven test jobs: 4.2 s before, 2.7 s now, the same number of parts placed), and no extra search when
+  the only parts left out are larger than every sheet and no sheet can be saved.
+
+## [2.108.0.0] - 2026-12-23
 - [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
   overview of all components. The guide for developers is now [DEVELOPING.md](DEVELOPING.md).
 - Grasshopper 2: the icons are black, as in Grasshopper 1 (white on a dark theme). They were grey.
@@ -19,7 +24,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
   sheets had to be the same rectangle.
 - OpenNestConstructive fills the holes of parts with other parts, several to a hole. Four frames with sixteen squares for their holes: one
-  sheet instead of two. With the same work it needs about half the time on most of the 19 test jobs, with and without holes.
+  sheet instead of two. With the same work it is faster than 2.107 on all 19 test jobs, with and without holes, on some in half the time.
 - OpenNestConstructive uses the whole time limit on jobs with holes that parts fit into. It ended at 0.95 of the limit, because a
   twentieth was kept for the last step, which mostly needs some milliseconds.
 - OpenNestConstructive compared with 2.99, 2.100, 2.104 and 2.107 on 37 public jobs: with the same work the layouts are the same as in
@@ -39,6 +44,17 @@ GitHub Releases. Each entry describes what the release actually changed.
   is taken only with fewer parts left out, fewer sheets or, with as many, no more length. Four frames with sixteen squares for
   their holes: one sheet instead of two. Jobs without holes are unchanged; a job with fillable holes takes longer (measured: up to
   two thirds).
+
+### Commits
+- OpenNestConstructive and OpenNest fill holes of parts, offcuts first, complete C# interface, black Grasshopper 2 icons
+- Changelog: parts into holes
+- NFP: parts into the holes of other parts, as blocks
+- Core version 10: 2.107 has 9 without the functions for offcuts
+- Offcuts first: example files, pictures; the command goes on to full sheets with Collision too
+- Changelog: offcuts first under Unreleased
+- Docs: offcuts first, sheets of any shape for OpenNestConstructive
+- Offcuts first: Sheets takes offcuts, Nest Report and the command give the rest, Constructive takes different sheets
+- Core: the rest of a sheet as one outline, and different sheets for the part-by-part solver
 
 ## [2.107.0.0] - 2026-12-23
 - Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or

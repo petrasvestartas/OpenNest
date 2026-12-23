@@ -18,7 +18,7 @@ One engine in **C++**, used from:
 
 Sheets can have any shape:
 
-![Hexagon panels nested inside the outline of a rhino head](docs/assets/screenshot05.png)
+![The 256 blocks of a shell, nested inside the outline of a rhino head](docs/assets/shell_to_rhino.png)
 
 Documentation: **https://petrasvestartas.github.io/OpenNest/**
 
