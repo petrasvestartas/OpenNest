@@ -558,7 +558,8 @@ jobs:
         if: ${{ env.YAK_TOKEN != '' }}
         shell: pwsh
         run: |
-          Get-ChildItem yak_win_rh8/*.yak, yak_win_rh9/*.yak, yak_mac_rh8/*.yak, yak_mac_rh9/*.yak -ErrorAction SilentlyContinue | ForEach-Object {
+          # Rhino 9 first: while only the Rhino 8 package of a version is online, Rhino 9 takes that one and has no Grasshopper 2.
+          "yak_win_rh9", "yak_mac_rh9", "yak_win_rh8", "yak_mac_rh8" | ForEach-Object { Get-ChildItem "$_/*.yak" } | ForEach-Object {
             $tag = if ($_.Name -match '(rh[0-9_]+-(win|mac))\.yak$') { $Matches[1] } else { throw "no distribution tag in $($_.Name)" }
             $done = $false
             foreach ($wait in 0, 30, 60, 120, 240) {   # seconds before each try; the server answers 503 now and then, also for an upload it has taken; ?t= avoids an old answer
@@ -572,10 +573,9 @@ jobs:
               & "$env:GITHUB_WORKSPACE/yak.exe" push $_.FullName
               if ($LASTEXITCODE -eq 0) { $done = $true; break }
             }
-            if (-not $done) { $failed += "$($_.Name) " }
+            if (-not $done) { throw "not published on Yak: $($_.Name)" }   # stop here: run the workflow again to complete the version
           }
           $global:LASTEXITCODE = 0
-          if ($failed) { throw "not published on Yak: $failed" }
 
       # ---- 9) Refresh the committed installable packages in grasshopper_plugin/ (rh8 + rh9 per OS) ----
       - name: Refresh grasshopper_plugin packages
