@@ -16,7 +16,7 @@ DATE = (2026, 12, 23, 0, 0, 0)
 EXAMPLES = [
     ("01_first_nest", "opennest2/small_opennest2", "=", None, "Start here: sheet, parts, OpenNest2."),
     ("02_opennest_collision", "opennest_collision/opennestcollision", "opennest_collision/opennest_collsions", None,
-     "48 curved strips on one sheet. Takes some minutes."),
+     "48 curved strips on one sheet. Can take a few minutes."),
     ("03_opennest_constructive", "opennest_constructive/small_opennestconstructive", "=", None, "Part by part, within a time limit."),
     ("04_nest_options", "nest_options/small_nest_options", "=", None, "Solver settings from the canvas."),
     ("05_sheets_from_surfaces", "sheets_surfaces/small_sheet_surface", "=", None, "Surfaces as sheets, holes stay free."),
@@ -58,6 +58,8 @@ def contents(gh):
         for path in [source] + ([f"{model}.3dm"] if model else []):
             with open(os.path.join(FILES, path), "rb") as f:
                 out[name + os.path.splitext(path)[1]] = f.read()
+        if gh == 2 and name == "11_offcuts":
+            text += " Switch Run of job 2 on when job 1 is done."
         lines.append((name + os.path.splitext(source)[1]).ljust(width) + text)
     readme = README.format(gh=gh, rhino="Rhino 8 and 9" if gh == 1 else "Rhino 9", version=VERSION, lines="\n".join(lines))
     out = {"README.txt": readme.replace("\n", "\r\n").encode(), **out}

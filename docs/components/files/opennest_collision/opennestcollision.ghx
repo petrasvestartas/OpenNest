@@ -6554,13 +6554,13 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>300</X>
-                          <Y>13</Y>
+                          <Y>-11</Y>
                           <W>137</W>
                           <H>104</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>367</X>
-                          <Y>65</Y>
+                          <Y>41</Y>
                         </item>
                       </items>
                     </chunk>
@@ -7294,7 +7294,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                 <chunk name="Container">
                   <items count="14">
                     <item name="Description" type_name="gh_string" type_code="10">Nests parts onto sheets with the physics collision solver - packs tightly and can fill part cavities. Feed it the Sheets and Geometry components.</item>
-                    <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
+                    <item name="Hidden" type_name="gh_bool" type_code="1">false</item>
                     <item name="InstanceGuid" type_name="gh_guid" type_code="9">c4801465-a802-4dac-8c0b-db160ffa4ca7</item>
                     <item name="Name" type_name="gh_string" type_code="10">OpenNestCollision</item>
                     <item name="NickName" type_name="gh_string" type_code="10">OpenNestCollision</item>

@@ -116,13 +116,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>312</X>
-                          <Y>60</Y>
+                          <Y>46</Y>
                           <W>141</W>
                           <H>104</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>381</X>
-                          <Y>112</Y>
+                          <Y>98</Y>
                         </item>
                       </items>
                     </chunk>
