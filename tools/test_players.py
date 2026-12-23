@@ -37,7 +37,6 @@ with sync_playwright() as p:
                 if skipped: print('note',n,'wires of left out objects',skipped)
                 st=[x for q in data['steps'] for x in q['w']]
                 if sorted(st)!=list(range(len(data['wires']))): err(f'wires not in steps exactly once {sorted(set(range(len(data["wires"])))-set(st))}')
-            pg.evaluate("()=>{window.__ev=[];for(const n of ['pointerdown','pointerup','pointercancel','click','touchstart','touchend'])addEventListener(n,e=>{__ev.push(n+' '+e.pointerId+' '+(e.target.className?.baseVal??e.target.className));if(__ev.length>8)__ev.shift()},true)}")
             cd=c.new_cdp_session(pg) if touch else None
             E("()=>@.go(0)"); steps=E("()=>@.data.steps.length"); drags=runs=0
             for i in range(steps):
@@ -55,6 +54,7 @@ with sync_playwright() as p:
                         pg.mouse.move(*A); pg.mouse.down()
                         for t in range(1,5): pg.mouse.move(A[0]+(C[0]-A[0])*t/4,A[1]+(C[1]-A[1])*t/4)
                         pg.mouse.up()
+                    pg.wait_for_timeout(30)
                     if E("w=>@.wires.has(w)",w_): drags+=1
                     else: err(f'step {i+1} wire {w_} {E("w=>@.data.wires[w]",w_)} not connected, from {[round(v) for v in A]} to {[round(v) for v in C]} canvas {[round(v) for v in q["box"]]}'); E("w=>{@.wires.add(w);@.refresh()}",w_)
                 pg.wait_for_timeout(60)
@@ -68,7 +68,7 @@ with sync_playwright() as p:
                         if E("r=>@.run.has(r)",r): break
                         pg.wait_for_timeout(50)
                     if E("r=>@.run.has(r)",r): runs+=1
-                    else: err(f'step {i+1} Run {r} not pressed '+str(q)+str(pg.evaluate('q=>{const e=document.elementFromPoint(q[0],q[1]);return [e&&e.outerHTML.slice(0,150),scrollY,window.__ev]}',q))); E("r=>{@.run.add(r);@.refresh()}",r)
+                    else: err(f'step {i+1} Run {r} not pressed at {[round(v) for v in q]}'); E("r=>{@.run.add(r);@.refresh()}",r)
                 tot['steps']+=1
             # values: every button once, the shown layout must be the stored one for it
             for q in E("()=>@.controls.flatMap(c=>c.v.map(v=>[c.id,String(v)]))"):

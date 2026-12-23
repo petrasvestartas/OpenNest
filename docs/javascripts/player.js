@@ -264,6 +264,8 @@
         const n = e.target.closest('[data-n]'), nd = n && this.node[n.dataset.n]; if (nd?.k === 'slider' && this.controls.some(c => c.node === nd.id) && world(at(e))[0] > nd.track[0] - 8) { slide = nd; box.setPointerCapture(e.pointerId); this.slide(nd, world(at(e))[0]); return; }
         pts.set(e.pointerId, at(e)); if (e.pointerType === 'mouse') box.setPointerCapture(e.pointerId);
       });
+      // Touch: Run answers when the finger lifts. After a dragged wire some browsers send no click for the next tap; if one comes, it is ignored.
+      this.over.addEventListener('pointerup', e => { const b = e.target.closest('.ghp-grip.run'); if (!b || e.pointerType === 'mouse') return; this.tapped = e.timeStamp; this.stop(); b.go(); });
       this.over.addEventListener('click', e => { const b = e.target.closest('.ghp-grip'); if (b && (e.detail === 0 || b.classList.contains('run'))) { this.stop(); b.go(); } });
       box.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && !this.big) return; e.preventDefault(); this.zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)), ...at(e)); }, { passive: false });
       box.querySelector('.ghp-zoom').addEventListener('click', e => { const z = e.target.closest('button')?.dataset.z; if (z === '0') { this.free = false; this.move(this.fit(this.all())); } else if (z) this.zoom(z > 0 ? 1.3 : 1 / 1.3); });
@@ -272,7 +274,7 @@
       box.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || pull || slide || this.pinned) return; const h = find(e.target); h ? this.showCard(h, at(e)) : e.target.closest('.ghp-card') || this.hideCard(); });
       box.addEventListener('pointerleave', () => { if (!this.pinned) this.hideCard(); });
       box.addEventListener('click', e => {
-        if (e.target.closest('.ghp-card, .ghp-zoom, .ghp-grip') || moved > 5) return; const p = at(e), under = document.elementsFromPoint(e.clientX, e.clientY).find(x => find(x)), h = under && find(under), n = under?.closest('[data-n]')?.dataset.n;
+        if (e.target.closest('.ghp-card, .ghp-zoom, .ghp-grip') || moved > 5 || e.timeStamp - this.tapped < 700) return; const p = at(e), under = document.elementsFromPoint(e.clientX, e.clientY).find(x => find(x)), h = under && find(under), n = under?.closest('[data-n]')?.dataset.n;
         if (n) { const nd = this.node[n], s = this.data.solves.findIndex(s => s.run === nd.id), c = this.controls.find(c => c.node === nd.id && nd.k === 'toggle'); if (s >= 0 && this.placed.has(nd.id) && this.ready(s) && p[0] > nd.b[0] * this.cam.k + this.cam.x + nd.b[2] * this.cam.k * .55) { this.stop(); this.run.has(s) ? (this.run.delete(s), this.refresh()) : this.start(s); return; } if (c && this.run.size) return this.change(c.id, c.v[(c.v.indexOf(this.set[c.id]) + 1) % c.v.length]); if (nd.k === 'slider' && this.controls.some(c => c.node === nd.id) && world(p)[0] > nd.track[0] - 8) return; }
         h ? this.showCard(h, p, true) : this.hideCard(true);
       });

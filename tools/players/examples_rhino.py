@@ -401,7 +401,9 @@ def unroll():
     ex.step([3, 6, 5], "96 folded plates.", main=3)
     ex.step([28, 4], "All of them unrolled.", main=28)
     ex.step([9, 8, 30, 7, 10, 29], "**Pack Objects** lays them in rows.")
-    ex.step([12, 15, 14, 13, 17, 16, 18, 19, 31], "Two plates with a number each.", main=31)
+    ex.step([12, 15, 14, 13], "Two plates and a point on each.", main=13)
+    ex.step([18, 17, 16], "The points get numbers.", main=16)
+    ex.step([19, 31], "The numbers become **Text**.", main=31)
     ex.step([33, 21, 20, 32], "Curves, points and text are unrolled as well.", main=33)
     return ex
 
