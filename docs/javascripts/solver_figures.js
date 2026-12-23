@@ -151,7 +151,7 @@
   // ---- OpenNest2: where a part may go -------------------------------------------------------------------------------
   figures.nofit = function (figure) {
     return Promise.all([data('nofit'), data('kit')]).then(function (all) {
-      var d = all[0], kit = all[1], f = frame(figure), scene = 0, angle = 0, dot = [70, 150], showFree = true, root, moving, dragged = null;
+      var d = all[0], kit = all[1], f = frame(figure), scene = 0, angle = 0, dot = [204, 84], showFree = true, root, moving, dragged = null;
       f.stage.replaceChildren(el('div'));
       function part() { return kit[d.scenes[scene].moving].outline; }
       function state() { return d.scenes[scene].angles[angle / d.step]; }
@@ -196,7 +196,7 @@
           : '<b>Off the sheet.</b> The dot is outside the pink area, so the part crosses the sheet edge.');
       }
       var turner = slider('Turn', 0, 345, d.step, 0, function (v) { angle = v; paint(); }, function (v) { return v + '°'; });
-      f.bar([choice('Fixed parts', d.scenes.map(function (s) { return s.name; }), 0, function (i) { scene = i; dot = i ? [150, 60] : [70, 150]; paint(); }), turner,
+      f.bar([choice('Fixed parts', d.scenes.map(function (s) { return s.name; }), 0, function (i) { scene = i; dot = i ? [150, 60] : [204, 84]; paint(); }), turner,
         choice('Allowed area', ['Show', 'Hide'], 0, function (i) { showFree = !i; paint(); })]);
       paint();
     });
@@ -461,15 +461,16 @@
     return data('settings').then(function (d) {
       var f = frame(figure), solvers = [], now, value = 2, left = el('div'), right = el('div'), W = 300, H = 210;
       d.sweeps.forEach(function (s) { if (solvers.indexOf(s.solver) < 0) solvers.push(s.solver); });
-      var lo = Infinity, hi = 0; d.sweeps.forEach(function (s) { s.rows.forEach(function (r) { lo = Math.min(lo, r.u); hi = Math.max(hi, r.u); }); });
-      lo = Math.floor(lo * 5) / 5; hi = Math.ceil(hi * 5) / 5;
+      var lo, hi;
       f.stage.classList.add('sf-two'); f.stage.replaceChildren(left, right);
       function x(i) { return 56 + i * 52; } function y(u) { return 14 + (hi - u) / (hi - lo) * (H - 52); }
       function rows(i) { return now.rows.filter(function (r) { return r.v === now.values[i]; }); }
       function mean(i, key) { var q = rows(i); return q.reduce(function (a, r) { return a + r[key]; }, 0) / q.length; }
       function show() {
+        var all = now.rows.map(function (r) { return r.u; });
+        lo = Math.floor(Math.min.apply(null, all) * 5) / 5; hi = Math.max(lo + 0.4, Math.ceil(Math.max.apply(null, all) * 5) / 5);
         var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Sheets used for every value of the setting">', line = '';
-        for (var u = lo; u <= hi + 0.01; u += (hi - lo) > 1.3 ? 0.4 : 0.2) s += '<path class="sf-axis" d="M28 ' + f1(y(u)) + 'H' + W + '"/><text class="sf-lab" x="0" y="' + f1(y(u) + 3.5) + '" style="font-size:10px">' + f1(u) + '</text>';
+        for (var u = lo; u <= hi + 0.01; u += (hi - lo) > 1 ? 0.4 : (hi - lo) > 0.45 ? 0.2 : 0.1) s += '<path class="sf-axis" d="M28 ' + f1(y(u)) + 'H' + W + '"/><text class="sf-lab" x="0" y="' + f1(y(u) + 3.5) + '" style="font-size:10px">' + f1(u) + '</text>';
         now.values.forEach(function (v, i) {
           s += '<g class="sf-col" data-i="' + i + '" tabindex="0" role="button" aria-label="' + now.label + ' ' + v + '" style="cursor:pointer"><rect x="' + (x(i) - 25) + '" y="0" width="50" height="' + H + '" fill="' + (i === value ? '#fff' : 'transparent') + '" fill-opacity=".75"/>';
           rows(i).forEach(function (r, k) { s += '<circle cx="' + (x(i) + (k - 1.5) * 5) + '" cy="' + f1(y(r.u)) + '" r="3" fill="' + (r.p ? '#1d1d1f' : '#a5a29b') + '"/>'; });
@@ -495,29 +496,6 @@
       }
       f.bar([choice('Solver', solvers.map(function (s) { return s.replace('OpenNest', '') === '2' ? s : s.replace('OpenNest', ''); }), 0, solver), set]);
       solver(0);
-    });
-  };
-
-  // ---- three solvers, stored native results ------------------------------------------------------------------------------
-  figures.compare = function (figure) {
-    return data('compare').then(function (d) {
-      var f = frame(figure), hosts = [], names = ['OpenNest2', 'OpenNestCollision', 'OpenNestConstructive'];
-      f.stage.classList.add('sf-trio');
-      f.stage.replaceChildren.apply(f.stage, names.map(function (n) { var h = el('div'); hosts.push(h); return h; }));
-      function show(j) {
-        var job = d.jobs[j], runs = names.map(function (n) { return job.runs.filter(function (r) { return r.solver === n; })[0]; });
-        var low = Math.min.apply(null, runs.map(function (r) { return r.used; })), most = 0;
-        runs.forEach(function (r) { r.p.forEach(function (p) { most = Math.max(most, p[1] + 1); }); });
-        runs.forEach(function (r, i) {
-          var gap = 14, inner = '';
-          for (var k = 0; k < most; k++) if (r.p.some(function (p) { return p[1] === k; })) inner += rect(0, -k * (d.height + gap), d.width, d.height, 'sf-sheet');
-          r.p.forEach(function (p) { if (p[1] >= 0) inner += path(shape(job.parts[p[0]], p[2], p[3] - p[1] * (d.height + gap), p[4]), 'sf-part'); });
-          hosts[i].innerHTML = '<p class="sf-name"><b>' + r.solver + '</b><br>' + (r.used === low ? '<b class="sf-win">' + f2(r.used) + ' sheets</b>' : f2(r.used) + ' sheets') + '</p>' +
-            svg(0, -(most - 1) * (d.height + gap), d.width, d.height, inner, 'Layout of ' + r.solver);
-        });
-        f.say('<b>' + job.name + '</b>: ' + job.count + ' parts. Their area alone would fill ' + f2(job.area) + ' sheets.');
-      }
-      f.bar([choice('Parts', d.jobs.map(function (q) { return q.name; }), 0, show)]); show(0);
     });
   };
 

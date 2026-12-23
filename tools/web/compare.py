@@ -2,12 +2,12 @@
 """Measures the flat solvers for docs/components/which_solver.md: six made-up jobs, five seeds, the native engines with the
 default settings of the Grasshopper components.
 
-    taskset -c 0,1 python tools/web/compare.py        # writes docs/javascripts/data/compare.json
+    taskset -c 0,1 python tools/web/compare.py
 
 Every layout is checked with shapely. Seconds are processor
 time of all threads, so other programs do not matter much; OpenNestConstructive gets 10 s on the clock with two threads. Sheets: the last sheet counts by the used part of its width or height, the smaller one.
 """
-import json, sys, time
+import json, os, sys, time
 from pathlib import Path
 from check import HERE, ROOT, Native, Polygon, affinity, problems
 
@@ -17,7 +17,8 @@ SOLVERS = {"OpenNest2": dict(rotations=4, generations=10), "OpenNest2, 40 iterat
            "OpenNestCollision": dict(rotations=3600, iterations=4000), "OpenNestConstructive": dict(rotations=8)}
 
 if __name__ == "__main__":
-    native, out = Native(ROOT / "build/tests"), dict(width=W, height=H, gap=GAP, seeds=5, jobs=[])
+    os.environ["NP_WORKERS"] = "2"                    # two threads for every solver
+    native = Native(ROOT / "build/tests")
     for name, parts in JOBS.items():
         area = sum(Polygon(p["outline"], p["holes"]).area * p["copies"] for p in parts)
         entry = dict(name=name, count=sum(p["copies"] for p in parts), area=round(area / W / H, 2), parts=parts, runs=[])
@@ -39,5 +40,3 @@ if __name__ == "__main__":
             entry["runs"].append(dict(solver=solver, used=round(mean("used"), 2), best=round(rows[0]["used"], 2), worst=round(rows[-1]["used"], 2), sheets=[r["sheets"] for r in rows],
                                       seconds=round(mean("ms") / 1000, 2), left=sum(r["left"] for r in rows), valid=all(r["valid"] for r in rows), p=rows[2]["p"]))
             e = entry["runs"][-1]; print(f"{name:12}{entry['count']:4}{entry['area']:6.2f} {solver:28}{e['used']:6.2f} ({e['best']:.2f}-{e['worst']:.2f}) {e['seconds']:7.2f} s left {e['left']} {e['sheets']}", flush=True)
-        out["jobs"].append(entry)
-    (ROOT / "docs/javascripts/data/compare.json").write_text(json.dumps(out, separators=(",", ":")))

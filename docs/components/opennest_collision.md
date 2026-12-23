@@ -1,22 +1,56 @@
 # OpenNestCollision
 
-Lets the parts overlap at first, then pushes them apart while the sheet gets narrower. Packs tightly, because all parts can give
-way together. Feed it the [Sheets](sheets.md) and [Geometry](geometry.md) components.
+Lets the parts overlap, then pushes them apart while the sheet gets narrower.
 
-| Good at | Weak at |
-| --- | --- |
-| Curved and irregular parts that may turn to any angle | Parts that should share an edge: they end close together, but not exactly touching |
-| One full sheet or a long strip | Rectangles: [OpenNest2](opennest2.md) has a packer for them |
-| Finding layouts that no fixed order would give | A fixed order of the parts: not possible |
-| | An early stop can leave parts over; it needs its iterations |
+## How it works
 
-[How it works](#how-it-works) shows the solver step by step, and you can [try it here](#try-it) without Rhino.
-[Which solver?](which_solver.md) compares it with the others.
+--8<-- "solver_circles.html"
 
-!!! tip "Recommended settings (single start, one sheet)"
-    **Iterations 4000**, **Rotations 3600**, **Starts 1**, **Poles 48**, **Compact Bottom-Left**. These are the
-    defaults. If a run spills onto a second sheet, change the **Seed** and run again. (Fewer Poles is faster but
-    can pack worse.)
+Two parts that stay stuck count more and more, until one of them moves elsewhere.
+
+--8<-- "solver_squeeze.html"
+
+## Try it
+
+--8<-- "solver_live_collision.html"
+
+**Good for**
+
+- curved parts that may turn to any angle
+- one full sheet or a long strip
+- layouts that no order of placing would find
+
+**Less good for**
+
+- parts that share an edge: small gaps stay, see [Cut Lines](cut_lines.md#which-solver)
+- rectangles: use [OpenNest2](opennest2.md)
+- a fixed order: not possible
+
+??? note "Details"
+    - **Overlap:** crossing circles are counted by depth and size. Whether parts really touch is checked with their exact outlines.
+    - **A round:** each overlapping part tries 50 places anywhere and 25 near its own. The best three are refined.
+    - **Pressing:** the strip gets 0.1 % shorter after every success. If it fails for long, two large parts swap places.
+    - **The end:** parts slide into the corner (**Compact**), small parts fill holes, and every pair is checked once more.
+    - **Several cores** try variants of each round, so another number of cores gives another layout from the same seed.
+    - **Source:** the method comes from the research project sparrow, see [Credits](../references.md).
+
+## Options
+
+In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| **Rotations** | 3600 | Number of start angles; parts end at any angle. A part's own **Rotations** value wins: see [Rotation limits](geometry_srf.md#rotation-limits-per-group). |
+| **Seed** | 100 | Another number, another layout: try it when a few parts need one more sheet. Same number, same layout only with the same number of processor cores. |
+| **Starts** | 1 | Runs this many seeds (1 to 64), keeps the best. |
+| **Element Holes** | Fill | Fill: small parts go into holes after nesting. Fill First: before. Sheet holes always stay empty. |
+| **Poles** | 48 | Circles per part (4 to 64). Fewer is faster and can pack looser. |
+| **Compact** | Bottom-Left | Final slide: left and down, from several sides (Multi), or none (Off). |
+| **Fit** | All parts (fewest sheets) | One sheet as full as possible, or all parts, in [three ways](sheets_and_clearance.md#fit). |
+| **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
+| **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
+
+--8<-- "fit_modes.html"
 
 ## Example
 
@@ -56,115 +90,32 @@ way together. Feed it the [Sheets](sheets.md) and [Geometry](geometry.md) compon
     <figcaption markdown>The first sheet is full, the rest of the parts are on the second one.</figcaption>
     </figure>
 
-## How it works
-
-OpenNest2 never allows an overlap. This solver starts with overlaps and removes them, like people who squeeze into a lift and
-shuffle until everybody has room.
-
-### 1. How much do two parts overlap?
-
-To push parts apart, the solver must know which of two bad positions is less bad. A yes or no is not enough, it needs a number.
-Each part is filled with circles, up to 48 (**Poles**). Where circles of two parts cross, the depth of the crossing is counted.
-The sum tells how deep the parts are in each other.
-
---8<-- "solver_circles.html"
-
-Circles are only used for this number. Whether two parts really touch is checked with their exact outlines.
-
-### 2. Push apart, press together
-
-1. All parts are laid on a long strip, the largest first, without overlaps.
-2. The end of the strip moves in by a tiny step, 0.1 %. Parts that stick out are pushed in, so some overlap now.
-3. The overlapping parts move, one after another. Each one tries 50 random places all over the strip and 25 near its own place,
-   at any angle. The best three are improved in small steps, and the best of them is taken.
-4. Two parts that stay stuck together count more in every round. So sooner or later one of them has to go somewhere else.
-5. No overlap left? Then this is the new best layout, and the strip gets shorter again. If it does not work after many
-   rounds, the solver goes back to the best layout, swaps two large parts and tries again.
-
---8<-- "solver_squeeze.html"
-
-Look at the lower curve: the overlap jumps up with every shorter strip and is then worked down to zero. The last bits of length
-take most of the rounds. That is why **Iterations** is high, 4000 by default.
-
-### 3. From the strip to your sheets
-
-The solver fills one sheet, then the next one with the parts that are left. As soon as the parts fit the sheet it stops pressing
-and goes on. [Fit](#fit-one-sheet-or-all-parts) offers other plans, for example one sheet as full as possible. At the end parts slide towards the
-corner (**Compact**), small parts move into holes and gaps, and every pair of parts is checked once more with exact outlines.
-
-### Try it
-
---8<-- "solver_live_collision.html"
-
-Some things to look for:
-
-- Watch the first seconds: parts jump far at the start and only shiver at the end.
-- Turn **Iterations** down to 250. The solver ends early, and the layout is looser.
-- Parts end at odd angles. If the material has a grain, limit the angle with **Rotations** on Geometry.
-
-### What to change first
-
-| You want | Change |
-| --- | --- |
-| One sheet less | Another **Seed**, or **Starts** 4: four seeds, the best is kept. Then more **Iterations**. |
-| One sheet as full as possible | **Fit**: One sheet |
-| Several equal sheets | **Fit**: global bin pack works on all sheets together |
-| A faster result | Fewer **Iterations**, **Simplify** on Geometry |
-
-!!! note "Same seed, same layout?"
-    Yes, on the same computer. The solver tries several variants of every round at the same time, one per free processor core, and
-    takes the best. A computer with another number of cores gets another layout from the same seed.
-
-The method comes from the research project sparrow; see [Credits](../references.md).
-
-## Fit: one sheet or all parts
-
---8<-- "fit_modes.html"
-
 ## Messages
 
-The solver pushes overlapping parts apart, so it checks the finished layout and reports what it finds:
-
-- **Error, pairs of parts overlap:** do not cut this layout. Let the solve finish, raise **Iterations**, or use [OpenNest2](opennest2.md).
-- **Warning, parts did not fit:** they are laid out in a row to the right of the sheets with **Sheet Id** `-1`. Add sheets.
-- **Remark, every part is a rectangle:** use [OpenNest2](opennest2.md), which has a dedicated rectangle packer.
+- **Error, pairs of parts overlap:** do not cut this layout. Let it finish, raise **Iterations**, or use [OpenNest2](opennest2.md).
+- **Warning, parts did not fit:** they lie to the right of the sheets with **Sheet Id** `-1`. Add sheets.
+- **Remark, every part is a rectangle:** use [OpenNest2](opennest2.md).
 
 ## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Sheets** | Generic | tree | From the OpenNest tab, use a Sheets component. With **Batch** on, sheet branch 0 serves geometry branch 0, and so on; further geometry branches get copies of the last sheet branch, placed to the right. |
-| **Geometry** | Generic | tree | From the OpenNest tab, use a Geometry component. With **Batch** on, each data-tree branch is nested as its own batch. |
-| **Options** | Text | list | Optional list of "key value" option strings — wire the [NestOptions](nest_options.md) component here. Each line overrides the matching on-canvas option row below; unwired keys keep their on-canvas value. |
-| **Iterations** | Integer | item | Number of rounds of [pushing apart](#2-push-apart-press-together). More packs tighter and takes longer. 500 is enough for a rough look. _Default: 4000._ |
-| **Run** | Boolean | item | Wire a Boolean Toggle. TRUE = solve now and re-solve when an input changes (background thread, live preview); FALSE = output nothing and clear the previous result (blank outputs + cleared preview). ESC stops a running solve but keeps the partial result while Run is held TRUE. _Default: false._ |
+| **Sheets** | Generic | tree | From a [Sheets](sheets.md) component. Batches: see [Batches](sheets_and_clearance.md#batches). |
+| **Geometry** | Generic | tree | From a [Geometry](geometry.md) component. |
+| **Options** | Text | list | Optional: from [NestOptions](nest_options.md). Wins over the same option on the component. |
+| **Iterations** | Integer | item | Rounds. 500 for a rough look, 4000 for a tight layout. _Default: 4000._ |
+| **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
 
 ## Outputs
 
-With **Batch** on and more than one geometry branch, the batch number is the first index of the output paths.
+With **Batch** on and several geometry branches, the first index of every path is the batch.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| **Sheets** | Curve | Sheet outline polylines used for nesting. |
-| **Borders** | Curve | Placed part outline curves. |
-| **All Geo** (All Geometry) | Geometry | All placed part geometry. |
-| **Transforms** | Transform | Placement transforms for each part. |
-| **Sheet Id** | Integer | Index of the sheet each part landed on, `-1` if it did not fit. |
-| **Sheet Txt** | Curve | Sheet-number label curves. |
-| **Attributes** | Geometry | Per-part attribute geometry. |
-
-## Options
-
-In Grasshopper 2 these settings are in the input panel of the component. In Grasshopper 1 they are on-canvas settings shown on the component body (zoom in on the component to reveal the widgets, or right-click). The [NestOptions](nest_options.md) component sets the same options from the canvas.
-
-| Option | Type | Default | Range / Choices | Description |
-| --- | --- | --- | --- | --- |
-| **Rotations** | Number | 3600 | 1 – 3600 | For parts without a limit this is the number of start angles; they can end at any angle. A part's own **Rotations** value wins: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
-| **Seed** | Number | 100 | 0 – 100000 | Start number of the random choices. Try another one if a few parts spill onto one more sheet. |
-| **Starts** | Number | 1 | 1 – 64 | Runs this many seeds and keeps the densest layout. Stops as soon as one needs a single sheet. |
-| **Element Holes** | Choice | Fill | Off · Fill · Fill First | Nest small **parts** into larger parts' holes. **Fill** = after the main nest; **Fill First** = pre-pack into holes before nesting (sometimes tighter). Sheet holes are always kept clear automatically. |
-| **Poles** | Number | 48 | 4 – 64 | Circles per part that measure the overlap. More describe thin and notched parts better; fewer are faster. |
-| **Compact** | Choice | Bottom-Left | Off · Bottom-Left · Multi | Post-pack tightening slide. **Bottom-Left** slides parts down-then-left; **Multi** slides from several directions. |
-| **Fit** | Choice | All parts (fewest sheets) | One sheet (max fill) · All parts (fewest sheets) · All parts (global bin pack) · All parts (group & fill) | **One sheet** fills a single sheet; the other parts are laid out **outside**. The three **All parts** choices place everything and differ in how they save sheets: see [Fit](sheets_and_clearance.md#fit). |
-| **Batch** | Choice | On | Off · On | Only matters when Geometry has several data-tree branches. **On**: each branch is nested on its own sheets. **Off**: everything is nested together. See [Batches](sheets_and_clearance.md#batches). |
-| **Sheet Font** | Text | `MecSoft_Font-1 1` | — | Sheet number: font name and text size. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
+| **Sheets** | Curve | Outlines of the sheets. |
+| **Borders** | Curve | Outlines of the placed parts. |
+| **All Geo** (All Geometry) | Geometry | All placed geometry. |
+| **Transforms** | Transform | Moves and turns each part to its place. |
+| **Sheet Id** | Integer | Sheet of each part, `-1` if it did not fit. |
+| **Sheet Txt** | Curve | Sheet numbers as curves. |
+| **Attributes** | Geometry | Attributes, moved with their parts. |

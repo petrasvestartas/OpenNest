@@ -85,7 +85,7 @@
   function round(r, n) { var c = []; for (var i = 0; i < n; i++) c.push([r + r * Math.cos(2 * Math.PI * i / n), r + r * Math.sin(2 * Math.PI * i / n)]); return c; }
   var MESHES = [prism('angle', [[0, 0], [44, 0], [44, 15], [15, 15], [15, 40], [0, 40]], 22), prism('stairs', [[0, 0], [42, 0], [42, 14], [28, 14], [28, 28], [14, 28], [14, 42], [0, 42]], 16),
     prism('wedge', [[0, 0], [34, 0], [0, 30]], 30), prism('disc', round(15, 20), 14), prism('block', [[0, 0], [22, 0], [22, 22], [0, 22]], 18)];
-  var COUNT = [5, 4, 6, 5, 6], BOX = [100, 100, 100];
+  var COUNT = [4, 3, 4, 4, 4], BOX = [100, 100, 100];
 
   function viewer(host) {
     var canvas = el('canvas', { class: 'sf-3d', tabindex: '0', role: 'img', 'aria-label': 'The packed box. Drag or use the arrow keys to turn it.' });
@@ -165,7 +165,7 @@
     f.bar([T.button('Run', solve, 'sf-run'), T.choice('Resolution', [16, 24, 32, 48], 2, function (i) { set.resolution = [16, 24, 32, 48][i]; }),
       T.choice('Orientations', [1, 4, 6, 24], 1, function (i) { set.orientations = [1, 4, 6, 24][i]; }), T.choice('Clearance', [0, 3, 6], 1, function (i) { set.clearance = [0, 3, 6][i]; })]);
     f.bar([steps]);
-    show([]); f.say('26 parts and a box of 100 x 100 x 100. Press <b>Run</b>: the real solver works on your computer.');
+    show([]); f.say('19 parts and a box of 100 x 100 x 100. Press <b>Run</b>: the real solver works on your computer.');
     return Promise.resolve();
   });
 })();

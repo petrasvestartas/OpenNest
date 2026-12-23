@@ -70,6 +70,9 @@ def check(page, where, figure, name):
         page.wait_for_function("f => /high/.test(f.querySelector('.sf-say').textContent)", arg=figure.element_handle(), timeout=60000)
         print(f"  {where}: {figure.locator('.sf-say').inner_text()}")
         return
+    if name == 'settings':
+        for c in (0, 4): figure.locator('.sf-col').nth(c).click()
+        if figure.locator('.sf-stage').inner_html() == before: bad.append(f'{where}: the columns change nothing')
     for b in figure.locator(".sf-seg button[aria-pressed=false]").all()[:3]: b.click()
     for r in figure.locator("input[type=range]").all(): r.evaluate("i => { i.value = (+i.min + +i.max) / 2; i.dispatchEvent(new Event('input')); }")
     if name == 'spacing': figure.locator('input').evaluate("i => { i.value = 14; i.dispatchEvent(new Event('input')); }")
@@ -89,7 +92,7 @@ with sync_playwright() as p:
             if args.quick and (size, scheme) != ("wide", "light"): continue
             context = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme, has_touch=size == "phone", device_scale_factor=2 if size == "phone" else 1)
             page = context.new_page()
-            page.on("console", lambda m: m.type == "error" and bad.append(f"{page.url} console: {m.text}"))
+            page.on("console", lambda m: m.type == "error" and "api.github" not in (m.location or {}).get("url", "") and bad.append(f"{page.url} console: {m.text}"))
             page.on("pageerror", lambda e: bad.append(f"{page.url} error: {e}"))
             page.on("request", lambda r: r.url.startswith(("http:", "https:")) and not r.url.startswith(root) and "fonts.g" not in r.url and "api.github" not in r.url and bad.append("request to " + r.url))
             for name in args.page or PAGES:

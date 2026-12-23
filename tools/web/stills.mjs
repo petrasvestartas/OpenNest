@@ -16,7 +16,7 @@ const svg = (w, h, inner, label) => `<svg viewBox="0 0 ${w} ${h}" role="img" ari
 const RUNS = 'Runs the real solver', STORED = 'Real result, stored', IDEA = 'Drawing of the idea';
 const pictures = {
   nofit() {
-    const d = data('nofit'), s = d.scenes[0], a = s.angles[0], o = [70, 150];
+    const d = data('nofit'), s = d.scenes[0], a = s.angles[0], o = [204, 84];
     return svg(d.width, d.height, rect(0, 0, d.width, d.height) + `<path class="sf-free" d="${loops(a.allowed)}"/>` + s.placed.map(p => put(...p)).join('') +
       a.noFit.map(l => `<path class="sf-nofit" d="${loops(l)}"/>`).join('') + put(s.moving, o[0], o[1], 0) + `<circle class="sf-dot" cx="${o[0]}" cy="${o[1]}" r="4.5"/>`, 'A fixed part, its no-fit outline and a part beside it');
   },
@@ -46,50 +46,30 @@ const pictures = {
     return svg(300, 160, s, 'Parts made of square cells');
   },
   spacing: () => svg(260, 110, rect(0, 0, 260, 110) + put('bracket', 8, 8, 0) + put('clamp', 90, 8, 0), 'Two parts with a gap'),
-  compare() {
-    const d = data('compare'), j = d.jobs[0], gap = 14; let x = 0, inner = '';
-    for (const r of j.runs.filter(r => !r.solver.includes(','))) {
-      const n = 1 + Math.max(...r.p.map(p => p[1]));
-      for (let k = 0; k < n; k++) inner += rect(x, k * (d.height + gap), d.width, d.height);
-      for (const p of r.p) inner += `<path class="sf-part" d="${loops([j.parts[p[0]].outline, ...j.parts[p[0]].holes].map(q => turn(q, p[2] + x, p[3] + p[1] * (d.height + gap), p[4])))}"/>`;
-      x += d.width + 40;
-    }
-    return svg(x - 40, 2 * d.height + gap, inner, 'The same parts nested by three solvers');
-  },
   pack3d: () => svg(300, 20, '', 'Empty'),
   live: () => svg(300, 200, rect(0, 0, 300, 200), 'An empty sheet'),
 };
 const NOJS = '<noscript><p class="sf-say">Switch JavaScript on to use this figure.</p></noscript>';
 const figures = {
-  nofit: ['Where may a part go?', STORED, 'Drag the black part with the dot around the fixed one.',
-    'The pink line is the <b>no-fit outline</b>: the path of the dot when the part slides once around the fixed part. The pink area is where the dot may be. Keyboard: arrow keys, R turns.'],
-  steps: ['One part after another', STORED, 'Each part goes to the allowed place with the lowest score.',
-    'Small dots are the places that are compared, the outlined part is the one just placed. Nothing is moved afterwards, so the order decides a lot.'],
-  generations: ['Trying many orders', STORED, 'The solver places all parts again and again, each time in another order.',
-    'Each dot in the chart is a complete layout. Pink dots were the best so far. White numbers give the order in which the parts were placed.'],
-  circles: ['How much do two parts overlap?', IDEA, 'Drag the right part onto the left one.',
-    'The circles are those the solver puts into the parts. The bar grows with the depth of every crossing and the size of the smaller circle. The solver adds a factor for the size of the parts. “Push apart” is a simple imitation.'],
-  squeeze: ['Pressing the strip together', STORED, 'The pink line is the end of the strip. It moves left as soon as no parts overlap.',
-    'Pink marks overlap. The upper curve is the length of the strip, the lower one the overlap that the solver measures. One processor core, seed 6.'],
-  greedy: ['The best place for the next part', STORED, 'The grey outlines are the best place at each of eight angles.',
-    'The pink line shows how far the part reaches from the starting edge. The angle that reaches least far is taken. Click a bar to compare another angle.'],
-  improve: ['From a first layout to a better one', STORED, 'Every better layout the solver found in 20 seconds.',
-    'Pink parts are new or have moved. After a quarter of the time the solver only improves the best layout. The steps come from one run with one processor core.'],
-  voxels: ['Every position at once', IDEA, 'The box and the parts are made of small cells.',
-    'A flat drawing with 30 x 16 cells. The solver does the same with cubes, in three directions, for 48 cubes along the longest side of the box.'],
-  pack3d: ['Try it', RUNS, 'Press Run to pack 26 parts into a box.', 'The same C++ code as in the component, compiled for the browser. It uses one processor core. The slider follows the order of placing: largest first.'],
-  spacing: ['Where the gap comes from', IDEA, 'Every outline grows by half the spacing.', 'Pale pink: what is added around each part and taken away from the sheet. The solver lets the grown outlines touch.'],
-  compare: ['Same parts, three solvers', STORED, 'Six jobs, solved by all three solvers.',
-    'Pink number: least material. Mean of five seeds; the drawing is the middle one. The last sheet counts by the part of it that is used. The conditions are below the table.'],
+  nofit: ['Where may a part go?', STORED, 'Drag the black part with the dot around the fixed one.', 'Pink line: the path of the dot when the part slides around the fixed one. Pink area: where the dot may be. Arrow keys move, R turns.'],
+  steps: ['One part after another', STORED, 'Each part goes to the allowed place with the lowest score.', 'Small dots: the places that are compared.'],
+  generations: ['Trying many orders', STORED, 'The solver places all parts again and again, each time in another order.', 'Each dot is a complete layout, pink ones were the best so far. White numbers: order of placing.'],
+  circles: ['How much do two parts overlap?', IDEA, 'Drag the right part onto the left one.', 'The solver uses these circles; “Push apart” is a simple imitation.'],
+  squeeze: ['Pressing the strip together', STORED, 'The pink line is the end of the strip. It moves left as soon as no parts overlap.', 'Pink marks overlap. One processor core, seed 6.'],
+  greedy: ['The best place for the next part', STORED, 'The grey outlines are the best place at each of eight angles.', 'Click a bar to compare another angle.'],
+  improve: ['From a first layout to a better one', STORED, 'Every better layout the solver found in 20 seconds.', 'Pink parts are new or have moved. One run, one processor core.'],
+  voxels: ['Every position at once', IDEA, 'The box and the parts are made of small cells.', 'A flat drawing. The solver does the same with cubes.'],
+  pack3d: ['Pack 19 parts', RUNS, 'Press Run to pack 19 parts into a box.', 'The C++ code of the component, compiled for the browser. One processor core.'],
+  spacing: ['Where the gap comes from', IDEA, 'Every outline grows by half the spacing.', 'Pale pink: added around each part, taken away from the sheet.'],
   settings: ['What one setting changes', STORED, 'Click a column. Each dot is one seed, lower is better.',
-    'Each dot is the mean of four made-up jobs. The last sheet counts by the part of it that is used, so 2.4 means two full sheets and 40 % of a third. Everything else keeps its default value, the gap is 4, OpenNestConstructive gets 5 seconds. Browser version of the solvers, one processor core, processor time.'],
+    'Mean of four made-up jobs, gap 4, one processor core, OpenNestConstructive with 5 seconds. 2.4 means two full sheets and 40 % of a third.'],
 };
 const live = {
   live_opennest2: ['OpenNest2', 'Try OpenNest2'], live_opennest1: ['OpenNest1', 'Try OpenNest1'], live_collision: ['OpenNestCollision', 'Try OpenNestCollision'],
   live_constructive: ['OpenNestConstructive', 'Try OpenNestConstructive'], live_race: ['OpenNest2 OpenNestCollision OpenNestConstructive', 'The same parts, three solvers'],
 };
 for (const [file, [solvers, title]] of Object.entries(live)) figures[file] = [title, RUNS, 'Press Run to nest the parts.',
-  'The same C++ code as in the component, compiled for the browser. It uses one processor core' + (file === 'live_race' ? ' per solver' : '') + ', so Rhino is faster. Nothing leaves your computer.', solvers];
+  'The C++ code of the component, compiled for the browser. One processor core per solver, so Rhino is faster. Nothing leaves your computer.', solvers];
 
 for (const [name, [title, kind, say, caption, solvers]] of Object.entries(figures)) {
   const sf = solvers ? 'live' : name;
