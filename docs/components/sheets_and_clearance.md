@@ -1,67 +1,14 @@
-# Sheets, clearance and holes
+# Gaps, sheets and holes
 
-How the solvers use sheets, gaps, batches and holes. All figures are real results.
-
-## How many sheets
-
-**Copies** on [Sheets](sheets.md) is the *total* number. If the parts do not fit:
-
-| Solver | Left-over parts |
-| --- | --- |
-| [OpenNest2](opennest2.md) | stay where you drew them, **Sheet Id** `-1` |
-| [OpenNestCollision](opennest_collision.md), [OpenNestConstructive](opennest_constructive.md) | lie to the right of the sheets, **Sheet Id** `-1` |
-| [OpenNest1](opennest1.md), [Rhino command](../rhino/index.md) | get more sheets |
-
-Sheets may have any shape and holes. They are filled in their order, [offcuts](offcuts.md) first.
-
-### Sheet numbers
-
-**Sheet Font** is a font name without spaces, then the text size, for example `MecSoft_Font-1 -1`. Above 0 = number at the top right corner, below 0 = in the largest free circle, 0 = none.
+The settings that the solvers share.
 
 ## Clearance
 
-| Input | Effect |
-| --- | --- |
-| **Offset** on Geometry | Gap between two parts = **2 x Offset** |
-| **Offset** on Sheets | Distance to the edge = **Geometry Offset + Sheets Offset** |
-| **Spacing** on [OpenNest1](opennest1.md) | The gap itself, also to the edge |
+For a gap `G` and an edge distance `E`: **Offset** `G / 2` on Geometry, **Offset** `E - G / 2` on Sheets. 0 = parts may touch.
 
 --8<-- "clearance.html"
 
-For a gap `G` and an edge distance `E`: Geometry `G / 2`, Sheets `E - G / 2`. With 0 parts touch, and [Cut Lines](cut_lines.md) cuts shared lines once.
-
-## Input order
-
-**Input Order** is an option of [OpenNest1](opennest1.md), [OpenNest2](opennest2.md), [OpenNestConstructive](opennest_constructive.md) and the [Rhino command](../rhino/index.md). Off = the solver chooses. Loose = parts are placed in your order; later parts may still fill gaps on earlier sheets. Strict = no later part goes back to an earlier sheet. More: [Nest in a given order](fixed_order.md).
-
---8<-- "player_order_of_parts.html"
-
-### Keep Order and Input Order
-
-| Setting | What it fixes |
-| --- | --- |
-| **Keep Order** on [Geometry](geometry.md) | The order in which parts **come out**: branch 0 is your first part |
-| **Input Order** on the solver | The order in which parts are **placed** |
-
-- [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1)
-- [⬇ order_of_parts.ghz](files/examples_gh2/opennest2/order_of_parts.ghz) (Grasshopper 2)
-
-??? note "Pictures from Rhino"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with OpenNest1 and a toggle for Input Order](img/sheets_and_clearance/order_of_parts_canvas.webp)](img/sheets_and_clearance/order_of_parts_canvas.webp){ target=_blank }
-    <figcaption markdown>The toggle switches **Input Order** between Off and Loose.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Twelve numbered parts on two sheets](img/sheets_and_clearance/order_off_rhino.webp)](img/sheets_and_clearance/order_off_rhino.webp){ target=_blank }
-    <figcaption markdown>**Input Order** Off: the solver starts with the large parts and needs two sheets.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Twelve numbered parts on three sheets](img/sheets_and_clearance/order_on_rhino.webp)](img/sheets_and_clearance/order_on_rhino.webp){ target=_blank }
-    <figcaption markdown>**Input Order** Loose: parts 1, 2, 3 and so on are placed one after another. Here that takes three sheets. A later part may still fill a gap on an earlier sheet.</figcaption>
-    </figure>
+**Spacing** on [OpenNest1](opennest1.md) is the gap itself, also to the edge.
 
 ## Holes in parts
 
@@ -69,22 +16,21 @@ For a gap `G` and an edge distance `E`: Geometry `G / 2`, Sheets `E - G / 2`. Wi
 
 --8<-- "element_holes.html"
 
-Put an outline and its holes in one branch, or use a trimmed surface.
-
 ## Batches
 
-A batch is a set of parts that stays together, for example one order: one Geometry object per branch, option **Batch** on (default).
+One Geometry object per branch, option **Batch** on (default): every branch gets its own sheets, for example one order each.
 
 --8<-- "batch.html"
 
-- Geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1. Batches never share a sheet.
-- Fewer sheet branches than batches: the last one is copied to the right. To use only the sheets you have, give **every batch its own branch**.
-- [Geometry (Surfaces)](geometry_srf.md) makes one object per branch, [Geometry](geometry.md) a single one.
-- [Geometry (Solids)](geometry_solids.md) makes one branch per thickness. These batches lie below each other, one row per thickness.
+- Geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1.
+- Fewer sheet branches than batches: the last one is copied to the right. To use only the sheets you have, give every batch its own branch.
+- [Geometry (Surfaces)](geometry_srf.md) makes one object per branch, [Geometry](geometry.md) a single one, [Geometry (Solids)](geometry_solids.md) one per thickness.
 
 ## Fit
 
 An option of [OpenNestCollision](opennest_collision.md).
+
+--8<-- "fit_modes.html"
 
 | Choice | Value | Aim |
 | --- | --- | --- |
@@ -93,7 +39,23 @@ An option of [OpenNestCollision](opennest_collision.md).
 | **All parts (global bin pack)** | 2 | Saves a sheet: equal sheets, at least 500 iterations |
 | **All parts (group & fill)** | 3 | When few large parts decide the number of sheets. Any sheets, slower. |
 
---8<-- "fit_modes.html"
+## How many sheets
+
+**Copies** on [Sheets](sheets.md) is the *total* number. Sheets may have any shape and holes, and are filled in their order, [offcuts](offcuts.md) first.
+
+| Solver | Left-over parts |
+| --- | --- |
+| [OpenNest2](opennest2.md) | stay where you drew them, **Sheet Id** `-1` |
+| [OpenNestCollision](opennest_collision.md), [OpenNestConstructive](opennest_constructive.md) | lie to the right of the sheets, **Sheet Id** `-1` |
+| [OpenNest1](opennest1.md), [Rhino command](../rhino/index.md) | get more sheets |
+
+## Sheet numbers
+
+**Sheet Font** is a font name without spaces, then the text size, for example `MecSoft_Font-1 -1`. Above 0 = number at the top right corner, below 0 = in the largest free circle, 0 = none.
+
+## Input order
+
+Off = the solver chooses. Loose = your order, later parts may fill gaps on earlier sheets. Strict = no later part goes back. See [Nest in a given order](fixed_order.md).
 
 ## Rotation
 

@@ -1,6 +1,6 @@
 # C API reference
 
-All functions of the four native engines. The headers in the source are the full reference; this page is the overview.
+The functions of the four engines. The headers in the source have every detail.
 
 | Library | Header | Used by |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ All functions of the four native engines. The headers in the source are the full
 | `nc_solve` | radians | quantity array |
 | `nest_spectral` | 3 x 3 matrix | quantity array |
 
-## nfp_nest
+## nfp_nest { .fold }
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Main fields of `NfpParams`:
 | `exactNfp` | 1 = full resolution, slower |
 | `mode` | 0 single thread, 1 default, 2 several seeds in parallel (`numSeeds`) |
 
-## nest_physics
+## nest_physics { .fold }
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Main fields of `NpParams`:
 | `final_compact` | 0 off, 1 slide down and left, 2 slide in several directions |
 | `n_threads` | Threads for `fit_mode` 3, 0 = 4 |
 
-## nest_constructive
+## nest_constructive { .fold }
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ Main fields of `NpParams`:
 Set `struct_size` in `NcParams` and `NcStats` to the size of the struct. All other fields of `NcParams` need a valid
 value too; example 10 shows a working set.
 
-## nest_spectral
+## nest_spectral { .fold }
 
 | Function | What it does | Example |
 | --- | --- | --- |

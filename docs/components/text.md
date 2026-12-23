@@ -4,7 +4,7 @@ Makes text as curves to cut or engrave.
 
 --8<-- "player_text.html"
 
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -13,15 +13,16 @@ Makes text as curves to cut or engrave.
 | **Size** (S) | Number | item | Height in model units. _Default: 1._ |
 | **Font** (F) | Text | item | Name of the font, then bold and italic: `Arial True False`. Empty = a simple built-in line font. |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Curves** (C) | Curve | The text as curves |
 
-## Example files
+<div class="files" markdown>
 
-- [⬇ small_text.ghx](files/text/small_text.ghx) (Grasshopper 1), the example above
-- [⬇ small_text.ghz](files/examples_gh2/text/small_text.ghz) (Grasshopper 2), the example above
-- [⬇ text.ghx](files/text/text.ghx) (Grasshopper 1), the whole example
-- [⬇ text.ghz](files/examples_gh2/text/text.ghz) (Grasshopper 2), the whole example
+<b>Example</b> [Grasshopper 1](files/text/small_text.ghx){ title="small_text.ghx" } [Grasshopper 2](files/examples_gh2/text/small_text.ghz){ title="small_text.ghz" }
+
+<b>Larger example</b> [Grasshopper 1](files/text/text.ghx){ title="text.ghx" } [Grasshopper 2](files/examples_gh2/text/text.ghz){ title="text.ghz" }
+
+</div>

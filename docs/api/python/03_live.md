@@ -1,10 +1,12 @@
-# 03 · Live animation
+# Live animation
 
-Run the NFP engine on a **background thread** with `.start()` instead of `.solve()`, poll the evolving best layout
-(generation, fitness, current poses), then draw the final result. Standalone scripts can drive a live
-`compas_viewer` window with `compas_nest.viewer.animate`; inside Rhino, poll the handle and draw with a `Scene`.
+`.start()` runs in the background: read the best layout so far while you wait.
 
-Project: [Download `03_live.zip`](downloads/03_live.zip) — standalone (`run.bat` / `run.command` `pip install` compas_nest and run it). Or paste into the Rhino 8 **Script Editor** (Python 3) — `# r: compas_nest` installs it on first **Run**. [compas_nest source](https://github.com/petrasvestartas/compas_nest/blob/main/examples/03_nfp_animated.py)
+<div class="files" markdown>
+
+<b>Download</b> [Project with script](downloads/03_live.zip){ title="03_live.zip" }
+
+</div>
 
 ```python
 #! python3

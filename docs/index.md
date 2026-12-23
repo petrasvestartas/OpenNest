@@ -2,155 +2,49 @@
 hide:
   - navigation
   - toc
+  - path
 ---
 
-<div class="hero" markdown>
-
-<img src="assets/opennest.svg" alt="OpenNest" class="hero-logo">
+<div class="home-top" markdown>
 
 # OpenNest
 
-<p class="hero-tagline" markdown>2D polygonal nesting for Rhino — pack irregular parts onto sheets with minimal waste, fast. Parts and sheets can have holes, small parts nest inside larger parts' holes, and sheets can be non‑rectangular. The engines are native C++.</p>
+Packs parts onto sheets with little waste. For Rhino, Grasshopper, Python and AI assistants.
 
-[Get started](components/opennest2.md){ .md-button .md-button--primary }
-[View on GitHub](https://github.com/petrasvestartas/OpenNest){ .md-button }
+[Install](install.md){ .md-button .md-button--primary } [First nest](components/opennest2.md){ .md-button } [Which solver?](components/which_solver.md){ .md-button }
+
+<div class="home-film">
+<video autoplay muted loop playsinline poster="assets/home/shell_to_sheet.webp" width="1200" height="676" aria-label="A shell of hexagon panels comes apart and becomes a nested sheet"><source src="assets/home/shell_to_sheet.mp4" type="video/mp4"></video>
+<img src="assets/home/shell_to_sheet.webp" alt="Hexagon panels of a shell, nested on a sheet" loading="lazy">
+</div>
 
 </div>
 
-<div class="slideshow">
-<img src="assets/gallery/gallery_01.jpg" alt="OpenNest nesting result" loading="eager">
-<img src="assets/gallery/gallery_02.jpg" alt="">
-<img src="assets/gallery/gallery_03.jpg" alt="">
-<img src="assets/gallery/gallery_04.jpg" alt="">
-<img src="assets/gallery/gallery_05.jpg" alt="">
-<img src="assets/gallery/gallery_06.jpg" alt="">
-<img src="assets/gallery/gallery_07.jpg" alt="">
-<img src="assets/gallery/gallery_08.jpg" alt="">
-<img src="assets/gallery/gallery_09.jpg" alt="">
-</div>
+## Three solvers
 
-## Rhino3D
+<div class="tiles" markdown>
 
-<div class="grid cards" markdown>
-
--   :material-puzzle-outline: &nbsp; __Rhino Grasshopper__
-
-    ---
-
-    A full set of components with a live on‑canvas preview, for Grasshopper 1 and 2, with example files to download.
-
-    [:octicons-arrow-right-24: OpenNest2](components/opennest2.md) &nbsp; [:octicons-arrow-right-24: Example files](components/example_files.md)
-
--   :material-cube-scan: &nbsp; __Rhino Command__
-
-    ---
-
-    The `OpenNest` command nests directly in the viewport — select sheets and parts, then bake to layers, carrying each part's markings, colours and object data.
-
-    [:octicons-arrow-right-24: Rhino command](rhino/index.md)
-
--   :material-code-braces: &nbsp; __From code__
-
-    ---
-
-    Call the same engines directly through a plain C ABI — from C++, C# or Python — or run a JSON job from the command line or a web page.
-
-    [:octicons-arrow-right-24: API reference](api/reference.md) &nbsp; [:octicons-arrow-right-24: Command line](api/web_service.md)
-
-</div>
-
-## C++, C# &amp; Python
-
-<div class="grid cards" markdown>
-
--   :simple-cplusplus: &nbsp; __C++__
-
-    ---
-
-    Four native engines through a plain C ABI; build from source with CMake. Thirteen self‑contained examples.
-
-    [:octicons-arrow-right-24: C++ examples](api/cpp/index.md)
-
--   :simple-dotnet: &nbsp; __C#__
-
-    ---
-
-    P/Invoke the same engines from .NET, no Rhino required. The thirteen examples mirror the C++ set.
-
-    [:octicons-arrow-right-24: C# examples](api/csharp/index.md)
-
--   :material-language-python: &nbsp; __Python__
-
-    ---
-
-    Drive the engines from Python, including the Rhino 8 Script Editor, via `compas_nest` (`pip install compas_nest`).
-
-    [:octicons-arrow-right-24: Python examples](api/python/index.md)
-
-</div>
-
-## Why OpenNest
-
-<div class="grid cards" markdown>
-
--   __Any sheet shape__
-
-    Sheets don't have to be rectangles — nest into non‑rectangular offcuts and remnants, holes and all.
-
--   __Native C++ speed__
-
-    Four self‑contained C++ engines — `nfp_nest` (no‑fit‑polygon + genetic algorithm, with a rectangle fast path), `nest_physics` (collision / overlap‑relaxation), `nest_constructive` (part by part on equal sheets) and `nest_spectral` (3D mesh packing) — with no heavy dependencies.
-
--   __Carries your data__
-
-    Markings, colours, text and object attributes travel with each part through placement and baking.
+[![](assets/home/opennest2.svg)**OpenNest2** <span>Most jobs, rectangles, a fixed order</span>](components/opennest2.md)
+[![](assets/home/opennest_collision.svg)**OpenNestCollision** <span>Curved parts at any angle</span>](components/opennest_collision.md)
+[![](assets/home/opennest_constructive.svg)**OpenNestConstructive** <span>Many equal sheets, a time limit</span>](components/opennest_constructive.md)
 
 </div>
 
 ## Install
 
-<div class="grid cards" markdown>
-
--   :material-numeric-1-circle: &nbsp; __Grasshopper&nbsp;+&nbsp;Rhino&nbsp;command__
-
-    ---
-
-    In Rhino: run `_PackageManager` → search OpenNest → Install, then restart Rhino.
-
-    Works on Rhino 8 and 9, Windows and macOS — delivers the Grasshopper 1 components and the `OpenNest` command.
-
-    On Rhino 8 for Windows it loads under **both** .NET runtimes, .NET Core and .NET Framework 4.8 — you never need `_SetDotNetRuntime`.
-
--   :material-numeric-2-circle: &nbsp; __Grasshopper&nbsp;2 (Rhino&nbsp;9)__
-
-    ---
-
-    Needs Rhino 9. On Windows the install above is enough. On a Mac, load `opennest_gh2.rhp` from the `grasshopper2` folder of the package once.
-
-    [:octicons-arrow-right-24: Step‑by‑step with screenshots](components/grasshopper2.md)
-
--   :material-numeric-3-circle: &nbsp; __Python__
-
-    ---
-
-    Run `pip install compas_nest` — the same C++ engines from Python, including the Rhino 8 Script Editor.
-
-    [:octicons-arrow-right-24: Python examples](api/python/index.md)
-
-</div>
-
-<figure class="install-figure" markdown>
-![Installing OpenNest from the Rhino Package Manager](assets/install-package-manager.png){ .bordered }
-<figcaption>Rhino Package Manager — search “OpenNest”, then Install.</figcaption>
-</figure>
-
-## OpenNest in numbers
+| | |
+| --- | --- |
+| **Rhino 8 and 9** | `_PackageManager`, search **OpenNest**, Install, restart Rhino. [More](install.md) |
+| **Python** | `pip install compas_nest` |
+| **AI assistants** | `uvx opennest-mcp` [More](mcp.md) |
 
 <div class="stats">
   <div class="stat"><span class="stat-num">211'434</span><span class="stat-label">downloads</span></div>
   <div class="stat"><span class="stat-num">50'647</span><span class="stat-label">users</span></div>
   <div class="stat"><span class="stat-num">100+</span><span class="stat-label">countries</span></div>
 </div>
+
+## Downloads per year and country { .fold }
 
 <figure class="dlchart-fig">
 <svg viewBox="0 0 760 340" class="dlchart" role="img" aria-label="OpenNest downloads and users per year" xmlns="http://www.w3.org/2000/svg">
@@ -205,10 +99,10 @@ hide:
 <rect x="198" y="14" width="11" height="11" rx="2" fill="#d81b60" fill-opacity="0.40"/>
 <text x="214" y="23" font-size="12" fill="currentColor" fill-opacity="0.75">users / year</text>
 </svg>
-<figcaption>Downloads (solid) versus active users (light) each year (food4Rhino, Nov&nbsp;2018&nbsp;–&nbsp;Jun&nbsp;2026; 2026* is a partial year). The gap between the bars is repeat downloading — about four downloads per user.</figcaption>
+<figcaption>food4Rhino, November 2018 to June 2026. 2026 is a partial year.</figcaption>
 </figure>
 
 <figure class="dlchart-fig worldmap-fig">
 <img src="assets/world_downloads.svg" alt="OpenNest downloads by country" class="worldmap-img" loading="lazy">
-<figcaption>Downloads by country, inferred from each user's email domain. About a third of users have a country‑specific domain; global webmail (Gmail, Outlook…) is country‑agnostic and isn't shown, so some countries — the US especially — are undercounted. Most: China, Germany, Canada, Russia, Italy, Australia, UK, South&nbsp;Korea, Peru.</figcaption>
+<figcaption>From the country part of the e-mail address, known for about a third of the users.</figcaption>
 </figure>

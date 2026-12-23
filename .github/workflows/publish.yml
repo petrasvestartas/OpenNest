@@ -194,7 +194,7 @@ jobs:
       #         Rhino 9 packages only. Windows: in the package root, so Rhino loads it by itself (tried in Rhino
       #         9.2, together with Grasshopper 1; an early Rhino 9 WIP crashed on this). macOS: in the
       #         "grasshopper2/" SUBFOLDER, loaded by hand, because nobody has tried the root there yet;
-      #         docs/developing.md lists what to try. Grasshopper 1 and the command are the
+      #         DEVELOPING.md lists what to try. Grasshopper 1 and the command are the
       #         same Rhino 8 builds in all packages; only the Grasshopper 2 plug-in is built for Rhino 9. yak infers the distribution tag from the inspected plug-in; we force it by rename
       #         (guide-sanctioned) since we KNOW which Rhino each staging targets.
       #

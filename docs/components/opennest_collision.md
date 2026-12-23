@@ -2,39 +2,35 @@
 
 Lets the parts overlap, then pushes them apart while the sheet gets narrower.
 
-## How it works
+--8<-- "player_opennest_collision.html"
 
---8<-- "solver_circles.html"
+**Good for** curved parts at any angle, one full sheet or a long strip. For rectangles use [OpenNest2](opennest2.md).
 
-Two parts that stay stuck count more and more, until one of them moves elsewhere.
+## Inputs { .fold }
 
---8<-- "solver_squeeze.html"
+| Parameter | Type | Access | Description |
+| --- | --- | --- | --- |
+| **Sheets** | Generic | tree | From a [Sheets](sheets.md) component. Batches: see [Batches](sheets_and_clearance.md#batches). |
+| **Geometry** | Generic | tree | From a [Geometry](geometry.md) component. |
+| **Options** | Text | list | Optional: from [NestOptions](nest_options.md). Wins over the same option on the component. |
+| **Iterations** | Integer | item | Rounds. 500 for a rough look, 4000 for a tight layout. _Default: 4000._ |
+| **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
 
-## Try it
+## Outputs { .fold }
 
---8<-- "solver_live_collision.html"
+With **Batch** on and several geometry branches, the first index of every path is the batch.
 
-**Good for**
+| Parameter | Type | Description |
+| --- | --- | --- |
+| **Sheets** | Curve | Outlines of the sheets. |
+| **Borders** | Curve | Outlines of the placed parts. |
+| **All Geo** (All Geometry) | Geometry | All placed geometry. |
+| **Transforms** | Transform | Moves and turns each part to its place. |
+| **Sheet Id** | Integer | Sheet of each part, `-1` if it did not fit. |
+| **Sheet Txt** | Curve | Sheet numbers as curves. |
+| **Attributes** | Geometry | Attributes, moved with their parts. |
 
-- curved parts that may turn to any angle
-- one full sheet or a long strip
-- layouts that no order of placing would find
-
-**Less good for**
-
-- parts that share an edge: small gaps stay, see [Cut Lines](cut_lines.md#which-solver)
-- rectangles: use [OpenNest2](opennest2.md)
-- a fixed order: not possible
-
-??? note "Details"
-    - **Overlap:** crossing circles are counted by depth and size. Whether parts really touch is checked with their exact outlines.
-    - **A round:** each overlapping part tries 50 places anywhere and 25 near its own. The best three are refined.
-    - **Pressing:** the strip gets 0.1 % shorter after every success. If it fails for long, two large parts swap places.
-    - **The end:** parts slide into the corner (**Compact**), small parts fill holes, and every pair is checked once more.
-    - **Several cores** try variants of each round, so another number of cores gives another layout from the same seed.
-    - **Source:** the method comes from the research project sparrow, see [Credits](../references.md).
-
-## Options
+## Options { .fold }
 
 In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
@@ -50,69 +46,28 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 
---8<-- "fit_modes.html"
-
-## Example
-
---8<-- "player_opennest_collision.html"
-
-**Files to download:**
-
-- [⬇ small_opennestcollision.ghx](files/opennest_collision/small_opennestcollision.ghx) (Grasshopper 1), the example above
-- [⬇ small_opennestcollision.ghz](files/examples_gh2/opennest_collision/small_opennestcollision.ghz) (Grasshopper 2), the example above
-- [⬇ opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) (Grasshopper 1), the whole example
-- [⬇ opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) (Grasshopper 2), the whole example
-
-=== "Grasshopper 1"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with Sheets, Geometry and OpenNestCollision](img/opennest_collision/opennestcollision_canvas.webp)](img/opennest_collision/opennestcollision_canvas.webp){ target=_blank }
-    <figcaption markdown>The same definition as for OpenNest2, only the solver differs.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![48 curved parts nested tightly on one sheet](img/opennest_collision/opennestcollision_rhino.webp)](img/opennest_collision/opennestcollision_rhino.webp){ target=_blank }
-    <figcaption markdown>48 curved parts. They turn to any angle and lie inside each other's curves. No **Offset** is set, so the parts nearly touch.</figcaption>
-    </figure>
-
-=== "Grasshopper 2"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 2 definition with Sheets, Geometry and OpenNestCollision](img/opennest_collision/gh2_opennest_collsions_canvas.webp)](img/opennest_collision/gh2_opennest_collsions_canvas.webp){ target=_blank }
-    <figcaption markdown>The same parts in Grasshopper 2, with the default options.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![48 curved parts nested tightly on one sheet](img/opennest_collision/gh2_opennest_collsions_rhino.webp)](img/opennest_collision/gh2_opennest_collsions_rhino.webp){ target=_blank }
-    <figcaption markdown>The same result.</figcaption>
-    </figure>
-
-## Messages
+## Good to know { .fold }
 
 - **Error, pairs of parts overlap:** do not cut this layout. Let it finish, raise **Iterations**, or use [OpenNest2](opennest2.md).
 - **Warning, parts did not fit:** they lie to the right of the sheets with **Sheet Id** `-1`. Add sheets.
-- **Remark, every part is a rectangle:** use [OpenNest2](opennest2.md).
+- Small gaps stay between parts, so [Cut Lines](cut_lines.md#which-solver) saves less.
+- It cannot keep a [given order](fixed_order.md).
+- Another number of processor cores gives another layout from the same seed.
 
-## Inputs
+## How it works { .fold }
 
-| Parameter | Type | Access | Description |
-| --- | --- | --- | --- |
-| **Sheets** | Generic | tree | From a [Sheets](sheets.md) component. Batches: see [Batches](sheets_and_clearance.md#batches). |
-| **Geometry** | Generic | tree | From a [Geometry](geometry.md) component. |
-| **Options** | Text | list | Optional: from [NestOptions](nest_options.md). Wins over the same option on the component. |
-| **Iterations** | Integer | item | Rounds. 500 for a rough look, 4000 for a tight layout. _Default: 4000._ |
-| **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
+--8<-- "solver_circles.html"
 
-## Outputs
+Two parts that stay stuck count more and more, until one of them moves elsewhere.
 
-With **Batch** on and several geometry branches, the first index of every path is the batch.
+--8<-- "solver_squeeze.html"
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| **Sheets** | Curve | Outlines of the sheets. |
-| **Borders** | Curve | Outlines of the placed parts. |
-| **All Geo** (All Geometry) | Geometry | All placed geometry. |
-| **Transforms** | Transform | Moves and turns each part to its place. |
-| **Sheet Id** | Integer | Sheet of each part, `-1` if it did not fit. |
-| **Sheet Txt** | Curve | Sheet numbers as curves. |
-| **Attributes** | Geometry | Attributes, moved with their parts. |
+In the end every pair is checked with its exact outlines. The method comes from the research project sparrow, see [Credits](../references.md).
+
+<div class="files" markdown>
+
+<b>Example</b> [Grasshopper 1](files/opennest_collision/small_opennestcollision.ghx){ title="small_opennestcollision.ghx" } [Grasshopper 2](files/examples_gh2/opennest_collision/small_opennestcollision.ghz){ title="small_opennestcollision.ghz" }
+
+<b>Larger example</b> [Grasshopper 1](files/opennest_collision/opennestcollision.ghx){ title="opennestcollision.ghx" } [Grasshopper 2](files/examples_gh2/opennest_collision/opennest_collsions.ghz){ title="opennest_collsions.ghz" }
+
+</div>

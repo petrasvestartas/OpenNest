@@ -79,19 +79,15 @@ def examples(lang):
         return EXAMPLES
     return [(num, slug, title, CSHARP_TEXT[slug]) for num, slug, title, _ in EXAMPLES + CSHARP_ONLY]
 
-def index(lang_dir, lang_name, blurb):
-    rows = "\n".join(f"| {num} | [{title}]({slug}.md) — {desc.split('—')[0].strip().rstrip('.')} |"
-                     for (num, slug, title, desc) in examples(lang_dir))
-    if lang_dir == "csharp":
-        rows = "\n".join(f"| {num} | [{title}]({slug}.md) | {desc} |" for num, slug, title, desc in examples(lang_dir))
-        return (f"# {lang_name} Examples\n\n{blurb}\n\n| # | Example | |\n| --- | --- | --- |\n{rows}\n\n"
-                "Download an example and run `run.bat` or `./run.command`: the first run builds the solvers. "
-                "All functions: [C API reference](../reference.md).\n")
-    return (f"# {lang_name} Examples\n\n{blurb}\n\n"
-            "Each example below is a self-contained project — download it, run `run.bat` (Windows) or\n"
-            "`run.command` (macOS, Linux); the first build compiles the engine it uses from source. Every function and\n"
-            "parameter is listed in the [C API reference](../reference.md).\n\n"
-            "| # | Example |\n| --- | --- |\n" + rows + "\n")
+def index_csharp(blurb):
+    rows = "\n".join(f"| {num} | [{title}]({slug}.md) | {desc} |" for num, slug, title, desc in examples("csharp"))
+    return (f"# C# Examples\n\n{blurb}\n\n| # | Example | |\n| --- | --- | --- |\n{rows}\n\n"
+            "Download an example and run `run.bat` or `./run.command`: the first run builds the solvers. "
+            "All functions: [C API reference](../reference.md).\n")
+
+def index_cpp(blurb, after):
+    rows = "\n".join(f"| {num} | [{title}]({slug}.md) |" for (num, slug, title, desc) in EXAMPLES)
+    return f"# C++\n\n{blurb}\n\n| # | Example |\n| --- | --- |\n{rows}\n{after}"
 
 def main():
     for lang, (fname, fence, lang_name) in LANGS.items():
@@ -104,7 +100,7 @@ def main():
                 f.write(page(num, slug, title, desc, fname, fence, code))
     # NOTE: this file is the source of truth for docs/api/{cpp,csharp}/index.md — main() rewrites both
     # pages unconditionally, so editing the generated .md by hand is reverted by the next run
-    # (docs/developing.md tells maintainers to run this script). Edit the blurbs HERE.
+    # (DEVELOPING.md tells maintainers to run this script). Edit the blurbs HERE.
     engines = ("| Engine | What it does | Examples |\n| --- | --- | --- |\n"
                "| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08, 12, 13 |\n"
                "| `nest_physics` | 2D, collision / overlap relaxation | 01, 05, 09 |\n"
@@ -114,7 +110,9 @@ def main():
     contract = ("You give part and sheet polygons. You get back, per part, *rotate by an angle*, *move by (tx, ty)* and\n"
                 "*which sheet*. The angle is in **degrees** for `nfp_nest` and in **radians** for `np_nest` and `nc_solve`;\n"
                 "sheet id `-1` means the part did not fit.")
-    cpp_blurb = "Four native engines, each behind a plain **C ABI**.\n\n" + engines + contract
+    cpp_blurb = ("Four engines with plain C functions. Every example is a small project: download it and run `run.bat` (Windows) or\n"
+                 "`run.command` (macOS, Linux). [C API reference](../reference.md)")
+    cpp_after = "\n## Which engine is in which example { .fold }\n\n" + engines + contract + "\n"
     cs_blurb = ("""```csharp
 var nest = new Nesting { Spacing = 4 };
 nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 }, copies: 4);
@@ -127,9 +125,9 @@ next to it. In Rhino the class is in `opennest_2.gha` (namespace `OpenNestCore`)
 
 01 to 13 call the C functions directly.""")
     with open(os.path.join(ROOT, "docs", "api", "cpp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(index("cpp", "C++", cpp_blurb))
+        f.write(index_cpp(cpp_blurb, cpp_after))
     with open(os.path.join(ROOT, "docs", "api", "csharp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(index("csharp", "C#", cs_blurb))
+        f.write(index_csharp(cs_blurb))
     print(f"wrote {sum(len(examples(lang)) for lang in LANGS)} example pages + {len(LANGS)} index pages")
 
 if __name__ == "__main__":

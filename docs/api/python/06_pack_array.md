@@ -1,9 +1,12 @@
-# 06 · Pack (array)
+# Pack (array)
 
-Lay parts out in a simple grid with `pack` — a fixed number of elements per row, wrapping to the next row.
-Deterministic, no nesting; it returns a `nest_result`, so `placed_polylines()` works as usual.
+`pack` lays parts out in rows with a fixed number of parts, without nesting.
 
-Project: [Download `06_pack_array.zip`](downloads/06_pack_array.zip) — standalone (`run.bat` / `run.command` `pip install` compas_nest and run it). Or paste into the Rhino 8 **Script Editor** (Python 3) — `# r: compas_nest` installs it on first **Run**. [compas_nest source](https://github.com/petrasvestartas/compas_nest/blob/main/examples/06_pack_array.py)
+<div class="files" markdown>
+
+<b>Download</b> [Project with script](downloads/06_pack_array.zip){ title="06_pack_array.zip" }
+
+</div>
 
 ```python
 #! python3
