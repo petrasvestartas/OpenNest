@@ -138,6 +138,24 @@ namespace OpenNestCore
             return flat;
         }
 
+        // After SetResult of a batch of OpenNestCollision or OpenNestConstructive: when copies are left out, or more
+        // sheets are used than the area of the parts asks for, OpenNest2 nests the batch (on_nest_exact_fit); its result
+        // is taken only with more copies placed or fewer sheets. rotations: the steps of the solver that ran; of
+        // these the quarter or half turns are used, so no part gets an angle it may not have.
+        // seconds: the most it may take; Stop() ends it at once.
+        // inputOrder: 0 off, 1 loose, 2 strict, as the solver that ran had it; the search keeps it.
+        public bool ExactFit(int batch, int rotations, int seed, bool useHoles, double seconds, int inputOrder)
+        {
+            var settings = new CoreNative.NfpSettings
+            {
+                struct_size = Marshal.SizeOf(typeof(CoreNative.NfpSettings)),
+                rotations = rotations > 0 && rotations % 4 == 0 ? 4 : rotations > 0 && rotations % 2 == 0 ? 2 : 1,
+                placement = 1, seed = seed, mutation = 10, population = 10, generations = 20, attempts = 1,
+                all_rotations = 1, exact_nfp = 1, use_holes = useHoles ? 1 : 0, tidy = 2, input_order = inputOrder, curve_tolerance = 0.0, rotation_limit = 360.0
+            };
+            return Require(CoreNative.on_nest_exact_fit(handle, batch, ref settings, seconds)) == 1;
+        }
+
         public void SetResult(int batch, double[] tx, double[] ty, double[] angle, int[] sheet, int sheets_used)
         { Require(CoreNative.on_nest_set_result(handle, batch, tx, ty, angle, sheet, sheets_used)); }
 

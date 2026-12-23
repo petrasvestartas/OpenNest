@@ -130,7 +130,15 @@ def cuts():
 
 # ---- the solvers ------------------------------------------------------------------------------------------------------------
 
-def constructive(job, copies, seconds=1.5, order=0):
+def exact_fit(job, order=0):
+    """What the interfaces call after the other two solvers."""
+    s = t.Nfp(C.sizeof(t.Nfp), 4, 1, 3, 10, 10, 20, 1, 1, 1, 1, 0, order, 2, 0.0, 0.0, 360.0)
+    taken = lib.on_nest_exact_fit(job.p, 0, C.byref(s), C.c_double(1.0))
+    assert taken >= 0, lib.on_nest_error(job.p)
+    return taken
+
+
+def constructive(job, copies, seconds=1.5, order=0, only_first=False):
     """All runs of one batch as the interfaces make them. Returns the number of runs."""
     runs, f, settings = 0, nc.Batch(), nc.Settings(24, 4, 0, 1, 1, order)
     while True:
@@ -149,7 +157,7 @@ def constructive(job, copies, seconds=1.5, order=0):
                                   C.byref(stats))
         assert code >= 0, nc.engine.nc_last_error()
         columns = [dbls([getattr(c, k) for c in out]) for k in ("tx", "ty", "angle")]
-        where, flipped = ints([c.sheet for c in out]), ints([c.mirrored for c in out])
+        where, flipped = ints([-1 if only_first and runs > 1 else c.sheet for c in out]), ints([c.mirrored for c in out])
         shown = lib.on_nest_place_mirrored(job.p, 0, *columns, where, flipped, copies, ints([0] * copies), (t.Placement * copies)())
         left = lib.on_nest_set_run(job.p, 0, *columns, where, flipped)
         assert left >= 0 and (order == 2 or shown == copies - left), (left, shown, copies)
@@ -172,9 +180,11 @@ def nest(solver, sheets, parts, order=0, copies_too=False):
                                                "part_hole_counts", "part_hole_sizes", "part_hole_xy")]
         assert physics.np_nest(copies, *arrays_, flat.sheet_count, *stock, C.byref(settings), *columns, where, C.byref(used)) == 0
         lib.on_nest_set_result(job.p, 0, *columns, where, used.value)
+        exact_fit(job)
         lib.on_nest_assemble(job.p)
     else:
         constructive(job, copies, order=order)
+        exact_fit(job, order)
         lib.on_nest_assemble(job.p)
     refs = ints([0] * 400)
     index = [refs[2 * k + 1] for k in range(lib.on_nest_result_sheets(job.p, 200, refs))]
@@ -268,6 +278,14 @@ def main():
     # Equal sheets are one run.
     job = t.Job([[rect(1200, 800, 1300 * k)] for k in range(5)], [([rect(300, 200)], 30, 0)])
     check(constructive(job, 30, 0.5) == 1, "equal sheets are solved in one go")
+    # Two runs whose second one places nothing: the search of OpenNest2 takes over all parts, also those of the first run.
+    sheets = [box(0, 0, 700, 800), *[box(1300 * k, 0, 1300 * k + 1200, 800) for k in range(1, 5)]]
+    job = t.Job([[list(s.exterior.coords)[:-1]] for s in sheets], [([rect(300, 200)], 12, 0), ([rect(150, 90)], 20, 0)])
+    constructive(job, 32, 0.5, only_first=True)
+    taken = exact_fit(job)
+    lib.on_nest_assemble(job.p)
+    copies = job.polygons()
+    check(taken == 1 and len(copies) == 32 and all(s >= 0 for _, s, _, _ in copies), "on_nest_exact_fit after several runs keeps every part")
     print("all passed" if not t.bad else f"{t.bad} failed")
     return t.bad
 

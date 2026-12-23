@@ -8,6 +8,16 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or
+  inches. Jobs with sheets below 100 units are now solved enlarged, by the same rule as the other solvers. Files in millimetres
+  are unchanged.
+- OpenNestCollision and OpenNestConstructive place parts that fill their sheet exactly: when parts are left out, or more sheets
+  are used than the area of the parts asks for, the search of OpenNest2 is tried on the same job with quarter turns (fewer where
+  the rotations do not allow them) and taken only if it places more parts or needs fewer sheets. Rotation limits of parts hold.
+  It takes at most a tenth of the solver's own time, between 0.25 and 3 seconds, and ends at once on Stop or ESC.
+- Fixed: Stop during OpenNest1/2 could be lost when it came in the first of several searches of one run (pairs, exact fit); the
+  later searches then ran to their end.
+- C API: `on_nest_exact_fit` (core, version 9).
 - **Input Order** has three choices, [with a picture](docs/components/fixed_order.md). **Off** (default): the solver chooses the order. **Loose**: parts
   are placed in the order they are supplied, a later part may still fill a gap on an earlier sheet; this is what On and True did. **Strict** is
   new: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back. Older files keep their setting,

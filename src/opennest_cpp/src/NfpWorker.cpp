@@ -2312,7 +2312,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                             // strictOrder asks for this very sheet: a step that fits another one does not help
                             const auto own = GeometryUtil::getPolygonBounds(*sheet);
                             angles = computeFitSteps(*it->second, partRotations, tried, *sheet,
-                                                     config.strictOrder ? decltype(sheetSizes){{own.width, own.height}} : sheetSizes);
+                                                     config.strictOrder ? std::vector<std::pair<double, double>>{{own.width, own.height}} : sheetSizes);
                         } else {
                             angles = computeFitAngles(*it->second, *sheet);
                         }

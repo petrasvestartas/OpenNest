@@ -89,6 +89,7 @@ namespace opennest_2
                 {
                     CurBatch = b;
                     Batch batch = _batches[b];
+                    var batchClock = System.Diagnostics.Stopwatch.StartNew();
                     double left = _parameters.time_limit;
                     for (bool more = batch.output.Length > 0; more;)
                     {
@@ -113,6 +114,8 @@ namespace opennest_2
                             more = !_stop && Next(batch, b);
                         }
                     }
+                    // parts left out, or more sheets than their area asks for: the search of OpenNest2 is tried as well
+                    ExactFit(b, _settings.rotations, _parameters.seed, _settings.use_holes != 0, batchClock.Elapsed.TotalSeconds, _settings.input_order);
                 }
                 Finish();
             }
