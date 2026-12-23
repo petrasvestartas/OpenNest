@@ -82,7 +82,7 @@ In Grasshopper 1 they are on the component (click **Options**), in Grasshopper 2
 | **Extra Angles** | On | Off · On | Also try a part drawn tilted with its smallest rectangle upright, and tilt a part that fits the sheet at none of these angles until it fits. Not used for parts with their own **Rotations** value, or when Rotations is 1. |
 | **Layout Search** | On | Off · On | On: a quarter of the time builds layouts, the rest improves the best one. Off: only builds layouts, with another order of the parts every time. |
 | **Seed** | 100 | 0 – 100000 | Another number gives another layout. |
-| **Threads** | THREADS | 1 – 32 | Processor threads that search at the same time. |
+| **Threads** | 2 | 1 – 32 | Processor threads that search at the same time. |
 | **Element Holes** | Fill | Off · Fill | Nest smaller parts into the holes of larger ones. Holes of sheets always stay empty. |
 | **Mirror** | Off | Off · On | On: parts may also be turned over. Only for material with two equal sides. |
 | **Batch** | On | Off · On | See [Batches](sheets_and_clearance.md#batches). |

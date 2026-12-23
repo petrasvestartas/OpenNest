@@ -520,6 +520,18 @@ namespace opennest_commands
             return new Pick { Geom = geom, Attr = attr ?? new ObjectAttributes() };
         }
 
+        // Outer outline and holes of a surface. A flat face with a curved edge gives its exact loops: BrepLoops only
+        // reads straight edges there.
+        private static void AddLoops(List<Curve> result, Brep b)
+        {
+            if (b.Faces.Count == 1 && b.Faces[0].IsPlanar())
+            {
+                var loops = b.Loops.Select(l => l.To3dCurve()).Where(c => c != null).ToList();
+                if (loops.Any(c => !c.TryGetPolyline(out _))) { result.AddRange(loops.Where(c => c.IsClosed)); return; }
+            }
+            AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(b));
+        }
+
         // Reduce any supported geometry to closed WorldXY outline curves (outer + holes). Returns empty for
         // anything that is NOT a closed boundary (open curve, text, point, hatch…) — those become attributes.
         public static List<Curve> GeometryToOutlines(GeometryBase geo)
@@ -531,19 +543,19 @@ namespace opennest_commands
                     if (c.IsClosed) result.Add(c.DuplicateCurve());
                     break;
                 case Brep b:
-                    AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(b));
+                    AddLoops(result, b);
                     break;
                 case Extrusion ex:
-                    var exb = ex.ToBrep(); if (exb != null) AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(exb));
+                    var exb = ex.ToBrep(); if (exb != null) AddLoops(result, exb);
                     break;
                 case Mesh m:
                     AddPolylines(result, nest_lib.rhino_conversions.MeshLoops(m));
                     break;
                 case SubD sd:
-                    var sbrep = sd.ToBrep(SubDToBrepOptions.Default); if (sbrep != null) AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(sbrep));
+                    var sbrep = sd.ToBrep(SubDToBrepOptions.Default); if (sbrep != null) AddLoops(result, sbrep);
                     break;
                 case Surface s:
-                    var brep = s.ToBrep(); if (brep != null) AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(brep));
+                    var brep = s.ToBrep(); if (brep != null) AddLoops(result, brep);
                     break;
             }
             return result;

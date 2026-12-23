@@ -69,7 +69,7 @@ below, and their wires are lost.
 | **Extra Angles** | Integer | 1 | 0 Off, 1 On. Also line up tilted parts, and tilt parts that fit in no other way. |
 | **Layout Search** | Integer | 1 | 0 Off, 1 On. Improve the best layout for most of the time. |
 | **Seed** | Integer | 100 | 0 to 100000 |
-| **Threads** | Integer | THREADS | 1 to 32 |
+| **Threads** | Integer | 2 | 1 to 32 |
 | **Element Holes** | Integer | 1 | 0 Off, 1 Fill |
 | **Mirror** | Integer | 0 | 0 Off, 1 On. On lets parts be turned over. |
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |

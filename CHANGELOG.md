@@ -15,6 +15,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Files made with the old OpenNest Constructive component from a build of the source: the inputs Angles, Mirror and Max Sheets are gone.
   Use the options Rotations and Mirror, and Copies on Sheets.
 - The `OpenNest` command shows the progress of the Collision engine as well.
+- Fixed: the `OpenNest` command stopped without a message when a flat surface with a curved edge, such as a round hole, was selected.
 - Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
   with any limit, other parts with more than 8 angles.
 - Fixed: OpenNest2 could give a slightly different layout for the same input and seed, depending on the timing of the processor

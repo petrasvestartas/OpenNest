@@ -119,7 +119,7 @@ All selected sheets must be the same upright rectangle, with the same holes.
 | **Seed** | 100 | Another number gives another layout. |
 | **Seconds** | 10 | Time the solver may use; it uses all of it. |
 | **LayoutSearch** | Yes | Improve the best layout for most of the time. No: only build new layouts. |
-| **Threads** | THREADS | Processor threads that search at the same time. |
+| **Threads** | 2 | Processor threads that search at the same time. |
 | **ElementHoles** | Fill | Nest smaller parts into larger parts' holes (Off / Fill). |
 | **Mirror** | No | Yes: parts may also be turned over. Only for material with two equal sides. |
 
