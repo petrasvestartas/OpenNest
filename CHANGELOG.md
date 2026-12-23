@@ -14,6 +14,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   Mirror). See [Which solver?](docs/components/which_solver.md).
 - Files made with the old OpenNest Constructive component from a build of the source: the inputs Angles, Mirror and Max Sheets are gone.
   Use the options Rotations and Mirror, and Copies on Sheets.
+- **Much faster OpenNest2 with round and curved parts**, in Grasshopper and as **Engine** NFP of the command: a job with discs, rings and
+  frames that took minutes takes seconds. The layouts are the same.
+- ESC stops the `OpenNest` command while it nests and keeps the best layout so far. Before, the command could not be stopped.
 - The `OpenNest` command shows the progress of the Collision engine as well.
 - Fixed: the `OpenNest` command stopped without a message when a flat surface with a curved edge, such as a round hole, was selected.
 - **OpenNest for Claude and other AI programs is on PyPI**, first version 0.1.1: `opennest-mcp` nests DXF, SVG and session files (.pb) or plain
