@@ -52,7 +52,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 - **Warning, parts did not fit:** they lie to the right of the sheets with **Sheet Id** `-1`. Add sheets.
 - Small gaps stay between parts, so [Cut Lines](cut_lines.md#which-solver) saves less.
 - It cannot keep a [given order](fixed_order.md).
-- **All parts almost fit one sheet:** set **Iterations** to 10000 and **Poles** to 16, as in the larger example, then try other seeds.
+- **All parts almost fit one sheet:** set **Iterations** to 10000, **Poles** to 16 and **Starts** to 3, as in the larger example. It stops at the first single sheet.
 
 ## How it works { .fold }
 
