@@ -68,6 +68,9 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 - Distances between parts are not the solver's business: every interface offsets the outlines before the call
   (`NpParams.spacing` is ignored).
 
+- A sheet is the bounding box of its outline. Any other outline reaches the engine as keep-outs (the holes of the
+  sheet); the interfaces build them. The exact-fit step for rectangles that fill a sheet is also theirs.
+
 ### Where to add things
 
 | What | Where |

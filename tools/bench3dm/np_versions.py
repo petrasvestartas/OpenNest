@@ -116,8 +116,10 @@ def write_jobs(OUT, SP):
     save("metres_mixed24", [dict(p, outer=scale(p["outer"], 0.001)) for p in m24], [S(scale(SH, 0.001)) for _ in range(4)], group="units", unit=0.001)
     save("inches_mixed24", [dict(p, outer=scale(p["outer"], 1 / 25.4)) for p in m24], [S(scale(SH, 1 / 25.4)) for _ in range(4)], group="units", unit=1 / 25.4)
     # 8. irregular sheets (L shaped) and sheets of two sizes
-    LS = [[0, 0], [1000, 0], [1000, 350], [550, 350], [550, 600], [0, 600]]
-    save("irregular_L_mixed24", m24, [S(LS) for _ in range(5)], group="irregular")
+    # The engine reads only the bounding box of a sheet outline; what is missing from the box is sent as a keep-out,
+    # as the interfaces do. So the L is the rectangle with its upper right corner (450 x 250) closed.
+    LS = S(SH, [rect(450, 250, 550, 350)])
+    save("irregular_L_mixed24", m24, [LS for _ in range(5)], group="irregular")
     save("twosizes_mixed24", m24, [S(rect(1000, 600)), S(rect(700, 500)), S(rect(1000, 600)), S(rect(700, 500)), S(rect(1000, 600))], group="irregular")
     # 9. group and fill: large plates with small parts
     plates = [P(rect(rnd.uniform(380, 520), rnd.uniform(250, 330))) for _ in range(6)] + mixed(18, 0.6)
@@ -137,7 +139,7 @@ def write_jobs(OUT, SP):
     save("dist6_mixed50", m50, [S(SH) for _ in range(5)], spacing=6.0, group="hard")
     save("rotlimits_mixed50", [dict(p, rot=[1, 2, 4, 0][i % 4]) for i, p in enumerate(m50)], [S(SH) for _ in range(5)], group="hard")
     save("sheetholes_mixed50", m50, [S(SH, [rect(180, 140, 300, 220), [[x + 760, y + 300] for x, y in ngon(70, 12)]]) for _ in range(5)], group="hard")
-    save("irregular_L_mixed50", m50, [S(LS) for _ in range(6)], group="hard")
+    save("irregular_L_mixed50", m50, [LS for _ in range(6)], group="hard")
     save("twosizes_mixed50", m50, [S(rect(1000, 600)), S(rect(700, 500)), S(rect(1000, 600)), S(rect(700, 500)), S(rect(1000, 600))], group="hard")
     print(len(list(OUT.glob("*.json"))), "jobs")
 
