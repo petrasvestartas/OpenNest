@@ -88,6 +88,13 @@ for lang, src in main.items():
                 if z.read(n) != read(os.path.join(base, slug if n == src else "_shared", n)):
                     errors.append(f"{rel(path)}: {n} is out of date, run tools/pack_examples.py")
 
+# the package server refuses the whole release for one keyword with a space
+for system in ("win", "mac"):
+    path = os.path.join(ROOT, "grasshopper_plugin", f"opennest_{system}", "manifest.yml")
+    with open(path, encoding="utf-8") as f:
+        keywords = re.findall(r"^- (.*)$", f.read().split("\nkeywords:")[1], re.M)
+    errors += [f"{rel(path)}: keyword '{k}' may only have letters, numbers, - and _" for k in keywords if not re.fullmatch(r"(guid:)?[\w-]+", k, re.A)]
+
 print("\n".join("note   " + n for n in notes))
 print("\n".join("ERROR  " + e for e in errors) or "docs check passed")
 sys.exit(bool(errors))
