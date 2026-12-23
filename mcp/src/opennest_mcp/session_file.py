@@ -165,13 +165,6 @@ def _add(drawing: Drawing, polyline: Any, m: Matrix, group: str, is_sheet: bool,
 # ---------------------------------------------------------------------------------------------------- writing
 
 
-def _color(i: int) -> tuple[float, float, float]:
-    """The colours of the web service: one hue per part."""
-    import colorsys
-
-    return colorsys.hls_to_rgb((i * 137.508 % 360) / 360, 0.42, 0.65)
-
-
 def layout_bytes(job: Job, placed: list[Placed], offsets: dict[int, tuple[float, float]], name: str) -> bytes:
     """A layout as a session file. `offsets` has the position of every sheet in use."""
     session = pb.Session(name=name, guid=str(uuid.uuid4()))
@@ -183,31 +176,29 @@ def layout_bytes(job: Job, placed: list[Placed], offsets: dict[int, tuple[float,
     def group(title: str) -> Any:
         return root.children.add(name=title, guid=str(uuid.uuid4()), parent_guid=root.guid)
 
-    def polyline(ring: Ring, title: str, color: tuple[float, float, float], width: float, parent: Any, closed: bool = True) -> str:
+    def polyline(ring: Ring, title: str, width: float, parent: Any, closed: bool = True) -> str:
         guid = str(uuid.uuid4())
         coords = [v for x, y in (ring + ring[:1] if closed else ring) for v in (x, y, 0.0)]
-        r, g, b = color
-        session.objects.polylines.add(guid=guid, name=title, coords=coords, width=width, linecolor=pb.Color(guid=str(uuid.uuid4()), name="color", r=r, g=g, b=b, a=1.0))
+        session.objects.polylines.add(guid=guid, name=title, coords=coords, width=width, linecolor=pb.Color(guid=str(uuid.uuid4()), name="color", r=0.1, g=0.1, b=0.1, a=1.0))
         parent.children.add(name=guid, guid=str(uuid.uuid4()), parent_guid=parent.guid)
         return guid
 
-    ink, red = (0.1, 0.1, 0.1), (0.8, 0.15, 0.15)
     records = []
     for number, sheet in enumerate(sorted(offsets), 1):
         dx, dy = offsets[sheet]
         node = group(f"sheet {number}")
-        polyline([(x + dx, y + dy) for x, y in job.sheets[sheet].outline], "sheet", ink, 2.0, node)
+        polyline([(x + dx, y + dy) for x, y in job.sheets[sheet].outline], "sheet", 2.0, node)
         for hole in job.sheets[sheet].holes:
-            polyline([(x + dx, y + dy) for x, y in hole], "keep-out", red, 1.5, node)
+            polyline([(x + dx, y + dy) for x, y in hole], "keep-out", 1.5, node)
         for p in placed:
             if p.sheet != sheet:
                 continue
             part, title = job.parts[p.part], f"{job.parts[p.part].name} #{p.copy}"
-            guid = polyline(move(part.outline, p, dx, dy), title, _color(p.part), 1.0, node)
+            guid = polyline(move(part.outline, p, dx, dy), title, 1.0, node)
             for hole in part.holes:
-                polyline(move(hole, p, dx, dy), f"{title} hole", _color(p.part), 1.0, node)
+                polyline(move(hole, p, dx, dy), f"{title} hole", 1.0, node)
             for mark in part.marks:
-                polyline(move(mark, p, dx, dy), f"{title} mark", _color(p.part), 1.0, node, closed=False)
+                polyline(move(mark, p, dx, dy), f"{title} mark", 1.0, node, closed=False)
             records.append({"guid": guid, "part": p.part, "copy": p.copy, "sheet": p.sheet, "x": p.x, "y": p.y, "angle": p.angle})
     settings = {
         "spacing": job.spacing,
