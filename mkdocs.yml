@@ -1,5 +1,5 @@
 site_name: OpenNest
-site_description: 2D polygonal nesting for Rhino / Grasshopper
+site_description: 2D nesting. One engine in C++, for Rhino, Grasshopper, Python (compas_nest), .NET and AI assistants (MCP)
 site_url: https://petrasvestartas.github.io/OpenNest/
 repo_url: https://github.com/petrasvestartas/OpenNest
 repo_name: petrasvestartas/OpenNest
