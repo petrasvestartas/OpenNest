@@ -37,6 +37,7 @@ All functions of the four native engines. The headers in the source are the full
 | `nfp_offset_polygon` | Grow or shrink one polygon | [04](cpp/04_offset.md) |
 | `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](cpp/08_text.md) |
 | `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](cpp/13_cut_lines.md) |
+| `on_place_labels` | Find the place, size and direction of a name or number on every part. `on_move_label` moves it with the part, `on_labels_beside` finds places next to parts without room. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Label](../components/label.md). | |
 | `nfp_poll_layout` | Best layout so far, while a solve runs on another thread | [03](cpp/03_live.md) |
 | `nfp_progress`, `nfp_fitness` | Generation and fitness reached so far | [03](cpp/03_live.md) |
 | `nfp_cancel`, `nfp_cancel_reset` | Stop a running solve; clear the stop request before the next one | [03](cpp/03_live.md) |
