@@ -49,6 +49,7 @@ namespace opennest_gh2.migration
             Same("7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31", 2, 3),   // Simplify
             Same("3278ccf2-7220-1478-ae14-1b111e786bbd", 5, 2),   // Pack Objects
             Same("9f26532c-7e2b-4ac3-aeba-b9715f810ca3", 3, 5),   // Cut Lines
+            Same("6846b96a-374b-45ae-ad0d-6a80b50afa65", 6, 4),   // Label
         };
 
         private static Gh1MigrationRule Same(string id, int inputs, int outputs) => Gh1MigrationRule.Identity(id, id, inputs, outputs);

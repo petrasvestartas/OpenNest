@@ -17,7 +17,7 @@ namespace opennest_commands
     // CLASSIFICATION (one mixed pick): a planar SURFACE becomes a part (outer loop = border, inner loops =
     // holes); a closed CURVE becomes a part border (closed curves inside it = holes); ANY other object that
     // sits inside a part's border becomes an ATTRIBUTE that travels with that part. Holes are kept empty by the
-    // solver. Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes, with a
+    // solver. Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes / opennest_labels, with a
     // sublayer per source layer, preserving each object's color / material / name / groups. The solve runs on a
     // BACKGROUND thread (UI pumped) so Rhino never freezes.
     [System.Runtime.InteropServices.Guid("c2e7b4d8-5a16-4e93-bf02-9d3c1a76e548")]
@@ -32,7 +32,9 @@ namespace opennest_commands
         static readonly string[] Engines = { "NFP", "Collision", "Constructive" };
         static int s_nfpRot = 8, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
         static double s_spacing = 0;       // NFP and Constructive
+        static bool s_labels = false;      // name or number on every part
         static bool s_nfpAllRot = true, s_nfpInputOrder = false;
+        const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
         // Rhino options have no tooltip, so this is printed when InputOrder is switched on.
         const string InputOrderHelp = "InputOrder: Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order. The order supplied is the order the parts were picked in.";
         static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 0;
@@ -251,6 +253,8 @@ namespace opennest_commands
                 int sheetLayer   = EnsureLayer(doc, "opennest_sheets",     Guid.Empty, System.Drawing.Color.Gray);
                 int outlineParent = EnsureLayer(doc, "opennest_outlines",   Guid.Empty, System.Drawing.Color.Black);
                 int attrParent    = EnsureLayer(doc, "opennest_attributes", Guid.Empty, System.Drawing.Color.DimGray);
+                var labels = s_labels ? Labels(doc, geoLocal, parts, counterToPart) : new Dictionary<(int, int), Curve[]>();
+                int labelLayer = labels.Count > 0 ? EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) : -1;
                 int baked = 0;
                 var placedBB = BoundingBox.Empty;   // union of placed part outlines -> which sheets were used
 
@@ -287,6 +291,13 @@ namespace opennest_commands
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
                         }
 
+                        if (labels.TryGetValue((i, k), out Curve[] text))
+                            foreach (var c in text)
+                            {
+                                var id = doc.Objects.AddCurve(c, new ObjectAttributes { LayerIndex = labelLayer });
+                                if (id != Guid.Empty) { guids.Add(id); baked++; }
+                            }
+
                         // group this placed part instance (outline + its attributes) together
                         if (guids.Count > 0) doc.Groups.Add($"opennest_part_{i}_{k}", guids);
                     }
@@ -298,6 +309,30 @@ namespace opennest_commands
             }
             finally { doc.EndUndoRecord(undo); }
             return Result.Success;
+        }
+
+        // The label of every placed part: the name of its Rhino object, or its number in the order the parts were picked, from 1.
+        private static Dictionary<(int, int), Curve[]> Labels(RhinoDoc doc, nest_geo geo, List<Part> parts, Dictionary<int, int> counterToPart)
+        {
+            var order = parts.Select(p => p.PickIndex).OrderBy(k => k).ToList();
+            var labelled = geo.boundary_sorted.Select((rings, i) =>
+            {
+                Part part = parts[counterToPart[rings[0].Item1]];
+                return new OpenNestCore.PartLabels.Part
+                {
+                    Rings = part.Rings, Markings = part.Attrs.Select(a => a.Geom).OfType<Curve>().ToArray(),
+                    Number = order.IndexOf(part.PickIndex), Copies = geo.xforms[i].Count
+                };
+            }).ToList();
+            var names = new string[parts.Count];
+            foreach (var part in parts)
+            {
+                int number = order.IndexOf(part.PickIndex);
+                names[number] = string.IsNullOrWhiteSpace(part.Attr?.Name) ? (number + 1).ToString() : part.Attr.Name;
+            }
+            var result = OpenNestCore.PartLabels.Run(labelled, geo.xforms, names, 0, 0, false, doc.ModelAbsoluteTolerance);
+            if (result.TooSmall.Count > 0) RhinoApp.WriteLine("OpenNest: too small for a label: " + string.Join(", ", result.TooSmall) + ".");
+            return result.Items.ToDictionary(l => (l.Part, l.Copy), l => l.Curves);
         }
 
         private static int SafeGen(nest_lib.rhino_example n) { try { return n.CurrentGeneration; } catch { return 0; } }
@@ -429,6 +464,7 @@ namespace opennest_commands
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
                 var otInputOrder = new OptionToggle(s_nfpInputOrder, "No", "Yes");
                 var oiStarts = new OptionInteger(s_colStarts, 1, 64);
+                var otLabels = new OptionToggle(s_labels, "Off", "On");
                 var oiPoles = new OptionInteger(s_colPoles, 4, 64);
                 var odSeconds = new OptionDouble(s_conSeconds, 1, 86400);
                 var oiThreads = new OptionInteger(s_conThreads, 1, 32);
@@ -474,7 +510,11 @@ namespace opennest_commands
                     oFit = go.AddOptionList("Fit", new[] { "OneSheet", "AllParts" }, s_colFit);
                 }
 
+                go.AddOptionToggle("Labels", ref otLabels);
+
                 var res = go.GetMultiple(1, 0);
+                if (otLabels.CurrentValue && !s_labels) RhinoApp.WriteLine(LabelsHelp);
+                s_labels = otLabels.CurrentValue;
 
                 if (eng == NFP)
                 {

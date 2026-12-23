@@ -68,6 +68,35 @@ internal static class Program
             return string.Join(" ", geo.boundary_sorted.Select(g => g[0].Item1)) == "0 2 4"
                 && string.Join(" ", geo.geometry_sorted.Select(g => g[1])) == "10 12 14";
         });
+        Test("Label: numbers follow the input, holes not counted, also in merged geometry", () =>
+        {
+            nest_rhino_lib.nest_geo Geo(int outlines, params int[] largestFirst)
+            {
+                var geo = new nest_rhino_lib.nest_geo();
+                foreach (int outline in largestFirst)
+                {
+                    geo.boundary_sorted.Add(new List<Tuple<int, Polyline, BoundingBox, Curve>> { Tuple.Create(outline, (Polyline)null, new BoundingBox(), (Curve)null) });
+                    geo.geometry_sorted.Add(new List<int> { outline });
+                }
+                for (int k = 0; k < outlines; k++) { geo.geometry.Add(null); geo.copies.Add(1); }
+                return geo;
+            }
+            string Say(nest_rhino_lib.nest_geo geo) => string.Join(" ", geo.numbers());
+            var plates = Geo(5, 3, 0, 2);   // outlines 1 and 4 are holes
+            var known = Geo(2, 1, 0);
+            known.part_numbers.AddRange(new[] { 0, 2 });   // the outline between them was left out
+            return Say(plates) == "2 0 1" && Say(known) == "2 0" && Say(nest_rhino_lib.nest_geo.Merge(new List<nest_rhino_lib.nest_geo> { known, plates })) == "2 0 5 3 4";
+        });
+        Test("Label: transforms go to the copies of their part, others are refused; a wrong number of names is told", () =>
+        {
+            var parts = new[] { 2, 0, 1 }.Select((copies, i) => new OpenNestCore.PartLabels.Part { Copies = copies, Number = i }).ToList();
+            var moves = new[] { 5.0, 6.0, 7.0 }.Select(x => { var t = new Transform(1.0); t.M03 = x; return t; }).ToList();
+            var split = OpenNestCore.PartLabels.Split(parts, moves);
+            return string.Join("|", split.Select(p => string.Join(" ", p.Select(t => t.M03)))) == "5 6||7"
+                && OpenNestCore.PartLabels.Split(parts, moves.Take(2).ToList()) == null
+                && OpenNestCore.PartLabels.NamesNote(parts, new[] { "a", "b", "c" }) == null && OpenNestCore.PartLabels.NamesNote(parts, new[] { "a" }) == null
+                && OpenNestCore.PartLabels.NamesNote(parts, new[] { "a", "b" }).Contains("repeat") && OpenNestCore.PartLabels.NamesNote(parts, new string[4]).Contains("not used");
+        });
         Test("boundary of a surface: missing, doubled and open edges are found", () =>
         {
             // a frame: vertices 0-3 the outline, 4-7 the hole

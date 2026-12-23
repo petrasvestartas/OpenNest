@@ -107,6 +107,25 @@ namespace OpenNestCore
                                               int max_points, int[] out_points, int max_shared, int[] out_shared,
                                               out CutReport report);
 
+        // ---- labels, see PartLabels ----
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Label
+        {
+            public double x, y, dx, dy, height;
+            public int state, reserved;   // state 0 no room, 1 inside the part, 2 beside it
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_place_labels(int part_count, int[] line_counts, int[] sizes, double[] xy, int[] kinds,
+                                                 double[] text_boxes, double height, double min_height, [Out] Label[] labels,
+                                                 double[] out_heights);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_move_label(ref Label label, ref Placement move, out Label result);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_labels_beside(int part_count, int[] line_counts, int[] sizes, double[] xy, int label_count,
+                                                  int[] label_parts, double[] text_boxes, [In, Out] Label[] labels);
+
         // ---- nesting jobs, see NestJob ----
 
         internal sealed class JobHandle : SafeHandle

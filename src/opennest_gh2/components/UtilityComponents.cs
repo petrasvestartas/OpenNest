@@ -81,4 +81,67 @@ namespace opennest_gh2.components
             access.SetTwig(4, cut.Shared.ToArray());
         }
     }
+
+    // A name or number on every part, as single-line curves for engraving.
+    [IoId("6846b96a-374b-45ae-ad0d-6a80b50afa65")]
+    public sealed class LabelComponent : Component
+    {
+        public LabelComponent() : base(new Nomen("Label", "A name or number on every nested part, as single-line curves to engrave.", "OpenNest", "Util")) { }
+        public LabelComponent(IReader reader) : base(reader) { }
+        protected override IIcon IconInternal => NestIcon.Load("label");
+
+        protected override void AddInputs(InputAdder inputs)
+        {
+            inputs.AddGeneric("Geometry", "Geometry", "The parts you give to the solver: the output of a Geometry component. For OpenNest1 the same curves as in its Geo input.", Access.Tree);
+            inputs.AddTransform("Transforms", "Transforms", "Optional: the Transforms output of the solver, so that the labels lie on the nested parts. Empty (default) = on the parts as drawn.", Access.Tree, Requirement.MayBeMissing);
+            inputs.AddText("Names", "Names", "Optional: one text per part, in the order of your outlines (a shorter list repeats). In a flat list of outlines, holes do not count.\nEmpty (default) = the number of the part, from 0, and with several copies also the number of the copy: 12.3.", Access.Tree, Requirement.MayBeMissing);
+            inputs.AddNumber("Size", "Size", "Text height in model units. Parts with less room get a smaller text. 0 (default) = automatic, about 1/8 of the middle part size.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddNumber("Smallest", "Smallest", "Smallest text height in model units. Parts without room for it get no label. 0 (default) = a quarter of Size.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddBoolean("Beside", "Beside", "Parts that are too small. False (default) = no label, and a remark names them. True = the label, with height Smallest, in the free space next to the part; look whether it is still on the sheet.", Access.Tree, Requirement.MayBeMissing).Set(false);
+        }
+        protected override void AddOutputs(OutputAdder outputs)
+        {
+            outputs.AddCurve("Curves", "Curves", "The labels as single-line curves, one branch per label: {part; copy}. Give them their own layer or laser setting.", Access.Tree);
+            outputs.AddText("Text", "Text", "The labels as text.", Access.Twig);
+            outputs.AddPlane("Planes", "Planes", "Middle and reading direction of every text, for another font.", Access.Twig);
+            outputs.AddNumber("Heights", "Heights", "Height of every text, in model units.", Access.Twig);
+        }
+
+        protected override void Process(IDataAccess access)
+        {
+            var items = NestGh2Util.All<object>(access, 0);
+            var geometry = items.OfType<nest_rhino_lib.nest_geo>().ToList();
+            var parts = geometry.Count > 0
+                ? OpenNestCore.PartLabels.Parts(nest_rhino_lib.nest_geo.Merge(geometry))
+                : items.OfType<Curve>().Where(c => c.IsClosed).Select((c, i) => new OpenNestCore.PartLabels.Part { Rings = new[] { c }, Number = i }).ToList();
+            if (parts.Count == 0) { access.AddWarning("No parts", "Connect a Geometry component, or closed curves."); return; }
+
+            List<List<Transform>> moves = null;
+            if (Parameters.Input(1).Inputs.Count > 0)
+            {
+                var transforms = NestGh2Util.All<Transform>(access, 1);
+                if (transforms.Count == 0) return;   // the solver is not done yet
+                moves = OpenNestCore.PartLabels.Split(parts, transforms);
+                if (moves == null)
+                {
+                    access.AddWarning("Other parts", transforms.Count + " transforms do not fit " + parts.Sum(p => p.Copies) + " parts with their copies. Connect the same Geometry as the solver has.");
+                    return;
+                }
+            }
+
+            var names = NestGh2Util.All<string>(access, 2);
+            string note = OpenNestCore.PartLabels.NamesNote(parts, names);
+            if (note != null) access.AddRemark("Names", note);
+            bool beside = NestGh2Util.First(access, 5, false);
+            access.GetTolerance(out double tolerance);
+            var labels = OpenNestCore.PartLabels.Run(parts, moves, names, NestGh2Util.First(access, 3, 0.0), NestGh2Util.First(access, 4, 0.0), beside, tolerance);
+            if (labels.Remark(beside) != null) access.AddRemark("Too small", labels.Remark(beside));
+
+            NestGh2Util.SetTree(access, 0, Garden.TreeFromUnchecked(labels.Items.Select(l => new Grasshopper2.Data.Path(l.Part, l.Copy)),
+                                                                    labels.Items.Select(l => Garden.TwigFromList(l.Curves))));
+            access.SetTwig(1, labels.Items.Select(l => l.Text).ToArray());
+            access.SetTwig(2, labels.Items.Select(l => l.Plane).ToArray());
+            access.SetTwig(3, labels.Items.Select(l => l.Height).ToArray());
+        }
+    }
 }

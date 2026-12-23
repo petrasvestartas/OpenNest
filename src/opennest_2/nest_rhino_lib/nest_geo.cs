@@ -52,6 +52,18 @@ namespace nest_rhino_lib
         // may only use N discrete orientations (360/N step; 1 = fixed, no rotation).
         public List<int> rotations;
 
+        // Place of a part in the user's input, holes not counted; index-aligned with copies. Empty: see numbers.
+        public List<int> part_numbers = new List<int>();
+
+        // The number of every part, in the order of boundary_sorted. It stays when the largest part goes first.
+        public List<int> numbers()
+        {
+            var outer = boundary_sorted.Select(part => part[0].Item1).ToList();
+            if (part_numbers.Count == copies.Count && copies.Count > 0) return outer.Select(k => part_numbers[k]).ToList();
+            var order = outer.OrderBy(k => k).ToList();
+            return outer.Select(k => order.IndexOf(k)).ToList();
+        }
+
         // A remark for the user about how Copies or Rotations were read; null = none.
         public string input_note;
 
@@ -824,6 +836,7 @@ namespace nest_rhino_lib
                 indices = this.indices,
                 copies = this.copies,
                 rotations = this.rotations,
+                part_numbers = this.part_numbers,
                 attributes = this.attributes,
                 geometry_sorted = this.geometry_sorted,
                 boudary_indices_non_sorted = this.boudary_indices_non_sorted
@@ -1360,7 +1373,7 @@ namespace nest_rhino_lib
             nest_geo combined = new nest_geo();
             
             // Track the offset needed for indices when merging
-            int geometryIndexOffset = 0;
+            int geometryIndexOffset = 0, partOffset = 0;
             
             // Process each nest_geo instance
             foreach (nest_geo source in nestGeos)
@@ -1386,6 +1399,14 @@ namespace nest_rhino_lib
                     combined.rotations.AddRange(source.rotations);
                 else
                     for (int ri = 0; ri < source.copies.Count; ri++) combined.rotations.Add(0);
+
+                // The parts of this source are counted on from those before.
+                var numbers = source.numbers();
+                var each = new int[source.copies.Count];
+                for (int part = 0; part < numbers.Count; part++)
+                    foreach (var ring in source.boundary_sorted[part]) each[ring.Item1] = partOffset + numbers[part];
+                combined.part_numbers.AddRange(each);
+                if (numbers.Count > 0) partOffset += numbers.Max() + 1;
                 
                 // Handle indices with offset
                 foreach (int index in source.indices)
