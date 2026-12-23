@@ -45,6 +45,16 @@ internal static class Program
             report.left_out("{0} 1", "empty");
             return quiet && report.text("curves were") == "1 of 2 curves were left out: {0} 1 (empty).";
         });
+        Test("Copies and Rotations of a flat list: one value per part", () =>
+        {
+            string Read(params int[] values)   // plate, its hole, disc, ring, its hole
+            {
+                var each = nest_rhino_lib.nest_geo_util.per_part(values.ToList(), new[] { false, true, false, false, true }, 7);
+                return each == null ? "per outline" : string.Join(" ", each);
+            }
+            return Read() == "7 0 7 7 0" && Read(4) == "4 0 4 4 0" && Read(4, 1) == "4 0 1 4 0" && Read(1, 2, 3) == "1 0 2 3 0"
+                && Read(1, 2, 3, 4) == "1 0 2 3 0" && Read(1, 9, 2, 3, 9) == "per outline" && Read(4, 4, 4, 4, 4) == "4 0 4 4 0";
+        });
         Test("Keep Order: parts in the order of the input, their geometry with them", () =>
         {
             var geo = new nest_rhino_lib.nest_geo();

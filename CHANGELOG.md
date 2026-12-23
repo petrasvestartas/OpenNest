@@ -13,6 +13,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Grasshopper 2: the plane of Project to Plane has its origin in the middle of the polygon. Before, it could lie beside it.
 - Cut Lines: measured with OpenNestConstructive as well. OpenNest2 stays the first choice; see [Which solver](docs/components/cut_lines.md#which-solver).
 - OpenNest3D: the preview draws the edges of the placed parts, so they are visible in wireframe views too.
+- Geometry with a flat list of outlines: **Copies** and **Rotations** take one value per part, holes are not counted, in both Grasshoppers and
+  for all three solvers. A list with one value for every outline, holes included, still works as before and shows a remark. A shorter list
+  of different values now repeats over the parts, so such a definition with holes can give another result.
 
 ## [2.99.0.0] - 2026-12-23
 - **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into

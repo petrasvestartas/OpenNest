@@ -32,10 +32,10 @@ namespace opennest_gh2.components
         {
             inputs.AddNumber("Simplify", simplifyCode, "0 = keep all vertices (default); x>0 = simplify, curves are divided into pieces of about this length (faster; keep it small compared with the notches other parts must fit into); x<0 = automatic, straight runs are merged.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddBoolean("Hull", "H", "Replace each part's NESTING boundary with its convex hull: faster, but it closes all notches.", Access.Tree, Requirement.MayBeMissing).Set(false);
-            inputs.AddInteger("Copies", "C", "Copies per part (one value, or one per part).", Access.Tree, Requirement.MayBeMissing).Set(1);
+            inputs.AddInteger("Copies", "C", "Copies per part (one value, or one per part). In a flat list of outlines, holes do not count.", Access.Tree, Requirement.MayBeMissing).Set(1);
             inputs.AddNumber("Offset", "O", "Nesting clearance (model units; 0 = off). Outer grows / holes shrink by this value, so the gap between two parts is 2 x Offset — the ORIGINAL curves are still what get placed/output.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddInteger("Rotations", "R",
-                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats). In a flat list of outlines, holes do not count.\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps); 1 = fixed, no rotation.\n" +
                 "Lets rectangular parts stay at 4 orientations while freeform parts rotate freely in ONE nest.",
@@ -76,6 +76,7 @@ namespace opennest_gh2.components
                 attributes.Ports, Parameters.InputCount - first);
             access.Solution.Token.ThrowIfCancellationRequested();
 
+            if (geometry.input_note != null) access.AddRemark("One value per outline", geometry.input_note);
             int keepOrder = IndexOfInput(KEEP_ORDER);
             if (keepOrder > 0 && NestGh2Util.First(access, keepOrder, false)) geometry.restore_input_order();
             double offset = NestGh2Util.First(access, OFFSET, 0.0);

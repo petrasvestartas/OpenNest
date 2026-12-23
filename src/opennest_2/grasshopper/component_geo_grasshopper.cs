@@ -59,10 +59,10 @@ namespace opennest_2
             pManager.AddGeometryParameter( "Outlines", "Outlines", "Closed curves OR planar surfaces (cast per type internally).\nFor parts with holes, put each part (outline and its holes) in its own data-tree branch.\nIn a flat list, a curve inside another curve is taken as its hole.", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Simplify", "Simplify", "How curves become polygons for nesting (your original curves are returned).\n0 = keep every vertex; curves are sampled finely.\nx>0 = simplify: curves are divided into pieces of about this length and smaller details are dropped. Faster to nest; keep it small compared with the notches other parts must fit into.\nx<0 = automatic: curves are sampled finely and straight runs are merged (the size of the number has no effect).", GH_ParamAccess.item,  -100);
             pManager.AddBooleanParameter("Hull", "Hull", "Replace each outline with its convex hull for nesting: faster, but it closes all notches, so no part can use them.", GH_ParamAccess.item, false );
-            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part: one value for all parts, or one per part (a shorter list repeats). Empty = 1.", GH_ParamAccess.list);
+            pManager.AddIntegerParameter("Copies", "Copies", "Number of copies per part: one value for all parts, or one per part (a shorter list repeats). In a flat list of outlines, holes do not count. Empty = 1.", GH_ParamAccess.list);
             pManager.AddNumberParameter("Offset", "Offset", "Clearance offset for NESTING only (model units; 0 = OFF, fast).\nEach outline grows by this value and its holes shrink by it, so the gap between two parts is 2 x Offset.\nThe ORIGINAL curves are still what get placed/output.", GH_ParamAccess.item, 0);
             pManager.AddIntegerParameter("Rotations", "Rotations",
-                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats).\n" +
+                "OPTIONAL per-part rotation limit: one value for all parts, or one per part (a shorter list repeats). In a flat list of outlines, holes do not count.\n" +
                 "Empty / 0 = part inherits the solver's global Rotations setting (default).\n" +
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).\n" +
@@ -296,7 +296,7 @@ namespace opennest_2
 
 
 
-            // Rotations are repeated over the parts inside geo_to_nest_geo (expand_rotations).
+            // geo_to_nest_geo spreads Copies and Rotations over the parts; in a flat list holes do not count.
 
 
 
@@ -305,6 +305,7 @@ namespace opennest_2
             //Solution. Flat list => hard_coded_input:false => identify_groups auto-pairs outer rings with
             //the smaller rings they contain (big rect + smaller rect inside = one part with a hole).
             nest_geo = nest_rhino_lib.nest_geo_util.geo_to_nest_geo(curves, copies, simplify_parameters, attributes_geometries, !flatList, rotations, attr_ports, attrPortCount);
+            if (nest_geo.input_note != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, nest_geo.input_note);
             if (keep_order) nest_geo.restore_input_order();
             if (offset_distance != 0) nest_geo.offset_nesting_boundary(offset_distance);   // 0 = skip entirely (fast)
 
