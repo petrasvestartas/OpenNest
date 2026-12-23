@@ -94,7 +94,7 @@
 
 @media (max-width: 44em) {
   .ghp-head { min-height: 84px; padding: 10px 12px; } .md-typeset .ghp-head .ghp-say { font-size: 14.5px; line-height: 1.45; } .ghp-canvas { height: 300px; } .ghp-view { height: 270px; }
-  .ghp-bar { padding: 9px 12px; } .gh-player .ghp-b { height: 42px; } .gh-player .ghp-b[data-a="back"] span, .gh-player .ghp-b[data-a="again"] span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .gh-player .ghp-main { flex: 1; } .ghp-dots { order: 5; flex-basis: 100%; } .gh-player .ghp-c button { height: 38px; }
+  .ghp-bar { padding: 9px 12px; } .gh-player .ghp-b { height: 42px; } .gh-player .ghp-b[data-a="back"] span, .gh-player .ghp-b[data-a="again"] span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .gh-player .ghp-main { flex: 1; min-width: 104px; padding: 0 8px; } .gh-player .ghp-quiet { padding: 0 9px; } .ghp-dots { order: 5; flex-basis: 100%; } .gh-player .ghp-c button { height: 38px; }
   .ghp-laser .ghp-seg { width: 100%; } .gh-player .ghp-laser .ghp-seg button { flex: 1 1 auto; height: auto; min-height: 40px; padding: 4px 8px; font-size: 13px; line-height: 1.25; } .gh-player .ghp-zoom button { width: 36px; height: 34px; }
   .ghp-card { bottom: 8px; top: auto !important; max-height: 82%; width: calc(100% - 16px); } .ghp-try { padding: 12px; }
   .gh-player.big .ghp-stage { grid-template-columns: 1fr; grid-template-rows: 1.15fr 1fr; } .gh-player.big .ghp-view { border-left: 0; border-top: 1px solid #c9c8c4; }
