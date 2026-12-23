@@ -802,8 +802,8 @@ bool fitsLaterSheet(Individual& all, const std::shared_ptr<NFP>& part, const std
 
 // The width the parts of a sheet take and the score of the sheet, measured on the finished sheet. The search
 // compares individuals by it where the score of the last placement step is not the measure wanted.
-void measureSheet(const OpenSheet& on, const NestConfig& config, bool ownFitnessWeight,
-                  std::optional<double>& minwidth, std::optional<double>& minarea) {
+struct SheetMeasure { double width, score; };
+SheetMeasure measureSheet(const OpenSheet& on, const NestConfig& config, bool ownFitnessWeight) {
     NFP allPtsFinal;
     for (size_t i = 0; i < on.placed.size(); i++) {
         for (int j = 0; j < on.placed[i]->length(); j++) {
@@ -813,12 +813,9 @@ void measureSheet(const OpenSheet& on, const NestConfig& config, bool ownFitness
         }
     }
     auto bounds = GeometryUtil::getPolygonBounds(allPtsFinal);
-    minwidth = bounds.width;
-    if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::bottomLeft) {
-        minarea = 2.0 * bounds.width + (ownFitnessWeight ? config.fitnessHeightWeight : config.heightWeight) * bounds.height;
-    } else {
-        minarea = bounds.width * bounds.height;
-    }
+    if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::bottomLeft)
+        return {bounds.width, 2.0 * bounds.width + (ownFitnessWeight ? config.fitnessHeightWeight : config.heightWeight) * bounds.height};
+    return {bounds.width, bounds.width * bounds.height};
 }
 
 } // namespace
@@ -1015,7 +1012,9 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         const bool ownFitnessWeight = !std::isnan(config.fitnessHeightWeight) && !config.faithful;
         if (!on.placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful) || config.strictOrder ||
                                 config.placementType == PlacementTypeEnum::bottomLeft)) {
-            measureSheet(on, config, ownFitnessWeight, minwidth, minarea);
+            const SheetMeasure measure = measureSheet(on, config, ownFitnessWeight);
+            minwidth = measure.width;
+            minarea = measure.score;
         }
 
         // A sheet costs its area when it takes a part. One that takes none is skipped: it costs nothing when a later
