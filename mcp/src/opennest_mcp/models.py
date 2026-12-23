@@ -40,7 +40,7 @@ class PartIn(Input):
         le=360,
         description="Turn the part by this many degrees first; its rotation limit counts from there. For grain: turn all parts so that their grain is horizontal like that of the sheet, then rotations 2.",
     )
-    name: str | None = Field(None, max_length=80, description="Name shown in the result.")
+    name: str | None = Field(None, max_length=80, description="Name shown in the result. Up to 4 letters or digits, as 7 or A3, are also written on the part in the picture.")
 
 
 class SheetIn(Input):
@@ -181,7 +181,7 @@ class CompareResult(BaseModel):
 class PartInfo(BaseModel):
     part: int
     name: str
-    layer: str
+    layer: str = Field(description="Layer of the outline. Holes and marks may be on others, see layers and notes.")
     width: float
     height: float
     area: float
@@ -210,7 +210,7 @@ class InspectResult(BaseModel):
     units: str = Field(description="Unit of the lengths in this result, empty if unknown.")
     width: float
     height: float
-    layers: dict[str, int] = Field(description="Closed outlines on each layer.")
+    layers: dict[str, int] = Field(description="Closed outlines of parts and holes on each layer of the drawing.")
     parts: list[PartInfo] = Field(description="At most 200.")
     part_count: int
     sheets: list[SheetInfo]

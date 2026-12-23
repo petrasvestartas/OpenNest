@@ -137,6 +137,7 @@ async def test_files_in_and_out(tmp_path, bracket_dxf, units, factor):
     async with connect() as client:
         seen = (await call(client, "inspect_parts", {"file": str(bracket_dxf)})).structured_content
         assert seen["units"] == "mm" and seen["part_count"] == 4 and seen["ready"]
+        assert seen["layers"]["holes"] == 2 and sum(seen["layers"].values()) == 6 and any("1 on layer engrave" in n for n in seen["notes"])
         files = [str(tmp_path / f"out.{e}") for e in ("dxf", "svg", "pb", "json", "png")]
         job = {
             "file": str(bracket_dxf),
