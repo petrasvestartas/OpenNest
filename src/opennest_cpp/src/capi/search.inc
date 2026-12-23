@@ -416,6 +416,7 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
 // One search with the job as it is: rectangles alone go to the rectangle packer, everything else to the genetic
 // search. Returns the number of placed copies.
 int search(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
+    g_searches++;
     if (!g_quiet) clearPolled();
 
     // In-generation budget/cancel enforcement: arm NfpWorker's deadline so the heavy loops

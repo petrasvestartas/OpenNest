@@ -8,6 +8,7 @@ std::atomic<bool>       g_cancel{false};
 thread_local int       g_depth = 0;            // nfp_nest_ex within nfp_nest_ex
 std::atomic<long long>  g_progress{0};
 std::atomic<double>     g_fitness{0.0};
+std::atomic<long long>  g_searches{0};          // searches run since the library was loaded (search()), for tests
 
 struct Snapshot {
     std::mutex mtx;
@@ -108,4 +109,40 @@ constexpr int kStageSkipped = -2;
 
 constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
 
+// The smallest width of a ring: the least distance between two parallel lines that hold it. It does not change when
+// the ring is turned, and what lies inside another ring is never wider than that ring: a sure test for "cannot fit".
+double leastWidth(const double* ring, int n) {
+    std::vector<std::pair<double, double>> p(n), hull;
+    for (int k = 0; k < n; k++) p[k] = {ring[2 * k], ring[2 * k + 1]};
+    std::sort(p.begin(), p.end());
+    p.erase(std::unique(p.begin(), p.end()), p.end());
+    if (p.size() < 3) return 0.0;
+    const auto cross = [](const std::pair<double, double>& o, const std::pair<double, double>& a, const std::pair<double, double>& b) {
+        return (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first);
+    };
+    for (int pass = 0; pass < 2; pass++) {
+        const size_t start = hull.size();
+        for (size_t k = 0; k < p.size(); k++) {
+            const auto& q = pass == 0 ? p[k] : p[p.size() - 1 - k];
+            while (hull.size() >= start + 2 && cross(hull[hull.size() - 2], hull.back(), q) <= 0) hull.pop_back();
+            hull.push_back(q);
+        }
+        hull.pop_back();
+    }
+    double least = std::numeric_limits<double>::infinity();
+    for (size_t k = 0; k < hull.size(); k++) {
+        const auto &u = hull[k], &v = hull[(k + 1) % hull.size()];
+        const double len = std::hypot(v.first - u.first, v.second - u.second);
+        if (!(len > 0)) continue;
+        double far = 0;
+        for (const auto& q : hull) far = std::max(far, std::fabs(cross(u, v, q)) / len);
+        least = std::min(least, far);
+    }
+    return std::isfinite(least) ? least : 0.0;
+}
+
 } // namespace
+
+namespace nfp_capi {
+long long searchesRun() { return g_searches.load(); }
+}

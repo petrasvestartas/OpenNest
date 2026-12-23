@@ -11,6 +11,34 @@
 
 namespace {
 
+// A job with more area of parts than of sheets: the further searches run with 1/kOverfullShare of their
+// generations. Measured on public strips cut into two sheets: see CHANGELOG 2.108.
+constexpr int kOverfullShare = 4;
+
+struct Box { double width, height; };
+
+// The box around a ring turned by `degrees`.
+Box boxAt(const double* ring, int n, double degrees) {
+    const double co = std::cos(degrees * kRadPerDegree), si = std::sin(degrees * kRadPerDegree);
+    double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+    for (int k = 0; k < n; k++) {
+        const double x = co * ring[2 * k] - si * ring[2 * k + 1], y = si * ring[2 * k] + co * ring[2 * k + 1];
+        x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y);
+    }
+    return {x1 - x0, y1 - y0};
+}
+
+// False when the ring is larger than every box at each of its `steps` angles: then no search can place it.
+bool fitsABox(const double* ring, int n, int steps, const std::vector<Box>& boxes) {
+    constexpr double kPlay = 1.0 + 1e-9;
+    for (int s = 0; s < std::min(steps, 3600); s++) {
+        const Box b = boxAt(ring, n, 360.0 * s / steps);
+        for (const Box& sheet : boxes)
+            if (b.width <= sheet.width * kPlay && b.height <= sheet.height * kPlay) return true;
+    }
+    return false;
+}
+
 // The trial arrays with their own counters for one more search.
 Layout into(Layout trial, int* sheets, double* fitness) {
     trial.n_sheets = sheets;
@@ -39,13 +67,30 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
         for (int k = 0; k < n; k++) twice += ring[2 * k] * ring[2 * ((k + 1) % n) + 1] - ring[2 * ((k + 1) % n)] * ring[2 * k + 1];
         return std::fabs(0.5 * twice);
     };
+    // Sheets by area, largest first, and the box of every sheet.
+    std::vector<double> sheet_areas;
+    std::vector<Box> sheet_boxes;
+    {
+        const double* ring = job.sheet_xy;
+        for (int i = 0; i < job.sheet_count; ring += 2 * job.sheet_vertex_counts[i], i++) {
+            sheet_areas.push_back(areaOf(ring, job.sheet_vertex_counts[i]));
+            sheet_boxes.push_back(boxAt(ring, job.sheet_vertex_counts[i], 0.0));
+        }
+        std::sort(sheet_areas.rbegin(), sheet_areas.rend());
+    }
+    // Parts whose box is larger than the box of every sheet at each of their angles stay out whatever is
+    // searched: they do not count as left out and their area asks for no sheet.
     double parts_area = 0;
+    int hopeless = 0;
     {
         const double* ring = job.part_xy;
         for (int i = 0; i < job.part_count; ring += 2 * job.part_vertex_counts[i], i++) {
-            total += std::max(0, job.part_quantities[i]);
+            const int copies = std::max(0, job.part_quantities[i]);
+            total += copies;
             points += job.part_vertex_counts[i];
-            parts_area += std::max(0, job.part_quantities[i]) * areaOf(ring, job.part_vertex_counts[i]);
+            const int steps = job.part_rotations && job.part_rotations[i] > 0 ? job.part_rotations[i] : std::max(1, params->rotations);
+            if (!fitsABox(ring, job.part_vertex_counts[i], steps, sheet_boxes)) hopeless += copies;
+            else parts_area += copies * areaOf(ring, job.part_vertex_counts[i]);
             if (job.part_hole_counts) hole_rings += job.part_hole_counts[i];
         }
     }
@@ -58,14 +103,14 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
     };
     for (int k = 0; k < total; k++) left += out.sheet_id[k] < 0;
     int used = sheetsOf(out.sheet_id), needed = 0;        // needed: the fewest sheets whose area holds the parts
-    {
-        std::vector<double> areas;
-        const double* ring = job.sheet_xy;
-        for (int i = 0; i < job.sheet_count; ring += 2 * job.sheet_vertex_counts[i], i++) areas.push_back(areaOf(ring, job.sheet_vertex_counts[i]));
-        std::sort(areas.rbegin(), areas.rend());
-        for (double room = 0; needed < job.sheet_count && room < parts_area; needed++) room += areas[needed];
-    }
-    if (rc < 0 || (left == 0 && used <= needed) || (inner.inputOrder != 0 && inner.inputOrder != 2) || g_cancel.load()) return rc;
+    double room = 0;
+    for (; needed < job.sheet_count && room < parts_area; needed++) room += sheet_areas[needed];
+    // More area of parts than of sheets: some parts stay out in any case and a further search can only exchange
+    // a few. It gets a quarter of the generations (kOverfullShare).
+    const bool overfull = room < parts_area;
+    const int share = overfull ? kOverfullShare : 1;
+    const auto open = [&] { return left - hopeless; };    // parts left out that a search could still place
+    if (rc < 0 || (open() <= 0 && used <= needed) || (inner.inputOrder != 0 && inner.inputOrder != 2) || g_cancel.load()) return rc;
     NfpParams fixed = *params;
     const bool timed = params->timeBudgetSecs > 0;       // then the further searches share what the first left of its time
     std::vector<double> xy(2 * static_cast<size_t>(points)), hxy(2 * static_cast<size_t>(hole_points));
@@ -94,17 +139,18 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
     };
     if (!timed || rest() >= 0.1 * params->timeBudgetSecs) {
         inner.exactFit = 2;
-        if (left == 0) fixed.generations = std::max(1, params->generations / 4);   // all placed: a short look for fewer sheets
+        if (open() <= 0) fixed.generations = std::max(1, params->generations / 4);   // all placed: a short look for fewer sheets
+        else fixed.generations = std::max(1, params->generations / share);
         fixed.timeBudgetSecs = timed ? 0.5 * rest() : 0.0;
         int sheets = 0;
         double fitness = 0;
         const int rc_b = solve(job, &fixed, &inner, into(trial, &sheets, &fitness));
         take(rc_b, sheets, fitness, 0);
     }
-    if (left == 0 || g_cancel.load()) return rc;
+    if (open() <= 0 || g_cancel.load()) return rc;
     inner.exactFit = 2;
     inner.blocks = 0;
-    fixed.generations = std::max(1, params->generations / 8);
+    fixed.generations = std::max(1, params->generations / (8 * share));
     fixed.timeBudgetSecs = timed ? std::max(0.02 * params->timeBudgetSecs, std::min(params->timeBudgetSecs / 16.0, rest())) : 0.0;
     {
         // First the plain grid: every part as the box around it. Parts that only touch at single points when
@@ -126,7 +172,7 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
                                &fixed, &inner, into(trial, &sheets, &fitness));
         take(rc_b, sheets, fitness, 0);
     }
-    for (int quarter = 0; quarter < 4 && left > 0 && !g_cancel.load(); quarter++) {
+    for (int quarter = 0; quarter < 4 && open() > 0 && !g_cancel.load(); quarter++) {
         if (timed && rest() < 0.05 * params->timeBudgetSecs) break;
         fixed.timeBudgetSecs = timed ? std::min(params->timeBudgetSecs / 16.0, rest()) : 0.0;
         const double *at = job.part_xy, *hole_at = job.part_hole_xy;

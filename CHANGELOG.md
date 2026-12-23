@@ -8,6 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNest1/2 is faster where its search for exact fits could not help: with more parts than the sheets hold about a third less
+  computing time (five public jobs on two sheets: 4.2 s before, 2.7 s now, the same number of parts placed), and no extra search for parts
+  that are larger than every sheet at each of their angles.
 - [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
   overview of all components. The guide for developers is now [DEVELOPING.md](DEVELOPING.md).
 - Grasshopper 2: the icons are black, as in Grasshopper 1 (white on a dark theme). They were grey.

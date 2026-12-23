@@ -334,6 +334,13 @@ def build_cases():
     c["sheets_shirts"] = ("sheets", lambda: strip_case("shirts", 0.3, 8))
     c["sheets_trousers"] = ("sheets", lambda: strip_case("trousers", 0.3, 8))
     c["full_shirts"] = ("sheets", lambda: strip_case("shirts", 0.3, 2))             # more parts than the sheets hold
+    c["full_trousers"] = ("full", lambda: strip_case("trousers", 0.3, 2))
+    c["full_jakobs2"] = ("full", lambda: strip_case("jakobs2", 0.3, 2))
+    c["full_marques"] = ("full", lambda: strip_case("marques", 0.3, 2))
+    c["full_dagli"] = ("full", lambda: strip_case("dagli", 0.3, 2))
+    c["full_swim"] = ("full", lambda: strip_case("swim", 0.3, 2))
+    c["full_rects"] = ("full", lambda: {"parts": [part(rect(300, 200), 11)], "sheets": sheets_of(600, 400, 2)})   # 8 fit exactly
+    c["full_rounded"] = ("full", lambda: {"parts": [part(ellipse(150, 100, 48), 6), part(rect(300, 200), 6)], "sheets": sheets_of(600, 400, 2)})
     # the jobs of the browser examples, and of opennest_job
     for name in ("Mixed", "Rectangles", "Curved", "Notched", "Triangles", "Frames"):
         c["web_" + name.lower()] = ("examples", lambda name=name: web_case(name))

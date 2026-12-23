@@ -34,7 +34,7 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
     const bool timed = params->timeBudgetSecs > 0;
 
     // the parts of the caller
-    struct Part { std::vector<double> outer; std::vector<std::vector<double>> holes; double area = 0; int own = 0; };
+    struct Part { std::vector<double> outer; std::vector<std::vector<double>> holes; double area = 0, width = 0; int own = 0; };
     std::vector<Part> parts(static_cast<size_t>(job.part_count));
     {
         const double *at = job.part_xy, *hole_at = job.part_hole_xy;
@@ -43,6 +43,7 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
             Part& p = parts[i];
             p.outer.assign(at, at + 2 * job.part_vertex_counts[i]);
             p.area = std::fabs(ringArea(at, job.part_vertex_counts[i]));
+            p.width = leastWidth(at, job.part_vertex_counts[i]);
             p.own = job.part_rotations ? std::max(0, job.part_rotations[i]) : 0;
             at += 2 * job.part_vertex_counts[i];
             for (int h = 0; h < job.part_hole_counts[i]; h++) {
@@ -85,6 +86,8 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
             if (timed && spent() > 0.15 * params->timeBudgetSecs) break;
             const Part& host = parts[hole.part];
             const int sheets = static_cast<int>(copies[hole.part].size());
+            // A part wider than the hole at every angle cannot go in, whatever its area: no search for it.
+            const double hole_width = leastWidth(host.holes[hole.hole].data(), static_cast<int>(host.holes[hole.hole].size() / 2));
             // what may go in: solid parts that are small enough and may stand at every angle the host may get
             std::vector<int> who, vc, qty, rot;
             std::vector<double> xy;
@@ -92,6 +95,7 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
             for (int j = 0; j < job.part_count && offered < 600; j++) {
                 const Part& p = parts[j];
                 if (j == hole.part || remaining[j] == 0 || !p.holes.empty() || p.area <= 0 || p.area > hole.area * (1.0 + 1e-9)) continue;
+                if (p.width > hole_width * (1.0 + 1e-9)) continue;
                 if (p.own > 0 && !(host.own > 0 && p.own % host.own == 0)) continue;
                 const double room = sheets * hole.area / p.area * (1.0 + 1e-9) + 1e-9;   // 16 parts that fill 4 holes are 16, not 15.99
                 const int count = std::min({remaining[j], room > 1e6 ? 1000000 : static_cast<int>(room), 600 - offered});

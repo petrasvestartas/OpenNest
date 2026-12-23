@@ -3,37 +3,6 @@
 
 namespace {
 
-// The smallest width of a ring: the least distance between two parallel lines that hold it.
-double leastWidth(const double* ring, int n) {
-    std::vector<std::pair<double, double>> p(n), hull;
-    for (int k = 0; k < n; k++) p[k] = {ring[2 * k], ring[2 * k + 1]};
-    std::sort(p.begin(), p.end());
-    p.erase(std::unique(p.begin(), p.end()), p.end());
-    if (p.size() < 3) return 0.0;
-    const auto cross = [](const std::pair<double, double>& o, const std::pair<double, double>& a, const std::pair<double, double>& b) {
-        return (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first);
-    };
-    for (int pass = 0; pass < 2; pass++) {
-        const size_t start = hull.size();
-        for (size_t k = 0; k < p.size(); k++) {
-            const auto& q = pass == 0 ? p[k] : p[p.size() - 1 - k];
-            while (hull.size() >= start + 2 && cross(hull[hull.size() - 2], hull.back(), q) <= 0) hull.pop_back();
-            hull.push_back(q);
-        }
-        hull.pop_back();
-    }
-    double least = std::numeric_limits<double>::infinity();
-    for (size_t k = 0; k < hull.size(); k++) {
-        const auto &u = hull[k], &v = hull[(k + 1) % hull.size()];
-        const double len = std::hypot(v.first - u.first, v.second - u.second);
-        if (!(len > 0)) continue;
-        double far = 0;
-        for (const auto& q : hull) far = std::max(far, std::fabs(cross(u, v, q)) / len);
-        least = std::min(least, far);
-    }
-    return std::isfinite(least) ? least : 0.0;
-}
-
 // True when the reduced ring `few` has closed a notch of `ring` that is at least `enter` wide. A slot no wider than the
 // allowance lies wholly within the allowance, so a reduced outline may bridge it or cut across it. Corners of the
 // drawn ring that end up under the reduced one (a hole: outside it) are buried. A run of buried corners that turns by
