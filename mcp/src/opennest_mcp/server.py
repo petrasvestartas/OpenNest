@@ -26,6 +26,7 @@ from . import __version__
 from . import cutting
 from . import drawing
 from . import engine
+from . import labels as texts
 from . import layout
 from . import output
 from .job import MAX_COPIES
@@ -43,6 +44,7 @@ from .models import CompareResult
 from .models import CutResult
 from .models import FileOptions
 from .models import InspectResult
+from .models import LabelKind
 from .models import Length
 from .models import NestResult
 from .models import PackResult
@@ -108,6 +110,13 @@ CutOnce = Annotated[
         "Tell the user: the cut width (kerf) cannot be compensated on a shared edge, both parts lose half of it; and parts can move once they are cut loose, so use tabs or hold them down."
     ),
 ]
+Labels = Annotated[
+    LabelKind,
+    Field(
+        description="Write names or numbers on the nested parts, as single lines for engraving: inside the part, clear of holes and edges, on layer LABELS of a .dxf or .svg. "
+        "numbers = part.copy as in the placements (3.2), or the part alone if there is one copy."
+    ),
+]
 CutTolerance = Annotated[
     Size | None,
     Field(
@@ -118,7 +127,7 @@ Outputs = Annotated[
     list[str] | None,
     Field(
         max_length=10,
-        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, and MARKS for engraving found in the input file; part numbers are not drawn; see cut_shared_once), .pb (session for laika_cpp and its viewer), "
+        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS for engraving found in the input file, LABELS with labels; see cut_shared_once), .pb (session for laika_cpp and its viewer), "
         ".json (complete layout, for validate_layout), .png (the picture).",
     ),
 ]
@@ -257,8 +266,8 @@ def cut_result(cut: cutting.CutLines) -> CutResult:
     )
 
 
-def _write(paths: list[Path], overwrite: bool, job: Job, placed: list[Placed], solver: str, cut: cutting.CutLines | None = None) -> list[str]:
-    data = [(path, output.render(path.suffix.lower(), job, placed, solver, cut)) for path in paths]
+def _write(paths: list[Path], overwrite: bool, job: Job, placed: list[Placed], solver: str, cut: cutting.CutLines | None = None, labels: texts.Labels | None = None) -> list[str]:
+    data = [(path, output.render(path.suffix.lower(), job, placed, solver, cut, labels)) for path in paths]
     for path, content in data:
         output.write(path, content, overwrite)
     return [str(path) for path in paths]
@@ -351,6 +360,7 @@ async def nest(
     input_order: InputOrder = False,
     cut_shared_once: CutOnce = False,
     cut_tolerance: CutTolerance = None,
+    labels: Labels = "none",
     time_limit: Annotated[float, Field(ge=1, le=MAX_SECONDS, description="Seconds to search. The solver may end earlier. Use 60 or more for a tight final layout.")] = 20,
     units: JobUnits = None,
     file_options: Options = None,
@@ -359,7 +369,7 @@ async def nest(
     threads: Threads = 2,
     picture: Picture = True,
 ) -> Annotated[CallToolResult, NestResult]:
-    """Place parts on sheets with little waste. Returns where every part goes, parts that did not fit and why, the use of every sheet, an independent check and a picture.
+    """Place parts on sheets with little waste. Returns where every part goes, parts that did not fit and why, the use and cut length of every sheet, an independent check and a picture.
 
     Example: parts=[{"width": 200, "height": 100, "copies": 10}, {"diameter": 60, "copies": 8}], sheets=[{"width": 1000, "height": 500, "count": 3}], spacing=2, units="mm"."""
     started = time.monotonic()
@@ -395,6 +405,7 @@ async def nest(
 
     check = await anyio.to_thread.run_sync(layout.check, job, placed)
     cut = await engine.cut_lines(job, placed, cut_tolerance) if cut_shared_once and placed and check.ok else None
+    written_on = await engine.label(job, placed, labels) if labels != "none" and placed and check.ok else None
 
     def finish() -> tuple[NestResult, bytes | None]:
         if cut:
@@ -414,9 +425,15 @@ async def nest(
                 notes.append(
                     f"The drawing has the lines to cut on layer {cutting.LAYER}, not the single parts, so validate_layout cannot check it. It reads the .json and .pb of this call."
                 )
+        if written_on and written_on.no_room:
+            few = written_on.no_room[:20]
+            more = f" and {len(written_on.no_room) - len(few)} more" if len(written_on.no_room) > len(few) else ""
+            notes.append(f"No room for a label on: {', '.join(few)}{more}.")
+        if written_on and written_on.unknown:
+            notes.append(f"The engraving font does not have {' '.join(written_on.unknown)}: a box is drawn instead. Use other names, or numbers.")
         written: list[str] = []
         if check.ok:
-            written = _write(paths, overwrite, job, placed, used, cut)
+            written = _write(paths, overwrite, job, placed, used, cut, written_on)
         elif paths:
             notes.append("The layout did not pass the check, so no files were written. Try solver nfp, or more time.")
         listed, left_out = _placements(placed)
@@ -426,21 +443,23 @@ async def nest(
             placed=len(placed),
             total=job.copies,
             sheets_used=len({p.sheet for p in placed}),
-            sheets=layout.sheet_use(job, placed),
+            sheets=layout.sheet_use(job, placed, cut),
             not_placed=layout.not_placed(job, placed),
             check=check,
             placements=listed,
             placements_left_out=left_out,
             cut=cut_result(cut) if cut else None,
+            no_label=written_on.no_room[:MAX_LISTED] if written_on else [],
             files=written,
             seconds=round(time.monotonic() - started, 1),
             notes=notes,
         )
-        return result, output.picture(job, placed, cut=cut) if picture else None
+        return result, output.picture(job, placed, cut=cut, labels=written_on) if picture else None
 
     result, png = await anyio.to_thread.run_sync(finish)
     lines = [f"{result.placed} of {result.total} parts placed on {result.sheets_used} sheet(s) with {used} in {result.seconds:g} s."]
-    lines += [f"Sheet {s.sheet}: {s.parts} parts, {s.used_percent:g} % used" for s in result.sheets]
+    unit = result.units or "units"
+    lines += [f"Sheet {s.sheet}: {s.parts} parts, {s.used_percent:g} % used, {s.cut_length:.6g} {unit} to cut, {s.starts} starts" for s in result.sheets]
     lines += [f"Not placed: {n.copies} x part {n.part} ({n.name}). {n.reason}" for n in result.not_placed]
     lines.append("Check passed: no overlaps, spacing, margin and rotation limits hold." if result.check.ok else f"CHECK FAILED, do not cut: {result.check.problem_count} problems.")
     lines += [f"- {p.kind}, sheet {p.sheet}, parts {p.parts}: {p.detail}" for p in result.check.problems[:10]]

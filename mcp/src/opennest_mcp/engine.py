@@ -13,6 +13,7 @@ import anyio
 import anyio.abc
 
 from . import cutting
+from . import labels
 from .job import MM_PER_UNIT
 from .job import Job
 from .job import JobError
@@ -21,6 +22,7 @@ from .job import Ring
 from .job import Sheet
 from .job import turned
 
+TIDY_KINDS_PER_SECOND = 10  # with more kinds than this, the search needs the whole time to place the parts at all
 GRACE = 15.0  # seconds after the time limit until the process is ended
 Progress = Callable[[float, float], Awaitable[None]]
 
@@ -49,6 +51,7 @@ async def solve(job: Job, solver: str, seconds: float, threads: int, input_order
         "seconds": seconds,
         "threads": threads,
         "input_order": input_order,
+        "tidy": solver != "nfp" or len(job.parts) <= TIDY_KINDS_PER_SECOND * seconds,  # nfp takes time from its search for it
     }
     return await _run(job, data, seconds, threads, progress)
 
@@ -84,6 +87,33 @@ async def cut_lines(job: Job, placed: list[Placed], tolerance: float | None) -> 
         cut.starts_before += starts
         cut.tolerance = max(cut.tolerance, used / scale)
     return cut
+
+
+async def label(job: Job, placed: list[Placed], kind: str) -> labels.Labels:
+    """A place for the name or number of every placed copy."""
+    scale = MM_PER_UNIT.get(job.units, 1.0)
+
+    def ring(points: Ring) -> Ring:
+        return [(x * scale, y * scale) for x, y in points]
+
+    texts = labels.texts(job, placed, kind)
+    data = {
+        "solver": "labels",
+        "parts": [{"outline": ring(p.outline), "holes": [ring(h) for h in p.holes], "marks": [ring(m) for m in p.marks]} for p in job.parts],
+        "placements": [(p.part, p.sheet, p.x * scale, p.y * scale, math.radians(p.angle), text) for p, text in zip(placed, texts, strict=True)],
+    }
+    async with _one_at_a_time:
+        answer = await _process(json.dumps(data), 60.0, 1, None)
+    if "error" in answer:
+        raise JobError(f"No labels: {answer['error']}. Nest with labels none.")
+    out = labels.Labels(unknown=answer["unknown"])
+    for i, x, y, angle, height, strokes in answer["labels"]:
+        p = placed[i]
+        lines = [[(u / scale, v / scale) for u, v in line] for line in strokes]
+        out.placed.append(labels.Label(p.part, p.copy, p.sheet, texts[i], x / scale, y / scale, math.degrees(angle) % 360.0, height / scale, lines))
+    done = {i for i, *_ in answer["labels"]}
+    out.no_room = [text for i, text in enumerate(texts) if i not in done and text.strip()]
+    return out
 
 
 async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, progress: Progress | None) -> list[Placed]:

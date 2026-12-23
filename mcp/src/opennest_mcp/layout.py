@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from shapely import affinity
+from shapely.geometry import LinearRing
+from shapely.geometry import LineString
 from shapely.geometry import MultiPoint
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
@@ -19,6 +21,7 @@ from .job import Part
 from .job import Placed
 from .job import Sheet
 from .job import move
+from .labels import Labels
 from .models import Check
 from .models import NotPlaced
 from .models import Problem
@@ -89,14 +92,21 @@ def check(job: Job, placed: list[Placed], numbers: bool = True) -> Check:
     return Check(ok=not problems, problems=problems[:MAX_PROBLEMS], problem_count=len(problems), tolerance=tol)
 
 
-def sheet_use(job: Job, placed: list[Placed]) -> list[SheetUse]:
+def sheet_use(job: Job, placed: list[Placed], cut: CutLines | None = None) -> list[SheetUse]:
+    """How full every sheet in use is, and what there is to cut: outlines and holes, or the cutting lines."""
     out = []
     for index in sorted({p.sheet for p in placed}):
         here = [p for p in placed if p.sheet == index]
         area = sum(job.parts[p.part].polygon().area for p in here)
         sheet = job.sheets[index]
         width, height = sheet.size
-        out.append(SheetUse(sheet=index + 1, parts=len(here), width=width, height=height, used_percent=round(100 * area / sheet.polygon().area, 1)))
+        if cut:
+            lines = [LineString(line) for line in cut.lines.get(index, [])]
+        else:
+            lines = [LinearRing(r) for p in here for r in (job.parts[p.part].outline, *job.parts[p.part].holes)]
+        used = round(100 * area / sheet.polygon().area, 1)
+        length = round(sum(line.length for line in lines), 4)
+        out.append(SheetUse(sheet=index + 1, parts=len(here), width=width, height=height, used_percent=used, cut_length=length, starts=len(lines)))
     return out
 
 
@@ -151,7 +161,7 @@ def _reason(job: Job, part: Part) -> str:
 # ---------------------------------------------------------------------------------------------------- layout file
 
 
-def to_json(job: Job, placed: list[Placed], solver: str, cut: CutLines | None = None) -> bytes:
+def to_json(job: Job, placed: list[Placed], solver: str, cut: CutLines | None = None, labels: Labels | None = None) -> bytes:
     data = {
         "format": FORMAT,
         "version": 1,
@@ -167,6 +177,10 @@ def to_json(job: Job, placed: list[Placed], solver: str, cut: CutLines | None = 
     }
     if cut:  # in cutting order, positions as for the placements
         data["cut_lines"] = [{"sheet": s + 1, "points": line} for s, lines in cut.lines.items() for line in lines]
+    if labels:  # x, y = middle of the text, angle = its reading direction
+        data["labels"] = [
+            {"part": t.part + 1, "copy_number": t.copy + 1, "sheet": t.sheet + 1, "text": t.text, "x": t.x, "y": t.y, "angle": t.angle, "height": t.height} for t in labels.placed
+        ]
     return json.dumps(data, separators=(",", ":")).encode()
 
 

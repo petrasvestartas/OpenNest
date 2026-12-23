@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opennest-mcp"
-version = "0.2.3"
+version = "0.3.0"
 description = "MCP server for OpenNest: nest parts on sheets from Claude and other MCP clients. DXF, SVG, three solvers, checked layouts."
 readme = "README.md"
 license = "MIT"
@@ -25,7 +25,7 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 dependencies = [
-    "compas_nest>=0.3.3,<0.4",
+    "compas_nest>=0.4.0,<0.5",
     "ezdxf>=1.4,<2",
     "mcp>=2.1,<3",
     "pillow>=11",

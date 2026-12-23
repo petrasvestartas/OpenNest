@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import threading
+from collections.abc import Callable
 
 
 def main() -> None:
@@ -69,6 +70,9 @@ def run(data: dict, stop: threading.Event) -> dict:
             )
         return {"sheets": out}
 
+    if data["solver"] == "labels":
+        return _labels(data, polyline)
+
     geo = nest_geo()
     for p in data["parts"]:
         geo.add_part(polyline(p["outline"]), holes=[polyline(h) for h in p["holes"]], copies=p["copies"], rotations=p["rotations"])
@@ -93,11 +97,54 @@ def run(data: dict, stop: threading.Event) -> dict:
     }
 
 
+def _labels(data: dict, polyline: Callable) -> dict:
+    """A place for one text per placed copy, on sheets that all start at (0, 0)."""
+    import warnings
+
+    from compas.geometry import Polyline
+    from compas_nest import nest_geo
+    from compas_nest import nest_result
+    from compas_nest import part_labels
+    from compas_nest import text_to_polylines
+
+    geo, placements = nest_geo(), []
+    for i, (part, sheet, tx, ty, angle, _) in enumerate(data["placements"]):  # each copy has its own text, so it is its own part here
+        p = data["parts"][part]
+        marks = [Polyline([[x, y, 0.0] for x, y in m]) for m in p["marks"]]
+        geo.add_part(polyline(p["outline"]), holes=[polyline(h) for h in p["holes"]], attributes=marks)
+        placements.append({"part_index": i, "sheet_id": sheet, "angle": angle, "tx": tx, "ty": ty})
+    count = max(p["sheet_id"] for p in placements) + 1
+    names = [text for *_, text in data["placements"]]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # parts without room are told by what is missing in the answer
+        found = part_labels(nest_result(placements, geo, [(0.0, 0.0)] * count, count), names=names)
+
+    def strokes(text: str) -> list:
+        return [line.points for line in text_to_polylines(text)]
+
+    box = strokes("\x01")  # what the font draws in place of a character it does not have
+    return {
+        "labels": [
+            [
+                label["part_index"],
+                label["frame"].point.x,
+                label["frame"].point.y,
+                label["angle"],
+                label["height"],
+                [[[p.x, p.y] for p in line.points] for line in label["polylines"]],
+            ]
+            for label in found
+        ],
+        "unknown": "".join(c for c in sorted(set("".join(names))) if not c.isspace() and strokes(c) == box),
+    }
+
+
 def _solver(data: dict):  # noqa: ANN202 - one of three classes
     common = {
         "spacing": data["spacing"],
         "sheet_spacing": data["margin"],
         "time_budget_secs": data["seconds"],
+        "tidy": data["tidy"],
         "verbose": False,
     }
     if data["solver"] == "nfp":

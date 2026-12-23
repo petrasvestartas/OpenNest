@@ -1,7 +1,9 @@
 import math
+from dataclasses import replace
 
 import pytest
 
+from opennest_mcp import engine
 from opennest_mcp import layout
 from opennest_mcp import output
 from opennest_mcp.job import Job
@@ -128,8 +130,23 @@ def test_angles_are_counter_clockwise():
 
 def test_short_names_are_written_on_the_parts():
     j = job()
-    assert output.labels(j) == ["1", "2"]  # "frame" is too long
+    assert output.short_names(j) == ["1", "2"]  # "frame" is too long
     j.parts[0].name, j.parts[1].name = "7", "A8"
-    assert output.labels(j) == ["7", "A8"]
+    assert output.short_names(j) == ["7", "A8"]
     j.parts[1].name = "7"  # one name for two kinds says nothing
-    assert output.labels(j) == ["1", "2"]
+    assert output.short_names(j) == ["1", "2"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("solver", "kinds", "seconds", "tidy"), [("nfp", 200, 4, False), ("nfp", 200, 20, True), ("nfp", 5, 1, True), ("collision", 200, 4, True)])
+async def test_no_time_for_tidy_when_the_search_needs_it(monkeypatch, solver, kinds, seconds, tidy):
+    seen = []
+
+    async def run(_job, data, *_):
+        seen.append(data["tidy"])
+        return []
+
+    monkeypatch.setattr(engine, "_run", run)
+    parts = [Part(rectangle(10 + k, 10)) for k in range(kinds)]
+    await engine.solve(replace(job(), parts=parts), solver, seconds, 1)
+    assert seen == [tidy]

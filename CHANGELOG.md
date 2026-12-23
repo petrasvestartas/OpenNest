@@ -11,6 +11,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,
   cut length and starts, where every part lies and what is left out, as text and as CSV file. The Rhino command prints a short version when it
   is done. C API: `on_nest_report`, `on_report_text`, `on_sheets_of_rings` (core, version 7).
+- `opennest-mcp` 0.3.0: tidy layouts and pairs of equal parts (compas_nest 0.4), names or numbers on the parts (`labels`, layer `LABELS`), cut
+  length and starts of every sheet.
 - **Label**: 0 and 8 are open and easy to read, also in small texts.
 - OpenNest1 and OpenNest2 are several times faster with circles and free curves: outlines with many points are searched in a form with
   fewer points that is never smaller than the part (holes never larger), so parts cannot overlap. Curved parts may lie apart by up to
