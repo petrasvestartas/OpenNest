@@ -13,6 +13,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
   limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
 - C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
+- `opennest-mcp` 0.2.3: solvers of 2.101 through compas_nest 0.3.3: nests with a distance run faster, and the distance is exact in metres and inches.
 
 ## [2.101.0.0] - 2026-12-23
 - New page [Nest in a given order](docs/components/fixed_order.md): 26 numbered parts go to the sheets one after another. Drag a part to
