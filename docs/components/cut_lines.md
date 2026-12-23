@@ -15,18 +15,18 @@ Set **Offset** on [Geometry](geometry.md) and on [Sheets](sheets.md) to 0, nest 
 straight edges.
 
 <figure class="shot" markdown>
-[![Rhino with a nested sheet and red shared lines on the left, the Cut Lines definition in Grasshopper 1 on the right](img/cut_lines/workspace.webp)](img/cut_lines/workspace.webp){ target=_blank }
-<figcaption markdown>Mixed parts. Red: lines that two parts share. Without Cut Lines the laser cuts them twice.</figcaption>
+[![Rhino with a nested sheet and orange shared lines on the left, the Cut Lines definition in Grasshopper 1 on the right](img/cut_lines/workspace.webp)](img/cut_lines/workspace.webp){ target=_blank }
+<figcaption markdown>Mixed parts. Orange: lines that two parts share. Without Cut Lines the laser cuts them twice.</figcaption>
 </figure>
 
 <figure class="shot" markdown>
-[![24 rectangles, triangles and trapezoids that touch, with red shared lines](img/cut_lines/cut_lines_straight_rhino.webp)](img/cut_lines/cut_lines_straight_rhino.webp){ target=_blank }
+[![24 rectangles, triangles and trapezoids that touch, with orange shared lines](img/cut_lines/cut_lines_straight_rhino.webp)](img/cut_lines/cut_lines_straight_rhino.webp){ target=_blank }
 <figcaption markdown>Parts with long straight edges: 40.7 % less to cut. That includes the lines on the edge of the sheet.</figcaption>
 </figure>
 
 <figure class="shot" markdown>
-[![The same sheet as separate cutting lines, each with its own colour](img/cut_lines/cut_lines_result_rhino.webp)](img/cut_lines/cut_lines_result_rhino.webp){ target=_blank }
-<figcaption markdown>The result, **Lines**: one colour per polyline (colours repeat). 20 starts instead of 24, and no cut on the edge of the sheet.</figcaption>
+[![The same sheet with only the cutting lines, in orange](img/cut_lines/cut_lines_result_rhino.webp)](img/cut_lines/cut_lines_result_rhino.webp){ target=_blank }
+<figcaption markdown>The result, **Lines**: every line once, joined to 20 polylines instead of 24 outlines, and no cut on the edge of the sheet.</figcaption>
 </figure>
 
 === "Grasshopper 1"
@@ -44,7 +44,7 @@ straight edges.
     </figure>
 
     <figure class="shot" markdown>
-    [![Mixed parts nested in Grasshopper 2 with red shared lines](img/cut_lines/gh2_cut_lines_rhino.webp)](img/cut_lines/gh2_cut_lines_rhino.webp){ target=_blank }
+    [![Mixed parts nested in Grasshopper 2 with orange shared lines](img/cut_lines/gh2_cut_lines_rhino.webp)](img/cut_lines/gh2_cut_lines_rhino.webp){ target=_blank }
     <figcaption markdown>The mixed parts in Grasshopper 2. A circle touches its neighbours only in a point, so it saves nothing.</figcaption>
     </figure>
 
@@ -73,7 +73,7 @@ The message below the component shows the tolerance that was used.
 
 ## How much it saves
 
-Measured with parts that touch, on sheets of 1200 x 800 mm, with OpenNest2 (4 rotations, Gravity, 10 iterations) and
+Measured with parts that touch, on sheets of 1200 x 800 mm, with OpenNest2 (4 rotations, Gravity, 12 iterations) and
 automatic tolerance. Lines on the edge of the sheet are **not** left out here, so the saving comes from shared lines only.
 
 | Parts | Length before | Length after | Saved | Starts before | Starts after |
@@ -89,20 +89,24 @@ travel count as well.
 
 ## Which solver
 
-| Solver, Offset 0 | Rectangles | Triangles | Trapezoids | Mixed | Curved |
-| --- | --- | --- | --- | --- | --- |
-| OpenNest2 | 38.6 % | 27.9 % | 31.4 % | 28.2 % | 8.7 % |
-| OpenNestCollision | 5.1 % | 0 % | 5.0 % | 0.4 % | 0.2 % |
-| OpenNestCollision, Tolerance 0.5 mm | 14.2 % | 4.0 % | 9.0 % | 3.6 % | 5.5 % |
+Length saved with Offset 0 on the same parts, mean of ten seeds, smallest and largest value in brackets:
+
+| Parts | OpenNest2 | OpenNestCollision | OpenNestCollision, Tolerance 0.5 mm |
+| --- | --- | --- | --- |
+| Rectangles | 38.6 % (38.6 to 38.6) | 18.3 % (5.1 to 29.0) | 21.7 % (14.2 to 29.0) |
+| Trapezoids | 31.4 % (31.4 to 31.4) | 8.0 % (0 to 20.7) | 16.9 % (5.5 to 27.1) |
+| Mixed parts | 27.8 % (26.1 to 28.2) | 1.2 % (0 to 2.3) | 5.9 % (2.3 to 10.5) |
+| Triangles | 25.2 % (24.5 to 27.9) | 0 % | 2.0 % (0 to 4.4) |
+| Curved parts | 9.0 % (8.2 to 9.7) | 1.3 % (0.2 to 3.0) | 4.3 % (2.8 to 6.0) |
 
 - **Use OpenNest2.** Its parts really touch: most gaps are exactly 0, and along slanted edges at most about 0.01 mm on parts
   of 300 mm. OpenNestCollision leaves 0.001 to more than 0.5 mm.
 - **Rotations:** 4 is a good value for parts with right angles. With 8, trapezoids fell from 31.4 % to 24.7 % and mixed parts
   from 28.2 % to 22.7 %.
-- **Placement:** Squeeze saved more on triangles (36.0 %) and mixed parts (30.9 %), Box on trapezoids (34.7 %). Bottom Left saved
-  the least on all four part sets it was tried on (no rectangles).
+- **Packing:** Squeeze saved more on triangles (36.0 %) and mixed parts (30.9 %), Box on trapezoids (34.7 %). Bottom Left saved
+  the least. For rectangles all settings gave the same.
 
-The numbers come from one set of parts. Try your own.
+Rotations and Packing were compared with one seed. All numbers come from one set of parts, so try your own.
 
 ## When not to use it
 

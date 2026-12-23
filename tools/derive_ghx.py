@@ -568,7 +568,7 @@ def cut_lines():
         c.wire(c.body(saved), guid(f"cut{n}", "out", 2))
         c.group(group, f"{n + 1}. {title}, Offset 0", [sheet, sheets, outlines, many, geometry, solver, run, cut, saved])
     c.panel("note", panel, "Geometry has Offset 0, so the parts touch.\n"
-            "Cut Lines cuts every line that two parts share only once (red in the Rhino view),\n"
+            "Cut Lines cuts every line that two parts share only once (orange in Rhino),\n"
             "and leaves out what lies on the edge of the sheet.\n"
             "Set Run to True.", 620, 0, 520, 105, "Read me")
     c.save("cut_lines/cut_lines.ghx")

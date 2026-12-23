@@ -3434,7 +3434,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                     <item name="ScrollRatio" type_name="gh_double" type_code="6">0</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                     <item name="UserText" type_name="gh_string" type_code="10">Geometry has Offset 0, so the parts touch.
-Cut Lines cuts every line that two parts share only once (red in the Rhino view),
+Cut Lines cuts every line that two parts share only once (orange in Rhino),
 and leaves out what lies on the edge of the sheet.
 Set Run to True.</item>
                   </items>

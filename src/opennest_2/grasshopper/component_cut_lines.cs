@@ -71,12 +71,12 @@ namespace opennest_2
         private static IEnumerable<Curve> Curves(GH_Structure<GH_Curve> tree)
             => tree == null ? new Curve[0] : tree.AllData(true).OfType<GH_Curve>().Select(c => c.Value);
 
-        // The shared lines in red: this is what is saved.
+        // The shared lines in orange: this is what is saved.
         public override void DrawViewportWires(IGH_PreviewArgs args)
         {
             base.DrawViewportWires(args);
             if (_result == null) return;
-            foreach (Curve c in _result.Shared) args.Display.DrawCurve(c, System.Drawing.Color.FromArgb(230, 40, 30), args.DefaultCurveThickness + 3);
+            foreach (Curve c in _result.Shared) args.Display.DrawCurve(c, System.Drawing.Color.FromArgb(255, 75, 31), args.DefaultCurveThickness + 3);
         }
     }
 }
