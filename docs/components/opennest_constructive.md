@@ -29,7 +29,7 @@ All sheets must be the **same upright rectangle**, with the same holes. For othe
 
     <figure class="shot" markdown>
     [![Frames, rings and other parts nested on two sheets, small parts lie in the holes of larger ones](img/opennest_constructive/opennestconstructive_rhino.webp)](img/opennest_constructive/opennestconstructive_rhino.webp){ target=_blank }
-    <figcaption markdown>CAP1</figcaption>
+    <figcaption markdown>47 parts, 6 of them with holes, on two sheets. Discs and other small parts lie in the holes and notches of the larger ones. **Offset** 5 keeps the gaps.</figcaption>
     </figure>
 
 === "Grasshopper 2"
@@ -41,7 +41,7 @@ All sheets must be the **same upright rectangle**, with the same holes. For othe
 
     <figure class="shot" markdown>
     [![The same parts nested on two sheets in Grasshopper 2](img/opennest_constructive/gh2_opennestconstructive_rhino.webp)](img/opennest_constructive/gh2_opennestconstructive_rhino.webp){ target=_blank }
-    <figcaption markdown>CAP2</figcaption>
+    <figcaption markdown>The solver works for a given time, so the layout can differ from one run to the next.</figcaption>
     </figure>
 
 The same engine from code: [C++](../api/cpp/10_constructive.md), [C#](../api/csharp/10_constructive.md).
@@ -90,11 +90,22 @@ In Grasshopper 1 they are on the component (click **Options**), in Grasshopper 2
 
 ## How long?
 
-Eight public jobs on equal sheets, 10 and 30 seconds, two seeds:
+Eight public test jobs on equal sheets. The numbers are sheets used, the last one counted by its used length; mean of two seeds,
+one thread, all parts placed. Less is better.
 
-TABLE
+| Job | Parts | Sheets | 10 s | 30 s | 30 s, Layout Search off |
+| --- | --- | --- | --- | --- | --- |
+| puzzle_2 | 26 | 3 | 2.93 | 2.90 | 2.96 |
+| puzzle_4 | 30 | 4 | 3.84 | 3.78 | 3.87 |
+| puzzle_6 | 40 | 5 | 4.87 | 4.81 | 4.87 |
+| swim | 48 | 3 | 2.85 | 2.86 | 3.10 |
+| shirts | 99 | 3 | 2.35 | 2.33 | 2.38 |
+| trousers | 64 | 3 | 2.39 | 2.33 | 2.37 |
+| albano | 24 | 3 | 2.36 | 2.40 | 2.50 |
+| dagli | 30 | 3 | 2.39 | 2.39 | 2.54 |
+| **Mean** | | | **3.00** | **2.97** | **3.07** |
 
-More than 10 seconds helps when the last sheet is nearly empty or a few parts are left out.
+30 seconds instead of 10 save about 1 % of the material, Layout Search about 3 %.
 
 ## Messages
 

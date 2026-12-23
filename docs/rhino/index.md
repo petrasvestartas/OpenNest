@@ -123,6 +123,11 @@ All selected sheets must be the same upright rectangle, with the same holes.
 | **ElementHoles** | Fill | Nest smaller parts into larger parts' holes (Off / Fill). |
 | **Mirror** | No | Yes: parts may also be turned over. Only for material with two equal sides. |
 
+<figure class="shot" markdown>
+[![47 parts, some with holes, nested on two sheets by the OpenNest command](img/constructive.webp)](img/constructive.webp){ target=_blank }
+<figcaption markdown>47 surfaces nested by the command with **Engine** Constructive, **Spacing** 5 and **Seconds** 5.</figcaption>
+</figure>
+
 !!! tip "Which engine?"
     **NFP** packs with exact no‑fit‑polygon math — best for clean, non‑overlapping layouts of polygonal parts.
     **Collision** uses an inscribed‑circle (Poles) surrogate that relaxes overlaps — great for dense packing, but
