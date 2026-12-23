@@ -26,14 +26,16 @@ namespace OpenNestCore
         public const string NOTHING_FLAT = "no flat face to lie on", NOT_FLAT = "bent or not flat", POCKET = "a pocket or a step",
                             EDGE = "a hole or a groove in its edge", BAR = "thicker than wide", OPEN = "not a closed solid", MESH = "a mesh";
 
-        // Plates whose thickness and outline differ by less than this are equal: 0.1 mm, in units of the model.
-        public static double DefaultEqual(Rhino.UnitSystem units)
+        // 0.1 mm in units of the model. A small model, or one drawn in metres in a file set to mm, gets less.
+        private static double DefaultEqual(BoundingBox model)
         {
-            double scale = Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Millimeters, units);
-            return 0.1 * (scale > 0 ? scale : 1);
+            double scale = Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Millimeters, Rhino.RhinoDoc.ActiveDoc?.ModelUnitSystem ?? Rhino.UnitSystem.Millimeters);
+            double usual = 0.1 * (scale > 0 ? scale : 1);
+            return model.IsValid && model.Diagonal.Length > 0 ? Math.Min(usual, 1e-4 * model.Diagonal.Length) : usual;
         }
 
         // kinds: one per solid, plates of different kinds are never equal; null = all alike.
+        // equal: plates whose thickness and outline differ by less are equal, 0 = 0.1 mm.
         // turn: plates that are equal only when one of them is turned over are equal too.
         // The parts lie beside the solids, in rows, a new row for every thickness, back on z = 0.
         public static FlatPlates Run(IList<GeometryBase> solids, int[] kinds, double tolerance, double equal, bool turn)
@@ -41,11 +43,10 @@ namespace OpenNestCore
             var result = new FlatPlates { Problems = new string[solids.Count] };
             var read = new Solid[solids.Count];
             var box = BoundingBox.Empty;
-            for (int i = 0; i < solids.Count; i++)
-            {
-                if (solids[i] != null) box.Union(solids[i].GetBoundingBox(false));
-                read[i] = Solid.Read(solids[i], tolerance = Math.Min(tolerance, equal), equal / 4, out result.Problems[i]);
-            }
+            foreach (GeometryBase solid in solids) if (solid != null) box.Union(solid.GetBoundingBox(false));
+            if (!(equal > 0)) equal = DefaultEqual(box);
+            tolerance = Math.Min(tolerance, equal);
+            for (int i = 0; i < solids.Count; i++) read[i] = Solid.Read(solids[i], tolerance, equal / 4, out result.Problems[i]);
             double gap = box.IsValid ? 0.02 * box.Diagonal.Length : 0;
             Point3d corner = box.IsValid ? new Point3d(box.Max.X + 5 * gap, box.Max.Y, 0) : Point3d.Origin;
 

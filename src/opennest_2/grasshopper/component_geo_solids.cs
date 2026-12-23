@@ -29,7 +29,7 @@ namespace opennest_2
         {
             pManager.AddGeometryParameter("Solids", "Solids", "Closed solids, one per plate, as they stand in the model. All of them are taken together, also from a data tree.", GH_ParamAccess.tree);
             pManager.AddBooleanParameter("Mirror", "Mirror", "Plates that are equal only when one of them is turned over, like the left and the right side of a cabinet.\nFalse (default) = they are two parts: front and back can matter.\nTrue = they are copies of one part, and the back of some of them lies up.", GH_ParamAccess.item, false);
-            pManager.AddNumberParameter("Tolerance", "Tolerance", "Plates are equal, and of the same thickness, when they differ by less than this. In model units. 0 (default) = 0.1 mm.", GH_ParamAccess.item, 0.0);
+            pManager.AddNumberParameter("Tolerance", "Tolerance", "Plates are equal, and of the same thickness, when they differ by less than this. In model units. 0 (default) = 0.1 mm, less for a very small model.", GH_ParamAccess.item, 0.0);
             pManager.AddNumberParameter("Offset", "Offset", "Clearance for nesting, in model units: outlines grow and holes shrink by this value, so the gap between two parts is 2 x Offset. The parts themselves do not change. 0 (default) = none.", GH_ParamAccess.item, 0.0);
             pManager.AddIntegerParameter("Rotations", "Rotations", "Number of directions the parts may lie in. The long side of every part lies along X before nesting.\n0 (default) = as set in the solver, 1 = no rotation, 2 = along the grain, 4 = steps of 90 degrees.", GH_ParamAccess.item, 0);
             pManager.AddGeometryParameter("Attributes", "Attributes", "Optional: engravings, drill marks and other geometry at its place in the model, laid flat with the plate.\nOne branch per solid, or a list with one item per solid. A plate with Attributes is a part of its own, not a copy.", GH_ParamAccess.tree);
@@ -62,7 +62,6 @@ namespace opennest_2
             DA.GetData(2, ref equal);
             DA.GetData(3, ref offset);
             DA.GetData(4, ref rotations);
-            if (equal <= 0) equal = FlatPlates.DefaultEqual(Rhino.RhinoDoc.ActiveDoc?.ModelUnitSystem ?? Rhino.UnitSystem.Millimeters);
 
             List<IGH_GeometricGoo> items = tree.AllData(false).OfType<IGH_GeometricGoo>().ToList();
             _solids = items.Select(g => GH_Convert.ToGeometryBase(g)).ToList();
