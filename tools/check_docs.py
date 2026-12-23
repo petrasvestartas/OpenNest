@@ -3,7 +3,7 @@
 
 - every relative link and image in docs/**/*.md exists
 - every example file under docs/ is linked from a page (todo_* folders are only listed)
-- the single Grasshopper files equal the ones in the two example zips
+- the two zips with all Grasshopper examples equal the single files
 - every OpenNest component in a .ghx exists in the source, with the inputs the file stores
 - docs/api/*/downloads/*.zip equal the sources under examples/downloads
 """
@@ -12,6 +12,8 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+
+import pack_grasshopper_examples
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
@@ -42,15 +44,13 @@ for f in walk(DOCS, ".ghx", ".ghz", ".3dm", ".zip"):
         (notes if "todo_" in f else errors).append(f"{rel(f)}: no page links to it")
 
 files = os.path.join(DOCS, "components", "files")
-for name, prefix, folder in (("opennestexamplesgh1.zip", "opennestexamplesgh1/", files),
-                             ("opennestexamplesgh2.zip", "opennestexamplesgh2/opennest_examples_gh2/", os.path.join(files, "examples_gh2"))):
+for gh in (1, 2):
+    name, wanted = f"opennestexamplesgh{gh}.zip", pack_grasshopper_examples.contents(gh)
     with zipfile.ZipFile(os.path.join(files, name)) as z:
-        for n in z.namelist():
-            single = os.path.join(folder, n[len(prefix):])
-            if n.startswith(prefix) and n.endswith((".ghx", ".ghz")) and os.path.exists(single):
-                same = unix(z.read(n)) == unix(read(single)) if n.endswith(".ghx") else z.read(n) == read(single)
-                if not same:
-                    (notes if "todo_" in n else errors).append(f"{rel(single)}: differs from the copy in {name}")
+        packed = {n: z.read(n) for n in z.namelist()}
+    for n in sorted(wanted.keys() | packed.keys()):
+        if unix(wanted.get(n, b"")) != unix(packed.get(n, b"")):
+            errors.append(f"{name}: {n} is out of date, run tools/pack_grasshopper_examples.py")
 
 source, classes = {}, {}
 for f in walk(os.path.join(ROOT, "src", "opennest_2"), ".cs"):

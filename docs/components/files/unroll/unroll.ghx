@@ -8904,7 +8904,7 @@
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Rotates objects by t in radians until Math.Pi and takes one with min bounding box</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">76a3176f-24f6-484a-8b0a-33014789167f</item>
-                        <item name="Name" type_name="gh_string" type_code="10">tolerabce</item>
+                        <item name="Name" type_name="gh_string" type_code="10">tolerance</item>
                         <item name="NickName" type_name="gh_string" type_code="10">t</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
