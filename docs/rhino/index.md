@@ -50,13 +50,13 @@ become keep‑out regions automatically.
 
 At **“Select PARTS — markup … set options below”**, click the **command‑line options** to configure the nest,
 then pick everything (parts **and** their markup) and press **Enter**. Click **`Engine`** to switch between
-**NFP** and **Collision** — the option list changes to that engine's settings.
+**NFP**, **Collision** and **Constructive** — the option list changes to that engine's settings.
 
 ![Step 3 — select parts + markup with the full option menu](img/step4.png)
 
 ### 4 · Read the result
 
-It solves on a background thread (the prompt shows live `gen X / Y` progress) and **bakes** into three layers,
+It solves on a background thread (the prompt shows the live progress) and **bakes** into three layers,
 with a **sublayer per source layer** (name **and** colour copied) so your layer structure and by‑layer colours
 are preserved. If the parts don't fit, extra sheet copies are added to the **right** automatically.
 
@@ -107,10 +107,27 @@ Pick the engine first; the options below switch to match it. Values are **sticky
 | **Compact** | BottomLeft | Post‑pack tightening slide (Off / BottomLeft / Multi). |
 | **Fit** | OneSheet | OneSheet = fill a single sheet (overflow placed outside); AllParts = use as many sheets as needed. |
 
+### Engine = Constructive (part by part)
+
+All selected sheets must be the same upright rectangle, with the same holes.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| **Rotations** | 8 | Even steps of 360/n degrees each part may turn. 1 = parts are not turned. |
+| **ExtraAngles** | Yes | Also line up parts drawn tilted, and tilt a part that fits the sheet in no other way. |
+| **Spacing** | 0 | Gap kept between placed parts and from the sheet edge (model units). The same value as for NFP. |
+| **Seed** | 100 | Another number gives another layout. |
+| **Seconds** | 10 | Time the solver may use; it uses all of it. |
+| **LayoutSearch** | Yes | Improve the best layout for most of the time. No: only build new layouts. |
+| **Threads** | THREADS | Processor threads that search at the same time. |
+| **ElementHoles** | Fill | Nest smaller parts into larger parts' holes (Off / Fill). |
+| **Mirror** | No | Yes: parts may also be turned over. Only for material with two equal sides. |
+
 !!! tip "Which engine?"
     **NFP** packs with exact no‑fit‑polygon math — best for clean, non‑overlapping layouts of polygonal parts.
     **Collision** uses an inscribed‑circle (Poles) surrogate that relaxes overlaps — great for dense packing, but
     very sharp corners can need more **Poles**. For guaranteed no‑overlap on spiky shapes, use **NFP**.
+    **Constructive** is for equal rectangular sheets and a fixed time. More in [Which solver?](../components/which_solver.md).
 
 ---
 

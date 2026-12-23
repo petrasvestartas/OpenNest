@@ -2,7 +2,7 @@
 
 Nest onto identical rectangular sheets with the constructive engine: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit.
 
-The engine is new and not part of the Rhino package yet. See [OpenNest Constructive](../../components/opennest_constructive.md).
+The engine of the component [OpenNestConstructive](../../components/opennest_constructive.md).
 
 Project: [Download `10_constructive.zip`](downloads/10_constructive.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

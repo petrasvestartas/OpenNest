@@ -56,6 +56,7 @@ nav:
       - "Grasshopper 1": components/grasshopper1.md
       - "Grasshopper 2": components/grasshopper2.md
       - "Example files": components/example_files.md
+      - "Which solver?": components/which_solver.md
       - "Sheets, clearance and holes": components/sheets_and_clearance.md
       - "Speed and outline detail": components/outline_detail.md
       - "Common problems": components/common_problems.md
@@ -64,7 +65,7 @@ nav:
           - "OpenNest1": components/opennest1.md
           - "OpenNestCollision": components/opennest_collision.md
           - "NestOptions": components/nest_options.md
-          - "OpenNest Constructive": components/opennest_constructive.md
+          - "OpenNestConstructive": components/opennest_constructive.md
           - "OpenNest3D": components/opennest3d.md
       - Geometry & sheets:
           - "Geometry": components/geometry.md

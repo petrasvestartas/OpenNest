@@ -3,7 +3,7 @@
 OpenNest's components run in **classic Grasshopper** — Rhino 8, and the classic editor that is still in
 Rhino 9. Each component has its own tutorial with a downloadable example — see **Nesting**
 ([OpenNest2](opennest2.md), [OpenNest1](opennest1.md), [OpenNestCollision](opennest_collision.md),
-[NestOptions](nest_options.md), [OpenNest Constructive](opennest_constructive.md), [OpenNest3D](opennest3d.md)),
+[OpenNestConstructive](opennest_constructive.md), [NestOptions](nest_options.md), [OpenNest3D](opennest3d.md)),
 **Geometry & sheets**, and **Utilities** in the navigation.
 
 Most components also run in [Grasshopper 2](grasshopper2.md), the new editor in Rhino 9. That page lists the

@@ -9,9 +9,9 @@ namespace opennest_2
     {
         public const string Info = "Nests parts onto sheets by placing one part after another at the best free position, then improves the layout "
             + "until the time is over. All sheets must be the same upright rectangle, with the same holes. Feed it the Sheets and Geometry components.";
-        public const string SecondsInfo = "Time the solver may use, in seconds (default 20); it uses all of it. More = a denser layout or fewer sheets. "
+        public const string SecondsInfo = "Time the solver may use, in seconds (default 10); it uses all of it. More = a denser layout or fewer sheets. "
             + "0 or less counts as 1. With several batches, every batch gets this time.";
-        public const double DefaultSeconds = 20;
+        public const double DefaultSeconds = 10;
 
         public OpenNestConstructiveComponent() : base("OpenNestConstructive", Info) { }
 

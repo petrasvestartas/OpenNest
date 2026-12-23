@@ -1,7 +1,7 @@
 # NestOptions
 
-Sets the options of [OpenNest2](opennest2.md) and [OpenNestCollision](opennest_collision.md) from the canvas, so you can
-drive them with sliders and value lists instead of the rows on the component.
+Sets the options of [OpenNest2](opennest2.md), [OpenNestCollision](opennest_collision.md) and
+[OpenNestConstructive](opennest_constructive.md) from the canvas, so you can drive them with sliders and value lists instead of the rows on the component.
 
 Wire its output into the **Options** input of the solver. A wired option wins over the row on the component.
 
@@ -19,9 +19,9 @@ The first input chooses the solver. The other inputs change with it.
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Solver** | Integer | item | `-1` Auto: follow the solver this is wired into. `0` OpenNest2. `1` OpenNestCollision. _Default: -1._ |
+| **Solver** | Integer | item | `-1` Auto: follow the solver this is wired into. `0` OpenNest2. `1` OpenNestCollision. `2` OpenNestConstructive. _Default: -1._ |
 
-When Auto is wired to both solvers, or to none, it shows the OpenNest2 options. Changing the solver replaces the inputs
+When Auto is wired to several solvers, or to none, it shows the OpenNest2 options. Changing the solver replaces the inputs
 below, and their wires are lost.
 
 **For OpenNest2**
@@ -53,6 +53,20 @@ below, and their wires are lost.
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
 
+**For OpenNestConstructive**
+
+| Parameter | Type | Default | Values |
+| --- | --- | --- | --- |
+| **Rotations** | Integer | 8 | 1 to 360. Even steps of a full turn; 1 = not turned. |
+| **Extra Angles** | Integer | 1 | 0 Off, 1 On. Also line up tilted parts, and tilt parts that fit in no other way. |
+| **Layout Search** | Integer | 1 | 0 Off, 1 On. Improve the best layout for most of the time. |
+| **Seed** | Integer | 100 | 0 to 100000 |
+| **Threads** | Integer | THREADS | 1 to 32 |
+| **Element Holes** | Integer | 1 | 0 Off, 1 Fill |
+| **Mirror** | Integer | 0 | 0 Off, 1 On. On lets parts be turned over. |
+| **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
+| **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
+
 ## Outputs
 
 | Parameter | Type | Description |
@@ -71,4 +85,5 @@ batch 0
 
 Keys for OpenNest2: `num_of_rotations`, `placement_type`, `seed`, `mutation`, `population`, `all_rotations`,
 `element_holes`, `batch`, `font`, `input_order`. Keys for OpenNestCollision: `num_of_rotations`, `seed`, `starts`, `element_holes`,
-`poles`, `compact`, `fit`, `batch`, `font`. The solver warns about lines it does not know.
+`poles`, `compact`, `fit`, `batch`, `font`. Keys for OpenNestConstructive: `num_of_rotations`, `extra_angles`, `layout_search`,
+`seed`, `threads`, `element_holes`, `mirror`, `batch`, `font`. The solver warns about lines it does not know.

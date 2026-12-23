@@ -99,7 +99,7 @@ hide:
 
 -   __Native C++ speed__
 
-    Four self‑contained C++ engines — `nfp_nest` (no‑fit‑polygon + genetic algorithm, with a rectangle fast path), `nest_physics` (collision / overlap‑relaxation), `nest_constructive` (constructive search on identical sheets) and `nest_spectral` (3D mesh packing) — with no heavy dependencies.
+    Four self‑contained C++ engines — `nfp_nest` (no‑fit‑polygon + genetic algorithm, with a rectangle fast path), `nest_physics` (collision / overlap‑relaxation), `nest_constructive` (part by part on equal sheets) and `nest_spectral` (3D mesh packing) — with no heavy dependencies.
 
 -   __Carries your data__
 
