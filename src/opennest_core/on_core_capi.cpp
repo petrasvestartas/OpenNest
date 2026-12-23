@@ -782,6 +782,7 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
     TidySettings s;
     s.gap = settings->gap; s.edge_gap = settings->edge_gap; s.tolerance = settings->tolerance;
     s.passes = settings->passes; s.pairs = settings->pairs != 0; s.work = settings->work;
+        s.solid_parts = (settings->reserved & 1) != 0;
     const TidyReport r = tidy_layout(groups, sheets, copies, s);
     for (int k = 0; k < copy_count; k++) { angle[k] = copies[k].angle; tx[k] = copies[k].tx; ty[k] = copies[k].ty; }
     if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
@@ -795,6 +796,7 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
         TidySettings s;
         s.gap = settings->gap; s.edge_gap = settings->edge_gap; s.tolerance = settings->tolerance;
         s.passes = settings->passes; s.pairs = settings->pairs != 0; s.work = settings->work;
+        s.solid_parts = (settings->reserved & 1) != 0;
         const TidyReport r = job->tidy(s, rotations);
         if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
         return r.moved;
