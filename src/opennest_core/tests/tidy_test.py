@@ -1086,6 +1086,51 @@ def sheet_holes(engines):
     check(not wrong, f"NFP job with spacing and the finish on {count} sheets: nothing in a hole, distances kept {'; '.join(wrong[:3])}")
 
 
+def live_layouts(engines):
+    """What a caller may poll while a solve runs: never the layout of the call before (NFP), and the sheets that
+    are finished stay in it while the next ones are solved (Collision)."""
+    import threading
+    sheet = rect(1200, 800)
+
+    def nest(parts, generations, plugin=0):
+        n = sum(q for _, q, _ in parts)
+        par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=30, curveTolerance=0.1, clipperScale=1e5,
+                        rotationLimit=360, clipByRects=1, exploreConcave=1, mode=1, generations=generations, useParallel=1, edgeSamples=-1,
+                        tryAllRotations=1, exactNfp=1, stagnationGens=-1, smartRotations=1)
+        tx, ty, an = ((D * max(1, n))() for _ in range(3))
+        sid, idx = (C.c_int * max(1, n))(), (C.c_int * max(1, n))()
+        ns, fit = C.c_int(), D()
+        options = NfpOptions(C.sizeof(NfpOptions), tidy=2 * plugin, blocks=plugin, exactFit=plugin)     # plugin: as the plug-ins call it
+        return lib.nfp_nest_ex(len(parts), ints([len(r) for r, _, _ in parts]), dbls([v for r, _, _ in parts for p in r for v in p]),
+                               ints([q for _, q, _ in parts]), ints([t for _, _, t in parts]), ints([0] * len(parts)), ints([]), dbls([]),
+                               3, ints([4] * 3), dbls([v for p in sheet for v in p] * 3), ints([0] * 3), ints([]), dbls([]),
+                               C.byref(par), C.byref(options), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+
+    def poll(n=24):
+        tx, ty, an = ((D * n)() for _ in range(3))
+        sid, idx, ns = (C.c_int * n)(), (C.c_int * n)(), C.c_int()
+        placed = lib.nfp_poll_layout(n, tx, ty, an, sid, idx, C.byref(ns))
+        return placed, [idx[k] for k in range(n) if sid[k] >= 0]
+
+    lib.nfp_poll_layout.restype = C.c_int
+    first = [(rect(300, 200), 6, 0), (rect(200, 100), 6, 0), ([(0, 0), (240, 0), (0, 160)], 6, 0), ([(0, 0), (300, 0), (240, 120), (60, 120)], 6, 0)]
+    nest(first, 2)
+    kept = poll()
+    nest([], 1)                                      # refused, but the call has begun: the old layout is gone
+    check(kept[0] == 24 and set(kept[1]) == {0, 1, 2, 3} and poll()[0] == 0, f"NFP: the polled layout is empty once the next call begins ({kept[0]} before, {poll()[0]} after)")
+    nest(first, 2)
+    seen, stale = 0, 0
+    hook = [(0, 0), (300, 0), (300, 200), (220, 200), (220, 80), (0, 80)]
+    worker = threading.Thread(target=nest, args=([(hook, 14, 0)], 12, 1))
+    worker.start()
+    while worker.is_alive():
+        placed, parts = poll()
+        seen += placed > 0
+        stale += any(p != 0 for p in parts) or placed > 14
+    worker.join()
+    check(seen > 0 and stale == 0, f"NFP: a new solve never shows parts of the one before ({seen} polls with a layout, {stale} with old parts)")
+
+
 def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
     direct()
@@ -1096,6 +1141,7 @@ def main():
     thin_outlines()
     exact_fit()
     other_solvers(engines)
+    live_layouts(engines)
     options_struct()
     print("passed" if not bad else f"{bad} failed")
     return bad > 0
