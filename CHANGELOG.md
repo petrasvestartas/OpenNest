@@ -19,6 +19,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Rows of four triangles or trapezoids are also offered with a distance between parts (Spacing, Offset): the parts of a block lie at
   exactly that distance.
 - C API: `NfpOptions.thinOutlines`.
+- Fixed: the tidy finish could put a part into a hole of the sheet, or over an inward corner of it, when the distance to the sheet
+  edge was below half the distance between parts (`on_tidy_layout`, `on_nest_tidy`, `NfpOptions.tidy` with `spacing` above twice
+  `sheetSpacing`; compas_nest `tidy_layout`). Every position is now also tested with the part grown by the edge distance against the
+  sheet as drawn. Layouts with an edge distance of half the gap or more are unchanged; the Grasshopper components and Rhino commands
+  were not affected, they never hand such a pair.
 
 ## [2.103.0.0] - 2026-12-23
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.

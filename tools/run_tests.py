@@ -53,7 +53,8 @@ def tests(full, base):
         ["nfp", "physics"], ["numpy", "shapely"]
     yield "labels", [[*PY, "src/opennest_core/tests/labels_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "report", [[*PY, "src/opennest_core/tests/report_test.py", nfp, *quick]], ["nfp"], ["shapely"]
-    yield "tidy layouts", [[*PY, "src/opennest_core/tests/tidy_test.py", nfp]], ["nfp"], ["shapely"]
+    yield "tidy layouts", [[*PY, "src/opennest_core/tests/tidy_test.py", nfp, str(built("physics", "nest_physics" + LIB)),
+                            str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "physics", "constructive"], ["shapely"]
     yield "part rotations", [[*PY, "src/opennest_cpp/tests/part_rotations_test.py", nfp]], ["nfp"], []
     yield "same seed, same layout", [[*PY, "src/opennest_cpp/tests/same_seed_test.py", nfp]], ["nfp"], []
     yield "mixed sheets", [[*PY, "src/opennest_cpp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []
