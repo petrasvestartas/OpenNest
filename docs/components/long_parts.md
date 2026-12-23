@@ -40,13 +40,13 @@ true and compare the two OpenNest2 components.
     </figure>
 
     <figure class="shot" markdown>
-    [![A long blue part lying diagonally on a sheet](img/long_parts/long_part_rhino.webp)](img/long_parts/long_part_rhino.webp){ target=_blank }
+    [![A long part lying diagonally on a sheet](img/long_parts/long_part_rhino.webp)](img/long_parts/long_part_rhino.webp){ target=_blank }
     <figcaption markdown>**Rotations** empty: the part fits, turned by 28 degrees.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![An empty sheet with a long red part below it](img/long_parts/long_part_limit_rhino.webp)](img/long_parts/long_part_limit_rhino.webp){ target=_blank }
-    <figcaption markdown>**Rotations** 4: the part (red) stays where it was drawn, outside the sheet.</figcaption>
+    [![An empty sheet with a long part below it](img/long_parts/long_part_limit_rhino.webp)](img/long_parts/long_part_limit_rhino.webp){ target=_blank }
+    <figcaption markdown>**Rotations** 4: the part stays where it was drawn, below the empty sheet.</figcaption>
     </figure>
 
 === "Grasshopper 2"
@@ -57,13 +57,13 @@ true and compare the two OpenNest2 components.
     </figure>
 
     <figure class="shot" markdown>
-    [![A long blue part lying diagonally on a sheet](img/long_parts/gh2_long_part_rhino.webp)](img/long_parts/gh2_long_part_rhino.webp){ target=_blank }
+    [![A long part lying diagonally on a sheet](img/long_parts/gh2_long_part_rhino.webp)](img/long_parts/gh2_long_part_rhino.webp){ target=_blank }
     <figcaption markdown>**Rotations** 0: the part fits, turned by 28 degrees.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![An empty sheet with a long red part below it](img/long_parts/gh2_long_part_limit_rhino.webp)](img/long_parts/gh2_long_part_limit_rhino.webp){ target=_blank }
-    <figcaption markdown>**Rotations** 4: the part (red) stays where it was drawn, outside the sheet.</figcaption>
+    [![An empty sheet with a long part below it](img/long_parts/gh2_long_part_limit_rhino.webp)](img/long_parts/gh2_long_part_limit_rhino.webp){ target=_blank }
+    <figcaption markdown>**Rotations** 4: the part stays where it was drawn, below the empty sheet.</figcaption>
     </figure>
 
     <figure class="shot" markdown>

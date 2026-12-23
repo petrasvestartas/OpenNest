@@ -83,7 +83,7 @@ limit. A free part also tries the directions of its own edges, so its angle need
 To try it: set **Run** to true, then change the **Rotations** slider of the fixed group from 1 to 2 and run again.
 
 <figure class="shot" markdown>
-[![Rhino with 37 nested parts in three colours and the definition in Grasshopper 1](img/geometry_srf/rotation_workspace.webp)](img/geometry_srf/rotation_workspace.webp){ target=_blank }
+[![Rhino with 37 nested parts and the definition in Grasshopper 1](img/geometry_srf/rotation_workspace.webp)](img/geometry_srf/rotation_workspace.webp){ target=_blank }
 <figcaption markdown>The whole workspace: the nested sheet in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
 </figure>
 
@@ -93,6 +93,6 @@ To try it: set **Run** to true, then change the **Rotations** slider of the fixe
 </figure>
 
 <figure class="shot" markdown>
-[![Blue plates in one direction, yellow corner pieces at right angles, green strips at any angle](img/geometry_srf/rotation_per_part_rhino.webp)](img/geometry_srf/rotation_per_part_rhino.webp){ target=_blank }
-<figcaption markdown>The result in Rhino: the fixed plates (blue) all lie as drawn, the corner pieces (yellow) turn by right angles, and the strips (green) take any angle.</figcaption>
+[![Plates in one direction, corner pieces at right angles, curved strips at any angle](img/geometry_srf/rotation_per_part_rhino.webp)](img/geometry_srf/rotation_per_part_rhino.webp){ target=_blank }
+<figcaption markdown>The result in Rhino: the fixed plates all lie as drawn, the corner pieces turn by right angles, and the curved strips take any angle.</figcaption>
 </figure>

@@ -18,7 +18,7 @@ Reduces a closed curve's vertex count, auto-offsetting outward just enough that 
 
     <figure class="shot" markdown>
     [![An outline and the simpler outline around it](img/simplify/simplify_rhino.webp)](img/simplify/simplify_rhino.webp){ target=_blank }
-    <figcaption markdown>The simpler outline (red) has fewer points and always contains the original (blue).</figcaption>
+    <figcaption markdown>The simpler outline (red) has fewer points and always contains the original (black).</figcaption>
     </figure>
 
 === "Grasshopper 2"

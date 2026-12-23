@@ -15,7 +15,7 @@ Returns the two base edges and their lengths for an object's oriented bounding b
 
 <figure class="shot" markdown>
 [![A block in its bounding box with two coloured edges](img/bbox_edges/bounding_box_edges_rhino.webp)](img/bbox_edges/bounding_box_edges_rhino.webp){ target=_blank }
-<figcaption markdown>The object (blue), its box (thin lines) and the two edges **L0** (red) and **L1** (dark blue).</figcaption>
+<figcaption markdown>The object, its box (thin lines) and the two measured edges **L0** and **L1** (red).</figcaption>
 </figure>
 
 ## Inputs

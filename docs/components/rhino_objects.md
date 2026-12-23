@@ -16,7 +16,7 @@ Reads referenced Rhino objects, with attributes such as text, into planar Breps 
 
 <figure class="shot" markdown>
 [![Two plates with their text](img/rhino_objects/rhino_objects_rhino.webp)](img/rhino_objects/rhino_objects_rhino.webp){ target=_blank }
-<figcaption markdown>The two plates that the component found (blue and yellow) and the objects that lie on them.</figcaption>
+<figcaption markdown>The two plates that the component found and the objects that lie on them.</figcaption>
 </figure>
 
 ## Inputs

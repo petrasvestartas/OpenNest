@@ -23,7 +23,7 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
     </figure>
 
     <figure class="shot" markdown>
-    [![Coloured parts nested on three sheets](img/opennest1/opennest1_rhino.webp)](img/opennest1/opennest1_rhino.webp){ target=_blank }
+    [![Parts nested on three sheets](img/opennest1/opennest1_rhino.webp)](img/opennest1/opennest1_rhino.webp){ target=_blank }
     <figcaption markdown>The first three of six sheets. The gap between the parts is **Spacing**, here the default of 1. One sheet is enough as input: OpenNest1 copies it as often as needed.</figcaption>
     </figure>
 
@@ -35,7 +35,7 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
     </figure>
 
     <figure class="shot" markdown>
-    [![Coloured parts nested on three sheets](img/opennest1/gh2_opennest1_rhino.webp)](img/opennest1/gh2_opennest1_rhino.webp){ target=_blank }
+    [![Parts nested on three sheets](img/opennest1/gh2_opennest1_rhino.webp)](img/opennest1/gh2_opennest1_rhino.webp){ target=_blank }
     <figcaption markdown>The first three of six sheets.</figcaption>
     </figure>
 
