@@ -8,6 +8,7 @@ from pydantic import ConfigDict
 from pydantic import Field
 
 Units = Literal["mm", "cm", "m", "in", "ft"]
+LabelKind = Literal["none", "names", "numbers"]
 Solver = Literal["auto", "nfp", "collision", "constructive"]
 Number = Annotated[float, Field(allow_inf_nan=False)]
 Length = Annotated[float, Field(ge=0, allow_inf_nan=False)]
@@ -106,6 +107,8 @@ class SheetUse(BaseModel):
     width: float
     height: float
     used_percent: float = Field(description="Area of the parts, without their holes, in percent of the sheet.")
+    cut_length: float = Field(description="Length to cut on this sheet: outlines and holes, or the cutting lines with cut_shared_once. Without engraving and moves.")
+    starts: int = Field(description="How often the machine starts on this sheet.")
 
 
 class NotPlaced(BaseModel):
@@ -154,6 +157,7 @@ class NestResult(BaseModel):
     placements: list[PlacementOut] = Field(description="At most 200. A .json output file has all of them.")
     placements_left_out: int = 0
     cut: CutResult | None = Field(None, description="With cut_shared_once.")
+    no_label: list[str] = Field(default_factory=list, description="With labels: names or numbers of parts that have no room for one. At most 200.")
     files: list[str] = Field(default_factory=list, description="Files written.")
     seconds: float
     notes: list[str] = Field(default_factory=list)
