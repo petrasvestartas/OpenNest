@@ -459,6 +459,16 @@ def blocks():
         check(rc == 19 and in_order and not text and all(any(abs(a - b) < 1e-6 for b in allowed) for a in angles),
               f"blocks, {steps} step(s) for triangles and trapezoids: 19 placed, angles {angles} {text}")
 
+    # rows of four: trapezoids and equilateral triangles in turn, eight of each and one odd pair
+    rows = [(trap, 10, 2), ([(0, 0), (200, 0), (100, 170)], 8, 2), (rect(300, 200), 3, 0)]
+    rc, placed, in_order, _ = nest(rows, 1, on_)
+    angles = sorted({round(a % 360.0, 6) % 360.0 for g, _, _, a in placed if g < 2})
+    text = wrong(placed)
+    check(rc == 21 and in_order and not text and all(any(abs(a - b) < 1e-6 for b in (0.0, 180.0)) for a in angles),
+          f"blocks, rows of four: 21 placed, angles {angles} {text}")
+    plain = nest(rows, 1, off)[1]
+    check(size(placed) <= size(plain), f"blocks, rows of four: sheets and length {size(plain)[0]}, {size(plain)[1]:.0f} -> {size(placed)[0]}, {size(placed)[1]:.0f}")
+
     # the distance between parts holds inside a block too
     rc, placed, _, _ = nest(straight, 1, on_, spacing=5.0)
     close = min(a.distance(b) for k, (_, s, a, _) in enumerate(placed) for _, t, b, _ in placed[:k] if s == t)

@@ -639,7 +639,10 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
                        double* out_angle, int* out_sheet_id, int* out_part_index, int* out_n_sheets, double* out_fitness) {
     constexpr double kRad = 3.14159265358979323846 / 180.0;
     constexpr double kGain = 0.05;       // a block must fill its box by this much more than the part alone
-    struct Stand { int part; bool block; on_core::PairBlock pair; };
+    // What a part of the job with blocks stands for: copies of a part of the caller, each with its angle (radians)
+    // and position in the block.
+    struct Seat { double angle, x, y; };
+    struct Stand { int part; std::vector<Seat> seats; };
     std::vector<Stand> stands;
     std::vector<int> vc, qty, rot, hc, hvc;
     std::vector<double> xy, hxy;
@@ -652,15 +655,20 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
         outlines[i].assign(at, at + 2 * pvc[i]);
         at += 2 * pvc[i];
         total += pqty[i];
-        on_core::PairBlock pair;
-        if (pqty[i] >= 2 && holes == 0 && pvc[i] <= 64) {
+        on_core::PairBlock pair, four;
+        const auto offered = [&](const std::vector<double>& ring) {
             on_core::TidyGroup group;
-            group.rings.push_back(outlines[i]);
+            group.rings.push_back(ring);
             group.rotations = own > 0 ? own : std::max(1, params->rotations);
-            pair = on_core::pair_block(group, std::max(0.0, params->spacing));
-            if (pair.ok && !(pair.fill >= pair.single_fill + kGain)) pair.ok = false;
-            if (pair.outline.size() < 6) pair.ok = false;
-        }
+            on_core::PairBlock found = on_core::pair_block(group, std::max(0.0, params->spacing));
+            if (found.ok && !(found.fill >= found.single_fill + kGain)) found.ok = false;
+            if (found.outline.size() < 6) found.ok = false;
+            return found;
+        };
+        if (pqty[i] >= 2 && holes == 0 && pvc[i] <= 64) pair = offered(outlines[i]);
+        // a row of four: two such pairs as one block again, where that fills its box still better (triangles and
+        // trapezoids in turn). A pair that is a rectangle already needs none.
+        if (pair.ok && !pair.rectangle && pqty[i] >= 4 && params->spacing <= 0.0) four = offered(pair.outline);
         const auto add = [&](const std::vector<double>& ring, int count, int with_holes) {
             vc.push_back(static_cast<int>(ring.size() / 2));
             xy.insert(xy.end(), ring.begin(), ring.end());
@@ -668,14 +676,29 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
             rot.push_back(own);
             hc.push_back(with_holes);
         };
-        if (pair.ok) {
+        const std::vector<Seat> two = {{pair.angle, 0.0, 0.0}, {pair.angle + pair.turn, pair.dx, pair.dy}};
+        int left = pqty[i];
+        if (four.ok) {
+            std::vector<Seat> seats;
+            for (int half = 0; half < 2; half++) {
+                const double a = four.angle + (half ? four.turn : 0.0), co = std::cos(a), si = std::sin(a);
+                for (const Seat& c : two)
+                    seats.push_back({a + c.angle, (half ? four.dx : 0.0) + co * c.x - si * c.y, (half ? four.dy : 0.0) + si * c.x + co * c.y});
+            }
             blocks++;
-            add(pair.outline, pqty[i] / 2, 0);
-            stands.push_back({i, true, pair});
-            if (pqty[i] % 2) { add(outlines[i], 1, 0); stands.push_back({i, false, {}}); }
-        } else {
-            add(outlines[i], pqty[i], holes);
-            stands.push_back({i, false, {}});
+            add(four.outline, left / 4, 0);
+            stands.push_back({i, seats});
+            left %= 4;
+        }
+        if (pair.ok && left >= 2) {
+            blocks++;
+            add(pair.outline, left / 2, 0);
+            stands.push_back({i, two});
+            left %= 2;
+        }
+        if (left > 0) {
+            add(outlines[i], left, pair.ok ? 0 : holes);
+            stands.push_back({i, {{0.0, 0.0, 0.0}}});
         }
         for (int h = 0; h < holes; h++) {
             const int n = *hole_size++;
@@ -759,11 +782,9 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
                 ba[to] = a; bx[to] = x; by[to] = y; bs[to] = sheet[k];
                 placed += sheet[k] >= 0;
             };
-            if (!st.block) { put(angle[k], tx[k], ty[k]); continue; }
             const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
-            put(angle[k] + st.pair.angle / kRad, tx[k], ty[k]);
-            put(angle[k] + (st.pair.angle + st.pair.turn) / kRad, tx[k] + co * st.pair.dx - si * st.pair.dy,
-                ty[k] + si * st.pair.dx + co * st.pair.dy);
+            for (const Seat& c : st.seats)
+                put(angle[k] + c.angle / kRad, tx[k] + co * c.x - si * c.y, ty[k] + si * c.x + co * c.y);
         }
     const Rank both = rank(bx.data(), by.data(), ba.data(), bs.data(), fit_b);
     const bool better = both.left != plain.left ? both.left < plain.left

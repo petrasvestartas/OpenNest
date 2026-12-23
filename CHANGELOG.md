@@ -20,7 +20,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Example files `fixed_order.ghx` and `order_of_parts.ghx`: one nest instead of two or three on top of each other, only the part numbers as labels.
 - The finish takes some tenths of a second, one second at the most. Round parts stay where they are. ESC and Stop end it too.
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a
-  block. The usual search still runs in full, and the layout with fewer sheets, then the shorter one is taken; about 5 % more time. Not
+  block. Four triangles or trapezoids in turn are also offered as one row. The usual search still runs in full, and the layout with fewer sheets, then the shorter one is taken; about 10 % more time. Not
   with **Input Order**, not for parts with holes.
 - The tidy finish pushes the parts to their side of the sheet, so that more of the free space stays in one piece.
 - C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `NfpOptions.blocks`, `on_pair_block`;
