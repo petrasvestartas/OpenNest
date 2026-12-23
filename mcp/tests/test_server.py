@@ -191,6 +191,21 @@ async def test_files_in_and_out(tmp_path, bracket_dxf, units, factor):
         await call(client, "nest", job | {"overwrite": True})
 
 
+async def test_answer_says_what_the_svg_is(tmp_path):
+    async with connect() as client:
+        for name, extra, kind in (("a", {}, "picture to look at"), ("b", {"svg_style": "cut"}, "drawing to cut"), ("c", {"output_files": ["c.pb", "c.svg"]}, "drawing to cut")):
+            files = [str(tmp_path / f) for f in extra.pop("output_files", [f"{name}.pb"])]
+            data = (await call(client, "nest", JOB | {"time_limit": 1, "output_files": files} | extra)).structured_content
+            svg = tmp_path / f"{name}.svg"
+            assert data["files"] == [str(tmp_path / f"{name}.pb"), str(svg)]
+            assert any(n.startswith(svg.name) and kind in n for n in data["notes"])
+            assert (b'width="100%"' in svg.read_bytes()) == (kind != "drawing to cut")
+        path = str(tmp_path / "d.svg")
+        await call(client, "nest", JOB | {"time_limit": 1, "output_files": [path], "svg_style": "picture", "labels": "numbers"})
+        assert b'id="MARKS"' in Path(path).read_bytes()
+        assert "only to look at" in await error(client, "validate_layout", {"file": path})
+
+
 async def test_result_can_be_nested_again(tmp_path):
     async with connect() as client:
         for ending in ("dxf", "pb"):

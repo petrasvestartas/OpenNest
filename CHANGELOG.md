@@ -15,6 +15,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   and before the others.
 - OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
   sheets had to be the same rectangle.
+- `opennest-mcp` 0.4.1: the SVG written beside a `.pb` file is now a picture for the browser: solid black parts, all sheets, fitted to the
+  window. An SVG that you ask for by name is still the drawing to cut. `svg_style` chooses, and the answer says which one it is.
 - C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 10).
 
 ## [2.107.0.0] - 2026-12-23

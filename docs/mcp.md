@@ -85,7 +85,7 @@ uvx opennest-mcp --version
 
 ### Drawing in, nest out
 
-A drawing goes in, a layout comes out: `nest.pb` and `nest.svg`. The SVG holds the outlines to cut and opens in any drawing program or browser.
+A drawing goes in, a layout comes out: `nest.pb`, and `nest.svg` to look at in any browser.
 
 [![In the terminal the request to nest parts.svg, beside it the drawing with 35 loose parts and the finished sheet](assets/mcp/drawing/drawing_to_nest.webp)](assets/mcp/drawing/drawing_to_nest.webp){ target=_blank }
 
@@ -157,7 +157,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
     |---|---|---|
     | DXF | Lines, arcs, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS`, `LABELS` |
     | SVG | Paths and basic shapes | Same layers |
-    | `.pb` | Session file | Session file, and an SVG of the same name beside it |
+    | `.pb` | Session file | Session file, and beside it an SVG picture for the browser |
     | JSON | COMPAS shapes, layouts | Layout, to check or repeat it |
     | PNG | no | Picture |
 

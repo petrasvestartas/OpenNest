@@ -1,8 +1,10 @@
 import math
 from dataclasses import replace
+from xml.etree import ElementTree
 
 import pytest
 
+from opennest_mcp import drawing
 from opennest_mcp import engine
 from opennest_mcp import layout
 from opennest_mcp import output
@@ -122,19 +124,51 @@ def test_output_paths(tmp_path):
 
 
 def test_a_session_file_comes_with_an_svg(tmp_path):
-    pb, svg, other = tmp_path / "nest.pb", tmp_path / "nest.svg", tmp_path / "nest_nest.svg"
-    assert output.check_outputs([str(pb)], False) == [pb, svg]
-    assert output.check_outputs([str(pb), str(tmp_path / "a.svg")], False) == [pb, tmp_path / "a.svg"]
-    assert output.check_outputs([str(tmp_path / "a.dxf")], False) == [tmp_path / "a.dxf"]
+    pb, svg, other, named = (tmp_path / n for n in ("nest.pb", "nest.svg", "nest_nest.svg", "a.svg"))
+    beside = {pb: False, svg: True}  # True: a picture to look at
+    assert output.check_outputs([str(pb)], False) == beside
+    assert output.check_outputs([str(pb), str(named)], False) == {pb: False, named: False}
+    assert output.check_outputs([str(pb), str(svg)], False) == {pb: False, svg: False}  # named by the call: the drawing to cut
+    assert output.check_outputs([str(named)], False, svg="picture") == {named: True}
+    assert output.check_outputs([str(pb)], False, svg="cut") == {pb: False, svg: False}
+    assert output.check_outputs([str(tmp_path / "a.dxf")], False) == {tmp_path / "a.dxf": False}
     svg.write_text("<svg>a drawing of the user</svg>")
     for overwrite in (False, True):
-        assert output.check_outputs([str(pb)], overwrite) == [pb, other]
-        assert output.check_outputs([str(pb)], overwrite, [svg]) == [pb, other]
+        assert output.check_outputs([str(pb)], overwrite) == {pb: False, other: True}
+        assert output.check_outputs([str(pb)], overwrite, [svg]) == {pb: False, other: True}
     j = job()
     svg.write_bytes(output.render(".svg", j, [], "nfp"))
-    assert output.check_outputs([str(pb)], True) == [pb, svg]  # an earlier layout of ours
-    assert output.check_outputs([str(pb)], True, [svg]) == [pb, other]  # unless it is the input
-    assert output.check_outputs([str(pb)], False) == [pb, other]
+    assert output.check_outputs([str(pb)], True) == {pb: False, other: True}  # a drawing to cut is not replaced by a picture
+    svg.write_bytes(output.render(".svg", j, [], "nfp", look=True))
+    assert output.check_outputs([str(pb)], True) == beside  # an earlier picture of ours
+    assert output.check_outputs([str(pb)], True, [svg]) == {pb: False, other: True}  # unless it is the input
+    assert output.check_outputs([str(pb)], False) == {pb: False, other: True}
+
+
+@pytest.mark.parametrize("units", ["mm", "m", ""])
+def test_svg_picture(tmp_path, units):
+    j = job()
+    j.units = units
+    j.sheets = j.sheets[:1] * 3
+    j.parts[0].name = "a<b"
+    placed = [Placed(0, i, i, 5, 5, 0) for i in range(3)]
+    path = tmp_path / "a.svg"
+    path.write_bytes(output.svg_picture(j, placed))
+    root = ElementTree.parse(path).getroot()
+    assert (root.get("width"), root.get("height"), root.get("data-unit")) == ("100%", "100%", units or "unit")
+    groups = {g.get("id"): g for g in root.iter("{http://www.w3.org/2000/svg}g")}
+    assert len(groups["SHEETS"]) == len(groups["PARTS"]) == len(groups["TITLES"]) == 3
+    assert groups["PARTS"].get("fill") == "#010101" and groups["PARTS"].get("fill-rule") == "evenodd"
+    x0, y0, w, h = map(float, root.get("viewBox").split())
+    for group in ("SHEETS", "PARTS"):
+        for shape in groups[group]:
+            numbers = [[float(v) for v in p.split(",")] for ring in shape.get("d").replace("Z", "").split("M")[1:] for p in ring.split()]
+            assert all(x0 <= x <= x0 + w and y0 <= y <= y0 + h for x, y in numbers)
+    outline = [[float(v) for v in p.split(",")] for p in groups["SHEETS"][0].get("d").split("Z")[0][1:].split()]
+    assert max(x for x, _ in outline) - min(x for x, _ in outline) == pytest.approx(j.sheets[0].size[0])  # lengths in the unit of the job
+    with pytest.raises(JobError, match="only to look at"):
+        drawing.read(path)
+    assert b"<svg" in output.svg_picture(j, [])
 
 
 def test_angles_are_counter_clockwise():
