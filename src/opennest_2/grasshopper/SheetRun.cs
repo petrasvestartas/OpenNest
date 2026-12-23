@@ -119,11 +119,26 @@ namespace opennest_2
             return bb;
         }
 
+        private bool _finished;
+        private volatile bool _finishing;
+
+        // BACKGROUND THREAD, at the end of Solve: builds the result and tidies it. A stopped solve is not tidied.
+        protected void Finish()
+        {
+            UnplacedCount = _job.Assemble();
+            _finishing = true;
+            try { if (Tidy && !_stop) _job.Tidy(TidyRotations); }
+            finally { _finishing = false; }
+            _finished = true;
+        }
+
+        // Call it in Stop, after _stop is set: a stop during the finish ends the finish.
+        protected void StopFinish() { if (_finishing) _job.Stop(); }
+
         // UI THREAD: the final transforms and sheets (after Solve). Sheet ids count through the sheets of all batches.
         public void Assemble()
         {
-            UnplacedCount = _job.Assemble();
-            if (Tidy) _job.Tidy(TidyRotations);
+            if (!_finished) UnplacedCount = _job.Assemble();     // the solve failed or never ran: nothing to tidy
             foreach (PlacedCopy copy in _job.Result())
             {
                 output_transforms[copy.group].Add(copy.transform);
