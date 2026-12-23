@@ -97,7 +97,7 @@ def graph(ex, nodes, wires):
     for n in nodes:
         if n.kind in ("group", "note") or n.i in ex.skip:
             continue
-        d = {"id": n.i, "k": n.kind, "nm": n.name, "nk": n.nick if n.nick != n.name or n.kind == "comp" else (n.name if n.kind == "toggle" else ""), "d": n.desc.split("\n")[0], "b": [round(v, 1) for v in n.bounds]}
+        d = {"id": n.i, "k": n.kind, "nm": n.name, "nk": n.nick if n.nick != n.name or n.kind in ("comp", "param") else (n.name if n.kind in ("toggle", "button") else ""), "d": n.desc.split("\n")[0], "b": [round(v, 1) for v in n.bounds]}
         if n.hidden:
             d["hid"] = 1
         if n.kind == "param" and n.i in wired:
@@ -150,8 +150,7 @@ class Example:
         self.nodes, self.wires = ghx.read(os.path.join(DOCS, "components", "files", file))
         self.skip, self.panels, self.messages, self.why, self.about = set(), {}, {}, {}, {}
         self.steps, self.shapes, self.inputs, self.solves, self.extra = [], [], [], [], {}
-        self.foot = foot or ("Components, wires and values are read from the example file. The layouts are stored results of the real solver, calculated beforehand; "
-                             "your Rhino may show a slightly different one.")
+        self.foot = foot or "Stored results of the real solver. Your Rhino may show a slightly different one."
 
     def step(self, add, say, main=None, run=None):
         add = add if isinstance(add, (list, tuple)) else [add]
@@ -189,7 +188,15 @@ class Example:
             s["w"] = [i for i, w in enumerate(self.wires) if i not in order and w[0] in seen and w[2] in seen]
             order |= {i: k for i in s["w"]}
         assert len(order) == len(self.wires), f"{self.name}: wires without a step"
-        pts = [p for r, _, _ in self.shapes for q in r for p in q] or [(0, 0), (1, 1)]
+        for s in self.solves:   # what the sheets are made from: its drawing gives way to the sheets
+            up = {s["sheets"]} if s["sheets"] is not None else set()
+            for _ in self.wires:
+                up |= {w[0] for w in self.wires if w[2] in up}
+            s["from"] = sorted(up & {d["n"] for d in self.inputs})
+        for k, s in enumerate(self.solves):   # without a toggle the result is there as soon as everything is connected
+            if not any(k in (t["run"] or []) for t in self.steps):
+                s["auto"] = max([order[i] for i, w in enumerate(self.wires) if w[2] == s["node"]] + [i for i, t in enumerate(self.steps) if s["node"] in t["add"]])
+        pts = [p for r, _, _ in self.shapes for q in r for p in q] or [p for s in self.solves for a in s["layouts"].values() for d in a.get("draw", []) for r in d.get("r", []) for p in r]
         size = max(max(p[0] for p in pts) - min(p[0] for p in pts), max(p[1] for p in pts) - min(p[1] for p in pts))
         q = 10 ** math.floor(math.log10(size / 20000))
         q = next(m * q for m in (5, 2, 1) if m * q <= size / 20000)
@@ -227,8 +234,9 @@ class Example:
                                 else {"r": [flat(r) for r in d["r"]], "c": d["c"]} | ({"z": 1} if d.get("z") else {})) for d in a["draw"]]
             if a.get("laser"):
                 out["laser"] = {k: [flat(r) for r in v] for k, v in a["laser"].items()}
-            if a.get("box"):
-                out["box"] = [u(v) for v in a["box"]]
+            if a.get("draw") and any("t" not in d for d in a["draw"]) and not a.get("p") and not a.get("sh") or a.get("box"):
+                pts = [p for d in a.get("draw", []) for r in d.get("r", []) for p in r] + [(d["o"][0] + s * d["o"][2], d["o"][1] + s * d["o"][2]) for d in a.get("draw", []) if "o" in d for s in (-1, 1)] + list(a.get("box") or [])
+                out["box"] = [u(min(p[0] for p in pts)), u(min(p[1] for p in pts)), u(max(p[0] for p in pts)), u(max(p[1] for p in pts))]
             return out
         nodes, groups = graph(self, self.nodes, self.wires)
         names = {n.name for n in shown if n.name in PAGES}
@@ -280,13 +288,16 @@ def pictures(names):
 
 if __name__ == "__main__":
     import examples
+    import examples_rhino  # noqa: F401
+    import rhino
     parser = argparse.ArgumentParser()
     parser.add_argument("names", nargs="*")
     parser.add_argument("--libs", default=os.path.join(ROOT, "scratch", "libs"), help="folder with the built nfp_nest and nest_spectral libraries")
+    parser.add_argument("--rhino", default=os.path.join(ROOT, "scratch", "rhino", "dump"), help="folder with the results from Rhino")
     parser.add_argument("--pictures", action="store_true")
     parser.add_argument("--only-pictures", action="store_true")
     args = parser.parse_args()
-    examples.LIBS = args.libs
+    examples.LIBS, rhino.DUMP = args.libs, args.rhino
     todo = args.names or [*examples.ALL, "fixed_order_page"]
     if not args.only_pictures:
         for n in todo:

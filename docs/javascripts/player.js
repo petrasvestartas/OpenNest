@@ -119,13 +119,14 @@
     pending() { return this.step_().w.filter(w => !this.wires.has(w)); }
     toRun() { return (this.step_().run ?? []).filter(k => !this.run.has(k)); }
     go(i, first) {
-      this.token = {}; this.step = i; this.free = false; this.placed.clear(); this.wires.clear(); this.run.clear();
+      this.token = {}; if (this.liveOf || this.liveJob) this.dropLive(); this.step = i; this.free = false; this.placed.clear(); this.wires.clear(); this.run.clear();
       this.data.steps.forEach((s, k) => { if (k <= i) s.add.forEach(n => this.placed.add(n)); if (k < i) { s.w.forEach(w => this.wires.add(w)); (s.run ?? []).forEach(r => this.run.add(r)); } });
-      this.hideCard(true); this.say.innerHTML = this.step_().say; const n = this.node[this.step_().main]; const ic = n && this.icon(n);
+      this.hideCard(true); if (this.data.apart?.includes(i)) this.focusRun = null; this.say.innerHTML = this.step_().say; const n = this.node[this.step_().main]; const ic = n && this.icon(n);
       this.count.innerHTML = `${ic ? `<img src="${ic}" alt="" width="20" height="20">` : ''}<span>Step ${i + 1} of ${this.data.steps.length}</span>`;
       this.refresh(); this.aim(first); if (first) this.fitView(true);
     }
     refresh() {
+      this.data.solves.forEach((s, k) => { if (s.auto != null && this.step >= s.auto && this.placed.has(s.node) && this.ready(k)) this.run.add(k); });
       for (const n of this.data.nodes) { const e = this.dom[n.id], on = this.placed.has(n.id); e.classList.toggle('off', !on); e.setAttribute('tabindex', on ? 0 : -1); e.classList.toggle('new', on && this.step_().add.includes(n.id)); }
       [...this.g.groups.children].forEach((e, i) => e.classList.toggle('off', !this.data.groups[i].m.some(m => this.placed.has(m))));
       const line = (w, cls) => { const [a, ao, b, bi] = this.data.wires[w], d = curve(outAt(this.node[a], ao), inAt(this.node[b], bi)); return `<g class="${cls}" data-h="w${w}" data-w="${w}"><path class="fat" d="${d}"/><path class="line" pathLength="1" d="${d}"/></g>`; };
@@ -171,7 +172,7 @@
         await this.tween(ms, t => { if (this.token === token) this.rubber(p, [lerp(p[0], q[0], t), lerp(p[1], q[1], t)]); }); this.rubber(); if (this.token !== token) return;
       }
       this.wires.add(w); this.refresh();
-      if (!this.pending().length) { this.tell(this.toRun().length ? 'Connected. Now switch Run to True.' : 'Connected.'); this.aim(); }
+      if (!this.pending().length) { this.tell(this.toRun().length ? 'Now press Run.' : 'Connected.'); this.aim(); }
       if (!show) this.justWired = false;
     }
     rubber(a, b) { this.canvas.querySelector('.drag').setAttribute('d', a ? curve(a, b) : ''); }
@@ -198,18 +199,18 @@
 
     // ---- camera of the canvas ----
     look(c) { this.cam = c; this.g.cam.setAttribute('transform', `translate(${c.x} ${c.y}) scale(${c.k})`); this.put(); }
-    fit([x0, y0, x1, y1], most = 1.35, pad = 16) { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad - 14) / (y1 - y0), most); return { k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 + 5 - k * (y0 + y1) / 2 }; }
+    fit([x0, y0, x1, y1], most = 1.35, pad = 16) { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad - 18) / (y1 - y0), most); return { k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 + 9 - k * (y0 + y1) / 2 }; }
     all() { const on = this.data.nodes.filter(n => this.placed.has(n.id)), b = [1e9, 1e9, -1e9, -1e9]; for (const n of on) { b[0] = Math.min(b[0], n.b[0] - 6); b[1] = Math.min(b[1], n.b[1] - 4); b[2] = Math.max(b[2], n.b[0] + n.b[2] + 6); b[3] = Math.max(b[3], n.b[1] + n.b[3] + 16); } return b; }
     aim(now) {   // whole graph if it stays readable, otherwise the wires that are asked for with their names
       if (!this.canvas.clientWidth) return;
-      let to = this.fit(this.all()); const s = this.step_(), end = this.step === this.data.steps.length - 1 && !this.pending().length && !this.toRun().length;
+      let to = this.fit(this.all()); const s = this.step_(), end = this.step === this.data.steps.length - 1 && !s.add.length;
       if (to.k < .85 && !end) {
         const b = [1e9, 1e9, -1e9, -1e9], grow = (x, y, l, r, u = 16) => { b[0] = Math.min(b[0], x - l); b[2] = Math.max(b[2], x + r); b[1] = Math.min(b[1], y - u); b[3] = Math.max(b[3], y + u); };
         const box = n => { grow(n.b[0], n.b[1], 6, n.b[2] + 6, 4); grow(n.b[0], n.b[1] + n.b[3], 6, n.b[2] + 6, 16); };
         // first choice: everything this step is about; on a small screen only the ends of the wires with their names
         const about = new Set([...s.add, ...s.w.flatMap(w => [this.data.wires[w][0], this.data.wires[w][2]])]); (s.run ?? []).forEach(r => about.add(this.data.solves[r].node)); if (!about.size && s.main != null) about.add(s.main);
         about.forEach(n => box(this.node[n])); let near = this.fit(b, 1.2);
-        if (near.k < .72) {
+        if (near.k < (this.canvas.clientWidth < 480 ? .72 : .55)) {
           b.splice(0, 4, 1e9, 1e9, -1e9, -1e9); const ask = s.w.filter(w => !this.wires.has(w));
           for (const w of ask.length ? ask : s.w) { const [a, ao, c, ci] = this.data.wires[w]; grow(...outAt(this.node[a], ao), 74, 12); grow(...inAt(this.node[c], ci), 12, 84); }
           for (const r of this.toRun()) if (!ask.length && this.data.solves[r].run != null) box(this.node[this.data.solves[r].run]);
@@ -288,8 +289,8 @@
       const m = h.match(/^(\w)(\d+)(?:-(\d+))?$/), k = +m[2], j = +m[3], H = n => this.data.help[n.nm] ?? {}, more = u => u ? `<a href="${esc(u)}">Open the page</a>` : '';
       if (m[1] === 'w') { const [a, ao, b, bi] = this.data.wires[k], A = this.node[a], B = this.node[b], t = B.in ? H(B).in?.[B.in[bi].n] : null; return [`${A.out ? A.out[ao].n + ' of ' + A.nk : A.nk || A.nm} → ${B.in ? B.in[bi].n + ' of ' + B.nk : B.nk || B.nm}`, 'wire', this.data.why?.[k] ?? t?.[1] ?? B.in?.[bi].d ?? 'Shows the values.', '', '']; }
       const n = this.node[k], x = H(n), ic = this.icon(n);
-      if (m[1] === 'n') { const c = this.controls.find(c => c.node === n.id); return [n.nm, n.nk && n.nk !== n.nm ? `“${n.nk}”` : '', (this.data.about?.[k] ?? x.d ?? esc(n.d)) + (c ? '<br>Drag or click it to change the value.' : n.k === 'slider' ? '<br>This value is fixed in the player.' : ''), ic, more(x.u)]; }
-      if (m[1] === 't') return ['Options', 'of ' + n.nk, 'Settings on the component itself. In Grasshopper a click on this bar opens them.', ic, more(x.u)];
+      if (m[1] === 'n') { const c = this.controls.find(c => c.node === n.id); return [n.nm, n.nk && n.nk !== n.nm ? `“${n.nk}”` : '', (this.data.about?.[k] ?? x.d ?? esc(n.d)) + (c ? '<br>Drag it to change the value.' : n.k === 'slider' ? '<br>This value is fixed in the player.' : ''), ic, more(x.u)]; }
+      if (m[1] === 't') return ['Options', 'of ' + n.nk, 'Click the bar in Grasshopper to open them.', ic, more(x.u)];
       if (m[1] === 'p') { const o = n.opt[j], t = x.opt?.[o.l], v = this.dom[k].querySelector(`[data-t="opt${k}-${j}"]`).textContent; return [o.l, `option of ${n.nk} · now ${esc(v)}`, t?.[1] ?? '', ic, more(x.u)]; }
       const p = (m[1] === 'i' ? n.in : n.out)[j], t = (m[1] === 'i' ? x.in : x.out)?.[p.n], wired = m[1] === 'i' && this.data.wires.some((w, i) => w[2] === k && w[3] === j && this.wires.has(i)), c = this.controls.find(c => c.in && c.in[0] === k && c.in[1] === j), v = c ? (c.names?.[c.v.indexOf(this.set[c.id])] ?? this.set[c.id]) : p.v;
       return [p.n, `${m[1] === 'i' ? 'input' : 'output'} of ${n.nk}${m[1] === 'i' ? wired && !c ? ' · connected' : v != null && v !== '' ? ` · now ${esc(v)}` : ' · empty' : ''}`, t?.[1] ?? esc(p.d), ic, more(x.u)];
@@ -306,13 +307,29 @@
     // ---- values the reader can change ----
     buildTry() {
       const h = this.data.solves.length > 1 && this.data.solves.filter(s => s.controls.length).length > 1; if (!this.controls.length) { this.tryBox.hidden = true; return; }
-      this.tryBox.innerHTML = '<p class="ghp-tryt">Change a value and see the result</p>' + this.data.solves.map(s => s.controls.length ? `<div class="ghp-set">${h ? `<p class="sub">${esc(s.name ?? '')}</p>` : ''}${s.controls.map(c => `<div class="ghp-c"><span id="${this.data.id}-${c.id}">${esc(c.l)}</span><div role="radiogroup" aria-labelledby="${this.data.id}-${c.id}">${c.v.map((v, i) => `<button type="button" role="radio" data-c="${c.id}" data-v="${v}" aria-checked="false">${esc(c.names?.[i] ?? v)}</button>`).join('')}</div>${c.h ? `<small>${c.h}</small>` : ''}</div>`).join('')}</div>` : '').join('');
+      const live = this.data.solves.some(s => s.live) && window.OpenNestLive?.supported();
+      this.tryBox.innerHTML = '<p class="ghp-tryt">Change a value</p>' + this.data.solves.map(s => s.controls.length ? `<div class="ghp-set">${h ? `<p class="sub">${esc(s.name ?? '')}</p>` : ''}${s.controls.map(c => `<div class="ghp-c"><span id="${this.data.id}-${c.id}">${esc(c.l)}</span><div role="radiogroup" aria-labelledby="${this.data.id}-${c.id}">${c.v.map((v, i) => `<button type="button" role="radio" data-c="${c.id}" data-v="${v}" aria-checked="false">${esc(c.names?.[i] ?? v)}</button>`).join('')}</div>${c.h ? `<small>${c.h}</small>` : ''}</div>`).join('')}</div>` : '').join('') + (live ? '<div class="ghp-live"><button type="button" class="ghp-b" data-live="1">Solve in the browser, new seed</button><p role="status"></p></div>' : '');
+      this.tryBox.querySelector('[data-live]')?.addEventListener('click', () => this.solveLive()); this.liveNote();
       this.tryBox.addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; const c = this.controls.find(c => c.id === b.dataset.c); this.change(c.id, c.v.find(v => String(v) === b.dataset.v)); });
       this.tryBox.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], b = e.target.closest('button[data-c]'); if (!d || !b) return; e.preventDefault(); const s = [...b.parentNode.children], n = s[(s.indexOf(b) + d + s.length) % s.length]; n.focus(); n.click(); });
     }
+    liveNote(t) { const p = this.tryBox.querySelector('.ghp-live p'); if (p) p.textContent = t ?? 'On screen: stored result'; }
+    // The same engine in the browser (opennest_live.js), with the values now chosen and the next seed.
+    solveLive() {
+      const runs = [...this.run], k = this.focusRun != null && this.run.has(this.focusRun) ? this.focusRun : runs.at(-1) ?? 0, s = this.data.solves[k], j = s.live; if (!j) return; this.stop();
+      if (!this.run.has(k)) this.change(s.controls[0].id, this.set[s.controls[0].id]);
+      this.liveJob?.stop(); const { data } = this, q = data.q, value = v => typeof v === 'string' && v[0] === '$' ? this.set[v.slice(1).split('*')[0]] * (+v.split('*')[1] || 1) : v, pts = r => { let x = r[0], y = r[1]; const p = [[x * q, y * q]]; for (let i = 2; i < r.length; i += 2) p.push([(x += r[i]) * q, (y += r[i + 1]) * q]); return p; }, item = i => { const [o, ...h] = data.shapes[i].r.map(pts); return { outline: o, holes: h }; };
+      const n = Math.max(1, value(j.count)), base = s.layouts[s.controls.map(c => c.v.indexOf(this.set[c.id])).join('-') || 'x'], from = j.sheets.slice(0, n); this.seed = (this.seed ?? j.options.seed ?? 30) + 1;
+      const options = Object.fromEntries(Object.entries(j.options).map(([a, b]) => [a, value(b)])); options.seed = this.seed; const t0 = performance.now(), b = this.tryBox.querySelector('[data-live]'), key = JSON.stringify(s.controls.map(c => this.set[c.id]));
+      this.liveNote('The solver runs in your browser …'); b.disabled = true;
+      const put = (list, end) => { const p = list.flatMap(o => { const [i] = j.parts[o.part], S = from[o.sheet]; return S ? [i, Math.round(S[1] + o.x / q), Math.round(S[2] + o.y / q), Math.round(o.angle * Math.PI / 180 * 1e5), o.sheet] : [i, ...data.shapes[i].c, 0, -1]; }), used = new Set(list.map(o => o.sheet).filter(x => x >= 0)), on = list.filter(o => o.sheet >= 0).length, left = list.length - on; this.liveOf = { k, key, l: { sh: base.sh.length < from.length ? from.slice(0, Math.max(base.sh.length, ...[...used].map(x => x + 1))) : base.sh, p, info: `${on} parts on ${used.size} ${used.size === 1 ? 'sheet' : 'sheets'}${left ? `, ${left} did not fit` : ''}` } }; this.skipFly = !end; this.results(); this.skipFly = false; };
+      const run = this.liveJob = window.OpenNestLive.nest({ solver: j.solver, parts: j.parts.map(([i, c, l]) => ({ ...item(i), copies: value(c), rotations: value(l) || 0 })), sheets: from.map(([i]) => ({ ...item(i), copies: 1 })), options, seconds: j.seconds ?? 6 });
+      run.then(r => { if (this.liveJob !== run) return; this.liveJob = null; b.disabled = false; put(r.placements, true); this.liveNote(`On screen: solved in your browser in ${((performance.now() - t0) / 1000).toFixed(1)} s, seed ${this.seed}`); }, () => { if (this.liveJob !== run) return; this.liveJob = null; b.disabled = false; this.liveNote('The solver could not run in this browser. On screen: stored result.'); });
+    }
+    dropLive() { if (this.liveJob) { this.liveJob.stop(); this.liveJob = null; const b = this.tryBox.querySelector('[data-live]'); if (b) b.disabled = false; } this.liveOf = null; this.liveNote(); }
     change(id, v) {
-      this.stop(); this.set[id] = v; const c = this.controls.find(c => c.id === id), k = this.data.solves.indexOf(c.solve);
-      if (!this.run.has(k)) { const last = this.data.steps.findIndex(s => (s.run ?? []).includes(k)); if (!this.ready(k) || this.step < last) this.go(last); this.data.steps.forEach((s, i) => { if (i <= last) { s.add.forEach(n => this.placed.add(n)); s.w.forEach(w => this.wires.add(w)); } }); this.run.add(k); this.focusRun = k; this.refresh(); this.aim(); }
+      this.stop(); this.dropLive(); this.set[id] = v; const c = this.controls.find(c => c.id === id), k = this.data.solves.indexOf(c.solve);
+      if (!this.run.has(k)) { const last = c.solve.auto ?? this.data.steps.findIndex(s => (s.run ?? []).includes(k)); if (!this.ready(k) || this.step < last) this.go(last); this.data.steps.forEach((s, i) => { if (i <= last) { s.add.forEach(n => this.placed.add(n)); s.w.forEach(w => this.wires.add(w)); } }); this.run.add(k); this.focusRun = k; this.refresh(); this.aim(); }
       else { this.focusRun = k; this.refresh(); }
     }
     async play() {
@@ -327,24 +344,31 @@
     }
     stop() { if (!this.playing) return; this.playing = false; this.playToken = null; this.buttons(); }
 
+    // Files with several nests side by side (data.apart) show one at a time.
+    part() { return this.data.apart?.findLast(k => k <= this.step) ?? 0; }
+    now() { const { solves, steps, apart } = this.data; if (this.focusRun != null && this.run.has(this.focusRun)) return this.focusRun; return Math.max(-1, ...[...this.run].filter(k => !apart || (solves[k].auto ?? steps.findIndex(s => (s.run ?? []).includes(k))) >= this.part())); }
+    seen(k) { return this.run.has(k) && (!this.data.apart || k === this.now()); }
+
     // ---- result: parts go from where they were drawn to their places ----
     layout(k) { return this.shown[k]; }
     async results() {
       const { data } = this, job = this.resultJob = {}, now = {};
       for (const [k, s] of data.solves.entries()) {
         const mine = Object.fromEntries(s.controls.map(c => [c.id, this.set[c.id]])), got = window.OpenNestPlayer.getLayout(data, s, mine);
-        now[k] = got?.then ? await got : got; if (this.resultJob !== job) return;
+        now[k] = got?.then ? await got : got; if (this.liveOf?.k === k) now[k] = this.liveOf.l; if (this.resultJob !== job) return;
       }
       const same = k => this.shown[k] === now[k], changed = data.solves.some((_, k) => !same(k)); this.shown = now; if (changed) this.values();
       const wiredIn = n => data.wires.some((w, i) => w[2] === n && this.wires.has(i)), q = data.q;
-      const sheetOn = data.solves.map((s, k) => s.sheets == null ? this.run.has(k) : wiredIn(s.sheets) || this.run.has(k));
+      let sheetOn = data.solves.map((s, k) => s.sheets == null ? this.run.has(k) : wiredIn(s.sheets) || this.run.has(k));
+      this.sheetOn = sheetOn = sheetOn.map((on, k) => on && (!data.apart || (this.now() < 0 ? this.part() === 0 : this.seen(k))));
       this.v.sheets.innerHTML = data.solves.map((s, k) => sheetOn[k] ? now[k].sh.map(([i, x, y]) => `<path class="sheet" transform="translate(${x} ${y})" d="${data.shapes[i].d ??= shapePath(data.shapes[i])}"/>`).join('') : '').join('');
-      const busy = new Set(); data.solves.forEach((s, k) => { if (this.run.has(k)) (s.uses ?? []).forEach(n => busy.add(n)); });
-      this.v.drawn.innerHTML = data.inputs.filter(d => this.placed.has(d.n)).map(d => d.s.map(i => { const s = data.shapes[i]; return `<path class="${d.role}${busy.has(d.n) ? ' used' : ''}" transform="translate(${s.c})" d="${s.d ??= shapePath(s)}"/>`; }).join('')).join('');
+      const busy = new Set(); data.solves.forEach((s, k) => { if (this.seen(k)) (s.uses ?? []).forEach(n => busy.add(n)); if (sheetOn[k]) (s.from ?? []).forEach(n => busy.add(n)); });
+      const part = this.part(), here = data.apart && new Set(data.steps.slice(part, this.step + 1).flatMap(s => [...s.add, ...s.w.map(w => data.wires[w][0])]));
+      this.v.drawn.innerHTML = data.inputs.filter(d => this.placed.has(d.n) && (!here || here.has(d.n))).map(d => d.s.map(i => { const s = data.shapes[i]; return `<path class="${d.role}${busy.has(d.n) ? ' used' : ''}" transform="translate(${s.c})" d="${s.d ??= shapePath(s)}"/>`; }).join('')).join('');
       // moving parts
-      const want = data.solves.map((_, k) => this.run.has(k) ? now[k].p : null), key = want.map((p, k) => p ? k + JSON.stringify(this.set) : '').join('|');
+      const want = data.solves.map((_, k) => this.seen(k) ? now[k].p : null), key = want.map((p, k) => p ? k + JSON.stringify(this.set) + (this.liveOf?.k === k ? 'live' + this.seed : '') : '').join('|');
       if (key !== this.poseKey) { this.poseKey = key; this.fly(want); }
-      const text = data.solves.map((_, k) => this.run.has(k) && now[k].info).filter(Boolean); this.info.innerHTML = this.focusRun != null && this.run.has(this.focusRun) ? now[this.focusRun].info : text.at(-1) ?? '';
+      const text = data.solves.map((_, k) => this.seen(k) && now[k].info).filter(Boolean); this.info.innerHTML = this.focusRun != null && this.run.has(this.focusRun) ? now[this.focusRun].info : text.at(-1) ?? '';
       this.v.svg.setAttribute('aria-label', text.length ? `Result: ${plain(text.join('. '))}` : 'Rhino: the geometry of the placed components');
       this.fitView(!this.eye); this.laserUI();
     }
@@ -360,13 +384,14 @@
       const tick = t => { if (this.flight !== job || !this.root.isConnected) return; const u = t - t0; list.forEach((o, i) => set(o, i, ease((u - spread * i / n) / one))); u < one + spread ? requestAnimationFrame(tick) : extra(); }; requestAnimationFrame(tick);
     }
     extra() {   // lines, points and texts that belong to a result
-      this.v.extra.innerHTML = this.data.solves.map((_, k) => this.run.has(k) ? (this.shown[k].draw ?? []).map(d => d.t ? `<text class="${d.c}" transform="translate(${d.x} ${d.y}) scale(1 -1)" font-size="${d.z}">${esc(d.t)}</text>` : d.o ? `<circle class="${d.c}" cx="${d.o[0]}" cy="${d.o[1]}" r="${d.o[2]}"/>` : `<path class="${d.c}" d="${d.r.map(r => ring(r) + (d.z ? 'z' : '')).join('')}"/>`).join('') : '').join('');
+      this.v.extra.innerHTML = this.data.solves.map((_, k) => this.seen(k) ? (this.shown[k].draw ?? []).map(d => d.t ? `<text class="${d.c}" transform="translate(${d.x} ${d.y}) scale(1 -1)" font-size="${d.z}">${esc(d.t)}</text>` : d.o ? `<circle class="${d.c}" cx="${d.o[0]}" cy="${d.o[1]}" r="${d.o[2]}"/>` : `<path class="${d.c}" d="${d.r.map(r => ring(r) + (d.z ? 'z' : '')).join('')}"/>`).join('') : '').join('');
     }
     bounds() {
       const { data } = this, b = [1e12, 1e12, -1e12, -1e12], add = (s, x, y, a = 0) => { const w = s.w / 2, h = s.h / 2, c = Math.abs(Math.cos(a)), t = Math.abs(Math.sin(a)), X = w * c + h * t, Y = w * t + h * c; b[0] = Math.min(b[0], x - X); b[1] = Math.min(b[1], y - Y); b[2] = Math.max(b[2], x + X); b[3] = Math.max(b[3], y + Y); };
-      const runs = [...this.run], pick = this.focusRun != null && this.run.has(this.focusRun) && this.data.apart ? [this.focusRun] : data.apart && runs.length ? [Math.max(...runs)] : runs;
+      const pick = [...this.run].filter(k => this.seen(k));
       for (const k of pick) { const l = this.shown[k]; if (!l) continue; if (l.box) { b[0] = Math.min(b[0], l.box[0]); b[1] = Math.min(b[1], l.box[1]); b[2] = Math.max(b[2], l.box[2]); b[3] = Math.max(b[3], l.box[3]); } l.sh.forEach(([i, x, y]) => add(data.shapes[i], x, y)); for (let i = 0; i < l.p.length; i += 5) add(data.shapes[l.p[i]], l.p[i + 1], l.p[i + 2], l.p[i + 3] / 1e5); }
-      if (!pick.length || data.keep) { const from = data.apart?.findLast(k => k <= this.step) ?? 0, now = new Set(data.steps.slice(from, this.step + 1).flatMap(s => s.add)), list = data.inputs.filter(d => now.has(d.n)); for (const d of list) for (const i of d.s) add(data.shapes[i], ...data.shapes[i].c); }
+      if (!pick.length) data.solves.forEach((_, k) => { if (this.sheetOn?.[k]) this.shown[k].sh.forEach(([i, x, y]) => add(data.shapes[i], x, y)); });
+      if (!pick.length || data.keep) { const from = this.part(), now = new Set(data.steps.slice(from, this.step + 1).flatMap(s => s.add)), list = data.inputs.filter(d => now.has(d.n)); for (const d of list) for (const i of d.s) add(data.shapes[i], ...data.shapes[i].c); }
       return b[0] > b[2] ? null : b;
     }
     fitView(now) {
@@ -378,10 +403,10 @@
     }
     // ---- laser: the cutting path of a result, run by the player or dragged by the reader ----
     laserUI() {
-      const k = this.focusRun != null && this.run.has(this.focusRun) ? this.focusRun : Math.max(-1, ...this.run), l = this.shown[k]?.laser; this.laser.hidden = !l;
+      const k = this.now(), l = this.shown[k]?.laser; this.laser.hidden = !l;
       if (!l) { this.beamOn(false); return; }
       if (!this.laser.firstChild) {
-        this.mode = 'once'; this.laser.innerHTML = `<div class="ghp-seg" role="radiogroup" aria-label="Picture"><button type="button" role="radio" data-l="parts">Parts</button><button type="button" role="radio" data-l="sep">Laser, every outline</button><button type="button" role="radio" data-l="once">Laser, shared lines once</button></div><div class="ghp-scrub"><button type="button" class="ghp-b" data-l="go"></button><input type="range" min="0" max="1000" value="0" step="any" aria-label="Position of the laser"></div><p class="ghp-num"></p>`;
+        this.mode = 'once'; this.laser.innerHTML = `<div class="ghp-seg" role="radiogroup" aria-label="Picture"><button type="button" role="radio" data-l="parts">Parts</button><button type="button" role="radio" data-l="sep">Laser: separate outlines</button><button type="button" role="radio" data-l="once">Laser: cut once</button></div><div class="ghp-scrub"><button type="button" class="ghp-b" data-l="go"></button><input type="range" min="0" max="1000" value="0" step="any" aria-label="Position of the laser"></div><div class="ghp-num"></div>`;
         this.laser.addEventListener('click', e => { const m = e.target.closest('[data-l]')?.dataset.l; if (!m) return; if (m === 'go') return this.beaming ? this.beamStop() : this.beamGo(); this.stop(); if (m === 'parts') return this.beamOn(false); this.mode = m; this.at = 0; this.beamOn(true); this.beamGo(); });
         this.laser.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], b = e.target.closest('[role=radio]'); if (!d || !b) return; e.preventDefault(); const s = [...b.parentNode.children], n = s[(s.indexOf(b) + d + s.length) % s.length]; n.focus(); n.click(); });
         this.laser.querySelector('input').addEventListener('input', e => { this.beamStop(); this.beamAt(+e.target.value / 1000 * this.path.len); });
@@ -393,21 +418,23 @@
     beamOn(on) {
       this.beamStop(); this.beam = on; this.view.classList.toggle('dark', on); this.dot.hidden = !on; if (this.laser.firstChild) this.beamButtons(); if (!on) { this.v.beam.innerHTML = ''; return; }
       const lines = this.laserOf[this.mode].map(r => { const p = [[r[0], r[1]]]; for (let i = 2; i < r.length; i += 2) p.push([p.at(-1)[0] + r[i], p.at(-1)[1] + r[i + 1]]); const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, l, d: ring(r) }; });
-      let len = 0; for (const a of lines) { a.from = len; len += a.l.at(-1); } this.path = { lines, len };
+      const facts = m => { let cut = 0, air = 0, at = this.laserOf.home[0]; for (const r of this.laserOf[m]) { let x = r[0], y = r[1]; air += Math.hypot(x - at[0], y - at[1]); for (let i = 2; i < r.length; i += 2) { cut += Math.hypot(r[i], r[i + 1]); x += r[i]; y += r[i + 1]; } at = [x, y]; } return [cut * this.data.q, this.laserOf[m].length, air * this.data.q]; };
+      // Moves with the laser off belong to the path, three times as fast as a cut.
+      let len = 0, at = this.laserOf.home[0], air = ''; for (const a of lines) { a.at = at; a.gap = Math.hypot(a.p[0][0] - at[0], a.p[0][1] - at[1]) / 3; if (a.gap) air += `M${at.join(' ')}L${a.p[0].join(' ')}`; a.from = len += a.gap; len += a.l.at(-1); at = a.p.at(-1); } this.path = { lines, len };
+      this.laser.querySelector('.ghp-num').innerHTML = '<table><thead><tr><th></th><th>Cut</th><th>Starts</th><th>Empty moves</th></tr></thead><tbody>' + [['sep', 'Separate outlines'], ['once', 'Cut once']].map(([m, t]) => { const f = facts(m); return `<tr class="${m === this.mode ? 'here' : ''}"><th scope="row">${t}</th><td>${num(f[0])} mm</td><td>${f[1]}</td><td>${num(f[2])} mm</td></tr>`; }).join('') + '</tbody></table>';
       const full = this.laserOf.sep.reduce((s, r) => { for (let i = 2; i < r.length; i += 2) s += Math.hypot(r[i], r[i + 1]); return s; }, 0); this.speed = full / 18;   // same speed in both cases
-      this.v.beam.innerHTML = `<path class="todo" d="${lines.map(a => a.d).join('')}"/><path class="cut" d=""/>`; this.beamAt(this.at || 0);
+      this.v.beam.innerHTML = `<path class="air" d="${air}"/><path class="todo" d="${lines.map(a => a.d).join('')}"/><path class="cut" d=""/>`; this.beamAt(this.at || 0);
     }
     beamAt(s) {
-      const { lines, len } = this.path; s = this.at = clamp(s, 0, len); let d = '', n = 0, dot = lines[0].p[0];
-      for (const a of lines) { const m = a.l.at(-1); if (s >= a.from + m - 1e-6) { d += a.d; n++; dot = a.p.at(-1); continue; } const u = s - a.from; if (u <= 0) { if (u === 0) dot = a.p[0]; break; } n++; let i = 1; while (a.l[i] < u) i++; const t = (u - a.l[i - 1]) / (a.l[i] - a.l[i - 1] || 1); dot = [lerp(a.p[i - 1][0], a.p[i][0], t), lerp(a.p[i - 1][1], a.p[i][1], t)]; d += 'M' + a.p.slice(0, i).concat([dot]).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'); break; }
-      this.v.beam.children[1].setAttribute('d', d); this.dotAt = dot; this.dotPut(); const q = this.data.q; this.laser.querySelector('input').value = s / len * 1000;
-      this.laser.querySelector('.ghp-num').innerHTML = `<span>Cut <b>${num(s * q)}</b> of ${num(len * q)} mm</span><span>Starts <b>${n}</b> of ${lines.length}</span>`;
+      const { lines, len } = this.path; s = this.at = clamp(s, 0, len); let d = '', off = false, dot = this.laserOf.home[0];
+      for (const a of lines) { const m = a.l.at(-1); if (s >= a.from + m - 1e-6) { d += a.d; dot = a.p.at(-1); continue; } const u = s - a.from; if (u < 0) { const t = clamp(1 + u / a.gap, 0, 1); dot = [lerp(a.at[0], a.p[0][0], t), lerp(a.at[1], a.p[0][1], t)]; off = true; break; } let i = 1; while (a.l[i] < u) i++; const t = (u - a.l[i - 1]) / (a.l[i] - a.l[i - 1] || 1); dot = [lerp(a.p[i - 1][0], a.p[i][0], t), lerp(a.p[i - 1][1], a.p[i][1], t)]; d += 'M' + a.p.slice(0, i).concat([dot]).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'); break; }
+      this.v.beam.children[2].setAttribute('d', d); this.dot.classList.toggle('off', off); this.dotAt = dot; this.dotPut(); this.laser.querySelector('input').value = s / len * 1000;
     }
     dotPut() { if (this.beam && this.dotAt && this.eye) this.dot.style.transform = `translate(${this.eye.x + this.eye.k * this.dotAt[0]}px,${this.eye.y - this.eye.k * this.dotAt[1]}px)`; }
     beamGo() {
-      if (!this.beam) this.beamOn(true); if (this.at >= this.path.len - 1) this.at = 0; const me = this.beaming = {}; let last = 0, hold = 0; this.beamButtons();
+      if (!this.beam) this.beamOn(true); if (this.at >= this.path.len - 1) this.at = 0; const me = this.beaming = {}; let last = 0; this.beamButtons();
       const tick = t => { if (this.beaming !== me || !this.root.isConnected) return; const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
-        if (hold > 0) hold -= dt; else { const a = this.path.lines.findLast(a => a.from <= this.at + 1e-6), end = a.from + a.l.at(-1), to = this.at + this.speed * dt; if (to >= end) { this.beamAt(end); hold = .14; } else this.beamAt(to); }
+        this.beamAt(this.at + this.speed * dt);
         if (this.at >= this.path.len - 1e-6) return this.beamStop(); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
     }
     beamStop() { if (this.beaming) { this.beaming = null; this.beamButtons(); } }

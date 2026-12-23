@@ -100,7 +100,7 @@ def check(parts, sheets, places, gap=0.0, edge=0.0, name="", eps=2e-4):
     tol = eps * size
     on = [(p, placed(polys[p[0]], p)) for p in places if p[4] >= 0]
     for p, q in on:
-        assert areas[p[4]].buffer(tol - edge, join_style="mitre").covers(q), f"{name}: part {p[0]} leaves sheet {p[4]}"
+        assert areas[p[4]].buffer(tol, join_style="mitre").covers(q) and (not edge or areas[p[4]].boundary.distance(q) >= edge - 2 * tol), f"{name}: part {p[0]} leaves sheet {p[4]}"
     tree = STRtree([q for _, q in on])
     for i, (p, q) in enumerate(on):
         for j in tree.query(q.buffer(gap + tol)):

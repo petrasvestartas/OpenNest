@@ -510,12 +510,14 @@ def order_of_parts():
     for p in c.ports(solver, "param_input")[:2]:
         c.set(p, "Access", "gh_int32", 2)
     c.connect(sheet, solver, "Sheets")
-    c.connect(parts, solver, "Geo")
+    surfaces = c.add(Definition("geometry_srf/rotation_per_part.ghx").find("Boundary Surfaces"), "surfaces", 190, 580)   # OpenNest1 takes holes only from surfaces
+    c.connect(parts, surfaces, "Edges")
+    c.connect(surfaces, solver, "Geo", "Surfaces")
     c.store(solver, "Spacing", 4.0)
     run, order = c.toggle("run_one", toggle, False, 170, 731, "Run"), c.toggle("order_one", toggle, True, 170, 761, "Input Order")
     c.connect(run, solver, "Run")
     c.connect(order, solver, "Input Order")
-    c.group(group, "3. OpenNest1, Input Order on", [solver, run, order])
+    c.group(group, "3. OpenNest1, Input Order on", [surfaces, solver, run, order])
     c.panel("note", panel, "Keep Order: the parts leave Geometry in your order, so branch 0 of the outputs is part 1.\n"
             "Input Order: the solver places the parts one after another in your order.\n"
             "Later parts may still fill gaps on earlier sheets.\n"
