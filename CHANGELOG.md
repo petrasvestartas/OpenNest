@@ -22,6 +22,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - opennest-mcp 0.4.2: guide and package text for any AI assistant.
 - OpenNestCollision prepares the parts faster: about 13 % less computing on jobs with many different outlines of many points. The
   layouts are the same.
+- OpenNestCollision: an internal error on one of the solver's own threads (group & fill, the search over several sheets, several
+  starts side by side) can no longer end Rhino; the solve returns as failed. `np_nest_multi` no longer lets an error pass to the caller.
 
 ## [2.108.0.0] - 2026-12-23
 - [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
@@ -43,8 +45,6 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: with Element Holes Off, OpenNestCollision and OpenNestConstructive could still put loose parts into the holes of others at the
   end of the solve. With holes off, the last tidying step is now left out for jobs that have parts with holes.
 - Fixed: OpenNestCollision with Fit "All parts (group & fill)" could end the whole program when one small part was left over.
-- OpenNestCollision: an internal error on one of the solver's own threads (group & fill, the search over several sheets, several
-  starts side by side) can no longer end Rhino; the solve returns as failed. `np_nest_multi` no longer lets an error pass to the caller.
 - `opennest-mcp` 0.4.1: the SVG written beside a `.pb` file is now a picture for the browser: solid black parts, all sheets, fitted to the
   window. An SVG that you ask for by name is still the drawing to cut. `svg_style` chooses, and the answer says which one it is.
 - C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 10).
