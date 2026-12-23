@@ -86,7 +86,7 @@ def index_csharp(blurb):
             "All functions: [C API reference](../reference.md).\n")
 
 def index_cpp(blurb, after):
-    rows = "\n".join(f"| {num} | [{title}]({slug}.md) |" for (num, slug, title, desc) in EXAMPLES)
+    rows = "\n".join(f"| {num} | [{title}]({slug}.md) |" for num, slug, title, _ in examples("cpp"))
     return f"# C++\n\n{blurb}\n\n| # | Example |\n| --- | --- |\n{rows}\n{after}"
 
 def main():
