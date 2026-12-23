@@ -63,7 +63,7 @@ namespace opennest_2
         private List<double> _snapParams;
         private int _snapIterations = 6;
         private int _snapTries = 1;
-        private bool _snapInputOrder = false;
+        private PartOrder _snapInputOrder;
 
         // ---- best result of the multi-start sweep (published in PASS 2) ----
         private nest_lib.rhino_example _bestNest;
@@ -111,7 +111,7 @@ namespace opennest_2
         private int seed = 1;
         private int tries = 1;
         private bool run = false;
-        private bool inputOrder = false;
+        private PartOrder inputOrder;
 
         public component_nest1()
               : base("OpenNest1", "OpenNest1",
@@ -135,7 +135,7 @@ namespace opennest_2
             pManager.AddIntegerParameter("Seed", "Seed", "Random seed for reproducible results.", GH_ParamAccess.item, 1);
             pManager.AddBooleanParameter("Reset", "Reset", "Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve.", GH_ParamAccess.item, false);
             pManager.AddBooleanParameter("Run", "Run", "Wire a Boolean Toggle. TRUE = solve now and re-solve automatically when an input changes (background thread, Rhino stays responsive, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview).", GH_ParamAccess.item, false);
-            pManager.AddBooleanParameter("Input Order", "Input Order", "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.", GH_ParamAccess.item, false);
+            pManager.AddParameter(new PartOrderParam("Input Order"));
 
             for (int i = 2; i < pManager.ParamCount; i++) pManager[i].Optional = true;
         }
@@ -163,8 +163,9 @@ namespace opennest_2
             DA.GetData(5, ref rotations);
             DA.GetData(6, ref iterations);
             DA.GetData(7, ref seed);
-            inputOrder = false;
-            DA.GetData(10, ref inputOrder);
+            int order = 0;
+            DA.GetData(10, ref order);
+            inputOrder = PartOrders.FromNumber(order);
             if (iterations < 1) iterations = 1;
             if (rotations < 1) rotations = 1;
             // Spacing is a GAP, so a negative value has no meaning: shrinking the parts / growing the sheet
@@ -473,7 +474,7 @@ namespace opennest_2
                 var sheets = _snapSheets;
                 var solver = new nest_lib.rhino_example(ref sheets, ref geo, parameters, _snapIterations);
                 solver.TryAllRotations = 0;   // first valid orientation per placement = far faster; GA still varies rotations
-                solver.InputOrder = _snapInputOrder ? 1 : 0;
+                solver.InputOrder = (int)_snapInputOrder;
                 solver.Tries = _snapTries;
 
                 _liveNest = solver;   // expose it to the live preview and to Reset
@@ -564,7 +565,7 @@ namespace opennest_2
         {
             var s = ReadAllGoo(DA, 0);
             var g = ReadAllGoo(DA, 1);
-            return SigOf(s, g, this.iterations, this.tries, parameters) + (this.inputOrder ? "|input_order" : "");
+            return SigOf(s, g, this.iterations, this.tries, parameters) + "|" + this.inputOrder;
         }
 
         private static string SigOf(List<IGH_GeometricGoo> sheets, List<IGH_GeometricGoo> geo,
@@ -659,7 +660,7 @@ namespace opennest_2
                 foreach (var pg in partGoo) { if (pg == null) continue; var b = pg.Boundingbox; if (b.IsValid) partAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
                 double sheetAreaSum = 0;
                 foreach (var s in sheetSets) if (s.Count > 0) { var b = s[0].BoundingBox; sheetAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
-                int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
+                int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum * PartOrders.SheetFactor(inputOrder), sheetAreaSum);
                 var baseSheets = sheetSets.ToList();
                 for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                     foreach (var s in baseSheets)

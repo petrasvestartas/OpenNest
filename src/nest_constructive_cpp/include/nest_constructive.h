@@ -47,6 +47,11 @@ typedef struct NcParams {
                 tests which sets of them fit on one sheet and takes the best split into such sets). If
                 that places more of them than its usual start, it keeps them and fills the sheets with
                 the other parts; otherwise it runs as without this bit (includes bit 256)
+          131072 loose order: parts are placed one after another in the order of their indices, copies of one
+                part together; a part may still fill a gap on an earlier sheet
+          262144 strict order: as 131072, but a part without room on the sheet being filled opens the next one
+                and no later part goes back; a part that fits on no empty sheet is left out and opens none
+                (131072 and 262144 together are rejected; with one of them 16, 64, 1024 and 8192 have no effect)
         4, 8, 32 and 128 are reserved and rejected. */
     double time_limit,scan_step,scale;
 } NcParams;

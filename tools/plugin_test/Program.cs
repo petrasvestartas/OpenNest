@@ -33,12 +33,16 @@ internal static class Program
             if (!ok) failed++;
         }
         Test("inputs of older definitions", () => SavedInputsTest.Run(examples));
+        Test("Input Order: True and False of older definitions", () => PartOrderTest.SavedInputs(examples));
+        Test("Input Order: Booleans, numbers and words on the wire", PartOrderTest.Wires);
+        Test("Input Order: option lines", PartOrderTest.OptionLines);
         Test("library missing: the reason is shown", () => SolverLibraryTest.Missing());   // before the next one, which loads it
         Test("library found although loaded from memory", () => SolverLibraryTest.Found(plugin));
         Test("parts left out are counted", SolverLibraryTest.LeftOut);
         Test("only sheets with parts are in the output", MixedSheetsTest.Run);
         Test("tidy finish: parts stay on their sheets and in their box", TidyTest.Run);
         Test("tidy finish: Stop ends a running finish", TidyTest.StopEndsFinish);
+        Test("Input Order Strict: sheet numbers never fall", PartOrderTest.StrictSheets);
         Test("items left out are named", () =>
         {
             var report = new nest_rhino_lib.input_report();

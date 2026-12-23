@@ -69,7 +69,7 @@ internal static class SavedInputsTest
     }
 
     // Icons and thumbnails cannot be decoded outside Windows and do not matter here.
-    private static string WithoutBitmaps(string path)
+    internal static string WithoutBitmaps(string path)
     {
         var xml = XDocument.Load(path);
         foreach (var items in xml.Descendants("items").ToList())

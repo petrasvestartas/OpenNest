@@ -116,7 +116,8 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 | "Keep the clamp at ... free" | Areas without parts |
 | "The grain runs along the sheet and the sides" | Only half turns |
 | "Do not turn the parts" | No rotation |
-| "Place them in the order 1, 2, 3" | Fixed order |
+| "Place them in the order 1, 2, 3" | [Fixed order](components/fixed_order.md) |
+| "Finish one sheet before the next, do not mix the order" | Strict order |
 | "Let them touch, cut shared edges once" | Less cutting |
 | "Write the names on the parts" | Names as single lines for engraving, on their own layer |
 | "Compare the solvers" | Table and best layout |

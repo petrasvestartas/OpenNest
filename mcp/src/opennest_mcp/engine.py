@@ -30,9 +30,20 @@ Progress = Callable[[float, float], Awaitable[None]]
 _one_at_a_time = anyio.Semaphore(1)  # so that the thread limit holds for the whole server
 
 
-def why_not(solver: str, job: Job, input_order: bool) -> str | None:
+def order_name(input_order: bool | str) -> str:
+    """off, loose or strict. It was true or false before there were three choices."""
+    return input_order if isinstance(input_order, str) else "loose" if input_order else "off"
+
+
+def sheets_follow_order(placed: list[Placed]) -> bool:
+    """No part is on an earlier sheet than a part before it."""
+    sheets = [p.sheet for p in sorted(placed, key=lambda p: (p.part, p.sheet))]
+    return sheets == sorted(sheets)
+
+
+def why_not(solver: str, job: Job, input_order: str = "off") -> str | None:
     """Why a solver cannot take this job, or None."""
-    if solver != "nfp" and input_order:
+    if solver != "nfp" and input_order != "off":
         return "only the nfp solver keeps the input order"
     if solver == "constructive":
         first = job.sheets[0]
@@ -41,7 +52,7 @@ def why_not(solver: str, job: Job, input_order: bool) -> str | None:
     return None
 
 
-async def solve(job: Job, solver: str, seconds: float, threads: int, input_order: bool = False, progress: Progress | None = None) -> list[Placed]:
+async def solve(job: Job, solver: str, seconds: float, threads: int, input_order: str = "off", progress: Progress | None = None) -> list[Placed]:
     """Nest with one engine. Copies without a place are not in the result."""
     # the spacing holds for the real curves, not only for the polylines the engine sees
     extra = job.curve_tolerance

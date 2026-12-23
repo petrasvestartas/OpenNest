@@ -63,6 +63,7 @@ def tests(full, base):
     yield "nfp regressions", [[str(built("nfp", "nfp_tests" + EXE))]], ["nfp"], []
     for part in ("sequence", "trace", "repeat"):
         yield "input order, " + part, [[*order, "--only", part]], ["nfp"], []
+    yield "input order, strict", [[*PY, "src/opennest_cpp/tests/strict_order_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "nfp layouts are valid", [[*sweep, *(("60", "3") if full else ("20", "2"))],
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
     yield "collision defects", [[*PY, "tools/opennest_job_defects.py", "--binary", job]], ["job"], ["shapely"]
@@ -87,6 +88,8 @@ def tests(full, base):
     if base:
         yield "nfp layouts as in the base", [[*order, "--only", "off", "--base", str(built("nfp", "nfp_nest" + LIB, True))]], \
             ["nfp"], []
+        yield "input order as in the base", [[*PY, "src/opennest_cpp/tests/strict_order_test.py", nfp, *quick, "--only-base",
+                                              "--base", str(built("nfp", "nfp_nest" + LIB, True))]], ["nfp"], ["shapely"]
         yield "3D layouts as in the base", [[*PY, "src/nest_spectral_cpp/tools/pack_bench.py", spectral, *quick, "--base",
                                              str(built("spectral", "nest_spectral" + LIB, True))]], ["spectral"], []
 

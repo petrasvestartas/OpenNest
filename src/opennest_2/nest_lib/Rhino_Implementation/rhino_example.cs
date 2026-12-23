@@ -21,11 +21,7 @@ namespace nest_lib
         // 1 => allow smaller parts to nest INSIDE larger parts' holes.
         public int UseHoles = 1;
 
-        // 0/1. Keep input order (default: false). True: parts are placed one after another in the order they are
-        // supplied, copies of one part together; only rotation and position are optimised. A later part may
-        // still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits
-        // nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses
-        // the order.
+        // 0 Off, 1 Loose, 2 Strict: see PartOrders.Info. Copies of one part stay together.
         public int InputOrder = 0;
         // Loose parts of the finished layout are put where they touch most; sheets and used length stay.
         public bool Tidy = true;
@@ -123,7 +119,7 @@ namespace nest_lib
             _settings.all_rotations = TryAllRotations;
             _settings.exact_nfp = ExactNfp;
             _settings.use_holes = UseHoles;
-            _settings.input_order = InputOrder != 0 ? 1 : 0;
+            _settings.input_order = InputOrder;
             _settings.tidy = Tidy && InputOrder == 0 ? 3 : 0;     // the finish and the pairs before the search
 
             var shown = new List<PlacedCopy>();

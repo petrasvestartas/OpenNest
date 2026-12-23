@@ -100,7 +100,7 @@ Parts without room for a label are listed in the command line. See [Label](../co
 | **Mutation** | 10 | GA mutation rate. |
 | **Population** | 10 | GA population size. |
 | **AllRotations** | Yes | Try every orientation per placement for the tightest pack (capped at 8). |
-| **InputOrder** | No | Yes: place the parts in the order you picked them. Usually packs less tightly, so pick large parts first if you can. See [Input order](../components/sheets_and_clearance.md#input-order). |
+| **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
 | **ElementHoles** | Fill | Nest smaller parts **into** larger parts' holes (Off / Fill). |
 
 ### Engine = Collision (penetration‑depth physics relaxation)
@@ -128,6 +128,7 @@ All selected sheets must be the same upright rectangle, with the same holes.
 | **Seed** | 100 | Another number gives another layout. |
 | **Seconds** | 10 | Time the solver may use; it uses all of it. |
 | **LayoutSearch** | Yes | Improve the best layout for most of the time. No: only build new layouts. |
+| **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
 | **Threads** | 2 | Processor threads that search at the same time. |
 | **ElementHoles** | Fill | Nest smaller parts into larger parts' holes (Off / Fill). |
 | **Mirror** | No | Yes: parts may also be turned over. Only for material with two equal sides. |
