@@ -282,6 +282,72 @@ def free_rectangle(sheet, polys, cells=500):
     return best * step * step
 
 
+def blocked(libs, case, gap):
+    """The job with two copies of a part as one block where that fills its box much better (on_pair_block), and for
+    every part of that job what it stands for: (part, None) or (part, block values)."""
+    parts, stands = [], []
+    for k, p in enumerate(case["parts"]):
+        n = p.get("rotations", 0) or case["rotations"]
+        ring = p["outer"]
+        out, o8 = (C.c_double * 4000)(), (C.c_double * 8)()
+        rings = [ring, *p.get("holes", [])]
+        got = libs["nfp"].on_pair_block(len(rings), ints([len(r) for r in rings]), dbls([c for r in rings for q in r for c in q]),
+                                        n, C.c_double(gap), 2000, out, o8) if p["qty"] >= 2 else 0
+        if got >= 3 and o8[4] >= o8[5] + 0.1:
+            parts.append(dict(outer=[[out[2 * i], out[2 * i + 1]] for i in range(got)], qty=p["qty"] // 2, rotations=p.get("rotations", 0)))
+            stands.append((k, list(o8)))
+            if p["qty"] % 2:
+                parts.append(dict(p, qty=1)); stands.append((k, None))
+        else:
+            parts.append(p); stands.append((k, None))
+    return dict(case, parts=parts), stands
+
+
+def unblocked(layout, stands):
+    out = []
+    for part, sheet, angle, tx, ty, mirrored in layout:
+        k, b = stands[part]
+        if b is None:
+            out.append((k, sheet, angle, tx, ty, mirrored)); continue
+        assert not mirrored
+        c, s_ = math.cos(angle), math.sin(angle)
+        out.append((k, sheet, angle + b[0], tx, ty, 0))
+        out.append((k, sheet, angle + b[0] + b[1], tx + c * b[2] - s_ * b[3], ty + s_ * b[2] + c * b[3], 0))
+    return out
+
+
+def solve(libs, case, solver, seed, a):
+    """--blocks 0: the solver. 1: the job with blocks. 2: both with half of the work each, the better layout."""
+    import copy
+    if not a.blocks:
+        return SOLVERS[solver](libs, case, seed, a.gap, a)
+    job, stands = blocked(libs, case, a.gap)
+    total = sum(p["qty"] for p in case["parts"])
+    if a.blocks == 1:
+        return unblocked(SOLVERS[solver](libs, job, seed, a.gap, a)[0], stands), total
+    half = copy.copy(a)
+    half.secs, half.generations, half.rounds = a.secs / 2, max(1, a.generations // 2), max(1, a.rounds // 2)
+    if all(b is None for _, b in stands):
+        return SOLVERS[solver](libs, case, seed, a.gap, a)[0], total     # nothing to pair: the whole work
+    plain = SOLVERS[solver](libs, case, seed, a.gap, half)[0]
+    both = unblocked(SOLVERS[solver](libs, job, seed, a.gap, half)[0], stands)
+    def rank(layout):
+        if not layout:
+            return (total, 0, 0.0)
+        m = quick_measure(case, layout)
+        return (total - len(layout), m[0], round(m[1], 6))
+    print(f"# plain {rank(plain)}, blocks {rank(both)}", flush=True)
+    return (both if rank(both) < rank(plain) else plain), total
+
+
+def quick_measure(case, layout):
+    S = [s for s in case["sheets"] for _ in range(s["count"])]
+    polys = placed_polygons(case, layout)
+    used = sorted({s for s, _ in polys})
+    last = used[-1]
+    return len(used), max(p.bounds[2] for s, p in polys if s == last) - min(x for x, y in S[last]["outer"])
+
+
 def measure(libs, case, layout, gap):
     lib = libs["nfp"]
     S = [s for s in case["sheets"] for _ in range(s["count"])]
@@ -395,6 +461,7 @@ def main():
     ap.add_argument("--finish", type=int, default=0, help="1: also measure the layout after on_tidy_layout")
     ap.add_argument("--pairs", type=int, default=1)
     ap.add_argument("--free", type=int, default=0, help="1: the finish may turn parts to any angle (collision solver without limits)")
+    ap.add_argument("--blocks", type=int, default=0, help="1: pairs of equal parts as one block; 2: half the work plain, half with blocks, the better one")
     ap.add_argument("--tag", default="")
     ap.add_argument("--out")
     ap.add_argument("--svg")
@@ -410,7 +477,7 @@ def main():
         for solver in a.solvers.split(","):
             for seed in map(int, a.seeds.split(",")):
                 t = time.time()
-                layout, n = SOLVERS[solver](libs, case, seed, a.gap, a)
+                layout, n = solve(libs, case, solver, seed, a)
                 secs = time.time() - t
                 for tag in ([a.tag, a.tag + "+finish"] if a.finish else [a.tag]):
                   if tag != a.tag:
