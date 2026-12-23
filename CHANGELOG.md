@@ -7,8 +7,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.109.1.0] - 2026-12-23
 - Same program as 2.109.0. For some hours the package server gave Rhino 9 on Windows the package for Rhino 8, without Grasshopper 2. If OpenNest is missing in Grasshopper 2, update to this version.
+
+### Commits
+- Maintenance release (no functional changes).
 
 ## [2.109.0.0] - 2026-12-23
 - Examples: 48 curved strips on one sheet with OpenNestCollision, in Grasshopper 1 and 2; curved surfaces laid flat with Unroll.
