@@ -8,6 +8,7 @@ import subprocess
 import sys
 from collections.abc import Awaitable
 from collections.abc import Callable
+from importlib.metadata import version
 from typing import Any
 
 import anyio
@@ -24,6 +25,10 @@ from .job import Sheet
 from .job import turned
 
 TIDY_KINDS_PER_SECOND = 10  # with more kinds than this, the search needs the whole time to place the parts at all
+STRICT_NEEDS_UPDATE = (
+    f"Strict order needs a newer compas_nest than the installed {version('compas_nest')}: update it, "
+    "or use input_order loose, where a later part may still fill a gap on an earlier sheet."
+)
 GRACE = 15.0  # seconds after the time limit until the process is ended
 Progress = Callable[[float, float], Awaitable[None]]
 

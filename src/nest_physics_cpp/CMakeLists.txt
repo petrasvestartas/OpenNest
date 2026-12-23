@@ -28,6 +28,8 @@ endif()
 
 add_library(nest_physics SHARED nest_physics_capi.cpp)
 target_include_directories(nest_physics PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# unit_scale.h: the one rule of all engines for jobs drawn in metres or inches (header only)
+target_include_directories(nest_physics PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core)
 # Emit exactly `nest_physics.dll` / `nest_physics.dylib` (no "lib" prefix) to match the P/Invoke name.
 set_target_properties(nest_physics PROPERTIES PREFIX "" OUTPUT_NAME "nest_physics")
 

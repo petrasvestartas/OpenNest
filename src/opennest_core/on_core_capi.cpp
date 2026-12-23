@@ -40,7 +40,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 8; }
+ON_API int on_core_version(void) { return 9; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -380,6 +380,14 @@ ON_API int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, con
 ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                               const int* sheet, int sheets_used) {
     return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used); return 0; });
+}
+
+ON_API int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings, double seconds) {
+    return guarded(job, [&] {
+        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_nfp_settings)))
+            throw std::invalid_argument("on_nfp_settings.struct_size is not set.");
+        return job->exact_fit(batch, *settings, seconds) ? 1 : 0;
+    });
 }
 
 ON_API int on_nest_assemble(on_nest* job) {
