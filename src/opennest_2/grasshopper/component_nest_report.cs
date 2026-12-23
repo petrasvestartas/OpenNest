@@ -46,6 +46,9 @@ namespace opennest_2
             pManager.AddCurveParameter("Rest", "Rest", "What is left of every sheet, to be kept: cut off with one straight cut behind the last part. Connect it to Offcuts of Sheets for the next job. Waste is left out.", GH_ParamAccess.list);
         }
 
+        // Files saved before Smallest Rest, Rest Gap and Rest existed.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => AppendedInputs.Read(this, reader, base.Read);
+
         protected override void BeforeSolveInstance() => Message = "";
 
         protected override void SolveInstance(IGH_DataAccess DA)

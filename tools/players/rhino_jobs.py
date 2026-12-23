@@ -19,7 +19,7 @@ JOBS = {
     "merge": ("merge/small_merge.ghx", "merge/merge.3dm", 60, [(3, 1, [1, 2, 4]), (4, 1, [1, 2, 4])]),
     "nest_options": ("nest_options/small_nest_options.ghx", None, 100, [(5, None, [1, 2, 4, 8])]),
     "opennest1": ("opennest1/small_opennest1.ghx", None, 60, [(0, 2, [1, 10, 30]), (0, 5, [1, 2, 4])]),
-    "order_of_parts": ("opennest2/order_of_parts.ghx", None, 60, [(4, None, [False, True])]),
+    "order_of_parts": ("opennest2/order_of_parts.ghx", None, 60, [(4, None, [0, 1, 2])]),
     "opennest3d": ("opennest3d/small_opennest3d.ghx", None, 100, [(4, None, [0, 2, 5]), (5, 3, [1, 24])]),
     "opennest_collision": ("opennest_collision/small_opennestcollision.ghx", None, 200, [(2, 3, [200, 1000, 4000])]),
     "opennest_constructive": ("opennest_constructive/small_opennestconstructive.ghx", None, 60, [(1, 4, [0, 5, 10])]),

@@ -11,9 +11,19 @@ namespace opennest_gh2.components
     // than once, and a component gives out one OpenNest object.
     internal static class NestGh2Util
     {
+        // Files saved with an older version also keep the number of inputs: one that was added later does not exist
+        // there and counts as empty.
+        public static bool Has(IDataAccess access, int input)
+        {
+            try { access.AccessIn(input); return true; }
+            catch (System.IndexOutOfRangeException) { return false; }
+        }
+
         // Files saved with an older version keep the list or item access an input had then; GetTree throws for those.
         public static bool Tree<T>(IDataAccess access, int input, out Tree<T> tree)
         {
+            tree = null;
+            if (!Has(access, input)) return false;
             if (access.AccessIn(input) == Access.Tree) return access.GetTree(input, out tree) && tree != null;
             tree = access.GetPears(input, out Pear<T>[] pears) && pears != null && pears.Length > 0 ? Garden.TreeFromPears(pears) : null;
             return tree != null;
@@ -28,6 +38,7 @@ namespace opennest_gh2.components
         // An input with list access. Grasshopper 2 throws instead of returning false when nothing is connected to it.
         public static T[] Items<T>(IDataAccess access, int input)
         {
+            if (!Has(access, input)) return new T[0];
             if (access.AccessIn(input) != Access.Twig) return All<T>(access, input).ToArray();
             try { return access.GetItemArray(input, out T[] items) && items != null ? items : new T[0]; }
             catch (System.IndexOutOfRangeException) { return new T[0]; }

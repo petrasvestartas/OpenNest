@@ -35,6 +35,19 @@ internal static class Program
         ("component_nest", "OpenNestCollisionComponent"), ("OpenNestConstructiveComponent", "OpenNestConstructiveComponent")
     };
 
+    // Inputs and outputs of the components when they were first released. A saved file keeps them: Grasshopper 2 does not add
+    // the ones that came later, and asking for them stops the component. New component: add it here. Never raise a number.
+    private static readonly (string Class, int Inputs, int Outputs)[] SavedPorts =
+    {
+        ("BinPackingComponent", 2, 2), ("CutLinesComponent", 3, 5), ("GeometryComponent", 1, 0), ("GeometryRhinoComponent", 7, 5),
+        ("GeometrySolidsComponent", 6, 7), ("GeometrySurfacesComponent", 1, 0), ("InscribeCircleComponent", 2, 1), ("LabelComponent", 6, 4),
+        ("MergeComponent", 2, 1), ("NestOptionsComponent", 2, 1), ("NestReportComponent", 7, 4), ("OpenNest1Component", 10, 5),
+        ("OpenNest2Component", 1, 0), ("OpenNestCollisionComponent", 1, 0), ("OpenNestConstructiveComponent", 1, 0), ("PackComponent", 5, 2),
+        ("PartsComponent", 7, 2), ("PcaComponent", 1, 3), ("ProjectComponent", 1, 2), ("RegionSlitsComponent", 3, 1),
+        ("RhinoObjectsComponent", 2, 2), ("SheetsComponent", 5, 2), ("SheetsSurfacesComponent", 4, 2), ("SimplifyComponent", 2, 3),
+        ("TextComponent", 4, 1), ("TransformGuidComponent", 3, 0), ("UnrollComponent", 5, 5),
+    };
+
     private const string Guid = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
     private static int _failed;
 
@@ -59,6 +72,14 @@ internal static class Program
             using var context = new MetadataLoadContext(new PathAssemblyResolver(References(src, framework)), "System.Private.CoreLib");
             CheckAssembly(framework, context.LoadFromAssemblyPath(file), source);
         }
+
+        // ---- files saved with an older version ----
+        Check("inputs and outputs that came later are only used when the file has them", SavedPorts.SelectMany(saved =>
+        {
+            string code = source.Values.Select(s => Regex.Match(s, "class " + saved.Class + "\\b.*?(?=\\n    (?:public|internal)[^\\n]* class |\\z)", RegexOptions.Singleline).Value).First(s => s.Length > 0);
+            return Late(code, "access\\.Get\\w+(?:<[^>]*>)?|access\\.AccessIn", saved.Inputs, "InputCount")
+                .Concat(Late(code, "access\\.Set\\w+(?:<[^>]*>)?|access\\.AccessOut", saved.Outputs, "OutputCount")).Select(p => saved.Class + ": " + p);
+        }).Concat(new[] { "Tree", "Items" }.Where(name => !Regex.IsMatch(source["NestGh2Util"], " " + name + "<T>\\(IDataAccess[^)]*\\)\\s*\\{[^}]*?!Has\\(access, input\\)")).Select(name => "NestGh2Util." + name + " does not ask whether the input exists")));
 
         // ---- opening .gh files ----
         var oldIds = oldSource.Where(f => f.Value.Contains("ComponentGuid"))
@@ -118,6 +139,17 @@ internal static class Program
         if (framework == "net8.0")
             Check("deps.json lists only the plug-in", Regex.Matches(File.ReadAllText(Path.ChangeExtension(plugin.Location, ".deps.json")), "\"([\\w.]+)/[\\d.]+\"")
                 .Select(m => m.Groups[1].Value).Where(n => n != "opennest_gh2").Distinct());
+    }
+
+    // Calls with the number of a port from `first` on, without a question for the number of ports in the same line or the one before.
+    private static IEnumerable<string> Late(string code, string call, int first, string count)
+    {
+        foreach (Match m in Regex.Matches(code, "(?:" + call + ")\\((\\d+)"))
+        {
+            int port = int.Parse(m.Groups[1].Value), start = code.LastIndexOf('\n', m.Index);
+            if (start > 0) start = code.LastIndexOf('\n', start - 1);
+            if (port >= first && !code.Substring(Math.Max(0, start), m.Index - Math.Max(0, start)).Contains(count + " > " + port)) yield return m.Value + ") without " + count + " > " + port;
+        }
     }
 
     // A comment line can hold an old copy of a parameter.

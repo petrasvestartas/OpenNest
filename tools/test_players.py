@@ -104,5 +104,23 @@ with sync_playwright() as p:
             if msgs: err(f'console {msgs[:2]}')
             tot['drags']+=drags; tot['runs']+=runs; tot['players']+=1; pg.close()
         print(mode,'finished',tot,flush=True); c.close()
+    # page changes without reload (navigation.instant): the examples keep their style and work on every page
+    c=b.new_context(viewport={"width":1440,"height":1000},reduced_motion="reduce"); pg=c.new_page(); msgs=[]; pg.on("pageerror",lambda e:msgs.append(str(e)))
+    pg.route("**/api.github.com/**",lambda r:r.fulfill(body="{}",content_type="application/json"))
+    site=re.search(r'^site_url: *(\S+)',open('mkdocs.yml').read(),re.M)[1].rstrip('/')+'/'   # the theme only takes over links that the site map names
+    pg.route("**/sitemap.xml",lambda r:r.fulfill(body=open(f'{SITE}/sitemap.xml').read().replace(site,B[:-len('components/')]),content_type="application/xml"))
+    tour=[d for d in dict.fromkeys(page[n] for n in sorted(page)) if os.path.exists(f'{SITE}/components/{d}/index.html')][:6]; first=None
+    pg.goto(B+tour[0]+'/',wait_until="load"); pg.evaluate("window.samePage=1"); pg.wait_for_timeout(1500)
+    for d in tour+tour[:1]:
+        if d!=tour[0] or first:
+            pg.locator(f'.md-nav a[href$="{d}/"]').first.evaluate("e=>{document.querySelector('.gh-player').dataset.old=1;e.click()}"); pg.wait_for_url(f'**/{d}/'); pg.wait_for_selector('.gh-player:not([data-old])',state='attached')
+        R=pg.locator('.gh-player').first; R.scroll_into_view_if_needed()
+        try: pg.wait_for_selector('.gh-player[data-on=yes]',timeout=20000)
+        except Exception: bad.append(f'page change to {d}: example not started'); print('BAD',bad[-1]); continue
+        look=R.evaluate("e=>[e,...['.ghp-bar','.ghp-canvas','.ghp-ver'].map(q=>e.querySelector(q))].map(x=>{if(!x)return '';const s=getComputedStyle(x);return [s.display,s.position,s.borderTopWidth,s.fontSize,s.touchAction,s.cursor].join(' ')})"); first=first or look
+        if [q for q,f in zip(look,first) if q and f and q!=f] or pg.evaluate("[...document.styleSheets].filter(s=>/player\\.css/.test(s.href)).length")!=1: bad.append(f'page change to {d}: style lost {look} instead of {first}'); print('BAD',bad[-1])
+        if not pg.evaluate("window.samePage"): bad.append(f'page change to {d}: the page was loaded anew, nothing tested'); print('BAD',bad[-1]); break
+    if msgs: bad.append(f'page changes: {msgs[:2]}'); print('BAD',bad[-1])
+    print('page changes',len(tour),flush=True); c.close()
     b.close()
 print('faults',len(bad)); sys.exit(bool(bad))
