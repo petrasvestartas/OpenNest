@@ -89,6 +89,21 @@ internal static class Program
             known.part_numbers.AddRange(new[] { 0, 2 });   // the outline between them was left out
             return Say(plates) == "2 0 1" && Say(known) == "2 0" && Say(nest_rhino_lib.nest_geo.Merge(new List<nest_rhino_lib.nest_geo> { known, plates })) == "2 0 5 3 4";
         });
+        Test("Report: C# and C++ agree on the data, and names keep their letters", () =>
+        {
+            var sheets = new OpenNestCore.CoreNative.SheetReport[1];
+            var on = new int[2];
+            double[] square = { 0, 0, 10, 0, 10, 10, 0, 10 }, sheet = { 0, 0, 100, 0, 100, 50, 0, 50 };
+            double[] parts = square.Concat(square.Select((v, i) => i % 2 == 0 ? v - 40 : v)).ToArray();   // the second one beside the sheet
+            int placed = OpenNestCore.CoreNative.on_nest_report(2, new[] { 1, 1 }, new[] { 4, 4 }, parts, null, 1, new[] { 1 }, new[] { 4 }, sheet, -1, null, null,
+                                                                sheets, on, out var total);
+            byte[] names = System.Text.Encoding.UTF8.GetBytes("T\u00fcr\0b\0"), text = null;
+            int Fill(int size) => OpenNestCore.CoreNative.on_report_text(2, 1, sheets, 2, new[] { 0, 1 }, on, 2, names, 0, size, text);
+            text = new byte[-Fill(0)];
+            string csv = System.Text.Encoding.UTF8.GetString(text, 0, Fill(text.Length));
+            return placed == 1 && on[0] == 0 && on[1] == -1 && sheets[0].part_area == 100 && sheets[0].parts == 1 && sheets[0].starts == 1 && total.cut_length == 40
+                && sheets[0].free_width == 90 && sheets[0].free_height == 50 && csv.Contains("\r\n0,100,50,1,2.0,90,50,40,1\r\n") && csv.EndsWith("T\u00fcr,0,1\r\nb,left out,1\r\n");
+        });
         Test("Label: transforms go to the copies of their part, others are refused; a wrong number of names is told", () =>
         {
             var parts = new[] { 2, 0, 1 }.Select((copies, i) => new OpenNestCore.PartLabels.Part { Copies = copies, Number = i }).ToList();
