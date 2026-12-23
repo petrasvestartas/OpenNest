@@ -185,18 +185,38 @@ namespace OpenNestCore
 
         public double Fitness { get { return CoreNative.on_nest_fitness(handle); } }
 
-        internal CoreNative.ConstructiveInput Constructive(double[] degrees, bool mirror, int max_sheets)
+        // The arrays of one batch for the part-by-part solver.
+        internal CoreNative.ConstructiveBatch Constructive(int batch, CoreNative.ConstructiveSettings settings)
         {
-            CoreNative.ConstructiveInput input;
-            Require(CoreNative.on_nest_constructive(handle, degrees.Length, degrees, mirror ? 1 : 0, max_sheets, out input));
-            return input;
+            CoreNative.ConstructiveBatch arrays;
+            Require(CoreNative.on_nest_constructive_batch(handle, batch, ref settings, out arrays));
+            return arrays;
         }
 
-        public Transform PlaceConstructive(int group, int sheet, double tx, double ty, double angle, bool mirrored)
+        // Placed copies among an output of the part-by-part solver.
+        public List<PlacedCopy> Place(int batch, NestConstructive.Native.Placement[] output)
         {
-            CoreNative.Placement at;
-            Require(CoreNative.on_nest_place_constructive(handle, group, sheet, tx, ty, angle, mirrored ? 1 : 0, out at));
-            return ToTransform(at);
+            double[] tx, ty, angle; int[] sheet, mirrored;
+            Columns(output, out tx, out ty, out angle, out sheet, out mirrored);
+            return Placed(sheet.Length, (int max, int[] group, CoreNative.Placement[] at) =>
+                CoreNative.on_nest_place_mirrored(handle, batch, tx, ty, angle, sheet, mirrored, max, group, at));
+        }
+
+        public void SetResult(int batch, NestConstructive.Native.Placement[] output, int sheets_used)
+        {
+            double[] tx, ty, angle; int[] sheet, mirrored;
+            Columns(output, out tx, out ty, out angle, out sheet, out mirrored);
+            Require(CoreNative.on_nest_set_mirrored(handle, batch, tx, ty, angle, sheet, mirrored, sheets_used));
+        }
+
+        private static void Columns(NestConstructive.Native.Placement[] output, out double[] tx, out double[] ty,
+                                    out double[] angle, out int[] sheet, out int[] mirrored)
+        {
+            tx = Array.ConvertAll(output, p => p.tx);
+            ty = Array.ConvertAll(output, p => p.ty);
+            angle = Array.ConvertAll(output, p => p.angle);
+            sheet = Array.ConvertAll(output, p => p.sheet);
+            mirrored = Array.ConvertAll(output, p => p.mirrored);
         }
 
         private int Require(int code)

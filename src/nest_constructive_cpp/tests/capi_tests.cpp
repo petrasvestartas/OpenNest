@@ -1,9 +1,11 @@
 #include "nest_constructive.h"
+#include <chrono>
 #include <cmath>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #define CHECK(x) do {if(!(x)) throw std::runtime_error(std::string("check failed: ")+#x);} while(0)
 int main() {
     try {
@@ -37,6 +39,22 @@ int main() {
         for(int flag:{1,2,16,64,256,512,1024,16|64|256|512|1024}){p.flags=flag;CHECK(call()==0);CHECK(stats.placed==2);}
         for(int flag:{4,8,32,128,131072}){p.flags=flag;CHECK(call()==-1);}
         p.flags=0;
+        // nc_poll: nothing without a solve, the running layout in the output's order, and a cancel that ends the solve.
+        NcPlacement seen[2];NcStats now{};
+        CHECK(nc_poll(seen,2,&now)==0);
+        p.flags=8192;p.time_limit=20;
+        int code=-9;std::thread solve([&]{code=call();});
+        const auto begin=std::chrono::steady_clock::now();
+        const auto waited=[&]{return std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();};
+        int shown=0;
+        while(shown!=2&&waited()<15){shown=nc_poll(seen,2,&now);std::this_thread::sleep_for(std::chrono::milliseconds(2));}
+        const int small=nc_poll(seen,1,nullptr);
+        nc_cancel();solve.join();
+        CHECK(shown==2);CHECK(small==-2);CHECK(code==0&&waited()<15);
+        CHECK(now.placed==2&&now.requested==2&&now.sheets==1&&now.elapsed>=0);
+        for(int k=0;k<2;++k)CHECK(seen[k].part==0&&seen[k].copy==k&&seen[k].sheet==0);
+        CHECK(nc_poll(seen,2,&now)==0);
+        p.flags=0;p.time_limit=0;
         qty=0;CHECK(call()==0);CHECK(stats.placed==0&&stats.requested==0);
         CHECK(std::string(nc_version()).find("Constructive")!=std::string::npos);
         std::cout<<"C API validation, quantity, deterministic solve and ABI checks passed\n";

@@ -409,8 +409,8 @@ def fig_constructive():
     layout = placed([parts[o.part] for o in out], [o.sheet for o in out], [(o.tx, o.ty, math.degrees(o.angle), o.mirrored) for o in out], 4)
     check(layout, 1000, 700, keepouts=[keep])
     used = max(s for s, _, _ in layout) + 1
-    write("constructive", [sheets_svg(layout, 1000, 700, used, f"{len(layout)} of {n} parts, {used} sheets", "only 0, 90, 180 and 270 degrees", keepouts=[keep])],
-          "Code example 10: a keep-out in the sheet corner, triangles (pink) may be mirrored. Real solver output on made-up parts.", wide=True)
+    write("constructive", [sheets_svg(layout, 1000, 700, used, f"{len(layout)} of {n} parts, {used} sheets", "only 0, 90, 180 and 270 degrees", keepouts=[keep], accent=lambda p, i: False)],
+          "Code example 10: a keep-out in the sheet corner; the triangles may be mirrored. Real solver output on made-up parts.", wide=True)
 
 
 def fig_nest3d():

@@ -336,11 +336,17 @@ ON_API int on_nest_flatten(on_nest* job, int batch, on_flat* out) {
 
 ON_API int on_nest_place(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                          const int* sheet, int max_out, int* out_group, on_placement* out_at) {
+    return on_nest_place_mirrored(job, batch, tx, ty, angle, sheet, nullptr, max_out, out_group, out_at);
+}
+
+ON_API int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                                  const int* sheet, const int* mirrored, int max_out, int* out_group,
+                                  on_placement* out_at) {
     // Used for the live preview too, so it leaves the job's error text alone as well.
     if (!job) return ON_ERR_INPUT;
     try {
         std::vector<Instance> placed;
-        for (const Instance& i : job->place(batch, tx, ty, angle, sheet)) if (i.sheet >= 0) placed.push_back(i);
+        for (const Instance& i : job->place(batch, tx, ty, angle, sheet, mirrored)) if (i.sheet >= 0) placed.push_back(i);
         return emit_instances(placed, max_out, out_group, nullptr, out_at);
     } catch (...) { return ON_ERR_SOLVE; }
 }
@@ -370,4 +376,19 @@ ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double
         *out = job->place_constructive(group, sheet, tx, ty, angle, mirrored != 0);
         return 0;
     });
+}
+
+ON_API int on_nest_constructive_batch(on_nest* job, int batch, const on_constructive_settings* settings,
+                                      on_constructive_batch* out) {
+    return guarded(job, [&] {
+        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_constructive_settings)))
+            throw std::invalid_argument("on_constructive_settings.struct_size is not set.");
+        job->constructive_batch(batch, *settings, *out);
+        return out->copy_count;
+    });
+}
+
+ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                                const int* sheet, const int* mirrored, int sheets_used) {
+    return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used, mirrored); return 0; });
 }

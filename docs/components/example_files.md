@@ -13,7 +13,7 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [OpenNest1](opennest1.md) | [opennest1.ghx](files/opennest1/opennest1.ghx) | [opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) |
 | [OpenNestCollision](opennest_collision.md) | [opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) | [opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) |
 | [NestOptions](nest_options.md) | [nest_options.ghx](files/nest_options/nest_options.ghx) | none |
-| [OpenNest Constructive](opennest_constructive.md) | [opennest_constructive_untested.ghx](files/opennest_constructive/opennest_constructive_untested.ghx) (1) | no component |
+| [OpenNestConstructive](opennest_constructive.md) | [opennestconstructive.ghx](files/opennest_constructive/opennestconstructive.ghx) | [opennestconstructive.ghz](files/examples_gh2/opennest_constructive/opennestconstructive.ghz) |
 | [OpenNest3D](opennest3d.md) | [opennest3d.ghx](files/opennest3d/opennest3d.ghx) | no component |
 | [Geometry](geometry.md) | [geometry.ghx](files/geometry/geometry.ghx) | none |
 | [Parts longer than the sheet](long_parts.md) | [long_part.ghx](files/geometry/long_part.ghx) | [long_part.ghz](files/examples_gh2/geometry/long_part.ghz) |
@@ -34,8 +34,6 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [Box Packing](bin_packing.md) | [box_packing.ghx](files/bin_packing/box_packing.ghx), [box_packing_2d.ghx](files/bin_packing/box_packing_2d.ghx) | none |
 | [Bounding Box Edges](bbox_edges.md) | [bounding_box_edges.ghx](files/bbox_edges/bounding_box_edges.ghx) | no component |
 | [Simplify](simplify.md) | [simplify.ghx](files/simplify/simplify.ghx) | [simplify.ghz](files/examples_gh2/simplify/simplify.ghz) |
-
-(1) Needs a build of OpenNest with the library `nest_constructive`. Not in the zip.
 
 ## Rhino command
 

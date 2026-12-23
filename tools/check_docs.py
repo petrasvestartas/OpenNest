@@ -52,9 +52,10 @@ for name, prefix, folder in (("opennestexamplesgh1.zip", "opennestexamplesgh1/",
                 if not same:
                     (notes if "todo_" in n else errors).append(f"{rel(single)}: differs from the copy in {name}")
 
-source = {}
+source, classes = {}, {}
 for f in walk(os.path.join(ROOT, "src", "opennest_2"), ".cs"):
     text = open(f, encoding="utf-8-sig").read()
+    classes.update((c, text) for c in re.findall(r"class (\w+)", text))
     for g in re.findall(r'"\{?([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\}?"', text):
         source.setdefault(g.lower(), text)
 for f in walk(files, ".ghx"):
@@ -66,6 +67,7 @@ for f in walk(files, ".ghx"):
         if text is None:
             errors.append(f"{rel(f)}: {name} is not in the source any more")
             continue
+        text += "".join(classes.get(b, "") for b in re.findall(r"class \w+ : (\w+)", text))     # inputs of a shared base class
         if name.startswith(("NestOptions", "OpenNest")):       # inputs built from the shared option code
             text += '"Options"' + open(os.path.join(ROOT, "src/opennest_2/grasshopper/nest_options_catalog.cs"), encoding="utf-8-sig").read()
         # inputs are bound by position, so an old spelling ("tolerabce") still loads

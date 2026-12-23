@@ -30,11 +30,13 @@ int main(int argc,char**argv) {
         std::vector<int> qty(np),mirror(np),astart(np),acount(np),rstart(nr),rsize(nr),owner(nr),hole(nr);
         long long copies=0;
         for(int i=0;i<np;++i){read(in,qty[i]);read(in,mirror[i]);read(in,astart[i]);read(in,acount[i]);
-            if(qty[i]<1)throw std::runtime_error("invalid quantity");copies+=qty[i];}
+            if(qty[i]<1)throw std::runtime_error("invalid quantity");
+            copies+=qty[i];}
         if(copies>1000000)throw std::runtime_error("too many copies");
         for(int i=0;i<nr;++i){read(in,rstart[i]);read(in,rsize[i]);read(in,owner[i]);read(in,hole[i]);}
         std::vector<double>xy(2*nv),angles(na);
-        for(auto&v:xy)read(in,v);for(auto&v:angles)read(in,v);
+        for(auto&v:xy)read(in,v);
+        for(auto&v:angles)read(in,v);
         std::string extra;if(in>>extra)throw std::runtime_error("unexpected trailing NCB1 tokens");
         std::vector<NcPlacement> out(static_cast<size_t>(copies));NcStats stats{};stats.struct_size=sizeof(stats);
         std::cerr<<"version="<<nc_version()<<" parts="<<np<<" copies="<<copies<<" vertices="<<nv<<" max_sheets="<<p.max_sheets<<" seconds="<<p.time_limit<<" workers="<<p.workers<<" flags="<<p.flags<<"\n";

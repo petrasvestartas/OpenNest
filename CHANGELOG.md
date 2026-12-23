@@ -8,6 +8,14 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- **New: OpenNestConstructive**, a third solver for flat parts, in Grasshopper 1, Grasshopper 2 and as **Engine** Constructive of the
+  `OpenNest` command. It places part after part on equal rectangular sheets and improves the layout until the time you give is over.
+  Holes, rotation limits per part, batches and NestOptions work as with the other solvers; parts can also be turned over (option
+  Mirror). See [Which solver?](docs/components/which_solver.md).
+- Files made with the old OpenNest Constructive component from a build of the source: the inputs Angles, Mirror and Max Sheets are gone.
+  Use the options Rotations and Mirror, and Copies on Sheets.
+- The `OpenNest` command shows the progress of the Collision engine as well.
+- Fixed: the `OpenNest` command stopped without a message when a flat surface with a curved edge, such as a round hole, was selected.
 - **OpenNest for Claude and other AI programs is on PyPI**, first version 0.1.1: `opennest-mcp` nests DXF, SVG and session files (.pb) or plain
   sizes without Rhino. See [Claude (MCP)](https://petrasvestartas.github.io/OpenNest/mcp/).
 - The OpenNest logo has its original narrow letters again, as outlines, so that it looks the same everywhere.

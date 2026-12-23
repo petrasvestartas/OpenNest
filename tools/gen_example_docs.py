@@ -27,7 +27,7 @@ EXAMPLES = [
 NOTES = {
     "09_multi_sheet": "`np_nest` returns the best layout it found, so your numbers can differ from ours between compilers. "
                       "What each mode does: [Sheets, clearance and holes](../../components/sheets_and_clearance.md#fit).",
-    "10_constructive": "The engine is new and not part of the Rhino package yet. See [OpenNest Constructive](../../components/opennest_constructive.md).",
+    "10_constructive": "The engine of the component [OpenNestConstructive](../../components/opennest_constructive.md).",
     "11_nest_3d": "The Grasshopper version is [OpenNest3D](../../components/opennest3d.md).",
     "12_rotation_and_order": "What the two settings do: [Rotation limits per group](../../components/geometry_srf.md#rotation-limits-per-group) and "
                              "[Input order](../../components/sheets_and_clearance.md#input-order).",

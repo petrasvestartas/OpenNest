@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace opennest_2
 {
-    // Single source of truth for the two solvers' option sets. The solver components (GH1 + GH2) build their
+    // Single source of truth for the solvers' option sets. The solver components (GH1 + GH2) build their
     // on-canvas option rows from here, and the "Nest Options" components (GH1 + GH2) build their input lists
     // from here, so a new/changed option only ever has to be added in this file. ApplyTokens() lets a wired
     // "Options" input (list of "key value" strings — the exact format EmitToken() produces and the legacy
@@ -35,8 +35,7 @@ namespace opennest_2
         };
 
         // OpenNestCollision (physics / penetration-depth solver, nest_physics.dll). ORDER IS LOAD-BEARING:
-        // NpRun.Flatten maps the first numeric rows to GetP(0..2) by index (rotations, seed, starts);
-        // element_holes/poles/compact/fit are parsed by name; the font row must stay LAST.
+        // Nest Options binds its saved inputs by index. NpRun reads the rows by key; the font row must stay LAST.
         public static List<NestOption> Collision() => new List<NestOption>
         {
             NestOption.Number("num_of_rotations", "Rotations", 3600, 1, 3600, 0, "Orientations each part may try; more = tighter, slower."),
@@ -49,6 +48,28 @@ namespace opennest_2
             NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together. ON (default): each Geometry data-tree BRANCH is a batch with its own sheets (geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1, ...; if there are fewer sheet branches, further batches get copies of the last one, placed to the right). To use only the sheets you have, give every batch its own branch of Sheets. One geometry branch -> one combined nest. OFF: nest everything together (fewest sheets)."),
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
         };
+
+        // OpenNestConstructive (part by part, nest_constructive). Read by key; the font row must stay LAST.
+        public static List<NestOption> Constructive() => new List<NestOption>
+        {
+            NestOption.Number("num_of_rotations", "Rotations", 8, 1, 360, 0, "Orientations each part may try, in even steps of 360/n degrees. 1 = parts are not turned. A number in the Rotations input of the Geometry component replaces this one for its parts."),
+            NestOption.Choice("extra_angles", "Extra Angles", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Besides the even steps, a part drawn tilted is also tried with its smallest rectangle upright, and a part that fits the sheet at none of these angles is tilted until it fits. Not used for parts with a number in the Rotations input of the Geometry component, or when Rotations is 1."),
+            NestOption.Choice("layout_search", "Layout Search", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "On: the first quarter of the time builds layouts part by part, the rest improves the best one by moving, swapping and re-inserting parts; places clearly more. Off: only builds layouts, with another order of the parts every time."),
+            NestOption.Number("seed", "Seed", 100, 0, 100000, 0, "Random seed; another one gives another layout."),
+            NestOption.Number("threads", "Threads", 2, 1, 32, 0, "Processor threads that search at the same time; more = more layouts in the same time."),
+            NestOption.Choice("element_holes", "Element Holes", new[] { "Off", "Fill" }, new[] { "0", "1" }, 1, "Nest smaller parts INSIDE larger parts' holes. (Sheet holes are always kept out automatically.)"),
+            NestOption.Choice("mirror", "Mirror", new[] { "Off", "On" }, new[] { "0", "1" }, 0, "On: parts may also be turned over. Only for material with two equal sides."),
+            NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together. ON (default): each Geometry data-tree BRANCH is a batch with its own sheets (geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1, ...; if there are fewer sheet branches, further batches get copies of the last one, placed to the right). To use only the sheets you have, give every batch its own branch of Sheets. One geometry branch -> one combined nest. OFF: nest everything together (fewest sheets)."),
+            NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
+        };
+
+        // Value of a number row, and the number a choice row stands for.
+        public static double Number(List<NestOption> options, string key) => options.Find(o => o.Key == key).Value;
+        public static int Token(List<NestOption> options, string key)
+        {
+            NestOption option = options.Find(o => o.Key == key);
+            return int.Parse(option.ChoiceTokens[option.SelectedIndex], CultureInfo.InvariantCulture);
+        }
 
         // Apply wired "key value" token strings onto an option list (the wired Options input overrides the
         // on-canvas rows). Accepted per line: "<key> <value>" where value is a choice token (e.g.

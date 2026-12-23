@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenNestCore;
+using Rhino.Geometry;
+
+namespace opennest_2
+{
+    // One nest with a solver that gets flat arrays and gives back one position per copy: NpRun (collision) and
+    // NcRun (part by part). OpenNestCore.NestJob prepares the input and turns the output into world transforms; a
+    // subclass calls its solver, batch by batch. Used by Grasshopper 1, Grasshopper 2 and the OpenNest command.
+    public abstract class SheetRun
+    {
+        public List<List<Polyline>> output_sheets = new List<List<Polyline>>();
+        public List<List<Transform>> output_transforms = new List<List<Transform>>();
+        public List<List<int>> output_polygon_sheet_ids = new List<List<int>>();
+
+        // Parts without a sheet, laid out in a row to the right of all sheets. Known after Assemble.
+        public int UnplacedCount { get; private set; }
+
+        protected readonly NestJob _job = new NestJob();
+        protected volatile bool _stop;
+        private readonly List<List<Polyline[]>> _sheetSets = new List<List<Polyline[]>>();
+        private nest_rhino_lib.nest_geo _geo;
+
+        public volatile int CurBatch = 0;                // which batch is solving now (for the progress label)
+        public int BatchCount { get; private set; }
+        public bool BatchMode { get { return BatchCount > 1; } }
+
+        // False when there is nothing to solve.
+        public abstract bool Ready { get; }
+        // BACKGROUND THREAD: the blocking native solve. No RhinoCommon calls here.
+        public abstract void Solve();
+        // Ends the running solve soon with the best layout so far; batches that have not started stay unplaced.
+        public abstract void Stop();
+        // How far the solve is, in rounds or seconds, and the same as text.
+        public abstract void GetProgress(out double done, out double total);
+        public abstract string ProgressText();
+        // What the solve took, for the label of the finished component.
+        public abstract string DoneText();
+        // Placed copies of the running best layout, or null when there is none yet.
+        protected abstract List<PlacedCopy> LiveLayout();
+        // Hands batch b, whose sheets and parts are in the job, to the solver's own arrays.
+        protected abstract void Prepare(int batch);
+
+        // One nest on all sheets.
+        public void Setup(nest_rhino_lib.nest_sheets sheets, nest_rhino_lib.nest_geo geo)
+        {
+            Setup(new List<nest_rhino_lib.nest_sheets> { sheets }, geo, null, 1);
+        }
+
+        // Batches: every batch nests its groups across its own sheets. Group g belongs to batch groupBatch[g], which
+        // nests on sheetSets[batch], or on a copy of the last set when there are fewer sets.
+        public void Setup(List<nest_rhino_lib.nest_sheets> sheetSets, nest_rhino_lib.nest_geo geo, int[] groupBatch, int batchCount)
+        {
+            _geo = geo;
+            BatchCount = Math.Max(1, batchCount);
+            for (int s = 0; s < sheetSets.Count; s++)
+            {
+                _job.AddSheets(s, sheetSets[s]);
+                _sheetSets.Add(NestJob.Usable(sheetSets[s]));
+            }
+            _job.AddGroups(geo, groupBatch, null);
+            if (_sheetSets.Any(s => s.Count > 0) && geo.boundary_sorted.Count > 0)
+                for (int b = 0; b < BatchCount; b++) Prepare(b);
+            for (int i = 0; i < geo.boundary_sorted.Count; i++)
+            {
+                output_transforms.Add(new List<Transform>());
+                output_polygon_sheet_ids.Add(new List<int>());
+            }
+        }
+
+        private List<PlacedCopy> _shown = new List<PlacedCopy>();
+        private List<Polyline> _shownBorders = new List<Polyline>();
+        private List<Polyline> _sheetOutlines;
+
+        // Outlines of the running best layout for the live preview: the same list as last time while the layout has
+        // not changed. Empty for batches.
+        public List<Polyline> BuildPreviewBorders()
+        {
+            if (BatchMode || !Ready) return _shownBorders;
+            List<PlacedCopy> placed = LiveLayout();
+            if (placed == null || NestJob.SameLayout(placed, _shown)) return _shownBorders;
+            var borders = new List<Polyline>();
+            foreach (PlacedCopy copy in placed)
+                foreach (var ring in _geo.boundary_sorted[copy.group])
+                {
+                    var outline = new Polyline(ring.Item2);
+                    outline.Transform(copy.transform);
+                    borders.Add(outline);
+                }
+            _shown = placed;
+            _shownBorders = borders;
+            return borders;
+        }
+
+        // The sheets of every batch, for the preview while computing. Call it after Setup.
+        public List<Polyline> SheetOutlines()
+        {
+            if (_sheetOutlines != null) return _sheetOutlines;
+            var outlines = new List<Polyline>();
+            for (int b = 0; b < BatchCount; b++)
+                foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
+                    foreach (Polyline ring in sheet)
+                        if (ring != null) outlines.Add(NestJob.Moved(ring, _job.BatchShift(b)));
+            _sheetOutlines = outlines;
+            return outlines;
+        }
+
+        public BoundingBox SheetsBBox()
+        {
+            BoundingBox bb = BoundingBox.Empty;
+            foreach (Polyline ring in SheetOutlines()) bb.Union(ring.BoundingBox);
+            return bb;
+        }
+
+        // UI THREAD: the final transforms and sheets (after Solve). Sheet ids count through the sheets of all batches.
+        public void Assemble()
+        {
+            UnplacedCount = _job.Assemble();
+            foreach (PlacedCopy copy in _job.Result())
+            {
+                output_transforms[copy.group].Add(copy.transform);
+                output_polygon_sheet_ids[copy.group].Add(copy.sheet);
+            }
+            foreach (ResultSheet sheet in _job.ResultSheets())
+            {
+                var rings = new List<Polyline>();
+                foreach (Polyline ring in _sheetSets[sheet.set][sheet.index]) rings.Add(NestJob.Moved(ring, sheet.shift));
+                output_sheets.Add(rings);
+            }
+            _geo.xforms = output_transforms;
+        }
+    }
+}

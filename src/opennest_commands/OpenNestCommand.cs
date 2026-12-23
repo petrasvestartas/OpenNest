@@ -26,13 +26,19 @@ namespace opennest_commands
         public override string EnglishName => "OpenNest";
 
         // ---- sticky option state (defaults MATCH the Grasshopper components) ----
-        static int s_engine = 0;        // 0 = NFP (OpenNest2), 1 = Collision (OpenNestCollision)
+        static int s_engine = 0;        // position in Engines
+        const int NFP = 0, COLLISION = 1, CONSTRUCTIVE = 2;
+        // OpenNest2, OpenNestCollision, OpenNestConstructive in Grasshopper
+        static readonly string[] Engines = { "NFP", "Collision", "Constructive" };
         static int s_nfpRot = 8, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
-        static double s_nfpSpacing = 0;
+        static double s_spacing = 0;       // NFP and Constructive
         static bool s_nfpAllRot = true, s_nfpInputOrder = false;
         // Rhino options have no tooltip, so this is printed when InputOrder is switched on.
         const string InputOrderHelp = "InputOrder: Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order. The order supplied is the order the parts were picked in.";
         static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 0;
+        static int s_conRot = 8, s_conSeed = 100, s_conThreads = 2, s_conHoles = 1;
+        static double s_conSeconds = opennest_2.OpenNestConstructiveComponent.DefaultSeconds;
+        static bool s_conMirror = false, s_conExtraAngles = true, s_conLayoutSearch = true;
 
         // A picked object: its geometry plus its real Rhino attributes (color/layer/material/name/groups).
         private class Pick { public GeometryBase Geom; public ObjectAttributes Attr; }
@@ -145,23 +151,23 @@ namespace opennest_commands
             // The gap is made here, as in OpenNest1: parts grow and sheets shrink by half of it, the solver gets 0.
             // So parts also stay away from the sheet edge. The frames are baked from the sheets as drawn.
             nest_sheets sheetFrames = sheetsLocal;
-            if (s_engine == 0 && s_nfpSpacing > 0)
+            if (s_engine != COLLISION && s_spacing > 0)
             {
                 sheetsLocal = sheetsLocal.duplicate();
-                geoLocal.offset_nesting_boundary(s_nfpSpacing * 0.5);
-                sheetsLocal.offset_sheet_boundary(s_nfpSpacing * 0.5);
+                geoLocal.offset_nesting_boundary(s_spacing * 0.5);
+                sheetsLocal.offset_sheet_boundary(s_spacing * 0.5);
                 int noGap = geoLocal.last_offset_failures + sheetsLocal.last_offset_failures;
                 if (noGap > 0) RhinoApp.WriteLine($"OpenNest: Spacing could not be applied to {noGap} outline(s) of parts or sheets. They get a smaller gap or none; try a smaller Spacing.");
             }
 
-            string engineName = s_engine == 0 ? "NFP" : "Collision";
+            string engineName = Engines[s_engine];
             int holeCount = geoLocal.boundary_sorted.Count(g => g.Count > 1);
             RhinoApp.WriteLine($"OpenNest [{engineName}]: {geoLocal.boundary_sorted.Count} part(s) ({holeCount} with holes), {parts.Sum(p => p.Attrs.Count)} attribute(s), {plinesList.Count} sheet(s). Solving in the background…");
 
             // 6) SOLVE on a background thread (pump the UI).
             nest_lib.rhino_example nfp = null;
-            opennest_2.NpRun col = null;
-            if (s_engine == 0)
+            opennest_2.SheetRun run = null;   // Collision and Constructive
+            if (s_engine == NFP)
             {
                 var p = new List<double> { s_nfpRot, 0, s_nfpPlace, 0, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
                 // InputOrder follows the order the parts were picked in; `parts` is sorted largest first.
@@ -172,21 +178,36 @@ namespace opennest_commands
             }
             else
             {
-                var p = new List<double> { s_colRot, s_colSeed, s_colStarts };
-                col = new opennest_2.NpRun();
-                int fitMode = (s_colFit == 0) ? 1 : 0;
-                col.Flatten(sheetsLocal, geoLocal, p, s_colIter, partHolesMode: s_colHoles, poles: s_colPoles, compact: s_colCompact, fitMode: fitMode);
+                if (s_engine == COLLISION)
+                {
+                    var col = new opennest_2.NpRun();
+                    col.SetParameters(new List<double> { s_colRot, s_colSeed, s_colStarts }, s_colIter, partHolesMode: s_colHoles,
+                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 ? 1 : 0);
+                    run = col;
+                }
+                else
+                {
+                    var con = new opennest_2.NcRun();
+                    con.SetParameters(s_conSeconds, s_conRot, s_conSeed, s_conThreads, s_conHoles != 0, s_conMirror, s_conExtraAngles, s_conLayoutSearch);
+                    run = con;
+                }
+                try { run.Setup(sheetsLocal, geoLocal); }
+                catch (Exception ex)
+                {
+                    RhinoApp.WriteLine("OpenNest: " + nest_lib.NestMessages.Failure(ex));
+                    return Result.Failure;
+                }
             }
 
             Exception solveError = null;
             var task = System.Threading.Tasks.Task.Run(() =>
             {
-                try { if (nfp != null) nfp.static_solver(ref geoLocal); else col.Solve(); }
+                try { if (nfp != null) nfp.static_solver(ref geoLocal); else run.Solve(); }
                 catch (Exception ex) { solveError = ex; }
             });
             while (!task.IsCompleted)
             {
-                string msg = nfp != null ? $"OpenNest [NFP] solving…  gen {SafeGen(nfp)}/{s_nfpIter}" : "OpenNest [Collision] solving…  (please wait)";
+                string msg = $"OpenNest [{engineName}] solving…  " + (nfp != null ? $"gen {SafeGen(nfp)}/{s_nfpIter}" : run.ProgressText());
                 RhinoApp.SetCommandPrompt(msg + "   (Rhino stays responsive)");
                 try { Eto.Forms.Application.Instance?.RunIteration(); } catch { }   // cross-platform UI pump (Win + Mac)
                 System.Threading.Thread.Sleep(40);
@@ -196,8 +217,8 @@ namespace opennest_commands
                 RhinoApp.WriteLine("OpenNest: " + nest_lib.NestMessages.Failure(solveError));
                 return Result.Failure;
             }
-            if (col != null) col.Assemble();
-            string leftOut = nest_lib.NestMessages.LeftOut(nfp != null ? nfp.output_polygon_sheet_ids : col.output_polygon_sheet_ids);
+            if (run != null) run.Assemble();
+            string leftOut = nest_lib.NestMessages.LeftOut(nfp != null ? nfp.output_polygon_sheet_ids : run.output_polygon_sheet_ids);
             if (leftOut != null) RhinoApp.WriteLine("OpenNest: " + leftOut);
 
             // 7) BAKE into layers, preserving Rhino object data (UI thread, one undo record).
@@ -374,21 +395,26 @@ namespace opennest_commands
                 int eng = s_engine;
                 go.SetCommandPrompt("Select PARTS + markup to nest — set options below, then pick and press Enter");
                 go.ClearCommandOptions();
-                int oEngine = go.AddOptionList("Engine", new[] { "NFP", "Collision" }, s_engine);
+                int oEngine = go.AddOptionList("Engine", Engines, s_engine);
 
-                var oiRot = new OptionInteger(eng == 0 ? s_nfpRot : s_colRot, 1, 3600);
-                var oiSeed = new OptionInteger(eng == 0 ? s_nfpSeed : s_colSeed, 0, 1000000);
-                var oiIter = new OptionInteger(eng == 0 ? s_nfpIter : s_colIter, 1, 1000000);
-                var odSpacing = new OptionDouble(s_nfpSpacing, 0, 1e9);
+                var oiRot = new OptionInteger(eng == NFP ? s_nfpRot : eng == COLLISION ? s_colRot : s_conRot, 1, eng == CONSTRUCTIVE ? 360 : 3600);
+                var oiSeed = new OptionInteger(eng == NFP ? s_nfpSeed : eng == COLLISION ? s_colSeed : s_conSeed, 0, 1000000);
+                var oiIter = new OptionInteger(eng == NFP ? s_nfpIter : s_colIter, 1, 1000000);
+                var odSpacing = new OptionDouble(s_spacing, 0, 1e9);
                 var oiMut = new OptionInteger(s_nfpMut, 0, 100);
                 var oiPop = new OptionInteger(s_nfpPop, 1, 100000);
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
                 var otInputOrder = new OptionToggle(s_nfpInputOrder, "No", "Yes");
                 var oiStarts = new OptionInteger(s_colStarts, 1, 64);
                 var oiPoles = new OptionInteger(s_colPoles, 4, 64);
+                var odSeconds = new OptionDouble(s_conSeconds, 1, 86400);
+                var oiThreads = new OptionInteger(s_conThreads, 1, 32);
+                var otExtraAngles = new OptionToggle(s_conExtraAngles, "No", "Yes");
+                var otLayoutSearch = new OptionToggle(s_conLayoutSearch, "No", "Yes");
+                var otMirror = new OptionToggle(s_conMirror, "No", "Yes");
 
                 int oPlace = -1, oHoles = -1, oCompact = -1, oFit = -1;
-                if (eng == 0)
+                if (eng == NFP)
                 {
                     go.AddOptionInteger("Rotations", ref oiRot);
                     oPlace = go.AddOptionList("Placement", new[] { "Box", "Gravity", "Squeeze", "BottomLeft" }, s_nfpPlace);
@@ -400,6 +426,18 @@ namespace opennest_commands
                     go.AddOptionToggle("AllRotations", ref otAllRot);
                     go.AddOptionToggle("InputOrder", ref otInputOrder);
                     oHoles = go.AddOptionList("ElementHoles", new[] { "Off", "Fill" }, s_nfpHoles);
+                }
+                else if (eng == CONSTRUCTIVE)
+                {
+                    go.AddOptionInteger("Rotations", ref oiRot);
+                    go.AddOptionToggle("ExtraAngles", ref otExtraAngles);
+                    go.AddOptionDouble("Spacing", ref odSpacing);
+                    go.AddOptionInteger("Seed", ref oiSeed);
+                    go.AddOptionDouble("Seconds", ref odSeconds);
+                    go.AddOptionToggle("LayoutSearch", ref otLayoutSearch);
+                    go.AddOptionInteger("Threads", ref oiThreads);
+                    oHoles = go.AddOptionList("ElementHoles", new[] { "Off", "Fill" }, s_conHoles);
+                    go.AddOptionToggle("Mirror", ref otMirror);
                 }
                 else
                 {
@@ -415,12 +453,18 @@ namespace opennest_commands
 
                 var res = go.GetMultiple(1, 0);
 
-                if (eng == 0)
+                if (eng == NFP)
                 {
                     s_nfpRot = oiRot.CurrentValue; s_nfpSeed = oiSeed.CurrentValue; s_nfpIter = oiIter.CurrentValue;
-                    s_nfpSpacing = odSpacing.CurrentValue; s_nfpMut = oiMut.CurrentValue; s_nfpPop = oiPop.CurrentValue; s_nfpAllRot = otAllRot.CurrentValue;
+                    s_spacing = odSpacing.CurrentValue; s_nfpMut = oiMut.CurrentValue; s_nfpPop = oiPop.CurrentValue; s_nfpAllRot = otAllRot.CurrentValue;
                     if (otInputOrder.CurrentValue && !s_nfpInputOrder) RhinoApp.WriteLine(InputOrderHelp);
                     s_nfpInputOrder = otInputOrder.CurrentValue;
+                }
+                else if (eng == CONSTRUCTIVE)
+                {
+                    s_conRot = oiRot.CurrentValue; s_conSeed = oiSeed.CurrentValue; s_conSeconds = odSeconds.CurrentValue; s_conThreads = oiThreads.CurrentValue;
+                    s_spacing = odSpacing.CurrentValue; s_conMirror = otMirror.CurrentValue;
+                    s_conExtraAngles = otExtraAngles.CurrentValue; s_conLayoutSearch = otLayoutSearch.CurrentValue;
                 }
                 else
                 {
@@ -433,7 +477,11 @@ namespace opennest_commands
                     int idx = go.OptionIndex();
                     if (idx == oEngine) s_engine = go.Option().CurrentListOptionIndex;
                     else if (idx == oPlace) s_nfpPlace = go.Option().CurrentListOptionIndex;
-                    else if (idx == oHoles) { if (eng == 0) s_nfpHoles = go.Option().CurrentListOptionIndex; else s_colHoles = go.Option().CurrentListOptionIndex; }
+                    else if (idx == oHoles) 
+                    {
+                        int holes = go.Option().CurrentListOptionIndex;
+                        if (eng == NFP) s_nfpHoles = holes; else if (eng == COLLISION) s_colHoles = holes; else s_conHoles = holes;
+                    }
                     else if (idx == oCompact) s_colCompact = go.Option().CurrentListOptionIndex;
                     else if (idx == oFit) s_colFit = go.Option().CurrentListOptionIndex;
                     continue;
@@ -472,6 +520,18 @@ namespace opennest_commands
             return new Pick { Geom = geom, Attr = attr ?? new ObjectAttributes() };
         }
 
+        // Outer outline and holes of a surface. A flat face with a curved edge gives its exact loops: BrepLoops only
+        // reads straight edges there.
+        private static void AddLoops(List<Curve> result, Brep b)
+        {
+            if (b.Faces.Count == 1 && b.Faces[0].IsPlanar())
+            {
+                var loops = b.Loops.Select(l => l.To3dCurve()).Where(c => c != null).ToList();
+                if (loops.Any(c => !c.TryGetPolyline(out _))) { result.AddRange(loops.Where(c => c.IsClosed)); return; }
+            }
+            AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(b));
+        }
+
         // Reduce any supported geometry to closed WorldXY outline curves (outer + holes). Returns empty for
         // anything that is NOT a closed boundary (open curve, text, point, hatch…) — those become attributes.
         public static List<Curve> GeometryToOutlines(GeometryBase geo)
@@ -483,19 +543,19 @@ namespace opennest_commands
                     if (c.IsClosed) result.Add(c.DuplicateCurve());
                     break;
                 case Brep b:
-                    AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(b));
+                    AddLoops(result, b);
                     break;
                 case Extrusion ex:
-                    var exb = ex.ToBrep(); if (exb != null) AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(exb));
+                    var exb = ex.ToBrep(); if (exb != null) AddLoops(result, exb);
                     break;
                 case Mesh m:
                     AddPolylines(result, nest_lib.rhino_conversions.MeshLoops(m));
                     break;
                 case SubD sd:
-                    var sbrep = sd.ToBrep(SubDToBrepOptions.Default); if (sbrep != null) AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(sbrep));
+                    var sbrep = sd.ToBrep(SubDToBrepOptions.Default); if (sbrep != null) AddLoops(result, sbrep);
                     break;
                 case Surface s:
-                    var brep = s.ToBrep(); if (brep != null) AddPolylines(result, nest_lib.rhino_conversions.BrepLoops(brep));
+                    var brep = s.ToBrep(); if (brep != null) AddLoops(result, brep);
                     break;
             }
             return result;
