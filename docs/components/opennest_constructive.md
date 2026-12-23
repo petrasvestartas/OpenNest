@@ -24,7 +24,6 @@ It builds many layouts, each in another order and from another corner, and then 
 
 - many different sheets: they are filled one kind after the other and share the time
 - the same layout twice: the time decides how far it gets
-- a fixed order: not possible
 
 ??? note "Details"
     - **Building** takes a quarter of the time. Up to eight unfinished layouts are kept side by side, so a second-best place can still win.

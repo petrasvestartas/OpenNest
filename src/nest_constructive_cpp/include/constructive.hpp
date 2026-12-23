@@ -59,6 +59,8 @@ struct Config {
                                     // up while it fills the sheets with the other parts.
     double large_grid=0.17453292519943295; // grid of the extra orientations in radians (10 degrees); 0: no grid
     double large_time=0.3;          // largest share of the layout-search time that placing the large parts alone may take
+    int part_order=0;               // 0: the search chooses the order of the parts. 1 loose, 2 strict: see ordered_search.hpp. Then
+                                    // the constructions and the layout search do not run
 };
 using Stop = std::function<bool()>;
 struct GeometryStats { std::uint64_t hits=0,misses=0; };

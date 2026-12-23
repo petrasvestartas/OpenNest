@@ -24,8 +24,8 @@ int main() {
         CHECK(call(1)==-2);
         // Packing axis 2048 or 4096 (not both), layout search 8192, aligned rotations 16384, one-sided proxies 32768,
         // large parts first 65536 (ignored without 8192).
-        p.flags=2048|4096;CHECK(call()==-1);p.flags=131072;CHECK(call()==-1);
-        for(int flag:{2048,4096,8192,16384,32768,65536,8192|2048|512,8192|16384|32768|512,8192|65536,8192|16384|65536|512}){p.flags=flag;CHECK(call()==0);CHECK(stats.placed==2);}
+        p.flags=2048|4096;CHECK(call()==-1);p.flags=131072|262144;CHECK(call()==-1);p.flags=524288;CHECK(call()==-1);
+        for(int flag:{2048,4096,8192,16384,32768,65536,8192|2048|512,8192|16384|32768|512,8192|65536,8192|16384|65536|512,131072,262144,8192|16384|32768|262144}){p.flags=flag;CHECK(call()==0);CHECK(stats.placed==2);}
         p.flags=0;
         p.struct_size=1;CHECK(call()==-1);p.struct_size=sizeof(p);
         xy[0]=std::numeric_limits<double>::quiet_NaN();CHECK(call()==-1);xy[0]=-3;
@@ -37,7 +37,7 @@ int main() {
         mirror=7;CHECK(call()==-1);mirror=0;
         // Every documented option flag solves this job; reserved and unknown bits are rejected.
         for(int flag:{1,2,16,64,256,512,1024,16|64|256|512|1024}){p.flags=flag;CHECK(call()==0);CHECK(stats.placed==2);}
-        for(int flag:{4,8,32,128,131072}){p.flags=flag;CHECK(call()==-1);}
+        for(int flag:{4,8,32,128,524288}){p.flags=flag;CHECK(call()==-1);}
         p.flags=0;
         // nc_poll: nothing without a solve, the running layout in the output's order, and a cancel that ends the solve.
         NcPlacement seen[2];NcStats now{};

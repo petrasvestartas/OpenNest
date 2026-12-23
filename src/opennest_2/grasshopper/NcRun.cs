@@ -25,9 +25,9 @@ namespace opennest_2
         protected override int TidyRotations { get { return Math.Max(1, _settings.rotations); } }
         private Native.Parameters _parameters;
 
-        // Call it before Setup. seconds: for every batch.
+        // Call it before Setup. seconds: for every batch. order: of the groups in Setup, or of the ranks given there.
         public void SetParameters(double seconds, int rotations, int seed, int threads, bool elementHoles, bool mirror,
-                                  bool extraAngles, bool layoutSearch)
+                                  bool extraAngles, bool layoutSearch, PartOrder order = PartOrder.Off)
         {
             _settings = new CoreNative.ConstructiveSettings
             {
@@ -35,7 +35,8 @@ namespace opennest_2
                 rotations = Math.Max(1, rotations),
                 mirror = mirror ? 1 : 0,
                 use_holes = elementHoles ? 1 : 0,
-                extra_angles = extraAngles && rotations > 1 ? 1 : 0
+                extra_angles = extraAngles && rotations > 1 ? 1 : 0,
+                input_order = (int)order
             };
             _parameters = new Native.Parameters
             {
@@ -44,7 +45,8 @@ namespace opennest_2
                 restarts = 1000000,                      // the time is the only budget
                 workers = Math.Max(1, threads), seed = Math.Max(0, seed), rotations = _settings.rotations,
                 flags = Native.ONE_SIDED_PROXIES | (layoutSearch ? Native.LAYOUT_SEARCH : 0)
-                      | (_settings.extra_angles != 0 ? Native.ALIGNED_ROTATIONS : 0),
+                      | (_settings.extra_angles != 0 ? Native.ALIGNED_ROTATIONS : 0)
+                      | (order == PartOrder.Loose ? Native.LOOSE_ORDER : order == PartOrder.Strict ? Native.STRICT_ORDER : 0),
                 time_limit = Math.Max(1.0, seconds)
             };
         }
@@ -55,7 +57,8 @@ namespace opennest_2
             SetParameters(seconds, (int)NestOptionCatalog.Number(options, "num_of_rotations"), (int)NestOptionCatalog.Number(options, "seed"),
                           (int)NestOptionCatalog.Number(options, "threads"), NestOptionCatalog.Token(options, "element_holes") != 0,
                           NestOptionCatalog.Token(options, "mirror") != 0, NestOptionCatalog.Token(options, "extra_angles") != 0,
-                          NestOptionCatalog.Token(options, "layout_search") != 0);
+                          NestOptionCatalog.Token(options, "layout_search") != 0,
+                          (PartOrder)NestOptionCatalog.Token(options, "input_order"));
         }
 
         public override bool Ready { get { return _batches.Exists(b => b.copies > 0); } }
@@ -93,7 +96,7 @@ namespace opennest_2
                         Native.Parameters parameters = _parameters;
                         // The time of the batch is shared; a run that ends early leaves its time to the others.
                         parameters.time_limit = Math.Max(Math.Min(1.0, left), left / Math.Max(1, batch.job.reserved));
-                        if (batch.job.reserved > 1) parameters.flags |= Native.AREA_FIRST;
+                        if (batch.job.reserved > 1 && _settings.input_order == 0) parameters.flags |= Native.AREA_FIRST;
                         parameters.max_sheets = input.sheet_limit;
                         parameters.scan_step = batch.job.scan_step;
                         parameters.scale = batch.job.scale;

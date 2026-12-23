@@ -3,7 +3,8 @@
     python offcuts_test.py path/to/nfp_nest.so path/to/nest_constructive.so path/to/nest_physics.so [--quick]
 
 The rest is compared with the four straight cuts made by Shapely. For the solvers: offcuts are filled before a full sheet
-is opened, a job that fits on the offcuts opens none, and every part lies on its sheet without touching another.
+is opened, a job that fits on the offcuts opens none, and every part lies on its sheet without touching another. The order of
+parts, loose and strict, also holds from the offcuts to the full sheets.
 """
 import math
 import random
@@ -129,9 +130,9 @@ def cuts():
 
 # ---- the solvers ------------------------------------------------------------------------------------------------------------
 
-def constructive(job, copies, seconds=1.5):
+def constructive(job, copies, seconds=1.5, order=0):
     """All runs of one batch as the interfaces make them. Returns the number of runs."""
-    runs, f, settings = 0, nc.Batch(), nc.Settings(20, 4, 0, 1, 1)
+    runs, f, settings = 0, nc.Batch(), nc.Settings(24, 4, 0, 1, 1, order)
     while True:
         n = lib.on_nest_constructive_run(job.p, 0, C.byref(settings), C.byref(f))
         assert n >= 0, lib.on_nest_error(job.p)
@@ -140,7 +141,7 @@ def constructive(job, copies, seconds=1.5):
         runs += 1
         assert f.reserved2 >= 1
         p = nc.Params(64, f.sheet_limit, 8, 4, 32, 1000000, 1, 100, 4,
-                      32768 | 8192 | 16384 | (512 if f.reserved2 > 1 else 0), seconds / f.reserved2, f.scan_step, f.scale)
+                      32768 | 8192 | 16384 | ((0, 131072, 262144)[order] or (512 if f.reserved2 > 1 else 0)), seconds / f.reserved2, f.scan_step, f.scale)
         out, stats = (nc.Copy * n)(), nc.Stats(48)
         code = nc.engine.nc_solve(P(f.xy), f.points, P(f.ring_starts), P(f.ring_sizes), P(f.ring_groups), P(f.ring_holes),
                                   f.rings, P(f.quantities), P(f.mirrors), f.groups, P(f.angles), P(f.angle_starts),
@@ -151,15 +152,15 @@ def constructive(job, copies, seconds=1.5):
         where, flipped = ints([c.sheet for c in out]), ints([c.mirrored for c in out])
         shown = lib.on_nest_place_mirrored(job.p, 0, *columns, where, flipped, copies, ints([0] * copies), (t.Placement * copies)())
         left = lib.on_nest_set_run(job.p, 0, *columns, where, flipped)
-        assert left >= 0 and shown == copies - left, (left, shown, copies)
+        assert left >= 0 and (order == 2 or shown == copies - left), (left, shown, copies)
 
 
-def nest(solver, sheets, parts):
+def nest(solver, sheets, parts, order=0, copies_too=False):
     """sheets: polygons, parts: (polygon, copies). Returns {sheet or -1: [placed polygon]}."""
     loops = lambda p: [list(r.coords)[:-1] for r in (p.exterior, *p.interiors)]
     job, copies = t.Job([loops(s) for s in sheets], [(loops(p), n, 0) for p, n in parts]), sum(n for _, n in parts)
     if solver == "OpenNest2":
-        assert job.solve(generations=8) >= 0
+        assert job.solve(generations=8, input_order=order) >= 0
     elif solver == "Collision":
         flat = t.Flat()
         assert lib.on_nest_flatten(job.p, 0, C.byref(flat)) >= 0
@@ -173,11 +174,13 @@ def nest(solver, sheets, parts):
         lib.on_nest_set_result(job.p, 0, *columns, where, used.value)
         lib.on_nest_assemble(job.p)
     else:
-        constructive(job, copies)
+        constructive(job, copies, order=order)
         lib.on_nest_assemble(job.p)
     refs = ints([0] * 400)
     index = [refs[2 * k + 1] for k in range(lib.on_nest_result_sheets(job.p, 200, refs))]
     out = {}
+    if copies_too:
+        return [(g, index[s] if s >= 0 else -1, polygon) for g, s, polygon, _ in job.polygons()]
     for _, s, polygon, _ in job.polygons():
         out.setdefault(index[s] if s >= 0 else -1, []).append(polygon)
     return out
@@ -235,12 +238,33 @@ def odd_offcuts(solver):
     check(not wrong and max(layout) <= 4 and min(layout) < 3, f"{solver}: large parts pass over the offcuts, small ones use them, sheets {sorted(layout)} {wrong}")
 
 
+def ordered(solver):
+    """Strict: the sheets never go back, a part is passed over only when no later sheet can take it. Loose: gaps may be filled."""
+    rnd = random.Random(9)
+    for k in range(2 if QUICK else 8):
+        offcuts = [box(0, 0, rnd.uniform(350, 900), rnd.uniform(350, 700)) for _ in range(3)]
+        offcuts[1] = Polygon([(0, 0), (800, 0), (800, 250), (300, 250), (300, 600), (0, 600)])
+        stock = [affinity.translate(s, 1300 * i) for i, s in enumerate(offcuts + [box(0, 0, 1200, 800)] * 5)]
+        parts = [(box(0, 0, rnd.uniform(60, 600), rnd.uniform(60, 400)), rnd.randint(1, 3)) for _ in range(9)]
+        parts[rnd.randrange(9)] = (box(0, 0, 1500, 900), 1)                  # fits on no sheet
+        for order in (1, 2):
+            copies = nest(solver, stock, parts, order, True)
+            on = [s for _, s, _ in copies if s >= 0]
+            missing = [g for g, s, _ in copies if s < 0]
+            layout = {s: [p for _, q, p in copies if q == s] for s in on}
+            wrong = fault(stock, [(None, len(on))], layout, 0.05)
+            check(not wrong and [parts[g][0].bounds[2] for g in missing] == [1500] and (order == 1 or on == sorted(on)),
+                  f"{solver}, job {k}, {('', 'loose', 'strict')[order]}: sheets {on} left out {missing} {wrong}")
+
+
 def main():
     cuts()
     for solver in ("OpenNest2", "Collision", "Constructive"):
         for u in ((1,) if QUICK else (1, 0.001)):
             circle(solver, u)
         odd_offcuts(solver)
+        if solver != "Collision":
+            ordered(solver)
     # Equal sheets are one run.
     job = t.Job([[rect(1200, 800, 1300 * k)] for k in range(5)], [([rect(300, 200)], 30, 0)])
     check(constructive(job, 30, 0.5) == 1, "equal sheets are solved in one go")

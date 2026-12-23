@@ -201,7 +201,9 @@ typedef struct on_nfp_settings {
     int attempts;            // independent solves; the one with the lowest fitness is kept
     int all_rotations, exact_nfp, use_holes;             // bool. use_holes = 0: nothing is put into the holes of parts
     int simplify;            // no longer used: parts are never nested as convex hulls
-    int input_order;         // bool: place the groups one after another by rank
+    int input_order;         // 0 off. 1 loose: the groups are placed one after another by rank, gaps on earlier sheets
+                             // may still be filled. 2 strict: no later group goes to an earlier sheet
+                             // (NfpOptions.inputOrder)
     int tidy;                // 1: when the search is done, loose parts are put where they touch most (on_tidy_layout).
                              // 2: pairs before the search, two equal parts are also offered as one block
                              // (NfpOptions.blocks). 3: both. 0: neither
@@ -283,6 +285,8 @@ typedef struct on_constructive_settings {
     int mirror, use_holes;   // bool. use_holes = 0: nothing is put into the holes of parts
     int extra_angles;        // bool: a group without its own number that fits the sheet at none of the steps gets the
                              // angles at which it fits. Meant for a solve with value 16384 (aligned rotations).
+    int input_order;         // not 0: the groups are handed over by rank, for a solve with value 131072 (loose) or
+                             // 262144 (strict). Read only when struct_size covers it
 } on_constructive_settings;
 typedef struct on_constructive_batch {
     on_constructive_input input;    // group numbers count within the batch; sheet_limit = sheets of the batch
@@ -299,7 +303,9 @@ ON_API int on_nest_constructive_batch(on_nest* job, int batch, const on_construc
 //   while (on_nest_constructive_run(job, batch, &settings, &run) > 0) { nc_solve(run...); on_nest_set_run(job, batch, ...); }
 // Sheets that are all equal are one run, the same as on_nest_constructive_batch. An outline that is no upright rectangle
 // becomes its box with keep-outs. run.reserved = runs expected with this one, to share out the time; when it is more than 1,
-// rank the layouts by area (nc_solve flag 512), so that the sheet is as full as can be. on_nest_place_mirrored
+// rank the layouts by area (nc_solve flag 512, not with an order of parts), so that the sheet is as full as can be.
+// With settings.input_order = 2 (strict) a part that finds no room closes the sheets of its run when a later sheet can take
+// it. The core asks for that between the runs, with runs of one copy on one sheet and a large `reserved`. on_nest_place_mirrored
 // gives the parts of the earlier runs as well. Returns the copies of the run, 0 when no parts or no sheets are left.
 ON_API int on_nest_constructive_run(on_nest* job, int batch, const on_constructive_settings* settings,
                                     on_constructive_batch* out);

@@ -1,23 +1,42 @@
 # Nest in a given order
 
-Switch on **Input Order** when the first sheet must hold the first parts.
+Choose **Input Order** when the first sheets must hold the first parts.
+
+![The same nine numbered parts with Off, Loose and Strict](img/fixed_order/off_loose_strict.svg)
+
+| Input Order | What it does |
+| --- | --- |
+| **Off** (default) | The solver chooses the order. |
+| **Loose** | Parts are placed in your order. A later part may still fill a gap on an earlier sheet. |
+| **Strict** | A part that does not fit on the current sheet goes to the next sheet, and no later part goes back. |
+
+Ten test jobs needed 5 % more sheets with Loose and 14 % more with Strict than with Off.
+
+??? note "Details"
+
+    - Copies of one part follow each other.
+    - Inside one sheet the parts may lie anywhere.
+    - Sheets of different sizes: a part goes to the next sheet that can take it. The sheets it skips stay empty.
+    - A part that fits on none of the remaining sheets, even an empty one, is left out. The parts after it are still placed.
+    - With **Batch** on, the order holds within each batch.
+
+## Loose, step by step
 
 --8<-- "order_page.html"
 
-A later part may fill a gap on an earlier sheet (pink outline). A part that fits nowhere is left out.
+A later part may fill a gap on an earlier sheet (pink outline).
 
-## Where to switch it on
+## Where to choose it
 
 | Interface | Setting |
 | --- | --- |
-| [OpenNest2](opennest2.md) | Option **Input Order**: On |
-| [NestOptions](nest_options.md) | **Input Order**: 1 |
-| [OpenNest1](opennest1.md) | **Input Order**: True |
-| [Rhino command](../rhino/index.md) | Engine NFP, **InputOrder**: Yes; the order in which you pick the parts |
-| [compas_nest](https://github.com/petrasvestartas/compas_nest) | `input_order=True` |
-| [MCP server](../mcp.md) | `input_order: true` |
+| [OpenNest2](opennest2.md), [OpenNestConstructive](opennest_constructive.md) | Option **Input Order**: Off, Loose or Strict |
+| [NestOptions](nest_options.md), [OpenNest1](opennest1.md) | **Input Order**: 0, 1 or 2 |
+| [Rhino command](../rhino/index.md) | Engine NFP or Constructive, **InputOrder**; the order in which you pick the parts |
+| [compas_nest](https://github.com/petrasvestartas/compas_nest) | `input_order=True` is Loose |
+| [MCP server](../mcp.md) | `input_order`: `"off"`, `"loose"` or `"strict"` |
 
-OpenNestCollision and OpenNestConstructive do not have it. **Keep Order** on Geometry only sorts the output.
+False and True of older files mean Off and Loose. OpenNestCollision has no Input Order. **Keep Order** on Geometry only sorts the output.
 
 ??? note "Code for compas_nest and the MCP server"
 
@@ -59,19 +78,9 @@ OpenNestCollision and OpenNestConstructive do not have it. **Keep Order** on Geo
           "file": "/path/to/pavilion.dxf",
           "sheets": [{"width": 1000, "height": 570, "count": 5}],
           "spacing": 4,
-          "input_order": true
+          "input_order": "loose"
         }
         ```
-
-??? note "Later parts must not go back to earlier sheets"
-
-    Nest in groups; each group gets its own sheets.
-
-    | Interface | How |
-    | --- | --- |
-    | Grasshopper 1 | One data-tree branch per group, **Batch** on. See [Batches](sheets_and_clearance.md#batches). |
-    | Grasshopper 2 | One OpenNest2 component per group |
-    | Others | Nest each group on its own |
 
 ## Example file
 
@@ -89,7 +98,7 @@ OpenNestCollision and OpenNestConstructive do not have it. **Keep Order** on Geo
 
         <figure class="shot" markdown>
         [![Numbered parts on sheets, in their order](img/fixed_order/fixed_order_on_rhino.webp)](img/fixed_order/fixed_order_on_rhino.webp){ target=_blank }
-        <figcaption markdown>On: in the given order.</figcaption>
+        <figcaption markdown>Loose: in the given order.</figcaption>
         </figure>
 
     === "Grasshopper 2"
@@ -101,5 +110,5 @@ OpenNestCollision and OpenNestConstructive do not have it. **Keep Order** on Geo
 
         <figure class="shot" markdown>
         [![Numbered parts on three sheets, in their order](img/fixed_order/gh2_fixed_order_rhino.webp)](img/fixed_order/gh2_fixed_order_rhino.webp){ target=_blank }
-        <figcaption markdown>On: the same result.</figcaption>
+        <figcaption markdown>Loose: the same result.</figcaption>
         </figure>

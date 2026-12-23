@@ -10,6 +10,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Annotated
 from typing import Any
+from typing import Literal
 
 import anyio.to_thread
 from mcp.server import MCPServer
@@ -97,7 +98,12 @@ Rotations = Annotated[
         description="Angles allowed for all parts: 0 = free (default), 1 = never turned, for example because of wood grain, 2 = 0 and 180 degrees, 4 = quarter turns, N = steps of 360/N.",
     ),
 ]
-InputOrder = Annotated[bool, Field(description="Place parts in the order given, all copies of one part together. A later part may still fill a gap on an earlier sheet.")]
+InputOrder = Annotated[
+    bool | Literal["off", "loose", "strict"],
+    Field(
+        description="Order of the parts. off (default, false): the solver chooses. loose (true): parts are placed in the order given, a later part may still fill a gap on an earlier sheet. strict: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back; usually needs the most sheets."
+    ),
+]
 JobUnits = Annotated[Units | None, Field(description="Unit of all lengths in this call and in the result. Default: unit of the file. A file in another unit is converted.")]
 Threads = Annotated[int, Field(ge=1, le=MAX_THREADS, description="Processor threads.")]
 Overwrite = Annotated[bool, Field(description="Replace output files that exist. Only after the user has agreed.")]
@@ -357,7 +363,7 @@ async def nest(
     spacing: Spacing = None,
     sheet_margin: Margin = None,
     rotations: Rotations = None,
-    input_order: InputOrder = False,
+    input_order: InputOrder = "off",
     cut_shared_once: CutOnce = False,
     cut_tolerance: CutTolerance = None,
     labels: Labels = "none",
@@ -379,7 +385,8 @@ async def nest(
         cutting.refuse(job, cut_tolerance)
     elif cut_tolerance is not None:
         raise JobError("cut_tolerance works only together with cut_shared_once.")
-    refusal = engine.why_not(solver, job, input_order) if solver != "auto" else None
+    order = engine.order_name(input_order)
+    refusal = engine.why_not(solver, job, order) if solver != "auto" else None
     if refusal:
         raise JobError(f"Not possible: {refusal}. Use solver nfp or auto.")
 
@@ -390,18 +397,20 @@ async def nest(
 
     notes = list(job.notes)
     if solver == "auto":
-        first = time_limit if input_order or cut_shared_once else max(1.0, 0.6 * time_limit)
-        used, placed = "nfp", await engine.solve(job, "nfp", first, threads, input_order, progress)
+        first = time_limit if order != "off" or cut_shared_once else max(1.0, 0.6 * time_limit)
+        used, placed = "nfp", await engine.solve(job, "nfp", first, threads, order, progress)
         rest = time_limit - (time.monotonic() - started)
         tight = len(placed) < job.copies or len({p.sheet for p in placed}) > 1
-        if tight and rest >= 1 and not input_order and not cut_shared_once:
+        if tight and rest >= 1 and order == "off" and not cut_shared_once:
             done = time_limit - rest
-            other = await engine.solve(job, "collision", rest, threads, False, progress)
+            other = await engine.solve(job, "collision", rest, threads, progress=progress)
             if layout.check(job, other).ok and layout.score(job, other) > layout.score(job, placed):
                 used, placed = "collision", other
             notes.append(f"auto tried nfp and collision, {used} was better.")
     else:
-        used, placed = solver, await engine.solve(job, solver, time_limit, threads, input_order, progress)
+        used, placed = solver, await engine.solve(job, solver, time_limit, threads, order, progress)
+    if order == "strict" and not engine.sheets_follow_order(placed):
+        raise JobError("The installed compas_nest does not know the strict order yet. Update compas_nest, or use input_order loose.")
 
     check = await anyio.to_thread.run_sync(layout.check, job, placed)
     cut = await engine.cut_lines(job, placed, cut_tolerance) if cut_shared_once and placed and check.ok else None
@@ -491,7 +500,7 @@ async def compare_solvers(
     """Run the same job with each solver and compare them in a short table. Writes nothing: call nest with the best solver and the same time to get files."""
     job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units))
     names = ("nfp", "collision", "constructive")
-    possible = [n for n in names if engine.why_not(n, job, False) is None]
+    possible = [n for n in names if engine.why_not(n, job) is None]
     share = time_limit / len(possible)
     table: list[SolverRow] = []
     best: tuple[tuple[float, int, float], str, list[Placed]] | None = None
@@ -499,7 +508,7 @@ async def compare_solvers(
         row = SolverRow(solver=name, total=job.copies)
         table.append(row)
         if name not in possible:
-            row.note = f"Not run: {engine.why_not(name, job, False)}."
+            row.note = f"Not run: {engine.why_not(name, job)}."
             continue
         before = possible.index(name) * share
 
@@ -508,7 +517,7 @@ async def compare_solvers(
 
         started = time.monotonic()
         try:
-            placed = await engine.solve(job, name, share, threads, False, progress)
+            placed = await engine.solve(job, name, share, threads, progress=progress)
         except JobError as error:
             row.note = str(error)
             continue

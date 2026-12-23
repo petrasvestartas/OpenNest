@@ -241,7 +241,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     double best_fit = 0.0;
     NfpOptions options{};                       // fields appended later keep their default (0)
     options.structSize = static_cast<int>(sizeof(NfpOptions));
-    options.inputOrder = settings.input_order != 0;
+    options.inputOrder = settings.input_order == 2 ? 2 : settings.input_order != 0;
     options.skipHoles = settings.use_holes == 0;
     options.tidy = (settings.tidy & 1) != 0;
     options.blocks = (settings.tidy & 2) != 0;
@@ -415,6 +415,8 @@ std::vector<Instance> NestJob::place(int batch, const double* tx, const double* 
         all.push_back({g, s, turn_about_first(groups[g].rings[0][0], angle[f], mirrored && mirrored[f],
                                               tx[f] + corner[s].x, ty[f] + corner[s].y, corner[s].z)});
     }
+    // the result goes group after group, also when the groups were handed over by rank
+    std::stable_sort(all.begin(), all.end(), [](const Instance& a, const Instance& b) { return a.group < b.group; });
     return all;
 }
 
@@ -672,6 +674,16 @@ int NestJob::constructive_run(int batch, const on_constructive_settings& setting
         }
         return std::max(0.0, sum);
     };
+    run.strict = settings.input_order == 2;
+    if (run.ask.open) {
+        std::vector<int> one(groups.size(), 0);
+        one[run.ask.flat.groups[run.ask.at]] = 1;
+        build_constructive(batch, {own[run.ask.on]}, one, settings, out);
+        flats[batch].first_sheet = run.ask.on;
+        run.count = 1;
+        out.reserved = 1000;             // the answer comes at once or not at all
+        return out.copy_count;
+    }
     int copies = 0;
     for (size_t g = 0; g < groups.size(); g++) { copies += run.left[g]; left += run.left[g] * area(groups[g]); }
     if (copies == 0 || run.next >= static_cast<int>(own.size())) return 0;
@@ -697,6 +709,48 @@ int NestJob::constructive_run(int batch, const on_constructive_settings& setting
 
 int NestJob::set_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored) {
     if (batch < 0 || batch >= static_cast<int>(runs.size()) || runs[batch].count == 0) reject("There is no run to take this result.");
+    Runs& run = runs[batch];
+    if (!run.strict) return keep_run(batch, tx, ty, angle, sheet, mirrored);
+
+    const std::vector<int> own = sheets_of_batch(batch);
+    Question& ask = run.ask;
+    const int end = ask.open ? run.next : run.next + run.count, sheet_count = static_cast<int>(own.size());
+    bool close = false;
+    if (ask.open) {
+        close = sheet[0] >= 0;
+        for (ask.on++; ask.on < sheet_count && same_sheet(own[ask.on - 1], own[ask.on]);) ask.on++;
+    } else {
+        const size_t n = flats[batch].groups.size();
+        ask = {};
+        ask.flat = flats[batch];
+        ask.tx.assign(tx, tx + n);
+        ask.ty.assign(ty, ty + n);
+        ask.angle.assign(angle, angle + n);
+        ask.sheet.assign(sheet, sheet + n);
+        ask.mirrored.assign(n, 0);
+        if (mirrored) ask.mirrored.assign(mirrored, mirrored + n);
+    }
+    const int n = static_cast<int>(ask.sheet.size());
+    ask.open = false;
+    while (!close && end < sheet_count) {
+        if (ask.on < 0) {
+            while (ask.at < n && (ask.sheet[ask.at] >= 0 || std::count(ask.nowhere.begin(), ask.nowhere.end(), ask.flat.groups[ask.at]))) ask.at++;
+            if (ask.at == n) break;
+            ask.on = end;
+        }
+        if (ask.on < sheet_count) { ask.open = true; break; }
+        ask.nowhere.push_back(ask.flat.groups[ask.at]);
+        ask.on = -1;
+    }
+    // While a question is open, the parts after the refused one count as left: a solve stopped now keeps the order.
+    std::vector<int> kept = ask.sheet;
+    if (close || ask.open) std::fill(kept.begin() + ask.at, kept.end(), -1);
+    flats[batch] = ask.flat;
+    run.count = end - (run.next = ask.flat.first_sheet);
+    return keep_run(batch, ask.tx.data(), ask.ty.data(), ask.angle.data(), kept.data(), ask.mirrored.data());
+}
+
+int NestJob::keep_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored) {
     Runs& run = runs[batch];
     std::vector<Instance> placed, open;
     for (const Instance& i : place(batch, tx, ty, angle, sheet, mirrored)) (i.sheet >= 0 ? placed : open).push_back(i);
@@ -752,9 +806,12 @@ void NestJob::build_constructive(int batch, const std::vector<int>& on, const st
             if (ring.size() >= 3) add_ring(ring, -1, false);
         }
     }
-    for (int g = 0; g < static_cast<int>(groups.size()); g++) {
+    std::vector<int> order;
+    for (int g = 0; g < static_cast<int>(groups.size()); g++) if (copies[g] > 0) order.push_back(g);
+    if (settings.input_order)
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return groups[a].rank < groups[b].rank; });
+    for (int g : order) {
         const GroupEntry& group = groups[g];
-        if (copies[g] <= 0) continue;
         const int owner = static_cast<int>(a.quantities.size());
         const std::vector<std::vector<Point3>> local = local_rings(group);
         for (size_t h = 0; h < (settings.use_holes ? local.size() : 1); h++) add_ring(local[h], owner, h > 0);

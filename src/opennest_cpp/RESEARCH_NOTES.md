@@ -198,7 +198,7 @@ left out and the sequence goes on. Usually packs less tightly. False: the solver
 
 Decision, confirmed 2026-12-22: the option exists because users sometimes ask for it. Only the placement
 order is fixed. Gap filling on earlier sheets stays allowed: it saves material and never takes space from
-an earlier part. No stricter per-sheet mode.
+an earlier part. A stricter per-sheet mode followed on 2026-12-23, see below.
 
 How it works
 - Everything is in the C++ engine. No largest-first seed, no order swaps, no size sorting in the rectangle
@@ -223,6 +223,20 @@ Grasshopper defaults; tools/input_order_test.py --quality):
 | rectangles, sheet void (53 of 54 fit) | -1.4% | +10.9% | +7.6% |
 
 Small parts first is the expensive order. Largest first costs little.
+
+### Strict order (inputOrder 2, 2026-12-23)
+
+Asked for by a user: sheets are packed and cut one after another, so the sheet number must never fall along the order. A part
+that does not fit on the current sheet closes it. It goes to the next sheet that can take it; sheets in between stay empty. A
+part that fits on no remaining sheet, even an empty one, is left out and closes nothing.
+
+- What the search can improve: angles and positions, as before, and one more step in `placeParts`: when the next part does not
+  fit, the parts of the sheet and that part are placed again together, largest first (`placeTogether`). The set of parts on a
+  sheet is fixed by the order, the way they are placed is not. The rectangle fast path does the same (`packTogether`).
+- Pairs, tidy finish and moves between sheets stay off, as with 1. The further searches of `exactFit` run, each one strict.
+- Cost on ten jobs (20 to 70 rectangles or concave parts, sheets 700 x 500, 3 seeds, settings of OpenNest2;
+  `tests/strict_order_test.py --table`): 1 needs 5 % more sheets and 7 % more length than 0, 2 needs 14 % and 14 %.
+- `nest_constructive` has the same two modes as flags 131072 and 262144 (`ordered_search.hpp`).
 
 ## Session 2026-12-22: validity, NFP speed, search (branch nfp-solver-improve)
 

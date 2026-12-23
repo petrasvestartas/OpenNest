@@ -32,7 +32,7 @@ For a gap `G` and an edge distance `E`: Geometry `G / 2`, Sheets `E - G / 2`. Wi
 
 ## Input order
 
-**Input Order** is an option of [OpenNest1](opennest1.md), [OpenNest2](opennest2.md) and the [Rhino command](../rhino/index.md) (NFP engine). On = parts are placed in your order; later parts may still fill gaps on earlier sheets. More: [Nest in a given order](fixed_order.md).
+**Input Order** is an option of [OpenNest1](opennest1.md), [OpenNest2](opennest2.md), [OpenNestConstructive](opennest_constructive.md) and the [Rhino command](../rhino/index.md). Off = the solver chooses. Loose = parts are placed in your order; later parts may still fill gaps on earlier sheets. Strict = no later part goes back to an earlier sheet. More: [Nest in a given order](fixed_order.md).
 
 --8<-- "player_order_of_parts.html"
 
@@ -50,17 +50,17 @@ For a gap `G` and an edge distance `E`: Geometry `G / 2`, Sheets `E - G / 2`. Wi
 
     <figure class="shot" markdown>
     [![Grasshopper 1 definition with OpenNest1 and a toggle for Input Order](img/sheets_and_clearance/order_of_parts_canvas.webp)](img/sheets_and_clearance/order_of_parts_canvas.webp){ target=_blank }
-    <figcaption markdown>The toggle switches **Input Order** on and off.</figcaption>
+    <figcaption markdown>The toggle switches **Input Order** between Off and Loose.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
     [![Twelve numbered parts on two sheets](img/sheets_and_clearance/order_off_rhino.webp)](img/sheets_and_clearance/order_off_rhino.webp){ target=_blank }
-    <figcaption markdown>**Input Order** off: the solver starts with the large parts and needs two sheets.</figcaption>
+    <figcaption markdown>**Input Order** Off: the solver starts with the large parts and needs two sheets.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
     [![Twelve numbered parts on three sheets](img/sheets_and_clearance/order_on_rhino.webp)](img/sheets_and_clearance/order_on_rhino.webp){ target=_blank }
-    <figcaption markdown>**Input Order** on: parts 1, 2, 3 and so on are placed one after another. Here that takes three sheets. A later part may still fill a gap on an earlier sheet.</figcaption>
+    <figcaption markdown>**Input Order** Loose: parts 1, 2, 3 and so on are placed one after another. Here that takes three sheets. A later part may still fill a gap on an earlier sheet.</figcaption>
     </figure>
 
 ## Holes in parts

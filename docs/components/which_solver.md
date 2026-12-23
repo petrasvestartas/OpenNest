@@ -15,7 +15,7 @@ If a sheet matters, run two of them.
 | Sheets | Any shape, any mix | Any shape, any mix | Any shape; equal ones are searched together, different ones in turn |
 | Angles | Even steps, and lined up edges | Any | Even steps, and lined up edges |
 | Touching parts, for [Cut Lines](cut_lines.md#which-solver) | Exactly | Small gaps stay | Exactly |
-| Input order | Option **Input Order** | no | no |
+| [Fixed order](fixed_order.md) | Option **Input Order** | no | Option **Input Order** |
 | Turning parts over | no | no | Option **Mirror** |
 | You limit it by | **Iterations** | **Iterations** | **Seconds** |
 | Same seed, same layout | yes | with the same number of processor cores | not always |

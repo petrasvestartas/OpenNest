@@ -32,7 +32,7 @@ namespace opennest_gh2.components
             inputs.AddInteger("Seed", "Seed", "Random seed.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddBoolean("Reset", "Reset", "Set true to clear the outputs.", Access.Item, Requirement.MayBeMissing).Set(false);
             inputs.AddBoolean("Run", "Run", "Set true to nest.", Access.Item, Requirement.MayBeMissing).Set(true);
-            inputs.AddBoolean("Input Order", "Input Order", "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.", Access.Item, Requirement.MayBeMissing).Set(false);
+            inputs.Add(PartOrderInput.Make(PartOrders.Info), Requirement.MayBeMissing);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -62,13 +62,13 @@ namespace opennest_gh2.components
             access.GetItem(5, out int rotations);
             access.GetItem(6, out int iterations);
             access.GetItem(7, out int seed);
-            bool inputOrder = false;   // a component from an older file has no input 10
-            if (Parameters.InputCount > 10) access.GetItem(10, out inputOrder);
+            // a component from an older file has no input 10
+            PartOrder inputOrder = Parameters.InputCount > 10 ? PartOrderInput.Read(access, 10) : PartOrder.Off;
 
             // One sheet per curve; no holes, those need the Sheets and Geometry components.
             var outlines = sheetCurves.Select(outline_input.closed_polyline).Where(o => o != null).Select(o => new List<Polyline> { o }).ToList();
             if (outlines.Count == 0) { access.AddError("No sheets", "The sheet curves have no usable outline."); return; }
-            AddOverflowSheets(outlines, partCurves);
+            AddOverflowSheets(outlines, partCurves, PartOrders.SheetFactor(inputOrder));
             var sheets = new nest_sheets(outlines, new List<double> { 0 }, new List<int> { 4 }, 0);
             var sheetsAsDrawn = OpenNestCore.NestJob.Usable(sheets).Select(s => s.Select(r => new Polyline(r)).ToList()).ToList();
 
@@ -91,7 +91,7 @@ namespace opennest_gh2.components
             // rotations, (unused), placement, spacing, seed, curve tolerance, mutation, population, (unused)
             var nest = new nest_lib.rhino_example(ref sheets, ref geometry,
                 new List<double> { rotations, 0, placement, 0, seed, tolerance, 10, 10, 0 }, Math.Max(1, iterations))
-            { TryAllRotations = 0, InputOrder = inputOrder ? 1 : 0 };
+            { TryAllRotations = 0, InputOrder = (int)inputOrder };
             var token = access.Solution.Token;
             try { NestSolver.Run(EngineGate.Nfp, token, () => nest.StopRequested = true, () => nest.static_solver(ref geometry)); }
             catch (Exception e) when (!(e is OperationCanceledException)) { access.AddError("Nest failed", nest_lib.NestMessages.Failure(e)); return; }
@@ -136,12 +136,12 @@ namespace opennest_gh2.components
         }
 
         // Parts that do not fit go on copies of the sheets, to the right of them. The number follows from the areas.
-        private static void AddOverflowSheets(List<List<Polyline>> sheets, List<Curve> parts)
+        private static void AddOverflowSheets(List<List<Polyline>> sheets, List<Curve> parts, double more)
         {
             double Area(BoundingBox b) => (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y);
             var all = BoundingBox.Empty;
             foreach (var sheet in sheets) all.Union(sheet[0].BoundingBox);
-            int copies = OpenNestCore.CoreGeometry.sheet_copies(parts.Sum(p => Area(p.GetBoundingBox(false))), sheets.Sum(s => Area(s[0].BoundingBox)));
+            int copies = OpenNestCore.CoreGeometry.sheet_copies(more * parts.Sum(p => Area(p.GetBoundingBox(false))), sheets.Sum(s => Area(s[0].BoundingBox)));
 
             var originals = sheets.ToList();
             for (int copy = 1; copy < copies; copy++)

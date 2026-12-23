@@ -119,7 +119,18 @@ private:
     std::vector<FlatBatch> flats;
     ConstructiveArrays built;
     std::vector<ConstructiveArrays> built_batches;
-    struct Runs { std::vector<int> left; int next = 0, count = 0; bool started = false; };   // left: copies per group; next: first sheet of the next run
+    // Strict order: a part refused by a run closes its sheets when a later sheet can take it. The engine is asked with a run
+    // of that one part on that one sheet; meanwhile the output of the run waits here.
+    struct Question {
+        bool open = false;
+        FlatBatch flat;
+        std::vector<double> tx, ty, angle;
+        std::vector<int> sheet, mirrored, nowhere;   // nowhere: groups that no later sheet can take
+        int at = 0, on = -1;                         // the refused copy, and the sheet asked for
+    };
+    // left: copies per group; next: first sheet of the next run
+    struct Runs { std::vector<int> left; int next = 0, count = 0; bool started = false, strict = false; Question ask; };
+    int keep_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored);
     std::vector<Runs> runs;
 };
 

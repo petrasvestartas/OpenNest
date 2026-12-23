@@ -145,7 +145,7 @@ namespace opennest_2
             _options.AddRange(DefaultOptions());
         }
 
-        // The options as "name value" lines (font last).
+        // The options as "name value" lines.
         private List<string> BuildOptionStrings()
         {
             var list = new List<string>(_options.Count);
@@ -390,8 +390,7 @@ namespace opennest_2
                 // nest_sheets is already a combined duplicate (see nest_sheets.Merge); merged/batchGeos are dups too.
                 this.nest_geos.Add(merged);
 
-                List<string> optionLines = BuildOptionStrings();
-                _pendingFont = optionLines.Count > 0 ? optionLines[optionLines.Count - 1] : "MecSoft_Font-1 1";
+                _pendingFont = _options.Find(o => o.Key == "font")?.EmitToken() ?? "MecSoft_Font-1 1";
                 bool batchOn = NestOptionCatalog.Token(_options, "batch") != 0;
 
                 // One batch per Geometry branch when Batch is on and at least two branches have parts; 0 = one combined

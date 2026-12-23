@@ -494,7 +494,7 @@ namespace opennest_2
                 // positional parameters[0..8] are untouched).
                 int batchOn = OptChoiceIndex("batch", 1);              // 0=Off, 1=On (default On)
 
-                int inputOrder = OptChoiceIndex("input_order", 0);     // 0=Off, 1=On (default Off)
+                int inputOrder = OptChoiceIndex("input_order", 0);     // 0=Off, 1=Loose, 2=Strict
 
                 int max_iterations = 10;
                 DA.GetData(3, ref max_iterations);   // Iterations shifted to index 3 (Options inserted at 2)
