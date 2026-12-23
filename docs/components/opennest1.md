@@ -58,7 +58,7 @@ Like [OpenNest2](opennest2.md#how-it-works), but every part takes the first angl
 
 ## Example
 
-<!-- player:opennest1 -->
+--8<-- "player_opennest1.html"
 
 **Files to download:**
 

@@ -1231,19 +1231,15 @@ namespace nest_rhino_lib
         //
         // round = true (part clearance, offset_nesting_boundary): ROUND joins, computed by the Clipper offset
         // DIRECTLY. Curve.Offset with CurveOffsetCornerStyle.Round returns arcs, which TryGetPolyline cannot
-        // turn into a polyline (and a coarse conversion would cut the fillets), so that path is skipped; the
-        // fillets are chorded by polygon_offset at round_sagitta_target(distance) (0.02 mm at a 5 mm offset).
+        // turn into a polyline (and a coarse conversion would cut the fillets), so that path is skipped; see
+        // on_clearance_ring for how the core draws the fillets with few points.
         // round = false (default; sheet outlines and sheet holes): unchanged — Curve.Offset Sharp first,
         // Clipper mitre as the fallback.
         internal static Polyline offset_closed_polyline(Polyline src, double distance, bool isHole, double tol,
                                                         bool round = false)
         {
             if (src == null || src.Count < 4) return null;
-            if (round)
-            {
-                double sag = polygon_offset.round_sagitta_target(distance, model_units_per_mm());
-                return clipper_offset_closed_polyline(src, distance, isHole, sag);
-            }
+            if (round) return clipper_offset_closed_polyline(src, distance, isHole, true);
             double srcA = poly_area(src);
             Curve crv = src.ToPolylineCurve();
             // Offset in an XY plane AT THIS RING'S ELEVATION — Curve.Offset against Plane.WorldXY is unreliable
@@ -1278,7 +1274,7 @@ namespace nest_rhino_lib
         // the gap came from the Clipper-based solver, which has neither failure mode, so this is a return to a
         // known-good path rather than a new one. Z is carried over from the source ring.
         private static Polyline clipper_offset_closed_polyline(Polyline src, double distance, bool isHole,
-                                                               double round_sagitta = 0.0)
+                                                               bool round = false)
         {
             if (src == null) return null;
             int n = src.Count;
@@ -1290,27 +1286,14 @@ namespace nest_rhino_lib
             for (int i = 0; i < n; i++) { x[i] = src[i].X; y[i] = src[i].Y; }
 
             // isHole means "this ring has to SHRINK" (a part's hole, or — from nest_sheets — a sheet's outer).
-            double[][] off = polygon_offset.offset_ring(x, y, n, distance, isHole, round_sagitta);
+            double[][] off = round ? polygon_offset.clearance_ring(x, y, n, distance, isHole)
+                                   : polygon_offset.offset_ring(x, y, n, distance, isHole);
             if (off == null) return null;
 
             var res = new Polyline(off[0].Length + 1);
             for (int i = 0; i < off[0].Length; i++) res.Add(new Point3d(off[0][i], off[1][i], z));
             res.Add(res[0]);
             return res;
-        }
-
-        // Model units per millimetre (1 in a mm document, 0.001 in a metre one), so the round-join chord budget
-        // is an absolute length rather than a unit-dependent number. 1 when there is no active document.
-        private static double model_units_per_mm()
-        {
-            try
-            {
-                RhinoDoc doc = RhinoDoc.ActiveDoc;
-                if (doc == null) return 1.0;
-                double k = RhinoMath.UnitScale(UnitSystem.Millimeters, doc.ModelUnitSystem);
-                return (k > 0 && !double.IsNaN(k) && !double.IsInfinity(k)) ? k : 1.0;
-            }
-            catch { return 1.0; }
         }
 
         private static double poly_area(Polyline p)

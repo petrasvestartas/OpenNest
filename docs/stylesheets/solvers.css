@@ -1,9 +1,9 @@
 /* Interactive figures of the solver pages (docs/javascripts/solver_figures.js). The drawing keeps its light ground in the
    dark scheme, like the screenshots; the frame around it follows the scheme. */
 .md-typeset .sf { --pink: #d81b60; --line: var(--md-default-fg-color--lightest); --soft: var(--md-default-fg-color--light);
-  margin: 1.5em 0 2em; width: 100%; max-width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+  margin: 1.5em 0 2em; width: 100%; max-width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 0; overflow: hidden;
   background: var(--md-default-bg-color); color: var(--md-default-fg-color); font-size: 14px; line-height: 1.45; }
-[data-md-color-scheme="slate"] .md-typeset .sf { --line: #3b3d44; --soft: #b4b7c0; --hot: #f06292; }
+[data-md-color-scheme="slate"] .md-typeset .sf { --line: #3d3d3d; --soft: #b7b7b7; --hot: #f06292; }
 .md-typeset .sf [hidden] { display: none !important; }
 .md-typeset .sf p, .md-typeset .sf ul, .md-typeset .sf li { margin: 0; padding: 0; }
 .sf-head { padding: 11px 16px 10px; }
@@ -13,15 +13,15 @@
 .md-typeset .sf .sf-say { margin-top: 3px; max-width: 78ch; }
 .md-typeset .sf figcaption { margin: 0; padding: 9px 16px 11px; max-width: none; font-style: normal; font-size: 12.5px; color: var(--soft); border-top: 1px solid var(--line); }
 
-.sf-stage { position: relative; background: #ebebe9; color: #1d1d1f; border-block: 1px solid var(--line); padding: 14px; display: grid; gap: 12px; }
+.sf-stage { position: relative; background: #e3e3e3; color: #1d1d1d; border-block: 1px solid var(--line); padding: 14px; display: grid; gap: 12px; }
 .sf-stage svg { display: block; width: 100%; height: auto; max-height: 440px; overflow: visible; user-select: none; -webkit-user-select: none; }
 .sf-stage text { font-family: var(--md-text-font-family, Inter), system-ui, sans-serif; }
 .sf-two { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 .sf-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 44em) { .sf-two, .sf-three { grid-template-columns: minmax(0, 1fr); } .sf-stage { padding: 10px; } }
-.sf-sheet { fill: #fff; stroke: #1d1d1f; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sf-sheet { fill: #fff; stroke: #1d1d1d; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .sf-part { fill: #010101; fill-rule: evenodd; stroke: #fff; stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.sf-part.sf-out { fill: #8b8983; }
+.sf-part.sf-out { fill: #898989; }
 .sf-part.sf-now { stroke: var(--pink); stroke-width: 2.6; }
 .sf-part.sf-new { fill: var(--pink); }
 .sf-hit { fill: #d81b60; fill-rule: evenodd; }
@@ -29,20 +29,20 @@
 .sf-nofit { fill: none; stroke: #d81b60; stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .sf-nofit.sf-thin { stroke-width: 1; stroke-dasharray: 4 3; }
 .sf-ghost { fill: #d81b60; fill-opacity: .25; stroke: #d81b60; stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
-.sf-grey { fill: none; stroke: #85827b; stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sf-grey { fill: none; stroke: #828282; stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .sf-dot { fill: #d81b60; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .sf-num { fill: #fff; text-anchor: middle; font-weight: 700; pointer-events: none; }
-.sf-lab { fill: #66645f; font-size: 12px; }
+.sf-lab { fill: #646464; font-size: 12px; }
 .sf-lab.sf-hotlab { fill: #d81b60; font-weight: 600; }
 .sf-drag { cursor: grab; touch-action: none; outline: none; }
 .sf-drag:active { cursor: grabbing; }
 .sf-drag:focus-visible .sf-part { stroke: #d81b60; stroke-width: 2.6; }
-.sf-axis { stroke: #b9b7b1; stroke-width: 1; fill: none; }
+.sf-axis { stroke: #b7b7b7; stroke-width: 1; fill: none; }
 .sf-curve { fill: none; stroke: #d81b60; stroke-width: 2; stroke-linejoin: round; }
-.sf-curve.sf-ink { stroke: #1d1d1f; stroke-width: 1.5; }
-.sf-try { fill: #a5a29b; cursor: pointer; } .sf-try.sf-on { fill: #1d1d1f; } .sf-try.sf-best { fill: #d81b60; }
-.md-typeset .sf .sf-cap { font-size: 12.5px; color: #1d1d1f; margin: 0 0 5px; min-height: 2.8em; }
-.sf-cap b { font-size: 13.5px; } .sf-cap span { color: #66645f; }
+.sf-curve.sf-ink { stroke: #1d1d1d; stroke-width: 1.5; }
+.sf-try { fill: #a2a2a2; cursor: pointer; } .sf-try.sf-on { fill: #1d1d1d; } .sf-try.sf-best { fill: #d81b60; }
+.md-typeset .sf .sf-cap { font-size: 12.5px; color: #1d1d1d; margin: 0 0 5px; min-height: 2.8em; }
+.sf-cap b { font-size: 13.5px; } .sf-cap span { color: #646464; }
 
 .sf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 11px 16px; }
 .sf-bar:empty { display: none; }
@@ -50,10 +50,10 @@
 .md-typeset .sf button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 .md-typeset .sf button:disabled { opacity: .4; cursor: default; }
 .md-typeset .sf button:focus-visible, .sf input:focus-visible { outline: 2px solid var(--hot, #d81b60); outline-offset: 2px; }
-.md-typeset .sf .sf-b { height: 36px; min-width: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 5px; font-weight: 600; white-space: nowrap; }
+.md-typeset .sf .sf-b { height: 36px; min-width: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 0; font-weight: 600; white-space: nowrap; }
 .md-typeset .sf .sf-b:hover:not(:disabled) { border-color: var(--hot, #d81b60); }
 .md-typeset .sf .sf-run { background: #d81b60; border-color: #d81b60; color: #fff; min-width: 92px; }
-.sf-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; max-width: 100%; }
+.sf-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 0; overflow: hidden; max-width: 100%; }
 .md-typeset .sf .sf-seg button { height: 34px; padding: 0 11px; font-size: 13px; white-space: nowrap; }
 .sf-seg button + button { border-left: 1px solid var(--line) !important; }
 .md-typeset .sf .sf-seg button[aria-pressed="true"] { background: var(--md-default-fg-color); color: var(--md-default-bg-color); font-weight: 600; }
@@ -65,16 +65,16 @@
 .sf-wide { flex: 1 1 220px; } .sf-wide input[type="range"] { flex: 1; width: auto; min-width: 60px; }
 .sf-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; width: 100%; }
 .sf-item { display: grid; grid-template-columns: 1fr; justify-items: center; gap: 4px; }
-.sf-item svg { width: 100%; height: 44px; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 5px; box-sizing: border-box; }
+.sf-item svg { width: 100%; height: 44px; background: #fff; border: 1px solid var(--line); border-radius: 0; padding: 5px; box-sizing: border-box; }
 .sf-item div { display: flex; align-items: center; gap: 2px; }
 .md-typeset .sf .sf-item button { width: 30px; height: 28px; font-size: 17px; line-height: 1; }
 .sf-item output { min-width: 1.6em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sf-order { display: flex; flex-wrap: wrap; gap: 4px; }
-.sf-order svg { width: 26px; height: 26px; background: #fff; border-radius: 3px; }
+.sf-order svg { width: 26px; height: 26px; background: #fff; border-radius: 0; }
 .sf-3d { width: 100%; height: 340px; touch-action: pan-y; cursor: grab; display: block; }
 .sf-grid { border-collapse: collapse; }
 /* Without JavaScript the still picture stays and the controls do not appear. */
 .sf:not(.sf-ready) .sf-bar { display: none; }
-.sf-vox rect { fill: #010101; } .sf-vox-next rect { fill: #8b8983; fill-opacity: .55; } .sf-vox-bad rect { fill: #d81b60; }
+.sf-vox rect { fill: #010101; } .sf-vox-next rect { fill: #898989; fill-opacity: .55; } .sf-vox-bad rect { fill: #d81b60; }
 .sf-grown { fill: none; stroke: #d81b60; stroke-opacity: .28; stroke-linejoin: round; } .sf-edge { fill: #d81b60; fill-opacity: .14; } .sf-gap { stroke: #d81b60; stroke-width: 1.4; }
 @media (max-width: 560px) { .sf-field { flex-wrap: wrap; max-width: 100%; } .sf-seg { flex-wrap: wrap; } .md-typeset .sf .sf-seg button { flex: 1 0 auto; } }

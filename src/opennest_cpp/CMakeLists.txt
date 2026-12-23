@@ -62,12 +62,15 @@ set(BOOST_MIN_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/boost_min"
     CACHE PATH "Boost.Polygon include root")
 
 # --- Nest static library ---
-add_library(nest_lib STATIC ${NEST_SOURCES})
+set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core")
+set(ON_CORE_RINGS ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp)   # the engine uses these itself
+add_library(nest_lib STATIC ${NEST_SOURCES} ${ON_CORE_RINGS})
 target_include_directories(nest_lib
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src
     PRIVATE
         ${BOOST_MIN_INCLUDE_DIR}
+        ${ON_CORE_DIR}
 )
 target_link_libraries(nest_lib PUBLIC Clipper2)
 
@@ -83,7 +86,6 @@ endif()
 # This is the only product the OpenNest plugin needs from this project.
 # It also carries the OpenNest core (../opennest_core, on_* functions): geometry and layout helpers shared by
 # every interface. Contraction is off there so results match .NET's double arithmetic on every CPU.
-set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core")
 set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/on_core_capi.cpp
     ${ON_CORE_DIR}/box_packing.cpp
@@ -94,11 +96,10 @@ set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/outline_simplify.cpp
     ${ON_CORE_DIR}/part_labels.cpp
     ${ON_CORE_DIR}/quick_hull3.cpp
-    ${ON_CORE_DIR}/ring_math.cpp
     ${ON_CORE_DIR}/sheet_layout.cpp
 )
 if(NOT MSVC)
-    set_source_files_properties(${ON_CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")
+    set_source_files_properties(${ON_CORE_SOURCES} ${ON_CORE_RINGS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")
 endif()
 add_library(nfp_nest SHARED src/capi/nfp_nest_capi.h src/capi/nfp_nest_capi.cpp ${ON_CORE_SOURCES})
 target_link_libraries(nfp_nest PRIVATE nest_lib)

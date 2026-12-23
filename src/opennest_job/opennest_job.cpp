@@ -9,9 +9,10 @@
 //
 // Exit codes: 0 ok or partial (some parts unplaced; see "status"), 1 error (invalid job or solver failure),
 // 2 usage, 124 cancelled (wall cap or signal; the best-so-far layout is still written).
+#include "clearance.h"
 #include "json_mini.hpp"
 #include "nest_physics_capi.h"
-#include "clipper2/clipper.h"   // vendored in src/opennest_cpp/src (spacing / margin offsets)
+#include "clipper2/clipper.h"   // vendored in src/opennest_cpp/src (margin offsets)
 
 #include <algorithm>
 #include <atomic>
@@ -447,6 +448,13 @@ std::vector<Ring> offset_ring(const Ring& r, double delta, bool obstacle, double
     return out;
 }
 
+// The outline of a part or of a cut-out that keeps `delta` around it, or of a part's hole that keeps -delta inside
+// (delta < 0), from the shared core: no corner is closer than that and none more than `eps` further. `round_off`
+// covers the solver's float32 numbers.
+Ring clearance_outline(const Ring& r, double delta, double eps, double round_off) {
+    return on_core::clearance_ring({int(r.size() / 2), r.data()}, std::fabs(delta) + round_off, delta < 0.0, eps);
+}
+
 // eps schedule shared by every ring: starts at the sagitta / float floor, doubles on each retry, and
 // never exceeds half the offset distance (or 64 floors when there is no offset).
 struct EpsPlan {
@@ -466,8 +474,14 @@ static bool g_verbose_geometry = std::getenv("OPENNEST_JOB_GEOMETRY_LOG") != nul
 std::string make_safe(const Ring& r, double delta, bool obstacle, const Ring* frame, const std::string& what,
                       std::vector<Ring>& out) {
     EpsPlan plan(r, delta);
+    const double round_off = (ring_extent(r) + 1.0) * 1e-6;
     for (int attempt = 0;; ++attempt) {
         out = offset_ring(r, delta, obstacle, plan.tol, plan.eps);
+        // One piece, as nearly always: the shared outline, which has far fewer points. (A hole that shrinks can fall apart.)
+        if (out.size() == 1 && delta != 0.0 && obstacle == (delta > 0.0)) {
+            Ring few = clearance_outline(r, delta, std::max(plan.eps, on_core::CLEARANCE_SHARE * std::fabs(delta)), round_off);
+            if (ring_has_area(few)) out[0] = std::move(few);
+        }
         bool ok = true;
         for (const Ring& c : out) {
             auto [fx, fy] = f32_frame(frame ? *frame : c);

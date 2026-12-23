@@ -56,16 +56,17 @@ struct SheetPlacementItem {
 };
 
 // ---------- PopulationItem ----------
-/// inputOrder only: one float per rotation cache key (1e-4 degrees, or the part's own N-step grid). The
+/// inputOrder only: one float per rotation cache key (1/1024 degree, or the part's own N-step grid). The
 /// NFP caches keep the geometry of whichever thread asks first, so two floats sharing a key made the last
-/// digits of a layout depend on thread timing.
+/// digits of a layout depend on thread timing. 1/1024 like normalizeOwnAngle: only those angles use the
+/// symmetric pair cache (NfpWorker::latticeAngle), and without it rounded parts took 100 times as long.
 inline float canonicalAngle(float degrees, int rotationCount) {
     if (rotationCount > 0) {
         long k = std::lround(degrees / (360.0f / rotationCount)) % rotationCount;
         return static_cast<float>(k < 0 ? k + rotationCount : k) * (360.0f / rotationCount);
     }
-    long k = std::lround(degrees * 10000.0) % 3600000;
-    return static_cast<float>((k < 0 ? k + 3600000 : k) / 10000.0);
+    long k = std::lround(degrees * 1024.0) % 368640;
+    return static_cast<float>((k < 0 ? k + 368640 : k) / 1024.0);
 }
 
 struct PopulationItem {

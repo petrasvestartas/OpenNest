@@ -6,5 +6,8 @@
 !src/nest_physics_cpp/nest_physics_capi.cpp
 !src/nest_physics_cpp/nest_physics_capi.h
 !src/opennest_cpp/src/clipper2/**
+!src/opennest_core/clearance.*
+!src/opennest_core/ring_math.*
+!src/opennest_core/ring_index.h
 !src/opennest_job/**
 src/opennest_job/build*

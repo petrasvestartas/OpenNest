@@ -395,8 +395,8 @@
         stage.innerHTML = svg(0, 0, d.width, d.height, inner, 'Part ' + (n + 1) + ' at its best place for every angle');
         var H = 24 + step.tries.length * 17, s = '<svg viewBox="0 0 220 ' + H + '" role="group" aria-label="Distance of the far edge for every angle"><text class="sf-lab" x="0" y="11" style="font-size:10px">Reach from the ' + (up ? 'top' : 'bottom') + ' edge at each angle</text>';
         step.tries.forEach(function (q, i) {
-          s += '<g class="sf-try-row" data-i="' + i + '" tabindex="0" role="button" aria-label="' + q.angle + ' degrees, reaches ' + Math.round(q.far) + '" style="cursor:pointer"><rect x="0" y="' + (18 + i * 17) + '" width="220" height="16" fill="' + (q === t ? '#fff' : 'transparent') + '"/><text class="sf-lab" x="2" y="' + (30 + i * 17) + '" style="font-size:10px;fill:#1d1d1f">' + q.angle + '°</text>' +
-            '<rect x="34" y="' + (21 + i * 17) + '" width="' + f1(q.far / d.height * 150) + '" height="10" fill="' + (i ? '#8b8983' : '#d81b60') + '"/><text class="sf-lab" x="' + f1(38 + q.far / d.height * 150) + '" y="' + (30 + i * 17) + '" style="font-size:10px">' + Math.round(q.far) + '</text></g>';
+          s += '<g class="sf-try-row" data-i="' + i + '" tabindex="0" role="button" aria-label="' + q.angle + ' degrees, reaches ' + Math.round(q.far) + '" style="cursor:pointer"><rect x="0" y="' + (18 + i * 17) + '" width="220" height="16" fill="' + (q === t ? '#fff' : 'transparent') + '"/><text class="sf-lab" x="2" y="' + (30 + i * 17) + '" style="font-size:10px;fill:#1d1d1d">' + q.angle + '°</text>' +
+            '<rect x="34" y="' + (21 + i * 17) + '" width="' + f1(q.far / d.height * 150) + '" height="10" fill="' + (i ? '#898989' : '#d81b60') + '"/><text class="sf-lab" x="' + f1(38 + q.far / d.height * 150) + '" y="' + (30 + i * 17) + '" style="font-size:10px">' + Math.round(q.far) + '</text></g>';
         });
         list.innerHTML = s + '</svg>';
         f.say(t === best ? '<b>Part ' + (n + 1) + ' of ' + steps.length + '.</b> At ' + t.angle + '° it reaches least far from the ' + (up ? 'top' : 'bottom') + ' edge: ' + Math.round(t.far) + '. This place is taken.'
@@ -473,8 +473,8 @@
         for (var u = lo; u <= hi + 0.01; u += (hi - lo) > 1 ? 0.4 : (hi - lo) > 0.45 ? 0.2 : 0.1) s += '<path class="sf-axis" d="M28 ' + f1(y(u)) + 'H' + W + '"/><text class="sf-lab" x="0" y="' + f1(y(u) + 3.5) + '" style="font-size:10px">' + f1(u) + '</text>';
         now.values.forEach(function (v, i) {
           s += '<g class="sf-col" data-i="' + i + '" tabindex="0" role="button" aria-label="' + now.label + ' ' + v + '" style="cursor:pointer"><rect x="' + (x(i) - 25) + '" y="0" width="50" height="' + H + '" fill="' + (i === value ? '#fff' : 'transparent') + '" fill-opacity=".75"/>';
-          rows(i).forEach(function (r, k) { s += '<circle cx="' + (x(i) + (k - 1.5) * 5) + '" cy="' + f1(y(r.u)) + '" r="3" fill="' + (r.p ? '#1d1d1f' : '#a5a29b') + '"/>'; });
-          s += '<text class="sf-lab" text-anchor="middle" x="' + x(i) + '" y="' + (H - 20) + '" style="font-size:11px;fill:#1d1d1f">' + v + '</text></g>';
+          rows(i).forEach(function (r, k) { s += '<circle cx="' + (x(i) + (k - 1.5) * 5) + '" cy="' + f1(y(r.u)) + '" r="3" fill="' + (r.p ? '#1d1d1d' : '#a2a2a2') + '"/>'; });
+          s += '<text class="sf-lab" text-anchor="middle" x="' + x(i) + '" y="' + (H - 20) + '" style="font-size:11px;fill:#1d1d1d">' + v + '</text></g>';
           line += (i ? 'L' : 'M') + x(i) + ' ' + f1(y(mean(i, 'u')));
         });
         left.innerHTML = s + '<path class="sf-curve" pointer-events="none" d="' + line + '"/><text class="sf-lab" x="28" y="' + (H - 4) + '" style="font-size:10px">' + now.label + '. Pink line: mean of the sheets used</text></svg>';

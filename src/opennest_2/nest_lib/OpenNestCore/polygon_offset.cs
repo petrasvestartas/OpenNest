@@ -1,3 +1,4 @@
+using System;
 using OpenNestCore;
 
 namespace nest_rhino_lib
@@ -13,22 +14,25 @@ namespace nest_rhino_lib
             return CoreNative.on_offset_grid_step(n, CoreNative.Interleave(x, y, n), distance);
         }
 
-        // Chord budget for the round joins of an offset by d.
-        public static double round_sagitta_target(double d, double units_per_mm)
-        {
-            return CoreNative.on_round_sagitta(d, units_per_mm);
-        }
-
         // Offsets one closed ring (n vertices, no closing duplicate) by |distance|, inward when shrink is
         // true. Returns { xs, ys } of the largest loop in the input's winding, or null when the ring is
-        // consumed. round_sagitta > 0 gives round joins, 0 gives mitre joins.
-        public static double[][] offset_ring(double[] x, double[] y, int n, double distance, bool shrink,
-                                             double round_sagitta = 0.0)
+        // consumed. Corners are mitred, for sheets and curve allowances.
+        public static double[][] offset_ring(double[] x, double[] y, int n, double distance, bool shrink)
+        {
+            return run(x, y, n, (xy, max, buf) => CoreNative.on_offset_ring(n, xy, distance, shrink ? 1 : 0, 0.0, max, buf));
+        }
+
+        // The same with round corners, for parts: nowhere closer than distance, at most 2 % of it further out, few points.
+        public static double[][] clearance_ring(double[] x, double[] y, int n, double distance, bool shrink)
+        {
+            return run(x, y, n, (xy, max, buf) => CoreNative.on_clearance_ring(n, xy, distance, shrink ? 1 : 0, 0.0, max, buf));
+        }
+
+        private static double[][] run(double[] x, double[] y, int n, Func<double[], int, double[], int> offset)
         {
             if (!usable(x, y, n)) return null;
             double[] xy = CoreNative.Interleave(x, y, n);
-            double[] res = CoreNative.Buffer<double>(4 * n + 64, 2, (max, buf) =>
-                CoreNative.on_offset_ring(n, xy, distance, shrink ? 1 : 0, round_sagitta, max, buf));
+            double[] res = CoreNative.Buffer<double>(4 * n + 64, 2, (max, buf) => offset(xy, max, buf));
             if (res == null || res.Length == 0) return null;
 
             int m = res.Length / 2;

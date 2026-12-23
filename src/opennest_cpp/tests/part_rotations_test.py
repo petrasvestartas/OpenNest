@@ -9,6 +9,7 @@ part that fits the sheet at one of its own steps only must be placed there, howe
 import ctypes as C
 import math
 import sys
+import time
 
 FIELDS = [(n, C.c_int if t == "i" else C.c_double) for n, t in (s.split(":") for s in (
     "placementType:i rotations:i mutationRate:i populationSize:i seed:i curveTolerance:d clipperScale:d spacing:d "
@@ -79,6 +80,20 @@ def tilted_only(lib):
     return bad
 
 
+def odd_steps(lib):
+    """360/7 degrees has no short decimal form: such angles once missed the fast no-fit polygons (100 times slower)."""
+    ring = lambda r, bite: [((r - bite * (k % 10 < 3)) * math.cos(math.pi * k / 30), (r - bite * (k % 10 < 3)) * math.sin(math.pi * k / 30)) for k in range(60)]
+    parts, used = [ring(20 + 2 * k, 5) for k in range(8)], []
+    for rotations in (8, 7):
+        start = time.process_time()
+        placed = solve(lib, parts, [0] * 8, [1] * 8, rotations, 1, 0)
+        used.append(time.process_time() - start)
+        assert len(placed) == 8
+    slow = used[1] > 0.2 + 6 * used[0]
+    print(f"{'FAIL' if slow else 'ok  '} 7 rotations take about as long as 8: {used[1]:.2f} s and {used[0]:.2f} s")
+    return slow
+
+
 def main():
     lib = C.CDLL(sys.argv[1])
     bad = 0
@@ -106,6 +121,7 @@ def main():
         extra = f", free parts used {len(free)} angles" if free else ""
         print(f"{'FAIL' if wrong else 'ok  '} {name}: {wrong} of {seen} placed parts at a forbidden angle{extra}")
     bad += tilted_only(lib)
+    bad += odd_steps(lib)
     return 1 if bad else 0
 
 

@@ -59,7 +59,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
 ## Example
 
-<!-- player:opennest2 -->
+--8<-- "player_opennest2.html"
 
 **Files to download:**
 

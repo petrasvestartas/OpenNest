@@ -1,42 +1,44 @@
 # Geometry (Rhino)
 
-Builds nesting parts from referenced Rhino objects, separating outlines from attributes (text, curves) and sorting them automatically.
+Makes parts from Rhino objects. One layer holds the outlines, everything else moves along.
 
-## Example
-
-**Files to download:**
-
-- [⬇ rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) (Rhino model)
-- [⬇ rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) (Grasshopper 1)
-
-<figure class="shot" markdown>
-[![Grasshopper 1 definition with Geometry (Rhino)](img/geometry_rhino/rhino_objects_canvas.webp)](img/geometry_rhino/rhino_objects_canvas.webp){ target=_blank }
-<figcaption markdown>Open the Rhino model first. **Layer** names the layer of the outlines, **Guid** holds the referenced objects. Click a picture to see it in full size.</figcaption>
-</figure>
-
-<figure class="shot" markdown>
-[![One closed outline from the Rhino model](img/geometry_rhino/rhino_objects_rhino.webp)](img/geometry_rhino/rhino_objects_rhino.webp){ target=_blank }
-<figcaption markdown>The outline that the component found on the layer, ready for a solver. [Merge](merge.md) shows two of these components in a complete nest.</figcaption>
-</figure>
+--8<-- "player_geometry_rhino.html"
 
 ## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Layer** | Text | item | Name of the Rhino layer that holds the part outlines. The outlines must be curves. Objects on other layers become attributes. |
-| **Copies** | Integer | list | Copies per part (each Guid branch is one part): one value for all parts, or one per part. A shorter list repeats (2, 3 = 2, 3, 2, 3, …); empty = 1. |
-| **Simplify** | Number | list | One or two values: simplification, then hull.<br>First value: 0 = keep every vertex, curves are sampled finely; above 0 = simplify, curves are divided into pieces of about this length; below 0 = automatic, straight runs are merged.<br>Second value: 1 = replace each part with its convex hull, 0 = off.<br>See [Speed and outline detail](outline_detail.md). _Default: 0, 0._ |
-| **Sort** | Number | item | Order of the geometry inside each part: 0 = as supplied, 1 = sorted by containment with open and closed curves separated, any other value = sorted by containment only. _Default: 1._ |
-| **Offset** | Number | item | Clearance offset for NESTING only (model units; 0 = OFF, fast).<br>Each part outline grows by this value and its holes shrink by it. The gap between two parts is **twice** this value, because both grow. See [Clearance](sheets_and_clearance.md#clearance).<br>The original curves are what you get back. _Default: 0._ |
-| **Rotations** | Integer | list | OPTIONAL per-part rotation limit: one value for all parts, or one per guid branch (a shorter list repeats).<br>Empty / 0 = part inherits the solver's global Rotations setting (default).<br>N > 0 = THIS part may only use N orientations (360/N degree steps).<br>1 = fixed, no rotation (e.g. grain direction).<br>See [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
-| **Guid** | Generic | tree | Referenced geometry as guid (can be mesh, brep, curves in one list) |
+| **Layer** | Text | item | Layer of the part outlines, which must be curves. Objects on other layers become attributes. |
+| **Copies** | Integer | list | One value for all parts, or one per part. A shorter list repeats. Empty = 1. |
+| **Simplify** | Number | list | First value: as in [Geometry](geometry.md). Second value: 1 = convex hull, 0 = off. _Default: 0, 0._ |
+| **Sort** | Number | item | Order inside a part: 0 = as supplied, 1 = by containment, open and closed curves apart, other = by containment. _Default: 1._ |
+| **Offset** | Number | item | Each part grows by this value (model units), so the gap between two parts is **twice** this value. 0 = parts may touch. See [Clearance](sheets_and_clearance.md#clearance). _Default: 0._ |
+| **Rotations** | Integer | list | [Rotation limit](geometry_srf.md#rotation-limits-per-group): one value, or one per part. Empty or 0 = no limit, 1 = as drawn, 2 = half turns, 4 = quarter turns, N = steps of 360/N degrees. |
+| **Guid** | Generic | tree | The Rhino objects, one branch per part. |
 
 ## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| **Geometry** | Generic | Assembled nesting geometry to feed the solver |
-| **Borders** | Curve | Outline curves grouped per part |
-| **BC** | Curve | The original boundary curves of each part |
-| **Groups** | Integer | Object group indices per part |
-| **All** | Geometry | All referenced geometry grouped per part |
+| **Geometry** | Generic | Parts for a solver |
+| **Borders** | Curve | Outlines of each part |
+| **BC** | Curve | Original outlines of each part |
+| **Groups** | Integer | Rhino groups of each part |
+| **All** | Geometry | All objects of each part |
+
+## Example file
+
+- [⬇ rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) (Rhino model)
+- [⬇ rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) (Grasshopper 1)
+
+??? note "Pictures from Rhino"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with Geometry (Rhino)](img/geometry_rhino/rhino_objects_canvas.webp)](img/geometry_rhino/rhino_objects_canvas.webp){ target=_blank }
+    <figcaption markdown>Open the Rhino model first. **Layer** names the layer of the outlines, **Guid** holds the referenced objects.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![One closed outline from the Rhino model](img/geometry_rhino/rhino_objects_rhino.webp)](img/geometry_rhino/rhino_objects_rhino.webp){ target=_blank }
+    <figcaption markdown>The outline that the component found on the layer, ready for a solver. [Merge](merge.md) shows two of these components in a complete nest.</figcaption>
+    </figure>

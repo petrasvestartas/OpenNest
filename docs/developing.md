@@ -45,7 +45,7 @@ do not change or remove existing ones.
 | `src/opennest_commands` | `opennest_commands.rhp` — the **Rhino command** plug-in (`OpenNest` command). Reuses `opennest_2` via a project reference. |
 | `src/opennest_gh2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 only). Built against the released Grasshopper 2 SDK. |
 | `src/opennest_console` | Console program (`net9.0`) for trying the engines without Rhino. |
-| `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `derive_ghx.py` (the script-made Grasshopper examples), `check_docs.py` (links and example files). |
+| `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `gen_players.py` (interactive examples), `test_players.py` (clicks through them), `derive_ghx.py` (the script-made Grasshopper examples), `check_docs.py` (links and example files). |
 | `examples/downloads/{cpp,csharp,python}` | Self-contained, runnable example projects (one per API example) that are zipped into `docs/api/*/downloads/`. |
 | `docs/` | MkDocs Material source. `overrides/` holds the header template override (inline section tabs). |
 | `grasshopper_plugin/` | Committed Yak manifests + `.yak` binaries per platform (`opennest_win/`, `opennest_mac/`). |
@@ -304,11 +304,29 @@ The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this sit
 - **What it does:** on `ubuntu-latest`, installs `mkdocs-material` and runs `mkdocs gh-deploy --force --no-history`, force-pushing a single-commit `gh-pages` branch that GitHub Pages serves.
 - **Example pages are generated:** the C++/C# example pages + the per-language download zips are produced by `tools/gen_example_docs.py` and `tools/pack_examples.py` — run them after changing an example under `examples/downloads/`.
 - **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results. The output in `docs/_figures/` is committed. The script needs the Python package `shapely`.
+- **Interactive examples are generated:** see [below](#interactive-examples).
 - **Live solvers in the pages:** the engines are compiled to WebAssembly in `docs/javascripts/wasm/`, about 1 MB each, loaded only when a reader presses Run. After a change in an engine run `tools/web/wasm.sh` (needs Emscripten, see the first lines of the script), then `python tools/web/check.py`, which compares the layouts with the native engines. The hooks in the engines are compiled only with `OPENNEST_WEB`. Pages call `OpenNestLive.nest({...})`, described at the top of `docs/javascripts/opennest_live.js`.
 - **Figures of the solver pages:** `docs/javascripts/solver_figures*.js` draw them. `node tools/web/figures.mjs` and `python tools/web/compare.py` make the stored results, `node tools/web/stills.mjs` writes the snippets `docs/_figures/solver_*.html`. `python tools/web/test_figures.py --site site --live` uses every figure in headless Chrome.
 - **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`. For a preview in the browser run `mkdocs serve` (`pip install mkdocs-material` first).
 
 The published site is at <https://petrasvestartas.github.io/OpenNest/>.
+
+### Interactive examples
+
+`python tools/gen_players.py [name ...] --libs <engines> --rhino <results>` reads the graph from the `.ghx` of the example and the
+layouts from results of Rhino, checks every layout for overlap, gap and edge distance, and writes
+`docs/assets/players/<name>.json` and `docs/_figures/player_<name>.html`. Both are committed. A page includes one with
+`--8<-- "player_<name>.html"`.
+
+- **Behaviour:** the finished definition with its result comes first; Play builds it in about seven seconds with a still camera, or the reader
+  connects the wires. `data.apart` splits a file with several nests; the reader switches between them.
+- **Steps and texts** are in `tools/players/examples.py` and `examples_rhino.py`. The help on the inputs comes from the tables of the
+  component pages, so run the generator again after changing a table.
+- **Results from Rhino** (not committed): `rhino_jobs.py` lists the files and the values to try, `dump.cs` holds the C# functions that
+  set a value in an open definition and write every parameter to JSON. Call them from any Rhino plug-in once the solver has finished.
+- **Needs** `compas_nest`, `shapely`, `rhino3dm`; `--pictures` (the still picture without JavaScript) also `playwright` and Chrome.
+- **Test:** `mkdocs build --strict -d site`, then `python tools/test_players.py site`. It drags every wire, presses every Run and
+  every value, with mouse and touch, light and dark.
 
 ## 10. Contributing
 

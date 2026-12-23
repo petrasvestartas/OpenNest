@@ -40,7 +40,8 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern double on_offset_grid_step(int n, double[] xy, double distance);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern double on_round_sagitta(double distance, double units_per_mm);
+        public static extern int on_clearance_ring(int n, double[] xy, double distance, int shrink,
+                                                   double excess, int max_out, double[] out_xy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_offset_ring(int n, double[] xy, double distance, int shrink,
                                                 double round_sagitta, int max_out, double[] out_xy);

@@ -7,7 +7,7 @@ Wire its output into the **Options** input of the solver. A wired option wins ov
 
 ## Example
 
-<!-- player:nest_options -->
+--8<-- "player_nest_options.html"
 
 **Files to download:**
 
