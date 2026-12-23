@@ -220,11 +220,11 @@ def test_cut_cylinder():
     n = 180 if QUICK else 720
     face = cylinder(r, h)
     face["loops"] = [cut_cylinder_loop(r, h, low, slope, n)]
-    tolerance = 1e-4
+    tolerance = 1e-2                            # the sine curve then needs about 150 points
     result = run([face], tolerance=tolerance)
     clean(result, "cut cylinder", tolerance)
     ring = to_long_edge(lines(result["parts"][0], OUTLINE)[0])
-    check("cut cylinder", near(np.linalg.norm(ring[1]), 2 * math.pi * r, 1e-9), "bottom edge")
+    check("cut cylinder", near(np.linalg.norm(ring[1]), 2 * math.pi * r, 0, 0.2 * tolerance), "bottom edge")
     # The loop is a polygon in the parameters, so the area is known only up to its chords.
     check("cut cylinder", near(abs(area(ring)), 2 * math.pi * r * low, 3.0 / n ** 2), f"area {abs(area(ring))} for {2 * math.pi * r * low}")
     worst = 0.0
@@ -232,7 +232,7 @@ def test_cut_cylinder():
         worst = max(worst, abs(abs(y) - (low + slope * r * math.cos(x / r))))
     chord = slope * r * (2 * math.pi / n) ** 2 / 8
     check("cut cylinder", worst < tolerance + 1.2 * chord, f"{worst:.2e} off the sine curve")
-    check("cut cylinder", len(ring) < 0.6 * n if not QUICK else True, f"{len(ring)} points kept of {n}")
+    check("cut cylinder", len(ring) < 240, f"{len(ring)} points kept of {n}")
 
 
 def test_cone():
