@@ -7,6 +7,12 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- Documentation: every solver is explained step by step with figures you can use, and OpenNest1, OpenNest2, OpenNestCollision,
+  OpenNestConstructive and OpenNest3D run live in the page. [Which solver?](docs/components/which_solver.md) compares the flat solvers on the same parts.
+- Documentation corrected: a seed of OpenNestCollision gives the same layout only with the same number of processor cores, and the
+  **Clearance** of OpenNest3D can end up to about one voxel smaller than asked for.
+
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
   many starts it saves. With compas_nest 0.3, round parts nest much faster.

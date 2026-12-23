@@ -4,9 +4,10 @@ default settings of the Grasshopper components.
 
     taskset -c 0,1 python tools/web/compare.py        # writes docs/javascripts/data/compare.json
 
-Every layout is checked with shapely. Sheets: the last sheet counts by the used part of its width or height, the smaller one.
+Every layout is checked with shapely. Seconds are processor
+time of all threads, so other programs do not matter much; OpenNestConstructive gets 10 s on the clock with two threads. Sheets: the last sheet counts by the used part of its width or height, the smaller one.
 """
-import json, sys
+import json, sys, time
 from pathlib import Path
 from check import HERE, ROOT, Native, Polygon, affinity, problems
 
@@ -23,8 +24,8 @@ if __name__ == "__main__":
         for solver, options in SOLVERS.items():
             rows = []
             for seed in range(1, 6):
-                job = dict(solver=solver.split(",")[0], parts=parts, sheets=[dict(width=W, height=H, copies=8)], seconds=10, options=dict(spacing=GAP, seed=seed, **options))
-                r = native.solve(job); bad = problems(job, r)
+                job = dict(solver=solver.split(",")[0], parts=parts, sheets=[dict(width=W, height=H, copies=8)], seconds=10, threads=2, options=dict(spacing=GAP, seed=seed, **options))
+                t = time.process_time(); r = native.solve(job); r["milliseconds"] = 1000 * (time.process_time() - t); bad = problems(job, r)
                 if bad: print("INVALID", name, solver, seed, bad[:2])
                 box = {}
                 for p in r["placements"]:

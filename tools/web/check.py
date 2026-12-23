@@ -82,7 +82,7 @@ class Native:
         else:
             c, b = NcSet(C.sizeof(NcSet), o["rotations"], 0, 1, 1), NcBatch()
             assert L.on_nest_constructive_batch(h, 0, C.byref(c), C.byref(b)) >= 0
-            q = NcP(C.sizeof(NcP), b.input.limit, 8, 4, 32, 1000000, 1, o["seed"], o["rotations"], 32768 | 8192 | 16384, job["seconds"], b.scan, b.scale)
+            q = NcP(C.sizeof(NcP), b.input.limit, 8, 4, 32, 1000000, job.get("threads", 1), o["seed"], o["rotations"], 32768 | 8192 | 16384, job["seconds"], b.scan, b.scale)
             out, st, i, V = (NcOut * b.copies)(), NcStats(C.sizeof(NcStats)), b.input, C.c_void_p
             assert self.nc.nc_solve(V(i.xy), i.points, V(i.rs), V(i.rn), V(i.rg), V(i.rh), i.rings, V(i.q), V(i.m), i.groups, V(i.a), V(i.as_), V(i.an), i.angles, C.c_double(i.w), C.c_double(i.h), C.byref(q), out, b.copies, C.byref(st)) >= 0
             L.on_nest_set_mirrored(h, 0, dbls([p.x for p in out]), dbls([p.y for p in out]), dbls([p.a for p in out]), ints([p.sheet for p in out]), ints([p.mirrored for p in out]), st.sheets)
