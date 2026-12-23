@@ -294,6 +294,17 @@ typedef struct on_constructive_batch {
 // N gives exactly its N steps.
 ON_API int on_nest_constructive_batch(on_nest* job, int batch, const on_constructive_settings* settings,
                                       on_constructive_batch* out);
+// Sheets of any shape, also different ones: the engine knows one sheet, so it is called once for every run of equal sheets,
+// in their order, with the parts that are still left:
+//   while (on_nest_constructive_run(job, batch, &settings, &run) > 0) { nc_solve(run...); on_nest_set_run(job, batch, ...); }
+// Sheets that are all equal are one run, the same as on_nest_constructive_batch. An outline that is no upright rectangle
+// becomes its box with keep-outs. run.reserved = runs expected with this one, to share out the time. on_nest_place_mirrored
+// gives the parts of the earlier runs as well. Returns the copies of the run, 0 when no parts or no sheets are left.
+ON_API int on_nest_constructive_run(on_nest* job, int batch, const on_constructive_settings* settings,
+                                    on_constructive_batch* out);
+// Takes the output of nc_solve for the run. Returns the number of copies that are left.
+ON_API int on_nest_set_run(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                           const int* sheet, const int* mirrored);
 // on_nest_place and on_nest_set_result for output with mirrored copies, angles in radians. Copies in nc_solve's order.
 ON_API int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                                   const int* sheet, const int* mirrored, int max_out, int* out_group,
@@ -397,6 +408,18 @@ ON_API int on_nest_report(int part_count, const int* line_counts, const int* siz
                           int sheet_count, const int* sheet_line_counts, const int* sheet_sizes, const double* sheet_xy,
                           int cut_count, const int* cut_sizes, const double* cut_xy, on_sheet_report* out, int* out_sheets,
                           on_sheet_report* total);
+
+// What is left of every sheet to be kept as a sheet for the next job: one straight cut across the sheet from edge to edge,
+// parallel to an axis, behind the last part, on the side that leaves the largest piece. Every machine can make that cut.
+// Parts and sheets as for on_nest_report.
+//   smallest   a narrower rest is waste. 0 = a tenth of the short side of the sheet
+//   gap        distance between the last part and the cut
+//   out_sizes  per sheet: points of its rest, 0 = nothing to keep, or no part on the sheet
+//   out_xy     the outlines after each other, counter-clockwise, closed implicitly. A hole of the sheet is never in a rest
+// Returns the number of points, negated when max_out is too small.
+ON_API int on_sheet_rest(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* part_sheets,
+                         int sheet_count, const int* sheet_line_counts, const int* sheet_sizes, const double* sheet_xy,
+                         double smallest, double gap, int max_out, int* out_sizes, double* out_xy);
 
 // The same as text, UTF-8 without a closing zero.
 //   kind         0 lines to read, 1 the same without the list of parts, 2 CSV: a table of the sheets that hold parts, an
