@@ -41,6 +41,7 @@ The functions of the four engines. The headers in the source have every detail.
 | `on_nest_report` | Numbers about a finished layout: area used, parts, cut length, starts and the largest empty rectangle per sheet. `on_report_text` writes them as text or CSV, `on_sheets_of_rings` sorts loose outlines into sheets with holes. |
 | `on_sheet_rest` | What is left of every sheet behind one straight cut, as an outline for the next job. |
 | `on_plates_create` | Flat plates out of solids: thickness, outline with holes, equal plates, groups of one thickness and the move from the model to the sheet. `on_plates_counts`, `on_plates_solids` and `on_plates_parts` read the result, `on_plates_destroy` frees it. |
+| `on_unroll_create` | Lays surfaces flat: NURBS surfaces with trim loops, flat faces, joints between faces, and curves and points that go along. `on_unroll_counts`, `on_unroll_faces`, `on_unroll_parts` and `on_unroll_carried` read the result, `on_unroll_destroy` frees it. From C#: the class `Unroll`; from Python: `src/opennest_core/tests/unroll_io.py` shows every call. |
 | `nfp_poll_layout` | Best layout so far, while a solve runs on another thread | [03](cpp/03_live.md) |
 | `nfp_progress`, `nfp_fitness` | Generation and fitness reached so far | [03](cpp/03_live.md) |
 | `nfp_cancel`, `nfp_cancel_reset` | Stop a running solve; clear the stop request before the next one | [03](cpp/03_live.md) |

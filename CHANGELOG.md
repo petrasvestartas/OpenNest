@@ -8,6 +8,14 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- [Unroll](docs/components/unroll.md) lays curved surfaces flat with OpenNest's own code: cylinders, cones and every other surface
+  that bends in one direction only, exactly to the tolerance. Joined surfaces stay together where they can lie flat, also along curved
+  creases; Rhino's unroller gave 20 parts for a folded plate of 30 faces, OpenNest gives one. New inputs **Tolerance**, **Separate** and
+  **Rulings**, new outputs **Creases**, **Rulings** and **Report**, at the end, so older files open unchanged. Surfaces that bend in two
+  directions are refused with the measured error ("3.2 mm off over 500 mm") instead of being flattened wrongly; surfaces that are
+  only nearly developable (up to 1 % in length or area) are laid flat with a warning that gives the numbers. Several Breps into one
+  component lie in one row. Grasshopper 2 unrolls every Brep of the input, not only the first.
+- C#: the class `Unroll` lays NURBS surfaces and flat faces flat without Rhino; C: `on_unroll_create` (core version 11).
 - OpenNest1/2 is faster where its search for exact fits could not help: with more parts than the sheets hold about a third less
   computing time (seven test jobs: 4.2 s before, 2.7 s now, the same number of parts placed), and no extra search when
   the only parts left out are larger than every sheet and no sheet can be saved.
