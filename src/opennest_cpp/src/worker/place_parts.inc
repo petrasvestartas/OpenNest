@@ -98,16 +98,12 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         const double sheetCost = config.faithful ? 1.0 : sheetarea;   // canonical C#: +1 per opened sheet
 
         std::unordered_map<uint64_t, ClipCacheItem> clipCache;
-        Clipper2Lib::Paths64 combinedNfp;
-        std::vector<Clipper2Lib::Path64> clipperSheetNfp;
         std::optional<double> minwidth;
         PlacementItem position;
         bool hasPosition = false;
         std::optional<double> minarea;
 
-        // Reusable buffers — hoisted outside per-part loop to avoid re-allocation
-        NFP allpoints;
-        std::vector<NFP> finalNfpList;
+        NFP allpoints;                            // reused from part to part
         std::unordered_map<uint64_t, std::vector<Clipper2Lib::Path64>> sheetNfpClipperCache;
         PlacedEdges placedEdges;                  // contact scoring: grows with `placed`
         // (source, rotation) keys that have no free position on this sheet. Parts are only added to
@@ -175,12 +171,12 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             const auto collectCandidates = [&](const std::shared_ptr<NFP>& sheet, std::vector<RotationCandidate>& rotationCandidates,
                                                ClipperSheets& sheetNfpClipperCache) {
                 auto trialPart = part; // don't modify part/parts[i] yet
-                // Returns true when trialPart fits the sheet (and was added as a candidate).
                 int symmetry = 1;
                 if (!symmetryOf.empty() && part->source.has_value()) {
                     auto it = symmetryOf.find(*part->source);
                     if (it != symmetryOf.end()) symmetry = it->second;
                 }
+                // Returns true when cand fits the sheet and was added as a candidate.
                 auto tryCandidate = [&](const std::shared_ptr<NFP>& cand) -> bool {
                     // The same shape as an angle already taken: nothing new to find. Of such angles the
                     // smallest is the one evaluated, whatever the order they come in, so the reported
@@ -455,7 +451,6 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             std::optional<double> minx;
             std::optional<double> miny;
             std::shared_ptr<NFP> winnerPart;
-            Clipper2Lib::Paths64 winnerCombinedNfp;
 
             // Per-candidate result for parallel evaluation
             struct CandResult {
@@ -476,13 +471,11 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             auto evalCandidate = [&](int ci) {
                 auto& cand = rotationCandidates[ci];
                 auto& candPart = cand.rotatedPart;
-                auto& sheetNfp = cand.sheetNfp;
                 auto& result = candResults[ci];
 
                 // Sheet IFP in clipper coordinates — memoized in Phase A (read-only here)
                 const auto& candClipperSheetNfp =
                     sheetNfpClipperCache.at(makeClipKey(candPart->source.value_or(-1), candPart->Rotation));
-                (void)sheetNfp;
 
                 // Build outer NFP union — INCREMENTALLY (deepnest's clipCache scheme):
                 // a cached entry for this (source, rotation) key holds the union over
@@ -798,7 +791,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 // must lie ON the combined-NFP boundary (contact) or outside — strictly inside
                 // means the part overlaps an already-placed part. Dumps the offending geometry.
                 if (std::getenv("NFP_VERIFY_PLACE") != nullptr) {
-                    winnerCombinedNfp = candResults[winnerCi].combinedNfp;
+                    const Clipper2Lib::Paths64& winnerCombinedNfp = candResults[winnerCi].combinedNfp;
                     Clipper2Lib::Point64 refPt(
                         static_cast<int64_t>(std::llround(((*winnerPart)[0].x + position.x) * config.clipperScale)),
                         static_cast<int64_t>(std::llround(((*winnerPart)[0].y + position.y) * config.clipperScale)));
