@@ -52,6 +52,7 @@ extra_css:
   - stylesheets/extra.css
   - stylesheets/mcp-replay.css      # recorded talks of mcp.md
   - stylesheets/solvers.css
+  - stylesheets/player.css          # here and not in player_loader.js: a page change without reload removes style sheets added by scripts
 
 extra_javascript:
   - javascripts/opennest_live.js

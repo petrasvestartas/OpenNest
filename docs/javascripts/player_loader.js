@@ -1,13 +1,8 @@
-// Interactive examples: loads player.js and player.css only on pages that have a player, when it comes near the screen.
+// Interactive examples: loads player.js only on pages that have a player, when it comes near the screen. Its style is in extra_css.
 (() => {
   const here = document.currentScript.src, at = p => new URL(p, here).href;
   let ready;
-  const load = () => ready ??= new Promise((done, fail) => {
-    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: at('../stylesheets/player.css') });
-    const js = Object.assign(document.createElement('script'), { src: at('player.js'), onerror: fail });
-    let n = 0; css.onload = css.onerror = js.onload = () => ++n === 2 && done();
-    document.head.append(css, js);
-  });
+  const load = () => ready ??= new Promise((done, fail) => document.head.append(Object.assign(document.createElement('script'), { src: at('player.js'), onload: done, onerror: fail })));
   let order;
   const loadOrder = () => order ??= load().then(() => new Promise((done, fail) => document.head.append(Object.assign(document.createElement('script'), { src: at('order.js'), onload: done, onerror: fail }))));
   const look = () => document.querySelectorAll('.gh-player:not([data-on])').forEach(el => {

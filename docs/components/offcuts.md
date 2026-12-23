@@ -1,5 +1,7 @@
 # Offcuts first
 
+New in release 2.108.
+
 Keep the rest of a sheet, and the next job starts on it. A full sheet is opened only when nothing more fits.
 
 <figure class="shot" markdown>
