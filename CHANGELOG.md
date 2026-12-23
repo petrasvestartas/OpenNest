@@ -10,6 +10,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - `opennest-mcp` 0.3.0: tidy layouts and pairs of equal parts (compas_nest 0.4), names or numbers on the parts (`labels`, layer `LABELS`), cut
   length and starts of every sheet.
+- Docs: [Nest Report](docs/components/nest_report.md) has an interactive example, the solvers in the browser are those of 2.104, and pages no longer
+  move when the font arrives.
 
 ## [2.104.0.0] - 2026-12-23
 - New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,
