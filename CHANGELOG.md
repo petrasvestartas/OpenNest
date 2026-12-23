@@ -8,6 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNestCollision puts jobs that nearly fit on one sheet more often: when the area of the parts fits the sheet and only a little
+  is missing, the search goes on from its best layout instead of opening a second sheet, within the Iterations or the time that are
+  set. 24 test jobs of 14 parts, 80 % full: 24 on one sheet, before 3.
 - OpenNestCollision: the same seed gives the same layout on every computer (with Iterations). It depended on the number of processor
   cores. On computers with fewer than 32 threads a run takes longer than before and nests as on a large one.
 - Grasshopper 2: the icons are black, as in Grasshopper 1 (white on a dark theme). They were grey.

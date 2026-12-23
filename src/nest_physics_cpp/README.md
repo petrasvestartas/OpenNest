@@ -93,6 +93,10 @@ switched off the library is byte-identical to the 2026-10 defaults on the np_ben
 - `NP_TIME_BUDGET_TOTAL=0` (time budgets, sheet-by-sheet mode) give sheet 0 65 % and every further sheet 25 % of
   the budget again. Default: the time that is left is divided over the sheets still expected, so the search of
   all sheets together stays within the budget. Iteration budgets are not affected.
+- `NP_NEAR_FIT=0` switches off "one sheet first" (sheet-by-sheet mode). When the area of the parts still to place is at
+  most 98 % of the free sheet, the strip shrinks in 2 % steps until it is as long as the sheet, and a layout at most
+  12 % longer than the sheet is improved further until everything fits, with at most the 35 % of the budget that the
+  first sheet leaves. If it does not fit in the end, the first layout is used.
 - `NP_EXPL_STEP0=<fraction>` (default off) coarse-to-fine strip shrink: start with this step (0.02 = 2 %), halve it
   on every failed separation until it is back at 0.1 %. About +1.4 points of strip density at equal CPU when a
   pass has fewer than about a thousand rounds, level with the default on longer runs, about 35 % more CPU per

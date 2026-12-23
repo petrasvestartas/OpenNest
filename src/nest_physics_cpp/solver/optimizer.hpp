@@ -36,6 +36,14 @@ inline thread_local f32 g_expl_target = 0.0f;
 // (run_strip, fit 0/1). 0 => the defaults (3 / 200), byte-identical.
 inline usize g_expl_strikes = 0, g_expl_noimpr = 0;
 inline f32 g_expl_step0 = 0.0f;   // research prototype, see exploration_phase
+// Width of the sheet when the area of all parts fits it, else 0 (set by run_strip): as long as the strip is longer, the
+// exploration shrinks it in coarse steps (exploration_phase), because the rounds are needed near the sheet width.
+inline thread_local f32 g_coarse_above = 0.0f;
+inline constexpr f32 COARSE_STEP = 0.02f;
+// With a target width (g_expl_target): end the search as soon as a feasible layout is that narrow. Set by run_strip for
+// the passes that only have to bring a nearly fitting layout onto its sheet.
+inline thread_local bool g_stop_at_fit = false;
+inline bool narrow_enough(f32 width) { return g_stop_at_fit && g_expl_target > 0.0f && width <= g_expl_target; }
 
 // ===================== InitialPlacer (lbf.rs) =====================
 struct InitialPlacer {
@@ -606,13 +614,14 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
     // and the best feasible, relaxing the best feasible layout) for up to BISECT_K halvings before falling
     // through to the perturb path. OFF => cur_step stays == shrink_step and failures perturb (bit-identical).
     f32 cur_step = config.shrink_step;
-    // Research prototype NP_EXPL_STEP0=<fraction> (0 = off, byte-identical): coarse-to-fine shrinking. Start with
+    // Coarse-to-fine shrinking, above g_coarse_above, or everywhere with NP_EXPL_STEP0=<fraction>. Start with
     // a large step, keep it while separation succeeds, halve it on every failure (restarting from the best
     // feasible layout, no perturbation) until it is back at the configured step; from then on the normal
     // exploration runs. Dunnock (arXiv:2612.29492) cuts 4 % and halves down to 0.2 %; Umetani & Murakami
     // (arXiv:2104.04525) shrink 2 % on success. sparrow's flat 0.1 % is tuned for 20-minute runs.
-    bool coarse = g_expl_step0 > config.shrink_step;
-    if (coarse) cur_step = g_expl_step0;
+    const bool coarse_everywhere = g_expl_step0 > config.shrink_step;
+    bool coarse = coarse_everywhere || (g_coarse_above > 0.0f && current_width > g_coarse_above);
+    if (coarse) cur_step = coarse_everywhere ? g_expl_step0 : COARSE_STEP;
     int halvings = 0;
     const int BISECT_K = 6;
 
@@ -630,7 +639,10 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
                                             current_width, relaxer.prob.density() * 100.0);
             }
             if (g_expl_bisect && !coarse) { cur_step = std::min(config.shrink_step, cur_step * 2.0f); halvings = 0; }
+            if (narrow_enough(current_width)) return feasible_sols;
+            if (coarse && !coarse_everywhere && current_width <= g_coarse_above) { coarse = false; cur_step = config.shrink_step; }
             f32 next_width = current_width * (1.0f - cur_step);
+            if (coarse && !coarse_everywhere) next_width = std::max(next_width, g_coarse_above);
             // NP_EXPL_TARGET: never step PAST the width the caller needs (the sheet width): a flat 0.1%
             // step from just above it overshoots by up to one step and then fights an over-tight wall.
             if (g_expl_target > 0.0f && current_width > g_expl_target && next_width < g_expl_target)
@@ -722,7 +734,7 @@ inline StripSolution compression_phase(const StripInstance& instance, Relaxer& r
     };
 
     const f32 min_w_lb = strip_min_width_bound(instance, relaxer.prob.strip.fixed_height);   // 0 when off
-    while (!term.kill()) {
+    while (!term.kill() && !narrow_enough(best_sol.strip_width())) {
         f32 step = shrink_step_size(n_failed);
         if (step < config.shrink_range.second) break;
         if (min_width_stop(best_sol.strip_width() * (1.0f - step), best_sol.strip_width(), min_w_lb)) {

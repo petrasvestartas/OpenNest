@@ -884,6 +884,8 @@ static int np_nest_units(
         g_smart_rot = !legacy;
         if (const char* e = std::getenv("NP_SMART_ROT")) g_smart_rot = (std::atoi(e) != 0);
         g_expl_step0 = 0.0f;     // research prototype, see solver/optimizer.hpp exploration_phase
+        g_near_fit = !legacy;
+        if (const char* e = std::getenv("NP_NEAR_FIT")) g_near_fit = (std::atoi(e) != 0);
         if (const char* e = std::getenv("NP_EXPL_STEP0")) { float v = (float)std::atof(e); if (v > 0.0f && v <= 0.2f) g_expl_step0 = v; }
         // NP_SIMPL_MAXDEV (model units): cap the collision-outline simplification error (shape.hpp). Must be
         // set before build_part and before any container/hole is converted. Unset/<=0 => off (byte-identical).
