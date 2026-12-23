@@ -1,0 +1,102 @@
+/* Interactive examples (docs/javascripts/player.js). Loaded only on pages with a player. The canvas and the result keep their light ground
+   in the dark scheme, like the screenshots; the frame around them follows the scheme. Flat colours, one accent. */
+.gh-player { --pink: #d81b60; --ink: #1d1d1f; --line: var(--md-default-fg-color--lightest); --soft: var(--md-default-fg-color--light); --hot: #d81b60; --onhot: #fff;
+  margin: 1.4em 0 1.8em; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--md-default-bg-color); font-size: 14px; line-height: 1.45; color: var(--md-default-fg-color); }
+[data-md-color-scheme="slate"] .gh-player { --line: #3b3d44; --soft: #b4b7c0; --hot: #f06292; --onhot: #1a1a1a; }
+.md-typeset .gh-player p, .md-typeset .gh-player ol, .md-typeset .gh-player li, .md-typeset .gh-player h5 { margin: 0; padding: 0; }
+.gh-player [hidden] { display: none !important; }
+.gh-player button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gh-player button:focus-visible, .gh-player input:focus-visible, .gh-player a:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+.gh-player svg { display: block; }
+
+.ghp-head { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 14px 12px 16px; min-height: 92px; align-content: start; }
+.md-typeset .ghp-head .ghp-count { font-size: 12px; color: var(--soft); display: flex; align-items: center; gap: 7px; min-height: 22px; }
+.ghp-count img, .ghp-card h5 img { background: #fff; border-radius: 2px; padding: 1px; }
+.md-typeset .ghp-head .ghp-say { grid-column: 1 / -1; font-size: 15.5px; line-height: 1.5; max-width: 74ch; }
+.ghp-ic { width: 28px; height: 28px; grid-row: 1; grid-column: 2; }
+.ghp-ic svg, .ghp-zoom svg, .ghp-b svg, .ghp-l svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; margin: auto; }
+.ghp-b svg .f, .ghp-l svg .f { fill: currentColor; stroke: none; }
+.ghp-ic:hover, .ghp-zoom button:hover { color: var(--hot); }
+
+.ghp-stage { display: grid; border-block: 1px solid var(--line); }
+.ghp-canvas, .ghp-view { position: relative; overflow: hidden; color: #1d1d1f; }
+.ghp-canvas { height: 410px; background: #ebebe9; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.ghp-canvas.pulling { cursor: grabbing; }
+.ghp-view { height: 330px; background: #e0dfdc; border-top: 1px solid #c9c8c4; }
+.ghp-canvas > .ghp-svg, .ghp-view > .ghp-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.md-typeset .gh-player .ghp-tag { position: absolute; left: 12px; top: 7px; font-size: 11.5px; color: #66645f; pointer-events: none; }
+.md-typeset .gh-player .ghp-info { position: absolute; right: 12px; top: 6px; font-size: 12.5px; font-weight: 600; color: #1d1d1f; text-align: right; max-width: 80%; }
+.md-typeset .gh-player .ghp-note { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 5px 12px; background: #1d1d1f; color: #fff; border-radius: 4px; font-size: 13px; pointer-events: none; white-space: nowrap; }
+.ghp-note:empty { display: none; }
+.ghp-zoom { position: absolute; right: 8px; top: 8px; display: flex; background: #fff; border: 1px solid #c9c8c4; border-radius: 4px; }
+.gh-player .ghp-zoom button { width: 30px; height: 28px; font-size: 17px; line-height: 1; color: #1d1d1f; }
+.ghp-zoom button + button { border-left: 1px solid #dddcd8 !important; }
+
+/* canvas: Grasshopper 1 */
+.ghp-canvas text { font: 10.4px var(--md-text-font-family, Inter), system-ui, sans-serif; fill: #161616; pointer-events: none; }
+.ghp-canvas .grid { pointer-events: none; } .ghp-canvas pattern path { fill: none; stroke: #dcdcd9; stroke-width: 1; }
+.ghp-canvas text.name { font-weight: 700; font-size: 12px; fill: #fff; } .ghp-canvas text.light { fill: #fff; } .ghp-canvas text.gt { font-size: 10px; fill: #55534f; }
+.ghp-canvas text.mono { font: 9.4px "JetBrains Mono", ui-monospace, monospace; } .ghp-canvas text.dim { fill: #85827b; } .ghp-canvas text.light.mono { fill: #fff; font-size: 10.4px; }
+.ghp-canvas .cap, .ghp-canvas .panel { fill: #dededb; stroke: #1d1d1f; stroke-width: 1; } .ghp-canvas .cap.hid { fill: #b7b5c4; }
+.ghp-canvas .panel { fill: #fff; } .ghp-canvas .paper { fill: #fff; } .ghp-canvas .head { fill: #d2d2ce; }
+.ghp-canvas .bar { fill: #333335; } .ghp-canvas .tile { fill: #fff; } .ghp-canvas .g { fill: #fff; stroke: #1d1d1f; stroke-width: 1.5; }
+.ghp-canvas .tick { stroke: #85827b; stroke-width: 1; fill: none; } .ghp-canvas .knob { fill: #fff; stroke: #1d1d1f; stroke-width: 1.4; } .ghp-canvas .hit { fill: transparent; }
+.ghp-canvas .groups rect { fill: #fff; fill-opacity: .42; stroke: #c9c8c4; } .ghp-canvas .n { cursor: help; outline: none; } .ghp-canvas .n:focus-visible > .cap, .ghp-canvas .n:focus-visible > .panel { stroke: #d81b60; stroke-width: 2.4; }
+.ghp-canvas .n.off, .ghp-canvas .groups .off { display: none; } .ghp-canvas .n.new { animation: ghp-in .32s ease-out both; } @keyframes ghp-in { from { opacity: 0; } }
+.ghp-canvas .lit > .hit { fill: #d81b60; fill-opacity: .16; } .ghp-canvas .n.lit > .cap, .ghp-canvas .n.lit > .panel { stroke: #d81b60; }
+.ghp-canvas .w { cursor: help; } .ghp-canvas .w path, .ghp-canvas .drag { fill: none; } .ghp-canvas .fat { stroke: transparent; stroke-width: 12; }
+.ghp-canvas .line { stroke: #5b5b5d; stroke-width: 2.6; stroke-linecap: round; } .ghp-canvas .now .line, .ghp-canvas .drag { stroke: #d81b60; stroke-width: 3; } .ghp-canvas .w.lit .line { stroke-width: 4.4; }
+.ghp-canvas .ghost { pointer-events: none; } .ghp-canvas .ghost .line { stroke: #d81b60; stroke-width: 1.3; stroke-dasharray: .012 .014; stroke-linecap: butt; } .ghp-canvas .drag { stroke-linecap: round; pointer-events: none; }
+.ghp-over { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.gh-player .ghp-grip { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; border-radius: 50%; touch-action: none; cursor: grab; display: grid; place-items: center; }
+.ghp-grip::after { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 3px solid #d81b60; background: #fff; box-sizing: border-box; } .ghp-grip.out::after { background: #d81b60; }
+.ghp-grip.in::after, .ghp-grip.run::after { animation: ghp-ask 1.5s ease-in-out infinite; } .ghp-grip.near::after { background: #d81b60; animation: none; transform: scale(1.35); } @keyframes ghp-ask { 50% { transform: scale(1.32); } }
+.gh-player .ghp-grip.run { cursor: pointer; } .ghp-grip.run::after { width: 40px; height: 24px; border-radius: 5px; background: none; }
+.ghp-card { position: absolute; z-index: 3; width: 320px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: hidden; background: #fff; color: #1d1d1f; border: 1px solid #1d1d1f; border-radius: 5px; padding: 10px 13px 11px; font-size: 13px; pointer-events: none; }
+.ghp-card.pin { pointer-events: auto; overflow: auto; cursor: auto; user-select: text; -webkit-user-select: text; } .ghp-card:not(.pin) .txt { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.md-typeset .ghp-card h5 { font-size: 13.5px; font-weight: 700; color: #1d1d1f; text-transform: none; letter-spacing: 0; display: flex; gap: 7px; align-items: center; padding-right: 20px; }
+.md-typeset .gh-player .sub { font-size: 12px; color: var(--soft); } .md-typeset .ghp-card .sub { color: #66645f; } .ghp-card .txt { margin: 5px 0; } .md-typeset .ghp-card a { color: #d81b60; } .md-typeset .ghp-card code { background: #f1f1ef; color: #1d1d1f; }
+.gh-player .ghp-x { position: absolute; right: 4px; top: 3px; width: 30px; height: 30px; font-size: 19px; }
+
+/* result: black parts on white sheets */
+.ghp-view .ghp-svg path, .ghp-view .ghp-svg circle { vector-effect: non-scaling-stroke; }
+.ghp-view .sheet { fill: #fff; stroke: #1d1d1f; stroke-width: 1; fill-rule: evenodd; } .ghp-view .part > path:first-child { fill: #010101; fill-rule: evenodd; stroke: #fff; stroke-width: 1; stroke-linejoin: round; }
+.ghp-view .part.left > path:first-child { fill: #8b8983; } .ghp-view .part .mark { fill: none; stroke: #fff; stroke-width: 1.2; } .ghp-view .part text { fill: #fff; text-anchor: middle; font-weight: 700; font-family: var(--md-text-font-family, Inter), system-ui, sans-serif; }
+.ghp-view .drawn path { fill: none; stroke: #1d1d1f; stroke-width: 1.3; transition: opacity .5s; } .ghp-view .drawn .used { opacity: 0; } .ghp-view .drawn .solid { fill: #010101; stroke: #fff; stroke-width: 1; }
+.ghp-view .extra path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; animation: ghp-in .5s ease-out both; }
+.ghp-view .extra .ink { stroke: #1d1d1f; } .ghp-view .extra .accent { stroke: #d81b60; stroke-width: 2.6; } .ghp-view .extra .thin { stroke: #85827b; stroke-width: 1; } .ghp-view .extra .white { stroke: #fff; } .ghp-view .extra .fill { fill: #010101; stroke: #fff; stroke-width: 1; }
+.ghp-view .extra .fill2 { fill: #2b2b2d; stroke: #fff; stroke-width: 1; } .ghp-view .extra .fill3 { fill: #48484b; stroke: #fff; stroke-width: 1; } .ghp-view .extra circle.dot { fill: #d81b60; } .ghp-view .extra text { fill: #1d1d1f; text-anchor: middle; font-weight: 600; font-family: var(--md-text-font-family, Inter), system-ui, sans-serif; } .ghp-view .extra text.tw { fill: #fff; } .ghp-view .extra text.ta { fill: #d81b60; }
+
+/* laser: pure black ground, flat pink, no glow */
+.ghp-view.dark { background: #000; } .ghp-view.dark .part, .ghp-view.dark .extra, .ghp-view.dark .drawn { display: none; } .ghp-view.dark .sheet { fill: #000; stroke: #6d6d6d; } .md-typeset .gh-player .ghp-view.dark p { color: #fff; }
+.ghp-view .beam path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .ghp-view .beam .todo { stroke: #d0d0d0; stroke-width: 1; } .ghp-view .beam .cut { stroke: #d81b60; stroke-width: 3; }
+.gh-player .ghp-dot { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; touch-action: none; cursor: grab; } .ghp-dot::after { content: ""; position: absolute; left: 15px; top: 15px; width: 14px; height: 14px; border-radius: 50%; background: #d81b60; }
+.ghp-laser { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; border-bottom: 1px solid var(--line); } .ghp-laser:not(.on) .ghp-scrub, .ghp-laser:not(.on) .ghp-num { display: none; }
+.ghp-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; } .gh-player .ghp-seg button { height: 34px; padding: 0 12px; font-size: 13.5px; } .gh-player .ghp-seg button + button { border-left: 1px solid var(--line); } .gh-player .ghp-seg button[aria-checked="true"] { background: var(--md-default-fg-color); color: var(--md-default-bg-color); font-weight: 600; } [data-md-color-scheme="slate"] .gh-player .ghp-seg button[aria-checked="true"] { background: #fff; color: #1a1a1a; } .gh-player .ghp-seg button:focus-visible { outline-offset: -3px; }
+.ghp-scrub { display: flex; gap: 12px; align-items: center; flex: 1 1 100%; } .gh-player .ghp-scrub .ghp-b { min-width: 96px; } .ghp-scrub input { flex: 1; min-width: 0; accent-color: #d81b60; height: 30px; margin: 0; } .md-typeset .gh-player .ghp-num { display: flex; gap: 22px; font-size: 14px; font-variant-numeric: tabular-nums; } .ghp-num b { font-size: 16px; }
+
+/* buttons */
+.ghp-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; flex-wrap: wrap; }
+.gh-player .ghp-b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 5px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.gh-player .ghp-b:hover:not(:disabled) { border-color: currentColor; } .gh-player button:disabled { opacity: .42; cursor: default; }
+.gh-player .ghp-main { background: var(--hot); border-color: var(--hot); color: var(--onhot); min-width: 132px; } .gh-player .ghp-main.done { background: none; border-color: var(--line); color: var(--soft); opacity: 1; } .gh-player .ghp-quiet { border-color: transparent; font-weight: 500; }
+.ghp-dots { display: flex; flex: 1; justify-content: center; list-style: none; min-width: 0; } .md-typeset .gh-player .ghp-dots li { list-style: none; }
+.gh-player .ghp-dots button { width: 18px; height: 34px; display: grid; place-items: center; } .ghp-dots button::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line); } .ghp-dots .past::after { background: var(--soft); } .ghp-dots .here::after { background: var(--hot); width: 11px; height: 11px; } .ghp-dots button:hover::after { background: var(--hot); }
+.ghp-try { border-top: 1px solid var(--line); padding: 12px 16px 14px; } .ghp-try.sleep .ghp-set { opacity: .6; } .md-typeset .gh-player .ghp-tryt { font-weight: 600; margin-bottom: 8px; }
+.ghp-set { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: flex-start; } .ghp-set + .ghp-set { margin-top: 14px; } .ghp-set > .sub { width: 100%; margin-bottom: -6px !important; } .ghp-c > span { display: block; font-size: 12.5px; margin-bottom: 4px; } .ghp-c > div { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.gh-player .ghp-c button { min-width: 42px; height: 34px; padding: 0 12px; font-size: 13.5px; font-variant-numeric: tabular-nums; } .gh-player .ghp-c button + button { border-left: 1px solid var(--line); } .gh-player .ghp-c button[aria-checked="true"] { background: var(--md-default-fg-color); color: var(--md-default-bg-color); font-weight: 600; } .gh-player .ghp-c button:focus-visible { outline-offset: -3px; }
+[data-md-color-scheme="slate"] .gh-player .ghp-c button[aria-checked="true"] { background: #fff; color: #1a1a1a; } .ghp-c small { display: block; font-size: 12px; color: var(--soft); max-width: 34ch; margin-top: 4px; opacity: 1; }
+.md-typeset .gh-player .ghp-foot { font-size: 12px; color: var(--soft); padding: 9px 16px; border-top: 1px solid var(--line); }
+
+/* large view */
+.gh-player.big { position: fixed; inset: 0; z-index: 100; margin: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; overflow: auto; } .ghp-lock { overflow: hidden; }
+.gh-player.big .ghp-stage { flex: 1; min-height: 420px; grid-template-columns: 1.25fr 1fr; } .gh-player.big .ghp-canvas, .gh-player.big .ghp-view { height: auto; } .gh-player.big .ghp-view { border-top: 0; border-left: 1px solid #c9c8c4; } .gh-player.big .ghp-canvas { touch-action: none; } .gh-player.big .ghp-head { min-height: 0; }
+
+@media (max-width: 44em) {
+  .ghp-head { min-height: 124px; padding: 10px 12px; } .md-typeset .ghp-head .ghp-say { font-size: 14.5px; line-height: 1.45; } .ghp-canvas { height: 300px; } .ghp-view { height: 270px; }
+  .ghp-bar { padding: 9px 12px; } .gh-player .ghp-b { height: 42px; } .gh-player .ghp-b[data-a="back"] span, .gh-player .ghp-b[data-a="again"] span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .gh-player .ghp-main { flex: 1; } .ghp-dots { order: 5; flex-basis: 100%; } .gh-player .ghp-c button { height: 38px; }
+  .ghp-card { bottom: 8px; top: auto !important; max-height: 82%; width: calc(100% - 16px); } .ghp-try { padding: 12px; }
+  .gh-player.big .ghp-stage { grid-template-columns: 1fr; grid-template-rows: 1.15fr 1fr; } .gh-player.big .ghp-view { border-left: 0; border-top: 1px solid #c9c8c4; }
+}
+@media (prefers-reduced-motion: reduce) { .gh-player *, .gh-player *::after { animation: none !important; transition: none !important; } }
+@media print { .ghp-bar, .ghp-try, .ghp-zoom { display: none; } }
