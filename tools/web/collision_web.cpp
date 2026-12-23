@@ -1,4 +1,4 @@
-// OpenNestCollision in the browser. The engine is included as it is; build.sh renames its namespace, because the NFP
+// OpenNestCollision in the browser. The engine is included as it is; wasm.sh renames its namespace, because the NFP
 // engine uses the same one.
 #include "nest_physics_cpp/nest_physics_capi.cpp"
 #include "web.h"

@@ -72,6 +72,11 @@ def check(page, where, figure, name):
         return
     for b in figure.locator(".sf-seg button[aria-pressed=false]").all()[:3]: b.click()
     for r in figure.locator("input[type=range]").all(): r.evaluate("i => { i.value = (+i.min + +i.max) / 2; i.dispatchEvent(new Event('input')); }")
+    if name == 'spacing': figure.locator('input').evaluate("i => { i.value = 14; i.dispatchEvent(new Event('input')); }")
+    if name == 'voxels': figure.locator('.sf-run').click(); figure.locator('.sf-run').click()
+    if name == 'circles':
+        figure.locator('.sf-drag').focus()
+        for _ in range(12): page.keyboard.press('ArrowLeft')
     play = figure.locator(".sf-play")
     if play.count(): play.click(); page.wait_for_timeout(1500); play.click()
     if figure.locator(".sf-stage").inner_html() == before: bad.append(f"{where}: the controls change nothing")

@@ -1,5 +1,5 @@
 #pragma once
-// Glue between the engines and docs/javascripts/opennest_worker.js. See build.sh.
+// Glue between the engines and docs/javascripts/opennest_worker.js. See wasm.sh.
 #include <emscripten.h>
 #include <vector>
 #include "opennest_core/on_core_capi.h"

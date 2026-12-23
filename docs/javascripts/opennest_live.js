@@ -1,4 +1,4 @@
-/* The real OpenNest solvers inside the page. The engines are compiled to WebAssembly (tools/web/build.sh) and load only
+/* The real OpenNest solvers inside the page. The engines are compiled to WebAssembly (tools/web/wasm.sh) and load only
    when something is nested. Everything runs on the reader's computer, in a web worker with one thread.
 
    var run = OpenNestLive.nest({

@@ -1,6 +1,6 @@
 // Computes the stored results behind the figures of the solver pages: node tools/web/figures.mjs [name ...]
 // Everything comes from the engines in docs/javascripts/wasm. Parts are made up. Output: docs/javascripts/data/*.json
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { run } from './run.mjs';
@@ -167,33 +167,40 @@ const figures = {
   },
 
   // One setting at a time, several seeds each: how many sheets the same parts need.
-  async settings() {
-    const parts = [part('bracket', 5), part('clamp', 4), part('frame', 2), part('gusset', 5), part('chevron', 3), part('bar', 3), part('disc', 6), part('wedge', 4)];
+  async settings(only) {
+    const all = JSON.parse(readFileSync(new URL('jobs.json', import.meta.url), 'utf8')), names = ['Mixed', 'Curved', 'Notched', 'Triangles'];
     const sweeps = [
-      ['OpenNest2', 'Iterations', 'generations', [1, 5, 10, 20, 40]], ['OpenNest2', 'Rotations', 'rotations', [1, 2, 4, 8, 16]], ['OpenNest2', 'Gap', 'spacing', [0, 3, 6, 9, 12]],
-      ['OpenNestCollision', 'Iterations', 'iterations', [250, 500, 1000, 2000, 4000]], ['OpenNestCollision', 'Gap', 'spacing', [0, 3, 6, 9, 12]],
-      ['OpenNestConstructive', 'Seconds', 'seconds', [1, 2, 5, 10, 20]], ['OpenNestConstructive', 'Rotations', 'rotations', [1, 2, 4, 8, 16]], ['OpenNestConstructive', 'Gap', 'spacing', [0, 3, 6, 9, 12]],
-    ];
+      ['OpenNest2', 'Iterations', 'generations', [1, 5, 10, 20, 40]], ['OpenNest2', 'Rotations', 'rotations', [1, 2, 4, 8, 16]], ['OpenNest2', 'Gap', 'spacing', [0, 2, 4, 8, 12]],
+      ['OpenNestCollision', 'Iterations', 'iterations', [250, 500, 1000, 2000, 4000]],
+      ['OpenNestConstructive', 'Seconds', 'seconds', [1, 2, 5, 10, 20]], ['OpenNestConstructive', 'Rotations', 'rotations', [1, 2, 4, 8, 16]],
+    ].filter(s => !only || s[0] === only);
     const list = [];
     for (const [solver, label, key, values] of sweeps) {
       const rows = [];
-      for (const value of values) for (let seed = 1; seed <= 6; seed++) {
-        const options = { spacing: 4, seed, iterations: 2000 }, job = { solver, parts, sheets: [{ width: W, height: H, copies: 8 }], options, seconds: solver === 'OpenNestConstructive' ? 5 : 0 };
-        if (key === 'seconds') job.seconds = value; else options[key] = value;
-        const r = await run(job), by = {};
-        for (const p of r.placements) if (p.sheet >= 0) (by[p.sheet] ??= []).push(...place(kit[parts[p.part].name].outline, p.x, p.y, p.angle));
-        // The last sheet counts by the strip its parts take up: the smaller of used width and used height.
-        const share = Object.values(by).map(q => { const b = box(q); return Math.min(b[2] / W, b[3] / H, (W - b[0]) / W, (H - b[1]) / H); });
-        const used = r2(share.length - 1 + Math.min(...share));
-        rows.push({ v: value, s: seed, u: used, n: r.placed, ms: Math.round(r.milliseconds), p: r.placements.map(p => [p.part, p.sheet, Math.round(p.x), Math.round(p.y), Math.round(p.angle)]) });
+      for (const value of values) for (let seed = 1; seed <= 4; seed++) {
+        const row = { v: value, s: seed, u: 0, ms: 0 };
+        for (const name of names) {
+          const parts = all[name], options = { spacing: 4, seed, iterations: 4000 }, job = { solver, parts, sheets: [{ width: W, height: H, copies: 8 }], options, seconds: solver === 'OpenNestConstructive' ? 5 : 0 };
+          if (key === 'seconds') job.seconds = value; else options[key] = value;
+          // Processor time, not time on the clock: other programs were running.
+          const start = process.cpuUsage(), r = await run(job), cpu = process.cpuUsage(start), by = {};
+          if (r.placed < r.requested) console.log('   parts missing:', solver, name, value, seed);
+          for (const p of r.placements) if (p.sheet >= 0) (by[p.sheet] ??= []).push(...place(parts[p.part].outline, p.x, p.y, p.angle));
+          // The last sheet counts by the strip its parts take up: the smaller of used width and used height.
+          const share = Object.values(by).map(q => { const b = box(q); return Math.min(b[2] / W, b[3] / H, (W - b[0]) / W, (H - b[1]) / H); });
+          const used = share.length - 1 + Math.min(...share);
+          row.u += used / names.length; row.ms += (cpu.user + cpu.system) / 1000 / names.length;
+          if (name === 'Notched') { row.n = r2(used); row.p = r.placements.map(p => [p.part, p.sheet, r1(p.x), r1(p.y), r1(p.angle)]); }
+        }
+        row.u = r2(row.u); row.ms = Math.round(row.ms); rows.push(row);
       }
-      const mean = v => rows.filter(r => r.v === v).reduce((a, r) => a + r.u, 0) / 6;
-      console.log('  ', solver, label, values.map(v => v + ': ' + r2(mean(v)) + ' (' + Math.round(rows.filter(r => r.v === v).reduce((a, r) => a + r.ms, 0) / 6) + ' ms)').join('  '));
-      // One layout per value is kept: that of the middle seed.
-      for (const v of values) { const own = rows.filter(r => r.v === v).sort((a, b) => a.u - b.u); own.forEach((r, i) => { if (i !== 2) delete r.p; }); }
+      const mean = (v, k) => rows.filter(r => r.v === v).reduce((a, r) => a + r[k], 0) / 4;
+      console.log('  ', solver, label, values.map(v => v + ': ' + r2(mean(v, 'u')) + ' (' + Math.round(mean(v, 'ms')) + ' ms)').join('  '));
+      // One layout per value is kept: that of the seed in the middle.
+      for (const v of values) rows.filter(r => r.v === v).sort((a, b) => a.u - b.u).forEach((r, i) => { if (i !== 1) { delete r.p; delete r.n; } });
       list.push({ solver, label, values, rows });
     }
-    save('settings', { width: W, height: H, requested: parts.reduce((n, p) => n + p.copies, 0), parts: parts.map(p => p.name), sweeps: list });
+    save('settings' + (only ?? ''), { width: W, height: H, parts: all.Notched, sweeps: list });
   },
 };
 function hull(pts) {
@@ -207,3 +214,5 @@ function hull(pts) {
 
 const wanted = process.argv.slice(2);
 for (const [name, make] of Object.entries(figures)) if (!wanted.length || wanted.includes(name)) await make();
+// settings takes long; settings:SOLVER runs one solver and writes data/settingsSOLVER.json, to be joined with the others.
+for (const w of wanted) if (w.startsWith('settings:')) await figures.settings(w.slice(9));

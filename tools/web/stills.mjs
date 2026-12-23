@@ -38,12 +38,23 @@ const pictures = {
   },
   settings() {
     const d = data('settings'), l = d.sweeps[0].rows.filter(r => r.p).at(-1), gap = 14, n = 1 + Math.max(...l.p.map(p => p[1]));
-    return svg(n * (d.width + gap) - gap, d.height, Array.from({ length: n }, (_, k) => rect(k * (d.width + gap), 0, d.width, d.height)).join('') + l.p.map(p => put(d.parts[p[0]], p[2] + p[1] * (d.width + gap), p[3], p[4])).join(''), 'One of the layouts');
+    return svg(n * (d.width + gap) - gap, d.height, Array.from({ length: n }, (_, k) => rect(k * (d.width + gap), 0, d.width, d.height)).join('') + l.p.map(p => `<path class="sf-part" d="${loops([turn(d.parts[p[0]].outline, p[2] + p[1] * (d.width + gap), p[3], p[4])])}"/>`).join(''), 'One of the layouts');
   },
   voxels() {
     let s = rect(0, 0, 300, 160);
     for (let i = 0; i < 30; i++) for (let j = 0; j < 16; j++) if ((j < 2 && i < 7) || (j < 5 && i < 2) || (j < 2 && i > 8 && i < 19)) s += `<rect x="${10 * i + .4}" y="${10 * j + .4}" width="9.2" height="9.2" fill="#010101"/>`;
     return svg(300, 160, s, 'Parts made of square cells');
+  },
+  spacing: () => svg(260, 110, rect(0, 0, 260, 110) + put('bracket', 8, 8, 0) + put('clamp', 90, 8, 0), 'Two parts with a gap'),
+  compare() {
+    const d = data('compare'), j = d.jobs[0], gap = 14; let x = 0, inner = '';
+    for (const r of j.runs.filter(r => !r.solver.includes(','))) {
+      const n = 1 + Math.max(...r.p.map(p => p[1]));
+      for (let k = 0; k < n; k++) inner += rect(x, k * (d.height + gap), d.width, d.height);
+      for (const p of r.p) inner += `<path class="sf-part" d="${loops([j.parts[p[0]].outline, ...j.parts[p[0]].holes].map(q => turn(q, p[2] + x, p[3] + p[1] * (d.height + gap), p[4])))}"/>`;
+      x += d.width + 40;
+    }
+    return svg(x - 40, 2 * d.height + gap, inner, 'The same parts nested by three solvers');
   },
   pack3d: () => svg(300, 20, '', 'Empty'),
   live: () => svg(300, 200, rect(0, 0, 300, 200), 'An empty sheet'),
@@ -67,8 +78,11 @@ const figures = {
   voxels: ['Every position at once', IDEA, 'The box and the parts are made of small cells.',
     'A flat drawing with 30 x 16 cells. The solver does the same with cubes, in three directions, for 48 cubes along the longest side of the box.'],
   pack3d: ['Try it', RUNS, 'Press Run to pack 26 parts into a box.', 'The same C++ code as in the component, compiled for the browser. It uses one processor core. The slider follows the order of placing: largest first.'],
-  settings: ['What one setting changes', STORED, 'The same 32 parts, six seeds for every value.',
-    'Each dot is one run. The last sheet counts by the part of it that is used, so 2.4 means two full sheets and 40 % of a third. Everything else keeps its default value, the gap is 4. Browser version of the solvers, one processor core.'],
+  spacing: ['Where the gap comes from', IDEA, 'Every outline grows by half the spacing.', 'Pale pink: what is added around each part and taken away from the sheet. The solver lets the grown outlines touch.'],
+  compare: ['Same parts, three solvers', STORED, 'Six jobs, solved by all three solvers.',
+    'Pink number: least material. Mean of five seeds; the drawing is the middle one. The last sheet counts by the part of it that is used. The conditions are below the table.'],
+  settings: ['What one setting changes', STORED, 'Click a column. Each dot is one seed, lower is better.',
+    'Each dot is the mean of four made-up jobs. The last sheet counts by the part of it that is used, so 2.4 means two full sheets and 40 % of a third. Everything else keeps its default value, the gap is 4, OpenNestConstructive gets 5 seconds. Browser version of the solvers, one processor core, processor time.'],
 };
 const live = {
   live_opennest2: ['OpenNest2', 'Try OpenNest2'], live_opennest1: ['OpenNest1', 'Try OpenNest1'], live_collision: ['OpenNestCollision', 'Try OpenNestCollision'],

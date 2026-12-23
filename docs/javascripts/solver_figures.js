@@ -363,9 +363,9 @@
       function curves(n) {
         var one = '', two = '';
         fr.slice(0, n + 1).forEach(function (q, i) { one += (i ? 'L' : 'M') + f1(x(q)) + ' ' + f1(yw(q.w)); two += (i ? 'L' : 'M') + f1(x(q)) + ' ' + f1(yo(q.o)); });
-        return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Length of the strip and overlap, round by round"><text class="sf-lab" x="4" y="12" style="font-size:10px">Length of the strip: ' + fr[n].w + '</text>' +
-          '<path class="sf-axis" stroke-dasharray="4 3" d="M4 ' + f1(yw(d.width)) + 'H' + (W - 4) + '"/><text class="sf-lab" text-anchor="end" x="' + (W - 4) + '" y="' + f1(yw(d.width) - 4) + '" style="font-size:9px">the sheet, ' + d.width + '</text>' +
-          '<path class="sf-curve sf-ink" d="' + one + '"/><text class="sf-lab sf-hotlab" x="4" y="104" style="font-size:10px">Overlap</text><path class="sf-axis" d="M4 160H' + (W - 4) + '"/><path class="sf-curve" d="' + two + '"/><circle class="sf-dot" cx="' + f1(x(fr[n])) + '" cy="' + f1(yo(fr[n].o)) + '" r="3.5"/></svg>';
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Length of the strip and overlap, round by round"><text class="sf-lab" x="4" y="12" style="font-size:13px">Length of the strip: ' + fr[n].w + '</text>' +
+          '<path class="sf-axis" stroke-dasharray="4 3" d="M4 ' + f1(yw(d.width)) + 'H' + (W - 4) + '"/><text class="sf-lab" text-anchor="end" x="' + (W - 4) + '" y="' + f1(yw(d.width) - 4) + '" style="font-size:11px">the sheet, ' + d.width + '</text>' +
+          '<path class="sf-curve sf-ink" d="' + one + '"/><text class="sf-lab sf-hotlab" x="4" y="104" style="font-size:13px">Overlap</text><path class="sf-axis" d="M4 160H' + (W - 4) + '"/><path class="sf-curve" d="' + two + '"/><circle class="sf-dot" cx="' + f1(x(fr[n])) + '" cy="' + f1(yo(fr[n].o)) + '" r="3.5"/></svg>';
       }
       function show(n) {
         var q = fr[n], inner = rect(0, 0, d.width, d.height, 'sf-sheet'), items = q.p.map(function (p) {
@@ -393,7 +393,7 @@
         step.tries.forEach(function (q) { inner += path(loop(turn(kit[step.part].outline, q.x, q.y, q.angle)), 'sf-grey'); });
         inner += path(shape(kit[step.part], t.x, t.y, t.angle), t === best ? 'sf-part sf-now' : 'sf-ghost') + '<path class="sf-nofit" d="M0 ' + f1(y) + 'H' + d.width + '"/>';
         stage.innerHTML = svg(0, 0, d.width, d.height, inner, 'Part ' + (n + 1) + ' at its best place for every angle');
-        var H = 24 + step.tries.length * 17, s = '<svg viewBox="0 0 220 ' + H + '" role="group" aria-label="Distance of the far edge for every angle"><text class="sf-lab" x="0" y="11" style="font-size:9.5px">Angle, and how far the part reaches from the ' + (up ? 'top' : 'bottom') + '</text>';
+        var H = 24 + step.tries.length * 17, s = '<svg viewBox="0 0 220 ' + H + '" role="group" aria-label="Distance of the far edge for every angle"><text class="sf-lab" x="0" y="11" style="font-size:10px">Reach from the ' + (up ? 'top' : 'bottom') + ' edge at each angle</text>';
         step.tries.forEach(function (q, i) {
           s += '<g class="sf-try-row" data-i="' + i + '" tabindex="0" role="button" aria-label="' + q.angle + ' degrees, reaches ' + Math.round(q.far) + '" style="cursor:pointer"><rect x="0" y="' + (18 + i * 17) + '" width="220" height="16" fill="' + (q === t ? '#fff' : 'transparent') + '"/><text class="sf-lab" x="2" y="' + (30 + i * 17) + '" style="font-size:10px;fill:#1d1d1f">' + q.angle + '°</text>' +
             '<rect x="34" y="' + (21 + i * 17) + '" width="' + f1(q.far / d.height * 150) + '" height="10" fill="' + (i ? '#8b8983' : '#d81b60') + '"/><text class="sf-lab" x="' + f1(38 + q.far / d.height * 150) + '" y="' + (30 + i * 17) + '" style="font-size:10px">' + Math.round(q.far) + '</text></g>';
@@ -435,10 +435,31 @@
     });
   };
 
+  // ---- Spacing: grown outlines that touch --------------------------------------------------------------------------------
+  figures.spacing = function (figure) {
+    return data('kit').then(function (kit) {
+      var f = frame(figure), names = ['bracket', 'clamp', 'gusset'], W = 296, H = 110;
+      f.stage.replaceChildren(el('div'));
+      function show(s) {
+        var inner = rect(0, 0, W, H, 'sf-sheet'), band = '', parts = '', marks = '', x = s, tight = false;
+        names.forEach(function (n, i) {
+          var b = box(kit[n].outline), y = s - b[1], d = shape(kit[n], x - b[0], y, 0);
+          band += '<path d="' + d + '" class="sf-grown" stroke-width="' + s + '"/>'; parts += path(d, 'sf-part');
+          if (s > 3) marks += '<path class="sf-gap" d="M' + f1(x - s) + ' ' + (s + 5) + 'H' + f1(x) + '"/>';
+          x += b[2] - b[0] + s; if (i === 2 && x > W) tight = true;
+        });
+        inner += '<path class="sf-edge" fill-rule="evenodd" d="M0 0H' + W + 'V' + H + 'H0ZM' + s / 2 + ' ' + s / 2 + 'V' + (H - s / 2) + 'H' + (W - s / 2) + 'V' + s / 2 + 'Z"/>' + band + parts + marks;
+        draw(f.stage.firstElementChild, svg(0, 0, W, H, inner, 'Three parts with a gap of ' + s));
+        f.say(s ? 'Spacing <b>' + s + '</b>: every outline grows by ' + s / 2 + ', the sheet shrinks by ' + s / 2 + '. The grown outlines touch, the parts are ' + s + ' apart.' : 'Spacing <b>0</b>: the parts touch each other and the edge of the sheet.');
+      }
+      f.bar([slider('Spacing', 0, 16, 1, 8, show, null, true)]); show(8);
+    });
+  };
+
   // ---- one setting at a time -------------------------------------------------------------------------------------------
   figures.settings = function (figure) {
-    return Promise.all([data('settings'), data('kit')]).then(function (all) {
-      var d = all[0], kit = all[1], f = frame(figure), solvers = [], now, value = 2, left = el('div'), right = el('div'), W = 300, H = 210;
+    return data('settings').then(function (d) {
+      var f = frame(figure), solvers = [], now, value = 2, left = el('div'), right = el('div'), W = 300, H = 210;
       d.sweeps.forEach(function (s) { if (solvers.indexOf(s.solver) < 0) solvers.push(s.solver); });
       var lo = Infinity, hi = 0; d.sweeps.forEach(function (s) { s.rows.forEach(function (r) { lo = Math.min(lo, r.u); hi = Math.max(hi, r.u); }); });
       lo = Math.floor(lo * 5) / 5; hi = Math.ceil(hi * 5) / 5;
@@ -451,7 +472,7 @@
         for (var u = lo; u <= hi + 0.01; u += (hi - lo) > 1.3 ? 0.4 : 0.2) s += '<path class="sf-axis" d="M28 ' + f1(y(u)) + 'H' + W + '"/><text class="sf-lab" x="0" y="' + f1(y(u) + 3.5) + '" style="font-size:10px">' + f1(u) + '</text>';
         now.values.forEach(function (v, i) {
           s += '<g class="sf-col" data-i="' + i + '" tabindex="0" role="button" aria-label="' + now.label + ' ' + v + '" style="cursor:pointer"><rect x="' + (x(i) - 25) + '" y="0" width="50" height="' + H + '" fill="' + (i === value ? '#fff' : 'transparent') + '" fill-opacity=".75"/>';
-          rows(i).forEach(function (r, k) { s += '<circle cx="' + (x(i) + (k - 2.5) * 4) + '" cy="' + f1(y(r.u)) + '" r="3" fill="' + (r.p ? '#1d1d1f' : '#a5a29b') + '"/>'; });
+          rows(i).forEach(function (r, k) { s += '<circle cx="' + (x(i) + (k - 1.5) * 5) + '" cy="' + f1(y(r.u)) + '" r="3" fill="' + (r.p ? '#1d1d1f' : '#a5a29b') + '"/>'; });
           s += '<text class="sf-lab" text-anchor="middle" x="' + x(i) + '" y="' + (H - 20) + '" style="font-size:11px;fill:#1d1d1f">' + v + '</text></g>';
           line += (i ? 'L' : 'M') + x(i) + ' ' + f1(y(mean(i, 'u')));
         });
@@ -459,10 +480,10 @@
         var r = rows(value).filter(function (q) { return q.p; })[0], n = 0, gap = 14, inner = '';
         r.p.forEach(function (p) { n = Math.max(n, p[1] + 1); });
         for (var k = 0; k < n; k++) inner += rect(0, -k * (d.height + gap), d.width, d.height, 'sf-sheet');
-        r.p.forEach(function (p) { if (p[1] >= 0) inner += path(shape(kit[d.parts[p[0]]], p[2], p[3] - p[1] * (d.height + gap), p[4]), 'sf-part'); });
+        r.p.forEach(function (p) { if (p[1] >= 0) inner += path(shape(d.parts[p[0]], p[2], p[3] - p[1] * (d.height + gap), p[4]), 'sf-part'); });
         right.innerHTML = svg(0, -(n - 1) * (d.height + gap), d.width, d.height, inner, 'Layout with ' + now.label + ' ' + now.values[value]);
         var t = mean(value, 'ms');
-        f.say('<b>' + now.label + ' ' + now.values[value] + '</b>: ' + f2(mean(value, 'u')) + ' sheets on average, ' + (t < 950 ? Math.round(t / 10) * 10 + ' ms' : f1(t / 1000) + ' s') + ' per run. The drawing is the run with the dark dot.');
+        f.say('<b>' + now.label + ' ' + now.values[value] + '</b>: ' + f2(mean(value, 'u')) + ' sheets on average over four jobs, ' + (t < 950 ? Math.round(t / 10) * 10 + ' ms' : f1(t / 1000) + ' s') + ' per layout. The drawing is the job <i>Notched</i> from the run with the dark dot, ' + f2(r.n) + ' sheets.');
       }
       function pick(e) { var g = e.target.closest('.sf-col'); if (g) { value = +g.getAttribute('data-i'); show(); } }
       left.addEventListener('click', pick);
@@ -474,6 +495,29 @@
       }
       f.bar([choice('Solver', solvers.map(function (s) { return s.replace('OpenNest', '') === '2' ? s : s.replace('OpenNest', ''); }), 0, solver), set]);
       solver(0);
+    });
+  };
+
+  // ---- three solvers, stored native results ------------------------------------------------------------------------------
+  figures.compare = function (figure) {
+    return data('compare').then(function (d) {
+      var f = frame(figure), hosts = [], names = ['OpenNest2', 'OpenNestCollision', 'OpenNestConstructive'];
+      f.stage.classList.add('sf-trio');
+      f.stage.replaceChildren.apply(f.stage, names.map(function (n) { var h = el('div'); hosts.push(h); return h; }));
+      function show(j) {
+        var job = d.jobs[j], runs = names.map(function (n) { return job.runs.filter(function (r) { return r.solver === n; })[0]; });
+        var low = Math.min.apply(null, runs.map(function (r) { return r.used; })), most = 0;
+        runs.forEach(function (r) { r.p.forEach(function (p) { most = Math.max(most, p[1] + 1); }); });
+        runs.forEach(function (r, i) {
+          var gap = 14, inner = '';
+          for (var k = 0; k < most; k++) if (r.p.some(function (p) { return p[1] === k; })) inner += rect(0, -k * (d.height + gap), d.width, d.height, 'sf-sheet');
+          r.p.forEach(function (p) { if (p[1] >= 0) inner += path(shape(job.parts[p[0]], p[2], p[3] - p[1] * (d.height + gap), p[4]), 'sf-part'); });
+          hosts[i].innerHTML = '<p class="sf-name"><b>' + r.solver + '</b><br>' + (r.used === low ? '<b class="sf-win">' + f2(r.used) + ' sheets</b>' : f2(r.used) + ' sheets') + '</p>' +
+            svg(0, -(most - 1) * (d.height + gap), d.width, d.height, inner, 'Layout of ' + r.solver);
+        });
+        f.say('<b>' + job.name + '</b>: ' + job.count + ' parts. Their area alone would fill ' + f2(job.area) + ' sheets.');
+      }
+      f.bar([choice('Parts', d.jobs.map(function (q) { return q.name; }), 0, show)]); show(0);
     });
   };
 

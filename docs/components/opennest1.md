@@ -1,8 +1,17 @@
 # OpenNest1
 
-Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes curves or surfaces directly; shows a live preview while it solves.
+The short way: curves or surfaces go straight into the solver, without the Sheets and Geometry components. Inside it works like
+[OpenNest2](opennest2.md).
+
+| Good at | Weak at |
+| --- | --- |
+| Quick tests: outlines, one sheet, a **Run** toggle | No attributes, no copies per part, no rotation limit per part, no batches |
+| The gap is one number, **Spacing** | Packs a little looser than OpenNest2, see [below](#how-it-works) |
+| Copies the sheet as often as needed | |
 
 ## Example
+
+<!-- player:opennest1 -->
 
 **Files to download:**
 
@@ -56,12 +65,12 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 | **Spacing** | Number | item | Gap to keep between placed parts **and from the sheet edge** (model units; 0 = OFF). See [How Spacing works](#how-spacing-works). _Default: 1._ |
 | **Placement** | Integer | item | How parts are pulled together: 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left. _Default: 1._ |
 | **Tolerance** | Number | item | 0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay. _Default: 0.1._ |
-| **Rotations** | Integer | item | Number of rotation angles to try per part (360/n degree steps). More is much slower on large sets. _Default: 4._ |
-| **Iterations** | Integer | item | Solver generations to evolve. You watch each one tighten in the preview; higher = tighter but slower. ~4–10 typical. _Default: 6._ |
-| **Seed** | Integer | item | Random seed for reproducible results. _Default: 1._ |
+| **Rotations** | Integer | item | Even steps of 360°/n that a part may turn. _Default: 4._ |
+| **Iterations** | Integer | item | Number of generations: how often all layouts are improved. More is tighter and slower. _Default: 6._ |
+| **Seed** | Integer | item | Start number of the random choices. The same number gives the same layout. _Default: 1._ |
 | **Reset** | Boolean | item | Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve. _Default: false._ |
 | **Run** | Boolean | item | TRUE = start the nesting solve (and re-solve on input change, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview). _Default: false._ |
-| **Input Order** | Boolean | item | **True**: parts are placed one after another in the order you supply them; only rotation and position are optimised. Usually packs less tightly. **False**: the solver chooses the order. See [Input order](sheets_and_clearance.md#input-order). _Default: false._ |
+| **Input Order** | Boolean | item | **True**: parts are placed one after another in the order you supply them; only rotation and position are optimised. Usually packs less tightly. **False**: the solver chooses the order. See [Fixed order](fixed_order.md). _Default: false._ |
 
 **Placement** in detail: *Box* aims for the smallest bounding rectangle, *Gravity* pulls the parts towards one side of the
 sheet, *Squeeze* aims for the smallest convex hull around all parts. *Bottom Left* puts every part
@@ -80,7 +89,27 @@ as far left as possible, then as low as possible.
 | **Transform** | Transform | Placement transform per part — apply it to your own input geometry and you get exactly the layout shown in the preview, Spacing included. |
 | **IDS** | Integer | Sheet id number, `-1` if the part did not fit. Such a part stays where you drew it. |
 
+## How it works
+
+The solver places the parts one after another, tries many orders and keeps the best layout. The page of OpenNest2 shows this step
+by step: [where a part can go](opennest2.md#where-can-a-part-go), [which place it takes](opennest2.md#which-place-is-taken) and
+[how the order gets better](opennest2.md#which-order-is-best).
+
+Three things are different here:
+
+- **The first angle that fits is taken.** OpenNest2 compares up to 12 angles for every part. OpenNest1 takes the angle from the
+  current order and only turns the part if it does not fit. Good angles are found by trying more orders, so more **Iterations**
+  matter more here.
+- **Sheets are made as needed.** One sheet is enough as input.
+- **Spacing is made here** and not in the Geometry and Sheets components.
+
+--8<-- "solver_live_opennest1.html"
+
+Run it with **Rotations** 4 and then 16, and compare the same parts on the page of [OpenNest2](opennest2.md#try-it).
+
 ## How Spacing works
+
+--8<-- "solver_spacing.html"
 
 OpenNest1 takes **raw** curves and surfaces, so it has no upstream [Geometry](geometry.md) or
 [Sheets](sheets.md) component to offset for it. It is therefore the **one** component that does its own

@@ -6,9 +6,20 @@ Places parts one after another, each at the best free position, then improves th
 All sheets must be the **same upright rectangle**, with the same holes. For other sheets use [OpenNest2](opennest2.md) or
 [OpenNestCollision](opennest_collision.md); [Which solver?](which_solver.md) compares the three.
 
+| Good at | Weak at |
+| --- | --- |
+| Many equal rectangular sheets, where the last sheet counts | Sheets of different size or shape: not possible |
+| Saying how long it may take, in **Seconds** | It always uses the whole time, also for easy jobs |
+| Large parts mixed with small ones, parts in holes | The same seed can give another layout: the time decides how far it gets |
+| Parts that may be turned over (**Mirror**) | A fixed order of the parts: not possible |
+
+[How it works](#how-it-works) shows the solver step by step, and you can [try it here](#try-it) without Rhino.
+
 --8<-- "constructive.html"
 
 ## Example
+
+<!-- player:opennest_constructive -->
 
 **Files to download:**
 
@@ -46,6 +57,61 @@ All sheets must be the **same upright rectangle**, with the same holes. For othe
 
 The same engine from code: [C++](../api/cpp/10_constructive.md), [C#](../api/csharp/10_constructive.md).
 
+## How it works
+
+Somebody who loads a car puts in the large suitcases first, each into the best corner that is left. If the last bag does not
+fit, one takes a few things out and tries again. The solver does the same.
+
+### 1. The best place for one part
+
+The solver starts from one corner of the sheet. For the next part it looks at every angle, and for every angle at all places where the
+part touches others or the edge (see [no-fit polygon](opennest2.md#where-can-a-part-go)). It takes the place where the part reaches
+least far into the sheet. That keeps the rest of the sheet free in one piece.
+
+--8<-- "solver_greedy.html"
+
+One such pass is quick, but it only sees the next part and never looks back.
+
+### 2. Not one layout, but many
+
+For the first quarter of the time the solver builds one layout after another, each time in another way:
+
+- another **order**: by area, by length, by both, or shuffled a little;
+- another **corner** to start from;
+- several **unfinished layouts at once**: it keeps up to eight and tries the next four parts on each. So a place that looks
+  second best now can still win later.
+
+The best layout needs the fewest sheets. With the same number of sheets, the one with the emptier last sheet wins.
+
+### 3. Improve the best one
+
+The other three quarters go into the **layout search**. It takes the best layout and changes it: a part moves to another sheet, two
+parts change places, a few are taken out and put back in another order or at another angle. Most changes make things worse and are thrown
+away. A slightly worse layout is sometimes kept for a while, because the way to a better one can lead through it.
+
+--8<-- "solver_improve.html"
+
+Switch **Layout Search** off and the solver spends all its time on step 2.
+
+### Try it
+
+--8<-- "solver_live_constructive.html"
+
+Some things to look for:
+
+- Give it 2 seconds, then 20. The first layout is there at once; the rest of the time improves it.
+- Add discs. They go into the frames and between the larger parts.
+- Run it twice with the same seed. The layouts can differ.
+
+### What to change first
+
+| You want | Change |
+| --- | --- |
+| One sheet less | **Seconds** 30 or 60, then **Threads** up to the number of your processor cores |
+| A quick look | **Seconds** 2 |
+| Parts along the grain | The part's own **Rotations** on Geometry: 1 or 2 |
+| Less offcut with a material that looks the same on both sides | **Mirror** on |
+
 ## Inputs
 
 | Parameter | Type | Access | Description |
@@ -80,7 +146,7 @@ In Grasshopper 1 they are on the component (click **Options**), in Grasshopper 2
 | --- | --- | --- | --- |
 | **Rotations** | 8 | 1 – 360 | Even steps of 360/n degrees each part may turn. 1 = parts are not turned. A part's own **Rotations** value wins: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
 | **Extra Angles** | On | Off · On | Also try a part drawn tilted with its smallest rectangle upright, and tilt a part that fits the sheet at none of these angles until it fits. Not used for parts with their own **Rotations** value, or when Rotations is 1. |
-| **Layout Search** | On | Off · On | On: a quarter of the time builds layouts, the rest improves the best one. Off: only builds layouts, with another order of the parts every time. |
+| **Layout Search** | On | Off · On | See [Improve the best one](#3-improve-the-best-one). On: a quarter of the time builds layouts, the rest improves the best one. Off: only builds layouts, with another order of the parts every time. |
 | **Seed** | 100 | 0 – 100000 | Another number gives another layout. |
 | **Threads** | 2 | 1 – 32 | Processor threads that search at the same time. |
 | **Element Holes** | Fill | Off · Fill | Nest smaller parts into the holes of larger ones. Holes of sheets always stay empty. |
