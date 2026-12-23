@@ -31,7 +31,7 @@ namespace opennest_2
             pManager.AddNumberParameter("Height Penalty", "Height Penalty", "Weight biasing parts toward the floor (z). <=0 uses the 1e8 default.", GH_ParamAccess.item, 1e8);
             pManager.AddIntegerParameter("Quantities", "Quantities", "Optional copies per part (defaults to 1 each).", GH_ParamAccess.list);
             pManager.AddBooleanParameter("Run", "Run", "Run the solve (can take seconds). Off by default.", GH_ParamAccess.item, false);
-            pManager.AddNumberParameter("Clearance", "Clearance", "Minimum gap kept between parts AND from the container walls, in model units. 0 = off (parts may touch). Rounded up to whole voxels (pitch = longest container axis / Resolution); also makes collision conservative at coarse Resolution.", GH_ParamAccess.item, 0.0);
+            pManager.AddNumberParameter("Clearance", "Clearance", "Smallest distance between parts and to the walls of the container, in model units. 0 = parts may touch, but never overlap. The real gap can be up to about one voxel larger (longest side of the container / Resolution).", GH_ParamAccess.item, 0.0);
             pManager[2].Optional = true;
             pManager[3].Optional = true;
             pManager[4].Optional = true;
@@ -186,11 +186,10 @@ namespace opennest_2
 
                 // Diagnostic: the actual voxel tray and which backend ran — so slow solves are easy to explain.
                 double pitch = Math.Max(cx, Math.Max(cy, cz)) / Math.Max(1, prm.voxel_resolution);
-                int gx = Math.Max(1, (int)Math.Round(cx / pitch)), gy = Math.Max(1, (int)Math.Round(cy / pitch)), gz = Math.Max(1, (int)Math.Round(cz / pitch));
-                int rc = clearance > 0 ? (int)Math.Ceiling(clearance / pitch) : 0;
+                int gx = Math.Max(1, (int)Math.Ceiling(cx / pitch - 1e-6)), gy = Math.Max(1, (int)Math.Ceiling(cy / pitch - 1e-6)), gz = Math.Max(1, (int)Math.Ceiling(cz / pitch - 1e-6));
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Remark,
-                    string.Format("placed {0}/{1} · {2} · tray {3}x{4}x{5} · {6} orient · gap {7}vx · {8:0} ms",
-                        placed, inst, used_gpu != 0 ? "GPU" : "CPU", gx, gy, gz, orientations, rc, sw.Elapsed.TotalMilliseconds));
+                    string.Format("placed {0}/{1} · {2} · tray {3}x{4}x{5} · {6} orient · gap {7:0.###} · {8:0} ms",
+                        placed, inst, used_gpu != 0 ? "GPU" : "CPU", gx, gy, gz, orientations, Math.Max(0.0, clearance), sw.Elapsed.TotalMilliseconds));
 
                 var outMeshes = new List<Mesh>(inst);
                 var outX = new List<Transform>(inst);

@@ -51,7 +51,7 @@ static class Program {
             num_orientations = 24,                     // 1, 4, 6 or 24 right-angle orientations
             height_penalty = 0,                        // 0 = default (1e8): fill from the floor up
             sort_by_volume = 1, threads = 2,
-            clearance = 2                              // gap between parts and to the walls, rounded up to voxels
+            clearance = 2                              // smallest distance between parts and to the walls
         };
         var tx = new double[n]; var ty = new double[n]; var tz = new double[n]; var rot = new double[9 * n];
         var box = new int[n]; var part = new int[n];
