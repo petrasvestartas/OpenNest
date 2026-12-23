@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.99.0.0] - 2026-12-23
 - **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into
   cutting lines in which every shared line appears once, joined to as few polylines as possible, and reports the length saved.
 - **New: OpenNestConstructive**, a third solver for flat parts, in Grasshopper 1, Grasshopper 2 and as **Engine** Constructive of the
@@ -27,6 +27,28 @@ GitHub Releases. Each entry describes what the release actually changed.
 - **OpenNest for Claude and other AI programs is on PyPI**, first version 0.1.1: `opennest-mcp` nests DXF, SVG and session files (.pb) or plain
   sizes without Rhino. See [Claude (MCP)](https://petrasvestartas.github.io/OpenNest/mcp/).
 - The OpenNest logo has its original narrow letters again, as outlines, so that it looks the same everywhere.
+
+### Commits
+- Release: Cut Lines, OpenNestConstructive, fast nesting of round parts, surfaces read right in Grasshopper 2
+- fix(command): a stopped solve says that parts are not placed yet, not that they do not fit
+- fix(command): ESC reaches the command through Rhino's own message loop
+- docs(figures): parts black on light sheets in both modes, one accent
+- fix(surfaces): read outline and holes from a copy, and check that they are complete
+- feat(command): ESC stops the OpenNest command and keeps the best layout; test for round parts
+- perf(nfp): part-in-hole and part-on-sheet fits without the edge by edge sweep; same layouts
+- docs: final example files, pictures and zips of OpenNestConstructive; check_docs reads inputs of shared base classes
+- docs: example files and pictures of OpenNestConstructive
+- fix(command): flat surfaces with curved edges and round holes
+- Cut Lines: shared lines in orange, clear on black parts and light sheets; solver comparison over ten seeds
+- docs: changelog of OpenNestConstructive
+- docs: OpenNestConstructive in Grasshopper and in the Rhino command, page that compares the solvers
+- docs: Cut Lines page with examples for Grasshopper 1 and 2, screenshots from Rhino 9, measured savings
+- fix: a cut without shared lines reports 0 saved, not -0
+- feat: OpenNestConstructive in Grasshopper 1, Grasshopper 2 and the OpenNest command, in all packages
+- feat: icon for the part-by-part solver; no compiler warnings in its bench and tests
+- docs: C++ and C# example 13, zero distance and common cut lines
+- feat: Cut Lines component for Grasshopper 1 and 2
+- feat: on_cut_lines, cutting lines for touching parts with every line only once
 
 ## [2.98.0.0] - 2026-12-23
 - Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
