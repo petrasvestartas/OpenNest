@@ -143,17 +143,9 @@ namespace OpenNestCore
         {
             var first = new Dictionary<(int, int), int>();   // place of a copy among all placed parts
             int count = 0;
-            var placed = new Lines { Counts = new int[0], Sizes = new int[0], XY = new double[0], Kinds = new int[0] };
-            var copies = new List<Lines>();
             for (int i = 0; i < outlines.Counts.Length; i++)
-                for (int copy = 0; copy < (moves == null ? 1 : moves[i].Count); copy++)
-                {
-                    first[(i, copy)] = count++;
-                    copies.Add(outlines.Rings(i, moves == null ? Transform.Identity : moves[i][copy]));
-                }
-            placed.Counts = copies.SelectMany(c => c.Counts).ToArray();
-            placed.Sizes = copies.SelectMany(c => c.Sizes).ToArray();
-            placed.XY = copies.SelectMany(c => c.XY).ToArray();
+                for (int copy = 0; copy < (moves == null ? 1 : moves[i].Count); copy++) first[(i, copy)] = count++;
+            Lines placed = outlines.Moved(moves);
 
             int[] at = Enumerable.Range(0, items.Count).Where(k => items[k].Label.state == 0).ToArray();
             int[] owner = at.Select(k => first[(items[k].Item.Part, items[k].Item.Copy)]).ToArray();
@@ -164,7 +156,7 @@ namespace OpenNestCore
         }
 
         // Polylines of all parts as the core takes them.
-        private sealed class Lines
+        internal sealed class Lines
         {
             public int[] Counts, Sizes, Kinds;
             public double[] XY;
@@ -197,8 +189,16 @@ namespace OpenNestCore
             private static bool Overlap(BoundingBox a, BoundingBox b)
                 => b.IsValid && a.Min.X <= b.Max.X && b.Min.X <= a.Max.X && a.Min.Y <= b.Max.Y && b.Min.Y <= a.Max.Y;
 
+            // Outlines and holes of all copies where they lie now, part after part.
+            public Lines Moved(List<List<Transform>> moves)
+            {
+                var copies = Counts.SelectMany((_, i) => moves == null ? new[] { Rings(i, Transform.Identity) } : moves[i].Select(t => Rings(i, t))).ToList();
+                return new Lines { Counts = copies.SelectMany(c => c.Counts).ToArray(), Sizes = copies.SelectMany(c => c.Sizes).ToArray(),
+                                   XY = copies.SelectMany(c => c.XY).ToArray() };
+            }
+
             // Outline and holes of one part after a move.
-            public Lines Rings(int part, Transform t)
+            private Lines Rings(int part, Transform t)
             {
                 int line = Counts.Take(part).Sum(), point = Sizes.Take(line).Sum();
                 var sizes = new List<int>();

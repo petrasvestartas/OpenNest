@@ -224,6 +224,17 @@ check(n == 1 and where == [0, -1] and out[0].parts == 1, "a copy that is left ou
 check(report(nested, sheets, on=[0, 3])[0] < 0, "a sheet that does not exist is an error")
 check(report([Polygon([(0, 0), (math.nan, 1), (1, 1)])], sheets)[0] < 0, "a point that is no number is an error")
 
+def sheets_of(rings):
+    out = ints([0] * len(rings))
+    n = lib.on_sheets_of_rings(len(rings), ints([len(r) for r in rings]), dbls([v for r in rings for p in r for v in p]), out)
+    return n, out[:len(rings)]
+
+
+square = lambda x, a: [(x, x), (x + a, x), (x + a, x + a), (x, x + a)]
+check(sheets_of([square(20, 10), square(0, 100), square(200, 50), square(60, 10), square(210, 5)]) == (2, [0, 0, 1, 0, 1]), "holes go to their sheet")
+check(sheets_of([square(0, 100), square(10, 50), square(20, 10)]) == (2, [0, 0, 1]), "a sheet in the hole of a sheet")
+check(sheets_of([square(0, 100), [(100, 0), (200, 0), (200, 100), (100, 100)]]) == (2, [0, 1]) and sheets_of([]) == (0, []), "sheets side by side")
+
 # Texts.
 names = ["Side, left", 'A "b"', "Küche", "3"]
 layout = [box(0, 0, 100, 100), box(100, 0, 200, 100), box(1200, 0, 1300, 100), box(-200, 0, -100, 100)]

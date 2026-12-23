@@ -101,19 +101,42 @@ std::vector<std::map<int, int>> copies_per_sheet(const ReportText& r) {
 
 } // namespace
 
-double material_area(const PartRings& rings) {
-    double sum = 0;
+namespace {
+
+// The rings around each ring. The middle of an edge decides, because corners may touch.
+std::vector<std::vector<int>> rings_around(const PartRings& rings) {
+    std::vector<double> area;
+    std::vector<Box> box(rings.size());
+    for (size_t i = 0; i < rings.size(); i++) { area.push_back(ring_area(view(rings[i]))); box[i].add(rings[i]); }
+    std::vector<std::vector<int>> out(rings.size());
     for (size_t i = 0; i < rings.size(); i++) {
         if (rings[i].size() < 6) continue;
-        // Inside how many others? The middle of an edge decides, because corners may touch.
         const double x = (rings[i][0] + rings[i][2]) / 2, y = (rings[i][1] + rings[i][3]) / 2;
-        const double own = ring_area(view(rings[i]));
-        int around = 0;
         for (size_t k = 0; k < rings.size(); k++)
-            around += k != i && ring_area(view(rings[k])) > own && inside_ring(view(rings[k]), x, y);
-        sum += around % 2 ? -own : own;
+            if (area[k] > area[i] && x >= box[k].x0 && x <= box[k].x1 && y >= box[k].y0 && y <= box[k].y1 && inside_ring(view(rings[k]), x, y))
+                out[i].push_back(static_cast<int>(k));
     }
+    return out;
+}
+
+} // namespace
+
+double material_area(const PartRings& rings) {
+    const auto around = rings_around(rings);
+    double sum = 0;
+    for (size_t i = 0; i < rings.size(); i++) sum += (around[i].size() % 2 ? -1 : 1) * ring_area(view(rings[i]));
     return sum;
+}
+
+std::vector<int> sheets_of_rings(const PartRings& rings) {
+    const auto around = rings_around(rings);
+    std::vector<int> sheet(rings.size(), -1);
+    int count = 0;
+    for (size_t i = 0; i < rings.size(); i++) if (around[i].size() % 2 == 0) sheet[i] = count++;
+    for (size_t i = 0; i < rings.size(); i++)
+        for (const int k : around[i])   // the innermost outline around the hole
+            if (around[i].size() % 2 == 1 && around[k].size() + 1 == around[i].size()) sheet[i] = sheet[k];
+    return sheet;
 }
 
 int sheet_around(const std::vector<PartRings>& sheets, const PartRings& lines) {

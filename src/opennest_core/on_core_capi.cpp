@@ -522,6 +522,14 @@ SheetReport from_c(const on_sheet_report& s) {
 
 } // namespace
 
+ON_API int on_sheets_of_rings(int count, const int* sizes, const double* xy, int* out_sheet) try {
+    if (count < 0 || (count > 0 && (!sizes || !xy || !out_sheet))) return ON_ERR_INPUT;
+    const PartRings rings = count > 0 ? rings_of(1, &count, sizes, xy)[0] : PartRings();
+    const std::vector<int> sheet = sheets_of_rings(rings);
+    std::copy(sheet.begin(), sheet.end(), out_sheet);
+    return sheet.empty() ? 0 : *std::max_element(sheet.begin(), sheet.end()) + 1;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
 ON_API int on_nest_report(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* part_sheets,
                           int sheet_count, const int* sheet_line_counts, const int* sheet_sizes, const double* sheet_xy,
                           int cut_count, const int* cut_sizes, const double* cut_xy, on_sheet_report* out, int* out_sheets,

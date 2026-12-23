@@ -18,6 +18,9 @@ struct SheetReport {
 // Area inside an odd number of rings.
 double material_area(const PartRings& rings);
 
+// The sheet every ring belongs to: outlines that lie in no other ring make a sheet, the rings in them are its holes.
+std::vector<int> sheets_of_rings(const PartRings& rings);
+
 // The largest rectangle parallel to the axes inside the sheet and outside the parts; holes of parts are free. It never
 // reaches into a part, and it is close to the largest: exact when all edges are parallel to the axes and there are few,
 // otherwise found on a grid of 1/256 of the sheet and then moved out to the edges around it.

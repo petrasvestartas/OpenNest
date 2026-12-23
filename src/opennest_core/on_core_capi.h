@@ -370,6 +370,11 @@ typedef struct on_sheet_report {
     int parts, starts;
 } on_sheet_report;
 
+// Sorts loose outlines and holes into sheets: a ring that lies in no other one, or in an even number of them, is a new
+// sheet, the others are its holes. out_sheet receives the sheet of every ring, counted in the order of the outlines.
+// Returns the number of sheets.
+ON_API int on_sheets_of_rings(int count, const int* sizes, const double* xy, int* out_sheet);
+
 // Numbers about a finished layout of any solver.
 //   parts   every placed or left-out copy where it lies now: outlines and holes per copy, points per polyline, all points
 //           x,y. part_sheets: its sheet, below 0 = left out. Null: the sheet around its middle, or left out
