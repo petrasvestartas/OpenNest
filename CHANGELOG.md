@@ -8,6 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- New component [Label](docs/components/label.md) for Grasshopper 1 and 2, and option **Labels** of the Rhino command: the number or your own name
+  on every nested part, as single lines for engraving. It lies inside the part, clear of holes and edges, is never mirrored, and gets smaller where
+  there is little room.
 - Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
 - Cut Lines: much shorter moves between the lines, 14 to 48 % less on our test nests, and no long jumps left over at the end. The number of
   lines and the length to cut stay the same. A closed curve may now start at another of its points.

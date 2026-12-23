@@ -69,6 +69,7 @@ are preserved. If the parts don't fit, extra sheet copies are added to the **rig
 | `opennest_sheets` | the frame of each used sheet |
 | `opennest_outlines` | placed part borders (+ holes), under a sublayer per source layer |
 | `opennest_attributes` | placed markings (text, curves, breps…), each keeping its own colour / material / name, under a sublayer per source layer |
+| `opennest_labels` | with **Labels** On: name of the part (its Rhino object name) or its number, from 1 in the order picked, as single lines in the part |
 
 Each placed part instance (outline + its attributes) is also put into its own **group**, so you can move a nested
 part as a unit.
@@ -78,6 +79,9 @@ part as a unit.
 ## Parameters
 
 Pick the engine first; the options below switch to match it. Values are **sticky** for the Rhino session.
+
+**Labels** (Off / On, default Off) is there for every engine: it writes the name or number into each placed part.
+Parts without room for a label are listed in the command line. See [Label](../components/label.md).
 
 ### Engine = NFP (no‑fit‑polygon + genetic algorithm)
 

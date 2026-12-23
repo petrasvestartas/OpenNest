@@ -35,6 +35,7 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [Bounding Box Edges](bbox_edges.md) | [bounding_box_edges.ghx](files/bbox_edges/bounding_box_edges.ghx) | no component |
 | [Simplify](simplify.md) | [simplify.ghx](files/simplify/simplify.ghx) | [simplify.ghz](files/examples_gh2/simplify/simplify.ghz) |
 | [Cut Lines](cut_lines.md) | [cut_lines.ghx](files/cut_lines/cut_lines.ghx) | [cut_lines.ghz](files/examples_gh2/cut_lines/cut_lines.ghz) |
+| [Label](label.md) | [label.ghx](files/label/label.ghx) | [label.ghz](files/examples_gh2/label/label.ghz) |
 
 ## Rhino command
 
