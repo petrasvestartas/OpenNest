@@ -58,6 +58,24 @@ internal static class Program
             return string.Join(" ", geo.boundary_sorted.Select(g => g[0].Item1)) == "0 2 4"
                 && string.Join(" ", geo.geometry_sorted.Select(g => g[1])) == "10 12 14";
         });
+        Test("boundary of a surface: missing, doubled and open edges are found", () =>
+        {
+            // a frame: vertices 0-3 the outline, 4-7 the hole
+            var frame = new List<(int, int, double)> { (0, 1, 17), (1, 2, 4), (2, 3, 17), (3, 0, 4), (4, 5, 15), (5, 6, 3), (6, 7, 15), (7, 4, 3) };
+            var good = new List<(double, bool)> { (42, true), (36, true) };
+            string Say(List<(int, int, double)> edges, params (double, bool)[] loops) => OpenNestCore.boundary_check.problem(edges, loops, 0.002);
+            var doubled = frame.ToList(); doubled[7] = doubled[0];   // one edge twice, another one missing
+            var shuffled = frame.AsEnumerable().Reverse().ToList();
+            var touching = new List<(int, int, double)> { (0, 1, 3), (1, 2, 3), (2, 0, 3), (0, 3, 1), (3, 4, 1), (4, 0, 1) };
+            return OpenNestCore.boundary_check.problem(frame, good, 0.002) == null
+                && Say(shuffled, (36, true), (42, true)) == null
+                && Say(doubled, (42, true), (36, true)) != null          // the defect of version 2.98
+                && Say(frame, (42, true)) != null                        // the hole is missing
+                && Say(frame, (42, true), (42, true)) != null            // the outline twice instead of the hole
+                && Say(frame, (42, true), (36, false)) != null
+                && Say(new List<(int, int, double)> { (0, 0, 5) }, (5, true)) == null   // a circle
+                && Say(touching, (12, true)) == null && Say(touching, (9, true), (3, true)) == null;
+        });
         return failed;
     }
 }

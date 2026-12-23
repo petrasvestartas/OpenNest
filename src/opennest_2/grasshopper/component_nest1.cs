@@ -620,7 +620,8 @@ namespace opennest_2
                 {
                     if (goo.CastTo<Brep>(out Brep brep) && brep != null)
                     {
-                        Curve[] rings = BrepBoundaryCurves(brep);
+                        Curve[] rings = BrepBoundaryCurves(brep, out string problem);
+                        if (rings == null) NoteOffsetFailure("A sheet was left out: " + problem + ".");
                         if (rings != null)
                             foreach (var c in rings) { var pl = CurveToClosedPolyline(c); if (pl != null) loops.Add(pl); }
                     }
@@ -724,24 +725,17 @@ namespace opennest_2
             return new Polyline[] { outlines[(int)outlines.Length - 1] };
         }
 
-        private Curve[] BrepBoundaryCurves(Brep B)
+        private Curve[] BrepBoundaryCurves(Brep B, out string problem)
         {
+            problem = "no outline";
             if (B == null || !B.IsValid) return null;
             double mtol = (Rhino.RhinoDoc.ActiveDoc != null) ? Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
             if (mtol <= 0) mtol = 0.001;
 
             if (B.Faces.Count == 1 && B.Faces[0].IsPlanar(mtol * 2.0))
             {
-                var naked = new List<Curve>();
-                foreach (BrepEdge edge in B.Edges)
-                    if (edge.Valence == EdgeAdjacency.Naked)
-                    {
-                        Curve c = edge.DuplicateCurve();
-                        if (c != null) naked.Add(c);
-                    }
-                if (naked.Count == 0) return null;
-                Curve[] joined = Curve.JoinCurves(naked, 2.1 * mtol);
-                return (joined != null && joined.Length > 0) ? joined : null;
+                Curve[] loops = nest_rhino_lib.outline_input.surface_loops(B, out problem);
+                return loops.Length > 0 ? loops : null;
             }
 
             Mesh[] meshArray = Mesh.CreateFromBrep(B);
@@ -775,6 +769,7 @@ namespace opennest_2
                 IGH_GeometricGoo goo = geo_[i];
                 if (goo == null || !goo.IsValid) { report.left_out(i.ToString(), "invalid"); continue; }
                 Curve[] ring = null;
+                string problem = "no outline";
                 string typeName = goo.TypeName;
                 // Circles, rectangles, arcs and the like are curves too; extrusions, boxes and SubDs are breps.
                 if (typeName != "Brep" && typeName != "Surface" && typeName != "Mesh" && typeName != "Curve")
@@ -783,7 +778,7 @@ namespace opennest_2
                 if (typeName == "Brep" || typeName == "Surface")
                 {
                     if (goo.CastTo<Brep>(out Brep brep))
-                        ring = BrepBoundaryCurves(brep);
+                        ring = BrepBoundaryCurves(brep, out problem);
                 }
                 else if (typeName == "Mesh")
                 {
@@ -818,7 +813,7 @@ namespace opennest_2
 
                 if (ring == null || ring.Length == 0 || ring.Any(c => c == null))
                 {
-                    report.left_out(i.ToString(), typeName == "Curve" ? "not a closed curve" : "no outline");
+                    report.left_out(i.ToString(), typeName == "Curve" ? "not a closed curve" : problem ?? "no outline");
                     continue;
                 }
                 report.used();
