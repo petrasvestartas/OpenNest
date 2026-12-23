@@ -21,7 +21,7 @@ this once:
 uvx opennest-mcp --version
 ```
 
-The first time it downloads the solvers, which can take a while. When it works, you see one line with a version, such as `opennest-mcp 0.2.0`.
+The first time it downloads the solvers, which can take a while. When it works, you see one line with a version, such as `opennest-mcp 0.2.2`.
 
 ### 2. Connect your program
 

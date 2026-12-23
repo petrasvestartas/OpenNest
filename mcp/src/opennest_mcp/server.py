@@ -447,7 +447,7 @@ async def nest(
     if result.cut:
         c = result.cut
         lines.append(
-            f"To cut: {c.length_after:g} instead of {c.length_before:g} {result.units}, {c.saved_percent:g} % saved. Starts: {c.starts_after} instead of {c.starts_before}. Shared edges are orange."
+            f"To cut: {c.length_after:g} instead of {c.length_before:g} {result.units}, {c.saved_percent:g} % saved. Starts: {c.starts_after} instead of {c.starts_before}. Shared edges are pink."
         )
     lines += [f"Written: {f}" for f in result.files] + result.notes
     lines += _placement_lines(result.placements, result.placements_left_out)

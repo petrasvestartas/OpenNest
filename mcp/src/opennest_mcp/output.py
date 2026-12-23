@@ -25,7 +25,7 @@ from .job import move
 
 WRITABLE = (".svg", ".dxf", ".pb", ".json", ".png")
 PART, SHEET, LINE, LIGHT = "#010101", "#F4F4F4", "#333333", "#FFFFFF"  # parts are black shapes with a light edge
-SHARED = "#FF4B1F"  # edges of two parts that are cut once
+SHARED = "#D81B60"  # edges of two parts that are cut once
 MAX_PICTURED = 12
 
 # ---------------------------------------------------------------------------------------------------- picture
@@ -92,7 +92,7 @@ def labels(job: Job) -> list[str]:
 
 
 def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850, cut: CutLines | None = None) -> bytes:
-    """All sheets in use, parts numbered by kind or with their short names. With cutting lines, the shared ones are orange."""
+    """All sheets in use, parts numbered by kind or with their short names. With cutting lines, the shared ones are pink."""
     use = layout.sheet_use(job, placed)
     label = labels(job)
     shown = use[:MAX_PICTURED]
@@ -129,7 +129,7 @@ def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850
                 canvas.curve(move(mark, p, dx, dy), LIGHT, 1.3)
             spot, room = _label_spot(part.outline, part.holes)
             if room * canvas.scale > 7:
-                canvas.text(move([spot], p, dx, dy)[0], label[p.part], min(16.0, room * canvas.scale * (0.9 if len(label[p.part]) < 3 else 0.7)), LIGHT)
+                canvas.text(move([spot], p, dx, dy)[0], label[p.part], min(canvas.size[0] / 45, room * canvas.scale * (0.9 if len(label[p.part]) < 3 else 0.7)), LIGHT)
         title = f"Sheet {u.sheet}: {u.parts} parts, {u.used_percent:g} % used"
         if k == len(shown) - 1 and len(use) > len(shown):
             title += f"  (+ {len(use) - len(shown)} more sheets)"
@@ -164,7 +164,7 @@ def picture_of_drawing(arranged: Arranged, width: int = 1100, height: int = 850)
     for i, part in enumerate(arranged.parts):
         spot, room = _label_spot(part.outline, part.holes)
         if room * canvas.scale > 6:
-            canvas.text(spot, str(i + 1), min(16.0, room * canvas.scale * 0.9), LIGHT)
+            canvas.text(spot, str(i + 1), min(canvas.size[0] / 45, room * canvas.scale * 0.9), LIGHT)
     for problem in arranged.problems[: layout.MAX_PROBLEMS]:
         x, y = canvas.at((problem.near[0], problem.near[1]))
         r = 9 * canvas.OVER

@@ -110,7 +110,8 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
         return opennest_collision(n_threads=data["threads"], **common)
     from compas_nest import opennest_constructive
 
-    return opennest_constructive(workers=data["threads"], **common)
+    # as in Grasshopper; the first layout, with every part that fits, is there after a fraction of a second
+    return opennest_constructive(workers=data["threads"], layout_search=True, **common)
 
 
 if __name__ == "__main__":

@@ -10,9 +10,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - Docs: [Claude (MCP)](docs/mcp.md) is now a guide. Installation step by step, and five recorded talks with Claude to play, with all settings
   and files.
-- `opennest-mcp`: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part
+- `opennest-mcp` 0.2.2: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part
   names of up to 4 characters are written on the parts in the picture. Tells Claude that sheets are filled in the order given, so a left-over
   piece goes first, and to offer a picture file where a terminal cannot show one.
+- `opennest-mcp` 0.2.2: `constructive` works as in Grasshopper, with the layout search. With a short time limit it now places every part that
+  has room; before, some were left out. Needs compas_nest 0.3.2.
 
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
