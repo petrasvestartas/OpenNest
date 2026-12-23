@@ -30,9 +30,9 @@
 .md-typeset .talk-more > :not(summary) { margin-left: 1rem; }
 
 /* the layout: black parts on white sheets in both themes */
-.md-typeset .talk-sheets { --cols: 1; display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: flex-end; }
-@media (min-width: 40em) { .md-typeset .talk-sheets[data-cols="2"] { --cols: 2; } }
-.md-typeset .talk-sheet { flex: none; width: calc((100% - (var(--cols) - 1) * 1rem) * var(--w) / var(--cols)); min-width: 7.5rem; max-width: none; margin: 0; text-align: left; }
+.md-typeset .talk-sheets { display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: flex-end; }
+.md-typeset .talk-sheet { flex: none; width: calc(100% * var(--w)); max-width: none; margin: 0; text-align: left; }
+@media (min-width: 40em) { .md-typeset .talk-sheets[data-cols="2"] .talk-sheet { width: calc((100% - 1rem) * var(--share)); } }
 .md-typeset .talk-sheets[data-cols="0"] .talk-sheet { max-width: calc(18rem * var(--ratio)); } /* a single sheet is not higher than 18rem */
 .md-typeset .talk-sheet figcaption { max-width: none; margin: 0 0 .25rem; font-style: normal; font-size: .62rem; line-height: 1.4; color: var(--md-default-fg-color--light); }
 .md-typeset .talk-sheet figcaption b { color: var(--md-default-fg-color); }
@@ -47,8 +47,19 @@
 .md-typeset .talk-file { display: inline-block; margin: 0 .5em .2em 0; font-family: var(--md-code-font-family, monospace); font-size: .64rem; }
 .md-typeset .talk-files { margin-top: .5em !important; }
 
+.md-typeset .talk-look { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: flex-start; }
+.md-typeset .talk-look img { flex: 0 1 auto; width: auto; max-height: 9rem; }
+.md-typeset .talk-fold { padding: .4rem 1rem; border-top: 1px solid var(--talk-line); border-radius: 0; }
+.md-typeset .talk-fold > .talk-steps { margin: 0; padding: .8rem 0 0; }
+@media (min-width: 40em) {
+  .md-typeset .talk-steps.talk-beside { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; }
+  .md-typeset .talk-beside > .talk-step { margin-right: 0; grid-column: var(--col); grid-row: var(--row); min-width: 0; }
+  .md-typeset .talk-steps.talk-beside > .talk-you { margin-left: 0; align-self: start; }
+  .md-typeset .talk-steps.talk-beside > .talk-claude { margin-right: 0; }
+}
+
 /* buttons */
-.md-typeset .talk-bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .55rem 1rem; background: var(--md-default-bg-color); }
+.md-typeset .talk-bar { position: relative; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .55rem 1rem; background: var(--md-default-bg-color); }
 .md-typeset .talk-line { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--talk-line); }
 .md-typeset .talk-line i { display: block; height: 100%; background: var(--talk-accent); transition: width .25s; }
 .md-typeset .talk-button { padding: .3rem .75rem; border: 1px solid var(--talk-line); border-radius: 4px; font-size: .66rem; font-weight: 600; line-height: 1.4; color: var(--md-default-fg-color); background: var(--md-default-bg-color); cursor: pointer; }
@@ -73,3 +84,9 @@
 }
 @media (prefers-reduced-motion: reduce) { .md-typeset .talk-line i { transition: none; } }
 @media print { .md-typeset .talk-step[hidden] { display: block; } .md-typeset .talk-bar, .md-typeset .talk-copy { display: none; } }
+
+/* folded blocks of the page: neutral */
+.md-typeset details.plain { border: 1px solid #9e9e9e; box-shadow: none; }
+.md-typeset .plain > summary { padding-left: .6rem; background: none; }
+.md-typeset .plain > summary::before { display: none; }
+.md-typeset .plain > summary::after { color: var(--md-default-fg-color); }

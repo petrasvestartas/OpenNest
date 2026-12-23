@@ -129,13 +129,14 @@ def label_spot(kind):
     return min((f for f in found if f[0] > 0.75 * most), key=lambda f: math.dist(f[1], middle))
 
 
-def drawing(uid, layout, use, names):
+def drawing(layout, use, names, stacked=False):
     """One SVG for each sheet in use. Parts are drawn once and placed with <use>."""
     kinds = layout["kinds"]
     spots = [label_spot(k) for k in kinds]
     short = all(len(k["name"]) <= 4 for k in kinds)  # the server writes short names on the parts, too
-    cols = 2 if len(use) > 1 and layout["sheets"][0]["width"] <= 1300 else 1
+    cols = 2 if len(use) > 1 and not stacked else 1
     widest = max(layout["sheets"][s["sheet"] - 1]["width"] for s in use)
+    total = sum(layout["sheets"][s["sheet"] - 1]["width"] for s in use)
     out = []
     for n, u in enumerate(use):
         sheet = layout["sheets"][u["sheet"] - 1]
@@ -146,7 +147,7 @@ def drawing(uid, layout, use, names):
             k, (room, (cx, cy)) = kinds[p["part"] - 1], spots[p["part"] - 1]
             a = math.radians(p["angle"])
             lx, ly = cx * math.cos(a) - cy * math.sin(a) + p["x"], cx * math.sin(a) + cy * math.cos(a) + p["y"]
-            size = min(room * 1.1, widest * 0.026 * (1.6 if cols == 2 else 1))
+            size = min(room * 1.1, widest * 0.026 * (1.6 if cols == 2 or stacked else 1))
             place = f'<g class="talk-part" style="--n:{i}"><g transform="translate({num(p["x"])} {num(-p["y"])}) rotate({num(-p["angle"])})">'
             place += f'<path d="{path([k["outline"], *k.get("holes", [])])}"/>'
             if k.get("marks"):
@@ -161,7 +162,7 @@ def drawing(uid, layout, use, names):
         label = f"Sheet {n + 1}, {num(w)} x {num(h)}"
         pad = widest * 0.004
         out.append(
-            f'<figure class="talk-sheet" style="--w:{num(round(w / widest, 4))};--ratio:{num(round(w / h, 3))}"><figcaption><b>{label}</b> {u["parts"]} parts, {num(u["used_percent"])} % used</figcaption>'
+            f'<figure class="talk-sheet" style="--w:{num(round(w / widest, 4))};--share:{num(round(w / total, 4))};--ratio:{num(round(w / h, 3))}"><figcaption><b>{label}</b> {num(u["used_percent"])} % used</figcaption>'
             f'<svg viewBox="{num(-pad)} {num(-h - pad)} {num(w + 2 * pad)} {num(h + 2 * pad)}" role="img" aria-label="{label}, {u["parts"]} parts, {num(u["used_percent"])} percent used">'
             f'<rect class="talk-ground" x="0" y="{num(-h)}" width="{num(w)}" height="{num(h)}"/>{"".join(body)}</svg></figure>'
         )
@@ -182,6 +183,7 @@ def files(names, folder="../assets/mcp/sessions/"):
 
 def fragment(s):
     items = []
+    beside = s.get("beside")  # show the talk in two columns, a new one after this many steps
     for i, x in enumerate(s["steps"]):
         if x["who"] == "you":
             items.append(step("you", "You", f"<p>{esc(x['text'])}</p>", " data-copy"))
@@ -199,15 +201,21 @@ def fragment(s):
                 body += '<div class="talk-table"><table class="talk-t"><thead><tr>' + "".join(f"<th>{esc(c)}</th>" for c in head) + "</tr></thead><tbody>"
                 body += "".join("<tr>" + "".join(f"<td>{esc(str(c))}</td>" for c in r) + "</tr>" for r in rows) + "</tbody></table></div>"
             if x.get("layout"):
-                body += drawing(f"{s['id']}{i}", x["layout"], x["use"], x["names"])
-            elif x.get("picture"):
-                body += f'<img src="../assets/mcp/sessions/{x["picture"]}" alt="{esc(x["alt"])}" width="{x["size"][0]}" height="{x["size"][1]}" loading="lazy">'
+                body += drawing(x["layout"], x["use"], x["names"], bool(beside))
+            elif x["tool"] == "inspect_parts":
+                body = body.replace('<div class="talk-table">', '<div class="talk-look"><div class="talk-table">') + f'<img src="../assets/mcp/sessions/{x["picture"]}" alt="{esc(x["alt"])}" width="{x["size"][0]}" height="{x["size"][1]}" loading="lazy"></div>'
             if x.get("files"):
                 body += f'<p class="talk-files">Written: {files(x["files"])}</p>'
             items.append(step("answer", f'OpenNest answers <span>after {esc(x["took"])}</span>', body))
     inputs = f"Drawing: {files(s['inputs'])} " if s.get("inputs") else ""
     foot = f'<p class="talk-foot">{inputs}<span>{esc(s["note"])} <a href="../assets/mcp/sessions/{s["id"]}.json" download>Recording</a></span></p>'
-    return f'<section class="talk" id="talk-{s["id"]}" data-talk aria-label="{esc(s["title"])}"><ol class="talk-steps">{"".join(items)}</ol>{foot}</section>\n'
+    fold = s.get("fold")
+    if fold:
+        foot = f'<details class="talk-more talk-fold"><summary>{esc(fold["title"])}</summary><ol class="talk-steps">{"".join(items[fold["from"]:])}</ol></details>' + foot
+        items = items[: fold["from"]]
+    if beside:
+        items = [x.replace("<li ", f'<li style="--col:{i // beside + 1};--row:{i % beside + 1}" ', 1) for i, x in enumerate(items)]
+    return f'<section class="talk" id="talk-{s["id"]}" data-talk aria-label="{esc(s["title"])}"><ol class="talk-steps{" talk-beside" if beside else ""}">{"".join(items)}</ol>{foot}</section>\n'
 
 
 if __name__ == "__main__":

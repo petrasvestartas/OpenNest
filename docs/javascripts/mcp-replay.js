@@ -27,7 +27,7 @@
 
   const setup = (talk) => {
     talk.dataset.ready = "";
-    const steps = [...talk.querySelectorAll(".talk-step")];
+    const list = talk.querySelector(".talk-steps"), steps = [...list.children];
     let shown = 1, timer = 0, playing = false;
 
     const status = el("span", { className: "talk-status" });
@@ -54,8 +54,9 @@
       paint();
       const time = placeParts(step);
       if (!calm.matches && step.animate) step.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
-      const top = step.getBoundingClientRect().top, bottom = step.getBoundingClientRect().bottom, room = innerHeight - 90;
-      if (bottom > room || top < 70) scrollBy({ top: Math.min(top - 90, bottom - room), behavior: calm.matches ? "auto" : "smooth" });
+      /* keep the step and the buttons below the talk in view; of a step higher than the window show its top */
+      const top = step.getBoundingClientRect().top - 90, bottom = list.nextSibling.getBoundingClientRect().bottom + 12 - innerHeight;
+      if (bottom > 0 || top < 0) scrollBy({ top: Math.min(top, bottom), behavior: calm.matches ? "auto" : "smooth" });
       return Math.max(time + 2500, 1500 + words(step) * 230);
     };
     const run = () => {
@@ -74,7 +75,7 @@
     const back = button("Back", goBack), next = button("Next", goNext);
     const all = button("Show all", () => { stop(); shown = steps.length; paint(); }, "talk-all");
 
-    talk.insertBefore(el("div", { className: "talk-bar" }, el("div", { className: "talk-line" }, line), play, back, next, status, all), talk.querySelector(".talk-foot"));
+    list.after(el("div", { className: "talk-bar" }, el("div", { className: "talk-line" }, line), play, back, next, status, all));
     talk.addEventListener("keydown", (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest("pre, .talk-table")) return;
       if (e.key === "ArrowRight") goNext(); else if (e.key === "ArrowLeft") goBack(); else return;
