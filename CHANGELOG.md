@@ -8,6 +8,19 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- New component [Geometry (Solids)](docs/components/geometry_solids.md) for Grasshopper 1 and 2: a model of flat plates in, parts for the
+  solver out. Every plate is laid flat, equal plates are copies of one part, every thickness gets its own sheets, one row per thickness, and
+  the numbers on the plates in the model are those of **Label** on the sheets. Bent plates, pockets, open solids and meshes are left out with
+  a message that says why.
+- The Rhino command takes closed solids in the same way. With **Labels** on, the plates in the model get the same numbers or names.
+- Grasshopper 2: OpenNest2, OpenNestCollision and OpenNestConstructive take several Geometry branches. With **Batch** on (default) each one
+  gets its own sheets, as in Grasshopper 1. Before, all branches were nested together on one set of sheets.
+- Grasshopper 2: the solvers give out only sheets that hold parts, as in Grasshopper 1.
+- Grasshopper 2: OpenNest1 gives the same layout as in Grasshopper 1. It simplified the outlines and used other distances before.
+- Files in metres: curved outlines were read with an accuracy of 1 mm, the usual tolerance of such a file. They are now read to 0.025 mm.
+  Files in millimetres and inches give the same outlines as before.
+- C API: `on_plates_create`, `on_plates_counts`, `on_plates_solids`, `on_plates_parts`, `on_plates_destroy`, `on_nest_batch_rows`,
+  `on_nest_batch_move` (core, version 8).
 - New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,
   cut length and starts, where every part lies and what is left out, as text and as CSV file. The Rhino command prints a short version when it
   is done. C API: `on_nest_report`, `on_report_text`, `on_sheets_of_rings` (core, version 7).
