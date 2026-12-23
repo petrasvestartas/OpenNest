@@ -359,8 +359,7 @@ a[href*="ko-fi.com"] img:hover {
 }
 .md-typeset .worldmap-img { width: 100%; height: auto; display: block; }
 
-/* Generated figures (tools/gen_figures.py, included with --8<-- from docs/_figures). All colours come from the
-   theme, so the same drawing works in light and dark mode. Panels stack on narrow screens. */
+/* Generated figures (tools/gen_figures.py, included with --8<-- from docs/_figures). Panels stack on narrow screens. */
 .md-typeset .fig { margin: 1.5em 0; width: 100%; max-width: 100%; text-align: left; }
 .md-typeset .fig-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 1.5rem; }
 .md-typeset .fig-wide .fig-panels { grid-template-columns: 1fr; }
@@ -372,20 +371,20 @@ a[href*="ko-fi.com"] img:hover {
 .md-typeset .fig-panel svg { display: block; width: 100%; height: auto; overflow: visible; }
 .md-typeset .fig-3d svg { max-width: 24rem; }
 .md-typeset .fig figcaption { max-width: none; margin: 0.6em 0 0; font-style: normal; font-size: 0.7rem; color: var(--md-default-fg-color--light); }
-.f-sheet   { fill: none; stroke: currentColor; stroke-width: 1; }
-.f-margin  { fill: none; stroke: currentColor; stroke-opacity: 0.5; stroke-width: 0.7; stroke-dasharray: 3 2; }
-.f-keepout { fill: currentColor; fill-opacity: 0.55; }
-.f-part    { fill: currentColor; fill-opacity: 0.1; fill-rule: evenodd; stroke: currentColor; stroke-width: 0.6; stroke-linejoin: round; }
-.f-part.f-accent { fill: var(--md-accent-fg-color); fill-opacity: 0.35; stroke: var(--md-accent-fg-color); }
+/* Parts black on light sheets in both modes, like the screenshots; one accent where a figure compares two groups. */
+.f-sheet, .f-ground { fill: #f4f4f4; }
+.f-sheet   { stroke: #9e9e9e; stroke-width: 1; }
+.f-margin  { fill: none; stroke: #757575; stroke-width: 0.7; stroke-dasharray: 3 2; }
+.f-keepout { fill: #bdbdbd; }
+.f-part    { fill: #111; fill-rule: evenodd; stroke: #f4f4f4; stroke-width: 0.6; stroke-linejoin: round; }
+.f-part.f-accent, .f-dot { fill: var(--md-accent-fg-color); }
 .f-outline { fill: none; stroke: var(--md-accent-fg-color); stroke-width: 1.6; stroke-linejoin: round; }
-.f-dot     { fill: var(--md-accent-fg-color); }
-.f-grain   { fill: none; stroke: currentColor; stroke-width: 1.4; }
-.f-box     { fill: none; stroke: currentColor; stroke-opacity: 0.5; stroke-width: 0.4; }
-.f-solid   { fill: var(--md-default-bg-color); }
-.f-face    { fill: currentColor; stroke: currentColor; stroke-width: 0.3; stroke-linejoin: round; }
+.f-grain   { fill: none; stroke: #fff; stroke-width: 1.4; }
+.f-box     { fill: none; stroke: #9e9e9e; stroke-width: 0.4; }
+.f-face    { stroke: #f4f4f4; stroke-width: 0.3; stroke-linejoin: round; }
+.f-top { fill: #444; } .f-left { fill: #262626; } .f-right { fill: #0d0d0d; }
 .f-face.f-accent { fill: var(--md-accent-fg-color); }
-.f-top { fill-opacity: 0.08; } .f-left { fill-opacity: 0.2; } .f-right { fill-opacity: 0.35; }
-.f-face.f-accent.f-top { fill-opacity: 0.35; } .f-face.f-accent.f-left { fill-opacity: 0.55; } .f-face.f-accent.f-right { fill-opacity: 0.8; }
+.f-face.f-accent.f-left { filter: brightness(0.85); } .f-face.f-accent.f-right { filter: brightness(0.7); }
 
 /* Screenshots of a definition (canvas) and of its result in Rhino. The pictures have a light background in both modes. */
 .md-typeset .shot { margin: 1.2em 0; width: 100%; max-width: 100%; text-align: left; }

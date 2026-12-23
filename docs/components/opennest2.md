@@ -23,7 +23,7 @@ Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each par
     </figure>
 
     <figure class="shot" markdown>
-    [![80 coloured parts nested on one sheet](img/opennest2/opennest2_rhino.webp)](img/opennest2/opennest2_rhino.webp){ target=_blank }
+    [![80 parts nested on one sheet](img/opennest2/opennest2_rhino.webp)](img/opennest2/opennest2_rhino.webp){ target=_blank }
     <figcaption markdown>80 parts on one sheet. Small parts also fill the hole of the frame. No **Offset** is set, so the parts touch.</figcaption>
     </figure>
 
@@ -35,7 +35,7 @@ Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each par
     </figure>
 
     <figure class="shot" markdown>
-    [![Coloured parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
+    [![Parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
     <figcaption markdown>The last few parts need a second sheet. With **Offset** 10 on Geometry, the parts are at least 20 apart.</figcaption>
     </figure>
 

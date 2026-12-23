@@ -84,9 +84,9 @@ namespace opennest_2
                 if (breps[i].Faces[0].IsPlanar(nest_rhino_lib.outline_input.tolerance()*2) == false)
                     this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Input must be a planar surface");
 
-                List<Polyline> surface_polylines = nest_rhino_lib.outline_input.sheet_loops(nest_rhino_lib.outline_input.surface_loops(breps[i]), out _);
+                List<Polyline> surface_polylines = nest_rhino_lib.outline_input.sheet_loops(nest_rhino_lib.outline_input.surface_loops(breps[i], out string problem), out _);
                 if (surface_polylines.Count > 0) plines_list.Add(surface_polylines);
-                else AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + i + " has no boundary (a closed solid?) and was left out.");
+                else AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Surface " + i + " was left out: " + (problem ?? "no usable outline") + ".");
 
             }
             

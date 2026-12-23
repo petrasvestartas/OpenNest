@@ -8,6 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into
+  cutting lines in which every shared line appears once, joined to as few polylines as possible, and reports the length saved.
 - **New: OpenNestConstructive**, a third solver for flat parts, in Grasshopper 1, Grasshopper 2 and as **Engine** Constructive of the
   `OpenNest` command. It places part after part on equal rectangular sheets and improves the layout until the time you give is over.
   Holes, rotation limits per part, batches and NestOptions work as with the other solvers; parts can also be turned over (option
@@ -18,6 +20,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   frames that took minutes takes seconds. The layouts are the same.
 - ESC stops the `OpenNest` command while it nests and keeps the best layout so far. Before, the command could not be stopped.
 - The `OpenNest` command shows the progress of the Collision engine as well.
+- Fixed: in Grasshopper 2, Geometry (Surfaces) and Sheets (Surfaces) could read a surface wrongly the first time, so that a part was left
+  out or lost its hole and other parts were placed on it. Every surface is now checked: outline and holes must be its complete boundary,
+  otherwise it is left out and the warning names it. Grasshopper 1 has the same check.
 - Fixed: the `OpenNest` command stopped without a message when a flat surface with a curved edge, such as a round hole, was selected.
 - **OpenNest for Claude and other AI programs is on PyPI**, first version 0.1.1: `opennest-mcp` nests DXF, SVG and session files (.pb) or plain
   sizes without Rhino. See [Claude (MCP)](https://petrasvestartas.github.io/OpenNest/mcp/).

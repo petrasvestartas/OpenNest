@@ -140,12 +140,14 @@ A part grown by its own offset also stays away from the sheet edge. The real dis
 --8<-- "clearance.html"
 
 <figure class="shot" markdown>
-[![Coloured parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
+[![Parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
 <figcaption markdown>A real nest with **Offset** 10 on Geometry: every gap between two parts is 20 or more. No offset is set on Sheets, so the parts are 10 from the edge.</figcaption>
 </figure>
 
 For a gap `G` between parts and a distance `E` to the edge, use Geometry Offset = `G / 2` and Sheets Offset = `E - G / 2`.
 You always get your original curves back, never the grown ones.
+
+With Offset 0 parts touch. [Cut Lines](cut_lines.md) then cuts the lines they share only once.
 
 [OpenNest1](opennest1.md) has no Geometry and Sheets components in front of it. Its **Spacing** input is the gap itself:
 Spacing 10 keeps parts 10 apart and 10 away from the edge.

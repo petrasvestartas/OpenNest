@@ -40,19 +40,42 @@ namespace nest_rhino_lib
             return Grasshopper.Kernel.GH_Convert.ToCurve(goo, ref curve, Grasshopper.Kernel.GH_Conversion.Both) ? curve : null;
         }
 
-        // Boundary loops of a surface: the naked edges, joined. Empty when there are none (a closed solid).
-        public static Curve[] surface_loops(Brep brep)
+        // Outline and holes of a surface: the naked edges, joined. problem says why a surface cannot be used, then there
+        // are no loops; a part is never made from half of its boundary.
+        //
+        // Always reads a copy of its own. RhinoCommon fills the list behind brep.Edges the first time somebody asks for
+        // it, without a lock. When Grasshopper 2 uses the surface on two threads at that moment, both fill the same
+        // list: some edges are in it twice, others not at all, and it stays like that.
+        public static Curve[] surface_loops(Brep brep, out string problem)
         {
+            problem = "empty";
             if (brep == null) return new Curve[0];
-            var edges = new List<Curve>();
-            foreach (BrepEdge edge in brep.Edges)
-                if (edge.Valence == EdgeAdjacency.Naked)
+            for (int attempt = 0; attempt < 2; attempt++)
+                using (Brep own = brep.DuplicateBrep())
                 {
-                    Curve curve = edge.DuplicateCurve();
-                    if (curve != null) edges.Add(curve);
+                    if (own == null || own.Faces.Count == 0) return new Curve[0];
+                    Curve[] loops = read_loops(own, attempt > 0, out problem);
+                    if (problem == null) return loops;
                 }
-            if (edges.Count == 0) return new Curve[0];
-            return Curve.JoinCurves(edges, 2.1 * tolerance()) ?? new Curve[0];
+            return new Curve[0];
+        }
+
+        // by_face: the loops as the face has them, closed even when the ends of its edges are not exactly together.
+        private static Curve[] read_loops(Brep brep, bool by_face, out string problem)
+        {
+            List<BrepEdge> naked = brep.Edges.Where(e => e.Valence == EdgeAdjacency.Naked).ToList();
+            problem = "no boundary, a closed solid?";
+            if (naked.Count == 0) return new Curve[0];
+
+            double join = 2.1 * tolerance();
+            Curve[] loops = by_face && brep.Faces.Count == 1
+                ? brep.Loops.Select(l => l.To3dCurve()).Where(c => c != null).ToArray()
+                : Curve.JoinCurves(naked.Select(e => e.DuplicateCurve()).Where(c => c != null), join) ?? new Curve[0];
+            string why = OpenNestCore.boundary_check.problem(
+                naked.Select(e => (e.StartVertex.VertexIndex, e.EndVertex.VertexIndex, e.GetLength())).ToList(),
+                loops.Select(c => (c.GetLength(), c.IsClosed)).ToList(), join);
+            problem = why == null ? null : "its boundary cannot be read: " + why;
+            return loops;
         }
 
         // The loops of one sheet as closed polylines. Straight-sided loops are taken as they are. Curved ones become

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "box_packing.h"
+#include "cut_lines.h"
 #include "inscribed_circle.h"
 #include "nest_job.h"
 #include "oriented_box.h"
@@ -32,7 +33,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 3; }
+ON_API int on_core_version(void) { return 4; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -392,3 +393,28 @@ ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const
                                 const int* sheet, const int* mirrored, int sheets_used) {
     return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used, mirrored); return 0; });
 }
+
+// ---- cutting -----------------------------------------------------------------------------------------
+
+ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets,
+                        double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources,
+                        int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report) try {
+    if (count < 0 || (count > 0 && (!sizes || !xy)) || !report || std::isnan(tolerance)) return ON_ERR_INPUT;
+    CutReport r;
+    const auto lines = cut_lines(count, sizes, xy, kinds, sheets, tolerance, order ? CutOrder::Travel : CutOrder::Input, r);
+    const int n = static_cast<int>(lines.size());
+    const int shared = static_cast<int>(r.shared.size() / 2);
+    int points = 0;
+    for (const CutLine& l : lines) points += static_cast<int>(l.points.size());
+    *report = {r.length_before, r.length_after, r.sheet_edge, r.travel, r.tolerance, r.starts_before, n, points, shared};
+    if (n > max_lines || points > max_points || shared > max_shared) return -n;
+    if (n > 0 && (!out_sizes || !out_sheets || !out_sources || !out_points || (shared > 0 && !out_shared))) return ON_ERR_INPUT;
+    std::copy(r.shared.begin(), r.shared.end(), out_shared);
+    for (int k = 0; k < n; k++) {
+        out_sizes[k] = static_cast<int>(lines[k].points.size());
+        out_sheets[k] = lines[k].sheet;
+        out_sources[k] = lines[k].source;
+        out_points = std::copy(lines[k].points.begin(), lines[k].points.end(), out_points);
+    }
+    return n;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }

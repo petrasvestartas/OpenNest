@@ -111,8 +111,9 @@ namespace opennest_2
         // Brep/Surface yields its boundary loops (naked edges joined -> outer + holes); a Mesh yields its
         // XY outline. Lets the parts input accept curves AND planar surfaces in the same port (no separate
         // "Geometry Srf" needed, no "Data conversion failed from Surface to Curve").
-        private static IEnumerable<Curve> GooToCurves(IGH_GeometricGoo goo)
+        private static IEnumerable<Curve> GooToCurves(IGH_GeometricGoo goo, out string problem)
         {
+            problem = null;
             var outc = new List<Curve>();
             if (goo == null) return outc;
             string tn = goo.TypeName;
@@ -121,7 +122,7 @@ namespace opennest_2
             {
                 if (goo.CastTo<Brep>(out Brep brep) && brep != null && brep.IsValid)
                 {
-                    outc.AddRange(nest_rhino_lib.outline_input.surface_loops(brep));
+                    outc.AddRange(nest_rhino_lib.outline_input.surface_loops(brep, out problem));
                 }
             }
             else if (tn == "Mesh")
@@ -138,7 +139,7 @@ namespace opennest_2
             {
                 Curve crv = nest_rhino_lib.outline_input.as_curve(goo);
                 if (crv != null) outc.Add(crv);
-                else if (goo.CastTo<Brep>(out Brep solid)) outc.AddRange(nest_rhino_lib.outline_input.surface_loops(solid));
+                else if (goo.CastTo<Brep>(out Brep solid)) outc.AddRange(nest_rhino_lib.outline_input.surface_loops(solid, out problem));
             }
             return outc;
         }
@@ -224,8 +225,9 @@ namespace opennest_2
                 {
                     string where = geo_current.Paths[j] + " " + k;
                     if (outline_branch[k] == null) { report.left_out(where, "empty"); continue; }
-                    string problem = "no outline";
-                    foreach (Curve curve in GooToCurves(outline_branch[k]))
+                    List<Curve> outlines = GooToCurves(outline_branch[k], out string problem).ToList();
+                    if (problem == null) problem = "no outline";
+                    foreach (Curve curve in outlines)
                     {
                         string p = nest_rhino_lib.outline_input.problem(curve);
                         if (p != null) { if (problem != null) problem = p; curve_list.Add(null); continue; }   // null keeps the place

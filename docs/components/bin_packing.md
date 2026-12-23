@@ -15,7 +15,7 @@ Packs 3D boxes into one or more containers.
 </figure>
 
 <figure class="shot" markdown>
-[![Coloured boxes packed in a large box](img/bin_packing/box_packing_rhino.webp)](img/bin_packing/box_packing_rhino.webp){ target=_blank }
+[![Boxes packed in a large box](img/bin_packing/box_packing_rhino.webp)](img/bin_packing/box_packing_rhino.webp){ target=_blank }
 <figcaption markdown>The boxes in the container (outline).</figcaption>
 </figure>
 
@@ -25,7 +25,7 @@ Packs 3D boxes into one or more containers.
 </figure>
 
 <figure class="shot" markdown>
-[![Coloured rectangles packed in containers](img/bin_packing/box_packing_2d_rhino.webp)](img/bin_packing/box_packing_2d_rhino.webp){ target=_blank }
+[![Rectangles packed in containers](img/bin_packing/box_packing_2d_rhino.webp)](img/bin_packing/box_packing_2d_rhino.webp){ target=_blank }
 <figcaption markdown>The rectangles in their containers.</figcaption>
 </figure>
 

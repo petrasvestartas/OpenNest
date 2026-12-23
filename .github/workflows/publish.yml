@@ -531,7 +531,7 @@ jobs:
             $gh2 = @(Get-RelFiles $root | Where-Object { $_ -like "*opennest_gh2.rhp" }) -join ", "
             $wantGh2 = @{ "yak_win_rh9" = "opennest_gh2.rhp"; "yak_mac_rh9" = "grasshopper2/opennest_gh2.rhp" }[$stage]
             if ($gh2 -ne "$wantGh2") { throw "$($y.Name): Grasshopper 2 plug-in expected at '$wantGh2', found '$gh2'" }
-            if ($wantGh2 -and [regex]::Matches((Get-Content "$root/manifest.yml" -Raw), '(?m)^\s*- ioid:').Count -lt 22) { throw "$($y.Name): the ids of the Grasshopper 2 components are missing in manifest.yml" }
+            if ($wantGh2 -and [regex]::Matches((Get-Content "$root/manifest.yml" -Raw), '(?m)^\s*- ioid:').Count -lt 23) { throw "$($y.Name): the ids of the Grasshopper 2 components are missing in manifest.yml" }
             # A multi-targeted package whose two .gha are byte-identical is one runtime shipped twice.
             if ($isMulti) {
               $h = @($wantFolders | ForEach-Object { (Get-FileHash "$root/$_/opennest_2.gha" -Algorithm SHA256).Hash })

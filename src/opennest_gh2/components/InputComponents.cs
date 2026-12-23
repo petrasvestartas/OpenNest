@@ -65,9 +65,24 @@ namespace opennest_gh2.components
             outputs.AddCurve("Polylines", "P", "Generated sheet outlines.", Access.Twig);
         }
 
+        // Outline and holes of every surface of input 0. One that cannot be used has none, and the warning names it.
+        internal static List<Curve[]> SurfaceLoops(IDataAccess access)
+        {
+            var report = new input_report();
+            var all = new List<Curve[]>();
+            foreach (Brep brep in NestGh2Util.All<Brep>(access, 0))
+            {
+                all.Add(outline_input.surface_loops(brep, out string problem));
+                if (problem == null) report.used(); else report.left_out((all.Count - 1).ToString(), problem);
+            }
+            string leftOut = report.text("surfaces were");
+            if (leftOut != null) access.AddWarning("Surfaces left out", leftOut);
+            return all;
+        }
+
         protected override void Process(IDataAccess access)
         {
-            var loops = NestGh2Util.All<Brep>(access, 0).Select(outline_input.surface_loops).ToList();
+            var loops = SurfaceLoops(access).Where(l => l.Length > 0).ToList();
             SheetsComponent.SetSheets(access, loops, new List<int>(),
                 NestGh2Util.First(access, 1, 100), NestGh2Util.First(access, 2, 0.1), NestGh2Util.First(access, 3, 0.0));
         }
@@ -88,10 +103,7 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            var parts = NestGh2Util.All<Brep>(access, 0).Select(b => outline_input.surface_loops(b).Where(c => c.IsClosed).ToArray()).ToList();
-            int leftOut = parts.Count(p => p.Length == 0);
-            if (leftOut > 0) access.AddWarning("Surfaces left out", leftOut + " surface(s) are empty or have no boundary (a closed solid?) and were left out.");
-            SetParts(access, parts, null, false);
+            SetParts(access, SheetsSurfacesComponent.SurfaceLoops(access), null, false);
         }
     }
 }
