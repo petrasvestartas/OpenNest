@@ -467,50 +467,58 @@ static double leastWidth(const double* ring, int n) {
     return std::isfinite(least) ? least : 0.0;
 }
 
-// True when the reduced ring `few` has closed a notch of `ring` that is at least `enter` wide: a slot no wider than
-// the allowance lies wholly within the allowance, so a reduced outline may bridge it. What the reduced ring adds to a
-// part (takes from a hole) comes in pieces. A piece along a curve has about half of its outline on the reduced ring; a
-// filled notch has only its mouth there and the rest on the ring as drawn. Its width is about twice its area by the
-// length of its outline.
+// True when the reduced ring `few` has closed a notch of `ring` that is at least `enter` wide. A slot no wider than the
+// allowance lies wholly within the allowance, so a reduced outline may bridge it or cut across it. Corners of the
+// drawn ring that end up under the reduced one (a hole: outside it) are buried. A run of buried corners that turns by
+// 60 degrees or more towards the free side is a notch; along a curve such a run turns the other way or hardly at all.
+// The width of the notch is about twice the area the run encloses by the length around it.
 static bool closesNotch(const double* ring, int n, const std::vector<double>& few, bool hole, double enter) {
     using namespace Clipper2Lib;
     double reach = 0;
     for (int k = 0; k < 2 * n; k++) reach = std::max(reach, std::fabs(ring[k]));
     if (!(reach > 0)) return false;
-    const double scale = 1e9 / reach;
+    const double scale = 1e9 / reach, tol = 8.0;
     Path64 a, b;
     for (int k = 0; k < n; k++) a.emplace_back(std::llround(ring[2 * k] * scale), std::llround(ring[2 * k + 1] * scale));
     for (size_t k = 0; k + 1 < few.size(); k += 2) b.emplace_back(std::llround(few[k] * scale), std::llround(few[k + 1] * scale));
     if (Area(a) < 0) std::reverse(a.begin(), a.end());
     if (Area(b) < 0) std::reverse(b.begin(), b.end());
-    const Paths64 pieces = hole ? Difference(Paths64{a}, Paths64{b}, FillRule::NonZero) : Difference(Paths64{b}, Paths64{a}, FillRule::NonZero);
-    const double tol = 8.0;
-    struct Piece { const Path64* outer; double area, around, fresh; };
-    std::vector<Piece> found;
-    const auto measure = [&](const Path64& path, Piece& into) {
-        for (size_t k = 0; k < path.size(); k++) {
-            const Point64 &p = path[k], &q = path[(k + 1) % path.size()];
-            const double len = std::hypot(double(q.x - p.x), double(q.y - p.y)), mx = 0.5 * double(p.x + q.x), my = 0.5 * double(p.y + q.y);
-            into.around += len;
-            bool drawn = false;                               // does this edge lie on the ring as drawn?
-            for (size_t e = 0; e < a.size() && !drawn; e++) {
-                const Point64 &u = a[e], &v = a[(e + 1) % a.size()];
-                const double dx = double(v.x - u.x), dy = double(v.y - u.y), l2 = dx * dx + dy * dy;
-                const double t = l2 > 0 ? std::clamp(((mx - u.x) * dx + (my - u.y) * dy) / l2, 0.0, 1.0) : 0.0;
-                drawn = std::hypot(mx - (u.x + t * dx), my - (u.y + t * dy)) <= tol;
-            }
-            if (!drawn) into.fresh += len;
+    const int m = static_cast<int>(a.size());
+    if (m < 4 || b.size() < 3) return false;
+    std::vector<char> buried(m, 0);
+    int first_kept = -1;
+    for (int i = 0; i < m; i++) {
+        const PointInPolygonResult where = PointInPolygon(a[i], b);
+        if (where != (hole ? PointInPolygonResult::IsOutside : PointInPolygonResult::IsInside)) { if (first_kept < 0) first_kept = i; continue; }
+        double near = std::numeric_limits<double>::infinity();
+        for (size_t e = 0; e < b.size() && near > tol; e++) {
+            const Point64 &u = b[e], &v = b[(e + 1) % b.size()];
+            const double dx = double(v.x - u.x), dy = double(v.y - u.y), l2 = dx * dx + dy * dy;
+            const double t = l2 > 0 ? std::clamp(((a[i].x - u.x) * dx + (a[i].y - u.y) * dy) / l2, 0.0, 1.0) : 0.0;
+            near = std::min(near, std::hypot(a[i].x - (u.x + t * dx), a[i].y - (u.y + t * dy)));
         }
-    };
-    for (const Path64& path : pieces)
-        if (Area(path) > 0) { found.push_back({&path, Area(path), 0.0, 0.0}); measure(path, found.back()); }
-    for (const Path64& path : pieces) {                       // a piece with a hole: a band all round, the hole is its other side
-        if (!(Area(path) < 0) || path.empty()) continue;
-        for (Piece& piece : found)
-            if (PointInPolygon(path[0], *piece.outer) != PointInPolygonResult::IsOutside) { piece.area += Area(path); measure(path, piece); break; }
+        buried[i] = near > tol;
+        if (!buried[i] && first_kept < 0) first_kept = i;
     }
-    for (const Piece& piece : found)
-        if (piece.around > 0 && piece.fresh < 0.25 * piece.around && 2.0 * piece.area / piece.around >= enter * scale) return true;
+    if (first_kept < 0) return false;                         // the rings touch nowhere: nothing to tell a notch by
+    for (int step = 1; step <= m; step++) {
+        const int i = (first_kept + step) % m;
+        if (!buried[i] || buried[(i + m - 1) % m]) continue;  // i starts a run
+        double turned = 0, area = 0, around = 0;
+        const Point64& origin = a[(i + m - 1) % m];
+        int j = i;
+        for (; buried[j]; j = (j + 1) % m) {
+            const Point64 &p = a[(j + m - 1) % m], &q = a[j], &r = a[(j + 1) % m];
+            const double ux = double(q.x - p.x), uy = double(q.y - p.y), vx = double(r.x - q.x), vy = double(r.y - q.y);
+            turned += std::atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+            area += double(q.x - origin.x) * double(r.y - origin.y) - double(q.y - origin.y) * double(r.x - origin.x);
+            around += std::hypot(ux, uy);
+        }
+        const Point64 &last = a[(j + m - 1) % m], &end = a[j];
+        around += std::hypot(double(end.x - last.x), double(end.y - last.y)) + std::hypot(double(end.x - origin.x), double(end.y - origin.y));
+        const double towards_free = hole ? turned : -turned;  // a part's outline runs anticlockwise: its notches turn right
+        if (towards_free >= 3.14159265358979323846 / 3.0 && around > 0 && std::fabs(area) / around >= enter * scale) return true;
+    }
     return false;
 }
 
