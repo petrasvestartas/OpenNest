@@ -64,8 +64,6 @@ obj/
 
 # MkDocs build output
 site/
-# Claude Code local settings / scratch
-.claude/
 /_gh2probe/
 /_svg2png/
 _probe*/

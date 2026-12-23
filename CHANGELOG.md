@@ -243,13 +243,13 @@ GitHub Releases. Each entry describes what the release actually changed.
   Existing definitions with an offset can give another layout.
 - OpenNest2: **Input Order** with turned parts, and rotation counts such as 7, 11 or 50, took up to 100 times too long. Fixed.
 - OpenNest2: sheets drawn in metres or inches keep the gap exactly. Before, parts could come too close or overlap slightly.
-- Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
+- Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Antigravity, Codex and other programs. Installation step by step, and five recorded talks to play, with all settings
 - Cut Lines: much shorter moves between the lines, 14 to 48 % less on our test nests, and no long jumps left over at the end. The number of
   lines and the length to cut stay the same. A closed curve may now start at another of its points.
 - OpenNest2: the option **Element Holes** works. Off now leaves the holes of parts empty; before, small parts went in all the same. Fill, the default,
   gives the same layouts as before. In code: `skipHoles` in `NfpOptions`; `useHoles` in `NfpParams` never had an effect and is ignored.
 - `opennest-mcp` 0.2.2: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part
-  names of up to 4 characters are written on the parts in the picture. Tells Claude that sheets are filled in the order given, so a left-over
+  names of up to 4 characters are written on the parts in the picture. Tells the assistant that sheets are filled in the order given, so a left-over
   piece goes first, and to offer a picture file where a terminal cannot show one.
 - `opennest-mcp` 0.2.2: `constructive` works as in Grasshopper, with the layout search. With a short time limit it now places every part that
   has room; before, some were left out. Needs compas_nest 0.3.2.
@@ -278,8 +278,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Docs: interactive examples for all example files, made from results of Rhino 9; holes for OpenNest1 in order_of_parts.ghx
 - Docs: solver pages cut to figures and tables, measured comparison
 - nfp: angles like 57.99 or 360/7 use the convex-piece no-fit polygons too
-- Docs: Claude (MCP) much shorter, buttons below the talk, free and given order side by side
-- Docs: Claude (MCP) as a guide with five recorded talks to play
+- Docs: MCP much shorter, buttons below the talk, free and given order side by side
+- Docs: MCP as a guide with five recorded talks to play
 - Docs: rebuild notes for the live solvers, corrected credits, changelog
 - MCP: inspect_parts counts holes and marks on their own layer; short part names on the picture
 - Docs: how OpenNest1, Collision, Constructive and 3D work, with figures
@@ -324,8 +324,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   out or lost its hole and other parts were placed on it. Every surface is now checked: outline and holes must be its complete boundary,
   otherwise it is left out and the warning names it. Grasshopper 1 has the same check.
 - Fixed: the `OpenNest` command stopped without a message when a flat surface with a curved edge, such as a round hole, was selected.
-- **OpenNest for Claude and other AI programs is on PyPI**, first version 0.1.1: `opennest-mcp` nests DXF, SVG and session files (.pb) or plain
-  sizes without Rhino. See [Claude (MCP)](https://petrasvestartas.github.io/OpenNest/mcp/).
+- **OpenNest for AI programs is on PyPI**, first version 0.1.1: `opennest-mcp` nests DXF, SVG and session files (.pb) or plain
+  sizes without Rhino. See [AI (MCP)](https://petrasvestartas.github.io/OpenNest/mcp/).
 - The OpenNest logo has its original narrow letters again, as outlines, so that it looks the same everywhere.
 
 ### Commits
@@ -368,8 +368,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - docs: collision examples nest all parts (option Fit), not one sheet only
 - docs: remove the drawn wiring figures, screenshots replace them
 - docs: style for screenshots, tabs that follow the Grasshopper version
-- docs: page about OpenNest in Claude (MCP)
-- mcp: registry entry, release workflow for mcp-v tags, Claude plugin and marketplace, Claude Desktop bundle
+- docs: page about the MCP server
+- mcp: registry entry, release workflow for mcp-v tags, plugin and marketplace, desktop bundle
 - mcp: tests with a real client, file round trips and session files
 - mcp: OpenNest as an MCP server: inspect, nest, compare, pack, validate; DXF, SVG and session files
 - ci: ids of the Grasshopper 2 components in the Rhino 9 packages, so that Grasshopper finds OpenNest for a file that needs it
@@ -726,7 +726,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - GH2/Rhino 9: retarget opennest_gh2 to net8.0 + Rhino-9 GH2 SDK; separate rh9 yak package
 - Geometry (Surfaces): add per-part Rotations input (before Attributes)
 - docs: split C++ and C# API into individual per-function example subpages
-- untrack stray out.svg demo outputs (gitignore them) Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>
+- untrack stray out.svg demo outputs (gitignore them)
 - Add NestOptions component (GH1) + Options input on OpenNest2 & OpenNestCollision
 - OpenNest1: Spacing now offsets the parts + sheets upstream (it takes raw polylines)
 - Geometry component: move Rotations input BEFORE Attributes (GH1 + GH2)

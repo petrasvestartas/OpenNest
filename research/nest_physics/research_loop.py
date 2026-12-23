@@ -3,7 +3,7 @@
 nest_physics — one-day research / optimization loop.
 ====================================================
 
-Drives an AI coding agent (Claude Code CLI, headless) over a long session to study the
+Drives an AI coding agent (any headless command line agent, --agent-cmd) over a long session to study the
 `src/nest_physics_cpp` solver FROM ALL ANGLES and iteratively make it FASTER — improving the
 IMPLEMENTATION EFFICIENCY of each component (hot kernels, data layout, complexity, allocations,
 SIMD) WITHOUT changing what it computes — while guaranteeing it stays overlap-free and never
@@ -28,11 +28,11 @@ signal is trustworthy and the agent can never fool the score or leave the tree b
 Run a harness self-test first (no agent, just baseline build+benchmark):
     python research_loop.py --dry-run
 
-Then the full loop (review AGENT_CMD / autonomy flags first!):
-    python research_loop.py --hours 24
+Then the full loop (review --agent-cmd first!):
+    python research_loop.py --hours 24 --agent-cmd "..."
 
-Requirements: Python 3.8+, CMake, a C++ compiler, and (for the loop) the `claude` CLI
-authenticated. Everything is configurable via flags — see `--help`.
+Requirements: Python 3.8+, CMake, a C++ compiler, and (for the loop) a command line
+agent. Everything is configurable via flags — see `--help`.
 """
 
 import argparse
@@ -73,12 +73,6 @@ SPEED_CAP = 0.15             # a TIGHTER pack is kept only if it's <= this fract
                              # (tighter AND fast — reject density gains that blow the speed budget). Fewer
                              # sheets is exempt (a whole sheet of material is worth a slowdown).
 
-# The agent command (a STRING, run via the shell so the `claude` .cmd/.ps1 shim resolves on Windows).
-# Prompt is fed on STDIN (avoids OS arg-length limits). REVIEW THIS:
-# `--dangerously-skip-permissions` lets the agent edit/build autonomously for a day.
-DEFAULT_AGENT_CMD = "claude -p --dangerously-skip-permissions"
-
-
 def log(msg: str) -> None:
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
 
@@ -86,7 +80,7 @@ def log(msg: str) -> None:
 def _kill_tree(p):
     """Force-kill a process AND all its descendants.
 
-    The agent (`claude` via a shell) spawns grandchildren; on Windows a plain timeout/kill only
+    The agent (run via a shell) spawns grandchildren; on Windows a plain timeout/kill only
     reaps the shell, orphaning the grandchildren with the stdout pipe still open — so the parent's
     communicate() blocks forever and the whole loop wedges (observed: hung 2.5 h on one iteration).
     taskkill /T /F (Windows) / killpg (POSIX) tears down the entire tree.
@@ -467,14 +461,16 @@ def main():
     ap.add_argument("--agent-timeout", type=int, default=3600, help="per agent iteration timeout (s)")
     ap.add_argument("--agent-cmd", default=None,
                     help="agent command STRING, run via the shell with the prompt piped on stdin "
-                         "(default: 'claude -p --dangerously-skip-permissions')")
+                         "(needed unless --dry-run)")
     ap.add_argument("--cmake-configure-args", default="",
                     help='extra cmake configure args as ONE quoted string, e.g. --cmake-configure-args="-G Ninja" or "-A x64"')
     ap.add_argument("--cmake-build-args", default="")
     ap.add_argument("--dry-run", action="store_true", help="just build + benchmark the baseline, no agent")
     args = ap.parse_args()
 
-    agent_cmd = args.agent_cmd if args.agent_cmd else DEFAULT_AGENT_CMD
+    if not args.agent_cmd and not args.dry_run:
+        ap.error("--agent-cmd is needed for the loop (or use --dry-run)")
+    agent_cmd = args.agent_cmd
 
     if not args.instance.exists():
         log(f"WARNING: instance not found: {args.instance} (set --instance). Continuing — the CLI may "

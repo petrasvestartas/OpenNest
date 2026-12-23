@@ -36,7 +36,7 @@ python research/nest_physics/research_loop.py --dry-run
 
 Then the full loop (**review the agent command + autonomy first**):
 ```bash
-python research/nest_physics/research_loop.py --hours 24
+python research/nest_physics/research_loop.py --hours 24 --agent-cmd "..."
 ```
 
 Key flags (`--help` for all):
@@ -56,9 +56,8 @@ Key flags (`--help` for all):
 
 ## Prerequisites
 - Python 3.8+, CMake, a C++ compiler.
-- For the loop: the `claude` CLI installed and authenticated. The default agent command is
-  `claude -p --dangerously-skip-permissions` (prompt on stdin) — it lets the agent edit and build
-  autonomously for the day; review/adjust to taste.
+- For the loop: a command line agent that reads the prompt on stdin, given with `--agent-cmd`. It edits and builds
+  on its own: review its rights first.
 
 ## Output
 - `ledger.csv` / `ledger.jsonl` — every study + experiment, with metrics and keep/revert reason.

@@ -1,4 +1,4 @@
-"""MCP server for OpenNest: 2D nesting of parts on sheets for Claude and other MCP clients."""
+"""MCP server for OpenNest: 2D nesting of parts on sheets for AI assistants."""
 
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version

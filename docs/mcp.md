@@ -1,6 +1,6 @@
 # AI assistants (MCP)
 
-Tell Claude, Antigravity, Codex or another assistant which parts and sheets you have. It nests them with OpenNest.
+Tell Antigravity, Codex or another assistant which parts and sheets you have. It nests them with OpenNest.
 
 [![In the terminal the request to nest parts.svg, beside it the drawing with 35 loose parts and the finished sheet](assets/mcp/drawing/drawing_to_nest.webp)](assets/mcp/drawing/drawing_to_nest.webp){ target=_blank }
 
@@ -14,44 +14,6 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run 
 uvx opennest-mcp --version
 ```
 
-=== "Claude Code"
-
-    Type in Claude Code, then start it again:
-
-    ```text
-    /plugin marketplace add petrasvestartas/OpenNest
-    /plugin install opennest@opennest
-    ```
-
-    **Check it:** `/mcp` lists `opennest` as connected.
-
-    ??? plain "Without the plugin"
-        ```sh
-        claude mcp add --scope user opennest -- uvx opennest-mcp
-        ```
-
-        Without `--scope user` it works only in the folder where you typed it.
-
-=== "Claude Desktop"
-
-    Settings → Developer → Edit Config. Add this, then quit Claude Desktop and start it again:
-
-    ```json
-    {
-      "mcpServers": {
-        "opennest": { "command": "uvx", "args": ["opennest-mcp"] }
-      }
-    }
-    ```
-
-    **Check it:** plus sign below the message box → Connectors lists `opennest`.
-
-    ??? plain "It is not in the list, or it finds no drawing"
-        - Write the full path in place of `uvx`. `which uvx` shows it, on Windows `where uvx`. Windows paths need `\\` for each `\`.
-        - Give the full path of a drawing. A file dropped into the chat cannot be read.
-        - These steps follow the [official guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers). We tested Claude Code,
-          Codex and the terminal version of Antigravity, on Linux.
-
 === "Antigravity"
 
     In the terminal:
@@ -60,7 +22,7 @@ uvx opennest-mcp --version
     agy mcp add opennest uvx opennest-mcp
     ```
 
-    **Check it:** `agy mcp list` lists `opennest`. In the editor, open the raw MCP config and add the lines of the Claude Desktop tab.
+    **Check it:** `agy mcp list` lists `opennest`. In the editor, open the raw MCP config and add the lines of the tab Other programs.
 
 === "Codex"
 
@@ -79,9 +41,22 @@ uvx opennest-mcp --version
 
 === "Other programs"
 
-    Any program with local MCP servers (stdio): command `uvx`, argument `opennest-mcp`.
+    Any program with local MCP servers. Add this to its MCP settings, then start it again:
+
+    ```json
+    {
+      "mcpServers": {
+        "opennest": { "command": "uvx", "args": ["opennest-mcp"] }
+      }
+    }
+    ```
 
     **Check it:** the program lists five tools, one of them is `nest`.
+
+    ??? plain "It is not in the list, or it finds no drawing"
+        - Write the full path in place of `uvx`. `which uvx` shows it, on Windows `where uvx`. Windows paths need `\\` for each `\`.
+        - Give the full path of a drawing. A file dropped into the chat cannot be read.
+        - Tested with Codex and the terminal version of Antigravity, on Linux.
 
 ## What you can say { .fold }
 
@@ -105,7 +80,7 @@ uvx opennest-mcp --version
 | "Only lay the parts out in rows" | Overview without nesting |
 | "Is layout.dxf safe to cut?" | Check for overlaps and distances |
 
-## Real talks with Claude { .fold }
+## Real talks { .fold }
 
 Open the line with the tool name to see the settings.
 
@@ -139,7 +114,6 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 |---|---|
 | Does not connect | Run `uvx opennest-mcp --version`, then start your program again |
 | "Still connecting" | Say "try again with OpenNest" |
-| Works in one folder only | Add it with `--scope user` |
 | No picture in the terminal | Say "save it as layout.png" |
 | Drawing not found | Give the full path |
 | Broken outlines | Repair them, or say "leave them out" |
@@ -147,7 +121,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 | Parts left out | More sheets or a smaller margin |
 | Last sheet nearly empty | Say "search longer" or give a left-over piece |
 | File exists | Say "replace it", or give a new name |
-| Remove it | `/plugin uninstall opennest@opennest`, or `claude mcp remove opennest` |
+| Remove it | `codex mcp remove opennest`, or delete the entry in the MCP settings |
 
 ## Files { .fold }
 
@@ -181,7 +155,7 @@ A component of the type `opennest` holds settings as JSON:
 
 ## Limits { .fold }
 
-- Works on your computer, without network. Claude does see the results and names of parts.
+- Works on your computer, without network. The assistant does see the results and names of parts.
 - 600 seconds, 16 threads, 20 MB for a file, 1000 different parts, 3000 copies, 200 sheets.
 - Parts are never mirrored. A layout that fails the check is not written.
 - No `.3dm` files: export DXF from Rhino.

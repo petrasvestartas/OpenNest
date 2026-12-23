@@ -4,7 +4,7 @@
     pip install markdown
     python tools/gen_mcp_sessions.py
 
-A talk is a real session of Claude Code with opennest-mcp. The page holds all of its text and drawings, so it can be
+A talk is a real session of an AI assistant with opennest-mcp. The page holds all of its text and drawings, so it can be
 read without a script; docs/javascripts/mcp-replay.js only plays it step by step.
 """
 import html
@@ -187,14 +187,14 @@ def fragment(s):
     for i, x in enumerate(s["steps"]):
         if x["who"] == "you":
             items.append(step("you", "You", f"<p>{esc(x['text'])}</p>", " data-copy"))
-        elif x["who"] == "claude":
+        elif x["who"] == "assistant":
             body = md(x["text"])
             if x.get("full"):
                 body += f'<details class="talk-more"><summary>The whole answer</summary>{md(x["full"])}</details>'
-            items.append(step("claude", "Claude", body))
+            items.append(step("assistant", "Assistant", body))
         else:
             tool = f'<details class="talk-call"><summary><code>{esc(x["tool"])}</code> <span>{esc(x["label"])}</span></summary>{settings_table(x["settings"])}<pre><code>{esc(compact_json(x["settings"]))}</code></pre></details>'
-            items.append(step("tool", "Claude calls OpenNest", tool))
+            items.append(step("tool", "The assistant calls OpenNest", tool))
             body = f'<p class="talk-fact">{esc(x["answer"])}</p>'
             if x.get("table"):
                 head, *rows = x["table"]

@@ -10,7 +10,7 @@
 .md-typeset .talk-step .talk-who { margin: 0 0 .2rem; font-size: .62rem; font-weight: 700; color: var(--md-default-fg-color--light); }
 .md-typeset .talk-who span { font-weight: 400; }
 .md-typeset .talk-steps > .talk-you { margin-left: 12%; padding: .6rem .8rem .55rem; background: var(--talk-soft); border-radius: 0; }
-.md-typeset .talk-steps > .talk-claude { margin-right: 6%; }
+.md-typeset .talk-steps > .talk-assistant { margin-right: 6%; }
 .md-typeset .talk-table { overflow-x: auto; margin: .3em 0 .7em; }
 .md-typeset .talk-t { border-collapse: collapse; font-size: .64rem; line-height: 1.45; }
 .md-typeset .talk-t :is(th, td) { padding: .3em 1.1em .3em 0; text-align: left; border-bottom: 1px solid var(--talk-line); vertical-align: top; }
@@ -55,7 +55,7 @@
   .md-typeset .talk-steps.talk-beside { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; }
   .md-typeset .talk-beside > .talk-step { margin-right: 0; grid-column: var(--col); grid-row: var(--row); min-width: 0; }
   .md-typeset .talk-steps.talk-beside > .talk-you { margin-left: 0; align-self: start; }
-  .md-typeset .talk-steps.talk-beside > .talk-claude { margin-right: 0; }
+  .md-typeset .talk-steps.talk-beside > .talk-assistant { margin-right: 0; }
 }
 
 /* buttons */
@@ -77,7 +77,7 @@
   .md-typeset .talk-steps { padding: .8rem .7rem .1rem; }
   .md-typeset .talk-foot { padding: .5rem .7rem; }
   .md-typeset .talk-steps > .talk-you { margin-left: 5%; }
-  .md-typeset .talk-steps > .talk-claude { margin-right: 0; }
+  .md-typeset .talk-steps > .talk-assistant { margin-right: 0; }
   .md-typeset .talk-bar { gap: .25rem; padding-inline: .5rem; }
   .md-typeset .talk-bar .talk-button { padding: .3rem .42rem; font-size: .6rem; }
   .md-typeset .talk-bar .talk-play { min-width: 4.1rem; }

@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.petrasvestartas/opennest-mcp -->
 
-Nest parts on sheets from Claude and other AI programs. A local [MCP](https://modelcontextprotocol.io) server with the solvers of
+Nest parts on sheets from AI assistants. A local [MCP](https://modelcontextprotocol.io) server with the solvers of
 [OpenNest](https://github.com/petrasvestartas/OpenNest). Rhino is not needed.
 
 ![Parts on one sheet, small parts inside the frames](https://raw.githubusercontent.com/petrasvestartas/OpenNest/main/docs/assets/mcp/shapes.png)
@@ -14,20 +14,11 @@ Examples, file formats and limits: **https://petrasvestartas.github.io/OpenNest/
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/). Run `uvx opennest-mcp --version` once: the first download can take longer than
 some programs wait.
 
-**Claude Code**, with a skill on how to nest well:
-
-```text
-/plugin marketplace add petrasvestartas/OpenNest
-/plugin install opennest@opennest
-```
-
-or only the server: `claude mcp add --scope user opennest -- uvx opennest-mcp` (without `--scope user` it works in one folder only)
-
 **Antigravity**: `agy mcp add opennest uvx opennest-mcp`
 
 **Codex**: `codex mcp add opennest -- uvx opennest-mcp`
 
-**Claude Desktop** (Settings → Developer → Edit Config) and other programs with local MCP servers:
+**Other programs** with local MCP servers, in their MCP settings:
 
 ```json
 {
@@ -60,7 +51,6 @@ cd mcp
 uv run --group dev pytest
 ```
 
-The solvers are C++ and come from [compas_nest](https://github.com/petrasvestartas/compas_nest). `desktop/` is a bundle for Claude Desktop:
-`npx @anthropic-ai/mcpb pack desktop opennest.mcpb`.
+The solvers are C++ and come from [compas_nest](https://github.com/petrasvestartas/compas_nest). `desktop/` is a desktop bundle (`.mcpb`).
 
 MIT License.

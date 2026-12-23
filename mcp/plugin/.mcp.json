@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "opennest": {
-      "command": "uvx",
-      "args": ["opennest-mcp"]
-    }
-  }
-}

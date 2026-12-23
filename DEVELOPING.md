@@ -302,7 +302,7 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
 
 `mcp/` holds the Python package `opennest-mcp` ([AI (MCP)](docs/mcp.md)). It has its own workflow, `.github/workflows/mcp.yml`,
 which runs only for tags `mcp-v<version>`: tests, PyPI, then the MCP registry. For a new version change the number in
-`mcp/pyproject.toml`, `mcp/server.json`, `mcp/plugin/.claude-plugin/plugin.json` and `mcp/desktop/`. The solvers come from the
+`mcp/pyproject.toml`, `mcp/server.json` and `mcp/desktop/`. The solvers come from the
 released `compas_nest`.
 
 ## 8. Maintainer setup
