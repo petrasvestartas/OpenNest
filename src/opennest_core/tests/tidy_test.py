@@ -778,6 +778,14 @@ def other_solvers(engines):
         taken = exact(job, 1)
         count, off, over, angles = state(job, 200, 1800, 1.0)
         check(count == 0 and all(abs(a) < 1e-9 for a in angles), f"{solver} + on_nest_exact_fit, parts with one rotation: no part turned ({count} placed, taken {taken})")
+        # the solver's count 1 means the same for parts without an own limit: none placed on the turned sheet, none turned on a wide one
+        job = run(solver, kinds["straight"], 6, 200, 1800, 1.0, rotations=1)
+        first = state(job, 200, 1800, 1.0)[0]
+        taken = exact(job, 1)
+        wide = run(solver, kinds["straight"], 4, 1300, 450, 1.0, rotations=1)
+        count, off, over, angles = state(wide, 1300, 450, 1.0)
+        check(first == 0 and state(job, 200, 1800, 1.0)[0] == 0 and count == 4 and all(abs(a) < 1e-9 for a in angles),
+              f"{solver}, Rotations 1 and no own limit: parts are not turned ({first} placed on the turned sheet, taken {taken}; {count} of 4 on the wide sheet, angles {sorted(set(angles))[:3]})")
         # nothing left out and no sheet to save: the layout of the solver stays
         job = run(solver, kinds["straight"], 4, 1500, 1000, 1.0)
         before = [q[2].wkb for q in job.polygons()] if state(job, 1500, 1000, 1.0)[0] == 4 else None

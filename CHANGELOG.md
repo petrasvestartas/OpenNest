@@ -18,6 +18,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: Stop during OpenNest1/2 could be lost when it came in the first of several searches of one run (pairs, exact fit); the
   later searches then ran to their end.
 - C API: `on_nest_exact_fit` (core, version 9).
+- OpenNestCollision, **Rotations** 1: parts are not turned, as in OpenNestConstructive. Before, a part without a limit of its own
+  could still end at any angle. All other values work as before; a part's own **Rotations** value still wins.
 - **Input Order** has three choices, [with a picture](docs/components/fixed_order.md). **Off** (default): the solver chooses the order. **Loose**: parts
   are placed in the order they are supplied, a later part may still fill a gap on an earlier sheet; this is what On and True did. **Strict** is
   new: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back. Older files keep their setting,

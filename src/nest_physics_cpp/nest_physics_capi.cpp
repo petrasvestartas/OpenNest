@@ -1051,7 +1051,8 @@ static int np_nest_units(
             Point cc;
             // Per-part rotation override: N>0 restricts this part to N discrete orientations
             // (RotationRange::discrete_of); 0/NULL keeps free continuous rotation as before.
-            int rot_n = (part_rotations && part_rotations[i] > 0) ? part_rotations[i] : 0;
+            // A solver count of 1 means "parts are not turned": a part without an own limit gets the limit 1.
+            int rot_n = (part_rotations && part_rotations[i] > 0) ? part_rotations[i] : (P.num_rotations == 1 ? 1 : 0);
             // Equal outlines are prepared once. The host's Copies input sends the same outline n times, and
             // cleaning, simplifying and covering an outline with poles is the costly part of the set-up (a quarter
             // of a short run with 300 parts). The key is the exact bit pattern of the input, so a reused part is
@@ -1811,7 +1812,7 @@ extern "C" NP_EXPORT int np_nest_warm_one(
         if(warm_present[i]) {
             double a=warm_angle[i];
             if(!std::isfinite(a)||!std::isfinite(warm_tx[i])||!std::isfinite(warm_ty[i])) {fallback();return 2;}
-            int n=part_rotations?part_rotations[i]:0;
+            int n=(part_rotations&&part_rotations[i]>0)?part_rotations[i]:(params->num_rotations==1?1:0);
             if(n>0 && std::fabs(std::remainder(a,6.2831853071795864769/n))>1e-5) {fallback();return 2;}
         }
     }
