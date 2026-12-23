@@ -14,7 +14,7 @@ State was checked in the code, not in Rhino. "Unreleased" means on a branch, not
 | 3 | Layout not dense, slow, parts left out | 26 | 26 | 13 | 2026-11-04 | Solver work on other branches; left-out parts now reported |
 | 4 | Does not run, and no reason is shown | 25 | 22 | 20 | 2026-10-08 | COFF loading and messages fixed here, unreleased |
 | 5 | Helper components | 14 | 14 | 7 | 2025-09-28 | Partly fixed |
-| 6 | Number of sheets, sheets of different size | 13 | 12 | 9 | 2026-11-24 | One solver bug still there; docs improved |
+| 6 | Number of sheets, sheets of different size | 13 | 12 | 9 | 2026-11-24 | Solver bug fixed, unreleased; docs improved |
 | 7 | Batches, order, rotation limits | 12 | 11 | 8 | 2026-08-20 | Mostly added since 2.90 or unreleased |
 | 8 | Spacing and margin | 9 | 9 | 5 | 2026-08-20 | Spacing of OpenNest1 fixed in 2.94 |
 | 9 | Definition broke after an update | 9 | 6 | 9 | 2026-12-08 | One cause fixed here, unreleased |
@@ -42,8 +42,8 @@ so `nfp_nest` is not found. The reason went only to the command line.
 (project, now gives a message), [123926](https://discourse.mcneel.com/t/123926) (box packing, new packer, unreleased).
 
 **6. Sheets.** [223887](https://discourse.mcneel.com/t/223887) [221362](https://discourse.mcneel.com/t/221362) [212134](https://discourse.mcneel.com/t/212134) [202961](https://discourse.mcneel.com/t/202961) [194276](https://discourse.mcneel.com/t/194276) [174474](https://discourse.mcneel.com/t/174474) [123926](https://discourse.mcneel.com/t/123926). Copies is 100 when empty, which surprises people. One sheet
-only with rectangles was fixed in 2.94. Still there: with parts that are not rectangles, OpenNest1 and OpenNest2 stop
-at the first sheet that takes no part. No topic asks to have empty sheets in the Sheets output.
+only with rectangles was fixed in 2.94. OpenNest1 and OpenNest2 stopped at the first sheet that took no part, with parts
+that are not rectangles: fixed, unreleased. No topic asks to have empty sheets in the Sheets output.
 
 **7. Batches, order, rotation.** [220613](https://discourse.mcneel.com/t/220613) [209174](https://discourse.mcneel.com/t/209174) [196694](https://discourse.mcneel.com/t/196694) [192960](https://discourse.mcneel.com/t/192960) [161717](https://discourse.mcneel.com/t/161717) [204353](https://discourse.mcneel.com/t/204353) [205291](https://discourse.mcneel.com/t/205291). Batches came in 2.90. Limits per part and
 Input Order are unreleased. No topic reports batches lying on top of each other, a bug found and fixed on `integration`.

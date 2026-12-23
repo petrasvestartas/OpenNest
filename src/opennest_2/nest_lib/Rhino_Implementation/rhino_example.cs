@@ -27,6 +27,8 @@ namespace nest_lib
         // nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses
         // the order.
         public int InputOrder = 0;
+        // Loose parts of the finished layout are put where they touch most; sheets and used length stay.
+        public bool Tidy = true;
 
         // Independent solves with seeds counting up from the seed option; the tightest one is kept.
         public int Tries = 1;
@@ -122,6 +124,7 @@ namespace nest_lib
             _settings.exact_nfp = ExactNfp;
             _settings.use_holes = UseHoles;
             _settings.input_order = InputOrder != 0 ? 1 : 0;
+            _settings.tidy = Tidy && InputOrder == 0 ? 1 : 0;
 
             var shown = new List<PlacedCopy>();
             Task<int> solve = Task.Run(() => _job.SolveNfp(_settings));

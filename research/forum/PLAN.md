@@ -11,7 +11,7 @@ Order: how often, and how much it stops people. See [REPORT.md](REPORT.md).
 | 5 | Unroll, Project, Rhino Objects | [108685](https://discourse.mcneel.com/t/108685) [180449](https://discourse.mcneel.com/t/180449) [151982](https://discourse.mcneel.com/t/151982) [197791](https://discourse.mcneel.com/t/197791) | done | Compiled only |
 | 6 | No open document | [136434](https://discourse.mcneel.com/t/136434) [139306](https://discourse.mcneel.com/t/139306) [198512](https://discourse.mcneel.com/t/198512) | done | Compiled only |
 | 7 | Docs page *Common problems* | [225940](https://discourse.mcneel.com/t/225940) [223887](https://discourse.mcneel.com/t/223887) and themes 1, 4, 6 | done | `mkdocs build --strict`, `tools/check_docs.py` |
-| 8 | Solver stops at the first sheet without a part | [174474](https://discourse.mcneel.com/t/174474) [123926](https://discourse.mcneel.com/t/123926) | for the solver's owner | `src/opennest_cpp/tests/mixed_sheets_test.py`, fails until fixed |
+| 8 | Solver stops at the first sheet without a part | [174474](https://discourse.mcneel.com/t/174474) [123926](https://discourse.mcneel.com/t/123926) | done | `src/opennest_cpp/tests/mixed_sheets_test.py`: three modes, Input Order, sheet holes, 3000 small sheets |
 
 ## To check in Rhino before a release
 

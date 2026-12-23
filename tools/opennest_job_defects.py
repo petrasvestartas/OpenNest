@@ -72,6 +72,12 @@ CASES = {
     "space_left": ("a part that fits beside the placed ones was left out",
                    job([{"outer": rect(60, 90)}, {"outer": rect(50, 90)}, {"outer": rect(30, 90)}], rect(100, 100)),
                    (1, 2, 3, 4, 5, 6), 1, 1e-3),
+    "small_sheets_first": ("sheets too small for any part, before and between the large ones, were counted as used",
+                           {**job([{"outer": rect(60, 40), "qty": 14}, {"outer": [[0, 0], [50, 0], [0, 50]], "qty": 8, "rotations": 4}],
+                                  rect(200, 150)),
+                            "sheets": [{"id": "left-over", "count": 2, "outer": rect(30, 30)}, {"id": "full", "count": 1, "outer": rect(200, 150)},
+                                       {"id": "strip", "count": 1, "outer": rect(400, 20)}, {"id": "full 2", "count": 2, "outer": rect(200, 150)}]},
+                           (1, 2, 3), 0, 1e-3),
 }
 
 
@@ -113,6 +119,9 @@ def check(name, binary, folder):
             found.append(f"seed {seed}: " + "; ".join(out.getvalue().strip().splitlines()[2:5]) + f" (engine reports {claims} defects)")
         elif claims:
             found.append(f"seed {seed}: the layout passes the check but the engine reports {claims} overlapping or out-of-sheet parts")
+        on = sorted({p["sheet"] for p in placed})
+        if res.get("n_sheets") != len(on) or res.get("sheets_used") != on:
+            found.append(f"seed {seed}: parts lie on sheets {on}, the result says n_sheets {res.get('n_sheets')}, sheets_used {res.get('sheets_used')}")
         if required - len(placed) > may_miss:
             found.append(f"seed {seed}: {required - len(placed)} of {required} parts left out, {may_miss} allowed")
     return found

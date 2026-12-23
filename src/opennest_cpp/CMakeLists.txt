@@ -97,6 +97,7 @@ set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/part_labels.cpp
     ${ON_CORE_DIR}/quick_hull3.cpp
     ${ON_CORE_DIR}/sheet_layout.cpp
+    ${ON_CORE_DIR}/tidy_layout.cpp
 )
 if(NOT MSVC)
     set_source_files_properties(${ON_CORE_SOURCES} ${ON_CORE_RINGS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")
@@ -121,7 +122,7 @@ endif()
 # entry path (toConfig, modes 0/1/2, snapshot plumbing) without DLL friction.
 option(NFP_BUILD_BENCH "Build the nfp_bench research CLI" OFF)
 if(NFP_BUILD_BENCH)
-    add_executable(nfp_bench bench/nfp_bench.cpp src/capi/nfp_nest_capi.cpp)
+    add_executable(nfp_bench bench/nfp_bench.cpp src/capi/nfp_nest_capi.cpp ${ON_CORE_DIR}/tidy_layout.cpp)
     target_link_libraries(nfp_bench PRIVATE nest_lib)
     target_include_directories(nfp_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/bench)
     if(MSVC)
@@ -134,7 +135,7 @@ endif()
 option(NFP_BUILD_TESTS "Build the nfp_tests regression tests" OFF)
 if(NFP_BUILD_TESTS)
     enable_testing()
-    add_executable(nfp_tests tests/nfp_tests.cpp src/capi/nfp_nest_capi.cpp)
+    add_executable(nfp_tests tests/nfp_tests.cpp src/capi/nfp_nest_capi.cpp ${ON_CORE_DIR}/tidy_layout.cpp)
     target_link_libraries(nfp_tests PRIVATE nest_lib)
     target_include_directories(nfp_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
     if(MSVC)

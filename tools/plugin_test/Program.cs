@@ -37,6 +37,7 @@ internal static class Program
         Test("library found although loaded from memory", () => SolverLibraryTest.Found(plugin));
         Test("parts left out are counted", SolverLibraryTest.LeftOut);
         Test("only sheets with parts are in the output", MixedSheetsTest.Run);
+        Test("tidy finish: parts stay on their sheets and in their box", TidyTest.Run);
         Test("items left out are named", () =>
         {
             var report = new nest_rhino_lib.input_report();
