@@ -285,7 +285,7 @@ class Placement(C.Structure):
 class Settings(C.Structure):
     _fields_ = [(n, C.c_int) for n in ("struct_size", "rotations", "placement", "seed", "mutation", "population",
                                        "generations", "attempts", "all_rotations", "exact_nfp", "use_holes", "simplify",
-                                       "input_order", "reserved")] + \
+                                       "input_order", "tidy")] + \
                [(n, D) for n in ("spacing", "curve_tolerance", "rotation_limit")]
 
 

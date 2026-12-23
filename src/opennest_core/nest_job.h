@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "on_core_capi.h"
+#include "tidy_layout.h"
 
 // One nesting task: sheets and part groups as the interface gives them, in world coordinates, and the
 // placements that come back. The job turns them into the arrays each engine wants and turns the engine's
@@ -54,6 +55,8 @@ public:
     void set_result(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, int sheets_used,
                     const int* mirrored = nullptr);
     void assemble();
+    // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
+    TidyReport tidy(const TidySettings& settings, int rotations);
 
     void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);
     void constructive_batch(int batch, const on_constructive_settings& settings, on_constructive_batch& out);

@@ -8,6 +8,7 @@
 #include "NFP.h"
 #include "GeometryUtil.h"
 #include "RectPack.h"
+#include "../../../opennest_core/tidy_layout.h"
 
 #include <vector>
 #include <memory>
@@ -35,6 +36,7 @@ static_assert(offsetof(NfpOptions, inputOrder) == 4, "NfpOptions layout changed"
 static_assert(offsetof(NfpOptions, simplifiedSearch) == 8, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, extendedSearch) == 12, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, skipHoles) == 16, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, tidy) == 20, "NfpOptions layout changed");
 #endif
 
 namespace {
@@ -567,6 +569,61 @@ static int simplifiedSearchSolve(
     return rcA;
 }
 
+// NfpOptions::tidy: the finish of on_core::tidy_layout on the layout in the output arrays.
+static void tidyOutputs(int part_count, const int* pvc, const double* pxy, const int* pqty, const int* prot,
+                        const int* phc, const int* phvc, const double* phxy, int sheet_count, const int* svc,
+                        const double* sxy, const int* shc, const int* shvc, const double* shxy,
+                        const NfpParams* params, double* out_tx, double* out_ty, double* out_angle,
+                        const int* out_sheet_id) {
+    constexpr double kRad = 3.14159265358979323846 / 180.0;
+    const auto ring = [](const double*& at, int n) { std::vector<double> r(at, at + 2 * n); at += 2 * n; return r; };
+    std::vector<on_core::TidyGroup> groups(part_count);
+    std::vector<on_core::TidyCopy> copies;
+    // A part without its own limit stands at the gene's angle or at one the engine chose, so of the general steps
+    // only half and quarter turns are sure to be meant.
+    const int general = params->rotations <= 0 ? 1 : params->rotations % 4 == 0 ? 4 : params->rotations % 2 == 0 ? 2 : 1;
+    for (int i = 0; i < part_count; i++) {
+        groups[i].rings.push_back(ring(pxy, pvc[i]));
+        for (int h = 0; phc && h < phc[i]; h++) groups[i].rings.push_back(ring(phxy, *phvc++));
+        groups[i].rotations = prot && prot[i] > 0 ? prot[i] : general;
+        for (int c = 0; c < pqty[i]; c++) {
+            const size_t k = copies.size();
+            copies.push_back({i, out_sheet_id[k], false, out_angle[k] * kRad, out_tx[k], out_ty[k]});
+        }
+    }
+    std::vector<on_core::TidySheet> sheets(sheet_count);
+    for (int s = 0; s < sheet_count; s++) {
+        sheets[s].rings.push_back(ring(sxy, svc[s]));
+        for (int h = 0; shc && h < shc[s]; h++) sheets[s].rings.push_back(ring(shxy, *shvc++));
+        // positions count from the lowest corner of the sheet's box
+        double x0 = sheets[s].rings[0][0], y0 = sheets[s].rings[0][1];
+        for (size_t k = 0; k < sheets[s].rings[0].size(); k += 2) {
+            x0 = std::min(x0, sheets[s].rings[0][k]);
+            y0 = std::min(y0, sheets[s].rings[0][k + 1]);
+        }
+        for (auto& r : sheets[s].rings)
+            for (size_t k = 0; k < r.size(); k += 2) { r[k] -= x0; r[k + 1] -= y0; }
+    }
+    on_core::TidySettings settings;
+    settings.gap = std::max(0.0, params->spacing);
+    settings.edge_gap = std::max(0.0, params->sheetSpacing);
+    const std::vector<on_core::TidyCopy> before = copies;
+    on_core::tidy_layout(groups, sheets, copies, settings);
+    for (size_t k = 0; k < copies.size(); k++) {
+        if (copies[k].angle == before[k].angle && copies[k].tx == before[k].tx && copies[k].ty == before[k].ty) continue;
+        double degrees = std::fmod(copies[k].angle / kRad, 360.0);
+        // whole steps of the part come out as whole numbers again
+        const double step = 360.0 / groups[copies[k].group].rotations;
+        const double turned = (degrees - out_angle[k]) / step;
+        if (std::fabs(turned - std::round(turned)) < 1e-6) degrees = out_angle[k] + std::round(turned) * step;
+        degrees = std::fmod(degrees, 360.0);
+        if (degrees < 0) degrees += 360.0;
+        out_angle[k] = degrees;
+        out_tx[k] = copies[k].tx;
+        out_ty[k] = copies[k].ty;
+    }
+}
+
 // ============================================================================
 
 NFP_API int nfp_nest_ex(
@@ -598,6 +655,23 @@ NFP_API int nfp_nest_ex(
     if (options && options->structSize < static_cast<int>(offsetof(NfpOptions, inputOrder) + sizeof(int))) return -1;
     if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, skipHoles) + sizeof(int)) && options->skipHoles != 0)
         part_hole_counts = nullptr;    // a part that shows no hole offers no place in it
+
+    if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, tidy) + sizeof(int)) && options->tidy != 0) {
+        NfpOptions plain = *options;
+        plain.tidy = 0;
+        const int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                                   part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                                   sheet_count, sheet_vertex_counts, sheet_xy,
+                                   sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                                   params, &plain, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                                   out_n_sheets, out_fitness);
+        if (rc > 0 && params->mode != 0 && plain.inputOrder == 0 && part_quantities && out_tx && out_ty && out_angle && out_sheet_id)
+            tidyOutputs(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations, part_hole_counts,
+                        part_hole_vertex_counts, part_hole_xy, sheet_count, sheet_vertex_counts, sheet_xy,
+                        sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy, params, out_tx, out_ty, out_angle,
+                        out_sheet_id);
+        return rc;
+    }
 
     if (!g_inStage && params->mode != 0 &&
         ((options && options->structSize >= static_cast<int>(offsetof(NfpOptions, simplifiedSearch) + sizeof(int)) &&

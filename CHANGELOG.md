@@ -19,6 +19,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNest2: **Input Order** with turned parts, and rotation counts such as 7, 11 or 50, took up to 100 times too long. Fixed.
 - OpenNest2: sheets drawn in metres or inches keep the gap exactly. Before, parts could come too close or overlap slightly.
 - Sheets of different sizes: a sheet that takes no part is skipped in every mode of OpenNest1 and OpenNest2, also with **Input Order**; thousands of such sheets no longer slow the nest, a skipped sheet does not count in the fitness, the Rhino command draws and counts only sheets with parts, and `opennest_job` reports `n_sheets` as the sheets in use.
+- Tidy layouts in all three solvers: when the search is done, loose parts are laid where they share the greatest length with other parts and
+  the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
+  limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
+- C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
 - Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
 - Cut Lines: much shorter moves between the lines, 14 to 48 % less on our test nests, and no long jumps left over at the end. The number of
   lines and the length to cut stay the same. A closed curve may now start at another of its points.

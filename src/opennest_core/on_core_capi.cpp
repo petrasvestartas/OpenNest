@@ -14,6 +14,7 @@
 #include "outline_simplify.h"
 #include "ring_math.h"
 #include "sheet_layout.h"
+#include "tidy_layout.h"
 
 using namespace on_core;
 
@@ -34,7 +35,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 4; }
+ON_API int on_core_version(void) { return 5; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -425,3 +426,58 @@ ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int
     }
     return n;
 } catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
+// ---- tidy layouts ------------------------------------------------------------------------------------
+
+ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const int* ring_sizes, const double* xy,
+                          const int* group_rotations, int sheet_count, const int* sheet_ring_counts,
+                          const int* sheet_ring_sizes, const double* sheet_xy, int copy_count, const int* copy_groups,
+                          const int* copy_sheets, const int* copy_mirrored, double* angle, double* tx, double* ty,
+                          const on_tidy_settings* settings, on_tidy_report* report) try {
+    if (group_count < 0 || sheet_count < 0 || copy_count < 0 || !settings ||
+        settings->struct_size < static_cast<int>(sizeof(on_tidy_settings)) ||
+        (group_count > 0 && (!group_ring_counts || !ring_sizes || !xy)) ||
+        (sheet_count > 0 && (!sheet_ring_counts || !sheet_ring_sizes || !sheet_xy)) ||
+        (copy_count > 0 && (!copy_groups || !copy_sheets || !angle || !tx || !ty))) return ON_ERR_INPUT;
+    // rings of `count` owners, one after the other
+    const auto read = [](int count, const int* ring_counts, const int*& sizes, const double*& at) {
+        std::vector<std::vector<std::vector<double>>> out(count);
+        for (int k = 0; k < count; k++)
+            for (int r = 0; r < ring_counts[k]; r++, at += 2 * *sizes++) {
+                if (*sizes < 0) throw std::invalid_argument("ring size");
+                out[k].emplace_back(at, at + 2 * *sizes);
+            }
+        return out;
+    };
+    std::vector<TidyGroup> groups(group_count);
+    std::vector<TidySheet> sheets(sheet_count);
+    auto rings = read(group_count, group_ring_counts, ring_sizes, xy);
+    for (int g = 0; g < group_count; g++) groups[g] = {std::move(rings[g]), group_rotations ? group_rotations[g] : 0};
+    rings = read(sheet_count, sheet_ring_counts, sheet_ring_sizes, sheet_xy);
+    for (int s = 0; s < sheet_count; s++) sheets[s].rings = std::move(rings[s]);
+    std::vector<TidyCopy> copies(copy_count);
+    for (int k = 0; k < copy_count; k++) {
+        if (std::isnan(angle[k]) || std::isnan(tx[k]) || std::isnan(ty[k])) return ON_ERR_INPUT;
+        copies[k] = {copy_groups[k], copy_sheets[k], copy_mirrored && copy_mirrored[k] != 0, angle[k], tx[k], ty[k]};
+    }
+    TidySettings s;
+    s.gap = settings->gap; s.edge_gap = settings->edge_gap; s.tolerance = settings->tolerance;
+    s.passes = settings->passes; s.pairs = settings->pairs != 0; s.work = settings->work;
+    const TidyReport r = tidy_layout(groups, sheets, copies, s);
+    for (int k = 0; k < copy_count; k++) { angle[k] = copies[k].angle; tx[k] = copies[k].tx; ty[k] = copies[k].ty; }
+    if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
+    return r.moved;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report) {
+    return guarded(job, [&] {
+        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_tidy_settings)))
+            throw std::invalid_argument("on_tidy_settings.struct_size is not set.");
+        TidySettings s;
+        s.gap = settings->gap; s.edge_gap = settings->edge_gap; s.tolerance = settings->tolerance;
+        s.passes = settings->passes; s.pairs = settings->pairs != 0; s.work = settings->work;
+        const TidyReport r = job->tidy(s, rotations);
+        if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
+        return r.moved;
+    });
+}

@@ -143,6 +143,14 @@ namespace OpenNestCore
         // Returns the number of copies without a sheet.
         public int Assemble() { return Require(CoreNative.on_nest_assemble(handle)); }
 
+        // Puts loose parts where they touch most, after Assemble. The outlines of the job are those the solver nested, so
+        // a distance between parts is already in them. rotations: steps of parts without their own number, 0 = any angle.
+        public int Tidy(int rotations)
+        {
+            var settings = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1 };
+            return Require(CoreNative.on_nest_tidy(handle, ref settings, rotations, IntPtr.Zero));
+        }
+
         // One entry per copy, group after group.
         public List<PlacedCopy> Result()
         {

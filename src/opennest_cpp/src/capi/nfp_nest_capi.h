@@ -121,6 +121,11 @@ typedef struct NfpOptions {
     int extendedSearch;
     // bool. Leave the holes of parts empty (default: false = small parts may be placed in them).
     int skipHoles;
+    // bool. Tidy finish (default: false). True: when the search is done, loose parts are put where they share the
+    // greatest length with other parts and the sheet edge, two equal parts also as one block (two right triangles
+    // as a rectangle). No part leaves the box around the parts of its sheet: sheets and used length stay. Rotation
+    // limits hold. Not with inputOrder and not in mode 0.
+    int tidy;
 } NfpOptions;
 
 // nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`
