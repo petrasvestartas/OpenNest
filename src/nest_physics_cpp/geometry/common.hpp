@@ -16,7 +16,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace nest {
+namespace nest_physics {
 
 using f32 = float;
 using usize = std::size_t;
@@ -84,4 +84,4 @@ inline bool operator>=(FPA a, FPA b) { return (a == b) || a.v > b.v; }
 inline bool operator<(FPA a, FPA b) { return !(a == b) && a.v < b.v; }
 inline bool operator>(FPA a, FPA b) { return !(a == b) && a.v > b.v; }
 
-} // namespace nest
+} // namespace nest_physics

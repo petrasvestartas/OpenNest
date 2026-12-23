@@ -6,7 +6,7 @@
 #include "obstacle.hpp"
 #include <memory>
 
-namespace nest {
+namespace nest_physics {
 
 constexpr usize N_QUALITIES = 10;
 
@@ -258,4 +258,4 @@ inline Layout Layout::from_snapshot(const LayoutSnapshot& ls) {
     return layout;
 }
 
-} // namespace nest
+} // namespace nest_physics

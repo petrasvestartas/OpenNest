@@ -8,7 +8,7 @@
 #include <deque>
 #include <stdexcept>
 
-namespace nest {
+namespace nest_physics {
 
 struct Polygon {
     std::vector<Point> vertices;
@@ -443,7 +443,7 @@ inline std::vector<Edge> generate_piers(const Polygon& shape, usize n, const std
 // =================== Surrogate::make ===================
 inline Surrogate Surrogate::make(const Polygon& simple_poly, const SurrogateConfig& config) {
     Surrogate s;
-    s.convex_hull_indices = nest::convex_hull_indices(simple_poly);
+    s.convex_hull_indices = nest_physics::convex_hull_indices(simple_poly);
     std::vector<Point> ch_pts;
     ch_pts.reserve(s.convex_hull_indices.size());
     for (usize i : s.convex_hull_indices) ch_pts.push_back(simple_poly.vertices[i]);
@@ -472,4 +472,4 @@ inline Circle Polygon::calculate_poi(const std::vector<Point>& points, f32 diame
     return compute_pole(dummy, {});
 }
 
-} // namespace nest
+} // namespace nest_physics

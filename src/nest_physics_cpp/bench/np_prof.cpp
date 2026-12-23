@@ -180,23 +180,23 @@ int main(int argc, char** argv) {
     std::thread canceller;
     if (cancel_at > 0.0)
         canceller = std::thread([&] {
-            const double until = nest::now_seconds() + cancel_at;
-            while (!nest_done.load() && nest::now_seconds() < until) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            const double until = nest_physics::now_seconds() + cancel_at;
+            while (!nest_done.load() && nest_physics::now_seconds() < until) std::this_thread::sleep_for(std::chrono::milliseconds(10));
             if (nest_done.load()) return;
 #ifdef NP_PROF_SAMPLER
             g_n_samples.store(0);
 #endif
-            cancelled_at.store(nest::now_seconds());
+            cancelled_at.store(nest_physics::now_seconds());
             np_cancel();
         });
-    const double c0 = cpu_seconds(), w0 = nest::now_seconds();
+    const double c0 = cpu_seconds(), w0 = nest_physics::now_seconds();
     const int rc = np_nest(n_parts, counts.data(), xy.data(), rots.data(), n_sheets, sheet_counts.data(), sheet_xy.data(),
                            hole_counts.data(), hole_vc.empty() ? nullptr : hole_vc.data(), hole_xy.empty() ? nullptr : hole_xy.data(),
                            nullptr, nullptr, nullptr, &P, tx.data(), ty.data(), ang.data(), sid.data(), &used);
-    const double cpu = cpu_seconds() - c0, wall = nest::now_seconds() - w0;
+    const double cpu = cpu_seconds() - c0, wall = nest_physics::now_seconds() - w0;
     nest_done.store(true);
     if (canceller.joinable()) canceller.join();
-    if (cancelled_at.load() > 0.0) std::printf("after_cancel_s=%.2f ", nest::now_seconds() - cancelled_at.load());
+    if (cancelled_at.load() > 0.0) std::printf("after_cancel_s=%.2f ", nest_physics::now_seconds() - cancelled_at.load());
 #ifdef NP_PROF_SAMPLER
     if (prof) stop_sampler(prof);
 #endif
@@ -218,7 +218,7 @@ int main(int argc, char** argv) {
     std::printf("rc=%d parts=%d placed=%d sheets=%d cpu_s=%.3f wall_s=%.3f rounds=%lld rss_mb=%.0f", rc, n_parts, placed, used, cpu,
                 wall, np_progress(), (double)peak_rss_kb() / 1024.0);
 #ifdef NP_COUNTERS
-    nest::counters_print(stdout);
+    nest_physics::counters_print(stdout);
 #endif
     std::printf("\n");
     return rc < 0 ? 1 : 0;

@@ -35,7 +35,7 @@
 #include <functional>
 #include <memory>
 
-namespace nest {
+namespace nest_physics {
 
 inline int bin_popcount(uint32_t v) { int n = 0; while (v) { v &= v - 1; ++n; } return n; }
 
@@ -1286,4 +1286,4 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
     return out;
 }
 
-} // namespace nest
+} // namespace nest_physics

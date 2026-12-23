@@ -5,7 +5,7 @@
 #pragma once
 #include "common.hpp"
 
-namespace nest {
+namespace nest_physics {
 
 struct RigidTransform;
 
@@ -117,4 +117,4 @@ inline f32 normalize_rotation(f32 r) {
     return n < 0.0f ? n + 2.0f * PI_F : n;
 }
 
-} // namespace nest
+} // namespace nest_physics

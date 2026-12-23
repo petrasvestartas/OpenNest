@@ -6,7 +6,7 @@
 #include "surrogate.hpp"
 #include <vector>
 
-namespace nest {
+namespace nest_physics {
 
 struct CollisionConfig {
     uint8_t quadtree_depth = 0;
@@ -240,4 +240,4 @@ struct CollisionEngine {
     }
 };
 
-} // namespace nest
+} // namespace nest_physics

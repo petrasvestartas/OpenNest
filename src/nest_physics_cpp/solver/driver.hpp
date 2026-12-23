@@ -20,7 +20,7 @@
 #include <mutex>
 #include <atomic>
 
-namespace nest {
+namespace nest_physics {
 // Resolve the worker count for best-of-N. g_n_workers if set, else ~75% of hardware cores. Using
 // ALL cores oversubscribes (N workers + the main thread + OS) and benchmarked ~2x SLOWER per round
 // from contention AND landed a worse basin; ~75% (e.g. 24 of 32) is the sweet spot — fastest, finds
@@ -33,9 +33,9 @@ inline unsigned resolve_n_workers() {
     unsigned nw = hc - hc / 4; // ~75%
     return nw > 0 ? nw : 1u;
 }
-} // namespace nest
+} // namespace nest_physics
 
-namespace nest {
+namespace nest_physics {
 
 inline SurrogateConfig surrogate_config() {
     // Denser poles than the Rust default {{64,0},{16,0.8},{8,0.9}}: thin ribbons need more
@@ -473,6 +473,8 @@ struct LiveLayout {
     std::vector<usize> sub2glob;         // subset part_id -> global color_id (= the `remaining` vector)
     struct Item { usize color_id; RigidTransform dt; f32 xmin; };
     std::vector<Item> items;             // current strip placement (subset/strip coords)
+    struct Done { usize color_id; RigidTransform dt; int sheet; };
+    std::vector<Done> done;              // parts of the sheets greedy_fill has finished (sheet coords)
     unsigned long long gen = 0;          // bumps on each update
 };
 inline LiveLayout g_live;
@@ -669,6 +671,7 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
     Sheets out;
     std::vector<usize> remaining;
     for (usize i = 0; i < parts.size(); ++i) remaining.push_back(i);
+    if (publish_live) { std::lock_guard<std::mutex> lk(g_live.mtx); g_live.done.clear(); }
 
     // publish_live: in a PARALLEL multi-start portfolio only ONE start streams its layout into the
     // shared g_live preview; the rest run silently (a no-op listener + skipping the g_live writes) so
@@ -839,6 +842,14 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
 
         out.counts.push_back(keep.size());
         out.widths.push_back(wmax);
+        if (publish_live) {
+            // The live layout keeps the finished sheet while the next ones are solved. The strip of this sheet
+            // goes: its parts are either on the sheet now or wait for the next strip.
+            std::lock_guard<std::mutex> lk(g_live.mtx);
+            for (auto& k : keep) g_live.done.push_back({k.gid, k.dt, sheet});
+            g_live.items.clear();
+            g_live.gen++;
+        }
         // parts that didn't fit this column, plus the ones deferred above because this sheet was too short
         remaining = carry;
         remaining.insert(remaining.end(), defer.begin(), defer.end());
@@ -1233,4 +1244,4 @@ inline Sheets warm_repair_one(const std::vector<std::pair<Part, usize>>& parts,
     return out;
 }
 
-} // namespace nest
+} // namespace nest_physics

@@ -29,7 +29,7 @@
     X(parts_built)       /* parts prepared from scratch (outline clean-up, simplification, poles)              */ \
     X(rounds)            /* separation rounds                                                                   */
 
-namespace nest {
+namespace nest_physics {
 struct Counters {
 #define X(name) std::atomic<unsigned long long> name{0};
     NP_COUNTER_LIST(X)
@@ -41,9 +41,9 @@ inline void counters_print(std::FILE* f) {
     NP_COUNTER_LIST(X)
 #undef X
 }
-} // namespace nest
-#define NP_COUNT(name) (nest::g_counters.name.fetch_add(1, std::memory_order_relaxed))
-#define NP_COUNT_N(name, n) (nest::g_counters.name.fetch_add((unsigned long long)(n), std::memory_order_relaxed))
+} // namespace nest_physics
+#define NP_COUNT(name) (nest_physics::g_counters.name.fetch_add(1, std::memory_order_relaxed))
+#define NP_COUNT_N(name, n) (nest_physics::g_counters.name.fetch_add((unsigned long long)(n), std::memory_order_relaxed))
 #else
 #define NP_COUNT(name) ((void)0)
 #define NP_COUNT_N(name, n) ((void)0)

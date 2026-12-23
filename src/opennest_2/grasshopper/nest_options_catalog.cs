@@ -41,7 +41,7 @@ namespace opennest_2
         // Nest Options binds its saved inputs by index. NpRun reads the rows by key; the font row must stay LAST.
         public static List<NestOption> Collision() => new List<NestOption>
         {
-            NestOption.Number("num_of_rotations", "Rotations", 3600, 1, 3600, 0, "Orientations each part may try; more = tighter, slower."),
+            NestOption.Number("num_of_rotations", "Rotations", 3600, 1, 3600, 0, "Number of start angles; parts end at any angle. 1 = parts are not turned."),
             NestOption.Number("seed", "Seed", 100, 0, 100000, 0, "Random seed; change it if a run spills to a 2nd sheet."),
             NestOption.Number("starts", "Starts", 1, 1, 64, 0, "Multi-start seeds; keeps densest, stops at first single-sheet."),
             NestOption.Choice("element_holes", "Element Holes", new[] { "Off", "Fill", "Fill First" }, new[] { "0", "1", "2" }, 1, "Nest small ELEMENTS into larger elements' holes. Fill = after the nest; Fill First = pre-pack into holes before nesting (sometimes tighter). (Sheet holes are always kept out automatically.)"),

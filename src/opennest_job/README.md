@@ -100,7 +100,7 @@ call:
 | `iter_mode` | 1 | 1 deterministic iteration budget, 0 wall-clock `time_budget_secs` |
 | `iter_budget` | 4000 | below 500 selects the fast preview profile |
 | `time_budget_secs` | 0 | required when `iter_mode` is 0 |
-| `num_rotations` | 3600 | orientations sampled per free part |
+| `num_rotations` | 3600 | number of start angles; parts end at any angle. 1 = parts are not turned |
 | `seed` | 0 | |
 | `max_sheets` | total sheet count | |
 | `n_starts` | 1 | multi-start |
@@ -150,6 +150,12 @@ With `--events`, one JSON object per line, flushed as written:
 ```
 
 Every strategy run also writes a `stage` event when it starts and a `stage_end` event when it is done.
+
+When parts are left out, or more sheets are used than the area of the parts asks for, a short search for parts that
+fill a sheet exactly follows (`exact_fit_start`, then `exact_fit` with `taken`). It takes at most a tenth of the
+solver's time, between 0.25 and 3 seconds, stays within the wall cap and ends at once on a signal or the cancel file.
+Its layout is used only with more parts placed or fewer sheets; `note` says so. Not with `fit_mode` 1, and not with
+`margin` below half the `spacing`.
 
 With `--events-layout`, each progress event also carries `"layout": [[sheet, tx, ty, angle], ...]` per part
 copy, in job order.

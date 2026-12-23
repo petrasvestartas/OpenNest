@@ -943,8 +943,19 @@ NFP_API int nfp_nest_ex(
 {
     // nfp_cancel holds for the whole call: the searches this function starts within itself (pairs, exact fit, the
     // passes of the simplified search) do not clear it again, or a Stop during the first would be lost for the rest.
+    // The layout, fitness and progress a caller may poll are cleared here, before anything else: until this call has
+    // a layout of its own, nfp_poll_layout gives an empty one and never the parts of the call before.
     struct Depth {
-        Depth() { if (g_depth++ == 0) g_cancel = false; }
+        Depth() {
+            if (g_depth++ != 0) return;
+            g_cancel = false;
+            g_progress = 0;
+            g_fitness = 0.0;
+            std::lock_guard<std::mutex> lock(g_snap.mtx);
+            g_snap.placed = 0; g_snap.nSheets = 0;
+            g_snap.tx.clear(); g_snap.ty.clear(); g_snap.angle.clear();
+            g_snap.sheetId.clear(); g_snap.partIndex.clear();
+        }
         ~Depth() { g_depth--; }
     } depth;
     if (!params || part_count <= 0 || sheet_count <= 0) return -1;

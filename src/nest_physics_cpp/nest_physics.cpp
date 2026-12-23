@@ -20,7 +20,7 @@
 #include <cmath>
 #include <thread>
 
-using namespace nest;
+using namespace nest_physics;
 
 // ---- minimal SVG <polyline points="..."> parser (from main_nest.cpp) ----
 static std::vector<std::vector<Point>> parse_polylines(const std::string& path) {
@@ -134,8 +134,8 @@ int main(int argc, char** argv) {
     g_iter_count = 0;
     double total_budget = std::atof(budget_arg.c_str());
     // arg 4 (optional): worker count for best-of-N (0/absent => all hardware cores).
-    if (argc > 4) nest::g_n_workers = (unsigned)std::atoi(argv[4]);
-    if (argc > 5) nest::g_pole_max = (unsigned)std::atoi(argv[5]);
+    if (argc > 4) nest_physics::g_n_workers = (unsigned)std::atoi(argv[4]);
+    if (argc > 5) nest_physics::g_pole_max = (unsigned)std::atoi(argv[5]);
     // arg 6 (optional): base_seed override for basin sweeps (the spill partition is seed-decided).
     uint64_t base_seed = (argc > 6) ? (uint64_t)std::atoll(argv[6]) : 1ull;
     // arg 7 (optional): PORTFOLIO size K — run K fully independent solves (base_seed..base_seed+K-1)
@@ -148,10 +148,10 @@ int main(int argc, char** argv) {
     if (portfolio_k < 1) portfolio_k = 1;
     std::printf("budget = %.0f %s | workers = %u\n", total_budget,
                 g_iter_mode ? "relaxation rounds (deterministic)" : "seconds (wall-clock)",
-                nest::resolve_n_workers());
+                nest_physics::resolve_n_workers());
 
     const f32 SHEET_W = 510.0f, SHEET_H = 635.0f;
-    nest::ROT_N_SAMPLES = 32; // finer orientation search for elongated ribbon parts (default 16)
+    nest_physics::ROT_N_SAMPLES = 32; // finer orientation search for elongated ribbon parts (default 16)
     // Post-relaxation geometric COMPACTION on each emitted sheet (CG-SHOP 2024 / Shadoks
     // slide-to-contact). The separator/relax loop stops at zero pole-overlap, not at contact, so it
     // leaves a few-mm slack everywhere. compact_left reclaims it: multi-directional (-x, -y, toward
@@ -160,14 +160,14 @@ int main(int argc, char** argv) {
     // total used width 901.9 -> 887.8 (sheet1 504.5->494.6, sheet2 397.4->393.2) with all parts
     // still placed and zero overlaps/bounds. The single-edge strip-shrink alone could not close
     // these interior voids; sliding from multiple directions does.
-    nest::g_final_compact = true;
-    nest::g_compact_multidir = true;
+    nest_physics::g_final_compact = true;
+    nest_physics::g_compact_multidir = true;
     // In-loop ruin-and-recreate: re-insert spilled parts into the current sheet's free space BEFORE they
     // reach the next sheet's strip solve, so that solve runs on fewer parts and packs narrower.
-    nest::g_reinsert_spill = true;
+    nest_physics::g_reinsert_spill = true;
     // Best-of-2 on the (now binding) spill sheet: re-solve its fixed carried set at a second seed and keep
     // the post-compaction tighter result. Monotone-safe => packing never worse; wall-only cost.
-    nest::g_spill_best_of2 = true;
+    nest_physics::g_spill_best_of2 = true;
     // g_compact_rot (rotational kick at compaction fixpoints) measured NEUTRAL on parts_510x635
     // (663.0 -> 663.0 at seed 1, 710.9 -> 710.9 at seed 6): orientation is already slide-tight at
     // the translation fixpoints on this geometry. Left OFF; available for instances where the

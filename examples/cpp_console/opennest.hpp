@@ -259,7 +259,7 @@ inline const double* dp(const std::vector<double>& v) { return v.empty() ? nullp
 // Physics / overlap-relaxation engine (Python: opennest_collision). Honors part copies by expanding them.
 struct opennest_collision {
     int    iterations    = 2000;   // relaxation rounds (deterministic)
-    int    num_rotations = 64;     // orientations sampled per part
+    int    num_rotations = 64;     // number of start angles; 1 = parts are not turned
     int    seed          = 100;
     double spacing       = 0.0;
     int    n_starts      = 1;       // multi-start: keep the densest of N seeds
