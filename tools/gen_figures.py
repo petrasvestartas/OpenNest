@@ -93,10 +93,9 @@ def grow(ring, d):
 
 
 def rounded(ring, d):
-    """The Offset input of Geometry today: rounded corners (on_offset_ring). d < 0 shrinks."""
+    """The Offset input of Geometry today: rounded corners (on_clearance_ring). d < 0 shrinks."""
     out = (C.c_double * 8192)()
-    n = lib("nfp_nest").on_offset_ring(len(ring), dbls(flat([ring])), C.c_double(abs(d)), int(d < 0),
-                                       C.c_double(min(max(0.004 * abs(d), 0.01), 0.05)), 4096, out)
+    n = lib("nfp_nest").on_clearance_ring(len(ring), dbls(flat([ring])), C.c_double(abs(d)), int(d < 0), C.c_double(0), 4096, out)
     assert n > 2
     return [(out[2 * i], out[2 * i + 1]) for i in range(n)]
 
