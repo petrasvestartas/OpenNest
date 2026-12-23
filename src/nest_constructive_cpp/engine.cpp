@@ -413,14 +413,19 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     std::vector<double> blame(problem.parts.size(), 0);
     std::atomic<bool> abort{false};
     // With a layout search the constructions own the first part of the time limit.
+    // The pass that moves parts into holes after the search has its share of the time limit, so that the
+    // solve ends inside it. Without holes that some part fits the search keeps all of it.
+    const double hole_share = config.fill_holes && config.hole_places && config.time_limit > 0 && geometry.fills_holes() ?
+        std::min(2.0, std::max(0.05, 0.05 * config.time_limit)) : 0;
+    const double search_limit = config.time_limit - hole_share;
     const double construction_limit = config.layout_search > 0 ?
-        config.time_limit * std::max(0., 1 - config.layout_search) : config.time_limit;
+        config.time_limit * std::max(0., 1 - config.layout_search) : search_limit;
     std::atomic<bool> searching{false};
     const Stop stop = [&] {
         if (cancelled.load(std::memory_order_relaxed) || abort.load(std::memory_order_relaxed)) return true;
         if (!(config.time_limit > 0)) return false;
         return std::chrono::duration<double>(Clock::now() - start).count() >=
-            (searching.load(std::memory_order_relaxed) ? config.time_limit : construction_limit);
+            (searching.load(std::memory_order_relaxed) ? search_limit : construction_limit);
     };
     State incumbent; incumbent.used.assign(quantities.size(), 0);
     Score incumbent_score;
@@ -661,7 +666,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         searching.store(true);
         const auto search_start = Clock::now();
         const double budget = config.time_limit > 0 ?
-            std::max(0., config.time_limit - std::chrono::duration<double>(search_start - start).count()) : 0;
+            std::max(0., search_limit - std::chrono::duration<double>(search_start - start).count()) : 0;
         const long long unbounded = std::numeric_limits<long long>::max();
         const long long move_limit = config.layout_moves > 0 ? config.layout_moves :
             (config.time_limit > 0 ? unbounded : 100LL * requested);
@@ -764,9 +769,10 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     // first, the smallest hole that holds it), and the parts left out are tried again on the ground this frees.
     int hole_moves = 0, hole_added = 0;
     if (config.fill_holes && config.hole_places && !incumbent.placed.empty() && !cancelled.load() && !abort.load()) {
-        const auto tidy_end = Clock::now() + std::chrono::duration_cast<Clock::duration>(
-            std::chrono::duration<double>(std::min(2.0, std::max(0.2, 0.05 * config.time_limit))));
-        const Stop tidy_stop = [&] { return cancelled.load() || Clock::now() >= tidy_end; };
+        // Up to the time limit; without one the pass runs to its end, so the result does not depend on the clock.
+        const Stop tidy_stop = [&] {
+            return cancelled.load() || (config.time_limit > 0 &&
+                std::chrono::duration<double>(Clock::now() - start).count() >= config.time_limit); };
         auto& placed = incumbent.placed;
         int sheets = 0;
         for (const auto& p : placed) sheets = std::max(sheets, p.sheet + 1);

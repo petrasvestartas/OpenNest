@@ -745,6 +745,10 @@ bool Geometry::valid(int moving,Point p,const std::vector<Placement>& placed,int
     return impl_->valid(moving,quantize(p.x,impl_->config.scale),quantize(p.y,impl_->config.scale),placed,sheet);
 }
 
+bool Geometry::fills_holes()const {
+    for(size_t i=0;i<impl_->variants.size();++i)if(!impl_->shapes[i]->open_holes.empty())return true;
+    return false;
+}
 bool Geometry::in_hole(int moving,Point p,const std::vector<Placement>& placed,int sheet)const {
     const auto& g=*impl_;
     const auto& shape=*g.shapes.at(moving);
@@ -889,7 +893,9 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
         for(auto p:ring){box[0]=std::min(box[0],p.x);box[1]=std::min(box[1],p.y);box[2]=std::max(box[2],p.x);box[3]=std::max(box[3],p.y);}return box;};
     // `inner_moves`: the moving outline goes into a hole of a fixed shape; otherwise a
     // fixed outline goes into a hole of the moving shape.
-    struct CavityTask {const Path64* fixed;const Path64* moving;Point64 offset;I left,bottom,right,top;bool inner_moves;};
+    // `covered`: the hole is cut out of the no-fit polygon and the inner shape has play in it, so the free
+    // region already yields its places; a few alignments remain as a net for shapes that fit without play.
+    struct CavityTask {const Path64* fixed;const Path64* moving;Point64 offset;I left,bottom,right,top;bool inner_moves;bool covered;};
     std::vector<CavityTask> cavity_tasks;
     for(auto obstacle:obstacles) {
         if(stopped(stop))return {};
@@ -898,9 +904,12 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             const auto& r=holder.material[ri];
             if(!fits_box(r,shape.max_x-shape.min_x,shape.max_y-shape.min_y))continue;
             auto box=ring_box(r);
+            const I play_x=box[2]-box[0]-(shape.max_x-shape.min_x),play_y=box[3]-box[1]-(shape.max_y-shape.min_y);
+            const bool covered=std::find(holder.open_holes.begin(),holder.open_holes.end(),ri)!=holder.open_holes.end()&&
+                play_x>(box[2]-box[0])/1000+4&&play_y>(box[3]-box[1])/1000+4;
             for(size_t mi=0;mi<shape.material.size();++mi)if(shape.ring_sign[mi]>0)cavity_tasks.push_back({&r,&shape.material[mi],obstacle.second,
                 box[0]+obstacle.second.x-shape.min_x,box[1]+obstacle.second.y-shape.min_y,
-                box[2]+obstacle.second.x-shape.max_x,box[3]+obstacle.second.y-shape.max_y,true});
+                box[2]+obstacle.second.x-shape.max_x,box[3]+obstacle.second.y-shape.max_y,true,covered});
         }
     }
     for(auto obstacle:obstacles) {
@@ -912,7 +921,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             auto box=ring_box(cavity);
             for(size_t ri=0;ri<fixed.material.size();++ri)if(fixed.ring_sign[ri]>0){const auto& r=fixed.material[ri];cavity_tasks.push_back({&r,&cavity,obstacle.second,
                 fixed.max_x+obstacle.second.x-box[2],fixed.max_y+obstacle.second.y-box[3],
-                fixed.min_x+obstacle.second.x-box[0],fixed.min_y+obstacle.second.y-box[1],false});}
+                fixed.min_x+obstacle.second.x-box[0],fixed.min_y+obstacle.second.y-box[1],false,false});}
         }
     }
     // Give every eligible cavity a share before sampling more vertices from any
@@ -949,6 +958,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
         size_t budget=total_budget/cavity_tasks.size()+(task<total_budget%cavity_tasks.size()?1:0);
         const size_t combinations=t.fixed->size()*t.moving->size();
         budget=std::min(budget,combinations);
+        if(t.covered)budget=std::min<size_t>(budget,64);
         for(size_t i=0;i<budget;++i) {
             size_t index=static_cast<size_t>(static_cast<long double>(i)*combinations/budget);
             auto a=(*t.fixed)[index/t.moving->size()],b=(*t.moving)[index%t.moving->size()];
@@ -967,23 +977,71 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     });
     if(corners_only)ordered.erase(std::unique(ordered.begin(),ordered.end()),ordered.end());
     using Key=std::pair<I,I>;
-    std::map<Key,size_t> room_index;
+    // Positions in holes first, by the rank of the hole; the order inside a rank and on open ground stays.
     auto hole_first=[&](std::vector<Key>& list) {
         if(rooms.empty())return;
-        for(auto p:list)if(!room_index.count(p))room_index.emplace(p,rank[room_of(p.first,p.second)]);
-        if(holes_only)list.erase(std::remove_if(list.begin(),list.end(),[&](Key p){return room_index[p]==rooms.size();}),list.end());
-        std::stable_sort(list.begin(),list.end(),[&](Key a,Key b){return room_index[a]<room_index[b];});
+        std::vector<std::vector<Key>> by_rank(rooms.size()+1);
+        for(auto p:list)by_rank[rank[room_of(p.first,p.second)]].push_back(p);
+        if(holes_only)by_rank[rooms.size()].clear();
+        list.clear();
+        for(const auto& part:by_rank)list.insert(list.end(),part.begin(),part.end());
     };
     hole_first(ordered);
     std::vector<int> forbidden_sign;
     for(const auto& ring:forbidden)forbidden_sign.push_back(twice_area(ring)>0?1:-1);
+    // A point outside the box of a ring is outside the ring: the many small rings around free pockets cost nothing.
+    std::vector<std::array<I,4>> forbidden_box;
+    for(const auto& ring:forbidden)forbidden_box.push_back(ring_box(ring));
+    // A query that tests many candidates sorts the edges of the forbidden region into rows once; a candidate
+    // then only meets the edges of its row. Same decisions as PointInPolygon ring by ring: on an edge, or the
+    // winding number from the crossings to its right, with the same cross product.
+    struct EdgeRows {
+        I low=0,high=-1;size_t bands=0;long long tested=0;
+        std::vector<std::vector<std::pair<Point64,Point64>>> rows;
+        size_t band(I y)const{return static_cast<size_t>((y-low)*static_cast<I>(bands)/(high-low+1));}
+    } edge_rows;
+    auto build_rows=[&] {
+        size_t edges=0;bool any=false;
+        for(const auto& ring:forbidden)for(auto q:ring) {
+            if(!any){edge_rows.low=edge_rows.high=q.y;any=true;}
+            edge_rows.low=std::min(edge_rows.low,q.y);edge_rows.high=std::max(edge_rows.high,q.y);++edges;
+        }
+        edge_rows.bands=std::max<size_t>(1,std::min<size_t>(1024,edges/2));
+        edge_rows.rows.assign(edge_rows.bands,{});
+        if(!any)return;
+        for(const auto& ring:forbidden)for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
+            const auto a=ring[j],b=ring[i];
+            for(size_t k=edge_rows.band(std::min(a.y,b.y)),end=edge_rows.band(std::max(a.y,b.y));k<=end;++k)edge_rows.rows[k].emplace_back(a,b);
+        }
+    };
+    // 1: on the boundary of the forbidden region, 0: outside it, -1: inside
+    auto locate_rows=[&](Key p) {
+        if(p.second<edge_rows.low||p.second>edge_rows.high)return 0;
+        const Point64 q(p.first,p.second);int winding=0;
+        for(const auto& edge:edge_rows.rows[edge_rows.band(p.second)]) {
+            const auto a=edge.first,b=edge.second;
+            if(a.y==b.y){if(q.y==a.y&&q.x>=std::min(a.x,b.x)&&q.x<=std::max(a.x,b.x))return 1;continue;}
+            if(q.y<std::min(a.y,b.y)||q.y>std::max(a.y,b.y))continue;
+            const double side=CrossProduct(a,b,q);
+            if(side==0)return 1;
+            if(a.y<b.y){if(q.y<b.y&&side>0)++winding;}
+            else if(q.y<a.y&&side<0)--winding;
+        }
+        return winding!=0?-1:0;
+    };
     std::map<Key,bool> validity;
     auto valid_candidate=[&](Key p) {
         auto known=validity.find(p);if(known!=validity.end())return known->second;
         bool allowed=true;
-        if(!cavity_candidates.count(p)) {
+        if(!cavity_candidates.count(p)&&++edge_rows.tested>32) {
+            if(edge_rows.bands==0)build_rows();
+            allowed=locate_rows(p)>=0;
+        }
+        else if(!cavity_candidates.count(p)) {
             int winding=0;bool boundary=false;
             for(size_t ring_index=0;ring_index<forbidden.size();++ring_index) {
+                const auto& box=forbidden_box[ring_index];
+                if(p.first<box[0]||p.first>box[2]||p.second<box[1]||p.second>box[3])continue;
                 auto location=PointInPolygon(Point64(p.first,p.second),forbidden[ring_index]);
                 if(location==PointInPolygonResult::IsOn){boundary=true;break;}
                 if(location==PointInPolygonResult::IsInside)winding+=forbidden_sign[ring_index];
@@ -1040,7 +1098,15 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
         switch(slot%4) {
             case 1:policy=&columns;break;
             case 2:policy=&envelope;break;
-            case 3:farther=ordered;std::stable_sort(farther.begin(),farther.end(),[&](Key a,Key b){return distance(a)>distance(b);});policy=&farther;break;
+            case 3: {
+                // Farthest from the chosen positions first. The distance of every candidate is taken once.
+                std::vector<std::pair<long double,Key>> keyed;keyed.reserve(ordered.size());
+                for(auto p:ordered)keyed.emplace_back(distance(p),p);
+                std::stable_sort(keyed.begin(),keyed.end(),[](const std::pair<long double,Key>& a,const std::pair<long double,Key>& b){return a.first>b.first;});
+                farther.reserve(keyed.size());
+                for(const auto& k:keyed)farther.push_back(k.second);
+                policy=&farther;break;
+            }
         }
         bool found=false;
         for(auto p:*policy) {

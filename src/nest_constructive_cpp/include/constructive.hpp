@@ -84,6 +84,8 @@ public:
     bool valid(int moving,Point p,const std::vector<Placement>& placed,int sheet) const;
     // Whether the variant at p lies inside a hole of one of `placed` on `sheet` (p is a valid position).
     bool in_hole(int moving,Point p,const std::vector<Placement>& placed,int sheet) const;
+    // Whether some part has a hole that another part fits into (Config::hole_places).
+    bool fills_holes() const;
     GeometryStats stats() const;
 private:
     struct Impl;
