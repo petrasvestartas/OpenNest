@@ -83,7 +83,17 @@ uvx opennest-mcp --version
 
 ## Examples
 
-Real talks with Claude. Open the line with the tool name to see the settings.
+### Drawing in, nest out
+
+A drawing goes in, a layout comes out: `nest.pb`, and `nest.svg` to look at in any browser.
+
+[![In the terminal the request to nest parts.svg, beside it the drawing with 35 loose parts and the finished sheet](assets/mcp/drawing/drawing_to_nest.webp)](assets/mcp/drawing/drawing_to_nest.webp){ target=_blank }
+
+[parts.svg](assets/mcp/drawing/parts.svg){ download } · [nest.pb](assets/mcp/drawing/nest.pb){ download } · [nest.svg](assets/mcp/drawing/nest.svg){ download } · real talk with Antigravity
+
+## Talks with Claude
+
+Real talks. Open the line with the tool name to see the settings.
 
 ### Wood grain
 
@@ -147,7 +157,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
     |---|---|---|
     | DXF | Lines, arcs, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS`, `LABELS` |
     | SVG | Paths and basic shapes | Same layers |
-    | `.pb` | Session file | Session file, and an SVG of the same name beside it |
+    | `.pb` | Session file | Session file, and beside it an SVG picture for the browser |
     | JSON | COMPAS shapes, layouts | Layout, to check or repeat it |
     | PNG | no | Picture |
 
