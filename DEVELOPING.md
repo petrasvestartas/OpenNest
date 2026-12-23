@@ -321,6 +321,8 @@ The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this sit
 - **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results. The output in `docs/_figures/` is committed. The script needs the Python package `shapely`.
 - **Interactive examples are generated:** see [below](#interactive-examples).
 - **Live solvers in the pages:** the engines are compiled to WebAssembly in `docs/javascripts/wasm/`, about 1 MB each, loaded only when a reader presses Run. After a change in an engine run `tools/web/wasm.sh` (needs Emscripten, see the first lines of the script), then `python tools/web/check.py`, which compares the layouts with the native engines. The hooks in the engines are compiled only with `OPENNEST_WEB`. Pages call `OpenNestLive.nest({...})`, described at the top of `docs/javascripts/opennest_live.js`.
+- **One pattern for every page:** title, one sentence, one figure, then closed rows (`## Inputs { .fold }`) and the example files. `tools/docs_hooks.py`
+  makes the rows and keeps the addresses of joined pages. `python tools/gen_home_pictures.py` draws the three pictures of the home page.
 - **Figures of the solver pages:** `docs/javascripts/solver_figures*.js` draw them. `node tools/web/figures.mjs` and `python tools/web/compare.py` make the stored results, `node tools/web/stills.mjs` writes the snippets `docs/_figures/solver_*.html`. `python tools/web/test_figures.py --site site --live` uses every figure in headless Chrome.
 - **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`. For a preview in the browser run `mkdocs serve` (`pip install mkdocs-material` first).
 
