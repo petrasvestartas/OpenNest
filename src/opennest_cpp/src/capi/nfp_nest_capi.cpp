@@ -869,9 +869,44 @@ NFP_API int nfp_nest_ex(
         const double *at = part_xy, *hole_at = part_hole_xy;
         const int* hole_size = part_hole_vertex_counts;
         bool any = false;
-        const auto thin = [&](const double* ring, int n, double allowance, bool hole, std::vector<int>& sizes, std::vector<double>& out) {
+        // A reduced outline reaches up to the allowance beyond an arc, so a part whose outermost point lies on an arc
+        // was wider than drawn and no longer fitted a sheet it fills exactly. The reduced outline is cut back to the
+        // reach of the drawn one in the directions that matter: along both axes at every angle the part may take.
+        const auto cut_to_reach = [](std::vector<double>& few, const double* ring, int n, int steps) {
+            if (steps <= 0 || steps > 16) steps = 4;
+            const int turns = steps % 4 == 0 ? steps : (steps % 2 == 0 ? 2 * steps : 4 * steps);   // every step, every axis
+            std::vector<double> next;
+            for (int t = 0; t < turns; t++) {
+                double dx, dy;
+                if (turns % 4 == 0 && t % (turns / 4) == 0) {            // the axes themselves: exact
+                    const int q = t / (turns / 4);
+                    dx = q == 0 ? 1.0 : q == 2 ? -1.0 : 0.0; dy = q == 1 ? 1.0 : q == 3 ? -1.0 : 0.0;
+                } else { dx = std::cos(2 * 3.14159265358979323846 * t / turns); dy = std::sin(2 * 3.14159265358979323846 * t / turns); }
+                double reach = -1e300, most = -1e300;
+                for (int k = 0; k < n; k++) reach = std::max(reach, dx * ring[2 * k] + dy * ring[2 * k + 1]);
+                const size_t m = few.size() / 2;
+                for (size_t k = 0; k < m; k++) most = std::max(most, dx * few[2 * k] + dy * few[2 * k + 1]);
+                if (!(most > reach)) continue;
+                next.clear();
+                for (size_t k = 0; k < m; k++) {
+                    const double px = few[2 * k], py = few[2 * k + 1], qx = few[2 * ((k + 1) % m)], qy = few[2 * ((k + 1) % m) + 1];
+                    const double a = dx * px + dy * py - reach, b = dx * qx + dy * qy - reach;
+                    if (a <= 0) { next.push_back(px); next.push_back(py); }
+                    if ((a < 0 && b > 0) || (a > 0 && b < 0)) {
+                        const double s = a / (a - b);
+                        double x = px + s * (qx - px), y = py + s * (qy - py);
+                        if (dy == 0.0) x = dx * reach; else if (dx == 0.0) y = dy * reach;    // on the line itself
+                        next.push_back(x); next.push_back(y);
+                    }
+                }
+                if (next.size() >= 6) few.swap(next);
+            }
+        };
+        const auto thin = [&](const double* ring, int n, double allowance, bool hole, std::vector<int>& sizes, std::vector<double>& out,
+                              int steps = 0) {
             std::vector<double> few;
             if (n > 8 && allowance > 0.0) few = on_core::reduce_ring(on_core::RingView{n, ring}, allowance, hole);
+            if (!hole && few.size() >= 6) cut_to_reach(few, ring, n, steps);
             if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n)) few.assign(ring, ring + 2 * n); else any = true;
             sizes.push_back(static_cast<int>(few.size() / 2));
             out.insert(out.end(), few.begin(), few.end());
@@ -885,7 +920,8 @@ NFP_API int nfp_nest_ex(
             }
             double allowance = share * std::hypot(x1 - x0, y1 - y0);
             if (params->curveTolerance > 0.0) allowance = std::min(allowance, params->curveTolerance);
-            thin(at, n, allowance, false, vc, xy);
+            thin(at, n, allowance, false, vc, xy,
+                 part_rotations && part_rotations[i] > 0 ? part_rotations[i] : params->rotations);
             at += 2 * n;
             for (int h = 0; part_hole_counts && h < part_hole_counts[i]; h++) {
                 const int m = *hole_size++;
@@ -905,56 +941,119 @@ NFP_API int nfp_nest_ex(
                                out_n_sheets, out_fitness);
     }
 
-    // exactFit 1: when parts are left out, one more short search in which every part keeps the angle of its gene.
-    // The usual search gives each part the angle that looks best at its own step, so a sheet that only fills with
-    // all parts at one angle (four rounded 300 x 200 on 600 x 400) was out of reach. It costs nothing when all parts
-    // are placed. 2 is the value this block passes on: the geometry of exactFit without the second search.
+    // exactFit 1: when parts are left out, short searches follow in which all parts stand at the same quarter turn.
+    // The usual search gives each part the angle that looks best at its own step, so a sheet that only fills as a
+    // plain grid (four rounded 300 x 200 as 2 x 2 on 600 x 400) was out of reach. It costs nothing when all parts
+    // are placed. 2 is the value this block passes on: the geometry of exactFit without these searches.
     if (!g_inStage && params->mode != 0 && options &&
         options->structSize >= static_cast<int>(offsetof(NfpOptions, exactFit) + sizeof(int)) && options->exactFit == 1) {
         NfpOptions inner{};
         std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
         inner.exactFit = 2;
-        const int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
-                                   part_hole_counts, part_hole_vertex_counts, part_hole_xy,
-                                   sheet_count, sheet_vertex_counts, sheet_xy,
-                                   sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
-                                   params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
-                                   out_n_sheets, out_fitness);
-        int total = 0, left = 0;
-        for (int i = 0; i < part_count; i++) total += std::max(0, part_quantities[i]);
+        int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                             part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                             sheet_count, sheet_vertex_counts, sheet_xy,
+                             sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                             params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                             out_n_sheets, out_fitness);
+        int total = 0, left = 0, points = 0, hole_rings = 0, hole_points = 0;
+        for (int i = 0; i < part_count; i++) {
+            total += std::max(0, part_quantities[i]);
+            points += part_vertex_counts[i];
+            if (part_hole_counts) hole_rings += part_hole_counts[i];
+        }
+        for (int h = 0; h < hole_rings; h++) hole_points += part_hole_vertex_counts[h];
         for (int k = 0; k < total; k++) left += out_sheet_id[k] < 0;
-        if (rc < 0 || left == 0 || g_cancel.load() || inner.inputOrder != 0 || params->tryAllRotations == 0) return rc;
-        NfpParams strict = *params;
+        if (rc < 0 || left == 0 || inner.inputOrder != 0) return rc;
+        NfpParams fixed = *params;
         inner.blocks = 0;
-        strict.tryAllRotations = 0;
-        // half the generations, six at least: with two the four plates above were found in no run, with six in all
-        strict.generations = std::max(std::min(params->generations, 6), params->generations / 2);
-        strict.timeBudgetSecs = params->timeBudgetSecs / 4.0;
+        fixed.generations = std::max(1, params->generations / 8);
+        fixed.timeBudgetSecs = params->timeBudgetSecs / 16.0;
+        std::vector<double> xy(2 * static_cast<size_t>(points)), hxy(2 * static_cast<size_t>(hole_points));
+        std::vector<int> once(part_count, 1), turned(part_count, 0);
         std::vector<double> tx(total), ty(total), angle(total);
         std::vector<int> sheet(total, -1), index(total, -1);
-        int sheets = 0, left_b = 0;
-        double fitness = 0;
         struct Quiet {
             double fitness = g_fitness;
             bool was = g_quiet;
             Quiet() { g_quiet = true; }
             ~Quiet() { g_quiet = was; g_fitness = fitness; }
         } quiet;
-        const int rc_b = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
-                                     part_hole_counts, part_hole_vertex_counts, part_hole_xy,
-                                     sheet_count, sheet_vertex_counts, sheet_xy,
-                                     sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
-                                     &strict, &inner, tx.data(), ty.data(), angle.data(), sheet.data(), index.data(),
-                                     &sheets, &fitness);
-        for (int k = 0; k < total; k++) left_b += sheet[k] < 0;
-        if (rc_b < 0 || left_b >= left) return rc;
-        for (int k = 0; k < total; k++) {
-            out_tx[k] = tx[k]; out_ty[k] = ty[k]; out_angle[k] = angle[k]; out_sheet_id[k] = sheet[k];
-            if (out_part_index) out_part_index[k] = index[k];
+        const auto take = [&](int rc_b, int sheets, double fitness, int quarter) {
+            int left_b = 0;
+            for (int k = 0; k < total; k++) left_b += sheet[k] < 0;
+            if (rc_b < 0 || left_b >= left) return;
+            int k = 0;
+            for (int i = 0; i < part_count; i++)
+                for (int c = 0; c < std::max(0, part_quantities[i]); c++, k++) {
+                    out_tx[k] = tx[k]; out_ty[k] = ty[k]; out_sheet_id[k] = sheet[k];
+                    out_angle[k] = std::fmod(angle[k] + (turned[i] ? 90.0 * quarter : 0.0), 360.0);
+                    if (out_part_index) out_part_index[k] = index[k];
+                }
+            if (out_n_sheets) *out_n_sheets = sheets;
+            if (out_fitness) *out_fitness = fitness;
+            left = left_b;
+            rc = rc_b;
+        };
+        {
+            // First the plain grid: every part as the box around it. Parts that only touch at single points when
+            // they fill a sheet (lenses, discs) are otherwise pushed into each other's bays and the grid is lost.
+            std::vector<double> boxes;
+            std::vector<int> four(part_count, 4), none(part_count, 0);
+            const double* at = part_xy;
+            for (int i = 0; i < part_count; i++) {
+                double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+                for (int k = 0; k < part_vertex_counts[i]; k++, at += 2) {
+                    x0 = std::min(x0, at[0]); x1 = std::max(x1, at[0]); y0 = std::min(y0, at[1]); y1 = std::max(y1, at[1]);
+                }
+                boxes.insert(boxes.end(), {x0, y0, x1, y0, x1, y1, x0, y1});
+            }
+            int sheets = 0;
+            double fitness = 0;
+            const int rc_b = nfp_nest_ex(part_count, four.data(), boxes.data(), part_quantities, part_rotations, none.data(), nullptr,
+                                         nullptr, sheet_count, sheet_vertex_counts, sheet_xy,
+                                         sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                                         &fixed, &inner, tx.data(), ty.data(), angle.data(), sheet.data(), index.data(),
+                                         &sheets, &fitness);
+            take(rc_b, sheets, fitness, 0);
         }
-        if (out_n_sheets) *out_n_sheets = sheets;
-        if (out_fitness) *out_fitness = fitness;
-        return rc_b;
+        for (int quarter = 0; quarter < 4 && left > 0 && !g_cancel.load(); quarter++) {
+            const double *at = part_xy, *hole_at = part_hole_xy;
+            double *to = xy.data(), *hole_to = hxy.data();
+            const int* hole_size = part_hole_vertex_counts;
+            const auto turn = [quarter](const double* from, double* into, int n, bool yes) {
+                for (int k = 0; k < n; k++) {
+                    const double x = from[2 * k], y = from[2 * k + 1];
+                    const int q = yes ? quarter : 0;
+                    into[2 * k] = q == 0 ? x : q == 1 ? -y : q == 2 ? -x : y;
+                    into[2 * k + 1] = q == 0 ? y : q == 1 ? x : q == 2 ? -y : -x;
+                }
+            };
+            bool any = quarter == 0;
+            for (int i = 0; i < part_count; i++) {
+                const int steps = part_rotations && part_rotations[i] > 0 ? part_rotations[i] : std::max(1, params->rotations);
+                turned[i] = (steps * quarter) % 4 == 0;        // the quarter turn is one of the part's own steps
+                any = any || (turned[i] && quarter > 0);
+                turn(at, to, part_vertex_counts[i], turned[i]);
+                at += 2 * part_vertex_counts[i]; to += 2 * part_vertex_counts[i];
+                for (int h = 0; part_hole_counts && h < part_hole_counts[i]; h++) {
+                    const int m = *hole_size++;
+                    turn(hole_at, hole_to, m, turned[i]);
+                    hole_at += 2 * m; hole_to += 2 * m;
+                }
+            }
+            if (!any) continue;
+            int sheets = 0;
+            double fitness = 0;
+            const int rc_b = nfp_nest_ex(part_count, part_vertex_counts, xy.data(), part_quantities, once.data(),
+                                         part_hole_counts, part_hole_vertex_counts, hole_points ? hxy.data() : part_hole_xy,
+                                         sheet_count, sheet_vertex_counts, sheet_xy,
+                                         sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                                         &fixed, &inner, tx.data(), ty.data(), angle.data(), sheet.data(), index.data(),
+                                         &sheets, &fitness);
+            take(rc_b, sheets, fitness, quarter);
+        }
+        return rc;
     }
 
     if (!g_inStage && params->mode != 0 && options &&
