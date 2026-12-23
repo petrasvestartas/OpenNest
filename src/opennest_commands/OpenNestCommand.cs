@@ -231,9 +231,17 @@ namespace opennest_commands
                 RhinoApp.WriteLine("OpenNest: " + nest_lib.NestMessages.Failure(solveError));
                 return Result.Failure;
             }
-            if (stopped) RhinoApp.WriteLine("OpenNest: stopped, this is the best layout so far.");
             if (run != null) run.Assemble();
-            string leftOut = nest_lib.NestMessages.LeftOut(nfp != null ? nfp.output_polygon_sheet_ids : run.output_polygon_sheet_ids);
+            var sheetIds = nfp != null ? nfp.output_polygon_sheet_ids : run.output_polygon_sheet_ids;
+            string leftOut = nest_lib.NestMessages.LeftOut(sheetIds);
+            if (stopped)
+            {
+                // Parts can be missing because the solver had no time for them, not because they do not fit.
+                int missing = sheetIds.Sum(ids => ids.Count(id => id < 0));
+                RhinoApp.WriteLine("OpenNest: stopped, this is the best layout so far."
+                                   + (missing > 0 ? $" {missing} part(s) are not placed yet; let the solver run longer." : ""));
+                leftOut = null;
+            }
             if (leftOut != null) RhinoApp.WriteLine("OpenNest: " + leftOut);
 
             // 7) BAKE into layers, preserving Rhino object data (UI thread, one undo record).
