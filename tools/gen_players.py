@@ -178,7 +178,8 @@ class Example:
             layouts["-".join(map(str, combo)) or "x"] = fn({c["id"]: c["v"][i] for c, i in zip(controls, combo)})
         self.solves.append({"node": node, "run": run, "sheets": sheets, "uses": list(uses), "controls": controls, "layouts": layouts, "name": name})
 
-    def write(self):
+    def data(self):
+        """What the player gets: whole numbers in units of q, the graph and the explanations."""
         shown = [n for n in self.nodes if n.kind not in ("group", "note") and n.i not in self.skip]
         placed = [i for s in self.steps for i in s["add"]]
         assert sorted(placed) == sorted(n.i for n in shown), f"{self.name}: components of the file and of the steps differ: {sorted(set(placed) ^ {n.i for n in shown})}"
@@ -250,7 +251,14 @@ class Example:
         photos = os.path.join(OUT, self.name + "_gh1.json")   # tools/players/photos.py
         if os.path.exists(photos):
             data["photo"] = json.load(open(photos, encoding="utf-8"))
-        data = {k: v for k, v in data.items() if v not in ({}, None)}
+        return {k: v for k, v in data.items() if v not in ({}, None)}
+
+    def write(self):
+        data = self.data()
+        two = os.path.join(OUT, self.name + "_gh2.json")   # tools/players/gh2.py
+        if os.path.exists(two):
+            data["gh2"] = f"{self.name}_gh2.json?{hashlib.sha1(open(two, 'rb').read()).hexdigest()[:8]}"
+        nodes = data["nodes"]
         text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
         os.makedirs(OUT, exist_ok=True)
         open(os.path.join(OUT, self.name + ".json"), "w", encoding="utf-8").write(text)

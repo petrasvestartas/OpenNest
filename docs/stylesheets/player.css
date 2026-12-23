@@ -124,3 +124,8 @@
 /* first view: the finished definition with Play in front; the nests of one file as plain tabs */
 .ghp-bar.whole [data-a="play"] { order: -1; } .ghp-part { grid-column: 1 / -1; justify-self: start; margin-top: 4px; } .gh-player .ghp-part button[aria-pressed="true"] { background: var(--md-default-fg-color); color: var(--md-default-bg-color); }
 .ghp-b svg { margin: 0 !important; } .gh-player .ghp-bar [data-a="whole"] { color: var(--soft); }
+
+/* Grasshopper 1 or 2; the wires of Grasshopper 2 */
+.ghp-ver { position: absolute; left: 8px; top: 7px; display: flex; background: #fff; border: 1px solid #c8c8c8; } .gh-player .ghp-ver button { height: 28px; padding: 0 10px; font-size: 12.5px; color: #1d1d1d; } .gh-player .ghp-ver button + button { border-left: 1px solid #c8c8c8; } .gh-player .ghp-ver button[aria-pressed="true"] { background: #1d1d1d; color: #fff; } .gh-player .ghp-ver button:focus-visible { outline-offset: -3px; }
+.g2 .ghp-canvas .w:not(.ghost) .line { stroke: #404040; stroke-opacity: 1; stroke-width: 3; stroke-linecap: round; } .g2 .ghp-canvas .k1:not(.ghost) .line, .g2 .ghp-canvas .k2:not(.ghost) .line { stroke-width: 4; stroke-dasharray: none; } .g2 .ghp-canvas .w.lit .line { stroke: #d81b60; } .g2 .ghp-canvas .core { stroke: #d8d8d8; stroke-width: 2; } .g2 .ghp-canvas .k2 .core { stroke-dasharray: 7.1 2.2; }
+@media (max-width: 44em) { .gh-player .ghp-ver button { height: 34px; } }

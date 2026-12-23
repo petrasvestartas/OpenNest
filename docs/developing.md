@@ -326,6 +326,8 @@ layouts from results of Rhino, checks every layout for overlap, gap and edge dis
 - **Needs** `compas_nest`, `shapely`, `rhino3dm`; `--pictures` (the still picture without JavaScript) also `playwright` and Chrome.
 - **Components** are photos from Grasshopper 1, one per state (value, toggle, message). `tools/players/photos.py` lists the photos a player
   needs and packs them into `docs/assets/players/<name>_gh1.webp`; positions and wires are the numbers of Grasshopper. Without photos a player draws simple boxes.
+- **Grasshopper 2:** the `.ghz` has the same objects as the `.ghx`. `tools/players/gh2.py` writes `<name>_gh2.json` and `.webp` from the photos and results
+  of Grasshopper 2; the player loads them when a reader chooses it. Layouts are stored twice only where the two versions give another one.
 - **Test:** `mkdocs build --strict -d site`, then `python tools/test_players.py site`. It drags every wire, presses every Run and
   every value, with mouse and touch, light and dark.
 
