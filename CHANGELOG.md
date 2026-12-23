@@ -19,6 +19,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Grasshopper 2: OpenNest1 gives the same layout as in Grasshopper 1. It simplified the outlines and used other distances before.
 - Files in metres: curved outlines were read with an accuracy of 1 mm, the usual tolerance of such a file. They are now read to 0.025 mm.
   Files in millimetres and inches give the same outlines as before.
+- Fixed: in Grasshopper 2 the solvers stopped with "Index was out of range" for parts from Geometry (Rhino). With **Merge**, attributes of a
+  second Geometry could land on the wrong parts after a Geometry (Rhino), also in Grasshopper 1.
 - C API: `on_plates_create`, `on_plates_counts`, `on_plates_solids`, `on_plates_parts`, `on_plates_destroy`, `on_nest_batch_rows`,
   `on_nest_batch_move` (core, version 8).
 
