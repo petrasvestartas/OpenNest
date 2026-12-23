@@ -861,7 +861,7 @@ UnrollFace read_unroll_face(const int* degrees, const int* counts, const double*
 
 ON_API on_unroll* on_unroll_create(int face_count, const int* degrees, const int* counts, const double* knots,
                                    const double* control_points, const int* loop_counts, const int* loop_sizes,
-                                   const double* loop_points, const int* plates, int joint_count, const int* joints,
+                                   const double* loop_points, int joint_count, const int* joints,
                                    int carried_count, const int* carried_faces, const int* carried_sizes,
                                    const double* carried_xyz, const on_unroll_settings* settings) try {
     if (face_count < 0 || joint_count < 0 || carried_count < 0) return nullptr;
@@ -873,7 +873,6 @@ ON_API on_unroll* on_unroll_create(int face_count, const int* degrees, const int
     for (int f = 0; f < face_count; f++) {
         if (degrees[2 * f] != 0 && (!knots || !control_points)) return nullptr;
         faces.push_back(read_unroll_face(degrees + 2 * f, counts + 2 * f, knots, control_points, loop_counts[f], loop_sizes, loop_points));
-        if (plates) faces.back().plate = plates[f];
     }
     std::vector<UnrollJoint> joined(joint_count);
     for (int j = 0; j < joint_count; j++) {
@@ -916,12 +915,11 @@ ON_API int on_unroll_faces(const on_unroll* unrolled, on_unroll_face* out) {
     return 0;
 }
 
-ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, double* out_thickness, int* out_kinds,
+ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int* out_kinds,
                            int* out_faces, int* out_sizes, double* out_xy) {
     if (!unrolled) return ON_ERR_INPUT;
     for (const UnrollPart& part : unrolled->result.parts) {
         if (out_line_counts) *out_line_counts++ = static_cast<int>(part.lines.size());
-        if (out_thickness) *out_thickness++ = part.thickness;
         for (const UnrollPolyline& line : part.lines) {
             if (out_kinds) *out_kinds++ = line.kind;
             if (out_faces) *out_faces++ = line.face;

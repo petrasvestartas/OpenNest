@@ -202,7 +202,7 @@ namespace OpenNestCore
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern UnrollHandle on_unroll_create(int face_count, int[] degrees, int[] counts, double[] knots, double[] control_points,
-                                                             int[] loop_counts, int[] loop_sizes, double[] loop_points, int[] plates, int joint_count,
+                                                             int[] loop_counts, int[] loop_sizes, double[] loop_points, int joint_count,
                                                              int[] joints, int carried_count, int[] carried_faces, int[] carried_sizes,
                                                              double[] carried_xyz, ref UnrollSettings settings);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
@@ -212,7 +212,7 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_unroll_faces(UnrollHandle unrolled, [Out] UnrollFace[] faces);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_unroll_parts(UnrollHandle unrolled, [Out] int[] line_counts, [Out] double[] thickness, [Out] int[] kinds,
+        public static extern int on_unroll_parts(UnrollHandle unrolled, [Out] int[] line_counts, [Out] int[] kinds,
                                                    [Out] int[] faces, [Out] int[] sizes, [Out] double[] xy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_unroll_carried(UnrollHandle unrolled, [Out] int[] sizes, [Out] double[] xy);

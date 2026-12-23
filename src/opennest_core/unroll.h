@@ -5,8 +5,7 @@
 #include "nurbs_surface.h"
 
 // Unrolls the faces of a model into flat parts: planes, cylinders, cones and tangent surfaces exactly, joined faces
-// together where they stay joined when flat, plates with a thickness by their middle surface. The mathematics is in
-// surface_develop.h.
+// together where they stay joined when flat. The mathematics is in surface_develop.h.
 namespace on_core {
 
 using Point3a = std::array<double, 3>;
@@ -17,7 +16,6 @@ struct UnrollFace {
     NurbsSurface surface;
     std::vector<std::vector<Point3a>> loops;    // curved: (u, v, unused) in the parameter plane, a straight line between
                                                 // two points; planar: x, y, z. Outer loop first, then holes, not closed
-    int plate = -1;                             // faces with the same number >= 0 are one solid plate
 };
 
 // The same edge in two faces: `count` points of a loop from point `first` on, in the order of the loop and around
@@ -47,16 +45,13 @@ enum UnrollState {
     UNROLL_DOUBLE_CURVED = 1,       // bends in two directions: it cannot lie flat without stretching
     UNROLL_SINGULAR = 2,            // a kink inside the face or a parametrisation that breaks down
     UNROLL_BAD_FACE = 3,            // unusable surface or loops, or a planar face that is not flat
-    UNROLL_IN_PLATE = 4,            // side or second main face of a plate: it is part of the plate's flat part
-    UNROLL_NO_PLATE = 5,            // numbered as a plate, but without two main faces a constant distance apart
 };
 
 enum UnrollLine {
     UNROLL_OUTLINE = 0,             // closed, counter-clockwise
     UNROLL_HOLE = 1,                // closed, clockwise
     UNROLL_CREASE = 2,              // open: a joint inside the part
-    UNROLL_SECOND_FACE = 3,         // closed: the other main face of a plate, where it differs from the outline
-    UNROLL_RULING = 4,              // two points
+    UNROLL_RULING = 3,              // two points
 };
 
 struct UnrollPolyline {
@@ -67,7 +62,6 @@ struct UnrollPolyline {
 
 struct UnrollPart {
     std::vector<UnrollPolyline> lines;          // outlines first, then holes, then the rest
-    double thickness = 0;                       // of a plate, else 0
 };
 
 struct UnrollFaceReport {

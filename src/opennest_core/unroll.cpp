@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <map>
 #include <numeric>
 
 #include "clipper2/clipper.h"
@@ -190,12 +189,10 @@ struct Work {
     bool usable = false;                        // the input could be read
     NurbsSurface surface;
     std::vector<ParameterLoop> loops;           // in the parameter plane, inside the domain
-    double offset = 0;                          // the surface that is laid flat lies this far along the normal
     double base_u = 0, base_v = 0;              // the point all paths start from; flat (0, 0)
     std::vector<FlatLoop> flat;
     UnrollFaceReport report;
     Move move;                                  // from the face's own flat picture to where its part lies
-    int carrier = -1;                           // the face whose flat picture shows what is drawn on this one
     // Per loop and per edge of the input loop: its points where the part lies, both ends included. An edge that is
     // a crease takes the points of the neighbour, so that the two faces meet exactly.
     std::vector<std::vector<Ring>> pieces;
@@ -388,12 +385,11 @@ double flat_area(const Work& work) {
     return area;
 }
 
-// Measures the face and lays the surface `offset` along its normal flat.
-void develop(Work& work, double offset, const Limits& limits) {
+// Measures the face and lays it flat.
+void develop(Work& work, const Limits& limits) {
     UnrollFaceReport& report = work.report;
-    work.offset = offset;
     work.flat.clear();
-    const RegionMeasure measure = measure_region(work.surface, work.loops, offset);
+    const RegionMeasure measure = measure_region(work.surface, work.loops);
     report.area = measure.area;
     report.total_curvature = measure.total_curvature;
     report.ruling_bend = measure.ruling_bend;
@@ -403,7 +399,7 @@ void develop(Work& work, double offset, const Limits& limits) {
     const Point2a base = point_inside(work.surface, work.loops);
     work.base_u = base[0];
     work.base_v = base[1];
-    const FlatMap map(work.surface, offset, 0.1 * limits.tolerance);    // a tenth for the paths, the rest for the chords
+    const FlatMap map(work.surface, 0.1 * limits.tolerance);    // a tenth for the paths, the rest for the chords
     report.state = UNROLL_SINGULAR;
     for (const ParameterLoop& loop : work.loops) {
         work.flat.emplace_back();
@@ -527,7 +523,6 @@ std::vector<std::vector<int>> group_faces(std::vector<Work>& works, const std::v
             const UnrollJoint& q = joints[j];
             const Run a{q.face_a, q.loop_a, q.first_a, q.count_a}, b{q.face_b, q.loop_b, q.first_b, q.count_b};
             if (!run_exists(works, a) || !run_exists(works, b) || a.face == b.face) continue;
-            if (works[a.face].report.part >= 0 || works[b.face].report.part >= 0) continue;     // plates stay apart
             of_face[a.face].push_back(static_cast<int>(j));
             of_face[b.face].push_back(static_cast<int>(j));
         }
@@ -668,7 +663,7 @@ bool cut_to_rings(const std::vector<Ring>& rings, const Point2a& origin, double 
 
 // Straight lines of the surface across a curved face, through points on the diagonal of its parameter box.
 void add_rulings(const Work& work, int face, int count, const Limits& limits, UnrollPart& part) {
-    const FlatMap map(work.surface, work.offset, 0.1 * limits.tolerance);
+    const FlatMap map(work.surface, 0.1 * limits.tolerance);
     Box box;
     for (const auto& p : work.loops[0]) box.add(p);
     const std::vector<Ring> rings = moved_rings(work, work.move);
@@ -703,136 +698,14 @@ UnrollPart lines_of_part(std::vector<Work>& works, const std::vector<int>& faces
     return part;
 }
 
-// ---- plates --------------------------------------------------------------------------------------------
-
-// The second main face seen from the first one: where each of its loop points lies on the first surface, and how
-// far along the normal.
-struct Across {
-    std::vector<std::vector<Point2a>> loops;    // parameters on the first surface
-    double low = std::numeric_limits<double>::max(), high = -low, sum = 0;
-    int count = 0;
-    bool complete = true;                       // false: a point lies beside the first surface
-};
-
-// Height of a point of the second face above the first surface, at the nearest point (u, v) of it. False when the
-// point is not straight above the surface but beside it.
-bool height_above(const NurbsSurface& first, const V3& p, double within, double& u, double& v, double& height) {
-    first.closest(p, u, v);
-    const SurfacePoint q = first.at(u, v);
-    const V3 normal = cross(q.su, q.sv);
-    if (!(norm(normal) > 0)) return false;
-    const V3 n = normal * (1.0 / norm(normal));
-    height = dot(p - q.s, n);
-    return norm(p - q.s - n * height) <= within;
-}
-
-Across look_across(const Work& first, const Work& second, double within) {
-    Across across;
-    double u, v, height;
-    const auto measure = [&](double h) {
-        across.low = std::min(across.low, h);
-        across.high = std::max(across.high, h);
-        across.sum += h;
-        across.count++;
-    };
-    for (const FlatLoop& loop : second.flat) {
-        across.loops.emplace_back();
-        for (const Sample& s : loop.samples) {
-            if (!height_above(first.surface, second.surface.at(s.u, s.v).s, within, u, v, height)) { across.complete = false; continue; }
-            across.loops.back().push_back({u, v});
-            measure(height);
-        }
-    }
-    // With slanted sides the edge of the second face may lie beside the first one all around: points inside it too.
-    const int GRID = 5;
-    Box box;
-    for (const auto& p : second.loops[0]) box.add(p);
-    for (int i = 0; i < GRID; i++)
-        for (int j = 0; j < GRID; j++) {
-            const double su = box.x0 + (i + 0.5) / GRID * (box.x1 - box.x0), sv = box.y0 + (j + 0.5) / GRID * (box.y1 - box.y0);
-            if (inside_loops(second.loops, su, sv) && height_above(first.surface, second.surface.at(su, sv).s, within, u, v, height)) measure(height);
-        }
-    return across;
-}
-
-// Largest distance from the points of one ring to the other ring.
-double furthest(const Ring& points, const Ring& ring) {
-    std::vector<double> xy;
-    for (const Point2a& p : ring) xy.insert(xy.end(), {p[0], p[1]});
-    double worst = 0, edge = 0;
-    for (const Point2a& p : points) worst = std::max(worst, dist_to_ring(RingView{static_cast<int>(ring.size()), xy.data()}, p[0], p[1], edge));
-    return worst;
-}
-
-// The second face in the flat picture of the first, given only when it differs from the outline (slanted sides).
-void add_second_face(const Work& top, int face, const Across& across, const Limits& limits, UnrollPart& part) {
-    const FlatMap map(top.surface, top.offset, 0.1 * limits.tolerance);
-    std::vector<Ring> rings;
-    for (const auto& loop : across.loops) {
-        Ring ring;
-        for (const Point2a& p : loop) {
-            Sample s;
-            if (!flat_sample(top, map, p[0], p[1], nullptr, s)) return;
-            ring.push_back(top.move({s.flat.x, s.flat.y}));
-        }
-        rings.push_back(std::move(ring));
-    }
-    const Ring outline = flat_of(top.flat[0].samples, top.move);
-    if (rings.empty() || rings[0].empty() || std::max(furthest(rings[0], outline), furthest(outline, rings[0])) <= limits.join) return;
-    for (const Ring& ring : rings) {
-        Ring thin = thinned_ring(ring, 0.5 * limits.tolerance);
-        if (thin.size() >= 3) part.lines.push_back({UNROLL_SECOND_FACE, face, std::move(thin)});
-    }
-}
-
-// A plate: the two largest faces are its main faces. The surface half way between them is laid flat, as its length
-// does not change when a plate is bent. Assumed: constant thickness, and the larger main face covers the other one
-// along the normals, as it does with square or outward slanted sides; else the second face is not drawn.
-void unroll_plate(std::vector<Work>& works, const std::vector<int>& members, const UnrollSettings& settings, const Limits& limits, Unrolled& out) {
-    std::vector<int> by_area;
-    for (int f : members) {
-        works[f].report.state = UNROLL_NO_PLATE;
-        if (!works[f].usable) continue;
-        works[f].report.area = measure_region(works[f].surface, works[f].loops, 0).area;
-        by_area.push_back(f);
-    }
-    std::stable_sort(by_area.begin(), by_area.end(), [&](int a, int b) { return works[a].report.area > works[b].report.area; });
-    if (by_area.size() < 2) return;
-    Work& top = works[by_area[0]];
-    Work& bottom = works[by_area[1]];
-    develop(bottom, 0, limits);
-    if (bottom.report.state == UNROLL_SINGULAR || bottom.report.state == UNROLL_BAD_FACE) return;
-    const Across across = look_across(top, bottom, limits.join);
-    const double EVEN = 0.05;                   // the distance between the main faces may vary by a twentieth
-    if (across.count == 0 || across.high - across.low > std::max(limits.join, EVEN * std::fabs(across.sum / across.count))) {
-        bottom.report.state = UNROLL_NO_PLATE;
-        return;
-    }
-    const double height = across.sum / across.count;
-    develop(top, 0.5 * height, limits);
-    for (int f : members)
-        if (&works[f] != &top) works[f].report.state = UNROLL_IN_PLATE;
-    if (top.report.state != UNROLLED) return;
-
-    const int index = static_cast<int>(out.parts.size());
-    for (int f : members) {
-        works[f].report.part = index;
-        works[f].carrier = by_area[0];
-    }
-    UnrollPart part = lines_of_part(works, {by_area[0]}, {}, index, settings, limits);
-    part.thickness = std::fabs(height);
-    if (across.complete) add_second_face(top, by_area[1], across, limits, part);
-    out.parts.push_back(std::move(part));
-}
-
 // ---- what goes along, and the row of parts -------------------------------------------------------------
 
 std::vector<Point2a> carry(const std::vector<Work>& works, const UnrollCarried& item, const Limits& limits) {
     std::vector<Point2a> out;
-    if (item.face < 0 || item.face >= static_cast<int>(works.size()) || works[item.face].carrier < 0) return out;
-    const Work& work = works[works[item.face].carrier];
+    if (item.face < 0 || item.face >= static_cast<int>(works.size())) return out;
+    const Work& work = works[item.face];
     if (work.report.state != UNROLLED) return out;
-    const FlatMap map(work.surface, work.offset, 0.1 * limits.tolerance);
+    const FlatMap map(work.surface, 0.1 * limits.tolerance);
     Sample previous;
     for (const Point3a& p : item.points) {
         double u, v;
@@ -917,15 +790,8 @@ Unrolled unroll(const std::vector<UnrollFace>& faces, const std::vector<UnrollJo
     for (const UnrollFace& face : faces) works.push_back(read_face(face, flat_within));
     const Limits limits = limits_of(settings, works, size);
 
-    std::map<int, std::vector<int>> plates;
-    for (size_t f = 0; f < faces.size(); f++) {
-        if (faces[f].plate >= 0) plates[faces[f].plate].push_back(static_cast<int>(f));
-        else if (works[f].usable) {
-            develop(works[f], 0, limits);
-            works[f].carrier = static_cast<int>(f);
-        }
-    }
-    for (const auto& plate : plates) unroll_plate(works, plate.second, settings, limits, out);
+    for (Work& work : works)
+        if (work.usable) develop(work, limits);
 
     for (const std::vector<int>& part : group_faces(works, joints, settings.separate, limits)) {
         const int index = static_cast<int>(out.parts.size());

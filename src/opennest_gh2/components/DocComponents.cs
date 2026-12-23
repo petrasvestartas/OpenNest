@@ -159,7 +159,7 @@ namespace opennest_gh2.components
     [IoId("3718d679-f4f1-10ee-4c0f-84ad2b4e7811")]
     public sealed class UnrollComponent : Component
     {
-        public UnrollComponent() : base(new Nomen("Unroll", "Unroll a developable Brep/mesh to flat.", "OpenNest", "Util")) { }
+        public UnrollComponent() : base(new Nomen("Unroll", "Lays a Brep, surface or mesh flat: planes, cylinders, cones and other faces that bend in one direction only. Curves, points and text on it go along.", "OpenNest", "Util")) { }
         public UnrollComponent(IReader reader) : base(reader) { }
         protected override IIcon IconInternal => NestIcon.Load("unroll");
 
@@ -170,6 +170,9 @@ namespace opennest_gh2.components
             inputs.AddPoint("Points", "P", "Points to unroll along the surface.", Access.Tree, Requirement.MayBeMissing);
             inputs.AddText("Text", "TXT", "Text labels to unroll along the surface.", Access.Tree, Requirement.MayBeMissing);
             inputs.AddPoint("Text point", "TP", "Anchor points for the text labels.", Access.Tree, Requirement.MayBeMissing);
+            inputs.AddNumber("Tolerance", "T", OpenNestCore.UnrollRhino.TOLERANCE_TEXT, Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddBoolean("Separate", "S", OpenNestCore.UnrollRhino.SEPARATE_TEXT, Access.Tree, Requirement.MayBeMissing).Set(false);
+            inputs.AddInteger("Rulings", "R", OpenNestCore.UnrollRhino.RULINGS_TEXT, Access.Tree, Requirement.MayBeMissing).Set(0);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
@@ -178,91 +181,45 @@ namespace opennest_gh2.components
             outputs.AddPoint("Points", "P", "Unrolled points.", Access.Twig);
             outputs.AddPoint("TextDotsLocation", "TXT L", "Unrolled text label locations.", Access.Twig);
             outputs.AddText("TextDots", "TXT", "Unrolled text labels.", Access.Twig);
+            outputs.AddCurve("Creases", "Cr", OpenNestCore.UnrollRhino.CREASES_TEXT, Access.Twig);
+            outputs.AddCurve("Rulings", "R", OpenNestCore.UnrollRhino.RULING_LINES_TEXT, Access.Twig);
+            outputs.AddText("Report", "Rep", OpenNestCore.UnrollRhino.REPORT_TEXT, Access.Twig);
         }
 
         protected override void Process(IDataAccess access)
         {
-            var geo = NestGh2Util.All<GeometryBase>(access, 0).FirstOrDefault(g => g != null);
-            if (geo == null) { access.AddWarning("No geometry", "Connect a Brep, surface, extrusion or mesh to the first input."); return; }
-            access.GetTolerance(out double tolerance);
-
-            Brep brep = null;
-            switch (geo)
+            var given = NestGh2Util.All<GeometryBase>(access, 0).FirstOrDefault(g => g != null);
+            if (given == null) { access.AddWarning("No geometry", "Connect a Brep, surface, extrusion or mesh to the first input."); return; }
+            // Grasshopper 2 works on several threads and RhinoCommon fills the edge list of a Brep without a lock:
+            // read from an own copy.
+            GeometryBase geometry = given.Duplicate();
+            access.GetTolerance(out double fileTolerance);
+            double tolerance = NestGh2Util.First(access, 5, 0.0);
+            var options = new OpenNestCore.UnrollRhino.Options
             {
-                case Brep b: brep = b; break;
-                case Extrusion ex: brep = ex.ToBrep(true); break;        // boxes/extrusions arrive as Extrusion, not Brep
-                case Surface srf: brep = srf.ToBrep(); break;            // a single (untrimmed) surface
-                case Mesh mesh:
-                {
-                    var faceBreps = new List<Brep>();
-                    foreach (MeshFace mf in mesh.Faces)
-                        faceBreps.Add(mf.IsQuad
-                            ? NurbsSurface.CreateFromCorners(mesh.Vertices[mf.A], mesh.Vertices[mf.B], mesh.Vertices[mf.C], mesh.Vertices[mf.D]).ToBrep()
-                            : NurbsSurface.CreateFromCorners(mesh.Vertices[mf.A], mesh.Vertices[mf.B], mesh.Vertices[mf.C]).ToBrep());
-                    var joined = Brep.JoinBreps(faceBreps, tolerance);
-                    if (joined != null && joined.Length > 0) brep = joined[0];
-                    break;
-                }
-            }
-            if (brep == null) { access.AddError("Invalid", "Input must be a Brep, surface, extrusion, SubD or mesh — got " + geo.GetType().Name + "."); return; }
-
-            access.Solution.Token.ThrowIfCancellationRequested();
-            var unroller = new Unroller(brep);
-            unroller.AddFollowingGeometry(NestGh2Util.All<Curve>(access, 1).Where(c => c != null));
-            unroller.AddFollowingGeometry(NestGh2Util.All<Point3d>(access, 2));
+                Tolerance = tolerance > 0 ? tolerance : fileTolerance, Separate = NestGh2Util.First(access, 6, false),
+                Rulings = Math.Max(0, NestGh2Util.First(access, 7, 0)), Unit = OpenNestCore.UnrollRhino.UnitName(RhinoDoc.ActiveDoc)
+            };
             var texts = NestGh2Util.All<string>(access, 3);
             var textPoints = NestGh2Util.All<Point3d>(access, 4);
-            for (int i = 0; i < Math.Min(texts.Count, textPoints.Count); i++)
-                if (texts[i] != null) unroller.AddFollowingGeometry(textPoints[i], texts[i]);
+            if (texts.Count != textPoints.Count) access.AddWarning("Text", "Text and Text point need the same number of items; the rest is left out.");
 
-            Brep[] flat; Curve[] outCrvs; Point3d[] outPts; TextDot[] outDots;
-            try { flat = unroller.PerformUnroll(out outCrvs, out outPts, out outDots); }
-            catch (Exception ex) { access.AddError("Unroll failed", "Rhino could not unroll this geometry: " + ex.Message); return; }
-            if (flat == null || flat.Length == 0) { access.AddWarning("Unroll failed", "Surface may not be developable (closed solids must have unrollable faces)."); return; }
-            Transform xform = TransformToWorldXY(flat);
-            foreach (var f in flat) f.Transform(xform);
-            if (outCrvs != null) foreach (var c in outCrvs) c.Transform(xform);
-            var movedPts = new List<Point3d>();
-            if (outPts != null) foreach (var p in outPts) { var pp = new Point3d(p); pp.Transform(xform); movedPts.Add(pp); }
-            // Unrolled text dots -> split into locations + label strings (GH1 outputs TextDotsLocation + TextDots).
-            var dotLocs = new List<Point3d>(); var dotTxt = new List<string>();
-            if (outDots != null) foreach (var d in outDots) { if (d == null) continue; d.Transform(xform); dotLocs.Add(d.Point); dotTxt.Add(d.Text); }
+            access.Solution.Token.ThrowIfCancellationRequested();
+            OpenNestCore.UnrollRhino flat = OpenNestCore.UnrollRhino.Run(geometry, NestGh2Util.All<Curve>(access, 1).Where(c => c != null).Select(c => c.DuplicateCurve()),
+                                                                         NestGh2Util.All<Point3d>(access, 2), texts.Select(t => t ?? "").ToList(), textPoints, options);
+            if (flat == null) { access.AddError("Invalid", "Needs a surface, polysurface or mesh, got " + given.GetType().Name + "."); return; }
+            foreach (string problem in flat.Problems)
+                if (flat.Breps.Count == 0) access.AddError("Not unrolled", problem); else access.AddWarning("Not unrolled", problem);
 
-            var joinedFlat = Brep.JoinBreps(flat, tolerance) ?? flat;
-            access.SetTwig(0, joinedFlat);
-            access.SetTwig(1, outCrvs ?? new Curve[0]);
-            access.SetTwig(2, movedPts.ToArray());
-            access.SetTwig(3, dotLocs.ToArray());
-            access.SetTwig(4, dotTxt.ToArray());
-        }
-
-        // GH1 transformThem: pick the rotation (0..pi/10 steps) giving the smallest footprint, map onto WorldXY.
-        // Hardened: a degenerate orientation (e.g. some faces of a closed box) makes Box.GetCorners() return an
-        // EMPTY array, so the original's c[0]/c[3] indexing throws on box breps — we skip those orientations.
-        private static Transform TransformToWorldXY(Brep[] breps)
-        {
-            var area = new double[11]; var planes = new Plane[11];
-            for (int num = 0; num <= 10; num++)
-            {
-                var pts = new List<Point3d>();
-                Plane plane = Plane.WorldXY;
-                plane.Transform(Transform.Rotation(num / 10.0 * Math.PI, Point3d.Origin));
-                foreach (var brep in breps)
-                {
-                    var bc = new Box(plane, brep).GetCorners();
-                    if (bc != null && bc.Length >= 8) pts.AddRange(bc);
-                }
-                if (pts.Count < 2) { area[num] = double.MaxValue; planes[num] = Plane.WorldXY; continue; }
-                Box box2 = new Box(plane, pts);
-                var c = box2.GetCorners();
-                if (c == null || c.Length < 4) { area[num] = double.MaxValue; planes[num] = Plane.WorldXY; continue; }
-                area[num] = c[0].DistanceTo(c[1]) * c[0].DistanceTo(c[3]);
-                var pl = c[0].DistanceTo(c[1]) < c[0].DistanceTo(c[3])
-                    ? new Plane(c[0], c[1], c[3]) : new Plane(c[0], c[3], c[1]);
-                planes[num] = pl.IsValid ? pl : Plane.WorldXY;
-            }
-            Array.Sort(area, planes);
-            return planes[0].IsValid ? Transform.PlaneToPlane(planes[0], Plane.WorldXY) : Transform.Identity;
+            access.SetTwig(0, flat.Breps.ToArray());
+            access.SetTwig(1, flat.Curves.ToArray());
+            access.SetTwig(2, flat.Points.ToArray());
+            access.SetTwig(3, flat.TextPoints.ToArray());
+            access.SetTwig(4, flat.Texts.ToArray());
+            if (Parameters.OutputCount <= 7) return;        // a file saved before the outputs below existed
+            access.SetTwig(5, flat.Creases.ToArray());
+            access.SetTwig(6, flat.Rulings.ToArray());
+            access.SetTwig(7, new[] { flat.Report() });
         }
     }
 }

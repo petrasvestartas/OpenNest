@@ -4,7 +4,7 @@
 
 Bodies with known flat patterns: cylinder, cylinder cut at a slant (a sine curve), cone with its tip, a cone cut out
 round its tip, cylinders over free curves, the tangent surface of a space curve, polygons with holes, box, folded plate,
-curved fold, plate with thickness. Then: a sphere is refused; the same body in mm, m and inches, moved and turned, with
+curved fold, the faces of a solid. Then: a sphere is refused; the same body in mm, m and inches, moved and turned, with
 its parameters reversed or swapped; things drawn on a face; odd input. --shapes unrolls every *_surfaces.json and
 *_solids.json of a folder (the format of unroll_io.py) and prints what was measured.
 """
@@ -20,8 +20,8 @@ import unroll_io as io
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 QUICK = "--quick" in sys.argv
 SHAPES = sys.argv[sys.argv.index("--shapes") + 1] if "--shapes" in sys.argv else None
-UNROLLED, DOUBLE_CURVED, SINGULAR, BAD_FACE, IN_PLATE, NO_PLATE = range(6)
-OUTLINE, HOLE, CREASE, SECOND_FACE, RULING = range(5)
+UNROLLED, DOUBLE_CURVED, SINGULAR, BAD_FACE = range(4)
+OUTLINE, HOLE, CREASE, RULING = range(4)
 bad = 0
 
 lib = io.load(ARGS[0])
@@ -461,53 +461,25 @@ def test_curved_fold():
     check("cut cylinder, other slant", len(run([lower, upper], joints, tolerance=1e-4, join_tolerance=2e-3)["parts"]) == 2, "joined")
 
 
-def shell_plate(r_outer, r_inner, angle, h, inset=0.0):
-    """A bent plate: outer and inner cylinder face and four sides. inset > 0 makes the inner face shorter along the
-    axis: slanted sides."""
-    outer, inner = cylinder(r_outer, h, angle, 2), cylinder(r_inner, h - 2 * inset, angle, 2)
-    p = np.asarray(inner["points"], float)
-    p[:, 2] += inset
-    inner["points"] = p.tolist()
+def bent_solid(r_outer, r_inner, angle, h):
+    """A closed solid: a bent plate with its outer and inner cylinder face and four sides."""
+    outer, inner = cylinder(r_outer, h, angle, 2), cylinder(r_inner, h, angle, 2)
     end = lambda k: surface((2, 1), outer["knots_u"], [0, 0, 1, 1], [[a[k], b[k]] for a, b in zip(np.asarray(outer["points"]).reshape(-1, 2, 4),
                                                                                              np.asarray(inner["points"]).reshape(-1, 2, 4))])
-    ends = [end(0), end(1)]
-    side = lambda a: planar([[(r_inner * math.cos(a), r_inner * math.sin(a), inset), (r_outer * math.cos(a), r_outer * math.sin(a), 0.0),
-                              (r_outer * math.cos(a), r_outer * math.sin(a), h), (r_inner * math.cos(a), r_inner * math.sin(a), h - inset)]])
-    faces = [outer, inner, ends[0], ends[1], side(0.0), side(angle)]
-    for f in faces:
-        f["plate"] = 0
-    return faces
+    side = lambda a: planar([[(r_inner * math.cos(a), r_inner * math.sin(a), 0.0), (r_outer * math.cos(a), r_outer * math.sin(a), 0.0),
+                              (r_outer * math.cos(a), r_outer * math.sin(a), h), (r_inner * math.cos(a), r_inner * math.sin(a), h)]])
+    return [outer, inner, end(0), end(1), side(0.0), side(angle)]
 
 
-def test_plate():
+def test_solid():
+    """The faces of a solid are surfaces like any other: each is laid flat."""
     r_outer, r_inner, angle, h = 110.0, 100.0, 1.2, 300.0
-    result = run(shell_plate(r_outer, r_inner, angle, h))
-    states = [f["state"] for f in result["faces"]]
-    check("plate", states == [UNROLLED] + [IN_PLATE] * 5 and len(result["parts"]) == 1, f"states {states}")
-    part = result["parts"][0]
-    ring = lines(part, OUTLINE)[0]
-    middle = 0.5 * (r_outer + r_inner) * angle
-    check("plate", near(part["thickness"], r_outer - r_inner, 1e-7), f"thickness {part['thickness']}")
-    check("plate", len(ring) == 4 and near(area(ring), middle * h, 1e-8) and near(length(ring), 2 * (middle + h), 1e-8), f"width {area(ring) / h} for {middle}")
-    check("plate", not lines(part, SECOND_FACE), "second face given although it does not differ")
-    check("plate", near(result["faces"][0]["area"], middle * h, 1e-8), "area of the middle surface")
-
-    slanted = run(shell_plate(r_outer, r_inner, angle, h, inset=8.0))
-    part = slanted["parts"][0]
-    second = lines(part, SECOND_FACE)
-    check("plate with slanted sides", len(second) == 1 and len(second[0]) == 4, f"{len(second)} second faces")
-    if second:
-        check("plate with slanted sides", near(abs(area(second[0])), middle * (h - 16.0), 1e-7), f"area {abs(area(second[0]))} for {middle * (h - 16.0)}")
-    check("plate with slanted sides", near(area(lines(part, OUTLINE)[0]), middle * h, 1e-8), "outline")
-
-    wedge = shell_plate(r_outer, r_inner, angle, h)
-    p = np.asarray(wedge[1]["points"], float)
-    p[:, 0] += 3.0                              # the inner face pushed aside: no constant thickness
-    wedge[1]["points"] = p.tolist()
-    check("no plate", run(wedge)["faces"][1]["state"] == NO_PLATE and not run(wedge)["parts"], "taken as a plate")
-    lone = cylinder(50, 50)
-    lone["plate"] = 3
-    check("no plate, one face", run([lone])["faces"][0]["state"] == NO_PLATE, "taken as a plate")
+    result = run(bent_solid(r_outer, r_inner, angle, h))
+    clean(result, "solid")
+    areas = [abs(area(lines(result["parts"][f["part"]], OUTLINE)[0])) for f in result["faces"] if f["part"] >= 0]
+    ring_area = 0.5 * (r_outer ** 2 - r_inner ** 2) * angle
+    expected = [r_outer * angle * h, r_inner * angle * h, ring_area, ring_area, 10.0 * h, 10.0 * h]
+    check("solid", len(areas) == 6 and np.allclose(areas, expected, rtol=1e-4), f"areas {areas}")
 
 
 def test_sphere():
@@ -540,7 +512,7 @@ def test_same_in_every_position():
     faces, quads = box_faces(30.0, 50.0, 20.0)
     curve, slope = cubic([(0, 0, 0), (30, 50, 10), (70, 40, 60), (100, 0, 80)])
     bodies = {"box": (faces, joints_of(quads)), "cone": ([cone(30.0, 40.0)], []), "tangent surface": ([bezier_patch(tangent_point(curve, slope), 3, 1)], []),
-              "plate": (shell_plate(110.0, 100.0, 1.2, 300.0, 8.0), [])}
+              "solid": (bent_solid(110.0, 100.0, 1.2, 300.0), [])}
     for name, (body, joints) in bodies.items():
         base = signature(run(body, joints))
         for label, scale, turn, shift in [("m", 0.001, None, (0, 0, 0)), ("inches", 1 / 25.4, None, (0, 0, 0)), ("turned", 1.0, some_turn(11), (0, 0, 0)),
@@ -602,11 +574,6 @@ def test_carried():
     flat = run([cylinder(r, h, angle, 2)], carried=[(0, [m]) for m in marks], tolerance=0.01)["carried"]
     worst = max(abs(np.linalg.norm(np.subtract(flat[i][0], flat[0][0])) - math.hypot(r * a, z)) for i, (a, z) in enumerate(places))
     check("carried marks on a long face", worst < 1e-3, f"{worst:.3g} off")
-    # on a plate, what is drawn on any of its faces lands on the flat part
-    plate = shell_plate(110.0, 100.0, 1.2, 300.0)
-    on_inner = (100.0 * math.cos(0.6), 100.0 * math.sin(0.6), 150.0)
-    result = run(plate, carried=[(1, [on_inner]), (0, [(110.0 * math.cos(0.6), 110.0 * math.sin(0.6), 150.0)])])
-    check("carried on a plate", len(result["carried"][0]) == 1 and near(np.linalg.norm(np.subtract(result["carried"][0][0], result["carried"][1][0])), 0, 0, 1e-8), "inner and outer mark differ")
 
 
 def test_odd_input():
@@ -645,11 +612,11 @@ def test_fold_inside_a_face():
 
 
 def test_shapes(folder):
-    for path in sorted(Path(folder).glob("*_s*s.json")):
-        faces, joints = io.read(path, plates=path.stem.endswith("_solids"))
+    for path in sorted(Path(folder).glob("*_surfaces.json")):
+        faces, joints = io.read(path)
         result = run(faces, joints)
         done = [f for f in result["faces"] if f["state"] == UNROLLED]
-        states = [sum(f["state"] == s for f in result["faces"]) for s in range(6)]
+        states = [sum(f["state"] == s for f in result["faces"]) for s in range(4)]
         worst = lambda key: max((f[key] for f in done), default=0.0)
         print(f"  {path.stem}: {len(faces)} faces, states {states}, {len(result['parts'])} parts, curvature {worst('total_curvature'):.1e}, "
               f"closure {worst('closure'):.1e}, length {worst('length_error'):.1e}, area {worst('area_error'):.1e}")
@@ -657,7 +624,7 @@ def test_shapes(folder):
 
 
 TESTS = [test_cylinder, test_cut_cylinder, test_cone, test_cone_round_its_tip, test_free_cylinder, test_tangent_surface, test_periodic,
-         test_polygon_with_holes, test_box, test_folded_plate, test_cylinder_with_caps, test_curved_fold, test_plate, test_sphere,
+         test_polygon_with_holes, test_box, test_folded_plate, test_cylinder_with_caps, test_curved_fold, test_solid, test_sphere,
          test_same_in_every_position, test_parameter_directions, test_carried, test_odd_input, test_fold_inside_a_face]
 
 if __name__ == "__main__":

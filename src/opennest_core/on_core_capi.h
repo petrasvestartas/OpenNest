@@ -558,8 +558,7 @@ typedef struct on_unroll_settings {
 
 typedef struct on_unroll_face {
     int state;               // 0 unrolled; not unrolled: 1 bends in two directions, 2 kink inside the face or a parametrisation
-                             // that breaks down, 3 unusable input or a planar face that is not flat, 5 numbered as a plate
-                             // but without two main faces a constant distance apart; 4 side or second main face of a plate
+                             // that breaks down, 3 unusable input or a planar face that is not flat
     int part;                // the part it lies in, -1 = none
     double size;             // diagonal of the box around the face
     double area;             // in space
@@ -579,9 +578,6 @@ typedef struct on_unroll_face {
 //   loops    per face, points per loop, 3 numbers per point: u, v, 0 in the parameter plane of the surface. The outer loop
 //            first, then holes, closed without a last point. Between two points the edge is a straight line in u, v: an
 //            untrimmed face takes 4 points, a curved trim as many as its accuracy needs
-//   plates   one number per face or null. Faces with the same number >= 0 are one solid plate: its two largest faces are
-//            the main faces, the surface half way between them is laid flat, and the second main face is given too
-//            where the sides are slanted
 //   joints   8 numbers each: face, loop, first point and number of points of the same edge in two faces, the points in the
 //            order of the loop and around its end. Joined faces stay together where their flat edges agree within the
 //            join tolerance (always along a straight crease) and nothing comes to overlap; otherwise they part
@@ -589,7 +585,7 @@ typedef struct on_unroll_face {
 // Null when the input is wrong. Free the result with on_unroll_destroy.
 ON_API on_unroll* on_unroll_create(int face_count, const int* degrees, const int* counts, const double* knots,
                                    const double* control_points, const int* loop_counts, const int* loop_sizes,
-                                   const double* loop_points, const int* plates, int joint_count, const int* joints,
+                                   const double* loop_points, int joint_count, const int* joints,
                                    int carried_count, const int* carried_faces, const int* carried_sizes,
                                    const double* carried_xyz, const on_unroll_settings* settings);
 ON_API void on_unroll_destroy(on_unroll* unrolled);
@@ -600,11 +596,11 @@ ON_API int on_unroll_counts(const on_unroll* unrolled, int* out5);
 // One record per face.
 ON_API int on_unroll_faces(const on_unroll* unrolled, on_unroll_face* out);
 
-// Per part: number of lines and thickness (0 = no plate). Per line: kind, face (-1 = outline of several joined faces) and
+// Per part: number of lines. Per line: kind, face (-1 = outline of several joined faces) and
 // number of points; all points x, y after each other. Kinds: 0 outline (closed, counter-clockwise), 1 hole (closed,
-// clockwise), 2 crease inside the part (open), 3 second main face of a plate (closed), 4 ruling (2 points). The parts lie
+// clockwise), 2 crease inside the part (open), 3 ruling (2 points). The parts lie
 // in a row along x, each with the low corner of its box on y = 0. Null = not wanted.
-ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, double* out_thickness, int* out_kinds,
+ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int* out_kinds,
                            int* out_faces, int* out_sizes, double* out_xy);
 
 // Per carried item its number of flat points (0 = its face is not unrolled), then all points x, y.

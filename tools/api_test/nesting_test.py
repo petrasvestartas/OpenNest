@@ -76,6 +76,25 @@ def check(layout):
     return sorted(set(faults))
 
 
+def check_unroll(u):
+    """UnrollRuns.cs: a cone of radius 30 and height 40, a box 30 x 50 x 20, a sphere."""
+    faults = []
+    cone = Polygon(ring(u["cone"]["outlines"][0]))
+    if u["cone"]["states"] != [0] or abs(cone.area - u["cone_exact"]) > 1e-4 * u["cone_exact"]:
+        faults.append(f"cone: area {cone.area} for {u['cone_exact']}")
+    line = ring(u["cone_line"])
+    if len(line) != 2 or abs(LineString(line).length - 50) > 1e-3:
+        faults.append(f"line from the rim to the tip of the cone: {line}")
+    box = Polygon(ring(u["box"]["outlines"][0]))
+    if u["box_parts"] != 1 or u["box"]["creases"] != 5 or abs(box.area - 6200) > 1e-6:
+        faults.append(f"box: {u['box_parts']} parts, {u['box']['creases']} creases, area {box.area}")
+    if u["ball_parts"] != 0 or "bends in two directions" not in u["ball_problem"] or "mm off over" not in u["ball_problem"]:
+        faults.append(f"sphere: {u['ball_parts']} parts, {u['ball_problem']!r}")
+    if "more control points than the degree" not in u["fault"]:
+        faults.append(f"wrong surface: {u['fault']!r}")
+    return faults
+
+
 def main():
     net = dotnet()
     out = build(net)
@@ -95,6 +114,9 @@ def main():
     ok = all(w in f for w, f in zip(wanted, data["faults"]))
     failed += not ok
     print(f"{'ok  ' if ok else 'FAIL'}  wrong input is refused" + ("" if ok else f" {data['faults']}"))
+    faults = check_unroll(data["unroll"])
+    failed += bool(faults)
+    print(f"{'FAIL' if faults else 'ok  '}  class Unroll: cone, box, sphere", *faults, sep="\n      " if faults else "")
     return 1 if failed else 0
 
 

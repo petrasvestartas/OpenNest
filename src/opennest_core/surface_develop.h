@@ -24,9 +24,6 @@
 //
 // A face may be folded along a knot line (a polyline pulled straight is such a surface). The line itself keeps its
 // direction in the flat pattern, so theta jumps there by the change of the angle between the frame and the line.
-//
-// The surface moved by a distance d along its normal has the same normal and the same frame, hence the same theta;
-// only dS becomes dS + d * dn. The middle surface of a plate comes from the same integration.
 namespace on_core {
 
 // How a surface bends at a point.
@@ -47,8 +44,8 @@ struct Flat {
 
 class FlatMap {
 public:
-    // offset: distance along the normal Su x Sv of the surface that is laid flat. tolerance: error allowed per path.
-    FlatMap(const NurbsSurface& surface, double offset, double tolerance);
+    // tolerance: error allowed per path.
+    FlatMap(const NurbsSurface& surface, double tolerance);
 
     // Carries `state` from (u0, v0) along the straight parameter line to (u1, v1). False when the integration does not
     // settle: a kink or a singular point on the way.
@@ -57,10 +54,7 @@ public:
     // The flat direction of the parameter direction (du, dv) at a point whose state is known. Not normalised.
     std::array<double, 2> direction(double u, double v, const Flat& state, double du, double dv) const;
 
-    // The point of the offset surface.
-    V3 point(double u, double v) const;
-
-    // Length in space of the straight parameter line between two points, on the offset surface.
+    // Length in space of the straight parameter line between two points.
     double length(double u0, double v0, double u1, double v1) const;
 
 private:
@@ -74,16 +68,16 @@ private:
     double turn_at_knot(const Path& path, const Crossing& crossing) const;
 
     const NurbsSurface& surface_;
-    double offset_, tolerance_, size_;
+    double tolerance_, size_;
 };
 
 // Numbers over the trimmed region of a face. Loops in (u, v): outer first, then holes, closed implicitly.
 struct RegionMeasure {
-    double area = 0;                            // of the offset surface
+    double area = 0;                            // of the region in space
     double total_curvature = 0;                 // integral of |K| over the region: an angle in radians
     double ruling_bend = 0;                     // largest |small principal curvature| * size: turn along a ruling across the face
 };
 using ParameterLoop = std::vector<std::array<double, 2>>;
-RegionMeasure measure_region(const NurbsSurface& surface, const std::vector<ParameterLoop>& loops, double offset);
+RegionMeasure measure_region(const NurbsSurface& surface, const std::vector<ParameterLoop>& loops);
 
 } // namespace on_core

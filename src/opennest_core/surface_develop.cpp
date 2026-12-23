@@ -109,29 +109,6 @@ Fundamental fundamental(const SurfacePoint& q) {
     return f;
 }
 
-// Normal and the tangents of the surface moved by `offset` along it: Su + offset * n_u, Sv + offset * n_v,
-// with n_u = (N_u - n <n, N_u>) / |N| for N = Su x Sv.
-struct Shifted {
-    V3 n, mu, mv;
-    bool regular;
-};
-
-Shifted shifted(const SurfacePoint& q, double offset) {
-    Shifted s{};
-    const V3 normal = cross(q.su, q.sv);
-    const double length = norm(normal);
-    s.regular = length > 0;
-    if (!s.regular) return s;
-    s.n = normal * (1.0 / length);
-    s.mu = q.su;
-    s.mv = q.sv;
-    if (offset == 0) return s;
-    const V3 nu = cross(q.suu, q.sv) + cross(q.su, q.suv), nv = cross(q.suv, q.sv) + cross(q.su, q.svv);
-    s.mu = s.mu + (nu - s.n * dot(s.n, nu)) * (offset / length);
-    s.mv = s.mv + (nv - s.n * dot(s.n, nv)) * (offset / length);
-    return s;
-}
-
 std::vector<double> inner_knots(const std::vector<double>& knots, double low, double high) {
     std::vector<double> out;
     for (double k : knots)
@@ -180,19 +157,19 @@ struct FlatMap::Rate {
     bool ok = false;
 };
 
-FlatMap::FlatMap(const NurbsSurface& surface, double offset, double tolerance)
-    : surface_(surface), offset_(offset), tolerance_(tolerance), size_(surface.size()) {}
+FlatMap::FlatMap(const NurbsSurface& surface, double tolerance)
+    : surface_(surface), tolerance_(tolerance), size_(surface.size()) {}
 
 FlatMap::Rate FlatMap::rate(const Path& path, double t) const {
     Rate r;
     const SurfacePoint q = surface_.at(path.u + t * path.du, path.v + t * path.dv);
-    const Shifted s = shifted(q, offset_);
-    const double length = norm(q.su);
-    if (!s.regular || !(length > 0)) return r;
-    const V3 e1 = q.su * (1.0 / length), e2 = cross(s.n, e1);
+    const V3 normal = cross(q.su, q.sv);
+    const double length = norm(q.su), area = norm(normal);
+    if (!(area > 0) || !(length > 0)) return r;
+    const V3 e1 = q.su * (1.0 / length), e2 = cross(normal * (1.0 / area), e1);
     // d e1 = (d Su - e1 <e1, d Su>) / |Su|, and e2 is at a right angle to e1
     r.turn = (dot(q.suu, e2) * path.du + dot(q.suv, e2) * path.dv) / length;
-    const V3 step = s.mu * path.du + s.mv * path.dv;
+    const V3 step = q.su * path.du + q.sv * path.dv;
     r.along = dot(step, e1);
     r.across = dot(step, e2);
     r.ok = std::isfinite(r.turn + r.along + r.across);
@@ -306,16 +283,11 @@ std::array<double, 2> FlatMap::direction(double u, double v, const Flat& state, 
     return {r.along * cs - r.across * sn, r.along * sn + r.across * cs};
 }
 
-V3 FlatMap::point(double u, double v) const {
-    const SurfacePoint q = surface_.at(u, v);
-    return offset_ == 0 ? q.s : q.s + shifted(q, offset_).n * offset_;
-}
-
 double FlatMap::length(double u0, double v0, double u1, double v1) const {
     const Path path{u0, v0, u1 - u0, v1 - v0};
     const auto speed = [&](double t) {
-        const Shifted s = shifted(surface_.at(path.u + t * path.du, path.v + t * path.dv), offset_);
-        return Pair{norm(s.mu * path.du + s.mv * path.dv), 0.0};
+        const SurfacePoint q = surface_.at(path.u + t * path.du, path.v + t * path.dv);
+        return Pair{norm(q.su * path.du + q.sv * path.dv), 0.0};
     };
     const double AGREE = 1e-12;                 // relative: lengths are compared to about 1e-9
     double sum = 0.0, from = 0.0;
@@ -368,7 +340,7 @@ std::vector<double> band_limits(const std::vector<Edge>& edges, const std::vecto
 
 } // namespace
 
-RegionMeasure measure_region(const NurbsSurface& surface, const std::vector<ParameterLoop>& loops, double offset) {
+RegionMeasure measure_region(const NurbsSurface& surface, const std::vector<ParameterLoop>& loops) {
     RegionMeasure m;
     const double size = surface.size();
     const std::vector<Edge> edges = rising_edges(loops);
@@ -379,9 +351,8 @@ RegionMeasure measure_region(const NurbsSurface& surface, const std::vector<Para
     const auto at = [&](double u) {
         const SurfacePoint q = surface.at(u, v);
         const Bending b = bending_at(q);
-        const Shifted s = shifted(q, offset);
         m.ruling_bend = std::max(m.ruling_bend, std::fabs(b.small) * size);
-        return Pair{s.regular ? norm(cross(s.mu, s.mv)) : 0.0, std::fabs(b.gauss) * b.area};
+        return Pair{norm(cross(q.su, q.sv)), std::fabs(b.gauss) * b.area};
     };
     for (size_t k = 0; k + 1 < limits.size(); k++) {
         const double low = limits[k], high = limits[k + 1];
