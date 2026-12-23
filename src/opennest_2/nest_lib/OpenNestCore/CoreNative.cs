@@ -252,6 +252,10 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern double on_nest_batch_shift(JobHandle job, int batch);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_batch_rows(JobHandle job, int rows);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_batch_move(JobHandle job, int batch, [Out] double[] xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern double on_nest_fitness(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_flatten(JobHandle job, int batch, out Flat flat);

@@ -64,6 +64,9 @@ namespace nest_rhino_lib
             return outer.Select(k => order.IndexOf(k)).ToList();
         }
 
+        // The parts of one thickness out of a model. Several such batches lie below each other, one row per thickness.
+        public bool by_thickness;
+
         // A remark for the user about how Copies or Rotations were read; null = none.
         public string input_note;
 
@@ -837,6 +840,7 @@ namespace nest_rhino_lib
                 copies = this.copies,
                 rotations = this.rotations,
                 part_numbers = this.part_numbers,
+                by_thickness = this.by_thickness,
                 attributes = this.attributes,
                 geometry_sorted = this.geometry_sorted,
                 boudary_indices_non_sorted = this.boudary_indices_non_sorted
@@ -1364,6 +1368,7 @@ namespace nest_rhino_lib
                 if (source == null) 
                     continue;
                 
+                combined.by_thickness |= source.by_thickness;
                 // Add basic elements that can be directly merged
                 combined.geometry.AddRange(source.geometry);
                 combined.geometry_attributes.AddRange(source.geometry_attributes);
