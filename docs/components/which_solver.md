@@ -12,7 +12,7 @@ If a sheet matters, run two of them.
 | --- | --- | --- | --- |
 | **Engine** in the Rhino command | NFP | Collision | Constructive |
 | How it works | Places part by part, tries many orders | Lets parts overlap, pushes them apart | Places part by part, then moves and swaps parts |
-| Sheets | Any shape, any mix | Any shape, any mix | One upright rectangle, all the same |
+| Sheets | Any shape, any mix | Any shape, any mix | Any shape; equal ones are searched together, different ones in turn |
 | Angles | Even steps, and lined up edges | Any | Even steps, and lined up edges |
 | Touching parts, for [Cut Lines](cut_lines.md#which-solver) | Exactly | Small gaps stay | Exactly |
 | [Fixed order](fixed_order.md) | Option **Input Order** | no | Option **Input Order** |

@@ -40,7 +40,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 9; }
+ON_API int on_core_version(void) { return 10; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -412,18 +412,31 @@ ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double
     });
 }
 
+static on_constructive_settings complete(const on_constructive_settings* settings) {
+    if (!settings || settings->struct_size < static_cast<int>(offsetof(on_constructive_settings, input_order)))
+        throw std::invalid_argument("on_constructive_settings.struct_size is not set.");
+    on_constructive_settings s{};                 // a caller of an older version hands over a shorter block
+    std::memcpy(&s, settings, std::min(sizeof(s), static_cast<size_t>(settings->struct_size)));
+    return s;
+}
 ON_API int on_nest_constructive_batch(on_nest* job, int batch, const on_constructive_settings* settings,
                                       on_constructive_batch* out) {
     return guarded(job, [&] {
-        if (!settings || settings->struct_size < static_cast<int>(offsetof(on_constructive_settings, input_order)))
-            throw std::invalid_argument("on_constructive_settings.struct_size is not set.");
-        on_constructive_settings s{};                 // a caller of an older version hands over a shorter block
-        std::memcpy(&s, settings, std::min(sizeof(s), static_cast<size_t>(settings->struct_size)));
-        job->constructive_batch(batch, s, *out);
+        job->constructive_batch(batch, complete(settings), *out);
         return out->copy_count;
     });
 }
 
+ON_API int on_nest_constructive_run(on_nest* job, int batch, const on_constructive_settings* settings,
+                                    on_constructive_batch* out) {
+    return guarded(job, [&] {
+        return job->constructive_run(batch, complete(settings), *out);
+    });
+}
+ON_API int on_nest_set_run(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
+                           const int* sheet, const int* mirrored) {
+    return guarded(job, [&] { return job->set_run(batch, tx, ty, angle, sheet, mirrored); });
+}
 ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                                 const int* sheet, const int* mirrored, int sheets_used) {
     return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used, mirrored); return 0; });
@@ -607,6 +620,31 @@ ON_API int on_nest_report(int part_count, const int* line_counts, const int* siz
     }
     if (total) *total = to_c(report_total(reports));
     return placed;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_sheet_rest(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* part_sheets,
+                         int sheet_count, const int* sheet_line_counts, const int* sheet_sizes, const double* sheet_xy,
+                         double smallest, double gap, int max_out, int* out_sizes, double* out_xy) try {
+    if (part_count < 0 || sheet_count < 0 || (part_count > 0 && (!line_counts || !sizes || !xy))) return ON_ERR_INPUT;
+    if (sheet_count > 0 && (!sheet_line_counts || !sheet_sizes || !sheet_xy || !out_sizes)) return ON_ERR_INPUT;
+    const auto parts = rings_of(part_count, line_counts, sizes, xy);
+    const auto sheets = rings_of(sheet_count, sheet_line_counts, sheet_sizes, sheet_xy);
+    std::vector<std::vector<const PartRings*>> on(sheet_count);
+    for (int i = 0; i < part_count; i++) {
+        const int s = part_sheets ? std::max(-1, part_sheets[i]) : sheet_around(sheets, parts[i]);
+        if (s >= sheet_count) return ON_ERR_INPUT;
+        if (s >= 0) on[s].push_back(&parts[i]);
+    }
+    std::vector<double> all;
+    for (int s = 0; s < sheet_count; s++) {
+        const std::vector<double> rest = sheet_rest(sheets[s], on[s], smallest, gap);
+        out_sizes[s] = static_cast<int>(rest.size() / 2);
+        all.insert(all.end(), rest.begin(), rest.end());
+    }
+    const int n = static_cast<int>(all.size() / 2);
+    if (n > max_out || (n > 0 && !out_xy)) return -n;
+    std::copy(all.begin(), all.end(), out_xy);
+    return n;
 } catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
 
 ON_API int on_report_text(int kind, int sheet_count, const on_sheet_report* sheets, int part_count, const int* part_groups,

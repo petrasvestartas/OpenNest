@@ -52,6 +52,7 @@ extra_css:
   - stylesheets/extra.css
   - stylesheets/mcp-replay.css      # recorded talks of mcp.md
   - stylesheets/solvers.css
+  - stylesheets/player.css          # here and not in player_loader.js: a page change without reload removes style sheets added by scripts
 
 extra_javascript:
   - javascripts/opennest_live.js
@@ -68,6 +69,7 @@ nav:
       - "Sheets, clearance and holes": components/sheets_and_clearance.md
       - "Parts longer than the sheet": components/long_parts.md
       - "Nest in a given order": components/fixed_order.md
+      - "Offcuts first": components/offcuts.md
       - "Speed and outline detail": components/outline_detail.md
       - "Common problems": components/common_problems.md
       - Nesting:

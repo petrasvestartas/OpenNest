@@ -32,6 +32,8 @@ struct FlatBatch {   // input of the collision engine
     std::vector<int> part_sizes, part_rotations, part_hole_counts, part_hole_sizes;
     std::vector<int> sheet_sizes, sheet_hole_counts, sheet_hole_sizes;
     std::vector<double> part_xy, part_hole_xy, sheet_xy, sheet_hole_xy;
+    int first_sheet = 0;             // runs of the constructive engine: the sheet it calls 0,
+    std::vector<Instance> before;    // and what earlier runs have placed
 };
 
 struct ConstructiveArrays {
@@ -65,6 +67,8 @@ public:
 
     void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);
     void constructive_batch(int batch, const on_constructive_settings& settings, on_constructive_batch& out);
+    int constructive_run(int batch, const on_constructive_settings& settings, on_constructive_batch& out);
+    int set_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored);
     on_placement place_constructive(int group, int sheet, double tx, double ty, double angle, bool mirrored) const;
 
     // How far the sheets of a batch are moved in x: 0 for a batch with its own set. Further batches get copies of the
@@ -92,6 +96,9 @@ private:
     };
     std::vector<int> sheets_of_batch(int batch) const;
     const char* unequal_sheets(const std::vector<int>& which) const;
+    bool same_sheet(int a, int b) const;
+    void build_constructive(int batch, const std::vector<int>& on, const std::vector<int>& copies,
+                            const on_constructive_settings& settings, on_constructive_batch& out);
     std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,
                                    const std::vector<double>& angle, const std::vector<int>& sheet,
                                    const std::vector<int>& part) const;
@@ -118,6 +125,19 @@ private:
     std::vector<FlatBatch> flats;
     ConstructiveArrays built;
     std::vector<ConstructiveArrays> built_batches;
+    // Strict order: a part refused by a run closes its sheets when a later sheet can take it. The engine is asked with a run
+    // of that one part on that one sheet; meanwhile the output of the run waits here.
+    struct Question {
+        bool open = false;
+        FlatBatch flat;
+        std::vector<double> tx, ty, angle;
+        std::vector<int> sheet, mirrored, nowhere;   // nowhere: groups that no later sheet can take
+        int at = 0, on = -1;                         // the refused copy, and the sheet asked for
+    };
+    // left: copies per group; next: first sheet of the next run
+    struct Runs { std::vector<int> left; int next = 0, count = 0; bool started = false, strict = false; Question ask; };
+    int keep_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored);
+    std::vector<Runs> runs;
 };
 
 // Gives every branch with at least one group a batch number and every group its place within the batch.

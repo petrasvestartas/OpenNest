@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <polygon points="6.42 3.46 13.93 5.05 13.44 12.46 21.24 14.4 21.21 20.81 8.02 21.56 3.68 17.38 6.42 3.46" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <circle cx="9.41" cy="16.06" r="3.81" fill="none" stroke="gh:Foreground" stroke-width="1"/>
+  <polygon points="6.42 3.46 13.93 5.05 13.44 12.46 21.24 14.4 21.21 20.81 8.02 21.56 3.68 17.38 6.42 3.46" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <circle cx="9.41" cy="16.06" r="3.81" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
 </svg>

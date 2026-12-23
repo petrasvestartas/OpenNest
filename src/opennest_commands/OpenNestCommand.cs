@@ -36,6 +36,9 @@ namespace opennest_commands
         static bool s_labels = false;      // name or number on every part
         static bool s_nfpAllRot = true;
         static int s_order = 0;            // opennest_2.PartOrder; NFP and Constructive
+        static bool s_rest = false;        // what is left of every sheet, to be kept
+        const string RestLayer = "opennest_rest";
+        const string RestHelp = "Rest: what is left of every sheet behind the last part is drawn on the layer " + RestLayer + ". Pick it as a sheet in the next job: sheets from this layer are used once and first.";
         const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
         // Rhino options have no tooltip, so this is printed when InputOrder is chosen.
         const string InputOrderHelp = "InputOrder: " + opennest_2.PartOrders.Info + "\nThe parts are supplied in the order they were picked in.";
@@ -55,6 +58,11 @@ namespace opennest_commands
             // 1) SHEETS.
             var sheetPicks = SelectPicks("Select SHEET(s) to nest onto, then press Enter", preselect: true);
             if (sheetPicks == null || sheetPicks.Count == 0) return Result.Cancel;
+            // Rests of earlier jobs lie on their own layer. Each exists once, and they are filled before the other sheets.
+            bool IsRest(Pick p) => p.Attr != null && doc.Layers.FindIndex(p.Attr.LayerIndex)?.Name == RestLayer;
+            sheetPicks = sheetPicks.OrderBy(p => IsRest(p) ? 0 : 1).ToList();
+            int offcuts = sheetPicks.Count(p => IsRest(p) && GeometryToOutlines(p.Geom).Count > 0);
+            if (offcuts > 0) RhinoApp.WriteLine($"OpenNest: {offcuts} offcut(s) from the layer {RestLayer}, used once and before the other sheets. They stay on that layer: delete them there once they are cut.");
             var sheetObjs = sheetPicks.Select(p => GeometryToOutlines(p.Geom)).Where(o => o.Count > 0).ToList();
             if (sheetObjs.Count == 0) { RhinoApp.WriteLine("OpenNest: no closed sheet outlines."); return Result.Failure; }
 
@@ -140,9 +148,9 @@ namespace opennest_commands
             // SHEET is a container: its outer ring has to be INSCRIBED in the real sheet and its voids have to
             // CONTAIN the real void — the opposite roles from a part, and only knowable once the loops of one
             // sheet are sorted together. It returns them largest-first, the order nest_sheets sorts into.
-            var plinesList = sheetObjs
-                .Select(o => helper.sheet_to_polylines(o))
-                .Where(l => l.Count > 0).ToList();
+            var perObject = sheetObjs.Select(o => helper.sheet_to_polylines(o)).ToList();
+            offcuts = perObject.Take(offcuts).Count(l => l.Count > 0);
+            var plinesList = perObject.Where(l => l.Count > 0).ToList();
             if (plinesList.Count == 0) { RhinoApp.WriteLine("OpenNest: no valid sheet outlines."); return Result.Failure; }
             double gap = diag * 0.03;
 
@@ -153,9 +161,9 @@ namespace opennest_commands
             foreach (var s in plinesList) foreach (var pl in s) setBB.Union(pl.BoundingBox);
             double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + gap;
             double partAreaSum = parts.Sum(p => (p.Solids?.Count ?? 1) * BBoxArea(p.Outer.GetBoundingBox(false)));
-            double sheetAreaSum = plinesList.Sum(s => s.Count > 0 ? BBoxArea(s[0].BoundingBox) : 0);
+            double sheetAreaSum = plinesList.Skip(offcuts).Sum(s => s.Count > 0 ? BBoxArea(s[0].BoundingBox) : 0);
             int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
-            var baseSheets = plinesList.ToList();
+            var baseSheets = plinesList.Skip(offcuts).ToList();
             for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                 foreach (var s in baseSheets)
                     plinesList.Add(s.Select(pl => { var q = new Polyline(pl); q.Transform(Transform.Translation(copy * setW, 0, 0)); return q; }).ToList());
@@ -174,6 +182,7 @@ namespace opennest_commands
                 if (noGap > 0) RhinoApp.WriteLine($"OpenNest: Spacing could not be applied to {noGap} outline(s) of parts or sheets. They get a smaller gap or none; try a smaller Spacing.");
             }
 
+            if (batchCount > 1 && offcuts > 0) RhinoApp.WriteLine("OpenNest: every thickness uses all offcuts, although each exists once. Nest one thickness at a time.");
             if (batchCount > 1) sheetFrames = FramesOfBatches(sheetFrames, sheetsLocal, geoLocal, groupBatch, batchCount);
 
             string engineName = Engines[s_engine];
@@ -197,8 +206,9 @@ namespace opennest_commands
                 if (s_engine == COLLISION)
                 {
                     var col = new opennest_2.NpRun();
+                    // An offcut is only the beginning: with offcuts the parts always go on to the next sheet.
                     col.SetParameters(new List<double> { s_colRot, s_colSeed, s_colStarts }, s_colIter, partHolesMode: s_colHoles,
-                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 ? 1 : 0);
+                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 && offcuts == 0 ? 1 : 0);
                     run = col;
                 }
                 else
@@ -336,8 +346,16 @@ namespace opennest_commands
                 // The layout is in the document by now; a report that fails must not undo that.
                 try
                 {
-                    RhinoApp.WriteLine(OpenNestCore.NestReport.Run(named, geoLocal.xforms, names, OpenNestCore.NestJob.Usable(sheetFrames).SelectMany(s => s).Select(r => (Curve)r.ToNurbsCurve()), null,
-                                                                   doc.ModelAbsoluteTolerance, 1).Text(false));
+                    var report = OpenNestCore.NestReport.Run(named, geoLocal.xforms, names, OpenNestCore.NestJob.Usable(sheetFrames).SelectMany(s => s).Select(r => (Curve)r.ToNurbsCurve()), null,
+                                                             doc.ModelAbsoluteTolerance, 1);
+                    RhinoApp.WriteLine(report.Text(false));
+                    if (s_rest)
+                    {
+                        var rests = report.Rests(0, s_engine != COLLISION ? s_spacing : 0).Where(c => c != null).ToList();
+                        foreach (Curve rest in rests)
+                            doc.Objects.AddCurve(rest, new ObjectAttributes { LayerIndex = EnsureLayer(doc, RestLayer, Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) });
+                        RhinoApp.WriteLine($"OpenNest: {rests.Count} rest(s) to keep, on the layer {RestLayer}.");
+                    }
                 }
                 catch (Exception ex) { RhinoApp.WriteLine("OpenNest: no report, " + ex.Message); }
             }
@@ -535,6 +553,7 @@ namespace opennest_commands
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
                 var oiStarts = new OptionInteger(s_colStarts, 1, 64);
                 var otLabels = new OptionToggle(s_labels, "Off", "On");
+                var otRest = new OptionToggle(s_rest, "Off", "On");
                 var oiPoles = new OptionInteger(s_colPoles, 4, 64);
                 var odSeconds = new OptionDouble(s_conSeconds, 1, 86400);
                 var oiThreads = new OptionInteger(s_conThreads, 1, 32);
@@ -582,10 +601,13 @@ namespace opennest_commands
                 }
 
                 go.AddOptionToggle("Labels", ref otLabels);
+                go.AddOptionToggle("Rest", ref otRest);
 
                 var res = go.GetMultiple(1, 0);
                 if (otLabels.CurrentValue && !s_labels) RhinoApp.WriteLine(LabelsHelp);
                 s_labels = otLabels.CurrentValue;
+                if (otRest.CurrentValue && !s_rest) RhinoApp.WriteLine(RestHelp);
+                s_rest = otRest.CurrentValue;
 
                 if (eng == NFP)
                 {

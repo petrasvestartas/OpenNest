@@ -266,6 +266,116 @@ void free_rectangle(const PartRings& sheet, const std::vector<const PartRings*>&
     out.free_x = best.x0; out.free_y = best.y0; out.free_width = best.x1 - best.x0; out.free_height = best.y1 - best.y0;
 }
 
+namespace {
+
+// The largest piece of a simple ring where the coordinate `axis` times `side` is above `cut`.
+std::vector<double> largest_piece(const std::vector<double>& ring, int axis, double side, double cut) {
+    struct Chain { std::vector<double> xy; double in, out; };   // stays above the line; where along the line it starts and ends
+    const int n = static_cast<int>(ring.size() / 2);
+    const auto height = [&](int i) { return side * ring[2 * i + axis] - cut; };
+    int below = 0;
+    while (below < n && height(below) > 0) below++;
+    if (below == n) return ring;
+    std::vector<Chain> chains;
+    for (int k = 0; k < n; k++) {
+        const int i = (below + k) % n, j = (i + 1) % n;
+        const double a = height(i), b = height(j);
+        if ((a > 0) != (b > 0)) {
+            const double along = ring[2 * i + 1 - axis] + (ring[2 * j + 1 - axis] - ring[2 * i + 1 - axis]) * (a / (a - b));
+            double at[2];
+            at[axis] = side * cut;
+            at[1 - axis] = along;
+            if (b > 0) chains.push_back({{}, along, along});
+            chains.back().out = along;
+            chains.back().xy.insert(chains.back().xy.end(), at, at + 2);
+        }
+        if (b > 0) chains.back().xy.insert(chains.back().xy.end(), {ring[2 * j], ring[2 * j + 1]});
+    }
+    // Along the line the ring is inside between the 1st and 2nd crossing, the 3rd and 4th, and so on.
+    struct End { double along; int chain; bool in; };
+    std::vector<End> ends;
+    for (int c = 0; c < static_cast<int>(chains.size()); c++) { ends.push_back({chains[c].in, c, true}); ends.push_back({chains[c].out, c, false}); }
+    std::stable_sort(ends.begin(), ends.end(), [](const End& p, const End& q) { return p.along < q.along; });
+    std::vector<int> next(chains.size(), -1);
+    for (size_t e = 0; e + 1 < ends.size(); e += 2) {
+        if (ends[e].in == ends[e + 1].in) continue;       // the ring crosses itself
+        const End& out = ends[e].in ? ends[e + 1] : ends[e];
+        next[out.chain] = ends[e].in ? ends[e].chain : ends[e + 1].chain;
+    }
+    std::vector<double> best;
+    double most = 0;
+    std::vector<char> seen(chains.size());
+    for (int c = 0; c < static_cast<int>(chains.size()); c++) {
+        std::vector<double> piece;
+        int k = c;
+        for (; k >= 0 && !seen[k]; k = next[k]) {
+            seen[k] = 1;
+            piece.insert(piece.end(), chains[k].xy.begin(), chains[k].xy.end());
+        }
+        if (k != c) continue;
+        const double area = std::abs(ring_area(view(piece)));
+        if (area > most) { most = area; best = piece; }
+    }
+    return best;
+}
+
+// Without points on a straight line, counter-clockwise.
+std::vector<double> plain_ring(const std::vector<double>& ring, double size) {
+    std::vector<double> out;
+    const int n = static_cast<int>(ring.size() / 2);
+    double turn = 0;
+    for (int i = 0, j = n - 1; i < n; j = i++) turn += ring[2 * j] * ring[2 * i + 1] - ring[2 * i] * ring[2 * j + 1];
+    for (int k = 0; k < n; k++) {
+        const int i = turn < 0 ? n - 1 - k : k;
+        const double x = ring[2 * i], y = ring[2 * i + 1];
+        const auto last = [&](int back) { return &out[out.size() - 2 * back]; };
+        if (out.size() >= 2 && std::hypot(x - last(1)[0], y - last(1)[1]) <= 1e-9 * size) continue;
+        out.insert(out.end(), {x, y});
+    }
+    const auto straight = [&](size_t a, size_t b, size_t c) {
+        const double ux = out[2 * b] - out[2 * a], uy = out[2 * b + 1] - out[2 * a + 1], vx = out[2 * c] - out[2 * b], vy = out[2 * c + 1] - out[2 * b + 1];
+        return std::abs(ux * vy - uy * vx) <= 1e-9 * size * std::max(std::hypot(ux, uy), std::hypot(vx, vy));
+    };
+    for (size_t b = 0; out.size() > 6 && b < out.size() / 2;) {
+        const size_t m = out.size() / 2;
+        if (straight((b + m - 1) % m, b, (b + 1) % m)) out.erase(out.begin() + 2 * b, out.begin() + 2 * b + 2);
+        else b++;
+    }
+    return out;
+}
+
+} // namespace
+
+std::vector<double> sheet_rest(const PartRings& sheet, const std::vector<const PartRings*>& parts, double smallest, double gap) {
+    if (sheet.empty() || parts.empty()) return {};
+    size_t outer = 0;
+    const auto area = [](const std::vector<double>& r) { return std::abs(ring_area(view(r))); };
+    for (size_t r = 1; r < sheet.size(); r++) if (area(sheet[r]) > area(sheet[outer])) outer = r;
+    Box stock, taken;
+    stock.add(sheet[outer]);
+    for (const PartRings* part : parts) taken.add(*part);
+    for (size_t r = 0; r < sheet.size(); r++) if (r != outer) taken.add(sheet[r]);
+    const double w = stock.x1 - stock.x0, h = stock.y1 - stock.y0;
+    if (!(w > 0 && h > 0) || taken.empty()) return {};
+    if (!(smallest > 0)) smallest = 0.1 * std::min(w, h);
+
+    std::vector<double> best;
+    double most = 0;
+    const struct { int axis; double side, cut; } cuts[4] = {{0, 1, taken.x1}, {1, 1, taken.y1}, {0, -1, -taken.x0}, {1, -1, -taken.y0}};
+    for (const auto& c : cuts) {
+        const std::vector<double> piece = largest_piece(sheet[outer], c.axis, c.side, c.cut + std::max(0.0, gap));
+        if (piece.size() < 6) continue;
+        Box b;
+        b.add(piece);
+        const double a = area(piece), across = std::min(b.x1 - b.x0, b.y1 - b.y0), along = std::max(b.x1 - b.x0, b.y1 - b.y0);
+        // The mean width counts too: a sharp tip is no use.
+        if (std::min(across, a / along) < smallest * (1 - 1e-9) || a <= most * (1 + 1e-9)) continue;
+        most = a;
+        best = piece;
+    }
+    return best.empty() ? best : plain_ring(best, std::max(w, h));
+}
+
 SheetReport report_total(const std::vector<SheetReport>& sheets) {
     SheetReport t;
     for (const SheetReport& s : sheets) {

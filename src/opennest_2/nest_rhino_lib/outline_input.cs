@@ -121,6 +121,30 @@ namespace nest_rhino_lib
             return loops;
         }
 
+        // Offcuts in any order, several in one list: a closed curve inside another one is its hole. One list per offcut,
+        // the outline first.
+        public static List<List<Polyline>> offcuts(IEnumerable<IList<Curve>> lists, input_report report)
+        {
+            var result = new List<List<Polyline>>();
+            foreach (IList<Curve> list in lists)
+            {
+                var usable = new List<Curve>();
+                foreach (Curve curve in list)
+                {
+                    string why = problem(curve) ?? (curve.IsClosed || curve.IsPolyline() ? null : "not closed");
+                    if (why == null) { report.used(); usable.Add(curve); }
+                    else report.left_out((result.Count + usable.Count).ToString(), why);
+                }
+                int[] on = OpenNestCore.NestReport.SheetsOf(usable, tolerance(), out int count);
+                for (int s = 0; s < count; s++)
+                {
+                    var loops = sheet_loops(usable.Where((_, i) => on[i] == s).ToList(), out _);
+                    if (loops.Count > 0) result.Add(loops.OrderByDescending(l => l.BoundingBox.Diagonal.Length).ToList());
+                }
+            }
+            return result;
+        }
+
         // Adds the missing last side; true when there was one.
         public static bool close(Polyline loop)
         {
