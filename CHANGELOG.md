@@ -10,7 +10,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - **Offset** on Geometry makes far fewer points (a rectangle 16 instead of 40 to 60, a finely drawn circle no more than it had), so nests with an
   offset run two to three times as fast in OpenNest2. The gap is now never smaller than asked for (before, up to 0.4 % too small) and at most 2 % larger.
-  Existing definitions with an offset can give another layout; OpenNestConstructive can need one sheet more on a tightly filled job.
+  Existing definitions with an offset can give another layout.
 - OpenNest2: **Input Order** with turned parts, and rotation counts such as 7, 11 or 50, took up to 100 times too long. Fixed.
 - OpenNest2: sheets drawn in metres or inches keep the gap exactly. Before, parts could come too close or overlap slightly.
 - Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
