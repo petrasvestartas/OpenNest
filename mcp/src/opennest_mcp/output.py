@@ -27,6 +27,7 @@ from .labels import Labels
 
 WRITABLE = (".svg", ".dxf", ".pb", ".json", ".png")
 PART, SHEET, LINE, LIGHT = "#010101", "#F4F4F4", "#333333", "#FFFFFF"  # parts are black shapes with a light edge
+SVG_TITLE = "<title>OpenNest layout</title>"
 SHARED = "#D81B60"  # edges of two parts that are cut once
 MAX_PICTURED = 12
 
@@ -230,7 +231,7 @@ def to_svg(job: Job, placed: list[Placed], cut: CutLines | None = None, labels: 
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" {size}viewBox="0 0 {w:.9g} {h:.9g}">',
-        "<title>OpenNest layout</title>",
+        SVG_TITLE,
     ]
     for layer, color in (("SHEET", "#888888"), ("MARKS", "#0000FF"), (LABELS, "#00A000"), ("HOLES", "#FF0000"), ("CUT", "#000000"), (LAYER, "#000000")):
         here = [(r, closed) for name, r, closed in curves if name == layer]
@@ -307,6 +308,29 @@ def check_outputs(paths: Sequence[str], overwrite: bool, inputs: Sequence[Path] 
         if path in out:
             raise JobError(f"{path} is listed twice.")
         out.append(path)
+    return out + _drawings_beside(out, overwrite, inputs)
+
+
+def _drawings_beside(paths: Sequence[Path], overwrite: bool, inputs: Sequence[Path]) -> list[Path]:
+    """An .svg for every session file, which not everybody can open. None if the call asks for an .svg itself.
+
+    Nobody named this file, so it never replaces another one, except an earlier layout of ours when overwrite is set."""
+    if any(p.suffix.lower() == ".svg" for p in paths):
+        return []
+
+    def free(path: Path) -> bool:
+        if path.is_symlink() or path.is_dir():
+            return False
+        if not path.exists():
+            return True
+        return overwrite and not any(s.exists() and path.samefile(s) for s in inputs) and SVG_TITLE.encode() in path.read_bytes()[:1000]
+
+    out: list[Path] = []
+    for path in paths:
+        if path.suffix.lower() == ".pb":
+            names = [path.stem, f"{path.stem}_nest", *(f"{path.stem}_nest_{i}" for i in range(2, 100))]
+            beside = next((p for p in (path.with_name(f"{n}.svg") for n in names) if free(p) and p not in out), None)
+            out += [beside] if beside else []
     return out
 
 

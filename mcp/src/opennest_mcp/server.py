@@ -133,7 +133,7 @@ Outputs = Annotated[
     list[str] | None,
     Field(
         max_length=10,
-        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS for engraving found in the input file, LABELS with labels; see cut_shared_once), .pb (session for laika_cpp and its viewer), "
+        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS for engraving found in the input file, LABELS with labels; see cut_shared_once), .pb (session file; an .svg of the same name is written beside it, for everybody without a viewer), "
         ".json (complete layout, for validate_layout), .png (the picture).",
     ),
 ]

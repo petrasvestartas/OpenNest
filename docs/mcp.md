@@ -147,7 +147,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
     |---|---|---|
     | DXF | Lines, arcs, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS`, `LABELS` |
     | SVG | Paths and basic shapes | Same layers |
-    | `.pb` | Session file | Session file |
+    | `.pb` | Session file | Session file, and an SVG of the same name beside it |
     | JSON | COMPAS shapes, layouts | Layout, to check or repeat it |
     | PNG | no | Picture |
 

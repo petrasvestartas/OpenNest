@@ -36,6 +36,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `opennest-mcp`: `.pb` session files show solid black parts with open holes on a light sheet, names in white. The outlines are unchanged. Above
   100,000 points the file has outlines only, and the answer says so.
 - `opennest-mcp`: names and numbers are larger in the picture and in `.pb` files; in DXF and SVG they keep their size.
+- `opennest-mcp`: with every `.pb` file an SVG of the same name is written, which opens in any browser. It never replaces a drawing of yours.
 - `opennest-mcp`: a DWG file is answered with what to do: save the drawing as DXF.
 - C API: `NfpOptions.inputOrder` and `on_nfp_settings.input_order` 2 = strict; `nest_constructive` flags 131072 (loose) and 262144 (strict);
   `on_constructive_settings.input_order`.

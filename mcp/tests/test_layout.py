@@ -121,6 +121,22 @@ def test_output_paths(tmp_path):
         output.check_outputs([str(link)], True)
 
 
+def test_a_session_file_comes_with_an_svg(tmp_path):
+    pb, svg, other = tmp_path / "nest.pb", tmp_path / "nest.svg", tmp_path / "nest_nest.svg"
+    assert output.check_outputs([str(pb)], False) == [pb, svg]
+    assert output.check_outputs([str(pb), str(tmp_path / "a.svg")], False) == [pb, tmp_path / "a.svg"]
+    assert output.check_outputs([str(tmp_path / "a.dxf")], False) == [tmp_path / "a.dxf"]
+    svg.write_text("<svg>a drawing of the user</svg>")
+    for overwrite in (False, True):
+        assert output.check_outputs([str(pb)], overwrite) == [pb, other]
+        assert output.check_outputs([str(pb)], overwrite, [svg]) == [pb, other]
+    j = job()
+    svg.write_bytes(output.render(".svg", j, [], "nfp"))
+    assert output.check_outputs([str(pb)], True) == [pb, svg]  # an earlier layout of ours
+    assert output.check_outputs([str(pb)], True, [svg]) == [pb, other]  # unless it is the input
+    assert output.check_outputs([str(pb)], False) == [pb, other]
+
+
 def test_angles_are_counter_clockwise():
     from opennest_mcp.job import move
 
