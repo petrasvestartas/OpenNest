@@ -4,7 +4,7 @@ The convention is that of the OpenNest web service (src/opennest_service/README.
 those under a tree group named `sheets` are the sheets, all others are parts, a polyline inside another one is its
 hole. Transforms are applied and z is dropped. A result has one group per sheet in use, `sheet 1`, `sheet 2`, ...,
 with the outline `sheet`, the areas `keep-out` and the parts `<name> #<copy>`, copies counted from 0.
-With shared edges cut once there is also a group `cut lines 1`, ... per sheet with the lines to cut, in cutting order.
+Marks and labels are polylines `<name> #<copy> mark` and `<name> #<copy> label`. With shared edges cut once there is also a group `cut lines 1`, ... per sheet with the lines to cut, in cutting order.
 
 A component named `opennest` holds JSON. The service reads `spacing`, `margin` and `rotations` and ignores the rest:
 
@@ -14,6 +14,7 @@ A component named `opennest` holds JSON. The service reads `spacing`, `margin` a
                 degrees, relative to the lower left corner of the sheet
 """
 
+import itertools
 import json
 import math
 import re
@@ -32,6 +33,7 @@ from .job import JobError
 from .job import Placed
 from .job import Ring
 from .job import move
+from .labels import Labels
 from .proto import opennest_session_pb2 as pb
 
 Matrix = tuple[float, ...]  # 4 x 4, column by column
@@ -110,8 +112,10 @@ def read_session(path: Path) -> Drawing:
         if re.fullmatch(CUT_GROUP + r" \d+", group_name[i]):
             drawing.ignored["cutting lines (the parts are in the file as well)"] += 1
             continue
-        is_sheet = in_sheets[i] or (group_index[i] in results and polyline.name in ("sheet", "keep-out"))
-        _add(drawing, polyline, world[i], group_name[i], is_sheet, known)
+        in_result = group_index[i] in results
+        is_sheet = in_sheets[i] or (in_result and polyline.name in ("sheet", "keep-out"))
+        is_text = in_result and re.search(r" #\d+ label$", polyline.name) is not None
+        _add(drawing, polyline, world[i], group_name[i], is_sheet, known, is_text)
     for polyline in objects.polylines:
         if polyline.guid not in seen:
             _add(drawing, polyline, local.get(polyline.guid, IDENTITY), "", False, known)
@@ -146,7 +150,7 @@ def _settings(objects: Any, drawing: Drawing) -> dict[str, Any]:
     return {}
 
 
-def _add(drawing: Drawing, polyline: Any, m: Matrix, group: str, is_sheet: bool, known: dict[str, dict[str, Any]]) -> None:
+def _add(drawing: Drawing, polyline: Any, m: Matrix, group: str, is_sheet: bool, known: dict[str, dict[str, Any]], is_text: bool = False) -> None:
     if polyline.HasField("is_visible") and not polyline.is_visible:
         drawing.ignored["hidden polylines"] += 1
         return
@@ -165,13 +169,13 @@ def _add(drawing: Drawing, polyline: Any, m: Matrix, group: str, is_sheet: bool,
     closed = len(points) > 3 and math.dist(points[0], points[-1]) <= 1e-6 * max(1.0, size)
     turn = item.get("turn")
     turn = float(turn) if isinstance(turn, int | float) and abs(turn) <= 360 else 0.0
-    drawing.curves.append(Curve(points, closed, group, polyline.name, is_sheet, max(1, number("copies", 1)), number("rotations", 0), turn=turn))
+    drawing.curves.append(Curve(points, closed, group, polyline.name, is_sheet, max(1, number("copies", 1)), number("rotations", 0), turn=turn, is_text=is_text))
 
 
 # ---------------------------------------------------------------------------------------------------- writing
 
 
-def layout_bytes(job: Job, placed: list[Placed], offsets: dict[int, tuple[float, float]], name: str, cut: CutLines | None = None) -> bytes:
+def layout_bytes(job: Job, placed: list[Placed], offsets: dict[int, tuple[float, float]], name: str, cut: CutLines | None = None, labels: Labels | None = None) -> bytes:
     """A layout as a session file. `offsets` has the position of every sheet in use."""
     session = pb.Session(name=name, guid=str(uuid.uuid4()))
     session.objects.name, session.objects.guid = "objects", str(uuid.uuid4())
@@ -189,6 +193,7 @@ def layout_bytes(job: Job, placed: list[Placed], offsets: dict[int, tuple[float,
         parent.children.add(name=guid, guid=str(uuid.uuid4()), parent_guid=parent.guid)
         return guid
 
+    strokes = {(label.part, label.copy): label.strokes for label in (labels.placed if labels else [])}
     records = []
     for number, sheet in enumerate(sorted(offsets), 1):
         dx, dy = offsets[sheet]
@@ -205,6 +210,12 @@ def layout_bytes(job: Job, placed: list[Placed], offsets: dict[int, tuple[float,
                 polyline(move(hole, p, dx, dy), f"{title} hole", 1.0, node)
             for mark in part.marks:
                 polyline(move(mark, p, dx, dy), f"{title} mark", 1.0, node, closed=False)
+            for stroke in strokes.get((p.part, p.copy), []):
+                # a closed one, as O or 8, goes in three pieces: a closed polyline inside a part is a hole for other programs
+                size, n = max(math.dist(stroke[0], q) for q in stroke), len(stroke)
+                cuts = [0, n // 3, 2 * n // 3, n - 1] if n > 3 and math.dist(stroke[0], stroke[-1]) <= 1e-6 * size else [0, n - 1]
+                for a, b in itertools.pairwise(cuts):
+                    polyline([(x + dx, y + dy) for x, y in stroke[a : b + 1]], f"{title} label", 1.0, node, closed=False)
             records.append({"guid": guid, "part": p.part, "copy": p.copy, "sheet": p.sheet, "x": p.x, "y": p.y, "angle": p.angle})
     for number, sheet in enumerate(sorted(offsets), 1):
         if cut:
