@@ -22,7 +22,7 @@ cc() {   # level, source, further flags
     local level="$1" file="$2" name; shift 2
     name="$obj/$(echo "${file#$root/}" | tr '/' '_').o"
     objects+=("$name")
-    if [ ! -e "$name" ] || [ "$file" -nt "$name" ] || [ -n "$(find "$src" "$web" -newer "$name" \( -name '*.h' -o -name '*.hpp' \) -print -quit)" ]; then
+    if [ ! -e "$name" ] || [ "$file" -nt "$name" ] || [ -n "$(find "$src" "$web" -newer "$name" \( -name '*.h' -o -name '*.hpp' -o -name '*.inc' \) -print -quit)" ]; then
         echo "${file#$root/}"; em++ "${flags[@]}" "$level" "$@" -c "$file" -o "$name"
     fi
 }
