@@ -28,6 +28,19 @@ class Result:
         return [i for b in self.tree(n, k, side) for i in b]
 
 
+def kinds(ex):
+    """How Grasshopper draws every wire: 0 one item, 1 list, 2 data tree. None without a result from Rhino."""
+    if ex.name not in rhino_jobs.JOBS:
+        return None
+    file = os.path.join(DUMP, f"{ex.name}_{next(rhino_jobs.combos(ex.name))[0]}.json")
+    d, out = json.load(open(file, encoding="utf-8")), []
+    for a, k, _, _ in ex.wires:
+        tree = d.get(ex.nodes[a].guid, {"out": []})["out"]
+        tree = tree[k] if k < len(tree) else []
+        out.append(2 if len(tree) > 1 else 1 if tree and len(tree[0]["items"]) > 1 else 0)
+    return out
+
+
 def xy(curve):
     """Curve of a dump to a ring without its closing point."""
     p = [(q[0], q[1]) for q in curve["c"]]
@@ -79,7 +92,7 @@ class Shapes:
         return i, x + dx - (c * dx - s * dy), y + dy - (s * dx + c * dy), a
 
 
-def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0), gap=None, edge=None, msg=None, fixed=None, title=None, noun="parts", live=None, note=None, grow=None, stock=None):
+def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0), gap=None, edge=None, msg=None, fixed=None, title=None, noun="parts", live=None, note=None, grow=None, stock=None, extend=None):
     """One solver of a file. gap, edge: distances to check, grow: Offset of Sheets, functions of the values. fixed: combination, if no
     value can be changed. The outputs Sheets and Borders are the outlines the solver sees: sheets without their margin, parts grown by
     their Offset. The real sheet is that one grown again, the real parts are in All Geometry."""
@@ -114,6 +127,8 @@ def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0),
             borders = whole
         else:
             extra = [[]] * len(borders)
+            if len(borders) != len(moves):
+                raise ValueError(f"{ex.name}: {len(borders)} parts, {len(moves)} moves")
         areas = geo.nested([xy(c) for c in r.all(node, 0) or r.all(stock, 1)])   # no part, no sheet: then the one of the Sheets component
         if grow and grow(values):
             areas = [geo.rings(geo.shape(a).buffer(grow(values), join_style="mitre", mitre_limit=20)) for a in areas]
@@ -138,8 +153,9 @@ def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0),
                 first[i] = a[0][0]
             out.append((i, a[0][0][0] - first[i][0] + shift[0], a[0][0][1] - first[i][1] + shift[1]))
         n = len({p[4] for p in places if p[4] >= 0})
-        return {"sh": out, "p": places, "info": count(places, noun=noun) + (note(r, places, values) if note else ""), "msg": {node: msg(r, n) if msg else f"{iterations(r, node)} gens  ->  {n} sheet(s)"},
+        layout = {"sh": out, "p": places, "info": count(places, noun=noun) + (note(r, places, values) if note else ""), "msg": {node: msg(r, n) if msg else f"{iterations(r, node)} gens  ->  {n} sheet(s)"},
                 "panels": {w[2]: "\n".join(map(str, ids)) for w in ex.wires if w[0] == node and w[1] == 4 and ex.nodes[w[2]].kind == "panel"}}
+        return extend(r, places, layout) if extend else layout
     first = {}
     ex.solve(node, [c for _, c in controls], fn, run=run, sheets=sheets, uses=uses, name=title)
     if live:

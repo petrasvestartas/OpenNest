@@ -42,6 +42,25 @@ def check_rule(parts, sheets, places, order, name, gap):
     return tried, fills, late
 
 
+def widest(rings):
+    """Middle and radius of the largest circle in a part, on a grid that gets finer: the place for its number."""
+    def inside(x, y):
+        hit, near = False, 1e9
+        for r in rings:
+            for (x1, y1), (x2, y2) in zip(r, r[1:] + r[:1]):
+                if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                    hit = not hit
+                t = max(0, min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)))
+                near = min(near, math.hypot(x1 + t * (x2 - x1) - x, y1 + t * (y2 - y1) - y))
+        return near if hit else -near
+    xs, ys = [p[0] for p in rings[0]], [p[1] for p in rings[0]]
+    cx, cy, w, h, best = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys), None
+    for _ in range(5):
+        best = max((round(inside(cx + w * i / 24, cy + h * j / 24), 6), -abs(i) - abs(j), cx + w * i / 24, cy + h * j / 24) for i in range(-12, 13) for j in range(-12, 13))
+        cx, cy, w, h = best[2], best[3], w / 8, h / 8
+    return round(cx, 1), round(cy, 1), round(best[0], 1)
+
+
 def grown(rings, d):
     return geo.rings(geo.shape(rings).buffer(d, quad_segs=8, join_style="round").simplify(1e-3))
 
@@ -58,9 +77,8 @@ def make(out, fig, libs):
         tree.setdefault(path, []).append(geo.ring(g))
     parts, sheet = list(tree.values()), [job.box(*job.SHEET)]
     assert len(parts) == len(job.PARTS) and all(len(a) == len(b) and abs(geo.shape(a).area - geo.shape(b).area) < 1e-3 for a, b in zip(parts, job.PARTS))
-    on, off = [x.options for x in nodes if x.name == "OpenNest2"]
-    assert (int(on["input_order"]), int(off["input_order"])) == (1, 0)
-    assert all((int(o["num_of_rotations"]), int(o["seed"]), int(o["placement_type"])) == (job.ROTATIONS, job.SEED, 1) for o in (on, off))
+    on = next(x.options for x in nodes if x.name == "OpenNest2")   # the page also shows the same nest with the option off
+    assert int(on["input_order"]) == 1 and (int(on["num_of_rotations"]), int(on["seed"]), int(on["placement_type"])) == (job.ROTATIONS, job.SEED, 1)
     sheets, gap = [moved(sheet, *m) for m in grid(sheet, job.SHEETS, job.GAP)], 2 * job.OFFSET
     area = [geo.shape(p).area for p in parts]
     n = list(range(len(parts)))
@@ -82,7 +100,6 @@ def make(out, fig, libs):
     orders = [("1, 2, 3 …", n), ("Largest first", sorted(n, key=lambda i: -area[i])), ("Smallest first", sorted(n, key=lambda i: area[i])), ("Backwards", n[::-1])]
     data = {"sheet": [v * Q for v in job.SHEET], "scale": Q, "copies": job.SHEETS, "options": {"spacing": gap, "edge": gap, "rotations": job.ROTATIONS, "seed": job.SEED, "generations": job.ITERATIONS},
             "foot": "Parts and settings of the example file. In Rhino, the free layout has the same number of sheets but a few parts lie on another one.", "parts": [], "orders": []}
-    from derive_ghx import widest
     for p, (cx, cy) in zip(parts, centre):
         x, y, r = widest(p)
         flat = [[(round(Q * (a - cx)), round(Q * (b - cy))) for a, b in ring] for ring in p]

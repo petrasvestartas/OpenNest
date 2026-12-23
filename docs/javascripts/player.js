@@ -31,9 +31,22 @@
   const short = (s, w, k = 5.4) => { s = String(s); const n = Math.floor(w / k); return s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s; };
   const outAt = (n, k = 0) => [n.b[0] + n.b[2], n.out ? n.out[k].y : n.b[1] + n.b[3] / 2];
   const inAt = (n, k = 0) => [n.b[0], n.in ? n.in[k].y : n.b[1] + n.b[3] / 2];
-  const curve = ([x1, y1], [x2, y2]) => { const d = Math.max(Math.abs(x2 - x1) * .5, Math.min(60, Math.abs(y2 - y1) * .5 + 12)); return `M${x1} ${y1}C${x1 + d} ${y1} ${x2 - d} ${y2} ${x2} ${y2}`; };
+  // The curve of Grasshopper itself (GH_Painter.ConnectionPath). One item: a line of 3; a list: two lines of 1.5, 4 apart; a tree: the same, dashed.
+  const curve = ([x1, y1], [x2, y2], kind = 0) => {
+    const d = Math.max(Math.abs(x2 - x1) * .5, Math.abs(y2 - y1) * .75); if (!kind) return `M${x1} ${y1}C${x1 + d} ${y1} ${x2 - d} ${y2} ${x2} ${y2}`;
+    const p = [], q = [], n = 40;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, u = 1 - t, x = u * u * u * x1 + 3 * u * u * t * (x1 + d) + 3 * u * t * t * (x2 - d) + t * t * t * x2, y = u * u * (1 + 2 * t) * y1 + t * t * (3 - 2 * t) * y2;
+      let a = u * u * d + 2 * u * t * (x2 - x1 - 2 * d) + t * t * d, b = 2 * u * t * (y2 - y1); const l = Math.hypot(a, b) || 1; a *= 2 / l; b *= 2 / l; p.push(`${(x - b).toFixed(1)} ${(y + a).toFixed(1)}`); q.push(`${(x + b).toFixed(1)} ${(y - a).toFixed(1)}`);
+    }
+    return `M${p.join('L')}M${q.join('L')}`;
+  };
+  // A photo of the component in Grasshopper, in one of its states; ports and rows stay clickable below it.
+  const photo = (n, set) => { const x = n.b[0], y = n.b[1], hit = (h, a, b, c, d) => `<rect class="hit" data-h="${h}" x="${a}" y="${b}" width="${c}" height="${d}"/>`; return `<svg class="ph" data-ph="${n.id}"><image href="${set.src}"/></svg><rect class="ring" x="${x - 1.5}" y="${y - 1.5}" width="${n.b[2] + 3}" height="${n.b[3] + 3}" rx="4"/>`
+    + (n.k !== 'comp' ? '' : n.in.map((p, k) => hit(`i${n.id}-${k}`, x, p.y - p.h / 2, n.bar - 12 - x, p.h)).join('') + n.out.map((p, k) => hit(`o${n.id}-${k}`, n.bar + 12, p.y - p.h / 2, x + n.b[2] - n.bar - 12, p.h)).join('')) + `<g class="msg" data-m="${n.id}"></g>`; };
 
-  function drawNode(n, icon) {
+  function drawNode(n, icon, set) {
+    if (set?.n[n.id]) { if (n.k === 'slider') n.track = [n.b[0] + set.cut[n.id] + 9.7, n.b[0] + n.b[2] - 9.7]; return photo(n, set); }
     const [x, y, w, h] = n.b, cy = y + h / 2, box = (cls, a = x, b = y, c = w, d = h, r = 3) => `<rect class="${cls}" x="${a}" y="${b}" width="${c}" height="${d}" rx="${r}"/>`;
     let s = '';
     if (n.k === 'comp') {
@@ -86,18 +99,18 @@
     icon(n) { const h = this.data.help[n.nm]; return h?.ic ? `${this.base}icons/${h.ic}.svg` : ''; }
 
     build() {
-      const { root, data } = this; root.textContent = ''; root.dataset.on = 'yes'; root.style.minHeight = '';
+      const { root, data } = this; if (data.photo) this.photos = { ...data.photo, src: this.base + data.photo.f }; root.textContent = ''; root.dataset.on = 'yes'; root.style.minHeight = '';
       root.setAttribute('role', 'group'); root.setAttribute('aria-label', `Interactive example: ${data.title}`);
       root.append(this.head = el('div', 'ghp-head', `<p class="ghp-count"></p><p class="ghp-say" aria-live="polite"></p><div class="ghp-seg ghp-part" role="group" aria-label="Example" hidden></div><button type="button" class="ghp-ic ghp-wide" title="Large view" aria-label="Large view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>`));
       const stage = el('div', 'ghp-stage'); root.append(stage);
       stage.append(this.canvas = el('div', 'ghp-canvas'), this.view = el('div', 'ghp-view'));
-      this.canvas.innerHTML = `<svg class="ghp-svg" role="group" aria-label="Grasshopper canvas"><defs><pattern id="grid-${data.id}" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30"/></pattern></defs><g class="cam"><rect class="grid" x="-3000" y="-3000" width="9000" height="9000" fill="url(#grid-${data.id})"/><g class="groups"></g><g class="wires"></g><g class="nodes"></g><path class="drag" d=""/></g></svg><div class="ghp-over"></div><p class="ghp-tag">Grasshopper</p><p class="ghp-note" role="status"></p><div class="ghp-zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Show everything"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div><div class="ghp-card" hidden></div>`;
+      this.canvas.innerHTML = `<svg class="ghp-svg" role="group" aria-label="Grasshopper canvas"><g class="cam"><rect class="grid" x="-3000" y="-3000" width="9000" height="9000"/><g class="groups"></g><g class="wires"></g><g class="nodes"></g><path class="drag" d=""/></g></svg><div class="ghp-over"></div><p class="ghp-tag">Grasshopper</p><p class="ghp-note" role="status"></p><div class="ghp-zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Show everything"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div><div class="ghp-card" hidden></div>`;
       this.view.innerHTML = `<svg class="ghp-svg" role="img"><g class="cam"><g class="sheets"></g><g class="drawn"></g><g class="parts"></g><g class="extra"></g><g class="beam"></g></g></svg><button type="button" class="ghp-dot" hidden aria-label="Laser. Drag it along the lines"></button><p class="ghp-tag">Rhino</p><p class="ghp-info" role="status"></p>`;
       const q = (a, b) => a.querySelector(b);
       this.g = { cam: q(this.canvas, '.cam'), groups: q(this.canvas, '.groups'), nodes: q(this.canvas, '.nodes'), wires: q(this.canvas, '.wires') };
       this.v = { svg: q(this.view, 'svg'), cam: q(this.view, '.cam'), sheets: q(this.view, '.sheets'), drawn: q(this.view, '.drawn'), parts: q(this.view, '.parts'), extra: q(this.view, '.extra'), beam: q(this.view, '.beam') }; this.dot = q(this.view, '.ghp-dot');
       this.over = q(this.canvas, '.ghp-over'); this.card = q(this.canvas, '.ghp-card'); this.info = q(this.view, '.ghp-info'); this.say = q(this.head, '.ghp-say'); this.count = q(this.head, '.ghp-count'); this.note = q(this.canvas, '.ghp-note');
-      this.g.nodes.innerHTML = data.nodes.map(n => `<g class="n off" data-n="${n.id}" data-h="n${n.id}" tabindex="-1" role="button" aria-label="${esc((n.nk || n.nm) + (n.nk !== n.nm && n.nk ? ', ' + n.nm : ''))}. Read the explanation">${drawNode(n, this.icon(n))}</g>`).join('');
+      this.g.nodes.innerHTML = data.nodes.map(n => `<g class="n off" data-n="${n.id}" data-h="n${n.id}" tabindex="-1" role="button" aria-label="${esc((n.nk || n.nm) + (n.nk !== n.nm && n.nk ? ', ' + n.nm : ''))}. Read the explanation">${drawNode(n, this.icon(n), this.photos)}</g>`).join('');
       this.g.groups.innerHTML = data.groups.map((g, i) => `<g class="off" data-g="${i}"><rect x="${g.b[0]}" y="${g.b[1]}" width="${g.b[2]}" height="${g.b[3]}" rx="4"/>${g.t ? label(g.b[0] + 6, g.b[1] - 5, g.t, 'gt') : ''}</g>`).join('');
       this.dom = Object.fromEntries([...this.g.nodes.children].map(e => [e.dataset.n, e]));
 
@@ -106,7 +119,7 @@
       this.laser = el('div', 'ghp-laser'); this.laser.hidden = true;
       this.tryBox = el('div', 'ghp-try');
       root.append(this.laser, this.bar, this.tryBox); this.buildTry();
-      root.append(el('p', 'ghp-foot', data.foot));
+      root.append(el('p', 'ghp-foot', data.foot + (data.whole ? ` <a href="${this.base}../../components/files/${data.whole}" download>Whole example</a>` : '')));
 
       this.bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { this.stop(); return this.go(+b.dataset.s); } const a = b.dataset.a; if (a !== 'play') this.stop(); if (a === 'back') this.go(Math.max(this.range(this.partNo())[0], this.step - 1)); if (a === 'next') this.next(); if (a === 'whole') this.full(this.partNo()); if (a === 'play') this.playing ? this.stop() : this.play(); });
       q(this.head, '.ghp-wide').addEventListener('click', () => this.wide());
@@ -148,7 +161,7 @@
       this.data.solves.forEach((s, k) => { if (s.auto != null && this.step >= s.auto && this.placed.has(s.node) && this.ready(k)) this.run.add(k); });
       for (const n of this.data.nodes) { const e = this.dom[n.id], on = this.placed.has(n.id); e.classList.toggle('off', !on); e.setAttribute('tabindex', on ? 0 : -1); e.classList.toggle('new', on && !this.whole && this.step_().add.includes(n.id)); }
       [...this.g.groups.children].forEach((e, i) => e.classList.toggle('off', !this.data.groups[i].m.some(m => this.placed.has(m))));
-      const line = (w, cls) => { const [a, ao, b, bi] = this.data.wires[w], d = curve(outAt(this.node[a], ao), inAt(this.node[b], bi)); return `<g class="${cls}" data-h="w${w}" data-w="${w}"><path class="fat" d="${d}"/><path class="line" pathLength="1" d="${d}"/></g>`; };
+      const line = (w, cls) => { const [a, ao, b, bi, kind] = this.data.wires[w], p = outAt(this.node[a], ao), q = inAt(this.node[b], bi), ghost = cls.includes('ghost'); return `<g class="${cls} k${kind || 0}" data-h="w${w}" data-w="${w}"><path class="fat" d="${curve(p, q)}"/><path class="line" ${ghost ? 'pathLength="1"' : ''} d="${curve(p, q, ghost ? 0 : kind)}"/></g>`; };
       const now = this.whole ? [] : this.step_().w;
       this.g.wires.innerHTML = this.data.wires.map((_, w) => this.wires.has(w) ? line(w, now.includes(w) ? 'w now' : 'w') : now.includes(w) ? line(w, 'w ghost') : '').join('');
       this.values(); this.grips(); this.buttons(); this.results();
@@ -157,6 +170,7 @@
       const by = (n, f) => this.controls.find(c => c.node === n && f(c));
       for (const n of this.data.nodes) {
         const t = this.dom[n.id].querySelector(`[data-t="n${n.id}"]`), c = by(n.id, () => true);
+        if (this.photos?.n[n.id]) { this.state(n, c); continue; }
         if (n.k === 'slider') { const v = c ? this.set[c.id] : n.v; t.textContent = v; const [a, b] = n.track, k = clamp((v - n.lo) / (n.hi - n.lo || 1), 0, 1); n.knob = lerp(a, b, k); this.dom[n.id].querySelector('.knob').setAttribute('transform', `translate(${n.knob} ${n.b[1] + n.b[3] / 2})`); }
         if (n.k === 'toggle') { const s = this.data.solves.findIndex(s => s.run === n.id); t.textContent = s >= 0 ? (this.run.has(s) ? 'True' : 'False') : c ? (this.set[c.id] ? 'True' : 'False') : n.v; }
         if (n.k === 'button') t.textContent = '';
@@ -165,6 +179,15 @@
         if (n.k === 'comp') { let m = n.msg; for (const k of this.run) m = this.layout(k)?.msg?.[n.id] ?? m; const g = this.dom[n.id].querySelector('.msg'), [x, y, w, h] = n.b; g.innerHTML = m ? `<path class="bar" d="M${x + 8} ${y + h}H${x + w - 8}V${y + h + 11}q0 3 -3 3H${x + 11}q-3 0 -3 -3z"/>${label(x + w / 2, y + h + 10.5, short(m, w - 14, 5), 'light', 'text-anchor="middle"')}` : ''; }
       }
       this.tryBox.querySelectorAll('button[data-c]').forEach(b => b.setAttribute('aria-checked', String(this.set[b.dataset.c]) === b.dataset.v));
+    }
+    state(n, c) {   // which photo: the value of a slider or toggle, the text of a panel, the message of a component
+      const all = this.photos.n[n.id], on = this.data.solves.findIndex(s => s.run === n.id); let v = n.k === 'comp' ? n.msg ?? '' : n.v;
+      if (c) v = this.set[c.id]; if (n.k === 'toggle') v = on >= 0 ? (this.run.has(on) ? 'True' : 'False') : c ? (this.set[c.id] ? 'True' : 'False') : v;
+      for (const k of this.run) v = (n.k === 'comp' ? this.layout(k)?.msg?.[n.id] : n.k === 'panel' ? this.layout(k)?.panels?.[n.id] : null) ?? v;
+      const known = all[v] ?? all[''] ?? Object.values(all)[0], [sx, sy, w, h, dx, dy] = known, { z, s } = this.photos, e = this.dom[n.id].querySelector('.ph'), at = (o, m) => Object.entries(m).forEach(([k, x]) => o.setAttribute(k, x));
+      at(e, { x: n.b[0] + dx, y: n.b[1] + dy, width: w / z, height: h / z, viewBox: `${sx} ${sy} ${w} ${h}` }); at(e.firstElementChild, { width: s[0], height: s[1] });
+      if (n.k === 'slider') { const [a, b] = n.track; n.knob = lerp(a, b, clamp((v - n.lo) / (n.hi - n.lo || 1), 0, 1)); }
+      if (n.k === 'comp') { const [x, y, w, h] = n.b; this.dom[n.id].querySelector('.msg').innerHTML = v && !all[v] ? `<path class="bar" d="M${x + 7.7} ${y + h}H${x + w - 7.7}V${y + h + 11}q0 3 -3 3H${x + 10.7}q-3 0 -3 -3z"/>${label(x + w / 2, y + h + 10.6, short(v, w - 14, 5), 'light', 'text-anchor="middle"')}` : ''; }
     }
     buttons() {
       const b = this.bar.querySelector('[data-a=next]'), p = this.pending().length, r = this.toRun().length, [a, z] = this.range(this.partNo()), last = this.step === z, play = this.bar.querySelector('[data-a=play]');
@@ -228,7 +251,7 @@
       if (this.big) { this.canvas.style.height = ''; return; } const w = this.canvas.clientWidth, small = w < 480;
       this.canvas.style.height = clamp(Math.max(...this.parts().map((_, j) => { const b = this.graph(j); return Math.min((w - 32) / (b[2] - b[0]), 1.35) * (b[3] - b[1]) + 60; })), 260, small ? 340 : 560) + 'px';
     }
-    aim(now) {   // the whole definition; only when a reader connects by hand and the pins would be too small, the wires that are asked for
+    aim(now) { this.near = undefined;   // the whole definition; only when a reader connects by hand and the pins would be too small, the wires that are asked for
       if (!this.canvas.clientWidth) return;
       let to = this.fit(this.all()); const s = this.step_();
       if (to.k < .5 && !this.whole && !this.playing) {
@@ -279,7 +302,7 @@
       });
       const up = e => {
         if (pull && e.pointerId === pull.id) {
-          const p = at(e), t = e.type === 'pointerup' && this.target(pull, p, e.pointerType), job = pull; pull = null; box.classList.remove('pulling'); this.rubber();
+          const p = at(e), t = e.type === 'pointerup' && this.target(pull, p, e.pointerType), job = pull; pull = null; if (job.far > 5) { moved = 99; setTimeout(() => moved = 0, 60); } box.classList.remove('pulling'); this.rubber();
           if (t) this.connect(t.w); else if (e.type === 'pointerup' && job.far > 20) { const [a, ao, b, bi] = this.data.wires[job.ends[0]], B = this.node[b], A = this.node[a]; this.tell(job.out ? `Drop it on ${B.in ? B.in[bi].n + ' of ' : ''}${B.nk || B.nm}, the pink ring.` : `Drop it on ${A.out ? A.out[ao].n + ' of ' : ''}${A.nk || A.nm}.`); [...this.over.children].forEach(g => g.classList.remove('near')); } else if (e.type === 'pointerup') this.tell(job.out ? 'Hold it and drag to the other pink ring.' : 'Hold it and drag to the output.');
           return;
         }
@@ -303,6 +326,8 @@
       box.addEventListener('click', e => {
         if (e.target.closest('.ghp-card, .ghp-zoom, .ghp-grip') || moved > 5 || e.timeStamp - this.tapped < 700) return; const p = at(e), under = document.elementsFromPoint(e.clientX, e.clientY).find(x => find(x)), h = under && find(under), n = under?.closest('[data-n]')?.dataset.n;
         if (n) { const nd = this.node[n], s = this.data.solves.findIndex(s => s.run === nd.id), c = this.controls.find(c => c.node === nd.id && nd.k === 'toggle'); if (s >= 0 && this.placed.has(nd.id) && this.ready(s) && p[0] > nd.b[0] * this.cam.k + this.cam.x + nd.b[2] * this.cam.k * .55) { this.stop(); this.run.has(s) ? (this.run.delete(s), this.refresh()) : this.start(s); return; } if (c && this.run.size) return this.change(c.id, c.v[(c.v.indexOf(this.set[c.id]) + 1) % c.v.length]); if (nd.k === 'slider' && this.controls.some(c => c.node === nd.id) && world(p)[0] > nd.track[0] - 8) return; }
+        // small screen: the first tap brings a component near, the next one explains it, a tap beside it goes back
+        if (box.clientWidth < 480 && this.whole && this.near !== n) { this.hideCard(true); this.near = n; if (n) { const b = this.node[n].b; this.free = true; this.move(this.fit([b[0] - 8, b[1] - 6, b[0] + b[2] + 8, b[1] + b[3] + 18], 2)); } else { this.free = false; this.move(this.fit(this.all())); } return; }
         h ? this.showCard(h, p, true) : this.hideCard(true);
       });
       this.g.nodes.addEventListener('keydown', e => {

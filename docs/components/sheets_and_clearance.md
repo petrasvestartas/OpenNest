@@ -48,8 +48,8 @@ For a gap `G` and an edge distance `E`: Geometry `G / 2`, Sheets `E - G / 2`. Wi
 ??? note "Pictures from Rhino"
 
     <figure class="shot" markdown>
-    [![Grasshopper 1 definition with three solvers for the same parts](img/sheets_and_clearance/order_of_parts_canvas.webp)](img/sheets_and_clearance/order_of_parts_canvas.webp){ target=_blank }
-    <figcaption markdown>The three nests in one definition. The options of both OpenNest2 components are open; only **Input Order**, the last row, differs.</figcaption>
+    [![Grasshopper 1 definition with OpenNest1 and a toggle for Input Order](img/sheets_and_clearance/order_of_parts_canvas.webp)](img/sheets_and_clearance/order_of_parts_canvas.webp){ target=_blank }
+    <figcaption markdown>The toggle switches **Input Order** on and off.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
