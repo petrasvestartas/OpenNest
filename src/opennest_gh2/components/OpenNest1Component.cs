@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Grasshopper2.Components;
-using Grasshopper2.Data;
 using Grasshopper2.Parameters;
 using Grasshopper2.UI;
 using Grasshopper2.UI.Icon;
@@ -33,7 +32,7 @@ namespace opennest_gh2.components
             inputs.AddInteger("Seed", "Seed", "Random seed.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddBoolean("Reset", "Reset", "Set true to clear the outputs.", Access.Item, Requirement.MayBeMissing).Set(false);
             inputs.AddBoolean("Run", "Run", "Set true to nest.", Access.Item, Requirement.MayBeMissing).Set(true);
-            inputs.AddEnum("Input Order", "Input Order", PartOrders.Info, PartOrder.Off, Access.Item, Requirement.MayBeMissing);
+            inputs.Add(PartOrderInput.Make(PartOrders.Info), Requirement.MayBeMissing);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -63,9 +62,8 @@ namespace opennest_gh2.components
             access.GetItem(5, out int rotations);
             access.GetItem(6, out int iterations);
             access.GetItem(7, out int seed);
-            // A component from an older file has no input 10, or a Boolean one: False = Off, True = Loose.
-            var inputOrder = PartOrder.Off;
-            if (Parameters.InputCount > 10 && access.GetIPear(10, out IPear order)) PartOrders.TryRead(order.Item, out inputOrder);
+            // a component from an older file has no input 10
+            PartOrder inputOrder = Parameters.InputCount > 10 ? PartOrderInput.Read(access, 10) : PartOrder.Off;
 
             var box = BoundingBox.Empty;
             foreach (var curve in partCurves.Concat(sheetCurves)) box.Union(curve.GetBoundingBox(false));

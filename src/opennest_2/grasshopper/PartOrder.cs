@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using GH_IO.Serialization;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Parameters;
@@ -28,7 +29,10 @@ namespace opennest_2
                 case "off": case "false": case "no": case "0": return true;
                 case "loose": case "on": case "true": case "yes": case "1": order = PartOrder.Loose; return true;
                 case "strict": case "2": order = PartOrder.Strict; return true;
-                default: return false;
+                default:
+                    if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number)) return false;
+                    order = FromNumber(number);
+                    return true;
             }
         }
 
