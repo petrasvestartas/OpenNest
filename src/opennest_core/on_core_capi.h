@@ -194,7 +194,7 @@ typedef struct on_nfp_settings {
     int all_rotations, exact_nfp, use_holes;             // bool
     int simplify;            // no longer used: parts are never nested as convex hulls
     int input_order;         // bool: place the groups one after another by rank
-    int reserved;
+    int tidy;                // bool: when the search is done, loose parts are put where they touch most (on_tidy_layout)
     double spacing;
     double curve_tolerance;  // 0 = outlines as drawn. Exact mode drops vertices closer than 1 % of it to a line;
                              // without exact_nfp outlines are simplified by up to 4 times it and grown as much.
@@ -354,3 +354,9 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
                           const int* sheet_ring_sizes, const double* sheet_xy, int copy_count, const int* copy_groups,
                           const int* copy_sheets, const int* copy_mirrored, double* angle, double* tx, double* ty,
                           const on_tidy_settings* settings, on_tidy_report* report);
+
+// on_tidy_layout on the result of a job: after on_nest_assemble for the collision and the constructive engine. (The
+// NFP engine does it itself with on_nfp_settings.tidy.) The groups must be the outlines the engine nested, so with a
+// distance already in them settings->gap is 0. rotations: steps of the groups without their own number, 0 = any angle.
+// Returns the number of copies moved.
+ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report);

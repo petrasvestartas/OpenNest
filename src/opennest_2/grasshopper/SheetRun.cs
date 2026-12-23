@@ -27,6 +27,11 @@ namespace opennest_2
         public int BatchCount { get; private set; }
         public bool BatchMode { get { return BatchCount > 1; } }
 
+        // Loose parts of the finished layout are put where they touch most; sheets and used length stay.
+        public bool Tidy = true;
+        // Steps of a full turn for parts without their own number, 0 = any angle.
+        protected abstract int TidyRotations { get; }
+
         // False when there is nothing to solve.
         public abstract bool Ready { get; }
         // BACKGROUND THREAD: the blocking native solve. No RhinoCommon calls here.
@@ -118,6 +123,7 @@ namespace opennest_2
         public void Assemble()
         {
             UnplacedCount = _job.Assemble();
+            if (Tidy) _job.Tidy(TidyRotations);
             foreach (PlacedCopy copy in _job.Result())
             {
                 output_transforms[copy.group].Add(copy.transform);

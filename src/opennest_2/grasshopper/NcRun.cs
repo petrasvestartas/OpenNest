@@ -20,6 +20,7 @@ namespace opennest_2
         private readonly List<Batch> _batches = new List<Batch>();
         private readonly Stopwatch _clock = new Stopwatch();
         private CoreNative.ConstructiveSettings _settings;
+        protected override int TidyRotations { get { return Math.Max(1, _settings.rotations); } }
         private Native.Parameters _parameters;
 
         // Call it before Setup. seconds: for every batch.

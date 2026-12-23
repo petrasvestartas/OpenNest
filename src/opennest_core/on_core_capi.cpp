@@ -461,3 +461,16 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
     if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
     return r.moved;
 } catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report) {
+    return guarded(job, [&] {
+        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_tidy_settings)))
+            throw std::invalid_argument("on_tidy_settings.struct_size is not set.");
+        TidySettings s;
+        s.gap = settings->gap; s.edge_gap = settings->edge_gap; s.tolerance = settings->tolerance;
+        s.passes = settings->passes; s.pairs = settings->pairs != 0; s.work = settings->work;
+        const TidyReport r = job->tidy(s, rotations);
+        if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
+        return r.moved;
+    });
+}

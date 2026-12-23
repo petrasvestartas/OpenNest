@@ -83,6 +83,7 @@ namespace opennest_2
 
         private readonly List<Batch> _batches = new List<Batch>();
         private NpParams _np;
+        protected override int TidyRotations { get { return 0; } }
         private long _finishedRounds = 0;
 
         public long TotalBudget { get { return _np.iter_budget * Math.Max(1, _np.n_starts) * BatchCount; } }

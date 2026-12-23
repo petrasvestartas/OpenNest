@@ -123,7 +123,7 @@ namespace OpenNestCore
         public struct NfpSettings
         {
             public int struct_size, rotations, placement, seed, mutation, population, generations, attempts;
-            public int all_rotations, exact_nfp, use_holes, simplify, input_order, reserved;
+            public int all_rotations, exact_nfp, use_holes, simplify, input_order, tidy;
             public double spacing, curve_tolerance, rotation_limit;
         }
 
@@ -210,6 +210,16 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_set_mirrored(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
                                                       int[] sheet, int[] mirrored, int sheets_used);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct TidySettings
+        {
+            public int struct_size, passes, pairs, reserved;
+            public double gap, edge_gap, tolerance, work;
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_tidy(JobHandle job, ref TidySettings settings, int rotations, IntPtr report);
 
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.
