@@ -29,6 +29,7 @@ struct TidySettings {
     double tolerance = 0;    // edges this close share their length; 0 = a ten-thousandth of the middle part size
     int passes = 0;          // rounds over all parts; 0 = 3
     bool pairs = true;       // also move two equal parts as one block
+    bool solid_parts = false;   // parts count as filled: no copy is put into a hole of another part
     double work = 0;         // limit of the geometry work over all sheets, about the number of edge pairs looked at;
                              // 0 = 4e6, some tenths of a second. It decides when the finish ends, so the same input
                              // gives the same output.

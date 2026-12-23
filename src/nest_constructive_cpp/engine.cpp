@@ -413,14 +413,19 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     std::vector<double> blame(problem.parts.size(), 0);
     std::atomic<bool> abort{false};
     // With a layout search the constructions own the first part of the time limit.
+    // The pass that moves parts into holes after the search has its share of the time limit, so that the
+    // solve ends inside it. Without holes that some part fits the search keeps all of it.
+    const double hole_share = config.fill_holes && config.hole_places && config.time_limit > 0 && geometry.fills_holes() ?
+        std::min(2.0, std::max(0.05, 0.05 * config.time_limit)) : 0;
+    const double search_limit = config.time_limit - hole_share;
     const double construction_limit = config.layout_search > 0 ?
-        config.time_limit * std::max(0., 1 - config.layout_search) : config.time_limit;
+        config.time_limit * std::max(0., 1 - config.layout_search) : search_limit;
     std::atomic<bool> searching{false};
     const Stop stop = [&] {
         if (cancelled.load(std::memory_order_relaxed) || abort.load(std::memory_order_relaxed)) return true;
         if (!(config.time_limit > 0)) return false;
         return std::chrono::duration<double>(Clock::now() - start).count() >=
-            (searching.load(std::memory_order_relaxed) ? config.time_limit : construction_limit);
+            (searching.load(std::memory_order_relaxed) ? search_limit : construction_limit);
     };
     State incumbent; incumbent.used.assign(quantities.size(), 0);
     Score incumbent_score;
@@ -661,7 +666,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         searching.store(true);
         const auto search_start = Clock::now();
         const double budget = config.time_limit > 0 ?
-            std::max(0., config.time_limit - std::chrono::duration<double>(search_start - start).count()) : 0;
+            std::max(0., search_limit - std::chrono::duration<double>(search_start - start).count()) : 0;
         const long long unbounded = std::numeric_limits<long long>::max();
         const long long move_limit = config.layout_moves > 0 ? config.layout_moves :
             (config.time_limit > 0 ? unbounded : 100LL * requested);
@@ -760,6 +765,79 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         if (error) std::rethrow_exception(error);
     }
     if (better(quick_score, incumbent_score, config.area_first)) { incumbent = quick; incumbent_score = quick_score; }
+    // After the search: a part on open ground moves into a free hole of another part (the largest such part
+    // first, the smallest hole that holds it), and the parts left out are tried again on the ground this frees.
+    int hole_moves = 0, hole_added = 0;
+    if (config.fill_holes && config.hole_places && !incumbent.placed.empty() && !cancelled.load() && !abort.load()) {
+        // Up to the time limit; without one the pass runs to its end, so the result does not depend on the clock.
+        const Stop tidy_stop = [&] {
+            return cancelled.load() || (config.time_limit > 0 &&
+                std::chrono::duration<double>(Clock::now() - start).count() >= config.time_limit); };
+        auto& placed = incumbent.placed;
+        int sheets = 0;
+        for (const auto& p : placed) sheets = std::max(sheets, p.sheet + 1);
+        std::vector<std::size_t> order(placed.size());
+        for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+            return geometry.variants()[placed[a].variant].area > geometry.variants()[placed[b].variant].area; });
+        for (std::size_t index : order) {
+            if (tidy_stop()) break;
+            const Placement p = placed[index];
+            std::vector<Placement> others;
+            others.reserve(placed.size());
+            for (std::size_t j = 0; j < placed.size(); ++j) if (j != index) others.push_back(placed[j]);
+            if (geometry.in_hole(p.variant, {p.x, p.y}, others, p.sheet)) continue;
+            bool moved = false;
+            for (int k = 0; k < sheets && !moved; ++k) {
+                const int sheet = k == 0 ? p.sheet : (k <= p.sheet ? k - 1 : k);   // the part's own sheet first
+                if (config.part_order && sheet != p.sheet) continue;
+                for (int vi : geometry.variants_for(p.part)) {
+                    if (geometry.variants()[vi].extra) continue;
+                    const auto at = geometry.positions(vi, others, sheet, 16, 1, tidy_stop);
+                    if (at.empty()) continue;
+                    placed[index] = Placement{p.part, p.copy, sheet, vi, at.front().x, at.front().y};
+                    ++hole_moves; moved = true; break;
+                }
+            }
+        }
+        if (hole_moves > 0 && !config.part_order) {
+            std::vector<std::vector<bool>> have;
+            for (int q : quantities) have.emplace_back(q, false);
+            for (const auto& p : placed) have[p.part][p.copy] = true;
+            std::vector<std::pair<int,int>> waiting;
+            for (std::size_t part = 0; part < have.size(); ++part)
+                for (std::size_t copy = 0; copy < have[part].size(); ++copy)
+                    if (!have[part][copy]) waiting.emplace_back(static_cast<int>(part), static_cast<int>(copy));
+            std::stable_sort(waiting.begin(), waiting.end(), [&](const std::pair<int,int>& a, const std::pair<int,int>& b) {
+                return geometry.variants()[geometry.variants_for(a.first).front()].area >
+                       geometry.variants()[geometry.variants_for(b.first).front()].area; });
+            for (const auto& w : waiting) {
+                bool added = false;
+                for (int sheet = 0; sheet < sheets && !added && !tidy_stop(); ++sheet)
+                    for (int vi : geometry.variants_for(w.first)) {
+                        if (geometry.variants()[vi].extra) continue;
+                        const auto at = geometry.positions(vi, placed, sheet, config.pack_axis == 1 ? 4 : 0, 1, tidy_stop);
+                        if (at.empty()) continue;
+                        placed.push_back(Placement{w.first, w.second, sheet, vi, at.front().x, at.front().y});
+                        ++incumbent.used[w.first];
+                        ++hole_added; added = true; break;
+                    }
+            }
+            // A sheet that lost all its parts: the later ones move up.
+            std::vector<int> count(static_cast<std::size_t>(sheets), 0), name(static_cast<std::size_t>(sheets), 0);
+            for (const auto& p : placed) ++count[static_cast<std::size_t>(p.sheet)];
+            int next_name = 0;
+            for (int sheet = 0; sheet < sheets; ++sheet) { name[static_cast<std::size_t>(sheet)] = next_name; if (count[static_cast<std::size_t>(sheet)] > 0) ++next_name; }
+            for (auto& p : placed) p.sheet = name[static_cast<std::size_t>(p.sheet)];
+        }
+        if (hole_moves > 0) {
+            incumbent_score.count = static_cast<int>(placed.size());
+            incumbent_score.complete = incumbent_score.count == requested;
+            incumbent_score.sheets = 0;
+            for (const auto& p : placed) incumbent_score.sheets = std::max(incumbent_score.sheets, p.sheet + 1);
+            if (new_best) new_best(placed, geometry);
+        }
+    }
     // Recheck the final immutable snapshot independently of beam bookkeeping.
     std::vector<Placement> verified;
     std::vector<std::vector<bool>> copies;
@@ -781,6 +859,8 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     result.tail_rebuilds = tail_rebuilds.load();
     result.retained_sheets = retained_sheets.load();
     result.refill_added=refill_added.load();
+    result.hole_moves=hole_moves;
+    result.hole_added=hole_added;
     result.layout_moves=layout_moves.load();
     result.layout_improvements=layout_improvements.load();
     result.layout_entries=layout_entries.load();

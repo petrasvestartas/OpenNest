@@ -58,11 +58,11 @@ def rect(w, h, x=0.0, y=0.0):
     return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
 
 
-def tidy(groups, sheets, copies, rotations=None, gap=0.0, edge_gap=0.0, pairs=1, struct_size=None, work=0.0):
+def tidy(groups, sheets, copies, rotations=None, gap=0.0, edge_gap=0.0, pairs=1, struct_size=None, work=0.0, solid=0):
     """groups, sheets: lists of ring lists. copies: (group, sheet, mirrored, angle, tx, ty). Returns code, copies, report."""
     n = len(copies)
     angle, tx, ty = dbls([c[3] for c in copies]), dbls([c[4] for c in copies]), dbls([c[5] for c in copies])
-    settings = Tidy(C.sizeof(Tidy) if struct_size is None else struct_size, 0, pairs, 0, gap, edge_gap, 0.0, work)
+    settings = Tidy(C.sizeof(Tidy) if struct_size is None else struct_size, 0, pairs, solid, gap, edge_gap, 0.0, work)
     report = Report()
     flat = lambda owners: (ints([len(o) for o in owners]), ints([len(r) for o in owners for r in o]),
                            dbls([v for o in owners for r in o for p in r for v in p]))
@@ -218,6 +218,15 @@ def direct():
     check(all(a == b for a, b in zip(copies, tidy(groups, sheets, [(*c[:1], -1, *c[2:]) for c in copies])[1][0:0])) and
           tidy(groups, sheets, [(c[0], -1, *c[2:]) for c in copies])[0] == 0, "copies without a sheet stay")
     check(tidy(groups, sheets, copies, struct_size=8)[0] < 0 and tidy([], [], [])[0] == 0, "a short settings struct is refused, an empty layout is fine")
+    # holes of parts are not used when the caller says so (on_tidy_settings.reserved = 1)
+    groups, sheets = [[rect(300, 300), rect(200, 200, 50, 50)[::-1]], [rect(196, 196)]], [[rect(1000, 320)]]
+    copies = [(0, 0, 0, 0.0, 10.0, 10.0), (1, 0, 0, 0.0, 700.0, 60.0)]
+    inside = lambda out: Polygon(shape(groups[0], out[0]).exterior).contains(shape(groups[1], out[1]))
+    code, out, _ = tidy(groups, sheets, copies)
+    filled = code > 0 and inside(out) and not problem(groups, sheets, copies, out)
+    code, out, _ = tidy(groups, sheets, copies, solid=1)
+    check(filled and not inside(out) and not problem(groups, sheets, copies, out),
+          f"a loose part goes into the hole of a frame, and stays outside with holes of parts off ({code} moved)")
     # a tight layout has nothing to gain and stays as it is
     grid = [(0, 0, 0, 0.0, 100.0 * (k % 5), 50.0 * (k // 5)) for k in range(20)]
     code, out, r = tidy([[rect(100, 50)]], [[rect(500, 200)]], grid)

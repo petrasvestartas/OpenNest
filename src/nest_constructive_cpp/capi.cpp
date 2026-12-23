@@ -51,6 +51,8 @@ constructive::Config config(const NcParams* p) {
         if(c.conservative_proxies||c.tight_proxies) {
             // Experiment switch: proxy tolerance in model units.
             if(const char* v=std::getenv("NC_PROXY_TOL"))c.proxy_tolerance=std::atof(v);
+            if(const char* v=std::getenv("NC_HOLE_PLACES"))c.hole_places=std::atoi(v)!=0;   // experiment switches
+            if(const char* v=std::getenv("NC_FILL_HOLES"))c.fill_holes=std::atoi(v)!=0;
             require(c.proxy_tolerance>=0&&is_finite(c.proxy_tolerance),"invalid NC_PROXY_TOL");
         }
         c.layout_search=(p->flags & 8192)?0.75:0;
