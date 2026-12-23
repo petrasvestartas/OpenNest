@@ -315,6 +315,7 @@ class Arranged:
     sheet_corners: list[tuple[float, float]]  # lower left corner of every sheet in the drawing
     problems: list[DrawingProblem]
     notes: list[str]
+    layers: dict[str, int] = field(default_factory=dict)  # closed outlines of parts and holes, by the layer they are drawn on
 
 
 def arrange(drawing: Drawing, layers: list[str] | None = None, sheet_layer: str | None = None, join_tolerance: float | None = None) -> Arranged:
@@ -353,15 +354,19 @@ def arrange(drawing: Drawing, layers: list[str] | None = None, sheet_layer: str 
     if len(nested) > MAX_PART_KINDS:
         raise JobError(f"The file has {len(nested)} parts, the limit is {MAX_PART_KINDS}. Split the drawing, or draw equal parts once and use copies.")
     parts = [Part([*o.points], [h.points for h in holes], [], o.copies, o.rotations, o.name or f"part {i}", o.layer, o.turn) for i, (o, holes) in enumerate(nested, 1)]
+    layers = dict(Counter(c.layer for outline, holes in nested for c in [outline, *holes]))
+    open_curves = loose
     loose = _marks(parts, loose, join_tolerance)
     if drawing.open_is_problem:
         _report_open(loose, join_tolerance, problems)
     elif loose:
         notes.append(f"Ignored: {len(loose)} x open curve outside the parts.")
-    marks = sum(len(p.marks) for p in parts)
+    left = {id(c) for c in loose}
+    marks = Counter(c.layer for c in open_curves if id(c) not in left)
     if marks:
-        notes.append(f"{marks} open curves lie inside parts, such as engraving. They move with their part.")
-    return Arranged(parts, sheets, corners, problems, notes)
+        where = ", ".join(f"{n} on layer {layer or '-'}" for layer, n in sorted(marks.items()))
+        notes.append(f"Open curves inside parts, such as engraving: {where}. They move with their part and are written to layer MARKS.")
+    return Arranged(parts, sheets, corners, problems, notes, layers)
 
 
 def _close(curves: list[Curve], tolerance: float) -> tuple[list[Curve], list[Curve]]:

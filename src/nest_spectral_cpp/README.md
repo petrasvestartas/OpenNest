@@ -10,7 +10,8 @@ the cuFFT core is replaced by header-only [pocketfft](https://github.com/mreinec
 ## How it works
 
 1. **Voxelize** (`spectral/voxelize.hpp`) — each mesh → a binary voxel grid at a shared pitch
-   (`pitch = max(container) / voxel_resolution`), via z-axis scanline parity fill.
+   (`pitch = max(container) / voxel_resolution`), every voxel the part enters is
+   solid, so parts whose voxels are apart never overlap.
 2. **Distance field** (`spectral/distance.hpp`) — L1 distance from every empty tray cell to the nearest
    occupied cell (separable min-sweeps); correlating it with a part rewards snug placements.
 3. **Spectral search** (`spectral/fft.hpp`, `spectral/packer.hpp`) — for each part, try a set of 90°
@@ -75,7 +76,8 @@ a 3×3 rotation `R`, a translation `(tx,ty,tz)`, and a container id (`-1` = did 
 
 - **Working + validated**: mesh → voxelize → spectral pack → world pose, verified zero-overlap and
   in-container on box instances (`tools/abi_smoke.cpp`).
-- **Voxel-approximate**: collisions are at voxel resolution (staircasing), like all spectral packers.
+- **Voxel-approximate**: parts never overlap and keep the clearance (`tools/gap_test.cpp`), but round and slanted parts lie up to
+  a voxel or so further apart than needed.
 - **Single container** in v1; parts that don't fit are reported unplaced.
 - **Cost**: the FFTs take about 80 % of the time; runtime grows with `voxel_resolution³`, the number of placed
   copies and the number of different orientations (equal ones, as of a box, are tried once; when one copy finds no

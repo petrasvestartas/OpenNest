@@ -50,9 +50,12 @@ exclude_docs: |
 
 extra_css:
   - stylesheets/extra.css
+  - stylesheets/mcp-replay.css      # recorded talks of mcp.md
+  - stylesheets/solvers.css
 
 extra_javascript:
   - javascripts/opennest_live.js
+  - javascripts/solver_loader.js
   - javascripts/player_loader.js
 
 nav:

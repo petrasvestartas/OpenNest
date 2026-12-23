@@ -1,11 +1,13 @@
 # NestOptions
 
 Sets the options of [OpenNest2](opennest2.md), [OpenNestCollision](opennest_collision.md) and
-[OpenNestConstructive](opennest_constructive.md) from the canvas, so you can drive them with sliders and value lists instead of the rows on the component.
+[OpenNestConstructive](opennest_constructive.md) from the canvas.
 
 Wire its output into the **Options** input of the solver. A wired option wins over the row on the component.
 
 ## Example
+
+<!-- player:nest_options -->
 
 **Files to download:**
 
@@ -20,6 +22,14 @@ Wire its output into the **Options** input of the solver. A wired option wins ov
 [![80 parts nested on one sheet](img/nest_options/nest_options_rhino.webp)](img/nest_options/nest_options_rhino.webp){ target=_blank }
 <figcaption markdown>The result in Rhino. Change a value on NestOptions and the solver runs again.</figcaption>
 </figure>
+
+## What the options change
+
+--8<-- "solver_settings.html"
+
+- More **time** always helps, less and less. More **Rotations** often do not.
+- A smaller **gap** saves the most.
+- **Simplify** on [Geometry](geometry.md) makes curved parts much faster: see [Outline detail](outline_detail.md).
 
 ## Inputs
 
@@ -36,26 +46,26 @@ below, and their wires are lost.
 
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
-| **Rotations** | Integer | 4 | 1 to 3600. Angles each part may try. |
+| **Rotations** | Integer | 4 | 1 to 3600. Even steps of a full turn. |
 | **Packing** | Integer | 1 | 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left |
-| **Seed** | Integer | 30 | 0 to 100000. Same seed, same result. |
-| **Mutation** | Integer | 10 | 0 to 100. Mutation rate of the genetic algorithm. |
+| **Seed** | Integer | 30 | 0 to 100000. Same seed, same layout. |
+| **Mutation** | Integer | 10 | 0 to 100. Chance of a change in the order or an angle, in percent. |
 | **Population** | Integer | 10 | 1 to 100000. Layouts tried per generation. |
-| **All Rotations** | Integer | 1 | 0 Off, 1 On. Try several angles at each placement, up to 8. |
+| **All Rotations** | Integer | 1 | 0 Off, 1 On. Compare up to 12 angles at each placement. |
 | **Element Holes** | Integer | 1 | 0 Off, 1 Fill |
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
-| **Input Order** | Integer | 0 | 0 Off, 1 On. On places the parts in the order you supply them. See [Input order](sheets_and_clearance.md#input-order). |
+| **Input Order** | Integer | 0 | 0 Off, 1 On. On places the parts in the order you supply them; later ones may still fill gaps on earlier sheets. See [Fixed order](fixed_order.md). |
 
 **For OpenNestCollision**
 
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
-| **Rotations** | Integer | 3600 | 1 to 3600. Angles each part may try. |
+| **Rotations** | Integer | 3600 | 1 to 3600. Number of start angles; parts end at any angle. |
 | **Seed** | Integer | 100 | 0 to 100000. Change it if a run needs one sheet more than expected. |
 | **Starts** | Integer | 1 | 1 to 64. Number of seeds to run; the best layout is kept. |
 | **Element Holes** | Integer | 1 | 0 Off, 1 Fill, 2 Fill First |
-| **Poles** | Integer | 48 | 4 to 64. Circles per part for collision tests. More is more accurate. |
+| **Poles** | Integer | 48 | 4 to 64. Circles per part that measure the overlap. More describe thin parts better. |
 | **Compact** | Integer | 1 | 0 Off, 1 Bottom-Left, 2 Multi |
 | **Fit** | Integer | 0 | 0 fewest sheets, 1 one sheet, 2 global bin pack, 3 group & fill. See [Fit](sheets_and_clearance.md#fit). |
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |

@@ -1,14 +1,74 @@
 # OpenNestConstructive
 
-Places parts one after another, each at the best free position, then improves the layout until the time is over. Feed it the
-[Sheets](sheets.md) and [Geometry](geometry.md) components.
+Places part after part, then takes some out and puts them back better, until the time is over.
 
-All sheets must be the **same upright rectangle**, with the same holes. For other sheets use [OpenNest2](opennest2.md) or
-[OpenNestCollision](opennest_collision.md); [Which solver?](which_solver.md) compares the three.
+!!! warning "Equal sheets only"
+    All sheets must be the same upright rectangle, with the same holes.
 
---8<-- "constructive.html"
+## How it works
+
+--8<-- "solver_greedy.html"
+
+It builds many layouts, each in another order and from another corner, and then improves the best one.
+
+--8<-- "solver_improve.html"
+
+## Try it
+
+--8<-- "solver_live_constructive.html"
+
+**Good for**
+
+- many equal sheets
+- small parts between and inside large ones
+- a time limit: you say how long it may take
+
+**Less good for**
+
+- sheets of other shapes or mixed sizes
+- the same layout twice: the time decides how far it gets
+- a fixed order: not possible
+
+??? note "Details"
+    - **Building** takes a quarter of the time. Up to eight unfinished layouts are kept side by side, so a second-best place can still win.
+    - **Improving** takes the rest: parts move to another sheet, swap, or come back at another angle. A slightly worse layout is
+      sometimes kept for a while, because the way to a better one can lead through it.
+    - **From code:** [C++](../api/cpp/10_constructive.md), [C#](../api/csharp/10_constructive.md).
+
+??? note "How long?"
+    Sheets used in eight public test jobs, the last one counted by its used length; mean of two seeds, one thread. Less is better.
+
+    | Job | Parts | Sheets | 10 s | 30 s | 30 s, Layout Search off |
+    | --- | --- | --- | --- | --- | --- |
+    | puzzle_2 | 26 | 3 | 2.93 | 2.90 | 2.96 |
+    | puzzle_4 | 30 | 4 | 3.84 | 3.78 | 3.87 |
+    | puzzle_6 | 40 | 5 | 4.87 | 4.81 | 4.87 |
+    | swim | 48 | 3 | 2.85 | 2.86 | 3.10 |
+    | shirts | 99 | 3 | 2.35 | 2.33 | 2.38 |
+    | trousers | 64 | 3 | 2.39 | 2.33 | 2.37 |
+    | albano | 24 | 3 | 2.36 | 2.40 | 2.50 |
+    | dagli | 30 | 3 | 2.39 | 2.39 | 2.54 |
+    | **Mean** | | | **3.00** | **2.97** | **3.07** |
+
+## Options
+
+In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| **Rotations** | 8 | Even steps of 360°/n (1 to 360). 1 = not turned. A part's own **Rotations** value wins: see [Rotation limits](geometry_srf.md#rotation-limits-per-group). |
+| **Extra Angles** | On | Also lines up parts drawn tilted, and tilts a part that fits in no other way. Not for parts with their own **Rotations**. |
+| **Layout Search** | On | Off: only builds layouts, never improves one. |
+| **Seed** | 100 | Another number, another layout. |
+| **Threads** | 2 | Processor threads that search at the same time (1 to 32). |
+| **Element Holes** | Fill | Fill: small parts go into the holes of larger ones. Sheet holes always stay empty. |
+| **Mirror** | Off | On: parts may be turned over. Only for material with two equal sides. |
+| **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
+| **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 
 ## Example
+
+<!-- player:opennest_constructive -->
 
 **Files to download:**
 
@@ -44,72 +104,32 @@ All sheets must be the **same upright rectangle**, with the same holes. For othe
     <figcaption markdown>The solver works for a given time, so the layout can differ from one run to the next.</figcaption>
     </figure>
 
-The same engine from code: [C++](../api/cpp/10_constructive.md), [C#](../api/csharp/10_constructive.md).
+## Messages
+
+- **Error, all the same upright rectangle:** a sheet differs in size, shape or holes, or is turned. Use another solver.
+- **Warning, parts were not placed:** they lie to the right of the sheets with **Sheet Id** `-1`. Add sheets or time. A part longer
+  than the sheet needs an empty **Rotations** on Geometry.
 
 ## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Sheets** | Generic | tree | From a Sheets component. With **Batch** on, sheet branch 0 serves geometry branch 0, and so on; further geometry branches get copies of the last sheet branch, placed to the right. |
-| **Geometry** | Generic | tree | From a Geometry component. Holes, copies, offset and rotation limits are used. With **Batch** on, each data-tree branch is nested as its own batch. |
-| **Options** | Text | list | Optional list of "key value" lines: wire the [NestOptions](nest_options.md) component here. A line wins over the same option on the component. |
-| **Seconds** | Number | item | Time the solver may use. It uses all of it. More = a denser layout or fewer sheets. 0 or less counts as 1. With several batches, every batch gets this time. _Default: 10._ |
-| **Run** | Boolean | item | True nests now and again when an input changes, on a background thread with a live preview. False clears the result. ESC stops a running solve and keeps the best layout so far. _Default: false._ |
+| **Sheets** | Generic | tree | From a [Sheets](sheets.md) component. Batches: see [Batches](sheets_and_clearance.md#batches). |
+| **Geometry** | Generic | tree | From a [Geometry](geometry.md) component. |
+| **Options** | Text | list | Optional: from [NestOptions](nest_options.md). Wins over the same option on the component. |
+| **Seconds** | Number | item | Time to use, for every batch. It uses all of it. More = fewer sheets. 0 or less counts as 1. _Default: 10._ |
+| **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
 
 ## Outputs
 
-The same as [OpenNestCollision](opennest_collision.md#outputs). With **Batch** on and more than one geometry branch, the batch
-number is the first index of the output paths.
+With **Batch** on and several geometry branches, the first index of every path is the batch.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| **Sheets** | Curve | Outlines of the sheets that were used. |
-| **Borders** | Curve | Placed part outline curves. |
-| **All Geo** (All Geometry) | Geometry | All placed part geometry. |
-| **Transforms** | Transform | Placement transforms for each part. |
-| **Sheet Id** | Integer | Index of the sheet each part landed on, `-1` if it did not fit. |
-| **Sheet Txt** | Curve | Sheet-number label curves. |
-| **Attributes** | Geometry | Per-part attribute geometry. |
-
-## Options
-
-In Grasshopper 1 they are on the component (click **Options**), in Grasshopper 2 in its input panel. The
-[NestOptions](nest_options.md) component sets the same options from the canvas.
-
-| Option | Default | Choices | Description |
-| --- | --- | --- | --- |
-| **Rotations** | 8 | 1 – 360 | Even steps of 360/n degrees each part may turn. 1 = parts are not turned. A part's own **Rotations** value wins: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
-| **Extra Angles** | On | Off · On | Also try a part drawn tilted with its smallest rectangle upright, and tilt a part that fits the sheet at none of these angles until it fits. Not used for parts with their own **Rotations** value, or when Rotations is 1. |
-| **Layout Search** | On | Off · On | On: a quarter of the time builds layouts, the rest improves the best one. Off: only builds layouts, with another order of the parts every time. |
-| **Seed** | 100 | 0 – 100000 | Another number gives another layout. |
-| **Threads** | 2 | 1 – 32 | Processor threads that search at the same time. |
-| **Element Holes** | Fill | Off · Fill | Nest smaller parts into the holes of larger ones. Holes of sheets always stay empty. |
-| **Mirror** | Off | Off · On | On: parts may also be turned over. Only for material with two equal sides. |
-| **Batch** | On | Off · On | See [Batches](sheets_and_clearance.md#batches). |
-| **Sheet Font** | `MecSoft_Font-1 1` | — | See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
-
-## How long?
-
-Eight public test jobs on equal sheets. The numbers are sheets used, the last one counted by its used length; mean of two seeds,
-one thread, all parts placed. Less is better.
-
-| Job | Parts | Sheets | 10 s | 30 s | 30 s, Layout Search off |
-| --- | --- | --- | --- | --- | --- |
-| puzzle_2 | 26 | 3 | 2.93 | 2.90 | 2.96 |
-| puzzle_4 | 30 | 4 | 3.84 | 3.78 | 3.87 |
-| puzzle_6 | 40 | 5 | 4.87 | 4.81 | 4.87 |
-| swim | 48 | 3 | 2.85 | 2.86 | 3.10 |
-| shirts | 99 | 3 | 2.35 | 2.33 | 2.38 |
-| trousers | 64 | 3 | 2.39 | 2.33 | 2.37 |
-| albano | 24 | 3 | 2.36 | 2.40 | 2.50 |
-| dagli | 30 | 3 | 2.39 | 2.39 | 2.54 |
-| **Mean** | | | **3.00** | **2.97** | **3.07** |
-
-30 seconds instead of 10 save about 1 % of the material, Layout Search about 3 %.
-
-## Messages
-
-- **Error, all the same upright rectangle:** one of the sheets has another size, shape or hole, or is turned. Use another solver.
-- **Warning, parts were not placed:** they are laid out in a row to the right of the sheets with **Sheet Id** `-1`. Add sheets, or
-  allow more time. A part longer than the sheet can fit at an angle: leave its **Rotations** on the Geometry component empty. With
-  a number there only those angles are tried.
+| **Sheets** | Curve | Outlines of the sheets. |
+| **Borders** | Curve | Outlines of the placed parts. |
+| **All Geo** (All Geometry) | Geometry | All placed geometry. |
+| **Transforms** | Transform | Moves and turns each part to its place. |
+| **Sheet Id** | Integer | Sheet of each part, `-1` if it did not fit. |
+| **Sheet Txt** | Curve | Sheet numbers as curves. |
+| **Attributes** | Geometry | Attributes, moved with their parts. |

@@ -6,6 +6,8 @@
 #define NSP_PACKER_HPP
 
 #include <vector>
+#include <array>
+#include <cmath>
 #include <limits>
 #include <algorithm>
 #include <numeric>
@@ -22,6 +24,12 @@ struct SpectralParams {
     bool   sort_by_volume   = true;  // greedy largest-first
     size_t nthreads         = 1;     // pocketfft threads per transform
     int    clearance_voxels = 0;     // >0 => keep this many empty voxels between parts (and from walls)
+    // Optional: per part, the voxels to keep free of other parts, `clearance_voxels` larger on every side than the part's
+    // own grid. Without them the part's voxels are grown by the clearance.
+    std::vector<Grid> keep_free;
+    // Optional: the container may end inside its last voxel. Then the true size of the parts decides at the far walls.
+    std::vector<std::array<double, 3>> extents;             // of the parts from the low corner of their voxels, in voxels
+    std::array<double, 3> reach = {1e300, 1e300, 1e300};    // how far a part may reach: the container less the clearance
 };
 
 struct ItemPlacement {
@@ -64,11 +72,13 @@ struct Turned {
     int  orient = 0;
     int  rotmin[3] = {0, 0, 0};
     Grid solid, footprint;       // footprint = solid grown by the clearance
+    double last[3] = {1e300, 1e300, 1e300};   // largest position of the footprint at which the part keeps off the far walls
 };
 
 // The orientations of a part that fit the tray. One that repeats the voxels of an earlier one is left out: it would
 // score the same everywhere, and the earlier one wins ties.
-inline std::vector<Turned> turned_part(const Grid& part, int TX, int TY, int TZ, const SpectralParams& p) {
+inline std::vector<Turned> turned_part(const Grid& part, const Grid* keep_free, const std::array<double, 3>* extent, int TX, int TY, int TZ,
+                                       const SpectralParams& p) {
     std::vector<Turned> all;
     for (int orient : orientation_indices(p.num_orientations)) {
         Turned t;
@@ -78,9 +88,21 @@ inline std::vector<Turned> turned_part(const Grid& part, int TX, int TY, int TZ,
         for (const Turned& u : all)
             repeated |= u.solid.nx == t.solid.nx && u.solid.ny == t.solid.ny && u.solid.data == t.solid.data;
         if (repeated) continue;
-        // Searching for an overlap-free cell of the part grown by r voxels (Minkowski box) guarantees >= r empty
-        // voxels around the part itself, which is what gets placed: the clearance is a gap, not extra material.
-        t.footprint = dilate_box(t.solid, p.clearance_voxels);
+        // The search looks for a cell where the footprint is free, but only the part itself is placed: the clearance is a
+        // gap, not extra material.
+        int shift[3];
+        t.footprint = keep_free ? rotate_by(*keep_free, cube_rotations()[orient], shift) : dilate_box(t.solid, p.clearance_voxels);
+        if (extent) {
+            // Turned to its other side, the part starts at the end of its voxels and what they add lies in front of it.
+            const Mat3& R = cube_rotations()[orient];
+            const int cells[3] = {t.solid.nx, t.solid.ny, t.solid.nz};
+            for (int d = 0; d < 3; d++) {
+                double end = cells[d];
+                for (int a = 0; a < 3; a++)
+                    if (R[3 * d + a] > 0) end = std::min(end, (*extent)[a]);
+                t.last[d] = p.reach[d] - end - std::max(0, p.clearance_voxels) + 1e-6;
+            }
+        }
         if (t.footprint.nx <= TX && t.footprint.ny <= TY && t.footprint.nz <= TZ) all.push_back(std::move(t));
     }
     return all;
@@ -123,7 +145,8 @@ inline std::vector<ItemPlacement> pack(const std::vector<Grid>& parts, const std
     for (int idx : order) {
         const int part = item_part[idx];
         if (part_failed[part]) continue;
-        if (turned != part) { turns = turned_part(parts[part], TX, TY, TZ, p); turned = part; }
+        if (turned != part) { turns = turned_part(parts[part], part < (int)p.keep_free.size() ? &p.keep_free[part] : nullptr,
+                                part < (int)p.extents.size() ? &p.extents[part] : nullptr, TX, TY, TZ, p); turned = part; }
         if (tray_changed) {
             distance_field(tray_out, phi);
             corr.set_tray(tray_out);
@@ -138,7 +161,8 @@ inline std::vector<ItemPlacement> pack(const std::vector<Grid>& parts, const std
             const Grid& item = t.footprint;
             if (!corr.correlate(item, collision, prox)) continue;   // no free cell
 
-            const int maxI = TX - item.nx, maxJ = TY - item.ny, maxK = TZ - item.nz;
+            auto limit = [&](int cells, int d) { return (int)std::floor(std::min((double)cells, std::max(-1.0, t.last[d]))); };
+            const int maxI = limit(TX - item.nx, 0), maxJ = limit(TY - item.ny, 1), maxK = limit(TZ - item.nz, 2);
             for (int i = 0; i <= maxI; i++)
                 for (int j = 0; j <= maxJ; j++)
                     for (int k = 0; k <= maxK; k++) {

@@ -66,6 +66,7 @@ OpenNest places parts on sheets with little waste: laser, plasma and water jet c
 For a DXF, SVG or session file call inspect_parts first and tell the user about broken outlines or a missing unit. Then call nest.
 Ask for the sheet size and the spacing if the user did not give them. Lengths are in one unit per job.
 Always look at check.ok, not_placed and the picture of a result before you call it done. Paths must be absolute.
+The user may not see the picture, for example in a terminal: offer a .png in output_files.
 The resource opennest://guide says which solver and settings suit which job."""
 
 mcp = MCPServer("opennest", title="OpenNest", version=__version__, instructions=INSTRUCTIONS, website_url="https://petrasvestartas.github.io/OpenNest/mcp/", log_level="WARNING")
@@ -79,7 +80,10 @@ File = Annotated[
 Options = Annotated[FileOptions | None, Field(description="How to read the file: unit, layers, copies, settings of single parts.")]
 Sheets = Annotated[
     list[SheetIn] | None,
-    Field(description="Sheets in stock. Not needed if they are drawn in the file, on a layer or group named SHEET or SHEETS or on file_options.sheet_layer.", max_length=200),
+    Field(
+        description="Sheets in stock. They are filled in the order given: put a leftover first to use it up. Not needed if they are drawn in the file, on a layer or group named SHEET or SHEETS or on file_options.sheet_layer.",
+        max_length=200,
+    ),
 ]
 Spacing = Annotated[Length | None, Field(description="Smallest distance between parts, for example the cut width. Default 0, or the value in a session file.")]
 Margin = Annotated[Length | None, Field(description="Smallest distance from parts to the edge and holes of the sheet. Default: same as spacing.")]
@@ -114,8 +118,8 @@ Outputs = Annotated[
     list[str] | None,
     Field(
         max_length=10,
-        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS; see cut_shared_once), .pb (session for laika_cpp and its viewer), "
-        ".json (complete layout, for validate_layout), .png.",
+        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, and MARKS for engraving found in the input file; part numbers are not drawn; see cut_shared_once), .pb (session for laika_cpp and its viewer), "
+        ".json (complete layout, for validate_layout), .png (the picture).",
     ),
 ]
 
@@ -278,10 +282,8 @@ async def inspect_parts(
         d, a = _read(file, options, spare_problems=True)
         rings = [r for p in a.parts for r in [p.outline]] + [[(x + c[0], y + c[1]) for x, y in s.outline] for s, c in zip(a.sheets, a.sheet_corners, strict=True)]
         xs, ys = [x for r in rings for x, _ in r] or [0.0], [y for r in rings for _, y in r] or [0.0]
-        layers: dict[str, int] = {}
         infos = []
         for i, p in enumerate(a.parts, 1):
-            layers[p.layer] = layers.get(p.layer, 0) + 1 + len(p.holes)
             px, py = [x for x, _ in p.outline], [y for _, y in p.outline]
             infos.append(
                 PartInfo(
@@ -309,7 +311,7 @@ async def inspect_parts(
             units=d.units,
             width=round(max(xs) - min(xs), 4),
             height=round(max(ys) - min(ys), 4),
-            layers=layers,
+            layers=a.layers,
             parts=infos[:MAX_LISTED],
             part_count=len(infos),
             sheets=[SheetInfo(sheet=i, width=round(s.size[0], 4), height=round(s.size[1], 4), holes=len(s.holes)) for i, s in enumerate(a.sheets, 1)],
@@ -445,7 +447,7 @@ async def nest(
     if result.cut:
         c = result.cut
         lines.append(
-            f"To cut: {c.length_after:g} instead of {c.length_before:g} {result.units}, {c.saved_percent:g} % saved. Starts: {c.starts_after} instead of {c.starts_before}. Shared edges are orange."
+            f"To cut: {c.length_after:g} instead of {c.length_before:g} {result.units}, {c.saved_percent:g} % saved. Starts: {c.starts_after} instead of {c.starts_before}. Shared edges are pink."
         )
     lines += [f"Written: {f}" for f in result.files] + result.notes
     lines += _placement_lines(result.placements, result.placements_left_out)

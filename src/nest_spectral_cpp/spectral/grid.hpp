@@ -115,6 +115,15 @@ inline Grid make_tight(const Grid& g, int off[3]) {
     return out;
 }
 
+// The part of a grid of the given size that starts at `at`.
+inline Grid window(const Grid& g, const int at[3], int nx, int ny, int nz) {
+    Grid out(nx, ny, nz);
+    for (int i = 0; i < nx; i++)
+        for (int j = 0; j < ny; j++)
+            for (int k = 0; k < nz; k++) out(i, j, k) = g(at[0] + i, at[1] + j, at[2] + k);
+    return out;
+}
+
 // Rotate a voxel grid by the signed-permutation matrix R, re-anchored to the origin corner.
 // `rotmin` receives R applied to the box's min corner (the shift folded out), for the pose math.
 inline Grid rotate_by(const Grid& in, const Mat3& R, int rotmin[3]) {
@@ -144,9 +153,8 @@ inline Grid rotate_by(const Grid& in, const Mat3& R, int rotmin[3]) {
 // Morphological dilation by a Chebyshev (box) structuring element of radius r: grow the occupied set by
 // r voxels in every direction. The grid is enlarged by r on each side so nothing is clipped (the original
 // content lands at offset (r,r,r)). Separable: a max-window pass along x, then y, then z. The packer uses
-// this to add a CLEARANCE gap — a part dilated by r and placed with zero overlap keeps >= r voxels of
-// empty space from every neighbour and the container walls (and the dilation also makes the binary
-// collision test conservative, so coarse voxels can't let surfaces interpenetrate).
+// this, when it is given voxels only, to add a CLEARANCE gap — a part dilated by r and placed with zero overlap keeps >= r voxels of
+// empty space from every neighbour and the container walls.
 inline Grid dilate_box(const Grid& in, int r) {
     if (r <= 0) return in;
     const int nx = in.nx + 2 * r, ny = in.ny + 2 * r, nz = in.nz + 2 * r;

@@ -69,25 +69,31 @@ NS_EXPORT int nest_spectral(
     const double maxdim = std::max({container_x, container_y, container_z});
     const double pitch  = maxdim / (double)res;
     if (!(pitch > 0)) return -3;
-    const int TX = std::max(1, (int)std::lround(container_x / pitch));
-    const int TY = std::max(1, (int)std::lround(container_y / pitch));
-    const int TZ = std::max(1, (int)std::lround(container_z / pitch));
+    // Whole voxels that cover the container; where it ends inside the last one, the packer checks the true sizes. What
+    // rounding adds to a whole number does not count.
+    auto whole = [&](double length) { return std::max(1, (int)std::ceil(length / pitch - 1e-6)); };
+    const int TX = whole(container_x), TY = whole(container_y), TZ = whole(container_z);
 
-    // Clearance (model units) -> whole voxels, rounded UP so the requested gap is always met.
-    const int clearance_voxels =
-        (params && params->clearance > 0.0) ? (int)std::ceil(params->clearance / pitch) : 0;
+    const double clearance = params ? std::max(0.0, params->clearance) : 0.0;
+    const int clearance_voxels = clearance_cells(clearance / pitch);
 
     // Voxelize every part once; remember its bbox-min origin and tight-crop offset for the pose math.
     struct PartInfo { double o[3]; int crop[3]; };
     std::vector<PartInfo> parts(part_count);
     std::vector<Grid> grids(part_count);
+    SpectralParams sp;
+    sp.extents.resize(part_count);
+    sp.reach = {(container_x - clearance) / pitch, (container_y - clearance) / pitch, (container_z - clearance) / pitch};
     size_t voff = 0, toff = 0;
     for (int p = 0; p < part_count; p++) {
         int nv = part_vertex_counts[p], nt = part_tri_counts[p];
-        VoxelizeResult vr = voxelize_mesh(part_xyz + voff * 3, nv, part_tris + toff * 3, nt, pitch);
+        VoxelizeResult vr = voxelize_mesh(part_xyz + voff * 3, nv, part_tris + toff * 3, nt, pitch, clearance / pitch);
         int crop[3];
         grids[p] = make_tight(vr.grid, crop);
-        for (int d = 0; d < 3; d++) { parts[p].o[d] = vr.origin[d]; parts[p].crop[d] = crop[d]; }
+        if (clearance_voxels > 0)
+            sp.keep_free.push_back(window(vr.near, crop, grids[p].nx + 2 * clearance_voxels, grids[p].ny + 2 * clearance_voxels,
+                                          grids[p].nz + 2 * clearance_voxels));
+        for (int d = 0; d < 3; d++) { parts[p].o[d] = vr.origin[d]; parts[p].crop[d] = crop[d]; sp.extents[p][d] = vr.extent[d] - crop[d]; }
         voff += (size_t)nv;
         toff += (size_t)nt;
     }
@@ -101,7 +107,6 @@ NS_EXPORT int nest_spectral(
     const int inst_count = (int)inst_part.size();
     if (inst_count == 0) return 0;
 
-    SpectralParams sp;
     sp.num_orientations = norient;
     sp.height_penalty   = P;
     sp.sort_by_volume   = sortvol;
