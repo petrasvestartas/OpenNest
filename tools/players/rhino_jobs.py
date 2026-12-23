@@ -10,6 +10,7 @@ JOBS = {
     "cut_lines": ("cut_lines/small_cut_lines.ghx", None, 60, [(1, 3, [2, 4, 6])]),
     "geometry": ("geometry/small_geometry.ghx", None, 60, [(4, None, [2, 4, 6]), (1, 4, [0, 10, 20])]),
     "label": ("label/small_label.ghx", None, 60, [(5, 3, [0, 30, 80])]),
+    "nest_report": ("nest_report/small_nest_report.ghx", None, 60, [(1, 3, [2, 3, 4])]),
     "long_part": ("geometry/long_part.ghx", None, 60, [(7, None, [1, 4, 12])]),
     "geometry_rhino": ("geometry_rhino/rhino_objects.ghx", "geometry_rhino/rhino_objects.3dm", 30, []),
     "geometry_surface": ("geometry_srf/geometry_surface.ghx", None, 200, [(11, None, [20, 100])]),
