@@ -201,7 +201,9 @@ typedef struct on_nfp_settings {
     int attempts;            // independent solves; the one with the lowest fitness is kept
     int all_rotations, exact_nfp, use_holes;             // bool. use_holes = 0: nothing is put into the holes of parts
     int simplify;            // no longer used: parts are never nested as convex hulls
-    int input_order;         // bool: place the groups one after another by rank
+    int input_order;         // 0 off. 1 loose: the groups are placed one after another by rank, gaps on earlier sheets
+                             // may still be filled. 2 strict: no later group goes to an earlier sheet
+                             // (NfpOptions.inputOrder)
     int tidy;                // 1: when the search is done, loose parts are put where they touch most (on_tidy_layout).
                              // 2: pairs before the search, two equal parts are also offered as one block
                              // (NfpOptions.blocks). 3: both. 0: neither
@@ -263,8 +265,8 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
 // seconds > 0: the search ends after that time (then the same seed need not give the same layout); 0: its generations
 // end it. on_nest_stop ends it at once, and after on_nest_stop it does not start.
 // The job holds, and the search keeps: the sheets of the batch with their holes, the rotation number of every group,
-// and with settings.input_order the order of the groups. It knows nothing of what only the other engine was told:
-// priorities (np_nest_prio), "one sheet only" (fit mode 1), an order of parts other than settings.input_order. A
+// and with settings.input_order (1 loose, 2 strict) the order of the groups: give the order the other engine had. It
+// knows nothing of what only the other engine was told: priorities (np_nest_prio) and "one sheet only" (fit mode 1). A
 // caller that used one of these does not call it. Copies the other engine mirrored are placed unmirrored.
 ON_API int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings, double seconds);
 // Builds the result from all batches. Parts without a sheet, and batches without a result, go into a row to the
@@ -296,6 +298,8 @@ typedef struct on_constructive_settings {
     int mirror, use_holes;   // bool. use_holes = 0: nothing is put into the holes of parts
     int extra_angles;        // bool: a group without its own number that fits the sheet at none of the steps gets the
                              // angles at which it fits. Meant for a solve with value 16384 (aligned rotations).
+    int input_order;         // not 0: the groups are handed over by rank, for a solve with value 131072 (loose) or
+                             // 262144 (strict). Read only when struct_size covers it
 } on_constructive_settings;
 typedef struct on_constructive_batch {
     on_constructive_input input;    // group numbers count within the batch; sheet_limit = sheets of the batch

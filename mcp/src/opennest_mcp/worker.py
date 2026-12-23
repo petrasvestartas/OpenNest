@@ -150,7 +150,9 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
     if data["solver"] == "nfp":
         from compas_nest import opennest
 
-        return opennest(input_order=data["input_order"], **common)
+        # older versions of compas_nest know only True and False
+        order = {"off": False, "loose": True}.get(data["input_order"], data["input_order"])
+        return opennest(input_order=order, **common)
     if data["solver"] == "collision":
         from compas_nest import opennest_collision
 

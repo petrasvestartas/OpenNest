@@ -33,12 +33,16 @@ internal static class Program
             if (!ok) failed++;
         }
         Test("inputs of older definitions", () => SavedInputsTest.Run(examples));
+        Test("Input Order: True and False of older definitions", () => PartOrderTest.SavedInputs(examples));
+        Test("Input Order: Booleans, numbers and words on the wire", PartOrderTest.Wires);
+        Test("Input Order: option lines", PartOrderTest.OptionLines);
         Test("library missing: the reason is shown", () => SolverLibraryTest.Missing());   // before the next one, which loads it
         Test("library found although loaded from memory", () => SolverLibraryTest.Found(plugin));
         Test("parts left out are counted", SolverLibraryTest.LeftOut);
         Test("only sheets with parts are in the output", MixedSheetsTest.Run);
         Test("tidy finish: parts stay on their sheets and in their box", TidyTest.Run);
         Test("tidy finish: Stop ends a running finish", TidyTest.StopEndsFinish);
+        Test("Input Order Strict: sheet numbers never fall", PartOrderTest.StrictSheets);
         Test("items left out are named", () =>
         {
             var report = new nest_rhino_lib.input_report();
@@ -62,6 +66,12 @@ internal static class Program
             double Mm(double file, double millimeter) => nest_rhino_lib.outline_input.sampling_tolerance(file, millimeter) / millimeter;
             return Mm(0.01, 1) == 0.01 && Mm(0.001, 1) == 0.001 && Math.Abs(Mm(0.001, 1 / 25.4) - 0.0254) < 1e-12   // the templates of Rhino
                 && Math.Abs(Mm(0.001, 0.001) - 0.0254) < 1e-12 && Math.Abs(Mm(0.01, 0.001) - 0.0254) < 1e-12;
+        });
+        Test("Geometry (Rhino): no curve of a part is lost when its curves are sorted", () =>
+        {
+            var order = new List<int> { 2, 0 };   // an outline (1) around a circle with a cross: the sorting returns the circle and the cross
+            nest_rhino_lib.nest_geo.add_missing(order, Enumerable.Range(0, 4));
+            return string.Join(" ", order) == "2 0 1 3";
         });
         Test("Batches: a message only when the branches of Sheets do not fit", () =>
             nest_lib.NestMessages.Branches(3, 1, true) == null && nest_lib.NestMessages.Branches(3, 3, true) == null && nest_lib.NestMessages.Branches(0, 4, false) == null

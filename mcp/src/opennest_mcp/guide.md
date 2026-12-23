@@ -21,8 +21,9 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
   exactly. A single part can have its own limit.
 - Grain: let the grain of the sheet run along its width (x). `turn` every part that is drawn the other way by 90 degrees, and set
   `rotations` 2. Do not add sheet holes to force a direction.
-- `input_order`: parts are placed in the order given, all copies of one part together. A later part may still fill a gap on an earlier sheet.
-  Usually needs more material. Only `nfp`.
+- `input_order`: `off` (default): the solver chooses the order. `loose`: parts are placed in the order given, all copies of one part together;
+  a later part may still fill a gap on an earlier sheet. `strict`: a part that does not fit on the current sheet goes to the next sheet, and no
+  later part goes back. Loose needs more material than off, strict the most. Only `nfp`.
 - `time_limit`: 10 to 20 seconds for a first look, 60 to 300 for material that matters. Many parts with many points need more.
 - Sheets: give as many as are in stock. The solver uses as few as it can and fills them in the order given. Put a leftover first to use it up.
 

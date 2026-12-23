@@ -1,0 +1,281 @@
+"""Tests the order of parts (NfpOptions.inputOrder: 0 off, 1 loose, 2 strict) on random jobs. Needs shapely.
+
+    python strict_order_test.py NFP_LIB [--quick] [--base OLD_LIB] [--table]
+
+Strict, on the final result of nfp_nest_ex with every mix of the other options:
+  - the sheet number never falls from one part (or copy) to the next
+  - a part goes to the next sheet that can take it: the sheets in between cannot
+  - a part is left out only when no sheet from there on can take it, and the parts after it are still placed
+  - no overlap, distances kept, nothing off the sheet, rotation limits kept, same seed gives the same layout
+--base: off and loose give the layouts of another build bit for bit.
+--table: sheets and length that loose and strict need, compared with off, on ten jobs.
+"""
+import argparse
+import ctypes as C
+import math
+import random
+import sys
+from pathlib import Path
+
+from shapely.geometry import Polygon
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+from input_order_test import DEFAULTS, Params, ell, ngon, rect  # noqa: E402
+
+FIELDS = "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks thinOutlines exactFit".split()
+FAILS = []
+
+
+class Options(C.Structure):
+    _fields_ = [(n, C.c_int) for n in FIELDS]
+
+
+def solve(lib, parts, sheets, order, options=None, **over):
+    ints = lambda v: (C.c_int * max(1, len(v)))(*v)
+    dbls = lambda v: (C.c_double * max(1, len(v)))(*v)
+    flat = lambda rings: [c for r in rings for p in r for c in p]
+    ph, sh = [h for p in parts for h in p.get("holes", [])], [h for s in sheets for h in s.get("holes", [])]
+    n = sum(p["qty"] for p in parts)
+    tx, ty, an = ((C.c_double * n)() for _ in range(3))
+    sid, idx = (C.c_int * n)(), (C.c_int * n)()
+    ns, fit = C.c_int(), C.c_double()
+    opt = Options(structSize=C.sizeof(Options), inputOrder=order, **(options or {}))
+    rc = lib.nfp_nest_ex(
+        len(parts), ints([len(p["outer"]) for p in parts]), dbls(flat(p["outer"] for p in parts)),
+        ints([p["qty"] for p in parts]), ints([p.get("rotations", 0) for p in parts]),
+        ints([len(p.get("holes", [])) for p in parts]), ints([len(h) for h in ph]), dbls(flat(ph)),
+        len(sheets), ints([len(s["outer"]) for s in sheets]), dbls(flat(s["outer"] for s in sheets)),
+        ints([len(s.get("holes", [])) for s in sheets]), ints([len(h) for h in sh]), dbls(flat(sh)),
+        C.byref(Params(**{**DEFAULTS, **over})), C.byref(opt), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+    assert rc >= 0
+    return dict(sheet=list(sid), idx=list(idx), at=[(tx[k], ty[k], an[k]) for k in range(n)], rc=rc, sheets=ns.value, fit=fit.value)
+
+
+def placed(part, at):
+    c, s = math.cos(math.radians(at[2])), math.sin(math.radians(at[2]))
+    move = lambda ring: [(c * x - s * y + at[0], s * x + c * y + at[1]) for x, y in ring]
+    return Polygon(move(part["outer"]), [move(h) for h in part.get("holes", [])])
+
+
+def faults(lib, parts, sheets, r, over, limited):
+    """What is wrong with a strict layout; limited: a time limit may have ended the search early."""
+    out = []
+    which = [i for i, p in enumerate(parts) for _ in range(p["qty"])]
+    if r["idx"] != which:
+        return ["index mapping"]
+    alone = {}
+
+    def takes(i, s):       # can sheet s take part i while it is empty?
+        if (i, s) not in alone:
+            alone[i, s] = solve(lib, [dict(parts[i], qty=1)], [sheets[s]], 0, **dict(over, timeBudgetSecs=0))["rc"] > 0
+        return alone[i, s]
+
+    now = 0
+    for k, (i, s) in enumerate(zip(which, r["sheet"])):
+        if s < 0:
+            if not limited and any(takes(i, t) for t in range(now + 1, len(sheets))):
+                out.append(f"copy {k} is left out though a later sheet can take it")
+            continue
+        if s < now:
+            out.append(f"copy {k} on sheet {s} after sheet {now}")
+        for t in range(now + 1, s):
+            if takes(i, t):
+                out.append(f"copy {k} on sheet {s} though sheet {t} can take it")
+        now = max(now, s)
+    small = min(math.sqrt(Polygon(p["outer"]).area) for p in parts)
+    on = {}
+    for k, (i, s) in enumerate(zip(which, r["sheet"])):
+        if s < 0:
+            continue
+        n = parts[i].get("rotations", 0)
+        if n and abs(r["at"][k][2] * n / 360 - round(r["at"][k][2] * n / 360)) > 1e-4:
+            out.append(f"copy {k} turned by {r['at'][k][2]}")
+        on.setdefault(s, []).append((k, placed(parts[i], r["at"][k])))
+    gap = over.get("spacing", 0)
+    for s, group in on.items():
+        stock = Polygon(sheets[s]["outer"], sheets[s].get("holes", []))
+        for a, (k, p) in enumerate(group):
+            if p.difference(stock).area > 1e-4 * small * small:
+                out.append(f"copy {k} is not on its sheet: {p.difference(stock).area / small ** 2:.2g}")
+            for j, q in group[a + 1:]:
+                if p.intersection(q).area > 1e-4 * small * small:
+                    out.append(f"copies {k} and {j} overlap: {p.intersection(q).area / small ** 2:.2g}")
+                elif gap and p.distance(q) < gap - 1e-3 * small:
+                    out.append(f"copies {k} and {j} are {p.distance(q)} apart instead of {gap}")
+    return out
+
+
+def job(rng, kind):
+    """Random parts and sheets in millimetres."""
+    curve = lambda r, n=40: [[r * math.cos(2 * math.pi * k / n), 0.6 * r * math.sin(2 * math.pi * k / n)] for k in range(n)]
+    parts = []
+    for _ in range(rng.randint(4, 11)):
+        t = rng.random()
+        if kind == "rectangles":
+            p = dict(outer=rect(rng.randint(40, 420), rng.randint(40, 300)))
+        elif kind == "holes" and t < 0.3:
+            w, h = rng.uniform(180, 380), rng.uniform(180, 340)
+            p = dict(outer=rect(w, h), holes=[[[30, 30], [30, h - 30], [w - 30, h - 30], [w - 30, 30]]])
+        elif t < 0.4:
+            p = dict(outer=ngon(rng, rng.randint(5, 9), rng.uniform(40, 170)))
+        elif t < 0.65:
+            p = dict(outer=ell(rng.uniform(90, 300), rng.uniform(90, 300), rng.uniform(25, 60)))
+        elif t < 0.8:
+            p = dict(outer=curve(rng.uniform(40, 160)))
+        else:
+            p = dict(outer=rect(rng.uniform(40, 350), rng.uniform(30, 160)))
+        parts.append(dict(p, qty=rng.choice((1, 1, 1, 2, 3))))
+        if rng.random() < 0.2:
+            parts[-1]["rotations"] = rng.choice((1, 2, 4, 12))
+    if rng.random() < 0.3:         # a part for no sheet
+        parts.insert(rng.randint(0, len(parts)), dict(outer=rect(rng.uniform(1500, 1800), 40), qty=rng.randint(1, 2)))
+    sheets = []
+    for _ in range(rng.choice((3, 12, 12))):
+        s = dict(outer=rect(700, 500))
+        if kind == "mixed sheets":
+            s = rng.choice((dict(outer=rect(700, 500)), dict(outer=rect(260, 200)), dict(outer=rect(100, 60)), dict(outer=rect(900, 400)),
+                            dict(outer=[[0, 0], [600, 0], [600, 300], [300, 500], [0, 500]])))
+        elif kind == "holes" and rng.random() < 0.5:
+            s = dict(s, holes=[[[300, 200], [300, 300], [420, 320], [420, 200]]])
+        sheets.append(s)
+    return parts, sheets
+
+
+def in_metres(shapes):
+    small = lambda ring: [[x / 1000, y / 1000] for x, y in ring]
+    return [dict(s, outer=small(s["outer"]), holes=[small(h) for h in s.get("holes", [])]) for s in shapes]
+
+
+def setting(rng, k):
+    over = dict(seed=k, spacing=rng.choice((0, 0, 4)), placementType=rng.choice((1, 1, 0, 2, 3)), rotations=rng.choice((1, 2, 4, 8)),
+                generations=rng.choice((1, 4)), mode=rng.choice((1, 1, 1, 2, 0)), numSeeds=2, exactNfp=rng.choice((1, 1, 0)),
+                compactionPasses=rng.choice((0, -1)), tryAllRotations=rng.choice((1, 1, 0)))
+    if over["mode"] == 0:           # as the first engine: angles come from the genes alone and need not fit
+        over.update(tryAllRotations=1, spacing=0)
+    # as the plug-in calls the engine, or a random mix
+    options = dict(tidy=1, blocks=1, thinOutlines=1, exactFit=1) if rng.random() < 0.5 else \
+        {n: rng.randint(0, 1) for n in FIELDS[2:]}
+    return over, options
+
+
+KINDS = ("rectangles", "concave", "holes", "mixed sheets")
+
+
+def check(ok, what):
+    print(("ok    " if ok else "FAIL  ") + what, flush=True)
+    if not ok:
+        FAILS.append(what)
+
+
+def test_strict(lib, count):
+    for kind in KINDS:
+        for metres in (False, True):
+            bad, out, limited_runs, left = [], 0, 0, 0
+            for k in range(count):
+                rng = random.Random(f"{kind} {k}")
+                parts, sheets = job(rng, kind)
+                over, options = setting(rng, k)
+                limited = rng.random() < 0.25
+                if limited:
+                    over.update(timeBudgetSecs=rng.choice((0.02, 0.2, 0.5)), generations=1000)
+                if metres:          # as the core hands a job in metres to the engine: see nfp_enlargement
+                    parts, sheets = in_metres(parts), in_metres(sheets)
+                    over.update(spacing=over["spacing"] / 1000, curveTolerance=0.72e-3, clipperScale=1e8)
+                r = solve(lib, parts, sheets, 2, options, **over)
+                found = faults(lib, parts, sheets, r, over, limited)
+                if not limited and solve(lib, parts, sheets, 2, options, **over) != r:
+                    found.append("another layout for the same seed")
+                bad += [f"job {k} {over} {options}: {f}" for f in found]
+                limited_runs += limited
+                left += r["sheet"].count(-1)
+            check(not bad, f"strict, {kind}, {'m' if metres else 'mm'}: {count} jobs, {limited_runs} with a time limit, "
+                           f"{left} parts left out" + "".join("\n        " + b for b in bad[:6]))
+
+
+def test_rules(lib):
+    big, small = dict(outer=rect(100, 100)), dict(outer=rect(30, 30))
+    part = lambda w, h, qty=1: dict(outer=rect(w, h), qty=qty)
+    cut = lambda w, h, qty=1: dict(outer=[[0, 0], [w, 0], [w, h - 2], [w - 2, h], [0, h]], qty=qty)   # not for the rectangle packer
+    for name, p in (("rectangles", part), ("other parts", cut)):
+        run = lambda parts, sheets, order=2: solve(lib, parts, sheets, order)["sheet"]
+        check(run([p(90, 90), p(80, 80), p(8, 8)], [big] * 3) == [0, 1, 1], f"{name}: no later part goes back")
+        check(run([p(90, 90), p(80, 80), p(8, 8)], [big] * 3, 1) == [0, 1, 0], f"{name}: loose fills the gap")
+        check(run([p(90, 90), p(150, 20), p(8, 8)], [big] * 3) == [0, -1, 0], f"{name}: a part for no sheet closes none")
+        check(run([p(90, 90), p(50, 50), p(20, 20)], [big, small, big, small]) == [0, 2, 2], f"{name}: the next sheet that can take the part")
+        check(run([p(60, 60), p(20, 20, 3), p(70, 70), p(20, 20)], [big] * 4) == [0, 0, 0, 0, 1, 1], f"{name}: copies follow each other")
+        check(run([p(30, 30, 2), p(95, 60), p(90, 90)], [big] * 2) == [0, 0, 0, 1], f"{name}: placed anew before the sheet is closed")
+
+
+def test_base(lib, base, count):
+    for order, word in ((0, "off"), (1, "loose")):
+        bad = []
+        for kind in KINDS:
+            for k in range(count):
+                rng = random.Random(f"{kind} {k}")
+                parts, sheets = job(rng, kind)
+                over, options = setting(rng, k)
+                over["useParallel"] = 0
+                if solve(lib, parts, sheets, order, options, **over) != solve(base, parts, sheets, order, options, **over):
+                    bad.append(f"{kind} {k}")
+        check(not bad, f"{word}: {count * len(KINDS)} layouts as in the base" + (f"; not {bad}" if bad else ""))
+
+
+def table(lib):
+    print("\nTen jobs, three seeds each, settings of the plug-in. Sheets 700 x 500, mean of the seeds; length = used length over all sheets")
+    print(f"{'job':<34}{'copies':>7}{'off':>7}{'loose':>7}{'strict':>7}{'length off':>12}{'loose':>8}{'strict':>8}")
+    total = [[0, 0], [0, 0], [0, 0]]
+    for j in range(10):
+        rng = random.Random(100 + j)
+        kind = ("rectangles", "concave")[j % 2]
+        parts = [p for _ in range(5) for p in job(rng, kind)[0] if max(x for x, _ in p["outer"]) < 1000]
+        for p in parts:
+            p.pop("rotations", None)
+        area = lambda p: -Polygon(p["outer"]).area
+        label = "as given"
+        if j >= 6:
+            parts.sort(key=area, reverse=j >= 8)
+            label = "smallest first" if j >= 8 else "largest first"
+        row = []
+        for order in (0, 1, 2):
+            runs = [solve(lib, parts, [dict(outer=rect(700, 500))] * 90, order, dict(tidy=1, blocks=1, thinOutlines=1, exactFit=1),
+                          seed=s, spacing=4, compactionPasses=0) for s in (1, 30, 77)]
+            length = 0
+            for r in runs:
+                assert min(r["sheet"]) >= 0
+                right = {}
+                for i, s, at in zip(r["idx"], r["sheet"], r["at"]):
+                    right[s] = max(right.get(s, 0), placed(parts[i], at).bounds[2])
+                length += sum(right.values()) / 3
+            row.append((sum(r["sheets"] for r in runs) / 3, length))
+            total[order][0] += row[-1][0]
+            total[order][1] += length
+        print(f"{kind + ', ' + label:<34}{sum(p['qty'] for p in parts):>7}" + "".join(f"{s:>7.1f}" for s, _ in row)
+              + f"{row[0][1]:>12.0f}{row[1][1]:>8.0f}{row[2][1]:>8.0f}", flush=True)
+    print(f"{'all':<41}" + "".join(f"{s:>7.1f}" for s, _ in total) + "".join(f"{v:>{12 if i == 0 else 8}.0f}" for i, (_, v) in enumerate(total)))
+    print("against off: " + ", ".join(f"{w} {100 * (total[i][0] / total[0][0] - 1):+.0f} % sheets, {100 * (total[i][1] / total[0][1] - 1):+.0f} % length"
+                                      for i, w in ((1, "loose"), (2, "strict"))))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("lib")
+    ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--base")
+    ap.add_argument("--only-base", action="store_true", help="with --base: leave out the tests of strict")
+    ap.add_argument("--table", action="store_true")
+    a = ap.parse_args()
+    load = lambda path: C.CDLL(str(Path(path).resolve()))
+    lib = load(a.lib)
+    if not a.only_base:
+        test_rules(lib)
+        test_strict(lib, 8 if a.quick else 50)
+    if a.base:
+        test_base(lib, load(a.base), 6 if a.quick else 25)
+    if a.table:
+        table(lib)
+    print(f"\n{len(FAILS)} failure(s)")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

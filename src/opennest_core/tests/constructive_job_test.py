@@ -24,7 +24,12 @@ def fields(kind, names):
 
 
 class Settings(C.Structure):
-    _fields_ = fields(I, "struct_size rotations mirror use_holes extra_angles")
+    _fields_ = fields(I, "struct_size rotations mirror use_holes extra_angles input_order")
+
+
+class NfpSettings(C.Structure):
+    _fields_ = fields(I, "struct_size rotations placement seed mutation population generations attempts all_rotations exact_nfp use_holes "
+                         "simplify input_order tidy") + fields(D, "spacing curve_tolerance rotation_limit")
 
 
 class Batch(C.Structure):
@@ -61,29 +66,31 @@ def rings(outline):
         *[c for r in closed for x, y in r for c in (x, y, 0.0)])
 
 
-def prepare(sheet_sets, parts, batch=0, rotations=8, mirror=0, holes=1, extra=1):
+def prepare(sheet_sets, parts, batch=0, rotations=8, mirror=0, holes=1, extra=1, order=0, ranks=None):
     """parts: (batch, outline, copies, own rotations)"""
     job = P(core.on_nest_create())
     for s, sheets in enumerate(sheet_sets):
         for sheet in sheets:
             assert core.on_nest_add_sheet(job, s, *rings(sheet)) >= 0
     for i, (b, outline, copies, own) in enumerate(parts):
-        assert core.on_nest_add_group(job, b, *rings(outline), copies, own, i) >= 0
+        assert core.on_nest_add_group(job, b, *rings(outline), copies, own, ranks[i] if ranks else i) >= 0
     out = Batch()
-    code = core.on_nest_constructive_batch(job, batch, C.byref(Settings(20, rotations, mirror, holes, extra)), C.byref(out))
+    # 20: the settings of a caller from before input_order
+    code = core.on_nest_constructive_batch(job, batch, C.byref(Settings(24 if order else 20, rotations, mirror, holes, extra, order)), C.byref(out))
     return job, out, code
 
 
-def nest(sheet_sets, parts, rotations=8, mirror=0, holes=1, extra=1, seconds=0.0):
+def nest(sheet_sets, parts, rotations=8, mirror=0, holes=1, extra=1, seconds=0.0, order=0, ranks=None, restarts=4, fit=None):
     """Returns [(part, sheet or -1, polygon, turn in degrees, mirrored)], the polygons of the sheets used, left out"""
     batches = max(p[0] for p in parts) + 1
     for b in range(batches):
         if b == 0:
-            job, f, code = prepare(sheet_sets, parts, 0, rotations, mirror, holes, extra)
+            job, f, code = prepare(sheet_sets, parts, 0, rotations, mirror, holes, extra, order, ranks)
         else:
-            code = core.on_nest_constructive_batch(job, b, C.byref(Settings(20, rotations, mirror, holes, extra)), C.byref(f))
+            code = core.on_nest_constructive_batch(job, b, C.byref(Settings(24, rotations, mirror, holes, extra, order)), C.byref(f))
         assert code >= 0, core.on_nest_error(job)
-        p = Params(64, f.sheet_limit, 8, 4, 32, 4, 1, 100, rotations, 32768 | 8192 | (16384 if extra else 0), seconds,
+        p = Params(64, f.sheet_limit, 8, 4, 32, restarts, 1, 100, rotations,
+                   32768 | 8192 | (16384 if extra else 0) | (0, 131072, 262144)[order], seconds,
                    f.scan_step, f.scale)
         n, out, stats = f.copies, (Copy * f.copies)(), Stats(48)
         code = engine.nc_solve(P(f.xy), f.points, P(f.ring_starts), P(f.ring_sizes), P(f.ring_groups), P(f.ring_holes),
@@ -95,6 +102,9 @@ def nest(sheet_sets, parts, rotations=8, mirror=0, holes=1, extra=1, seconds=0.0
         shown = core.on_nest_place_mirrored(job, b, *numbers, sheet, flipped, n, (I * n)(), (Placement * n)())
         assert shown == stats.placed
         assert core.on_nest_set_mirrored(job, b, *numbers, sheet, flipped, stats.sheets) >= 0
+        if fit is not None:        # on_nest_exact_fit with this order of parts
+            assert core.on_nest_exact_fit(job, b, C.byref(NfpSettings(C.sizeof(NfpSettings), 4, 1, 3, 10, 10, 20, 1, 1, 1, 1, 0, fit, 2, 0.0, 0.0, 360.0)),
+                                          D(0.0)) >= 0
     left_out = core.on_nest_assemble(job)
     total = sum(p[2] for p in parts)
     group, sheet, at = (I * total)(), (I * total)(), (Placement * total)()
@@ -202,6 +212,61 @@ def test_refuses():
         job, _, code = prepare([sheets], [(0, ELL, 1, 0)])
         assert code < 0 and b"same upright rectangle" in core.on_nest_error(job)
         core.on_nest_destroy(job)
+
+
+def in_order(placed, ranks):
+    """The sheets of the copies in the order of the parts; the result itself is group after group."""
+    assert [p[0] for p in placed] == sorted(p[0] for p in placed)
+    return [p[1] for p in sorted(placed, key=lambda p: ranks[p[0]])]
+
+
+def test_order():
+    stock = [[rect(300 * i, 0, 100, 100)] for i in range(6)]
+    run = lambda sizes, order, copies=None: in_order(
+        nest([stock], [(0, [rect(0, 0, w, h)], copies[i] if copies else 1, 0) for i, (w, h) in enumerate(sizes)], rotations=4, order=order,
+             seconds=0.2)[0], range(len(sizes)))
+    assert run([(90, 90), (80, 80), (8, 8)], 2) == [0, 1, 1], "strict: no later part goes back"
+    assert run([(90, 90), (80, 80), (8, 8)], 1) == [0, 1, 0], "loose: the gap is filled"
+    assert run([(90, 90), (150, 20), (8, 8)], 2) == [0, -1, 0], "a part for no sheet closes none"
+    assert run([(30, 30), (95, 60), (90, 90)], 2, [2, 1, 1]) == [0, 0, 0, 1], "placed anew before the sheet is closed"
+    # on_nest_exact_fit sees three sheets where the area asks for two. Told the order it leaves a strict layout alone;
+    # without the order it would put the third part back onto the first sheet.
+    fitted = lambda fit: in_order(nest([stock], [(0, [rect(0, 0, w, h)], 1, 0) for w, h in ((90, 40), (90, 90), (90, 40))], rotations=4, order=2,
+                                       seconds=0.2, fit=fit)[0], range(3))
+    assert fitted(None) == [0, 1, 2] and fitted(2) == [0, 1, 2], "strict stays strict after on_nest_exact_fit"
+    assert len(set(fitted(0))) == 2, "without the order the search of OpenNest2 saves a sheet"
+
+
+def test_order_random():
+    import random
+    sheets = [0, 0, 0]
+    for k in range(24):
+        rng = random.Random(k)
+        size = rng.choice((1.0, 0.001))
+        stock = [[rect(0, 0, 100, 80)] + ([rect(40, 30, 12, 10)[::-1]] if k % 3 == 0 else [])] * 14
+        parts = []
+        for _ in range(rng.randint(5, 11)):
+            w, h, t = rng.uniform(10, 60), rng.uniform(10, 60), rng.uniform(4, 9)
+            shape = rng.choice(([rect(5, 5, w, h)], [[(0, 0), (w, 0), (w, t), (t, t), (t, h), (0, h)]], [[(0, 0), (w, 0), (0, h)]],
+                                [rect(0, 0, w + 12, h + 12), rect(4, 4, w + 4, h + 4)[::-1]]))
+            parts.append((0, shape, rng.choice((1, 1, 2, 3)), rng.choice((0, 0, 4, 1))))
+        if k % 4 == 0:
+            parts.insert(2, (0, [rect(0, 0, 200, 5)], 1, 0))
+        big = lambda rings: [[(x * size * 10, y * size * 10) for x, y in r] for r in rings]
+        if size < 1:                    # drawn in metres
+            stock, parts = [big(s) for s in stock], [(b, big(o), c, n) for b, o, c, n in parts]
+        ranks = list(range(len(parts)))
+        rng.shuffle(ranks)
+        unfit = set()
+        for order in (0, 1, 2):
+            placed, used, left_out = nest([stock], parts, order=order, ranks=ranks, seconds=(0.0, 0.3)[k % 2], restarts=20)
+            out = {p[0] for p in placed if p[1] < 0}
+            assert order == 0 or out == unfit, (k, order, out, unfit)      # only parts that fit no empty sheet
+            unfit = out
+            sheets[order] += len(used)
+            line = [s for s in in_order(placed, ranks) if s >= 0]
+            assert order != 2 or line == sorted(line), (k, line)
+    print(f"   sheets of 24 random jobs: off {sheets[0]}, loose {sheets[1]}, strict {sheets[2]}")
 
 
 if __name__ == "__main__":

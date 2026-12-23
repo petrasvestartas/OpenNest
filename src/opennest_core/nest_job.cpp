@@ -252,7 +252,7 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     double best_fit = 0.0;
     NfpOptions options{};                       // fields appended later keep their default (0)
     options.structSize = static_cast<int>(sizeof(NfpOptions));
-    options.inputOrder = settings.input_order != 0;
+    options.inputOrder = settings.input_order == 2 ? 2 : settings.input_order != 0;
     options.skipHoles = settings.use_holes == 0;
     options.tidy = (settings.tidy & 1) != 0;
     options.blocks = (settings.tidy & 2) != 0;
@@ -475,6 +475,8 @@ std::vector<Instance> NestJob::place(int batch, const double* tx, const double* 
         all.push_back({g, s, turn_about_first(groups[g].rings[0][0], angle[f], mirrored && mirrored[f],
                                               tx[f] + corner[s].x, ty[f] + corner[s].y, corner[s].z)});
     }
+    // the result goes group after group, also when the groups were handed over by rank
+    std::stable_sort(all.begin(), all.end(), [](const Instance& a, const Instance& b) { return a.group < b.group; });
     return all;
 }
 
@@ -714,9 +716,12 @@ void NestJob::constructive_batch(int batch, const on_constructive_settings& sett
         if (ring.size() >= 2 && distance(ring.front(), ring.back()) < CLOSED) ring.pop_back();
         if (ring.size() >= 3) add_ring(ring, -1, false);
     }
-    for (int g = 0; g < static_cast<int>(groups.size()); g++) {
+    std::vector<int> order;
+    for (int g = 0; g < static_cast<int>(groups.size()); g++) if (groups[g].batch == batch) order.push_back(g);
+    if (settings.input_order)
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return groups[a].rank < groups[b].rank; });
+    for (int g : order) {
         const GroupEntry& group = groups[g];
-        if (group.batch != batch) continue;
         const int owner = static_cast<int>(a.quantities.size());
         const std::vector<std::vector<Point3>> local = local_rings(group);
         for (size_t h = 0; h < (settings.use_holes ? local.size() : 1); h++) add_ring(local[h], owner, h > 0);

@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <algorithm>
+#include <cstddef>
+#include <cstring>
 #include <stdexcept>
 #include <vector>
 
@@ -413,9 +415,11 @@ ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double
 ON_API int on_nest_constructive_batch(on_nest* job, int batch, const on_constructive_settings* settings,
                                       on_constructive_batch* out) {
     return guarded(job, [&] {
-        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_constructive_settings)))
+        if (!settings || settings->struct_size < static_cast<int>(offsetof(on_constructive_settings, input_order)))
             throw std::invalid_argument("on_constructive_settings.struct_size is not set.");
-        job->constructive_batch(batch, *settings, *out);
+        on_constructive_settings s{};                 // a caller of an older version hands over a shorter block
+        std::memcpy(&s, settings, std::min(sizeof(s), static_cast<size_t>(settings->struct_size)));
+        job->constructive_batch(batch, s, *out);
         return out->copy_count;
     });
 }

@@ -49,14 +49,16 @@ namespace opennest_2
         protected abstract void Prepare(int batch);
 
         // One nest on all sheets.
-        public void Setup(nest_rhino_lib.nest_sheets sheets, nest_rhino_lib.nest_geo geo)
+        public void Setup(nest_rhino_lib.nest_sheets sheets, nest_rhino_lib.nest_geo geo, IList<int> input_ranks = null)
         {
-            Setup(new List<nest_rhino_lib.nest_sheets> { sheets }, geo, null, 1);
+            Setup(new List<nest_rhino_lib.nest_sheets> { sheets }, geo, null, 1, input_ranks);
         }
 
         // Batches: every batch nests its groups across its own sheets. Group g belongs to batch groupBatch[g], which
         // nests on sheetSets[batch], or on a copy of the last set when there are fewer sets.
-        public void Setup(List<nest_rhino_lib.nest_sheets> sheetSets, nest_rhino_lib.nest_geo geo, int[] groupBatch, int batchCount)
+        // input_ranks: position of every group in the user's input for a fixed order, null = as in the geometry.
+        public void Setup(List<nest_rhino_lib.nest_sheets> sheetSets, nest_rhino_lib.nest_geo geo, int[] groupBatch, int batchCount,
+                          IList<int> input_ranks = null)
         {
             _geo = geo;
             BatchCount = Math.Max(1, batchCount);
@@ -65,7 +67,7 @@ namespace opennest_2
                 _job.AddSheets(s, sheetSets[s]);
                 _sheetSets.Add(NestJob.Usable(sheetSets[s]));
             }
-            _job.AddGroups(geo, groupBatch, null);
+            _job.AddGroups(geo, groupBatch, input_ranks);
             if (_sheetSets.Any(s => s.Count > 0) && geo.boundary_sorted.Count > 0)
                 for (int b = 0; b < BatchCount; b++) Prepare(b);
             for (int i = 0; i < geo.boundary_sorted.Count; i++)
@@ -142,15 +144,15 @@ namespace opennest_2
         // BACKGROUND THREAD, after SetResult of a batch of OpenNestCollision or OpenNestConstructive: parts left out, or
         // more sheets than their area asks for, and the search of OpenNest2 is tried as well (NestJob.ExactFit). It gets
         // a tenth of the time the solver took for the batch, between 0.25 and 3 seconds. True when its layout was taken.
-        // Not called by a run that keeps an order of parts or fills one sheet only: that search knows neither.
-        protected bool ExactFit(int batch, int rotations, int seed, bool useHoles, double solverSeconds)
+        // inputOrder (0 off, 1 loose, 2 strict) is kept by that search. Not called by a run that fills one sheet only.
+        protected bool ExactFit(int batch, int rotations, int seed, bool useHoles, double solverSeconds, int inputOrder)
         {
             if (_stop) return false;
             _fitting = true;
             try
             {
                 if (_stop) return false;                    // Stop came between the two lines above
-                return _job.ExactFit(batch, rotations, seed, useHoles, Math.Max(0.25, Math.Min(3.0, 0.1 * solverSeconds)));
+                return _job.ExactFit(batch, rotations, seed, useHoles, Math.Max(0.25, Math.Min(3.0, 0.1 * solverSeconds)), inputOrder);
             }
             finally { _fitting = false; }
         }

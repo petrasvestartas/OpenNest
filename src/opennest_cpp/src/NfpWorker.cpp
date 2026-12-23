@@ -2109,13 +2109,65 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         // further copies of that part need no union and no difference here.
         std::unordered_set<uint64_t> noRoom;
 
+        // strictOrder: a part closed the sheet. / Area of the smallest part that found no room here in either way.
+        bool sheetClosed = false;
+        double refusedArea = std::numeric_limits<double>::infinity();
+        // strictOrder: the parts of this sheet and parts[next] placed anew, largest first. True when all of them fit;
+        // the new layout then replaces the old one.
+        const auto placeTogether = [&](int next) {
+            const auto areaOf = [](const std::shared_ptr<NFP>& p) {
+                double area = std::fabs(GeometryUtil::polygonArea(*p));
+                for (const auto& hole : p->children) area -= std::fabs(GeometryUtil::polygonArea(*hole));
+                return area;
+            };
+            double total = areaOf(parts[next]);
+            for (const auto& p : placed) total += areaOf(p);
+            if (total > sheetarea) return false;
+            std::vector<std::shared_ptr<NFP>> together;
+            for (const auto& p : placed) together.push_back(unrotatedById.at(p->Id));
+            together.push_back(unrotatedById.at(parts[next]->Id));
+            const auto larger = [&](const auto& a, const auto& b) { return areaOf(a) > areaOf(b); };
+            if (std::is_sorted(together.begin(), together.end(), larger)) return false;     // that is how they were tried
+            std::stable_sort(together.begin(), together.end(), larger);
+            NestConfig plain = config;
+            plain.strictOrder = false;
+            const SheetPlacement again = placeParts({sheet}, together, plain, nestindex);
+            if (again.placements.empty() || again.placements[0].empty() ||
+                again.placements[0][0].sheetplacements.size() != together.size()) return false;
+            placed.clear();
+            placements = again.placements[0][0].sheetplacements;
+            for (const PlacementItem& at : placements) {
+                const auto& drawn = unrotatedById.at(at.id);
+                auto turned = std::make_shared<NFP>(rotatePolygon(*drawn, at.rotation));
+                turned->Rotation = at.rotation;
+                turned->source = drawn->source;
+                turned->Id = drawn->Id;
+                turned->rotationCount = drawn->rotationCount;
+                turned->ownAngles = drawn->ownAngles;
+                turned->rotationLocked = drawn->rotationLocked;
+                turned->placePolicy = drawn->placePolicy;
+                placed.push_back(turned);
+                for (auto& p : parts) if (p->Id == turned->Id) p = turned;
+            }
+            placedEdges = PlacedEdges();
+            for (size_t p = 0; p < placed.size(); p++) placedEdges.add(*placed[p], placements[p].x, placements[p].y);
+            clipCache.clear();
+            noRoom.clear();
+            totalPlaced++;
+            return true;
+        };
+
         for (i = 0; i < static_cast<int>(parts.size()); i++) {
             if (aborted()) break;   // cooperative budget/cancel: return the partial placement
             auto part = parts[i];
 
             // === Phase A: Collect all valid rotation candidates ===
             std::vector<RotationCandidate> rotationCandidates;
-            {
+            // The sheet, the list and the cache of the sheet's inner-fit regions are arguments because strictOrder
+            // also asks whether a later sheet can take the part.
+            using ClipperSheets = std::unordered_map<uint64_t, std::vector<Clipper2Lib::Path64>>;
+            const auto collectCandidates = [&](const std::shared_ptr<NFP>& sheet, std::vector<RotationCandidate>& rotationCandidates,
+                                               ClipperSheets& sheetNfpClipperCache) {
                 auto trialPart = part; // don't modify part/parts[i] yet
                 // Returns true when trialPart fits the sheet (and was added as a candidate).
                 int symmetry = 1;
@@ -2257,7 +2309,10 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                             std::vector<float> tried;
                             float angle = part->Rotation;
                             for (int m = 0; m < effRotations; m++) { tried.push_back(angle); angle += stepAfter(m); }
-                            angles = computeFitSteps(*it->second, partRotations, tried, *sheet, sheetSizes);
+                            // strictOrder asks for this very sheet: a step that fits another one does not help
+                            const auto own = GeometryUtil::getPolygonBounds(*sheet);
+                            angles = computeFitSteps(*it->second, partRotations, tried, *sheet,
+                                                     config.strictOrder ? decltype(sheetSizes){{own.width, own.height}} : sheetSizes);
                         } else {
                             angles = computeFitAngles(*it->second, *sheet);
                         }
@@ -2273,11 +2328,31 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         }
                     }
                 }
-            }
+            };
+            collectCandidates(sheet, rotationCandidates, sheetNfpClipperCache);
+
+            // strictOrder: is there a later sheet that can take the part while it is empty?
+            const auto fitsLaterSheet = [&]() {
+                std::vector<const NFP*> refused;
+                if (rotationCandidates.empty()) refused.push_back(sheet.get());
+                for (const auto& later : sheets) {
+                    if (!rotationCandidates.empty() && sameShape(*sheet, *later)) return true;
+                    if (std::any_of(refused.begin(), refused.end(), [&](const NFP* s) { return sameShape(*s, *later); })) continue;
+                    std::vector<RotationCandidate> there;
+                    ClipperSheets unused;
+                    collectCandidates(later, there, unused);
+                    if (!there.empty()) return true;
+                    refused.push_back(later.get());
+                }
+                return false;
+            };
 
             // part unplaceable at any rotation: leave it unplaced (fitness penalty below)
             // and keep nesting the remaining parts.
-            if (rotationCandidates.empty()) continue;
+            if (rotationCandidates.empty()) {
+                if (config.strictOrder && !aborted() && fitsLaterSheet()) { sheetClosed = true; break; }
+                continue;
+            }
 
             // inputOrder: a locked gene uses the first candidate (its own angle, when the part fits
             // the sheet at it) and falls back to the others only where that one finds no position.
@@ -2779,6 +2854,11 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 if (config.exactFit) snapOntoSheet(*sheet, *part, position.x, position.y, 1.0 / config.clipperScale);
                 placements.push_back(position);
                 placedEdges.add(*part, position.x, position.y);
+            } else if (config.strictOrder && !aborted()) {
+                const double area = std::fabs(GeometryUtil::polygonArea(*part));
+                if (area < refusedArea && placeTogether(i)) continue;
+                refusedArea = std::min(refusedArea, area);
+                if (fitsLaterSheet()) { sheetClosed = true; break; }
             }
         }
 
@@ -2824,7 +2904,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
         // Recompute minwidth/minarea after compaction
         const bool ownFitnessWeight = !std::isnan(config.fitnessHeightWeight) && !config.faithful;
-        if (!placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful) ||
+        if (!placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful) || config.strictOrder ||
                                 config.placementType == PlacementTypeEnum::bottomLeft)) {
             // Recompute minwidth/minarea from compacted layout
             NFP allPtsFinal;
@@ -2880,6 +2960,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             allplacements.push_back(item);
         } else if (aborted()) {
             break;
+        } else if (config.strictOrder) {
+            if (!sheetClosed) break;       // no sheet from here on takes any of the parts left
         } else {
             // None of the parts left fits this sheet, so none will fit a later sheet of the same shape: those are
             // decided here, once. Sheets of another shape follow, they may be larger.

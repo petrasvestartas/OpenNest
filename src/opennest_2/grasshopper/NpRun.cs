@@ -175,7 +175,7 @@ namespace opennest_2
                 // Parts left out, or more sheets than their area asks for: the search of OpenNest2 is tried as well. Its
                 // layout has no overlaps and nothing taken back, so the verdict of this batch is dropped with the layout.
                 if (batch.parameters.fit_mode != 1 &&
-                    ExactFit(b, batch.parameters.num_rotations, batch.parameters.seed, batch.parameters.part_holes_mode != 0, clock.Elapsed.TotalSeconds))
+                    ExactFit(b, batch.parameters.num_rotations, batch.parameters.seed, batch.parameters.part_holes_mode != 0, clock.Elapsed.TotalSeconds, 0))
                 { QOverlapPairs = overlaps; QDemoted = demoted; }
                 _finishedRounds = b + 1 < _batches.Count ? rounds_done : 0;
             }

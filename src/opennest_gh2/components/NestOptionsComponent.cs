@@ -67,6 +67,7 @@ namespace opennest_gh2.components
         private static IParameter MakeInput(NestOption option)
         {
             string info = NestOptionCatalog.Describe(option);
+            if (option.Key == "input_order") return PartOrderInput.Make(info);
             if (option.Kind == NestOptionKind.Text)
             {
                 var text = new TextParameter(option.Label, option.Label, info, Access.Item) { Requirement = Requirement.MayBeMissing };
@@ -109,7 +110,8 @@ namespace opennest_gh2.components
         private static void Read(IDataAccess access, int input, NestOption option)
         {
             string value = null;
-            if (option.Kind == NestOptionKind.Text) access.GetItem(input, out value);
+            if (option.Key == "input_order") value = PartOrderInput.Read(access, input).ToString();
+            else if (option.Kind == NestOptionKind.Text) access.GetItem(input, out value);
             else if (IsInteger(option)) { if (access.GetItem(input, out int i)) value = i.ToString(); }
             else if (access.GetItem(input, out double d)) value = d.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (string.IsNullOrWhiteSpace(value)) return;

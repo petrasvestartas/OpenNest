@@ -134,13 +134,16 @@ struct NestConfig {
     // fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
     // left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
     //
-    // Decision, confirmed 2026-12-22: the option exists because users sometimes ask for it, and it fixes
-    // only the placement ORDER. Filling a gap on an earlier sheet stays allowed, since it saves material and
-    // never takes space from a part that comes earlier. There is no stricter "sheet 1 holds the first
-    // parts" mode.
+    // Filling a gap on an earlier sheet saves material and never takes space from a part that comes earlier.
+    // strictOrder below is the mode without it.
     // How: no largest-first seed, no order mutation, no size sorting in the rectangle fast path; the GA
     // searches rotations only (PopulationItem::rotationLocked). Off = legacy, byte-identical.
     bool inputOrder = false;
+    // Only with inputOrder. The sheet number never falls along the order: a part without room on the sheet being
+    // filled closes it and goes to the next sheet that can take it, sheets in between stay empty, and no later part
+    // goes back. Before a sheet is closed its parts are placed once more together with the new one, largest first
+    // (NfpWorker::placeParts). A part that no sheet from here on can take is left out and closes nothing.
+    bool strictOrder = false;
     // inputOrder only: angles (degrees, NaN = free) for the first individual, one per part instance
     // in input order, taken as locked rotation genes. Used to place a known order and rotations
     // once more on other outlines (the exact pass after a search on simplified outlines).
