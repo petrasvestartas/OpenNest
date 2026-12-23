@@ -394,3 +394,13 @@ a[href*="ko-fi.com"] img:hover {
 /* Code inside links keeps the link colour; names in tables do not break mid-word (wide tables scroll). */
 .md-typeset a > code { color: var(--md-typeset-a-color); }
 .md-typeset td code { word-break: normal; overflow-wrap: normal; }
+
+/* The one-line header is wider than the page grid: only the icons of GitHub and Ko-fi, and a shorter search. */
+@media screen and (min-width: 76.25em) {
+  .md-header__source { width: auto; max-width: none; flex: none; }
+  .md-header__source .md-source__repository { display: none; }
+  .md-header__kofi-text { display: none; }
+  .md-header__inner > .md-search { flex: 0 1 auto; min-width: 0; }
+  .md-header__inner > .md-search .md-search__inner { width: 8rem; }
+  [data-md-toggle="search"]:checked ~ .md-header .md-search .md-search__inner { width: 24rem; }
+}

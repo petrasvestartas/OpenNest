@@ -15,6 +15,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   piece goes first, and to offer a picture file where a terminal cannot show one.
 - `opennest-mcp` 0.2.2: `constructive` works as in Grasshopper, with the layout search. With a short time limit it now places every part that
   has room; before, some were left out. Needs compas_nest 0.3.2.
+- Website: the buttons for GitHub and Ko-fi in the header are visible at every window width.
 
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
