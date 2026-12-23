@@ -51,6 +51,10 @@ exclude_docs: |
 extra_css:
   - stylesheets/extra.css
 
+extra_javascript:
+  - javascripts/opennest_live.js
+  - javascripts/player_loader.js
+
 nav:
   - Home: index.md
   - Rhino Grasshopper:
@@ -60,6 +64,7 @@ nav:
       - "Which solver?": components/which_solver.md
       - "Sheets, clearance and holes": components/sheets_and_clearance.md
       - "Parts longer than the sheet": components/long_parts.md
+      - "Nest in a given order": components/fixed_order.md
       - "Speed and outline detail": components/outline_detail.md
       - "Common problems": components/common_problems.md
       - Nesting:

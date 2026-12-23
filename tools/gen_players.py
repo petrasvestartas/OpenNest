@@ -21,7 +21,7 @@ import shutil
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "tools", "players"))
+sys.path[:0] = [os.path.join(ROOT, "tools", "players"), os.path.join(ROOT, "tools")]
 import geo  # noqa: E402
 import ghx  # noqa: E402
 
@@ -263,12 +263,15 @@ def pictures(names):
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 800, "height": 1200}, device_scale_factor=1.6, reduced_motion="reduce")
         for name in names:
-            page.route("**/player.html", lambda route, _=None, n=name: route.fulfill(body=page_text % n, content_type="text/html"))
+            page.route("**/player.html", lambda route, _=None, n=name: route.fulfill(body=(page_text.replace('class="gh-player" data-player=', 'class="gh-player gh-order" data-order=') if n == "fixed_order_page" else page_text) % n, content_type="text/html"))
             page.goto(f"http://127.0.0.1:{server.server_port}/player.html")
             page.wait_for_selector(".gh-player[data-on=yes]")
-            page.evaluate("""async () => { const p = document.querySelector('.gh-player').player; p.go(p.data.steps.length - 1); p.step_().w.forEach(w => p.wires.add(w)); p.data.solves.forEach((_, k) => p.run.add(k)); p.refresh(); p.aim(true); p.fitView(true);
-                await new Promise(r => setTimeout(r, 400)); p.look(p.fit(p.all())); document.querySelectorAll('.ghp-zoom').forEach(e => e.style.display = 'none'); }""")
-            shot = page.locator(".ghp-stage").screenshot(type="png")
+            if name == "fixed_order_page":
+                page.evaluate("() => { const p = document.querySelector('.gh-player').player; p.show(p.n); }")
+            else:
+                page.evaluate("""async () => { const p = document.querySelector('.gh-player').player; p.go(p.data.steps.length - 1); p.step_().w.forEach(w => p.wires.add(w)); p.data.solves.forEach((_, k) => p.run.add(k)); p.refresh(); p.aim(true); p.fitView(true);
+                    await new Promise(r => setTimeout(r, 400)); p.look(p.fit(p.all())); document.querySelectorAll('.ghp-zoom').forEach(e => e.style.display = 'none'); }""")
+            shot = page.locator(".gho-stage" if name == "fixed_order_page" else ".ghp-stage").screenshot(type="png")
             Image.open(io.BytesIO(shot)).convert("RGB").save(os.path.join(OUT, name + ".webp"), quality=82, method=6)
             page.unroute("**/player.html")
         browser.close()
@@ -284,9 +287,13 @@ if __name__ == "__main__":
     parser.add_argument("--only-pictures", action="store_true")
     args = parser.parse_args()
     examples.LIBS = args.libs
-    todo = args.names or list(examples.ALL)
+    todo = args.names or [*examples.ALL, "fixed_order_page"]
     if not args.only_pictures:
         for n in todo:
-            examples.ALL[n]().write()
+            if n == "fixed_order_page":
+                import order_page
+                order_page.make(OUT, FIG, args.libs)
+            else:
+                examples.ALL[n]().write()
     if args.pictures or args.only_pictures:
         pictures(todo)

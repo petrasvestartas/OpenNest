@@ -1,5 +1,5 @@
 /* Runs one engine of OpenNest, compiled to WebAssembly by tools/web/build.sh, in a web worker.
-   Used through opennest_live.js; tools/web/check.mjs loads the same file in Node. */
+   Used through opennest_live.js; tools/web/run.mjs loads the same file in Node. */
 (function (scope) {
   'use strict';
   var ENGINE = { OpenNest2: 'nfp', OpenNest1: 'nfp', OpenNestCollision: 'collision', OpenNestConstructive: 'constructive' };

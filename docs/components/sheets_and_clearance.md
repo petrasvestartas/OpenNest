@@ -67,6 +67,7 @@ The Grasshopper 2 components show the option but do not use it yet.
 
 [OpenNest1](opennest1.md), [OpenNest2](opennest2.md) and the NFP engine of the [Rhino command](../rhino/index.md) can keep
 the order in which you supply the parts. The option is **Input Order**, off by default.
+[Nest in a given order](fixed_order.md) shows it step by step.
 
 - **Off:** the solver chooses the order that packs best.
 - **On:** parts are placed one after another in your order, all copies of one part together. Only rotation and position
