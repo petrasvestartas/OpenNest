@@ -50,6 +50,7 @@ extern "C" int web_solve_collision(on_nest* job, const double* s) {
     if (code != 0) return -1;
     on_nest_set_result(job, 0, tx.data(), ty.data(), angle.data(), sheet.data(), used);
     on_nest_assemble(job);
+    web_tidy(job, 0);
     return 1;
 }
 

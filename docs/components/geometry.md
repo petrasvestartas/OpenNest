@@ -27,6 +27,7 @@ Prepares curves as parts: outlines, holes and what is drawn on them.
 ## Example file
 
 - [⬇ small_geometry.ghx](files/geometry/small_geometry.ghx) (Grasshopper 1), the example above
+- [⬇ small_geometry.ghz](files/examples_gh2/geometry/small_geometry.ghz) (Grasshopper 2), the example above
 - [⬇ geometry.ghx](files/geometry/geometry.ghx) (Grasshopper 1), the whole example
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1)
 

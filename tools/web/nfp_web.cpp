@@ -6,6 +6,7 @@
 
 using namespace nest;
 static on_nest* web_job = nullptr;
+bool web_quiet();   // nfp_nest_capi.cpp
 
 // One layout tried by the genetic search. Rows in the candidate's own order of parts.
 void web_candidate_send(const NestingEngine& e, const SheetPlacement& layout) {
@@ -36,7 +37,10 @@ void web_candidate_send(const NestingEngine& e, const SheetPlacement& layout) {
     send(WEB_CANDIDATE, rows, fitness, generation, layout.index, improved);
     if (web_late()) on_nest_stop(web_job);
 }
-namespace nest { void web_candidate(const NestingEngine& e, const SheetPlacement& l) { web_candidate_send(e, l); } }
+namespace nest { void web_candidate(const NestingEngine& e, const SheetPlacement& l) {
+    if (web_quiet()) { if (web_late()) on_nest_stop(web_job); return; }   // the job with pairs has other parts
+    web_candidate_send(e, l);
+} }
 
 // settings: rotations, placement, seed, mutation, population, generations, attempts, all rotations, exact, holes, order, spacing, tolerance
 extern "C" int web_solve_nfp(on_nest* job, const double* s) {
@@ -47,6 +51,7 @@ extern "C" int web_solve_nfp(on_nest* job, const double* s) {
     p.rotations = (int)s[0]; p.placement = (int)s[1]; p.seed = (int)s[2]; p.mutation = (int)s[3];
     p.population = (int)s[4]; p.generations = (int)s[5]; p.attempts = (int)s[6]; p.all_rotations = (int)s[7];
     p.exact_nfp = (int)s[8]; p.use_holes = (int)s[9]; p.input_order = (int)s[10];
+    p.tidy = p.input_order ? 0 : 3;   // the finish and the pairs before the search, like the components
     p.spacing = s[11]; p.curve_tolerance = s[12]; p.rotation_limit = 0;
     return on_nest_solve_nfp(job, &p);
 }

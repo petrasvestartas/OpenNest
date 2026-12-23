@@ -9,6 +9,12 @@ int web_sheet_of(const on_placement& p, double x, double y) {
     return static_cast<int>(std::floor((p.m00 * x + p.m01 * y + p.tx) / web_pitch + 0.1));
 }
 
+void web_tidy(on_nest* job, int rotations) {
+    on_tidy_settings s{};
+    s.struct_size = sizeof s; s.pairs = 1;
+    on_nest_tidy(job, &s, rotations, nullptr);
+}
+
 extern "C" void web_setup(double seconds, double pitch, int groups, const double* firsts) {
     web_deadline = seconds > 0 ? emscripten_get_now() + 1000 * seconds : 0;
     web_pitch = pitch;

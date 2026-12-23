@@ -63,9 +63,10 @@ Like [OpenNest2](opennest2.md#how-it-works), but every part takes the first angl
 **Files to download:**
 
 - [⬇ small_opennest1.ghx](files/opennest1/small_opennest1.ghx) (Grasshopper 1), the example above
+- [⬇ small_opennest1.ghz](files/examples_gh2/opennest1/small_opennest1.ghz) (Grasshopper 2), the example above
 - [⬇ opennest1.ghx](files/opennest1/opennest1.ghx) (Grasshopper 1), the whole example
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
-- [⬇ opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) (Grasshopper 2)
+- [⬇ opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) (Grasshopper 2), the whole example
 
 === "Grasshopper 1"
 
@@ -83,16 +84,16 @@ Like [OpenNest2](opennest2.md#how-it-works), but every part takes the first angl
 
     <figure class="shot" markdown>
     [![Grasshopper 2 definition with OpenNest1](img/opennest1/gh2_opennest1_canvas.webp)](img/opennest1/gh2_opennest1_canvas.webp){ target=_blank }
-    <figcaption markdown>The same definition in Grasshopper 2. **Run** is true by default, so no toggle is needed.</figcaption>
+    <figcaption markdown>The same definition in Grasshopper 2.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![Parts nested on three sheets](img/opennest1/gh2_opennest1_rhino.webp)](img/opennest1/gh2_opennest1_rhino.webp){ target=_blank }
-    <figcaption markdown>The first three of six sheets.</figcaption>
+    [![Parts nested on two sheets](img/opennest1/gh2_opennest1_rhino.webp)](img/opennest1/gh2_opennest1_rhino.webp){ target=_blank }
+    <figcaption markdown>OpenNest1 in Grasshopper 2 takes outlines without holes; for holes use [OpenNest2](opennest2.md).</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![Rhino with three nested sheets on the left and the OpenNest1 definition in Grasshopper 2 on the right](img/opennest1/gh2_workspace.webp)](img/opennest1/gh2_workspace.webp){ target=_blank }
+    [![Rhino with two nested sheets on the left and the OpenNest1 definition in Grasshopper 2 on the right](img/opennest1/gh2_workspace.webp)](img/opennest1/gh2_workspace.webp){ target=_blank }
     <figcaption markdown>The whole workspace with Grasshopper 2.</figcaption>
     </figure>
 

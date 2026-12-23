@@ -24,6 +24,7 @@ Makes the sheets from closed curves. A curve inside another one is a hole and st
 ## Example file
 
 - [⬇ small_sheets.ghx](files/sheets/small_sheets.ghx) (Grasshopper 1), the example above
+- [⬇ small_sheets.ghz](files/examples_gh2/sheets/small_sheets.ghz) (Grasshopper 2), the example above
 - [⬇ sheets.ghx](files/sheets/sheets.ghx) (Grasshopper 1), the whole example
 
 ??? note "Pictures from Rhino"

@@ -59,6 +59,7 @@ extern "C" int web_solve_constructive(on_nest* job, const double* s) {
     }
     on_nest_set_mirrored(job, 0, tx.data(), ty.data(), angle.data(), sheet.data(), mirrored.data(), stats.sheets);
     on_nest_assemble(job);
+    web_tidy(job, std::max(1, (int)s[1]));
     return 1;
 }
 

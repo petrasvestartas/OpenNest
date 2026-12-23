@@ -59,8 +59,9 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 **Files to download:**
 
 - [⬇ small_opennestcollision.ghx](files/opennest_collision/small_opennestcollision.ghx) (Grasshopper 1), the example above
+- [⬇ small_opennestcollision.ghz](files/examples_gh2/opennest_collision/small_opennestcollision.ghz) (Grasshopper 2), the example above
 - [⬇ opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) (Grasshopper 1), the whole example
-- [⬇ opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) (Grasshopper 2)
+- [⬇ opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) (Grasshopper 2), the whole example
 
 === "Grasshopper 1"
 
@@ -82,8 +83,8 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
     </figure>
 
     <figure class="shot" markdown>
-    [![48 curved parts nested tightly on two sheets](img/opennest_collision/gh2_opennest_collsions_rhino.webp)](img/opennest_collision/gh2_opennest_collsions_rhino.webp){ target=_blank }
-    <figcaption markdown>The first sheet is full, the rest of the parts are on the second one.</figcaption>
+    [![48 curved parts nested tightly on one sheet](img/opennest_collision/gh2_opennest_collsions_rhino.webp)](img/opennest_collision/gh2_opennest_collsions_rhino.webp){ target=_blank }
+    <figcaption markdown>The same result.</figcaption>
     </figure>
 
 ## Messages
