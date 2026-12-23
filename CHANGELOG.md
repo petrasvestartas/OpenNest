@@ -9,7 +9,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 
 ## [Unreleased]
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
-  Four triangles or trapezoids in turn are also offered as one row when parts touch (Spacing 0). The usual search still runs in full; the layout
+  Four triangles or trapezoids in turn are also offered as one row. With a distance between parts the parts of a block lie at exactly that distance. The usual search still runs in full; the layout
   with fewer sheets, then the shorter one is taken. About 10 % more time. Not with **Input Order**, not for parts with holes.
 - The tidy finish pushes the parts to their side of the sheet, so that more of the free space stays in one piece.
 - C API: `NfpOptions.blocks`, `on_pair_block` (core, version 6); `on_nfp_settings.tidy` is 1 for the finish, 2 for the pairs, 3 for both.
