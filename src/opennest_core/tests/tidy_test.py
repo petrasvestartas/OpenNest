@@ -1130,6 +1130,34 @@ def live_layouts(engines):
     worker.join()
     check(seen > 0 and stale == 0, f"NFP: a new solve never shows parts of the one before ({seen} polls with a layout, {stale} with old parts)")
 
+    # Collision, two sheets: while the second is solved, the parts of the first stay on it in the live layout.
+    job = Job([[rect(1000, 600)], [rect(1000, 600)]], [([rect(300, 200)], 14, 0)])
+    flat = Flat()
+    assert lib.on_nest_flatten(job.p, 0, C.byref(flat)) >= 0
+    m, eng = flat.part_count, engines["collision"]
+    par = NpParams(num_rotations=4, seed=30, iter_mode=1, iter_budget=3000, max_sheets=2, n_starts=1, part_holes_mode=1, pole_max=16, final_compact=2,
+                   fit_mode=0, n_threads=1)
+    tx, ty, angle, sid, used = dbls([0] * m), dbls([0] * m), dbls([0] * m), ints([0] * m), C.c_int()
+    worker = threading.Thread(target=lambda: eng.np_nest(
+        m, P(flat.part_sizes), P(flat.part_xy), P(flat.part_rotations), flat.sheet_count, P(flat.sheet_sizes), P(flat.sheet_xy), P(flat.sheet_hole_counts),
+        P(flat.sheet_hole_sizes), P(flat.sheet_hole_xy), P(flat.part_hole_counts), P(flat.part_hole_sizes), P(flat.part_hole_xy), C.byref(par), tx, ty, angle,
+        sid, C.byref(used)))
+    later, lost, most = 0, 0, 0
+    worker.start()
+    while worker.is_alive():
+        ltx, lty, lan, lsid, lns = dbls([0] * m), dbls([0] * m), dbls([0] * m), ints([0] * m), C.c_int()
+        if eng.np_poll_layout(m, ltx, lty, lan, lsid, C.byref(lns)) <= 0:
+            continue
+        on = [sum(lsid[k] == i for k in range(m)) for i in (0, 1)]
+        most = max(most, sum(on))
+        if on[1] > 0:
+            later += 1
+            lost += on[0] == 0
+    worker.join()
+    final = [sum(sid[k] == i for k in range(m)) for i in (0, 1)]
+    check(final[0] > 0 and final[1] > 0 and later > 0 and lost == 0 and most == m,
+          f"Collision: finished sheets stay in the live layout ({later} polls during the second sheet, {lost} without the first; most parts shown {most} of {m}; final {final})")
+
 
 def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}

@@ -1113,6 +1113,7 @@ static int np_nest_units(
             g_poll_orig_index = orig_index;
             g_poll_craw = craw;
             g_live.items.clear();
+            g_live.done.clear();
             g_live.gen = 0;
             g_live.col_pitch = 0.0f;   // greedy bands by sheet_w; bin_pack_columns sets its own pitch
             g_live.active = true;
@@ -1726,7 +1727,7 @@ extern "C" NP_EXPORT int np_poll_layout(
     }
     if (out_n_sheets) *out_n_sheets = 0;
     std::lock_guard<std::mutex> lk(g_live.mtx);
-    if (!g_live.active || g_live.items.empty()) return 0;
+    if (!g_live.active || (g_live.items.empty() && g_live.done.empty())) return 0;
     const double times = g_unit_times.load(std::memory_order_relaxed);   // the job is solved this many times larger
     f32 sw = g_live.sheet_w > 0.0f ? g_live.sheet_w : 1.0f;
     // Band pitch: bin_pack_columns lays sheets out as columns of width sheet_w separated by a keep-out
@@ -1734,6 +1735,20 @@ extern "C" NP_EXPORT int np_poll_layout(
     if (g_live.col_pitch > 0.0f) sw = g_live.col_pitch;
     int base = g_live.sheet_base, maxb = g_live.max_bins;
     int max_sheet = 0, written = 0;
+    for (const auto& it : g_live.done) {      // the sheets that are finished, as they stand
+        usize ci = it.color_id;
+        if (ci >= g_poll_orig_index.size() || ci >= g_poll_craw.size()) continue;
+        int oi = g_poll_orig_index[ci];
+        if (oi < 0 || oi >= part_count) continue;
+        AffineTransform mpre = AffineTransform::from_translation(-g_poll_craw[ci].x, -g_poll_craw[ci].y);
+        RigidTransform rd = mpre.transform(it.dt.compose()).decompose();
+        if (out_angle) out_angle[oi] = (double)rd.rotation;
+        if (out_tx) out_tx[oi] = (double)rd.tx / times;
+        if (out_ty) out_ty[oi] = (double)rd.ty / times;
+        if (out_sheet_id) out_sheet_id[oi] = it.sheet;
+        if (it.sheet + 1 > max_sheet) max_sheet = it.sheet + 1;
+        ++written;
+    }
     for (const auto& it : g_live.items) {
         usize ci = it.color_id;
         if (ci >= g_poll_orig_index.size() || ci >= g_poll_craw.size()) continue;

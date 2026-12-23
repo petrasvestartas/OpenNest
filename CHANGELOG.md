@@ -22,6 +22,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   could still end at any angle. All other values work as before; a part's own **Rotations** value still wins.
 - Fixed: a new run of OpenNest1/2 could show the layout of the run before for a moment. The preview is now empty until the new
   run has a layout of its own.
+- Fixed: with several sheets the live preview of OpenNestCollision showed the parts of finished sheets as not placed while a
+  later sheet was solved. The final layout was right.
 - **Input Order** has three choices, [with a picture](docs/components/fixed_order.md). **Off** (default): the solver chooses the order. **Loose**: parts
   are placed in the order they are supplied, a later part may still fill a gap on an earlier sheet; this is what On and True did. **Strict** is
   new: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back. Older files keep their setting,
