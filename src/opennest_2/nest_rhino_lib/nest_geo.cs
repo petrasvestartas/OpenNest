@@ -1054,6 +1054,8 @@ namespace nest_rhino_lib
                     {
                         if (temp_curve.Contains(plines_simplified[id].Item2[j], testPlane, outline_input.near()) == PointContainment.Inside)
                         {
+                            // Parts drawn against each other can overlap by a hair: a corner inside does not make the neighbour a hole.
+                            if (!mostly_inside(plines_simplified[id].Item2, temp_curve, testPlane)) break;
                             visited.Add(id);
 
                             if (plines_simplified[id].Item4.ClosedCurveOrientation(testPlane) == CurveOrientation.CounterClockwise)
@@ -1099,6 +1101,10 @@ namespace nest_rhino_lib
             for (int i = 0; i < geometry.Count; i++)
                 tree_all_geo.Insert(geometry[i].GetBoundingBox(false), i);
 
+            var part_of_ring = new Dictionary<int, int>();
+            for (int i = 0; i < boundary_sorted.Count; i++)
+                foreach (var ring in boundary_sorted[i]) part_of_ring[ring.Item1] = i;
+
             for (int i = 0; i < boundary_sorted.Count; i++)
             {
                 //overwrite last search
@@ -1114,6 +1120,7 @@ namespace nest_rhino_lib
 
                 foreach (int id in ids)
                 {
+                    if (part_of_ring.TryGetValue(indices[id], out int owner) && owner != i) continue;   // the outline or hole of another part
                     string object_type = geometry[id].ObjectType.ToString();
 
                     Point3d check_point = Point3d.Unset;
@@ -1167,9 +1174,30 @@ namespace nest_rhino_lib
                         group.Add(indices[id]);
                 }
 
+                add_missing(group, boundary_sorted[i].Select(ring => ring.Item1));
                 this.geometry_sorted.Add(group);
             }
 
+        }
+
+        // True if more points of the ring lie inside the outline than outside. A long ring is tested at about 24 points.
+        private static bool mostly_inside(Polyline ring, Curve outline, Plane plane)
+        {
+            int inside = 0, outside = 0, step = Math.Max(1, ring.Count / 24);
+            for (int i = 0; i < ring.Count - 1; i += step)
+            {
+                PointContainment where = outline.Contains(ring[i], plane, outline_input.near());
+                if (where == PointContainment.Inside) inside++;
+                else if (where == PointContainment.Outside) outside++;
+            }
+            return inside > outside || outside == 0;   // the caller has found a corner inside, the others may lie on the outline
+        }
+
+        // Puts what is not in the list yet at its end.
+        public static void add_missing(List<int> list, IEnumerable<int> wanted)
+        {
+            var known = new HashSet<int>(list);
+            foreach (int item in wanted) if (known.Add(item)) list.Add(item);
         }
 
         // identify_groups puts the largest part first. This puts the parts in the order of their outlines in the input.
@@ -1321,21 +1349,17 @@ namespace nest_rhino_lib
                         nums.Add(this.geometry_sorted[i][j]);
                     }
                 }
-                List<int> curvesInCurvesFlatList = (new sort_by_closed_curves(curves, split_into_open_and_closed)).curves_in_curves_flat_list;
+                List<int> order = (new sort_by_closed_curves(curves, split_into_open_and_closed)).curves_in_curves_flat_list;
+                // The sorting leaves out a closed curve that lies in none of the curves with open lines in them, for example
+                // an outline around a circle with a cross. It stays in its part, after the others.
+                add_missing(order, Enumerable.Range(0, nums.Count));
                 this.geometry_sorted[i].Clear();
-                Dictionary<int, int> nums2 = new Dictionary<int, int>(this.geometry_sorted[i].Count);
-                for (int k = 0; k < curvesInCurvesFlatList.Count; k++)
+                foreach (int num in order)
                 {
-                    int num = curvesInCurvesFlatList[k];
                     this.geometry_sorted[i].Add(nums[num]);
-                    nums2.Add(nums[k], nums[num]);
                     this.geometry[nums[num]] = curves[num];
                 }
                 this.geometry_sorted[i].AddRange(nums1);
-                for (int l = 0; l < this.boundary_sorted[i].Count; l++)
-                {
-                    this.boundary_sorted[i][l] = Tuple.Create<int, Polyline, BoundingBox, Curve>(nums2[this.boundary_sorted[i][l].Item1], this.boundary_sorted[i][l].Item2, this.boundary_sorted[i][l].Item3, this.boundary_sorted[i][l].Item4);
-                }
             }
         }
 
