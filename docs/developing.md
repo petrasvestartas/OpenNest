@@ -284,7 +284,7 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
 
 ### MCP server
 
-`mcp/` holds the Python package `opennest-mcp` ([Claude (MCP)](mcp.md)). It has its own workflow, `.github/workflows/mcp.yml`,
+`mcp/` holds the Python package `opennest-mcp` ([AI (MCP)](mcp.md)). It has its own workflow, `.github/workflows/mcp.yml`,
 which runs only for tags `mcp-v<version>`: tests, PyPI, then the MCP registry. For a new version change the number in
 `mcp/pyproject.toml`, `mcp/server.json`, `mcp/plugin/.claude-plugin/plugin.json` and `mcp/desktop/`. The solvers come from the
 released `compas_nest`.
@@ -303,6 +303,8 @@ The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this sit
 - **What it does:** on `ubuntu-latest`, installs `mkdocs-material` and runs `mkdocs gh-deploy --force --no-history`, force-pushing a single-commit `gh-pages` branch that GitHub Pages serves.
 - **Example pages are generated:** the C++/C# example pages + the per-language download zips are produced by `tools/gen_example_docs.py` and `tools/pack_examples.py` — run them after changing an example under `examples/downloads/`.
 - **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results. The output in `docs/_figures/` is committed. The script needs the Python package `shapely`.
+- **Live solvers in the pages:** the engines are compiled to WebAssembly in `docs/javascripts/wasm/`, about 1 MB each, loaded only when a reader presses Run. After a change in an engine run `tools/web/wasm.sh` (needs Emscripten, see the first lines of the script), then `python tools/web/check.py`, which compares the layouts with the native engines. The hooks in the engines are compiled only with `OPENNEST_WEB`. Pages call `OpenNestLive.nest({...})`, described at the top of `docs/javascripts/opennest_live.js`.
+- **Figures of the solver pages:** `docs/javascripts/solver_figures*.js` draw them. `node tools/web/figures.mjs` and `python tools/web/compare.py` make the stored results, `node tools/web/stills.mjs` writes the snippets `docs/_figures/solver_*.html`. `python tools/web/test_figures.py --site site --live` uses every figure in headless Chrome.
 - **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`. For a preview in the browser run `mkdocs serve` (`pip install mkdocs-material` first).
 
 The published site is at <https://petrasvestartas.github.io/OpenNest/>.

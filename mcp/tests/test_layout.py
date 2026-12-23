@@ -124,3 +124,12 @@ def test_angles_are_counter_clockwise():
 
     assert move([(1, 0)], Placed(0, 0, 0, 10, 0, 90))[0] == pytest.approx((10, 1))
     assert math.isclose(layout.polygon(job().parts[0], GOOD[1]).bounds[0], 30)
+
+
+def test_short_names_are_written_on_the_parts():
+    j = job()
+    assert output.labels(j) == ["1", "2"]  # "frame" is too long
+    j.parts[0].name, j.parts[1].name = "7", "A8"
+    assert output.labels(j) == ["7", "A8"]
+    j.parts[1].name = "7"  # one name for two kinds says nothing
+    assert output.labels(j) == ["1", "2"]

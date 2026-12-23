@@ -62,6 +62,7 @@ def tests(full, base):
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
     yield "collision defects", [[*PY, "tools/opennest_job_defects.py", "--binary", job]], ["job"], ["shapely"]
     yield "3D against plain loops", [[str(built("spectral", "correlator_test" + EXE))]], ["spectral"], []
+    yield "3D clearance", [[str(built("spectral", "gap_test" + EXE)), *quick]], ["spectral"], []
     yield "3D jobs", [[*PY, "src/nest_spectral_cpp/tools/pack_bench.py", spectral, *quick]], ["spectral"], []
     yield "constructive", [["ctest", "--test-dir", str(BUILD / "constructive"), "-C", "Release", "--output-on-failure"]], \
         ["constructive"], []

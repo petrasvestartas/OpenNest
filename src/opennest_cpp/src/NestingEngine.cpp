@@ -316,8 +316,15 @@ void NestingEngine::injectJostle() {
     }
 }
 
+#ifdef OPENNEST_WEB
+void web_candidate(const NestingEngine& engine, const SheetPlacement& layout);   // tools/web/nfp_web.cpp
+#endif
+
 void NestingEngine::ResponseProcessor(SheetPlacement payload) {
     if (!ga) return;
+#ifdef OPENNEST_WEB
+    web_candidate(*this, payload);
+#endif
 
     ga->population[payload.index].processing = false;
     ga->population[payload.index].fitness = payload.fitness;

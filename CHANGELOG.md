@@ -13,8 +13,19 @@ GitHub Releases. Each entry describes what the release actually changed.
   Existing definitions with an offset can give another layout; OpenNestConstructive can need one sheet more on a tightly filled job.
 - OpenNest2: **Input Order** with turned parts, and rotation counts such as 7, 11 or 50, took up to 100 times too long. Fixed.
 - OpenNest2: sheets drawn in metres or inches keep the gap exactly. Before, parts could come too close or overlap slightly.
-- `opennest-mcp` 0.2.1: `constructive` works as in Grasshopper, with the layout search. With a short time limit it now places every part that
+- Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
+  and files.
+- `opennest-mcp` 0.2.2: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part
+  names of up to 4 characters are written on the parts in the picture. Tells Claude that sheets are filled in the order given, so a left-over
+  piece goes first, and to offer a picture file where a terminal cannot show one.
+- `opennest-mcp` 0.2.2: `constructive` works as in Grasshopper, with the layout search. With a short time limit it now places every part that
   has room; before, some were left out. Needs compas_nest 0.3.2.
+- Website: the buttons for GitHub and Ko-fi in the header are visible at every window width.
+- Documentation: every solver is explained step by step with figures you can use, and OpenNest1, OpenNest2, OpenNestCollision,
+  OpenNestConstructive and OpenNest3D run live in the page. [Which solver?](docs/components/which_solver.md) compares the flat solvers on the same parts.
+- Documentation corrected: a seed of OpenNestCollision gives the same layout only with the same number of processor cores.
+- OpenNest3D: parts no longer overlap and always keep the **Clearance**, also to the walls. Before, round, slanted and thin parts could reach
+  into each other or through a wall, by more than a voxel. Such parts now need a little more room; boxes of whole voxels pack as before.
 
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how

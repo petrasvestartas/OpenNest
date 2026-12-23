@@ -3,7 +3,7 @@
   "name": "io.github.petrasvestartas/opennest-mcp",
   "title": "OpenNest",
   "description": "Nest parts on sheets with little waste: DXF, SVG or shapes in, checked cutting layout out.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "websiteUrl": "https://petrasvestartas.github.io/OpenNest/mcp/",
   "repository": {
     "url": "https://github.com/petrasvestartas/OpenNest",
@@ -14,7 +14,7 @@
     {
       "registryType": "pypi",
       "identifier": "opennest-mcp",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" }
     }

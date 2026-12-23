@@ -70,8 +70,8 @@ packing literature (the Shadoks CG:SHOP entries, *sparrow*, *jagua‑rs*, and ma
 - **NFP caching** — each no‑fit polygon is computed once per (part, rotation) pair and reused.
 - **Parallel NFP precompute** — the expensive cold first generation is built concurrently.
 - **Quadtree broad‑phase collision** (physics engine) — fast overlap queries on many parts.
-- **Penetration‑depth overlap penalty** — separates parts along the shortest distance, packing tighter than
-  an area‑based penalty at equal effort.
+- **Overlap measured with circles** (physics engine) — crossing circles inside two parts, weighted by depth and size, tell how
+  strongly the parts overlap, as in *sparrow*. A measure by depth only is kept as an engine option.
 - **Slide‑to‑contact compaction** — a cheap post‑placement pass that removes slack.
 - **Bet‑and‑run / multi‑start** — spend the time budget across several seeds and keep the best, which
   reliably reaches denser layouts than one long run.
