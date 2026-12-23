@@ -1,0 +1,11 @@
+{
+  "name": "opennest",
+  "displayName": "OpenNest",
+  "version": "0.1.0",
+  "description": "Nest parts on sheets with little waste: DXF, SVG or plain shapes in, checked layout and picture out",
+  "author": { "name": "Petras Vestartas", "url": "https://github.com/petrasvestartas" },
+  "homepage": "https://petrasvestartas.github.io/OpenNest/mcp/",
+  "repository": "https://github.com/petrasvestartas/OpenNest",
+  "license": "MIT",
+  "keywords": ["nesting", "packing", "laser cutting", "cnc", "dxf", "svg"]
+}
