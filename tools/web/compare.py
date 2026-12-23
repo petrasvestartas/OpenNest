@@ -2,10 +2,11 @@
 """Measures the flat solvers for docs/components/which_solver.md: six made-up jobs, five seeds, the native engines with the
 default settings of the Grasshopper components.
 
-    taskset -c 0,1 python tools/web/compare.py
+    python tools/web/compare.py
+    python tools/web/compare.py --cut      # for cut_lines.md: parts that touch, length that Cut Lines saves
 
 Every layout is checked with shapely. Seconds are processor
-time of all threads, so other programs do not matter much; OpenNestConstructive gets 10 s on the clock with two threads. Sheets: the last sheet counts by the used part of its width or height, the smaller one.
+time of all threads. OpenNestConstructive works against the clock: 10 s with two threads, longer if other programs took its processor time. Sheets: the last sheet counts by the used part of its width or height, the smaller one.
 """
 import json, os, sys, time
 from pathlib import Path
@@ -16,9 +17,47 @@ JOBS = json.loads((HERE / "jobs.json").read_text())      # six made-up jobs, als
 SOLVERS = {"OpenNest2": dict(rotations=4, generations=10), "OpenNest2, 40 iterations": dict(rotations=4, generations=40),
            "OpenNestCollision": dict(rotations=3600, iterations=4000), "OpenNestConstructive": dict(rotations=8)}
 
+
+
+def fair(native, job):
+    """Solves a job. If the clock ran out before the two threads had their 20 s of processor time, once more with more time."""
+    for _ in range(4):
+        t = time.process_time(); r = native.solve(job); r["milliseconds"] = 1000 * (time.process_time() - t)
+        short = 2 * 10 / max(.1, r["milliseconds"] / 1000)
+        if job["solver"] != "OpenNestConstructive" or short < 1.12:
+            break
+        job["seconds"] = min(60, job["seconds"] * short)
+    return r
+
+
+def cut(native):
+    """Length saved by Cut Lines with its default tolerance, lines on the sheet edge left out: mean, smallest, largest of ten seeds."""
+    sys.path.insert(0, str(ROOT / "tools/players"))
+    from cut import cut_lines
+    for name, parts in JOBS.items():
+        for solver in ("OpenNest2", "OpenNestConstructive", "OpenNestCollision"):
+            saved, starts = [], []
+            for seed in range(1, 11):
+                job = dict(solver=solver, parts=parts, sheets=[dict(width=W, height=H, copies=8)], seconds=10, threads=2, options=dict(spacing=0, seed=seed, **SOLVERS[solver]))
+                r = fair(native, job); bad = problems(job, r)
+                if bad: print("INVALID", name, solver, seed, bad[:2])
+                rings, n = [], 1 + max(p["sheet"] for p in r["placements"])
+                for p in r["placements"]:
+                    if p["sheet"] < 0: continue
+                    q = parts[p["part"]]; g = affinity.translate(affinity.rotate(Polygon(q["outline"], q.get("holes", [])), p["angle"], (0, 0)), p["x"] + p["sheet"] * 2 * W, p["y"])
+                    rings += [list(x.coords)[:-1] for x in (g.exterior, *g.interiors)]
+                sheets = [[(i * 2 * W, 0), (i * 2 * W + W, 0), (i * 2 * W + W, H), (i * 2 * W, H)] for i in range(n)]
+                c = cut_lines(str(ROOT / "build/tests/nfp"), rings, sheets)[3]
+                saved.append(100 * (1 - c.length_after / c.length_before)); starts.append((c.starts_before, c.lines))
+            mean = lambda v: sum(v) / len(v)
+            print(f"{name:12}{solver:24}{mean(saved):6.1f} % ({min(saved):.1f} to {max(saved):.1f})  starts {mean([a for a, _ in starts]):.0f} -> {mean([b for _, b in starts]):.1f}", flush=True)
+
+
 if __name__ == "__main__":
     os.environ["NP_WORKERS"] = "2"                    # two threads for every solver
     native = Native(ROOT / "build/tests")
+    if "--cut" in sys.argv:
+        cut(native); sys.exit()
     for name, parts in JOBS.items():
         area = sum(Polygon(p["outline"], p["holes"]).area * p["copies"] for p in parts)
         entry = dict(name=name, count=sum(p["copies"] for p in parts), area=round(area / W / H, 2), parts=parts, runs=[])
@@ -26,7 +65,7 @@ if __name__ == "__main__":
             rows = []
             for seed in range(1, 6):
                 job = dict(solver=solver.split(",")[0], parts=parts, sheets=[dict(width=W, height=H, copies=8)], seconds=10, threads=2, options=dict(spacing=GAP, seed=seed, **options))
-                t = time.process_time(); r = native.solve(job); r["milliseconds"] = 1000 * (time.process_time() - t); bad = problems(job, r)
+                r = fair(native, job); bad = problems(job, r)
                 if bad: print("INVALID", name, solver, seed, bad[:2])
                 box = {}
                 for p in r["placements"]:

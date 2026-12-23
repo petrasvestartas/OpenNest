@@ -155,18 +155,19 @@ std::vector<int> NestJob::sheets_of_batch(int batch) const {
     return found;
 }
 
-double NestJob::batch_shift(int batch) const {
+Point3 NestJob::batch_move(int batch) const {
     const int extra = batch - (sheet_sets - 1);
-    if (sheet_sets == 0 || extra <= 0) return 0.0;
+    if (sheet_sets == 0 || extra <= 0) return {0, 0, 0};
     Box all, own;
     bool any = false;
     for (const SheetEntry& sheet : sheets) {
         all.add(sheet.rings[0]);
         if (sheet.set == sheet_sets - 1) { own.add(sheet.rings[0]); any = true; }
     }
-    if (!any) return 0.0;
+    if (!any) return {0, 0, 0};
     const double width = own.hi.x - own.lo.x, gap = 0.03 * std::hypot(width, own.hi.y - own.lo.y);
-    return all.hi.x + gap - own.lo.x + (extra - 1) * (width + gap);
+    if (rows) return {0, all.lo.y - gap - own.hi.y - (extra - 1) * (own.hi.y - own.lo.y + gap), 0};
+    return {all.hi.x + gap - own.lo.x + (extra - 1) * (width + gap), 0, 0};
 }
 
 // ---- NFP engine --------------------------------------------------------------------------------------
@@ -227,13 +228,13 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     }
 
     run.sheets = sheets_of_batch(batch);
-    const double shift = batch_shift(batch);
+    const Point3 move = batch_move(batch);
     for (int s : run.sheets) {
         const std::vector<std::vector<Point3>>& rings = sheets[s].rings;
         Box box;
         for (size_t i = 0; i + 1 < rings[0].size(); i++) box.add(rings[0][i]);
         const Point3 corner = rings[0].size() > 1 ? box.lo : Point3{0, 0, 0};
-        run.corner.push_back({corner.x + shift, corner.y, corner.z});
+        run.corner.push_back({corner.x + move.x, corner.y + move.y, corner.z});
         in.sheet_sizes.push_back(append_open(rings[0], corner, in.sheet_xy));
         in.sheet_hole_counts.push_back(static_cast<int>(rings.size()) - 1);
         for (size_t h = 1; h < rings.size(); h++)
@@ -460,10 +461,10 @@ std::vector<Instance> NestJob::place(int batch, const double* tx, const double* 
     if (batch < 0 || batch >= static_cast<int>(flats.size())) reject("Flatten the batch first.");
     const std::vector<int> own = sheets_of_batch(batch);
     std::vector<Point3> corner;
-    const double shift = batch_shift(batch);
+    const Point3 move = batch_move(batch);
     for (int s : own) {
         const Point3 lo = box_of(sheets[s].rings[0]).lo;
-        corner.push_back({lo.x + shift, lo.y, lo.z});
+        corner.push_back({lo.x + move.x, lo.y + move.y, lo.z});
     }
     std::vector<Instance> all;
     for (size_t f = 0; f < flats[batch].groups.size(); f++) {
@@ -496,7 +497,7 @@ void NestJob::assemble() {
         const int available = static_cast<int>(own.size());
         const EngineResult& r = engine_results[b];
         // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies in use.
-        const bool copied = b >= sheet_sets;
+        const bool copied = b >= sheet_sets || (rows && count > 1);
         std::vector<char> shown(available, !copied);
         int last = std::max(1, r.sheets_used) - 1;
         for (const Instance& i : r.parts) {
@@ -506,12 +507,12 @@ void NestJob::assemble() {
         }
         if (count == 1) for (int s = last + 1; s < available; s++) shown[s] = 0;
         std::vector<int> position(available, -1);
-        const double shift = batch_shift(b);
+        const Point3 move = batch_move(b);
         for (int s = 0; s < available; s++) {
             const Box box = box_of(sheets[own[s]].rings[0]);
             if (!copied || shown[s]) {
-                all_sheets.add({box.lo.x + shift, box.lo.y, box.lo.z});
-                all_sheets.add({box.hi.x + shift, box.hi.y, box.hi.z});
+                all_sheets.add({box.lo.x + move.x, box.lo.y + move.y, box.lo.z});
+                all_sheets.add({box.hi.x + move.x, box.hi.y + move.y, box.hi.z});
                 any_sheet = true;
             }
             if (!shown[s]) continue;
@@ -773,7 +774,9 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
             if (distance(ring.front(), ring.back()) >= CLOSED) { xy.push_back(ring.back().x - corner[u].x); xy.push_back(ring.back().y - corner[u].y); }
             on[u].rings.push_back(std::move(xy));
         }
-        corner[u].x += batch_shift(used[u].batch);
+        const Point3 move = batch_move(used[u].batch);
+        corner[u].x += move.x;
+        corner[u].y += move.y;
     }
     std::vector<TidyCopy> copies(instances.size());
     for (size_t k = 0; k < instances.size(); k++) {

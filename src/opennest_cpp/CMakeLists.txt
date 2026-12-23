@@ -93,6 +93,7 @@ set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/inscribed_circle.cpp
     ${ON_CORE_DIR}/nest_job.cpp
     ${ON_CORE_DIR}/nest_report.cpp
+    ${ON_CORE_DIR}/plates.cpp
     ${ON_CORE_DIR}/oriented_box.cpp
     ${ON_CORE_DIR}/outline_simplify.cpp
     ${ON_CORE_DIR}/part_labels.cpp

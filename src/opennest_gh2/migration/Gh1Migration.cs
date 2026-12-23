@@ -51,6 +51,7 @@ namespace opennest_gh2.migration
             Same("9f26532c-7e2b-4ac3-aeba-b9715f810ca3", 3, 5),   // Cut Lines
             Same("6846b96a-374b-45ae-ad0d-6a80b50afa65", 6, 4),   // Label
             Same("8258b14e-4e4d-481f-85ed-1f4e70d949fc", 7, 4),   // Nest Report
+            Same("bcbcc447-9081-4042-97fb-12acd3641017", 6, 6),   // Geometry (Solids)
         };
 
         private static Gh1MigrationRule Same(string id, int inputs, int outputs) => Gh1MigrationRule.Identity(id, id, inputs, outputs);

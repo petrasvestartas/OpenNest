@@ -17,7 +17,7 @@ namespace OpenNestCore
     public struct ResultSheet
     {
         public int set, index;
-        public double shift;
+        public Vector3d move;
     }
 
     // Sheets and parts of one nest on their way to an engine, and the world transforms on their way back. The work is
@@ -42,7 +42,7 @@ namespace OpenNestCore
             return CoreNative.on_batch_ranges(counts.Length, counts, batch, local);
         }
 
-        // Batch b nests on sheet set b. Further batches get copies of the last set, see BatchShift.
+        // Batch b nests on sheet set b. Further batches get copies of the last set, see BatchMove.
         public void AddSheets(int set, nest_sheets sheets)
         {
             foreach (Polyline[] sheet in Usable(sheets))
@@ -57,6 +57,7 @@ namespace OpenNestCore
         // index of its outline there.
         public void AddGroups(nest_geo geo, int[] batch, IList<int> ranks)
         {
+            if (geo.by_thickness) Require(CoreNative.on_nest_batch_rows(handle, 1));
             for (int g = 0; g < geo.boundary_sorted.Count; g++)
             {
                 var outline = new Polyline[geo.boundary_sorted[g].Count];
@@ -193,17 +194,23 @@ namespace OpenNestCore
             int[] batches = CoreNative.Buffer<int>(16, 1, (max, buf) => CoreNative.on_nest_result_batches(handle, max, buf));
             var result = new List<ResultSheet>();
             for (int i = 0; i < batches.Length; i++)
-                result.Add(new ResultSheet { set = pairs[2 * i], index = pairs[2 * i + 1], shift = BatchShift(batches[i]) });
+                result.Add(new ResultSheet { set = pairs[2 * i], index = pairs[2 * i + 1], move = BatchMove(batches[i]) });
             return result;
         }
 
-        // How far a batch's sheets are moved in x: 0 with a set of its own, else to a free place right of all sheets.
-        public double BatchShift(int batch) { return CoreNative.on_nest_batch_shift(handle, batch); }
+        // How far a batch's sheets are moved: not at all with a set of its own, else to a free place right of all sheets,
+        // or below them when the parts are sorted by thickness. Add the groups first.
+        public Vector3d BatchMove(int batch)
+        {
+            var xy = new double[2];
+            Require(CoreNative.on_nest_batch_move(handle, batch, xy));
+            return new Vector3d(xy[0], xy[1], 0);
+        }
 
-        public static Polyline Moved(Polyline ring, double shift)
+        public static Polyline Moved(Polyline ring, Vector3d move)
         {
             var moved = new Polyline(ring);
-            if (shift != 0) moved.Transform(Transform.Translation(shift, 0, 0));
+            if (!move.IsZero) moved.Transform(Transform.Translation(move));
             return moved;
         }
 

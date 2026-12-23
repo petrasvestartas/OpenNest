@@ -16,6 +16,22 @@ namespace nest_rhino_lib
             return doc != null && doc.ModelAbsoluteTolerance > 0 ? doc.ModelAbsoluteTolerance : 0.001;
         }
 
+        // For the nesting outlines: a file in metres often has a tolerance of 1 to 10 mm, and outlines that far off the part
+        // waste space. At most a thousandth of an inch, so files in millimetres and inches keep their own.
+        public static double sampling_tolerance() => sampling_tolerance(tolerance(), millimeter());
+
+        // millimeter: its length in model units.
+        internal static double sampling_tolerance(double file, double millimeter) => System.Math.Min(file, 0.0254 * millimeter);
+
+        private static double millimeter()
+        {
+            double mm = RhinoMath.UnitScale(UnitSystem.Millimeters, RhinoDoc.ActiveDoc?.ModelUnitSystem ?? UnitSystem.Millimeters);
+            return mm > 0 ? mm : 1;
+        }
+
+        // 0.01 mm in model units: points closer than this are the same point.
+        public static double near() => 0.01 * millimeter();
+
         public static double angle_tolerance()
         {
             RhinoDoc doc = RhinoDoc.ActiveDoc;
@@ -30,6 +46,18 @@ namespace nest_rhino_lib
             if (curve.IsShort(tolerance())) return "shorter than the model tolerance";
             if (!curve.IsClosed && curve.IsLinear(tolerance())) return "a straight line";
             return null;
+        }
+
+        // The outline of a closed curve for OpenNest1, null when it is open.
+        public static Polyline closed_polyline(Curve curve)
+        {
+            if (curve == null || !curve.IsValid) return null;
+            if (!curve.TryGetPolyline(out Polyline polyline))
+            {
+                PolylineCurve chords = curve.ToPolyline(20, 1, 0, 0, 0, near(), 0, 0, true);
+                if (chords == null || !chords.TryGetPolyline(out polyline)) return null;
+            }
+            return polyline != null && polyline.IsValid && polyline.Count > 2 ? polyline : null;
         }
 
         // Any curve-like item (curve, circle, arc, rectangle, line, ...) as a curve, else null.

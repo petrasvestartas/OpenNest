@@ -462,7 +462,7 @@ namespace opennest_2
                     Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.MissingInput);
                     return;
                 }
-                // nest_sheets is already a combined duplicate (see CombineSheets); merged/batchGeos are dups too.
+                // nest_sheets is already a combined duplicate (see nest_sheets.Merge); merged/batchGeos are dups too.
                 this.nest_geos.Add(merged);
 
                 // Options now come from the on-canvas controls, not a wired string input.
@@ -514,12 +514,8 @@ namespace opennest_2
                     if (batchCount >= 2) { _pendingGroupBatch = groupBatch; _pendingGroupLocal = groupLocal; }
                 }
 
-                if (batchCount > batchSheets.Count && batchSheets.Count > 1)
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                        batchCount + " geometry branches but only " + batchSheets.Count + " sheet branches: the further batches use copies of the last sheet branch, placed to the right.");
-                else if (batchCount >= 2 && batchSheets.Count > batchCount)
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning,
-                        batchSheets.Count + " sheet branches but only " + batchCount + " geometry branches: the further sheet branches are not used.");
+                string branches = nest_lib.NestMessages.Branches(batchCount, batchSheets.Count, merged.by_thickness);
+                if (branches != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, branches);
 
                 try
                 {
@@ -899,7 +895,7 @@ namespace opennest_2
             sheets = null; batchSheets = new List<nest_rhino_lib.nest_sheets>();
             batchGeos = new List<nest_rhino_lib.nest_geo>(); merged = null;
             // Sheets tree: keep ONE nest_sheets per BRANCH (batchSheets, so a batch nests on its OWN sheets) AND
-            // the flat COMBINED pool (sheets) for the preview. CombineSheets returns fresh duplicates — safe.
+            // the flat COMBINED pool (sheets) for the preview. nest_sheets.Merge returns fresh duplicates — safe.
             var sheetList = new List<nest_rhino_lib.nest_sheets>();
             if (DA.GetDataTree(0, out Grasshopper.Kernel.Data.GH_Structure<Grasshopper.Kernel.Types.IGH_Goo> stree) && stree != null)
                 foreach (var branch in stree.Branches)
@@ -907,9 +903,9 @@ namespace opennest_2
                     if (branch == null) continue;
                     var inBranch = new List<nest_rhino_lib.nest_sheets>();
                     foreach (var goo in branch) { var s = Unwrap<nest_rhino_lib.nest_sheets>(goo); if (s != null) { sheetList.Add(s); inBranch.Add(s); } }
-                    if (inBranch.Count > 0) { var bs = CombineSheets(inBranch); if (bs != null) batchSheets.Add(bs); }
+                    if (inBranch.Count > 0) { var bs = nest_rhino_lib.nest_sheets.Merge(inBranch); if (bs != null) batchSheets.Add(bs); }
                 }
-            sheets = CombineSheets(sheetList);
+            sheets = nest_rhino_lib.nest_sheets.Merge(sheetList);
             // ONE batch per BRANCH: merge the objects that share a branch into a single nest_geo for that batch.
             if (DA.GetDataTree(1, out Grasshopper.Kernel.Data.GH_Structure<Grasshopper.Kernel.Types.IGH_Goo> gtree) && gtree != null)
                 foreach (var branch in gtree.Branches)
@@ -932,26 +928,6 @@ namespace opennest_2
             var keep = (d.sheets != null && s >= 0 && s < d.sheets.Length) ? d.sheets[s] : null;
             d.sheets = new Polyline[][] { keep };
             return d;
-        }
-
-        // Combine several nest_sheets objects into ONE (concatenate every non-empty sheet) so wiring multiple
-        // sheet objects makes ALL their sheets available — not just the first. Each source is DUPLICATED first
-        // (the solver offsets/transforms sheets in place), so the result is safe to mutate.
-        private static nest_rhino_lib.nest_sheets CombineSheets(List<nest_rhino_lib.nest_sheets> list)
-        {
-            if (list == null || list.Count == 0) return null;
-            var dups = new List<nest_rhino_lib.nest_sheets>(list.Count);
-            foreach (var ns in list) if (ns != null) dups.Add(ns.duplicate());
-            if (dups.Count == 0) return null;
-            if (dups.Count == 1) return dups[0];
-            var all = new List<Polyline[]>();
-            foreach (var ns in dups)
-                if (ns.sheets != null)
-                    foreach (var sh in ns.sheets)
-                        if (sh != null && sh.Length > 0) all.Add(sh);
-            var combined = dups[0];
-            combined.sheets = all.ToArray();
-            return combined;
         }
 
         // Signature over the TREES (iterations + option tokens + Geometry object/branch structure + every

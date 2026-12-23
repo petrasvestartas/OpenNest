@@ -1,3 +1,8 @@
+/* Until Inter has loaded: a local font stretched to its measures, so that lines do not wrap anew and nothing moves. */
+@font-face { font-family: "Inter Fallback"; src: local("Arial"), local("Liberation Sans"), local("Helvetica"), local("Roboto"); size-adjust: 107.12%; ascent-override: 90.44%; descent-override: 22.52%; line-gap-override: 0%; }
+@font-face { font-family: "Inter Fallback"; font-weight: 700 900; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Helvetica Bold"), local("Roboto Bold"); size-adjust: 107.12%; ascent-override: 90.44%; descent-override: 22.52%; line-gap-override: 0%; }
+html:root { --md-text-font: "Inter", "Inter Fallback"; }
+
 /* Thicker headings — Material's defaults are thin/light. The page title (h1) defaults to a grey
    (--md-default-fg-color--light); force it to the full foreground so it reads BLACK (white in dark mode). */
 .md-typeset h1 { font-weight: 800; letter-spacing: -0.01em; color: var(--md-default-fg-color); }
