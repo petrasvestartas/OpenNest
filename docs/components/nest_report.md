@@ -2,31 +2,7 @@
 
 How full the sheets are, where every part lies, what is left out, and how much there is to cut: as text and as CSV.
 
-<figure class="shot" markdown>
-[![Two sheets of black parts, the largest empty rectangle of each in pink](img/nest_report/report_rhino.webp)](img/nest_report/report_rhino.webp){ target=_blank }
-<figcaption markdown>**Free** is the largest empty rectangle of every sheet (pink).</figcaption>
-</figure>
-
-## Example
-
-**Files to download:**
-
-- [⬇ nest_report.ghx](files/nest_report/nest_report.ghx) (Grasshopper 1)
-- [⬇ nest_report.ghz](files/examples_gh2/nest_report/nest_report.ghz) (Grasshopper 2)
-
-=== "Grasshopper 1"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition: Sheets and Geometry, OpenNest2, Nest Report and a panel with the report](img/nest_report/report_canvas.webp)](img/nest_report/report_canvas.webp){ target=_blank }
-    <figcaption markdown>**Geometry** goes to the solver and to Nest Report, **Transforms** and **Sheets** from the solver to Nest Report.</figcaption>
-    </figure>
-
-=== "Grasshopper 2"
-
-    <figure class="shot" markdown>
-    [![The same definition in Grasshopper 2](img/nest_report/gh2_report_canvas.webp)](img/nest_report/gh2_report_canvas.webp){ target=_blank }
-    <figcaption markdown>Grasshopper 2.</figcaption>
-    </figure>
+--8<-- "player_nest_report.html"
 
 For a file, give **File** a path and connect a Button to **Write**.
 
@@ -50,5 +26,30 @@ For a file, give **File** a path and connect a Button to **Write**.
 | **CSV** | Text | The same for a spreadsheet: a table of the sheets, an empty line, a table of the parts. |
 | **Used** | Number | How full every sheet is, in percent of its area. |
 | **Free** | Curve | The largest empty rectangle of every sheet, parallel to the axes. With slanted edges around it, close to the largest. |
+
+## Example
+
+- [⬇ small_nest_report.ghx](files/nest_report/small_nest_report.ghx) (Grasshopper 1), the example above
+- [⬇ small_nest_report.ghz](files/examples_gh2/nest_report/small_nest_report.ghz) (Grasshopper 2), the example above
+- The whole example with eight parts: [⬇ nest_report.ghx](files/nest_report/nest_report.ghx), [⬇ nest_report.ghz](files/examples_gh2/nest_report/nest_report.ghz)
+
+=== "Grasshopper 1"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition: Sheets and Geometry, OpenNest2, Nest Report and a panel with the report](img/nest_report/report_canvas.webp)](img/nest_report/report_canvas.webp){ target=_blank }
+    <figcaption markdown>**Transforms** and **Sheets** go from the solver to Nest Report.</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![The same definition in Grasshopper 2](img/nest_report/gh2_report_canvas.webp)](img/nest_report/gh2_report_canvas.webp){ target=_blank }
+    <figcaption markdown>Grasshopper 2.</figcaption>
+    </figure>
+
+<figure class="shot" markdown>
+[![Two sheets of black parts, the largest empty rectangle of each in pink](img/nest_report/report_rhino.webp)](img/nest_report/report_rhino.webp){ target=_blank }
+<figcaption markdown>**Free** in Rhino: the largest empty rectangle of every sheet, pink.</figcaption>
+</figure>
 
 The [Rhino command](../rhino/index.md) prints a short report when it is done.

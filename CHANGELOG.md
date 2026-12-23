@@ -35,6 +35,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - C API: `NfpOptions.exactFit`.
 - `opennest-mcp` 0.3.0: tidy layouts and pairs of equal parts (compas_nest 0.4), names or numbers on the parts (`labels`, layer `LABELS`), cut
   length and starts of every sheet.
+- Docs: [Nest Report](docs/components/nest_report.md) has an interactive example, the solvers in the browser are those of 2.104, and pages no longer
+  move when the font arrives.
 
 ### Commits
 - Release: parts that fit exactly are placed, equal curved parts share a sheet
