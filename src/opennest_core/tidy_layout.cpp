@@ -511,12 +511,29 @@ private:
         return std::fabs(snap) > 1e-7 ? snap : 0.0;
     }
 
-    // Angles a copy may take, the present one first.
+    // Angles a copy may take, the present one first: its steps from where it stands, and from where one of its
+    // three main edge directions lies along the sheet (a right triangle: on its legs and on its long side).
     std::vector<double> angles(const Item& it) const {
+        const int n = groups_[copies_[it.copy].group].rotations;
+        struct Way { double snap, length; };
+        std::vector<Way> ways{{0.0, 0.0}};
+        for (const Edge& e : shapes_[it.shape].edges) {
+            const double phi = std::atan2(e.y1 - e.y0, e.x1 - e.x0);
+            double snap = std::round(phi / (kPi / 2)) * (kPi / 2) - phi;
+            if (n > 0) snap = std::round(snap / (2 * kPi / n)) * (2 * kPi / n);
+            if (std::fabs(snap) <= 1e-7) snap = 0.0;
+            auto same = std::find_if(ways.begin(), ways.end(), [&](const Way& w) { return std::fabs(w.snap - snap) <= 1e-7; });
+            if (same == ways.end()) { ways.push_back({snap, 0.0}); same = ways.end() - 1; }
+            same->length += std::hypot(e.x1 - e.x0, e.y1 - e.y0);
+        }
+        std::stable_sort(ways.begin() + 1, ways.end(), [](const Way& a, const Way& b) { return a.length > b.length; });
+        if (ways.size() > 3) ways.resize(3);
         std::vector<double> out{it.angle};
-        const double snap = snap_of(it);
-        for (double turn : turns(copies_[it.copy].group))
-            if (turn != 0 || snap != 0) out.push_back(it.angle + snap + turn);
+        for (const Way& way : ways) {
+            if (way.snap != 0 && way.length < 0.15 * shapes_[it.shape].perimeter) continue;
+            for (double turn : turns(copies_[it.copy].group))
+                if (turn != 0 || way.snap != 0) out.push_back(it.angle + way.snap + turn);
+        }
         return out;
     }
 

@@ -1,0 +1,314 @@
+"""Tests of the tidy finish (on_tidy_layout, on_nest_tidy, on_nfp_settings.tidy).
+
+    python tidy_test.py path/to/nfp_nest.so
+
+A finished layout must keep its sheets and the box around its parts, stay valid, and share more length.
+"""
+import ctypes as C
+import math
+import sys
+
+from shapely import affinity
+from shapely.geometry import Polygon, box
+from shapely.ops import unary_union
+
+lib = C.CDLL(sys.argv[1])
+lib.on_nest_create.restype = C.c_void_p
+D, P = C.c_double, C.c_void_p
+bad = 0
+
+
+class Tidy(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("struct_size", "passes", "pairs", "reserved")] + \
+               [(n, D) for n in ("gap", "edge_gap", "tolerance", "work")]
+
+
+class Report(C.Structure):
+    _fields_ = [("contact_before", D), ("contact_after", D), ("moved", C.c_int), ("paired", C.c_int)]
+
+
+class Placement(C.Structure):
+    _fields_ = [(n, D) for n in ("m00", "m01", "m10", "m11", "tx", "ty", "tz")]
+
+
+class Nfp(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("struct_size", "rotations", "placement", "seed", "mutation", "population",
+                                       "generations", "attempts", "all_rotations", "exact_nfp", "use_holes", "simplify",
+                                       "input_order", "tidy")] + \
+               [(n, D) for n in ("spacing", "curve_tolerance", "rotation_limit")]
+
+
+def check(ok, name):
+    global bad
+    bad += not ok
+    print("ok  " if ok else "FAIL", name, flush=True)
+
+
+def ints(v):
+    return (C.c_int * max(1, len(v)))(*v)
+
+
+def dbls(v):
+    return (D * max(1, len(v)))(*v)
+
+
+def rect(w, h, x=0.0, y=0.0):
+    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+
+
+def tidy(groups, sheets, copies, rotations=None, gap=0.0, edge_gap=0.0, pairs=1, struct_size=None):
+    """groups, sheets: lists of ring lists. copies: (group, sheet, mirrored, angle, tx, ty). Returns code, copies, report."""
+    n = len(copies)
+    angle, tx, ty = dbls([c[3] for c in copies]), dbls([c[4] for c in copies]), dbls([c[5] for c in copies])
+    settings = Tidy(C.sizeof(Tidy) if struct_size is None else struct_size, 0, pairs, 0, gap, edge_gap, 0.0, 0.0)
+    report = Report()
+    flat = lambda owners: (ints([len(o) for o in owners]), ints([len(r) for o in owners for r in o]),
+                           dbls([v for o in owners for r in o for p in r for v in p]))
+    code = lib.on_tidy_layout(len(groups), *flat(groups), ints(rotations) if rotations else None, len(sheets), *flat(sheets),
+                              n, ints([c[0] for c in copies]), ints([c[1] for c in copies]), ints([c[2] for c in copies]),
+                              angle, tx, ty, C.byref(settings), C.byref(report))
+    return code, [(*c[:3], angle[k], tx[k], ty[k]) for k, c in enumerate(copies)], report
+
+
+def shape(rings, copy):
+    _, _, mirrored, angle, tx, ty = copy
+    s, c = math.sin(angle), math.cos(angle)
+    turn = lambda ring: [(c * (-x if mirrored else x) - s * y + tx, s * (-x if mirrored else x) + c * y + ty) for x, y in ring]
+    return Polygon(turn(rings[0]), [turn(r) for r in rings[1:]])
+
+
+def shapes(groups, copies):
+    return [shape(groups[c[0]], c) if c[1] >= 0 else None for c in copies]
+
+
+def shared(a, b, tol=0.01):
+    """Length of a's outline that lies on b's."""
+    return a.boundary.intersection(b.boundary.buffer(tol)).length
+
+
+def problem(groups, sheets, before, after, gap=0.0, edge_gap=0.0):
+    """What is wrong with a finished layout, or an empty text."""
+    old, new = shapes(groups, before), shapes(groups, after)
+    for s in range(len(sheets)):
+        on = [k for k, c in enumerate(after) if c[1] == s]
+        if not on:
+            continue
+        sheet = Polygon(sheets[s][0], sheets[s][1:])
+        x0, y0, x1, y1 = unary_union([old[k] for k in on]).bounds
+        for k in on:
+            if not sheet.buffer(-edge_gap + 0.01).covers(new[k]):
+                return f"copy {k} leaves its sheet"
+            b = new[k].bounds
+            if b[0] < x0 - 0.01 or b[1] < y0 - 0.01 or b[2] > x1 + 0.01 or b[3] > y1 + 0.01:
+                return f"copy {k} leaves the box around the parts"
+            for j in on:
+                if j < k and (new[k].distance(new[j]) < gap - 0.01 or new[k].intersection(new[j]).area > 0.05):
+                    return f"copies {j} and {k} are too close"
+    for k, (a, b) in enumerate(zip(before, after)):
+        if a[:3] != b[:3] or (a[1] < 0 and a != b):
+            return f"copy {k} changed sheet, group or mirror"
+    return ""
+
+
+def contact(groups, copies):
+    s = [p for p in shapes(groups, copies) if p is not None]
+    return sum(shared(a, b) for i, a in enumerate(s) for b in s[:i])
+
+
+def squares(groups, copies, group, side):
+    """Copies of a right triangle that lie with another one as a square."""
+    s = [shape(groups[c[0]], c) for c in copies if c[0] == group]
+    return sum(any(a is not b and abs(a.union(b).area - side * side) < 1 and abs(box(*a.union(b).bounds).area - side * side) < 1
+                   for b in s) for a in s)
+
+
+def triangle_job():
+    """The parts of the triangle job on 1500 x 1250: rectangles packed, the twelve right triangles alone and apart."""
+    q = math.pi / 2
+    groups = [[rect(400, 300)], [rect(300, 200)], [[(0, 0), (200, 0), (0, 200)]], [rect(300, 100)]]
+    copies = [(0, 0, 0, 0.0, 400.0 * (k % 2), 300.0 * (k // 2)) for k in range(6)]
+    copies += [(1, 0, 0, q, 1000.0, 300.0 * k) for k in range(3)] + [(1, 0, 0, 0.0, 300.0 * k, 900.0) for k in range(3)]
+    copies += [(3, 0, 0, 0.0, 300.0 * k, 1100.0) for k in range(2)]
+    copies += [(3, 0, 0, q, 1400.0 + 100 * (k % 2), 510.0 + 300 * (k // 2)) for k in range(4)]
+    for k in range(5):
+        copies += [(2, 0, 0, 0.0, 1085.0, 5.0 + 220 * k), (2, 0, 0, math.pi, 1300.0, 220.0 + 220 * k)]
+    copies += [(2, 0, 0, 0.0, 1300.0, 5.0), (2, 0, 0, 0.0, 1300.0, 300.0)]
+    return groups, [[rect(1500, 1250)]], copies
+
+
+def direct():
+    groups, sheets, copies = triangle_job()
+    start = [shape(groups[c[0]], c) for c in copies]
+    assert all(a.intersection(b).area < 1e-6 for i, a in enumerate(start) for b in start[:i]), "the test layout overlaps"
+    assert squares(groups, copies, 2, 200) == 0 and Polygon(sheets[0][0]).covers(unary_union(start))
+    for name, rotations, want in (("any angle", None, 12), ("4 rotations", [4, 4, 4, 4], 12), ("triangles with 2 rotations", [4, 4, 2, 4], 12)):
+        code, out, r = tidy(groups, sheets, copies, rotations)
+        text = problem(groups, sheets, copies, out)
+        paired = squares(groups, out, 2, 200)
+        check(code > 0 and not text and paired == want and contact(groups, out) > contact(groups, copies) + 1000,
+              f"triangle job, {name}: {paired} of 12 triangles lie as squares, shared length "
+              f"{contact(groups, copies):.0f} -> {contact(groups, out):.0f} {text}")
+        if rotations:
+            check(all(abs(c[3] * rotations[c[0]] / (2 * math.pi) - round(c[3] * rotations[c[0]] / (2 * math.pi))) < 1e-9 for c in out),
+                  f"triangle job, {name}: only whole steps")
+        check(tidy(groups, sheets, copies, rotations)[1] == out, f"triangle job, {name}: same input, same output")
+    code, fixed, r = tidy(groups, sheets, copies, [4, 4, 1, 4])
+    check(not problem(groups, sheets, copies, fixed) and all(a[3] == b[3] for a, b in zip(copies, fixed) if a[0] == 2),
+          "triangle job, triangles with 1 rotation of their own: none of them turns")
+    upright = [(c[0], 0, 0, 0.0, 10 + 310.0 * (k % 4), 10 + 240.0 * (k // 4)) for k, c in enumerate(c for c in copies if c[0] > 1)]
+    code, out, r = tidy(groups, sheets, upright, [1, 1, 1, 1])
+    check(not problem(groups, sheets, upright, out) and all(c[3] == 0.0 for c in out) and squares(groups, out, 2, 200) == 0,
+          f"1 rotation for all: no part turns, {code} copies moved")
+
+    # distance between parts and to the sheet edge
+    for gap, edge in ((5.0, 0.0), (5.0, 8.0), (0.0, 8.0)):
+        inner = [(c[0], c[1], c[2], c[3], 10 + 0.97 * c[4], 10 + 0.97 * c[5]) for c in copies]
+        small = [[[(0.9 * x, 0.9 * y) for x, y in ring] for ring in g] for g in groups]
+        code, out, r = tidy(small, sheets, inner, [4] * 4, gap=gap, edge_gap=edge)
+        text = problem(small, sheets, inner, out, gap, edge)
+        check(code >= 0 and not text and r.contact_after >= r.contact_before,
+              f"distance {gap:g}, to the edge {edge:g}: kept, {code} copies moved, shared {r.contact_before:.0f} -> {r.contact_after:.0f} {text}")
+
+    # holes in parts and in the sheet, mirrored copies, copies that are not placed
+    frame = [rect(300, 300), rect(200, 200, 50, 50)[::-1]]
+    ell = [(0, 0), (200, 0), (200, 80), (80, 80), (80, 240), (0, 240)]
+    groups = [frame, [rect(90, 60)], [ell], [[(0, 0), (160, 0), (0, 120)]]]
+    sheets = [[rect(1000, 700), rect(120, 120, 600, 300)[::-1]], [rect(1000, 700)]]
+    copies = [(0, 0, 0, 0.0, 10.0, 10.0), (0, 0, 0, 0.0, 320.0, 0.0), (1, 0, 0, 0.0, 70.0, 80.0), (1, 0, 0, 0.3, 640.0, 480.0),
+              (1, 0, 0, 0.0, 800.0, 40.0), (2, 0, 1, 0.0, 460.0, 400.0), (2, 0, 0, 0.0, 20.0, 420.0), (2, 0, 1, math.pi, 740.0, 690.0),
+              (3, 0, 1, 0.0, 990.0, 300.0), (3, 0, 0, 0.0, 760.0, 150.0), (3, -1, 0, 0.5, 7.0, 9.0),
+              (2, 1, 0, 0.0, 30.0, 30.0), (2, 1, 0, 0.0, 400.0, 300.0), (3, 1, 0, 0.0, 700.0, 100.0), (3, 1, 1, 0.0, 900.0, 500.0)]
+    start = shapes(groups, copies)
+    for i, a in enumerate(start):
+        for j, b in enumerate(start[:i]):
+            assert not a or not b or copies[i][1] != copies[j][1] or a.intersection(b).area < 1e-6, f"the test layout overlaps: {j}, {i}"
+        assert not a or Polygon(sheets[copies[i][1]][0], sheets[copies[i][1]][1:]).covers(a), f"the test layout leaves the sheet: {i}"
+    code, out, r = tidy(groups, sheets, copies)
+    text = problem(groups, sheets, copies, out)
+    check(code > 0 and not text and out[10] == copies[10] and contact(groups, [c for c in out if c[1] == 0]) > contact(groups, [c for c in copies if c[1] == 0]),
+          f"holes, mirrored copies and two sheets: {code} copies moved, shared {r.contact_before:.0f} -> {r.contact_after:.0f} {text}")
+    check(tidy(groups, sheets, copies)[1] == out, "holes, mirrored copies and two sheets: same input, same output")
+    check(all(a == b for a, b in zip(copies, tidy(groups, sheets, [(*c[:1], -1, *c[2:]) for c in copies])[1][0:0])) and
+          tidy(groups, sheets, [(c[0], -1, *c[2:]) for c in copies])[0] == 0, "copies without a sheet stay")
+    check(tidy(groups, sheets, copies, struct_size=8)[0] < 0 and tidy([], [], [])[0] == 0, "a short settings struct is refused, an empty layout is fine")
+    # a tight layout has nothing to gain and stays as it is
+    grid = [(0, 0, 0, 0.0, 100.0 * (k % 5), 50.0 * (k // 5)) for k in range(20)]
+    code, out, r = tidy([[rect(100, 50)]], [[rect(500, 200)]], grid)
+    check(code == 0 and out == grid, "a full grid of rectangles stays as it is")
+
+
+class Job:
+    def __init__(self, sheets, groups):
+        """groups: (rings, copies, rotations)"""
+        self.p, self.groups = P(lib.on_nest_create()), groups
+        for rings in sheets:
+            assert lib.on_nest_add_sheet(self.p, 0, *self.rings(rings)) >= 0
+        for rank, (rings, copies, rotations) in enumerate(groups):
+            assert lib.on_nest_add_group(self.p, 0, *self.rings(rings), copies, rotations, rank) >= 0
+
+    @staticmethod
+    def rings(rings):
+        closed = [[(*p, 0.0) for p in r + r[:1]] for r in rings]
+        return len(closed), ints([len(r) for r in closed]), dbls([v for r in closed for p in r for v in p])
+
+    def __del__(self):
+        lib.on_nest_destroy(self.p)
+
+    def solve(self, **changes):
+        s = Nfp(C.sizeof(Nfp), 4, 1, 3, 10, 10, 20, 1, 0, 1, 1, 0, 0, 0, 0.0, 0.0, 360.0)
+        for k, v in changes.items():
+            setattr(s, k, v)
+        return lib.on_nest_solve_nfp(self.p, C.byref(s))
+
+    def polygons(self):
+        n = -lib.on_nest_result(self.p, 0, None, None, None)
+        group, sheet, at = ints([0] * n), ints([0] * n), (Placement * max(1, n))()
+        lib.on_nest_result(self.p, n, group, sheet, at)
+        out = []
+        for g, s, a in zip(group[:n], sheet[:n], at[:n]):
+            turn = lambda ring: [(a.m00 * x + a.m01 * y + a.tx, a.m10 * x + a.m11 * y + a.ty) for x, y in ring]
+            rings = self.groups[g][0]
+            out.append((g, s, Polygon(turn(rings[0]), [turn(r) for r in rings[1:]]), math.degrees(math.atan2(a.m10, a.m00))))
+        return out
+
+
+def layout_problem(before, after, sheet, step=None):
+    if [p[:2] for p in before] != [p[:2] for p in after]:
+        return "sheets changed"
+    for s in set(p[1] for p in after):
+        new = [p[2] for p in after if p[1] == s]
+        x0, y0, x1, y1 = unary_union([p[2] for p in before if p[1] == s]).bounds
+        for k, a in enumerate(new):
+            b = a.bounds
+            if b[0] < x0 - 0.01 or b[1] < y0 - 0.01 or b[2] > x1 + 0.01 or b[3] > y1 + 0.01 or not sheet.buffer(0.01).covers(a):
+                return "a part leaves the box around the parts"
+            if any(a.intersection(c).area > 0.05 for c in new[:k]):
+                return "parts overlap"
+    if step and any(abs(p[3] / step - round(p[3] / step)) > 1e-6 for p in after):
+        return "an angle is no whole step"
+    return ""
+
+
+def length_shared(polygons, sheet=None):
+    """Length the parts share with each other and, given a sheet, with its edge."""
+    return sum(shared(a[2], b[2]) for i, a in enumerate(polygons) for b in polygons[:i] if a[1] == b[1]) + \
+        (sum(shared(a[2], sheet) for a in polygons) if sheet else 0.0)
+
+
+def jobs():
+    sheet = [rect(1500, 1250)]
+    parts = [([rect(400, 300)], 6, 0), ([rect(300, 200)], 8, 0), ([[(0, 0), (200, 0), (0, 200)]], 12, 0), ([rect(300, 100)], 6, 0)]
+    plain, done = Job([sheet], parts), Job([sheet], parts)
+    check(plain.solve() == 1 and done.solve(tidy=1) == 1, "NFP: triangle job solved with and without the finish")
+    a, b = plain.polygons(), done.polygons()
+    text = layout_problem(a, b, Polygon(sheet[0]))
+    lone = lambda polygons: 12 - sum(any(p is not q and abs(p[2].union(q[2]).area - 40000) < 1 and abs(box(*p[2].union(q[2]).bounds).area - 40000) < 1
+                                         for q in polygons if q[0] == 2) for p in polygons if p[0] == 2)
+    on = Polygon(sheet[0])
+    check(not text and length_shared(b, on) >= length_shared(a, on) and lone(b) <= lone(a),
+          f"NFP: same sheets and box, triangles alone {lone(a)} -> {lone(b)}, shared length {length_shared(a, on):.0f} -> {length_shared(b, on):.0f} {text}")
+    again = Job([sheet], parts)
+    again.solve(tidy=1)
+    check([p[2].wkt for p in again.polygons()] == [p[2].wkt for p in b], "NFP: same seed, same tidy layout")
+    one = [(r, n - 2 * (k < 2), 1 if k == 2 else 0) for k, (r, n, _) in enumerate(parts)]
+    fixed = Job([sheet], one)
+    fixed.solve(tidy=1)
+    check(all(abs(p[3]) < 1e-9 and p[1] == 0 for p in fixed.polygons() if p[0] == 2) and not layout_problem(fixed.polygons(), fixed.polygons(), Polygon(sheet[0])),
+          "NFP: triangles with one rotation of their own keep it")
+    ordered, same = Job([sheet], parts), Job([sheet], parts)
+    ordered.solve(input_order=1)
+    same.solve(input_order=1, tidy=1)
+    check([p[2].wkt for p in ordered.polygons()] == [p[2].wkt for p in same.polygons()], "NFP: a fixed input order is left as it is")
+    spaced, tidied = Job([sheet], parts), Job([sheet], parts)
+    spaced.solve(spacing=5.0)
+    tidied.solve(spacing=5.0, tidy=1)
+    b = tidied.polygons()
+    close = min(p[2].distance(q[2]) for i, p in enumerate(b) for q in b[:i] if p[1] == q[1])
+    check(not layout_problem(spaced.polygons(), b, Polygon(sheet[0])) and close > 4.99, f"NFP, spacing 5: parts keep {close:.3f}")
+
+    # result of another engine: on_nest_set_result, on_nest_assemble, on_nest_tidy
+    job = Job([sheet], [([rect(300, 200)], 4, 0), ([[(0, 0), (200, 0), (0, 200)]], 4, 0)])
+    tx = [0, 300, 0, 300, 700, 950, 700, 950]
+    ty = [0, 0, 200, 200, 10, 30, 400, 420]
+    flat = (C.c_void_p * 16)()
+    assert lib.on_nest_flatten(job.p, 0, flat) >= 0
+    assert lib.on_nest_set_result(job.p, 0, dbls(tx), dbls(ty), dbls([0.0] * 8), ints([0] * 8), 1) >= 0
+    lib.on_nest_assemble(job.p)
+    a = job.polygons()
+    settings, report = Tidy(C.sizeof(Tidy), 0, 1, 0, 0.0, 0.0, 0.0, 0.0), Report()
+    code = lib.on_nest_tidy(job.p, C.byref(settings), 4, C.byref(report))
+    b = job.polygons()
+    text = layout_problem(a, b, Polygon(sheet[0]), 90)
+    check(code > 0 and not text and length_shared(b) > length_shared(a) + 500 and report.contact_after > report.contact_before,
+          f"job of another engine: {code} copies moved, shared length {length_shared(a):.0f} -> {length_shared(b):.0f} {text}")
+
+
+def main():
+    direct()
+    jobs()
+    print("passed" if not bad else f"{bad} failed")
+    return bad > 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
