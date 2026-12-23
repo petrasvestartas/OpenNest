@@ -666,8 +666,10 @@ struct Geometry::Impl {
         // knows nothing of it, cannot stand in.
         const auto& moved=*shapes.at(moving);
         const bool hollow=shapes.at(fixed)->holds(moved.max_x-moved.min_x,moved.max_y-moved.min_y);
+        const auto& held=*shapes.at(fixed);
+        const bool reverse_hollow=moved.holds(held.max_x-held.min_x,held.max_y-held.min_y);
         {std::lock_guard<std::mutex> lock(mutex);auto i=cache.find(key);if(i!=cache.end()){++hits;return i->second;}
-            auto reverse=hollow?cache.end():cache.find({moving,fixed});
+            auto reverse=(hollow||reverse_hollow)?cache.end():cache.find({moving,fixed});
             if(reverse!=cache.end()) {
                 auto reflected=std::make_shared<Paths64>(*reverse->second);
                 for(auto& ring:*reflected)for(auto& p:ring){p.x=-p.x;p.y=-p.y;}
@@ -675,6 +677,15 @@ struct Geometry::Impl {
             }
         }
         if(stopped(stop))return {};
+        if(reverse_hollow&&!hollow) {
+            // The fixed shape fits a hole of the moving one: always the mirror image of the pair with the hole
+            // cut out, whichever of the two is asked for first.
+            auto base=nfp(moving,fixed,stop);if(!base)return {};
+            auto reflected=std::make_shared<Paths64>(*base);
+            for(auto& ring:*reflected)for(auto& p:ring){p.x=-p.x;p.y=-p.y;}
+            std::lock_guard<std::mutex> lock(mutex);++hits;
+            return cache.emplace(key,std::shared_ptr<const Paths64>(reflected)).first->second;
+        }
         if(static_cast<size_t>(fixed)<variants.size()&&turns[fixed]!=0) {
             // NFP(R^k F, m) = R^k NFP(F, R^-k m): reuse the family's result when R^-k m is itself a variant.
             const int k=turns[fixed],counterpart=turned[canon[moving]][(turns[moving]-k+4)%4];
@@ -688,8 +699,8 @@ struct Geometry::Impl {
         const auto& a=hollow?shapes.at(fixed)->hollow_pieces():shapes.at(fixed)->pieces();if(stopped(stop))return {};
         const auto& b=shapes.at(moving)->pieces();
         Paths64 sums;
-        // Bulk outer convolution is conservative for holed shapes. Separate cavity
-        // contacts below bypass this pruning and use the unchanged full material validator.
+        // The bulk outline (holes filled) is conservative for holed shapes; only the holes the moving shape
+        // fits into are cut out. Every position still passes the unchanged full material validator.
         for(const auto& x:a) {
             Paths64 row;
             for(const auto& y:b) {
