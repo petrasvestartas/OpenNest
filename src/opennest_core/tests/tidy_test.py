@@ -352,7 +352,7 @@ class NfpParams(C.Structure):
 
 
 class NfpOptions(C.Structure):
-    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy".split()]
+    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks".split()]
 
 
 def options_struct():
@@ -374,10 +374,12 @@ def options_struct():
                              C.byref(options) if options else None, tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
         return rc, list(sid), [v.hex() for v in (*tx, *ty, *an)], [(q, tx[k], ty[k], an[k]) for k, q in enumerate(idx) if sid[k] >= 0]
 
-    check(C.sizeof(NfpOptions) == 24 and NfpOptions.skipHoles.offset == 16 and NfpOptions.tidy.offset == 20, "NfpOptions: skipHoles at 16, tidy at 20")
+    check(C.sizeof(NfpOptions) == 28 and NfpOptions.skipHoles.offset == 16 and NfpOptions.tidy.offset == 20 and
+          NfpOptions.blocks.offset == 24, "NfpOptions: skipHoles at 16, tidy at 20, blocks at 24")
     plain = nest(None)
     # a short struct says nothing about the fields behind its end, whatever lies there in memory
-    same = all(nest(NfpOptions(size, 0, 0, 0, hole, 1))[:3] == plain[:3] for size, hole in ((8, 1), (12, 1), (16, 1), (20, 0)))
+    same = all(nest(NfpOptions(size, 0, 0, 0, hole, 1, 1))[:3] == plain[:3] for size, hole in ((8, 1), (12, 1), (16, 1), (20, 0)))
+    check(nest(NfpOptions(24, 0, 0, 0, 0, 0, 1))[:3] == plain[:3], "NfpOptions of 24 bytes: blocks behind its end is not read")
     check(plain[0] == n and same, "NfpOptions of 8, 12, 16 and 20 bytes: the layout of a call without options")
     check(nest(NfpOptions(24, 0, 0, 0, 0, 0))[:3] == plain[:3], "NfpOptions of 24 bytes with tidy 0: the same layout")
     check(nest(NfpOptions(4, 0, 0, 0, 0, 0))[0] == -1, "NfpOptions of 4 bytes is refused")
@@ -394,6 +396,80 @@ def options_struct():
     check(done[:2] == plain[:2] and done[2] != plain[2] and not text and length_shared(b, on) > length_shared(a, on),
           f"NfpOptions of 24 bytes with tidy 1: same sheets, shared length {length_shared(a, on):.0f} -> {length_shared(b, on):.0f} {text}")
     check(nest(NfpOptions(24, 0, 0, 0, 0, 1))[2] == done[2], "tidy 1: same seed, same layout")
+
+
+def blocks():
+    """NfpOptions.blocks: two equal parts are also offered to the search as one block. One position per copy comes
+    back, the layout is valid, rotation limits and the distance hold, and it is never on more sheets."""
+    sheet = rect(1200, 800)
+    tri, trap = [(0, 0), (240, 0), (0, 160)], [(0, 0), (300, 0), (240, 120), (60, 120)]
+    straight = [(rect(300, 200), 6, 0), (rect(200, 100), 6, 0), (tri, 6, 0), (trap, 6, 0)]     # second nest of cut_lines.ghx
+
+    def nest(parts, seed, options, spacing=0.0, generations=6):
+        n = sum(q for _, q, _ in parts)
+        par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=seed, curveTolerance=0.1,
+                        clipperScale=1e5, spacing=spacing, rotationLimit=360, clipByRects=1, exploreConcave=1, mode=1,
+                        generations=generations, useParallel=1, edgeSamples=-1, tryAllRotations=1, exactNfp=1,
+                        stagnationGens=30, smartRotations=1)        # as the plug-ins call the engine
+        tx, ty, an = ((D * n)() for _ in range(3))
+        sid, idx = (C.c_int * n)(), (C.c_int * n)()
+        ns, fit = C.c_int(), D()
+        rc = lib.nfp_nest_ex(len(parts), ints([len(r) for r, _, _ in parts]), dbls([v for r, _, _ in parts for p in r for v in p]),
+                             ints([q for _, q, _ in parts]), ints([t for _, _, t in parts]), ints([0] * len(parts)), ints([]), dbls([]),
+                             3, ints([4] * 3), dbls([v for p in sheet for v in p] * 3), ints([0] * 3), ints([]), dbls([]),
+                             C.byref(par), C.byref(options), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+        order = [k for k, (_, q, _) in enumerate(parts) for _ in range(q)]
+        placed = [(order[k], sid[k], affinity.translate(affinity.rotate(Polygon(parts[order[k]][0]), an[k], origin=(0, 0)), tx[k], ty[k]),
+                   an[k]) for k in range(n) if sid[k] >= 0]
+        return rc, placed, list(idx) == order, [v.hex() for v in (*tx, *ty, *an)]
+
+    def wrong(placed, spacing=0.0):
+        on = Polygon(sheet).buffer(0.01)
+        for k, (_, s, a, _) in enumerate(placed):
+            if not on.covers(a):
+                return "a part leaves its sheet"
+            for _, t, b, _ in placed[:k]:
+                if s == t and (overlap(a, b) > 0.05 or a.distance(b) < spacing - 0.01):
+                    return "parts overlap or are too close"
+        return ""
+
+    def size(placed):
+        last = max(s for _, s, _, _ in placed)
+        return len({s for _, s, _, _ in placed}), max(a.bounds[2] for _, s, a, _ in placed if s == last)
+
+    off, on_ = NfpOptions(28, 0, 0, 0, 0, 0, 0), NfpOptions(28, 0, 0, 0, 0, 0, 1)
+    sheets_plain = sheets_blocks = 0
+    for seed in (1, 2, 3, 30):
+        rc0, plain, _, _ = nest(straight, seed, off)
+        rc1, both, in_order, _ = nest(straight, seed, on_)
+        text = wrong(both)
+        check(rc0 == 24 and rc1 == 24 and len(both) == 24 and in_order and not text and size(both)[0] <= size(plain)[0],
+              f"blocks, seed {seed}: 24 placed, sheets {size(plain)[0]} -> {size(both)[0]}, length {size(plain)[1]:.0f} -> {size(both)[1]:.0f} {text}")
+        sheets_plain += size(plain)[0]
+        sheets_blocks += size(both)[0]
+    check(sheets_blocks < sheets_plain, f"blocks: fewer sheets over four seeds ({sheets_plain} -> {sheets_blocks})")
+    check(nest(straight, 2, on_)[3] == nest(straight, 2, on_)[3], "blocks: same seed, same layout")
+
+    # rotation limits: a triangle that may not turn cannot make a rectangle with a turned copy; with two steps it can
+    for steps, allowed in ((1, (0.0,)), (2, (0.0, 180.0))):
+        limited = [(rect(300, 200), 6, 0), (tri, 7, steps), (trap, 6, steps)]      # 7: one triangle stays single
+        rc, placed, in_order, _ = nest(limited, 1, on_)
+        angles = sorted({round(a % 360.0, 6) % 360.0 for g, _, _, a in placed if g > 0})
+        text = wrong(placed)
+        check(rc == 19 and in_order and not text and all(any(abs(a - b) < 1e-6 for b in allowed) for a in angles),
+              f"blocks, {steps} step(s) for triangles and trapezoids: 19 placed, angles {angles} {text}")
+
+    # the distance between parts holds inside a block too
+    rc, placed, _, _ = nest(straight, 1, on_, spacing=5.0)
+    close = min(a.distance(b) for k, (_, s, a, _) in enumerate(placed) for _, t, b, _ in placed[:k] if s == t)
+    check(rc == 24 and not wrong(placed, 5.0) and close > 4.99, f"blocks, distance 5: parts keep {close:.3f}")
+
+    # not with a fixed input order
+    fixed = nest(straight, 1, NfpOptions(28, 1, 0, 0, 0, 0, 0))
+    check(nest(straight, 1, NfpOptions(28, 1, 0, 0, 0, 0, 1))[3] == fixed[3], "blocks with input order: the layout without blocks")
+    # nothing to pair: the usual search with all its work
+    lone = [(rect(300, 200), 6, 0), (rect(200, 100), 6, 0), (tri, 1, 0)]
+    check(nest(lone, 1, on_)[3] == nest(lone, 1, off)[3], "blocks, no part to pair: the layout without blocks")
 
 
 def round_parts():
@@ -452,6 +528,7 @@ def main():
     direct()
     jobs()
     round_parts()
+    blocks()
     options_struct()
     print("passed" if not bad else f"{bad} failed")
     return bad > 0

@@ -126,6 +126,13 @@ typedef struct NfpOptions {
     // as a rectangle). No part leaves the box around the parts of its sheet: sheets and used length stay. Rotation
     // limits hold. Not with inputOrder and not in mode 0.
     int tidy;
+    // bool. Pairs before the search (default: false). True: two copies of a part that fill a box together much
+    // better than one alone (two right triangles as a rectangle, two L as a block) are also offered to the search
+    // as one part. A sixth of the generations or of the time budget is taken from the usual search for the job with
+    // these blocks (a third of the generations there, which cost less), and the layout with fewer parts left out, then fewer sheets, then the shorter last sheet is
+    // returned. The output is one position per copy as always. Rotation limits hold. Parts with holes are not
+    // paired. Without such parts the usual search runs with all its work. Not with inputOrder and not in mode 0.
+    int blocks;
 } NfpOptions;
 
 // nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`

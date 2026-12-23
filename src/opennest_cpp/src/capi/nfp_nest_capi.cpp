@@ -37,6 +37,8 @@ static_assert(offsetof(NfpOptions, simplifiedSearch) == 8, "NfpOptions layout ch
 static_assert(offsetof(NfpOptions, extendedSearch) == 12, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, skipHoles) == 16, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, tidy) == 20, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, blocks) == 24, "NfpOptions layout changed");
+static_assert(sizeof(NfpOptions) == 28, "NfpOptions layout changed");
 #endif
 
 namespace {
@@ -123,6 +125,8 @@ NestConfig toConfig(const NfpParams* p) {
 std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
 std::vector<int> g_lastOrder;          // see readOutputs
 std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
+bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
+                                       // so the live preview keeps the layout before it
 bool g_inStage = false;                // true while simplifiedSearch runs its two solves
 
 // Build the part/sheet NFPs into the context from the flat C arrays. Returns the
@@ -258,6 +262,7 @@ int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart,
 
 // Update the live-preview snapshot from the current best layout.
 void updateSnapshot(const NestingContext& rc, const std::vector<int>& instancePart) {
+    if (g_quiet) return;
     std::lock_guard<std::mutex> lock(g_snap.mtx);
     size_t n = rc.Polygons.size();
     g_snap.tx.assign(n, 0); g_snap.ty.assign(n, 0); g_snap.angle.assign(n, 0);
@@ -625,6 +630,157 @@ static void tidyOutputs(int part_count, const int* pvc, const double* pxy, const
     }
 }
 
+// Pairs before the search: the job once as it is and once with two copies of a part as one block, half of the work
+// each, and the better layout. Returns -2 when no part offers a block.
+static int blocksSolve(int part_count, const int* pvc, const double* pxy, const int* pqty, const int* prot,
+                       const int* phc, const int* phvc, const double* phxy, int sheet_count, const int* svc,
+                       const double* sxy, const int* shc, const int* shvc, const double* shxy,
+                       const NfpParams* params, const NfpOptions* options, double* out_tx, double* out_ty,
+                       double* out_angle, int* out_sheet_id, int* out_part_index, int* out_n_sheets, double* out_fitness) {
+    constexpr double kRad = 3.14159265358979323846 / 180.0;
+    constexpr double kGain = 0.05;       // a block must fill its box by this much more than the part alone
+    struct Stand { int part; bool block; on_core::PairBlock pair; };
+    std::vector<Stand> stands;
+    std::vector<int> vc, qty, rot, hc, hvc;
+    std::vector<double> xy, hxy;
+    std::vector<std::vector<double>> outlines(part_count);
+    const double *at = pxy, *hole_at = phxy;
+    const int* hole_size = phvc;
+    int total = 0, blocks = 0;
+    for (int i = 0; i < part_count; i++) {
+        const int holes = phc ? phc[i] : 0, own = prot ? prot[i] : 0;
+        outlines[i].assign(at, at + 2 * pvc[i]);
+        at += 2 * pvc[i];
+        total += pqty[i];
+        on_core::PairBlock pair;
+        if (pqty[i] >= 2 && holes == 0 && pvc[i] <= 64) {
+            on_core::TidyGroup group;
+            group.rings.push_back(outlines[i]);
+            group.rotations = own > 0 ? own : std::max(1, params->rotations);
+            pair = on_core::pair_block(group, std::max(0.0, params->spacing));
+            if (pair.ok && !(pair.fill >= pair.single_fill + kGain)) pair.ok = false;
+            if (pair.outline.size() < 6) pair.ok = false;
+        }
+        const auto add = [&](const std::vector<double>& ring, int count, int with_holes) {
+            vc.push_back(static_cast<int>(ring.size() / 2));
+            xy.insert(xy.end(), ring.begin(), ring.end());
+            qty.push_back(count);
+            rot.push_back(own);
+            hc.push_back(with_holes);
+        };
+        if (pair.ok) {
+            blocks++;
+            add(pair.outline, pqty[i] / 2, 0);
+            stands.push_back({i, true, pair});
+            if (pqty[i] % 2) { add(outlines[i], 1, 0); stands.push_back({i, false, {}}); }
+        } else {
+            add(outlines[i], pqty[i], holes);
+            stands.push_back({i, false, {}});
+        }
+        for (int h = 0; h < holes; h++) {
+            const int n = *hole_size++;
+            if (!pair.ok) { hvc.push_back(n); hxy.insert(hxy.end(), hole_at, hole_at + 2 * n); }
+            hole_at += 2 * n;
+        }
+    }
+    if (blocks == 0) return -2;
+
+    NfpOptions inner = *options;
+    inner.blocks = 0;
+    inner.tidy = 0;
+    NfpParams half_a = *params, half_b = *params;
+    // The job with blocks has about half the parts, so one of its generations costs less than half of a usual one:
+    // a third of the generations there is paid with a sixth of the usual ones.
+    half_b.generations = std::max(1, params->generations / 3);
+    half_a.generations = std::max(1, params->generations - (params->generations + 5) / 6);
+    half_b.timeBudgetSecs = params->timeBudgetSecs / 6.0;
+    half_a.timeBudgetSecs = params->timeBudgetSecs - half_b.timeBudgetSecs;
+
+    // Parts left out, sheets, and how far the parts reach on the last sheet.
+    struct Rank { int left = 0, sheets = 0; double length = 0, fitness = 0; };
+    const auto rank = [&](const double* tx, const double* ty, const double* angle, const int* sheet, double fitness) {
+        Rank r;
+        r.fitness = fitness;
+        int last = -1;
+        for (int k = 0; k < total; k++) { if (sheet[k] < 0) r.left++; last = std::max(last, sheet[k]); }
+        std::vector<char> used(static_cast<size_t>(std::max(0, last + 1)), 0);
+        int k = 0;
+        for (int i = 0; i < part_count; i++)
+            for (int c = 0; c < pqty[i]; c++, k++) {
+                if (sheet[k] < 0) continue;
+                used[sheet[k]] = 1;
+                if (sheet[k] != last) continue;
+                const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
+                for (size_t v = 0; v + 1 < outlines[i].size(); v += 2)
+                    r.length = std::max(r.length, co * outlines[i][v] - si * outlines[i][v + 1] + tx[k]);
+            }
+        for (char u : used) r.sheets += u;
+        return r;
+    };
+
+    const int rc_a = nfp_nest_ex(part_count, pvc, pxy, pqty, prot, phc, phvc, phxy, sheet_count, svc, sxy, shc, shvc, shxy,
+                                 &half_a, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index, out_n_sheets,
+                                 out_fitness);
+    if (rc_a < 0 || g_cancel.load()) return rc_a;
+    const Rank plain = rank(out_tx, out_ty, out_angle, out_sheet_id, out_fitness ? *out_fitness : 0.0);
+
+    int n = 0;
+    for (int q : qty) n += q;
+    std::vector<double> tx(n), ty(n), angle(n);
+    std::vector<int> sheet(n, -1), index(n, -1);
+    int sheets_b = 0;
+    double fit_b = 0;
+    const bool any_hole = std::any_of(hc.begin(), hc.end(), [](int h) { return h > 0; });
+    struct Quiet {
+        double fitness = g_fitness;
+        Quiet() { g_quiet = true; }
+        ~Quiet() { g_quiet = false; g_fitness = fitness; }
+    } quiet;
+    const int rc_b = nfp_nest_ex(static_cast<int>(vc.size()), vc.data(), xy.data(), qty.data(), rot.data(),
+                                 any_hole ? hc.data() : nullptr, any_hole ? hvc.data() : nullptr,
+                                 any_hole ? hxy.data() : nullptr, sheet_count, svc, sxy, shc, shvc, shxy,
+                                 &half_b, &inner, tx.data(), ty.data(), angle.data(), sheet.data(), index.data(),
+                                 &sheets_b, &fit_b);
+    if (rc_b < 0) return rc_a;
+
+    // one entry per copy again, part after part
+    std::vector<double> bx(total), by(total), ba(total);
+    std::vector<int> bs(total, -1);
+    std::vector<int> first(part_count, 0), filled(part_count, 0);
+    for (int i = 1; i < part_count; i++) first[i] = first[i - 1] + pqty[i - 1];
+    int k = 0, placed = 0;
+    for (size_t j = 0; j < stands.size(); j++)
+        for (int c = 0; c < qty[j]; c++, k++) {
+            const Stand& st = stands[j];
+            const auto put = [&](double a, double x, double y) {
+                const int to = first[st.part] + filled[st.part]++;
+                a = std::fmod(a, 360.0);
+                if (a < 0) a += 360.0;
+                ba[to] = a; bx[to] = x; by[to] = y; bs[to] = sheet[k];
+                placed += sheet[k] >= 0;
+            };
+            if (!st.block) { put(angle[k], tx[k], ty[k]); continue; }
+            const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
+            put(angle[k] + st.pair.angle / kRad, tx[k], ty[k]);
+            put(angle[k] + (st.pair.angle + st.pair.turn) / kRad, tx[k] + co * st.pair.dx - si * st.pair.dy,
+                ty[k] + si * st.pair.dx + co * st.pair.dy);
+        }
+    const Rank both = rank(bx.data(), by.data(), ba.data(), bs.data(), fit_b);
+    const bool better = both.left != plain.left ? both.left < plain.left
+                      : both.sheets != plain.sheets ? both.sheets < plain.sheets
+                      : both.length <= plain.length + 1e-6 * (1.0 + plain.length);
+    if (!better) return rc_a;
+    k = 0;
+    for (int i = 0; i < part_count; i++)
+        for (int c = 0; c < pqty[i]; c++, k++) {
+            out_tx[k] = bx[k]; out_ty[k] = by[k]; out_angle[k] = ba[k]; out_sheet_id[k] = bs[k];
+            if (out_part_index) out_part_index[k] = i;
+        }
+    if (out_n_sheets) *out_n_sheets = sheets_b;
+    if (out_fitness) *out_fitness = fit_b;
+    return placed;
+}
+
 // ============================================================================
 
 NFP_API int nfp_nest_ex(
@@ -658,7 +814,8 @@ NFP_API int nfp_nest_ex(
         part_hole_counts = nullptr;    // a part that shows no hole offers no place in it
 
     if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, tidy) + sizeof(int)) && options->tidy != 0) {
-        NfpOptions plain = *options;
+        NfpOptions plain{};            // a caller of an older version hands over a shorter block
+        std::memcpy(&plain, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
         plain.tidy = 0;
         const int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
                                    part_hole_counts, part_hole_vertex_counts, part_hole_xy,
@@ -674,6 +831,18 @@ NFP_API int nfp_nest_ex(
         return rc;
     }
 
+    if (!g_inStage && params->mode != 0 && options &&
+        options->structSize >= static_cast<int>(offsetof(NfpOptions, blocks) + sizeof(int)) && options->blocks != 0 &&
+        options->inputOrder == 0) {
+        const int rc = blocksSolve(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                                   part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                                   sheet_count, sheet_vertex_counts, sheet_xy,
+                                   sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                                   params, options, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                                   out_n_sheets, out_fitness);
+        if (rc != -2) return rc;       // -2: no part offers a block, solve as usual
+    }
+
     if (!g_inStage && params->mode != 0 &&
         ((options && options->structSize >= static_cast<int>(offsetof(NfpOptions, simplifiedSearch) + sizeof(int)) &&
           options->simplifiedSearch != 0) || envNumber("NFP_X_SIMPLIFIEDSEARCH", 0) != 0)) {
@@ -687,12 +856,14 @@ NFP_API int nfp_nest_ex(
     }
 
     g_cancel = false;
-    g_progress = 0;
-    g_fitness = 0.0;
-    { std::lock_guard<std::mutex> lock(g_snap.mtx);
-      g_snap.placed = 0; g_snap.nSheets = 0;
-      g_snap.tx.clear(); g_snap.ty.clear(); g_snap.angle.clear();
-      g_snap.sheetId.clear(); g_snap.partIndex.clear(); }
+    if (!g_quiet) {
+        g_progress = 0;
+        g_fitness = 0.0;
+        std::lock_guard<std::mutex> lock(g_snap.mtx);
+        g_snap.placed = 0; g_snap.nSheets = 0;
+        g_snap.tx.clear(); g_snap.ty.clear(); g_snap.angle.clear();
+        g_snap.sheetId.clear(); g_snap.partIndex.clear();
+    }
 
     // In-generation budget/cancel enforcement: arm NfpWorker's deadline so the heavy loops
     // (NFP pair precompute, placeParts, compaction) can stop MID-generation. Previously the

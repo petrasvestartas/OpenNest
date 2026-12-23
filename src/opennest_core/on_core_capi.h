@@ -202,7 +202,9 @@ typedef struct on_nfp_settings {
     int all_rotations, exact_nfp, use_holes;             // bool. use_holes = 0: nothing is put into the holes of parts
     int simplify;            // no longer used: parts are never nested as convex hulls
     int input_order;         // bool: place the groups one after another by rank
-    int tidy;                // bool: when the search is done, loose parts are put where they touch most (on_tidy_layout)
+    int tidy;                // 1: when the search is done, loose parts are put where they touch most (on_tidy_layout).
+                             // 2: pairs before the search, two equal parts are also offered as one block
+                             // (NfpOptions.blocks). 3: both. 0: neither
     double spacing;
     double curve_tolerance;  // 0 = outlines as drawn. Exact mode drops vertices closer than 1 % of it to a line;
                              // without exact_nfp outlines are simplified by up to 4 times it and grown as much.

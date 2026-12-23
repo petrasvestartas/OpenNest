@@ -44,7 +44,7 @@ dbls = lambda v: (C.c_double * max(1, len(v)))(*v)
 
 
 class Options(C.Structure):
-    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy".split()]
+    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks".split()]
 
 
 class NpParams(C.Structure):
@@ -86,6 +86,15 @@ def cases():
     out["pairs"] = dict(parts=[dict(outer=ell, qty=8), dict(outer=[[0, 0], [250, 0], [330, 120], [80, 120]], qty=7),
                                dict(outer=[[0, 0], [260, 0], [0, 150]], qty=9), dict(outer=rect(180, 120), qty=6)],
                         sheets=[dict(outer=rect(1600, 1000), count=3)], rotations=4)
+    # the two nests of docs/components/files/cut_lines/cut_lines.ghx, which users see first
+    disc = [[60 + 60 * math.cos(math.pi * k / 30), 60 + 60 * math.sin(math.pi * k / 30)] for k in range(60)]
+    out["ghx:mixed"] = dict(parts=[dict(outer=q, qty=4, **h) for q, h in (
+        ([[0, 0], [300, 0], [300, 100], [100, 100], [100, 260], [0, 260]], {}), (rect(200, 160), {}), ([[0, 0], [200, 0], [100, 170]], {}),
+        (rect(260, 220), dict(holes=[[[50, 50], [50, 170], [210, 170], [210, 50]]])), (rect(80, 60), {}), (disc, {}))],
+        sheets=[dict(outer=rect(1200, 800), count=3)], rotations=4)
+    out["ghx:straight"] = dict(parts=[dict(outer=q, qty=6) for q in (
+        rect(300, 200), rect(200, 100), [[0, 0], [240, 0], [0, 160]], [[0, 0], [300, 0], [240, 120], [60, 120]])],
+        sheets=[dict(outer=rect(1200, 800), count=3)], rotations=4)
     return out
 
 
@@ -147,7 +156,11 @@ def solve_nfp(libs, case, seed, gap, a):
                        clipperScale=1e5, spacing=gap, sheetSpacing=gap / 2, rotationLimit=360, useHoles=1, mode=1,
                        generations=100000 if a.secs > 0 else a.generations, numSeeds=4, useParallel=1, timeBudgetSecs=a.secs,
                        edgeSamples=-1, compactionPasses=0, tryAllRotations=1, exactNfp=1, stagnationGens=-1)
-    opt = Options(C.sizeof(Options) if a.tidy else 16, 0, 0, a.extended, 0, a.tidy)
+    if a.plugin:       # as nest_job.cpp hands a job of the plug-ins to the engine
+        par.curveTolerance, par.sheetSpacing, par.clipByRects, par.exploreConcave = 0.1, 0, 1, 1
+        par.numSeeds, par.stagnationGens, par.smartRotations = 0, 30, 1
+    engine_blocks = int(a.blocks == 3)
+    opt = Options(C.sizeof(Options) if a.tidy or engine_blocks else 16, 0, 0, a.extended, 0, a.tidy, engine_blocks)
     tx, ty, an = ((C.c_double * n)() for _ in range(3))
     sid, idx, ns, fit = (C.c_int * n)(), (C.c_int * n)(), C.c_int(), C.c_double()
     outer, holes = flat_parts(P)
@@ -319,7 +332,7 @@ def unblocked(layout, stands):
 def solve(libs, case, solver, seed, a):
     """--blocks 0: the solver. 1: the job with blocks. 2: both with half of the work each, the better layout."""
     import copy
-    if not a.blocks:
+    if not a.blocks or a.blocks == 3:      # 3: NfpOptions.blocks, the engine does it
         return SOLVERS[solver](libs, case, seed, a.gap, a)
     job, stands = blocked(libs, case, a.gap)
     total = sum(p["qty"] for p in case["parts"])
@@ -462,6 +475,7 @@ def main():
     ap.add_argument("--pairs", type=int, default=1)
     ap.add_argument("--free", type=int, default=0, help="1: the finish may turn parts to any angle (collision solver without limits)")
     ap.add_argument("--blocks", type=int, default=0, help="1: pairs of equal parts as one block; 2: half the work plain, half with blocks, the better one")
+    ap.add_argument("--plugin", type=int, default=0, help="1: OpenNest2 with the engine settings of the plug-ins")
     ap.add_argument("--tag", default="")
     ap.add_argument("--out")
     ap.add_argument("--svg")

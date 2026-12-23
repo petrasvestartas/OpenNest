@@ -124,7 +124,7 @@ namespace nest_lib
             _settings.exact_nfp = ExactNfp;
             _settings.use_holes = UseHoles;
             _settings.input_order = InputOrder != 0 ? 1 : 0;
-            _settings.tidy = Tidy && InputOrder == 0 ? 1 : 0;
+            _settings.tidy = Tidy && InputOrder == 0 ? 3 : 0;     // the finish and the pairs before the search
 
             var shown = new List<PlacedCopy>();
             Task<int> solve = Task.Run(() => _job.SolveNfp(_settings));
