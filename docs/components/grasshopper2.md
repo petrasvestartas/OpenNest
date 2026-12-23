@@ -3,7 +3,7 @@
 The new editor of Rhino 9. The components work as in Grasshopper 1, with these differences. [Install](../install.md)
 
 <figure class="shot" markdown>
-[![Grasshopper 2 definition with Sheets, Geometry and OpenNest2](img/opennest2/gh2_opennest2_canvas.webp)](img/opennest2/gh2_opennest2_canvas.webp){ target=_blank }
+[![Screenshot of Grasshopper 2: definition with Sheets, Geometry and OpenNest2](img/opennest2/capture_gh2_canvas.webp)](img/opennest2/capture_gh2_canvas.webp){ target=_blank }
 </figure>
 
 - **Options** are in the input panel of the solver. A line from **Nest Options** wins over the same option there.

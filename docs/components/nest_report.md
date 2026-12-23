@@ -4,6 +4,20 @@ How full the sheets are, where every part lies, what is left out, and how much t
 
 --8<-- "player_nest_report.html"
 
+=== "Grasshopper 1"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 1: definition with Nest Report](img/nest_report/capture_gh1_canvas.webp)](img/nest_report/capture_gh1_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/nest_report/capture_gh1_rhino.webp)](img/nest_report/capture_gh1_rhino.webp){ target=_blank }
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 2: definition with Nest Report](img/nest_report/capture_gh2_canvas.webp)](img/nest_report/capture_gh2_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/nest_report/capture_gh2_rhino.webp)](img/nest_report/capture_gh2_rhino.webp){ target=_blank }
+    </figure>
+
 For a file, give **File** a path and connect a Button to **Write**. The [Rhino command](../rhino/index.md) prints a short report when it is done.
 
 ## Inputs { .fold }

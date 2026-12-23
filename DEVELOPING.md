@@ -346,6 +346,9 @@ layouts from results of Rhino, checks every layout for overlap, gap and edge dis
   needs and packs them into `docs/assets/players/<name>_gh1.webp`; positions and wires are the numbers of Grasshopper. Without photos a player draws simple boxes.
 - **Grasshopper 2:** the `.ghz` has the same objects as the `.ghx`. `tools/players/gh2.py` writes `<name>_gh2.json` and `.webp` from the photos and results
   of Grasshopper 2; the player loads them when a reader chooses it. Layouts are stored twice only where the two versions give another one.
+- **Not screenshots:** the page draws the wires, grips and marks. A picture called a screenshot is a capture of the running program, only cropped or
+  scaled. Allowed: a white canvas set in the program and results baked as black hatches. One repair for Grasshopper 1 under Wine: the picture tool paints
+  the S-shaped wires (Wine draws them straight) and the left edge of the components (Wine leaves it out). No other change, no texts of our own.
 - **Test:** `mkdocs build --strict -d site`, then `python tools/test_players.py site`. It drags every wire, presses every Run and
   every value, with mouse and touch, light and dark.
 

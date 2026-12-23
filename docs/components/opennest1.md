@@ -4,6 +4,20 @@ The short way: curves or surfaces go straight in, no [Sheets](sheets.md) or [Geo
 
 --8<-- "player_opennest1.html"
 
+=== "Grasshopper 1"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 1: definition with OpenNest1](img/opennest1/capture_gh1_canvas.webp)](img/opennest1/capture_gh1_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/opennest1/capture_gh1_rhino.webp)](img/opennest1/capture_gh1_rhino.webp){ target=_blank }
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 2: definition with OpenNest1](img/opennest1/capture_gh2_canvas.webp)](img/opennest1/capture_gh2_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/opennest1/capture_gh2_rhino.webp)](img/opennest1/capture_gh2_rhino.webp){ target=_blank }
+    </figure>
+
 **Good for** quick tests, with one number for the gap. For copies, batches, attributes and rotation limits use [OpenNest2](opennest2.md).
 
 ## Inputs { .fold }

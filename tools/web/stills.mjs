@@ -47,7 +47,10 @@ const pictures = {
   },
   spacing: () => svg(260, 110, rect(0, 0, 260, 110) + put('bracket', 8, 8, 0) + put('clamp', 90, 8, 0), 'Two parts with a gap'),
   pack3d: () => svg(300, 20, '', 'Empty'),
-  live: () => svg(300, 200, rect(0, 0, 300, 200), 'An empty sheet'),
+  live(solver) {   // the stored result the figure starts with
+    const q = data('live')[solver], names = Object.keys(kit), n = Math.max(1, q.sheets);
+    return svg(n * 316 - 16, 200, [...Array(n)].map((_, i) => rect(i * 316, 0, 300, 200)).join('') + q.placements.filter(p => p[1] >= 0).map(p => put(names[p[0]], p[2] + p[1] * 316, p[3], p[4])).join(''), `${solver}: ${q.placed} parts on ${n} sheets`);
+  },
 };
 const NOJS = '<noscript><p class="sf-say">Switch JavaScript on to use this figure.</p></noscript>';
 const figures = {
@@ -74,7 +77,7 @@ for (const [file, [solvers, title]] of Object.entries(live)) figures[file] = [ti
 for (const [name, [title, kind, say, caption, solvers]] of Object.entries(figures)) {
   const sf = solvers ? 'live' : name;
   let picture;
-  try { picture = pictures[sf](); } catch (e) { console.log('left out:', name, e.message); continue; }
+  try { picture = pictures[sf](solvers?.split(' ')[0]); } catch (e) { console.log('left out:', name, e.message); continue; }
   writeFileSync(path.join(root, '_figures', `solver_${name}.html`), `<figure class="sf" data-sf="${sf}"${solvers ? ` data-solvers="${solvers}"` : ''}>
 <div class="sf-head"><div class="sf-title"><b>${title}</b><span>${kind}</span></div><p class="sf-say">${say}</p>${NOJS}</div>
 <div class="sf-stage"><div class="sf-still">${picture}</div></div>

@@ -4,6 +4,20 @@ Places part after part, then takes some out and puts them back better, until the
 
 --8<-- "player_opennest_constructive.html"
 
+=== "Grasshopper 1"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 1: definition with OpenNestConstructive](img/opennest_constructive/capture_gh1_canvas.webp)](img/opennest_constructive/capture_gh1_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/opennest_constructive/capture_gh1_rhino.webp)](img/opennest_constructive/capture_gh1_rhino.webp){ target=_blank }
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 2: definition with OpenNestConstructive](img/opennest_constructive/capture_gh2_canvas.webp)](img/opennest_constructive/capture_gh2_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/opennest_constructive/capture_gh2_rhino.webp)](img/opennest_constructive/capture_gh2_rhino.webp){ target=_blank }
+    </figure>
+
 **Good for** many equal sheets, small parts in the holes of large ones, and a time limit.
 
 ## Inputs { .fold }

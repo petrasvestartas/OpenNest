@@ -45,6 +45,20 @@ OpenNestCollision has no Input Order. False and True of older files mean Off and
 
 --8<-- "player_order_of_parts.html"
 
+=== "Grasshopper 1"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 1: definition with OpenNest1 with Input Order 1](img/fixed_order/capture_gh1_canvas.webp)](img/fixed_order/capture_gh1_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/fixed_order/capture_gh1_rhino.webp)](img/fixed_order/capture_gh1_rhino.webp){ target=_blank }
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 2: definition with OpenNest1 with Input Order 1](img/fixed_order/capture_gh2_canvas.webp)](img/fixed_order/capture_gh2_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/fixed_order/capture_gh2_rhino.webp)](img/fixed_order/capture_gh2_rhino.webp){ target=_blank }
+    </figure>
+
 ## Code for compas_nest and the MCP server { .fold }
 
 === "compas_nest"

@@ -4,6 +4,20 @@ Cuts a line that two parts share only once. Nest with **Offset** 0.
 
 --8<-- "player_cut_lines.html"
 
+=== "Grasshopper 1"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 1: definition with Cut Lines](img/cut_lines/capture_gh1_canvas.webp)](img/cut_lines/capture_gh1_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/cut_lines/capture_gh1_rhino.webp)](img/cut_lines/capture_gh1_rhino.webp){ target=_blank }
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 2: definition with Cut Lines](img/cut_lines/capture_gh2_canvas.webp)](img/cut_lines/capture_gh2_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/cut_lines/capture_gh2_rhino.webp)](img/cut_lines/capture_gh2_rhino.webp){ target=_blank }
+    </figure>
+
 **Not for exact sizes:** both parts lose half a kerf on a shared line. **Parts can move** after the first cut: use tabs or a vacuum table.
 
 ## Inputs { .fold }

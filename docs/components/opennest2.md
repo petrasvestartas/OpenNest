@@ -4,6 +4,20 @@ Places the parts one after another, tries many orders and keeps the best layout.
 
 --8<-- "player_opennest2.html"
 
+=== "Grasshopper 1"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 1: definition with OpenNest2](img/opennest2/capture_gh1_canvas.webp)](img/opennest2/capture_gh1_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/opennest2/capture_gh1_rhino.webp)](img/opennest2/capture_gh1_rhino.webp){ target=_blank }
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot pair" markdown>
+    [![Screenshot of Grasshopper 2: definition with OpenNest2](img/opennest2/capture_gh2_canvas.webp)](img/opennest2/capture_gh2_canvas.webp){ target=_blank }
+    [![Screenshot of Rhino: the result, baked as black hatches](img/opennest2/capture_gh2_rhino.webp)](img/opennest2/capture_gh2_rhino.webp){ target=_blank }
+    </figure>
+
 **Good for** most jobs, rectangles and a [fixed order](fixed_order.md). For parts that need odd angles compare the [other solvers](which_solver.md).
 
 ## Inputs { .fold }

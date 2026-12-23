@@ -2,9 +2,12 @@
 
 Type `OpenNest` in Rhino. Pick the sheets, press Enter, pick the parts with everything on them, press Enter.
 
-<figure class="shot" markdown>
-[![47 parts, some with holes, nested on two sheets by the OpenNest command](img/constructive.webp)](img/constructive.webp){ target=_blank }
+<figure class="shot pair" markdown>
+[![Screenshot of Rhino: the command with its options, 50 parts being picked](img/command_pick.webp)](img/command_pick.webp){ target=_blank }
+[![Screenshot of Rhino: the result on one sheet, with Labels and Rest on, baked as black hatches](img/command_result.webp)](img/command_result.webp){ target=_blank }
 </figure>
+
+**InputOrder** Loose, **Labels** and **Rest** on. The command draws outlines; the black is a hatch.
 
 - Click the options in the command line before you pick the parts. **Engine** chooses the solver: NFP, Collision or Constructive. See [Which solver?](../components/which_solver.md)
 - ESC stops and keeps the best layout so far. One Undo removes the whole nest.

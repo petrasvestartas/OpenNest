@@ -30,6 +30,18 @@ const W = 300, H = 200;
 const figures = {
   kit() { save('kit', kit); },
 
+  // What the figures "live" show before anybody presses Run: the same parts and settings as at their start (LIVE and SETS[0] in solver_figures.js).
+  async live() {
+    const mixed = { bracket: 5, clamp: 4, frame: 2, gusset: 5, chevron: 3, bar: 3, disc: 6, wedge: 4 }, parts = Object.keys(kit).filter(n => mixed[n]).map(n => part(n, mixed[n])), all = {};
+    const set = { OpenNest2: [{ generations: 10, rotations: 4 }, 90], OpenNest1: [{ generations: 6, rotations: 4, spacing: 5 }, 90], OpenNestCollision: [{ iterations: 2000 }, 90], OpenNestConstructive: [{ rotations: 8 }, 5] };
+    for (const [solver, [options, seconds]] of Object.entries(set)) {
+      const r = await run({ solver, parts, sheets: [{ width: W, height: H, copies: 12 }], seconds, options: { spacing: 4, seed: 1, inputOrder: false, ...options } });
+      all[solver] = { placed: r.placed, requested: r.requested, sheets: r.sheets, milliseconds: Math.round(r.milliseconds), placements: r.placements.map(p => [p.part, p.sheet, r2(p.x), r2(p.y), r2(p.angle), p.mirrored ? 1 : 0]) };
+      console.log(' ', solver, r.placed, 'of', r.requested, 'on', r.sheets);
+    }
+    save('live', all);
+  },
+
   // Where one part may go beside others, for every 15 degrees.
   async nofit() {
     const scenes = [

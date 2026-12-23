@@ -124,7 +124,7 @@
       this.laser = el('div', 'ghp-laser'); this.laser.hidden = true;
       this.tryBox = el('div', 'ghp-try');
       root.append(this.laser, this.bar, this.tryBox); this.buildTry();
-      root.append(el('p', 'ghp-foot', data.foot + (data.whole ? ` <a href="${this.base}../../components/files/${data.whole}" download>Whole example</a>` : '')));
+      root.append(el('p', 'ghp-foot', 'Interactive drawing with the real components. ' + data.foot + (data.whole ? ` <a href="${this.base}../../components/files/${data.whole}" download>Whole example</a>` : '')));
 
       this.bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { this.stop(); return this.go(+b.dataset.s); } const a = b.dataset.a; if (a !== 'play') this.stop(); if (a === 'back') this.go(Math.max(this.range(this.partNo())[0], this.step - 1)); if (a === 'next') this.next(); if (a === 'whole') this.full(this.partNo()); if (a === 'play') this.playing ? this.stop() : this.play(); });
       q(this.head, '.ghp-wide').addEventListener('click', () => this.wide());

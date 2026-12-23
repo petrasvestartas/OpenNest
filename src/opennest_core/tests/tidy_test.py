@@ -1145,14 +1145,16 @@ def live_layouts(engines):
     nest([], 1)                                      # refused, but the call has begun: the old layout is gone
     check(kept[0] == 24 and set(kept[1]) == {0, 1, 2, 3} and poll()[0] == 0, f"NFP: the polled layout is empty once the next call begins ({kept[0]} before, {poll()[0]} after)")
     nest(first, 2)
-    seen, stale = 0, 0
+    seen, stale, begun = 0, 0, False
     hook = [(0, 0), (300, 0), (300, 200), (220, 200), (220, 80), (0, 80)]
     worker = threading.Thread(target=nest, args=([(hook, 14, 0)], 12, 1))
     worker.start()
     while worker.is_alive():
         placed, parts = poll()
-        seen += placed > 0
-        stale += any(p != 0 for p in parts) or placed > 14
+        old = any(p != 0 for p in parts) or placed > 14
+        begun = begun or not old       # a busy computer starts the thread late: until the call begins, the old layout is right
+        seen += placed > 0 and begun
+        stale += old and begun
     worker.join()
     check(seen > 0 and stale == 0, f"NFP: a new solve never shows parts of the one before ({seen} polls with a layout, {stale} with old parts)")
 
