@@ -7,6 +7,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+
 ## [2.109.0.0] - 2026-12-23
 - Examples: 48 curved strips on one sheet with OpenNestCollision, in Grasshopper 1 and 2; curved surfaces laid flat with Unroll.
 - OpenNestCollision puts jobs that nearly fit on one sheet more often: when the area of the parts fits the sheet and only a little
