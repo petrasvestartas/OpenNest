@@ -7,8 +7,21 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- The OpenNest logo has bold Helvetica letters, as outlines, so that it looks the same everywhere.
+
 ## [2.98.0.0] - 2026-12-23
-- Release: long parts with a rotation limit, repeatable layouts, screenshots in the documentation
+- Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
+  with any limit, other parts with more than 8 angles.
+- Fixed: OpenNest2 could give a slightly different layout for the same input and seed, depending on the timing of the processor
+  threads. A layout can differ from the one of 2.97 with the same seed; packing and speed are the same on average.
+- Rhino 9 packages list the Grasshopper 2 components, so that Grasshopper can find OpenNest for a file that needs it.
+- Documentation: screenshots of every Grasshopper definition and of its result in Rhino, and a page about
+  [parts longer than the sheet](docs/components/long_parts.md) with an example file for Grasshopper 1 and 2.
+- Example files: new ones for OpenNest3D and Transform Object; OpenNestCollision, Inscribe Circle and Unroll for Grasshopper 2 and
+  the two collision examples for Grasshopper 1 are repaired.
+
+### Commits
 - docs: screenshots of every definition and its result in Rhino; page about parts longer than the sheet (#11)
 - docs: new example files long_part, opennest3d, transform_object.3dm; repaired Grasshopper 2 examples; zips rebuilt
 - docs: wording for release 2.97; the drawn order-of-parts figure makes way for screenshots
@@ -21,17 +34,6 @@ GitHub Releases. Each entry describes what the release actually changed.
 - mcp: OpenNest as an MCP server: inspect, nest, compare, pack, validate; DXF, SVG and session files
 - ci: ids of the Grasshopper 2 components in the Rhino 9 packages, so that Grasshopper finds OpenNest for a file that needs it
 - fix(nfp): parts with their own rotation limit that only fit tilted are placed (#11)
-
-## [Unreleased]
-- Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
-  with any limit, other parts with more than 8 angles.
-- Fixed: OpenNest2 could give a slightly different layout for the same input and seed, depending on the timing of the processor
-  threads. A layout can differ from the one of 2.97 with the same seed; packing and speed are the same on average.
-- Rhino 9 packages list the Grasshopper 2 components, so that Grasshopper can find OpenNest for a file that needs it.
-- Documentation: screenshots of every Grasshopper definition and of its result in Rhino, and a page about
-  [parts longer than the sheet](docs/components/long_parts.md) with an example file for Grasshopper 1 and 2.
-- Example files: new ones for OpenNest3D and Transform Object; OpenNestCollision, Inscribe Circle and Unroll for Grasshopper 2 and
-  the two collision examples for Grasshopper 1 are repaired.
 
 ## [2.97.0.0] - 2026-12-22
 - **New: Grasshopper 2 loads by itself in Rhino 9 for Windows.** The Package Manager is all you need; nothing has to be loaded

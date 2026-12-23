@@ -13,9 +13,6 @@
 
       .cls-3 {
         fill: #fff;
-        font-family: OpenSans-ExtraBold, WZEINQ+OpenSans-ExtraBold;
-        font-size: 10px;
-        font-weight: 700;
       }
     </style>
   </defs>
@@ -43,8 +40,8 @@
   <g id="HATCH-4" data-name="HATCH">
     <polygon class="cls-2" points="21.62 7.44 22.6 13.3 36.24 19.09 46.72 13.42 45.27 7.39 32.79 1.38 21.62 7.44"/>
   </g>
-  <text class="cls-3" transform="translate(10.53 41) scale(.9 1)"><tspan x="0" y="0">N</tspan></text>
-  <text class="cls-3" transform="translate(13.59 22.62) scale(.9 1)"><tspan x="0" y="0">E</tspan></text>
-  <text class="cls-3" transform="translate(31.58 14.33) scale(.9 1)"><tspan x="0" y="0">S</tspan></text>
-  <text class="cls-3" transform="translate(34.2 37.86) scale(.9 1)"><tspan x="0" y="0">T</tspan></text>
+  <path class="cls-3" d="M16.167 40H17.772V32.2H16.167V37.507L13.075 32.2H11.428V40H13.033V34.607Z"/>
+  <path class="cls-3" d="M14.889 18.74H18.623V17.403H14.889V15.637H18.923V14.3H13.284V22.1H19.116V20.763H14.889Z"/>
+  <path class="cls-3" d="M37.337 8.416C37.326 6.801 36.246 5.913 34.277 5.913C32.405 5.913 31.324 6.79 31.324 8.309C31.324 9.519 31.934 10.107 33.517 10.407L34.609 10.621C35.679 10.824 36.074 11.123 36.074 11.755C36.074 12.407 35.475 12.803 34.502 12.803C33.41 12.803 32.8 12.343 32.747 11.509H31.185C31.281 13.178 32.426 14.087 34.416 14.087C36.428 14.087 37.615 13.156 37.615 11.562C37.615 10.332 36.995 9.69 35.55 9.412L34.33 9.176C33.186 8.951 32.854 8.727 32.854 8.16C32.854 7.571 33.367 7.197 34.202 7.197C35.219 7.197 35.786 7.625 35.839 8.416Z"/>
+  <path class="cls-3" d="M37.645 30.437H39.924V29.1H33.676V30.437H36.04V36.9H37.645Z"/>
 </svg>

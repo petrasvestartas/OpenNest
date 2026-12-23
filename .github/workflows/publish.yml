@@ -571,7 +571,7 @@ jobs:
           $entry = "## [$ver] - $date`n" + ($changes -join "`n") + "`n`n"
           $cl = "CHANGELOG.md"
           if (Test-Path $cl) {
-            $raw = Get-Content $cl -Raw
+            $raw = (Get-Content $cl -Raw) -replace "`r`n", "`n"   # the Windows checkout has CRLF; the search below needs LF
             $idx = $raw.IndexOf("`n## [")           # insert above the newest existing version section
             $open = "`n## [Unreleased]`n"
             if ($idx -ge 0 -and $raw.IndexOf($open) -eq $idx) {   # the notes written for users become this version's entry
