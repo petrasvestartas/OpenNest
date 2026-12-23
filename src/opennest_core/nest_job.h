@@ -77,6 +77,7 @@ private:
         std::vector<int> sheets;       // sheets[] index of every engine sheet
         std::vector<Point3> corner;    // lowest corner of every engine sheet
         int instance_count = 0;
+        double enlarged = 1.0;         // how much larger than the model the engine sees it
     };
     std::vector<int> sheets_of_batch(int batch) const;
     const char* unequal_sheets(const std::vector<int>& which) const;

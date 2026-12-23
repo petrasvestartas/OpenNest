@@ -1229,11 +1229,11 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type, bool insid
     }
 
     // not found in cache
-    if (!inside && SymmetricNfp) nfp = {pairNfp(A, B)};      // null: the constructions below
-    if (nfp.empty() || !nfp.front()) {
-    nfp.clear();
-    bool useClipper = !inside && A.children.empty();
-    if (!inside && !A.children.empty() && !LegacyNfp) {
+    auto fromPieces = !inside && SymmetricNfp ? pairNfp(A, B) : nullptr;
+    bool useClipper = !fromPieces && !inside && A.children.empty();
+    if (fromPieces) {
+        nfp = {fromPieces};
+    } else if (!inside && !A.children.empty() && !LegacyNfp) {
         // Part with holes: outline sweep + inner-fit of each hole, both with Clipper (the Boost
         // convolution with holes is kept for faithful mode only: it can crash or return slivers).
         auto exact = computeOuterNfp(A, B);
@@ -1310,7 +1310,6 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type, bool insid
         wrapper->Points = clipperNfpResult->Points;
         wrapper->children = clipperNfpResult->children;
         nfp = {wrapper};
-    }
     }
 
     if (nfp.empty()) return nullptr;

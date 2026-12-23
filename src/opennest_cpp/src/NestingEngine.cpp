@@ -1,4 +1,5 @@
 #include "NestingEngine.h"
+#include "clearance.h"
 #include <cmath>
 #include <iostream>
 #include <thread>
@@ -28,7 +29,20 @@ NFP NestingEngine::clipperToSvg(const Clipper2Lib::Path64& polygon) {
 }
 
 
-NFP NestingEngine::cleanPolygon2(const NFP& polygon) {
+// Exact mode: fewer vertices along curves, never towards the wrong side. Dropping vertices on both sides took up to
+// 0.01 units from the clearance, which is 10 mm in a model drawn in metres.
+static NFP withoutSmallSteps(const NFP& polygon, bool inside, double tolerance) {
+    std::vector<double> xy;
+    for (const Point& p : polygon.Points) { xy.push_back(p.x); xy.push_back(p.y); }
+    const auto box = GeometryUtil::getPolygonBounds(polygon);
+    const double allowance = std::min(0.01 * tolerance, 1e-4 * std::hypot(box.width, box.height));
+    xy = on_core::reduce_ring({polygon.length(), xy.data()}, allowance, inside);
+    NFP out;
+    for (size_t i = 0; i < xy.size(); i += 2) out.AddPoint(Point(xy[i], xy[i + 1]));
+    return out;
+}
+
+NFP NestingEngine::cleanPolygon2(const NFP& polygon, bool drop_steps) {
     auto p = svgToClipper(polygon);
 
     // SimplifyPolygon in Clipper2: union path with itself
@@ -52,7 +66,7 @@ NFP NestingEngine::cleanPolygon2(const NFP& polygon) {
 
     // CleanPolygon equivalent: use SimplifyPath
     // Clipper2's SimplifyPath with epsilon works similarly to CleanPolygon
-    double cleanDist = 0.01 * Config.curveTolerance * Config.clipperScale;
+    double cleanDist = drop_steps ? 0.01 * Config.curveTolerance * Config.clipperScale : 0.0;
     auto clean = Clipper2Lib::SimplifyPath(simple[biggestIdx], cleanDist);
 
     if (clean.empty()) return NFP();
@@ -126,6 +140,13 @@ NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestC
     // the NFP is non-conservative and parts overlap by up to `tolerance`. So we dilate the simplified
     // outline OUTWARD by `tolerance` (parts) / erode INWARD (sheets) so it ENCLOSES the real part —
     // exactly like C# simplifyFunction (minus the optimization), giving no overlap at spacing 0.
+    // Exact NFP mode: nest the full-resolution part (no vertex reduction, no dilation). The NFP then
+    // guarantees non-collision directly and parts pack touching (no gap, tightest) — at higher cost.
+    if (config.exactNfp && !config.faithful) {
+        auto cleaned = cleanPolygon2(polygon, false);
+        return cleaned.length() < 3 ? polygon : withoutSmallSteps(cleaned, inside, config.curveTolerance);
+    }
+
     {
         auto cleanedEarly = cleanPolygon2(polygon);
         if (cleanedEarly.length() < 3) return polygon;
@@ -145,8 +166,6 @@ NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestC
         simpleDP = cleanPolygon2(simpleDP);
         if (simpleDP.length() < 3) return cleanedEarly;
 
-        // Exact NFP mode: nest the full-resolution part (no vertex reduction, no dilation). The NFP then
-        // guarantees non-collision directly and parts pack touching (no gap, tightest) — at higher cost.
         if (config.exactNfp) return cleanedEarly;
 
         // Conservative offset so the simplified outline encloses the original (no overlap at spacing 0).

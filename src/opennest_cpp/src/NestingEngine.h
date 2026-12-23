@@ -30,7 +30,7 @@ public:
     static NFP simplifyFunction(const NFP& polygon, bool inside, const NestConfig& config);
     static void offsetTree(NFP& t, double offset, const NestConfig& config, std::optional<bool> inside = std::nullopt);
     static std::vector<NFP> polygonOffsetDeepNest(const NFP& polygon, double offset);
-    static NFP cleanPolygon2(const NFP& polygon);
+    static NFP cleanPolygon2(const NFP& polygon, bool drop_steps = true);
     static NFP cloneTree(const NFP& tree);
 
     // --- Clipper conversion ---

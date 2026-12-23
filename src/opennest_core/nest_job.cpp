@@ -90,16 +90,25 @@ struct NfpInput {
     std::vector<double> part_xy, hole_xy, sheet_xy, sheet_hole_xy;
 };
 
-NfpParams nfp_params(const on_nfp_settings& s, int attempt) {
+// The NFP engine has tolerances meant for millimetres. Sheets below 100 units, drawn in metres or inches, are nested
+// this many times larger.
+double nfp_enlargement(const std::vector<double>& sheet_xy) {
+    double side = 0.0, times = 1.0;
+    for (double v : sheet_xy) side = std::max(side, std::fabs(v));
+    if (side > 0.0 && side < 100.0) while (times < 1e9 && times * side < 1000.0) times *= 10.0;
+    return times;
+}
+
+NfpParams nfp_params(const on_nfp_settings& s, int attempt, double enlarged) {
     NfpParams p{};
     p.placementType = std::clamp(s.placement, 0, 3);
     p.rotations = std::max(1, s.rotations);
     p.mutationRate = s.mutation;
     p.populationSize = std::max(1, s.population);
     p.seed = s.seed + attempt;
-    p.curveTolerance = std::max(0.0, s.curve_tolerance);
+    p.curveTolerance = std::max(0.0, s.curve_tolerance) * enlarged;
     p.clipperScale = 1e5;
-    p.spacing = s.spacing;
+    p.spacing = s.spacing * enlarged;
     p.sheetSpacing = 0;
     p.rotationLimit = s.rotation_limit;
     p.useHoles = s.use_holes;
@@ -230,6 +239,11 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
         return;
     }
 
+    run.enlarged = nfp_enlargement(in.sheet_xy);
+    if (run.enlarged != 1.0)
+        for (std::vector<double>* xy : {&in.part_xy, &in.hole_xy, &in.sheet_xy, &in.sheet_hole_xy})
+            for (double& v : *xy) v *= run.enlarged;
+
     const int n = run.instance_count;
     std::vector<Instance> best;
     double best_fit = 0.0;
@@ -238,7 +252,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     options.inputOrder = settings.input_order != 0;
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
         if (attempt > 0 && stop_requested) break;
-        const NfpParams params = nfp_params(settings, attempt);
+        const NfpParams params = nfp_params(settings, attempt, run.enlarged);
         std::vector<double> tx(n), ty(n), angle(n);
         std::vector<int> sheet(n, -1), part(n, -1);
         int sheets_used = 0, code;
@@ -297,7 +311,7 @@ std::vector<Instance> NestJob::read_nfp(const NfpRun& run, const std::vector<dou
         if (s < 0 || s >= static_cast<int>(run.sheets.size())) { by_part[p].push_back({g, -1, IDENTITY}); continue; }
         const Point3& corner = run.corner[s];
         by_part[p].push_back({g, s, turn_about_first(groups[g].rings[0][0], angle[k] * PI / 180.0, false,
-                                                     tx[k] + corner.x, ty[k] + corner.y, 0.0)});
+                                                     tx[k] / run.enlarged + corner.x, ty[k] / run.enlarged + corner.y, 0.0)});
     }
     std::vector<size_t> parts(run.order.size());
     for (size_t p = 0; p < parts.size(); p++) parts[p] = p;
