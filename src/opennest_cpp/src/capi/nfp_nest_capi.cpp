@@ -962,102 +962,6 @@ NFP_API int nfp_nest_ex(
         return rc;
     }
 
-    if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, thinOutlines) + sizeof(int)) &&
-        options->thinOutlines != 0) {
-        // The search works on outlines with fewer points that are never smaller; the positions hold for the originals.
-        // Of the part's diagonal. Measured on ten jobs of curved parts with four seeds: 0.02 % makes the search 3.1
-        // times as fast, 0.05 % 5.0, 0.1 % 6.1, 0.2 % 8.0 times; the used length changes by -0.3 to +0.3 % in the
-        // mean with none of them, which is within the scatter between seeds.
-        constexpr double share = 0.001;
-        std::vector<int> vc, hvc;
-        std::vector<double> xy, hxy;
-        const double *at = part_xy, *hole_at = part_hole_xy;
-        const int* hole_size = part_hole_vertex_counts;
-        bool any = false;
-        // A reduced outline reaches up to the allowance beyond an arc, so a part whose outermost point lies on an arc
-        // was wider than drawn and no longer fitted a sheet it fills exactly. The reduced outline is cut back to the
-        // reach of the drawn one in the directions that matter: along both axes at every angle the part may take.
-        // Half the least width of the narrowest part: a notch narrower than that takes no part of this job.
-        double enter = std::numeric_limits<double>::infinity();
-        {
-            const double* ring = part_xy;
-            for (int i = 0; i < part_count; ring += 2 * part_vertex_counts[i], i++) enter = std::min(enter, 0.5 * leastWidth(ring, part_vertex_counts[i]));
-        }
-        const auto cut_to_reach = [](std::vector<double>& few, const double* ring, int n, int steps) {
-            if (steps <= 0 || steps > 16) steps = 4;
-            const int turns = steps % 4 == 0 ? steps : (steps % 2 == 0 ? 2 * steps : 4 * steps);   // every step, every axis
-            std::vector<double> next;
-            for (int t = 0; t < turns; t++) {
-                double dx, dy;
-                if (turns % 4 == 0 && t % (turns / 4) == 0) {            // the axes themselves: exact
-                    const int q = t / (turns / 4);
-                    dx = q == 0 ? 1.0 : q == 2 ? -1.0 : 0.0; dy = q == 1 ? 1.0 : q == 3 ? -1.0 : 0.0;
-                } else { dx = std::cos(2 * 3.14159265358979323846 * t / turns); dy = std::sin(2 * 3.14159265358979323846 * t / turns); }
-                double reach = -1e300, most = -1e300;
-                for (int k = 0; k < n; k++) reach = std::max(reach, dx * ring[2 * k] + dy * ring[2 * k + 1]);
-                const size_t m = few.size() / 2;
-                for (size_t k = 0; k < m; k++) most = std::max(most, dx * few[2 * k] + dy * few[2 * k + 1]);
-                if (!(most > reach)) continue;
-                next.clear();
-                for (size_t k = 0; k < m; k++) {
-                    const double px = few[2 * k], py = few[2 * k + 1], qx = few[2 * ((k + 1) % m)], qy = few[2 * ((k + 1) % m) + 1];
-                    const double a = dx * px + dy * py - reach, b = dx * qx + dy * qy - reach;
-                    if (a <= 0) { next.push_back(px); next.push_back(py); }
-                    if ((a < 0 && b > 0) || (a > 0 && b < 0)) {
-                        const double s = a / (a - b);
-                        double x = px + s * (qx - px), y = py + s * (qy - py);
-                        if (dy == 0.0) x = dx * reach; else if (dx == 0.0) y = dy * reach;    // on the line itself
-                        next.push_back(x); next.push_back(y);
-                    }
-                }
-                if (next.size() >= 6) few.swap(next);
-            }
-        };
-        const auto thin = [&](const double* ring, int n, double allowance, bool hole, std::vector<int>& sizes, std::vector<double>& out,
-                              int steps = 0) {
-            std::vector<double> few;
-            // notches stay: a ring whose reduced form has closed one that a part of the job could enter is reduced with
-            // half the allowance, again and again
-            for (int halved = 0; n > 8 && allowance > 0.0 && halved < 8; halved++, allowance *= 0.5) {
-                few = on_core::reduce_ring(on_core::RingView{n, ring}, allowance, hole);
-                if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n) || !closesNotch(ring, n, few, hole, enter)) break;
-                few.clear();
-            }
-            if (!hole && few.size() >= 6) cut_to_reach(few, ring, n, steps);
-            if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n)) few.assign(ring, ring + 2 * n); else any = true;
-            sizes.push_back(static_cast<int>(few.size() / 2));
-            out.insert(out.end(), few.begin(), few.end());
-        };
-        for (int i = 0; i < part_count; i++) {
-            const int n = part_vertex_counts[i];
-            double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
-            for (int k = 0; k < n; k++) {
-                x0 = std::min(x0, at[2 * k]); x1 = std::max(x1, at[2 * k]);
-                y0 = std::min(y0, at[2 * k + 1]); y1 = std::max(y1, at[2 * k + 1]);
-            }
-            double allowance = share * std::hypot(x1 - x0, y1 - y0);
-            if (params->curveTolerance > 0.0) allowance = std::min(allowance, params->curveTolerance);
-            thin(at, n, allowance, false, vc, xy,
-                 part_rotations && part_rotations[i] > 0 ? part_rotations[i] : params->rotations);
-            at += 2 * n;
-            for (int h = 0; part_hole_counts && h < part_hole_counts[i]; h++) {
-                const int m = *hole_size++;
-                thin(hole_at, m, allowance, true, hvc, hxy);
-                hole_at += 2 * m;
-            }
-        }
-        NfpOptions inner{};                         // only the caller's bytes: its block may be an older, shorter one
-        std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
-        inner.thinOutlines = 0;
-        if (any)
-            return nfp_nest_ex(part_count, vc.data(), xy.data(), part_quantities, part_rotations,
-                               part_hole_counts, part_hole_counts ? hvc.data() : nullptr, part_hole_counts ? hxy.data() : nullptr,
-                               sheet_count, sheet_vertex_counts, sheet_xy,
-                               sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
-                               params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
-                               out_n_sheets, out_fitness);
-    }
-
     // exactFit 1: the usual search runs unchanged. Only when it leaves parts out, or uses more sheets than the area of
     // the parts asks for, further searches follow, and a result is taken only when it leaves fewer parts out or, with
     // as many placed, uses fewer sheets. First the search with the geometry of exactFit (value 2, passed on by this
@@ -1222,6 +1126,106 @@ NFP_API int nfp_nest_ex(
             take(rc_b, sheets, fitness, quarter);
         }
         return rc;
+    }
+
+    if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, thinOutlines) + sizeof(int)) &&
+        options->thinOutlines != 0) {
+        // The search works on outlines with fewer points that are never smaller; the positions hold for the originals.
+        // Of the part's diagonal. Measured on ten jobs of curved parts with four seeds: 0.02 % makes the search 3.1
+        // times as fast, 0.05 % 5.0, 0.1 % 6.1, 0.2 % 8.0 times; the used length changes by -0.3 to +0.3 % in the
+        // mean with none of them, which is within the scatter between seeds.
+        constexpr double share = 0.001;
+        std::vector<int> vc, hvc;
+        std::vector<double> xy, hxy;
+        const double *at = part_xy, *hole_at = part_hole_xy;
+        const int* hole_size = part_hole_vertex_counts;
+        bool any = false;
+        // A reduced outline reaches up to the allowance beyond an arc, so a part whose outermost point lies on an arc
+        // was wider than drawn and no longer fitted a sheet it fills exactly. The reduced outline is cut back to the
+        // reach of the drawn one in the directions that matter: along both axes at every angle the part may take.
+        // Half the least width of the narrowest part: a notch narrower than that takes no part of this job.
+        double enter = std::numeric_limits<double>::infinity();
+        {
+            const double* ring = part_xy;
+            for (int i = 0; i < part_count; ring += 2 * part_vertex_counts[i], i++) enter = std::min(enter, 0.5 * leastWidth(ring, part_vertex_counts[i]));
+        }
+        // In the searches of exactFit the reduced outline may not reach beyond the outline as drawn, or a part that
+        // fills its sheet has no place. Not in the usual search: the cut leaves short flats on round parts, and those
+        // draw the parts into rows (18 ellipses: 4 % more length used).
+        const bool reach = options->structSize >= static_cast<int>(offsetof(NfpOptions, exactFit) + sizeof(int)) && options->exactFit == 2;
+        const auto cut_to_reach = [](std::vector<double>& few, const double* ring, int n, int steps) {
+            if (steps <= 0 || steps > 16) steps = 4;
+            const int turns = steps % 4 == 0 ? steps : (steps % 2 == 0 ? 2 * steps : 4 * steps);   // every step, every axis
+            std::vector<double> next;
+            for (int t = 0; t < turns; t++) {
+                double dx, dy;
+                if (turns % 4 == 0 && t % (turns / 4) == 0) {            // the axes themselves: exact
+                    const int q = t / (turns / 4);
+                    dx = q == 0 ? 1.0 : q == 2 ? -1.0 : 0.0; dy = q == 1 ? 1.0 : q == 3 ? -1.0 : 0.0;
+                } else { dx = std::cos(2 * 3.14159265358979323846 * t / turns); dy = std::sin(2 * 3.14159265358979323846 * t / turns); }
+                double reach = -1e300, most = -1e300;
+                for (int k = 0; k < n; k++) reach = std::max(reach, dx * ring[2 * k] + dy * ring[2 * k + 1]);
+                const size_t m = few.size() / 2;
+                for (size_t k = 0; k < m; k++) most = std::max(most, dx * few[2 * k] + dy * few[2 * k + 1]);
+                if (!(most > reach)) continue;
+                next.clear();
+                for (size_t k = 0; k < m; k++) {
+                    const double px = few[2 * k], py = few[2 * k + 1], qx = few[2 * ((k + 1) % m)], qy = few[2 * ((k + 1) % m) + 1];
+                    const double a = dx * px + dy * py - reach, b = dx * qx + dy * qy - reach;
+                    if (a <= 0) { next.push_back(px); next.push_back(py); }
+                    if ((a < 0 && b > 0) || (a > 0 && b < 0)) {
+                        const double s = a / (a - b);
+                        double x = px + s * (qx - px), y = py + s * (qy - py);
+                        if (dy == 0.0) x = dx * reach; else if (dx == 0.0) y = dy * reach;    // on the line itself
+                        next.push_back(x); next.push_back(y);
+                    }
+                }
+                if (next.size() >= 6) few.swap(next);
+            }
+        };
+        const auto thin = [&](const double* ring, int n, double allowance, bool hole, std::vector<int>& sizes, std::vector<double>& out,
+                              int steps = 0) {
+            std::vector<double> few;
+            // notches stay: a ring whose reduced form has closed one that a part of the job could enter is reduced with
+            // half the allowance, again and again
+            for (int halved = 0; n > 8 && allowance > 0.0 && halved < 8; halved++, allowance *= 0.5) {
+                few = on_core::reduce_ring(on_core::RingView{n, ring}, allowance, hole);
+                if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n) || !closesNotch(ring, n, few, hole, enter)) break;
+                few.clear();
+            }
+            if (!hole && reach && few.size() >= 6) cut_to_reach(few, ring, n, steps);
+            if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n)) few.assign(ring, ring + 2 * n); else any = true;
+            sizes.push_back(static_cast<int>(few.size() / 2));
+            out.insert(out.end(), few.begin(), few.end());
+        };
+        for (int i = 0; i < part_count; i++) {
+            const int n = part_vertex_counts[i];
+            double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+            for (int k = 0; k < n; k++) {
+                x0 = std::min(x0, at[2 * k]); x1 = std::max(x1, at[2 * k]);
+                y0 = std::min(y0, at[2 * k + 1]); y1 = std::max(y1, at[2 * k + 1]);
+            }
+            double allowance = share * std::hypot(x1 - x0, y1 - y0);
+            if (params->curveTolerance > 0.0) allowance = std::min(allowance, params->curveTolerance);
+            thin(at, n, allowance, false, vc, xy,
+                 part_rotations && part_rotations[i] > 0 ? part_rotations[i] : params->rotations);
+            at += 2 * n;
+            for (int h = 0; part_hole_counts && h < part_hole_counts[i]; h++) {
+                const int m = *hole_size++;
+                thin(hole_at, m, allowance, true, hvc, hxy);
+                hole_at += 2 * m;
+            }
+        }
+        NfpOptions inner{};                         // only the caller's bytes: its block may be an older, shorter one
+        std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
+        inner.thinOutlines = 0;
+        if (any)
+            return nfp_nest_ex(part_count, vc.data(), xy.data(), part_quantities, part_rotations,
+                               part_hole_counts, part_hole_counts ? hvc.data() : nullptr, part_hole_counts ? hxy.data() : nullptr,
+                               sheet_count, sheet_vertex_counts, sheet_xy,
+                               sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                               params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                               out_n_sheets, out_fitness);
     }
 
     if (!g_inStage && params->mode != 0 && options &&
