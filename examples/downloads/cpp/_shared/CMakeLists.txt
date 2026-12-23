@@ -37,3 +37,6 @@ use_engine("nfp_nest_capi.h"      nfp_nest          opennest_cpp          openne
 use_engine("nest_physics_capi.h"  nest_physics      nest_physics_cpp      nest_physics_cpp)
 use_engine("nest_constructive.h"  nest_constructive nest_constructive_cpp nest_constructive_cpp/include)
 use_engine("nest_spectral_capi.h" nest_spectral     nest_spectral_cpp     nest_spectral_cpp)
+
+# The shared core is part of nfp_nest; its functions have their own header, on_core_capi.h.
+target_include_directories(example PRIVATE ${opennest_SOURCE_DIR}/src/opennest_core)

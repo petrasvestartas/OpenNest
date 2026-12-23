@@ -4,7 +4,7 @@ Four native engines, called through P/Invoke.
 
 | Engine | What it does | Examples |
 | --- | --- | --- |
-| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08, 12 |
+| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08, 12, 13 |
 | `nest_physics` | 2D, collision / overlap relaxation | 01, 05, 09 |
 | `nest_constructive` | 2D, constructive search on identical rectangular sheets | 10 |
 | `nest_spectral` | 3D, triangle meshes into a box | 11 |
@@ -35,3 +35,4 @@ parameter is listed in the [C API reference](../reference.md).
 | 10 | [Constructive](10_constructive.md) — Nest onto identical rectangular sheets with the constructive engine: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit |
 | 11 | [3D nesting](11_nest_3d.md) — Pack triangle meshes into a box with the 3D engine `nest_spectral` (voxel grid, 24 orientations, clearance) |
 | 12 | [Rotation limits and fixed order](12_rotation_and_order.md) — Give every part its own rotation limit, then nest the same parts twice with `nfp_nest_ex`: in the order the solver prefers and in the order you supply |
+| 13 | [Zero distance and common cut lines](13_cut_lines.md) — Nest parts without a gap, then turn them into cutting lines with `on_cut_lines`: a line that two parts share is cut only once, and nothing is cut on the edge of the sheet |

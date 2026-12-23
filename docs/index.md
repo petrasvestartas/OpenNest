@@ -67,7 +67,7 @@ hide:
 
     ---
 
-    Four native engines through a plain C ABI; build from source with CMake. Twelve self‑contained examples.
+    Four native engines through a plain C ABI; build from source with CMake. Thirteen self‑contained examples.
 
     [:octicons-arrow-right-24: C++ examples](api/cpp/index.md)
 
@@ -75,7 +75,7 @@ hide:
 
     ---
 
-    P/Invoke the same engines from .NET, no Rhino required. The twelve examples mirror the C++ set.
+    P/Invoke the same engines from .NET, no Rhino required. The thirteen examples mirror the C++ set.
 
     [:octicons-arrow-right-24: C# examples](api/csharp/index.md)
 

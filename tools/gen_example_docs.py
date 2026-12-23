@@ -7,7 +7,7 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# (number, slug, title, one-line description) — 01-08 mirror the compas_nest set; 10 to 12 have no Python version.
+# (number, slug, title, one-line description) — 01-08 mirror the compas_nest set; 10 to 13 have no Python version.
 EXAMPLES = [
     ("01", "01_collision",     "Collision",            "Nest parts (one with a hole) into a sheet (with a hole) with the physics (collision) engine."),
     ("02", "02_nfp",           "NFP + GA",             "Nest parts into a sheet with the NFP + genetic-algorithm engine (handles concave parts + holes)."),
@@ -21,6 +21,7 @@ EXAMPLES = [
     ("10", "10_constructive",  "Constructive",         "Nest onto identical rectangular sheets with the constructive engine: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit."),
     ("11", "11_nest_3d",       "3D nesting",           "Pack triangle meshes into a box with the 3D engine `nest_spectral` (voxel grid, 24 orientations, clearance)."),
     ("12", "12_rotation_and_order", "Rotation limits and fixed order", "Give every part its own rotation limit, then nest the same parts twice with `nfp_nest_ex`: in the order the solver prefers and in the order you supply."),
+    ("13", "13_cut_lines",     "Zero distance and common cut lines", "Nest parts without a gap, then turn them into cutting lines with `on_cut_lines`: a line that two parts share is cut only once, and nothing is cut on the edge of the sheet."),
 ]
 
 # Extra sentence under the description, for pages that need one.
@@ -31,6 +32,8 @@ NOTES = {
     "11_nest_3d": "The Grasshopper version is [OpenNest3D](../../components/opennest3d.md).",
     "12_rotation_and_order": "What the two settings do: [Rotation limits per group](../../components/geometry_srf.md#rotation-limits-per-group) and "
                              "[Input order](../../components/sheets_and_clearance.md#input-order).",
+    "13_cut_lines": "The function belongs to the shared core inside `nfp_nest`. What to know before you use it, for example about the kerf: "
+                    "[Cut Lines](../../components/cut_lines.md).",
 }
 
 LANGS = {
@@ -67,7 +70,7 @@ def main():
     # pages unconditionally, so editing the generated .md by hand is reverted by the next run
     # (docs/developing.md tells maintainers to run this script). Edit the blurbs HERE.
     engines = ("| Engine | What it does | Examples |\n| --- | --- | --- |\n"
-               "| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08, 12 |\n"
+               "| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08, 12, 13 |\n"
                "| `nest_physics` | 2D, collision / overlap relaxation | 01, 05, 09 |\n"
                "| `nest_constructive` | 2D, constructive search on identical rectangular sheets | 10 |\n"
                "| `nest_spectral` | 3D, triangle meshes into a box | 11 |\n\n"
