@@ -46,6 +46,52 @@ internal static class TidyTest
         return (string.Join(",", nest.output_polygon_sheet_ids.SelectMany(x => x)), box);
     }
 
+    // Stop during the finish of a solver that hands its layout over (here OpenNestConstructive): the finish ends at once.
+    private static opennest_2.NcRun Combs()
+    {
+        // rectangles and many right triangles: the solver leaves the triangles loose, so the finish has work
+        var parts = new nest_geo();
+        var kinds = new[] { (Ring(0, 0, 400, 0, 400, 300, 0, 300), 12), (Ring(0, 0, 300, 0, 300, 200, 0, 200), 16),
+                            (Ring(0, 0, 200, 0, 0, 200), 40), (Ring(0, 0, 260, 0, 0, 150), 22) };
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            Polyline p = kinds[i].Item1;
+            parts.boundary_sorted.Add(new List<Tuple<int, Polyline, BoundingBox, Curve>> { Tuple.Create(i, p, p.BoundingBox, (Curve)null) });
+            parts.geometry_sorted.Add(new List<int> { i });
+            parts.copies.Add(kinds[i].Item2);
+            parts.rotations.Add(0);
+        }
+        var sheets = new nest_sheets(new List<List<Polyline>> { new List<Polyline> { Ring(0, 0, 3400, 0, 3400, 1250, 0, 1250) } },
+            new List<double> { 1 }, new List<int>(), 1);
+        var run = new opennest_2.NcRun();
+        run.SetParameters(1.0, 4, 1, 2, false, false, false, true);
+        run.Setup(sheets, parts);
+        return run;
+    }
+
+    public static bool StopEndsFinish()
+    {
+        opennest_2.NcRun whole = Combs();
+        whole.Solve();
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            opennest_2.NcRun run = Combs();
+            var solve = System.Threading.Tasks.Task.Run(() => run.Solve());
+            while (!run.Finishing && !solve.IsCompleted) System.Threading.Thread.Yield();
+            if (!run.Finishing) continue;                    // the finish was over before it was seen
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            run.Stop();
+            solve.Wait();
+            double seconds = clock.Elapsed.TotalSeconds;
+            run.Assemble();
+            Console.WriteLine("finish alone moves " + whole.TidyMoved + " copies; stopped: " + run.TidyMoved + ", back after "
+                              + seconds.ToString("0.000") + " s, " + run.output_transforms.Sum(t => t.Count) + " positions");
+            return whole.TidyMoved >= 4 && run.TidyMoved * 2 < whole.TidyMoved && seconds < 0.25 && run.output_transforms.Sum(t => t.Count) == 90;
+        }
+        Console.WriteLine("the finish was never seen running");
+        return false;
+    }
+
     public static bool Run()
     {
         var plain = Nest(false);

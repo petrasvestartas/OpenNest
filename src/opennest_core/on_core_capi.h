@@ -202,7 +202,9 @@ typedef struct on_nfp_settings {
     int all_rotations, exact_nfp, use_holes;             // bool. use_holes = 0: nothing is put into the holes of parts
     int simplify;            // no longer used: parts are never nested as convex hulls
     int input_order;         // bool: place the groups one after another by rank
-    int tidy;                // bool: when the search is done, loose parts are put where they touch most (on_tidy_layout)
+    int tidy;                // 1: when the search is done, loose parts are put where they touch most (on_tidy_layout).
+                             // 2: pairs before the search, two equal parts are also offered as one block
+                             // (NfpOptions.blocks). 3: both. 0: neither
     double spacing;
     double curve_tolerance;  // 0 = outlines as drawn. Exact mode drops vertices closer than 1 % of it to a line;
                              // without exact_nfp outlines are simplified by up to 4 times it and grown as much.
@@ -399,3 +401,13 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
 // distance already in them settings->gap is 0. rotations: steps of the groups without their own number, 0 = any angle.
 // Returns the number of copies moved. on_nest_stop ends it at once; a stopped job is not tidied.
 ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report);
+
+// Two copies of a part as one block that a search can place as one part: two right triangles as a rectangle, two L
+// shapes or trapezoids as a tighter block. rotations: N > 0 = the part may only turn by steps of 360 / N degrees.
+// out8: angle of the first copy, turn of the second one against it (radians), dx, dy of the second copy's origin,
+// share of the upright box the block fills, the same for one part alone, 1 if the outline is that box, 0.
+// A block placed at angle a and (tx, ty) puts the first copy at a + angle and (tx, ty), the second one at
+// a + angle + turn and (tx, ty) + R(a) * (dx, dy). The copies keep `gap`.
+// Returns the points of the block's outer ring written to out_xy, negated when max_points is too small, 0 = no block.
+ON_API int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap,
+                         int max_points, double* out_xy, double* out8);
