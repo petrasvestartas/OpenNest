@@ -116,6 +116,16 @@ jobs:
             default { $min++; $pat=0 }   # minor
           }
           $new = "$maj.$min.$pat.0"
+          # The run before may have stopped half way (McNeel's server answers 503 now and then): a version of the last day
+          # without its tag and with fewer than four packages on Yak is completed under its own number.
+          $last = "$($base.Major).$($base.Minor).$($base.Build).0"
+          if (-not (git tag -l "v$last")) {
+            try {
+              $v = Invoke-RestMethod -Uri "https://yak.rhino3d.com/versions/opennest/${last}?t=$(Get-Random)" -TimeoutSec 20
+              $age = (Get-Date).ToUniversalTime() - ([datetime]$v.created_at).ToUniversalTime()
+              if (@($v.distributions).Count -lt 4 -and $age.TotalHours -lt 24) { $new = $last; Write-Host "Completing $last" }
+            } catch { Write-Host "No unfinished version $last on Yak. $_" }
+          }
           foreach ($m in $manifests) {
             (Get-Content $m -Raw) -replace 'version:\s*[0-9.]+', "version: $new" | Set-Content $m -NoNewline
           }
@@ -549,9 +559,22 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem yak_win_rh8/*.yak, yak_win_rh9/*.yak, yak_mac_rh8/*.yak, yak_mac_rh9/*.yak -ErrorAction SilentlyContinue | ForEach-Object {
-            & "$env:GITHUB_WORKSPACE/yak.exe" push $_.FullName
-            if ($LASTEXITCODE) { $failed += "$($_.Name) " }
+            $tag = if ($_.Name -match '(rh[0-9_]+-(win|mac))\.yak$') { $Matches[1] } else { throw "no distribution tag in $($_.Name)" }
+            $done = $false
+            foreach ($wait in 0, 30, 60, 120, 240) {   # seconds before each try; the server answers 503 now and then, also for an upload it has taken; ?t= avoids an old answer
+              Start-Sleep -Seconds $wait
+              $online = @()
+              try {
+                $online = @((Invoke-RestMethod -Uri "https://yak.rhino3d.com/versions/opennest/${{ steps.ver.outputs.version }}?t=$(Get-Random)" -TimeoutSec 20).distributions |
+                  ForEach-Object { "$($_.rhino_version)-$($_.platform)" })
+              } catch { Write-Host "version not on Yak yet" }
+              if ($online -contains $tag) { Write-Host "$tag is on Yak"; $done = $true; break }
+              & "$env:GITHUB_WORKSPACE/yak.exe" push $_.FullName
+              if ($LASTEXITCODE -eq 0) { $done = $true; break }
+            }
+            if (-not $done) { $failed += "$($_.Name) " }
           }
+          $global:LASTEXITCODE = 0
           if ($failed) { throw "not published on Yak: $failed" }
 
       # ---- 9) Refresh the committed installable packages in grasshopper_plugin/ (rh8 + rh9 per OS) ----
