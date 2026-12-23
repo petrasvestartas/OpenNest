@@ -562,7 +562,7 @@ jobs:
         run: |
           $ver  = "${{ steps.ver.outputs.version }}"
           $date = (Get-Date -Format 'yyyy-MM-dd')
-          $prev = (git describe --tags --abbrev=0 2>$null)
+          $prev = (git describe --tags --match "v[0-9]*" --abbrev=0 2>$null)
           $range = if ($prev) { "$prev..HEAD" } else { "HEAD" }
           $changes = git log $range --no-merges --pretty=format:"%s" |
             Where-Object { $_ -and ($_ -notmatch '^\s*Release v') -and ($_ -notmatch '\[skip ci\]') } |
