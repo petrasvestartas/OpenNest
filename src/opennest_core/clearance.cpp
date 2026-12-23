@@ -173,7 +173,7 @@ std::vector<double> reduce_ring(RingView r, double allowance, bool hole) {
     const std::vector<Vec> ring = solid_left(r, centre, hole, reversed);
     const std::vector<double> part = flat(ring, {0.0, 0.0});
     std::vector<Vec> out = Reducer(ring, {r.n, part.data()}, 0.0, allowance).run();
-    if (out.size() < 3) return same;
+    if (out.size() < 3 || out.size() == ring.size()) return same;   // nothing removed: not even rounded
     if (reversed) std::reverse(out.begin(), out.end());
     return flat(out, centre);
 }
