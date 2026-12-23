@@ -206,18 +206,46 @@ def test_rules(lib):
         check(run([p(30, 30, 2), p(95, 60), p(90, 90)], [big] * 2) == [0, 0, 0, 1], f"{name}: placed anew before the sheet is closed")
 
 
+def not_worse(parts, sheets, old, new, over):
+    """A job whose parts have holes, order off: parts are put into the holes as blocks since, so a layout may differ
+    from a base from before. Then it is sound, places no part fewer and needs no sheet more."""
+    used = lambda r: len({s for s in r["sheet"] if s >= 0})
+    if new["idx"] != old["idx"] or new["rc"] < old["rc"] or (new["rc"] == old["rc"] and used(new) > used(old)):
+        return False
+    which = [i for i, p in enumerate(parts) for _ in range(p["qty"])]
+    on, gap = {}, over.get("spacing", 0)
+    for k, (i, s) in enumerate(zip(which, new["sheet"])):
+        if s >= 0:
+            on.setdefault(s, []).append(placed(parts[i], new["at"][k]))
+    for s, group in on.items():
+        stock = Polygon(sheets[s]["outer"], sheets[s].get("holes", []))
+        for a, p in enumerate(group):
+            if p.difference(stock).area > 1e-4 * p.area:
+                return False
+            for q in group[a + 1:]:
+                if p.intersection(q).area > 1e-4 * min(p.area, q.area) or (gap and p.distance(q) < gap - 1e-3 * gap - 1e-6):
+                    return False
+    return True
+
+
 def test_base(lib, base, count):
     for order, word in ((0, "off"), (1, "loose")):
-        bad = []
+        bad, other = [], 0
         for kind in KINDS:
             for k in range(count):
                 rng = random.Random(f"{kind} {k}")
                 parts, sheets = job(rng, kind)
                 over, options = setting(rng, k)
                 over["useParallel"] = 0
-                if solve(lib, parts, sheets, order, options, **over) != solve(base, parts, sheets, order, options, **over):
+                new, old = solve(lib, parts, sheets, order, options, **over), solve(base, parts, sheets, order, options, **over)
+                if new == old:
+                    continue
+                if order == 0 and over.get("mode", 1) != 0 and any(p.get("holes") for p in parts) and not_worse(parts, sheets, old, new, over):
+                    other += 1
+                else:
                     bad.append(f"{kind} {k}")
-        check(not bad, f"{word}: {count * len(KINDS)} layouts as in the base" + (f"; not {bad}" if bad else ""))
+        check(not bad, f"{word}: {count * len(KINDS)} layouts as in the base" + (f" ({other} with parts in holes differ and are not worse)" if other else "")
+              + (f"; not {bad}" if bad else ""))
 
 
 def table(lib):

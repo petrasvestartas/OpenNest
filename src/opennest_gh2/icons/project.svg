@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <line x1="12.85" y1="12.38" x2="15.43" y2="14.96" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <line x1="12.85" y1="12.38" x2="15.43" y2="9.79" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <polygon points="7.69,12.38 12.85,7.22 18.01,12.38 12.85,17.54" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <polygon points="15.44 21.22 6.32 19.09 3.61 10.13 10.01 3.31 19.13 5.44 21.84 14.4 15.44 21.22" fill="none" stroke="gh:Foreground" stroke-width="1"/>
+  <line x1="12.85" y1="12.38" x2="15.43" y2="14.96" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <line x1="12.85" y1="12.38" x2="15.43" y2="9.79" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <polygon points="7.69,12.38 12.85,7.22 18.01,12.38 12.85,17.54" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <polygon points="15.44 21.22 6.32 19.09 3.61 10.13 10.01 3.31 19.13 5.44 21.84 14.4 15.44 21.22" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
 </svg>
