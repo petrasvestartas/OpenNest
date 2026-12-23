@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.105.0.0] - 2026-12-23
 - OpenNest1 and OpenNest2 place parts that fill their sheet exactly: four rounded 300 x 200 parts on a 600 x 400 sheet, parts
   grown by Offset or held apart by Spacing, in millimetres, metres and inches. Before, such a job often left parts out. When parts
   are left out, or more sheets are used than the area of the parts asks for, further searches follow and are taken only if they
@@ -20,6 +20,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 - C API: `NfpOptions.exactFit`.
 - `opennest-mcp` 0.3.0: tidy layouts and pairs of equal parts (compas_nest 0.4), names or numbers on the parts (`labels`, layer `LABELS`), cut
   length and starts of every sheet.
+
+### Commits
+- Release: parts that fit exactly are placed, equal curved parts share a sheet
+- mcp 0.3.0: names or numbers on the parts, tidy layouts, cut length and starts per sheet
+- mcp: a part that touches the edge of a hole is not read as a hole
 
 ## [2.104.0.0] - 2026-12-23
 - New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,
