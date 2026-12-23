@@ -52,6 +52,9 @@ namespace nest_rhino_lib
         // may only use N discrete orientations (360/N step; 1 = fixed, no rotation).
         public List<int> rotations;
 
+        // A remark for the user about how Copies or Rotations were read; null = none.
+        public string input_note;
+
         public List<GeometryBase> geometry;
 
         public List<GeometryBase[]> geometry_attributes;

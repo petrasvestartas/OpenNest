@@ -53,7 +53,7 @@ straight edges.
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Borders** | Curve | tree | Outlines and holes of the placed parts: the Borders output of a solver, or any curves in the XY plane. |
-| **Tolerance** | Number | item | Lines closer than this count as one line, in model units. No line moves further than this. 0 = automatic: 1/10000 of the middle part size, enough for OpenNest2. OpenNestCollision leaves larger gaps: try 0.5 mm. _Default: 0._ |
+| **Tolerance** | Number | item | Lines closer than this count as one line, in model units. No line moves further than this. 0 = automatic: 1/10000 of the middle part size, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision leaves larger gaps: try 0.5 mm. _Default: 0._ |
 | **Sheets** | Curve | tree | Optional: the Sheets output of the solver. Lines on the edge of a sheet or of its holes are left out, because they need no cut, and the result has one branch per sheet. Empty = every line is kept. |
 
 ## Outputs
@@ -91,19 +91,34 @@ travel count as well.
 
 Length saved with Offset 0 on the same parts, mean of ten seeds, smallest and largest value in brackets:
 
-| Parts | OpenNest2 | OpenNestCollision | OpenNestCollision, Tolerance 0.5 mm |
-| --- | --- | --- | --- |
-| Rectangles | 38.6 % (38.6 to 38.6) | 18.3 % (5.1 to 29.0) | 21.7 % (14.2 to 29.0) |
-| Trapezoids | 31.4 % (31.4 to 31.4) | 8.0 % (0 to 20.7) | 16.9 % (5.5 to 27.1) |
-| Mixed parts | 27.8 % (26.1 to 28.2) | 1.2 % (0 to 2.3) | 5.9 % (2.3 to 10.5) |
-| Triangles | 25.2 % (24.5 to 27.9) | 0 % | 2.0 % (0 to 4.4) |
-| Curved parts | 9.0 % (8.2 to 9.7) | 1.3 % (0.2 to 3.0) | 4.3 % (2.8 to 6.0) |
+| Parts | OpenNest2 | OpenNestConstructive | OpenNestCollision | OpenNestCollision, Tolerance 0.5 mm |
+| --- | --- | --- | --- | --- |
+| Rectangles | 38.6 % (38.6 to 38.6) | 35.8 % (34.6 to 37.3) | 18.3 % (5.1 to 29.0) | 21.7 % (14.2 to 29.0) |
+| Trapezoids | 31.4 % (31.4 to 31.4) | 32.3 % (27.1 to 38.2) | 8.0 % (0 to 20.7) | 16.9 % (5.5 to 27.1) |
+| Mixed parts | 27.8 % (26.1 to 28.2) | 25.4 % (22.4 to 28.6) | 1.2 % (0 to 2.3) | 5.9 % (2.3 to 10.5) |
+| Triangles | 25.2 % (24.5 to 27.9) | 22.2 % (22.1 to 22.4) | 0 % | 2.0 % (0 to 4.4) |
+| Curved parts | 9.0 % (8.2 to 9.7) | 9.4 % (7.6 to 12.0) | 1.3 % (0.2 to 3.0) | 4.3 % (2.8 to 6.0) |
 
-- **Use OpenNest2.** Its parts really touch: most gaps are exactly 0, and along slanted edges at most about 0.01 mm on parts
-  of 300 mm. OpenNestCollision leaves 0.001 to more than 0.5 mm.
-- **Rotations:** 4 is a good value for parts with right angles. With 8, trapezoids fell from 31.4 % to 24.7 % and mixed parts
+Number of starts, mean of the same runs:
+
+| Parts | Before | OpenNest2 | OpenNestConstructive |
+| --- | --- | --- | --- |
+| Rectangles | 40 | 19.0 | 31.8 |
+| Trapezoids | 26 | 14.0 | 21.5 |
+| Mixed parts | 40 | 31.3 | 34.2 |
+| Triangles | 36 | 10.4 | 11.0 |
+| Curved parts | 30 | 27.8 | 24.3 |
+
+- **Start with OpenNest2.** It saves most on rectangles, mixed parts and triangles, starts less often on all parts with straight
+  edges, and its result hardly depends on the seed. Its parts really touch: most gaps are exactly 0, and along slanted edges at
+  most about 0.01 mm on parts of 300 mm.
+- **Try OpenNestConstructive as well** (here with 10 seconds). Its parts touch too, so the automatic tolerance is enough. It is
+  close behind, and a little ahead on trapezoids and curved parts. The result changes with the seed: on trapezoids from 27 % to
+  38 %, so a few seeds can pay off.
+- **OpenNestCollision** leaves gaps of 0.001 to more than 0.5 mm and saves the least.
+- **Rotations** (OpenNest2): 4 is a good value for parts with right angles. With 8, trapezoids fell from 31.4 % to 24.7 % and mixed parts
   from 28.2 % to 22.7 %.
-- **Packing:** Squeeze saved more on triangles (36.0 %) and mixed parts (30.9 %), Box on trapezoids (34.7 %). Bottom Left saved
+- **Packing** (OpenNest2): Squeeze saved more on triangles (36.0 %) and mixed parts (30.9 %), Box on trapezoids (34.7 %). Bottom Left saved
   the least. For rectangles all settings gave the same.
 
 Rotations and Packing were compared with one seed. All numbers come from one set of parts, so try your own.

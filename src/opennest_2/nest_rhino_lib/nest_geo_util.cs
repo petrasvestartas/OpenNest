@@ -12,7 +12,7 @@ namespace nest_rhino_lib
     public static class nest_geo_util
     {
         /// <summary>
-        /// One rotation limit per part from the values the user supplied. The list repeats as a pattern, so a
+        /// One rotation limit per part from the values the user supplied (for a flat list with holes see per_part). The list repeats as a pattern, so a
         /// single value applies to every part (4 = 4,4,4,...; 4,1 = 4,1,4,1,...). Extra values are ignored.
         /// Empty, 0 or negative = 0 = the part uses the solver's own Rotations setting.
         /// </summary>
@@ -29,6 +29,46 @@ namespace nest_rhino_lib
             int n = values != null ? values.Count : 0;
             for (int i = 0; i < part_count; i++) result.Add(n == 0 ? when_empty : System.Math.Max(0, values[i % n]));
             return result;
+        }
+
+        /// <summary>
+        /// Values for a flat list of outlines whose holes were found afterwards: one value per part, in the order of the
+        /// outlines, holes not counted. The result has one entry per outline (0 for a hole). Null when the list has one
+        /// value for every outline, holes included: definitions made for release 2.99 and older count that way.
+        /// </summary>
+        public static List<int> per_part(List<int> values, IList<bool> is_hole, int when_empty)
+        {
+            int parts = is_hole.Count(hole => !hole);
+            if (values != null && values.Count == is_hole.Count && parts < is_hole.Count && values.Distinct().Count() > 1) return null;
+            List<int> each = expand(values, parts, when_empty);
+            int next = 0;
+            return is_hole.Select(hole => hole ? 0 : each[next++]).ToList();
+        }
+
+        // Copies and Rotations of a flat list, once it is known which outlines are holes. outline_of: input place of a curve.
+        private static void values_per_part(nest_geo geo, List<int> outline_of, int outlines, List<int> copies, List<int> rotations)
+        {
+            var is_hole = new bool[outlines];
+            foreach (int k in geo.boudary_indices_non_sorted) is_hole[outline_of[k]] = true;
+            foreach (var part in geo.boundary_sorted) is_hole[outline_of[part[0].Item1]] = false;
+
+            void Apply(string name, List<int> values, int when_empty, List<int> target)
+            {
+                List<int> each = per_part(values, is_hole, when_empty);
+                if (each == null)
+                    geo.input_note += (geo.input_note == null ? "" : "\n") + name + " has one value for every outline, holes included, and is read that way."
+                                    + " One value per part is enough: leave out the values of the holes.";
+                foreach (var part in geo.boundary_sorted)
+                {
+                    int outer = part[0].Item1;
+                    int value = each == null ? target[outer] : each[outline_of[outer]];
+                    foreach (var ring in part) target[ring.Item1] = value;
+                }
+            }
+            Apply("Copies", copies, 1, geo.copies);
+            Apply("Rotations", rotations, 0, geo.rotations);
+            for (int g = 0; g < geo.boundary_sorted.Count; g++)
+                geo.disply_texts[g].PlainText = geo.copies[geo.boundary_sorted[g][0].Item1].ToString();
         }
 
         public static nest_geo geo_to_nest_geo(List<Curve[]> curves, List<int> copies = null, List<double> simplify_parameters = null, List<GeometryBase[]> attributes_geometries=null, bool hard_coded_input=true, List<int> rotations = null, List<int[]> attribute_ports = null, int attribute_port_count = 1)
@@ -56,6 +96,7 @@ namespace nest_rhino_lib
 
             // Place each curve into a separate nest object.
             int counter = 0;
+            var outline_of = new List<int>();   // per curve: its place in the input
             for (int i = 0; i < curves.Count; i++)
             {
                 // A part without an outline is left out here, not before: Copies, Rotations and Attributes follow i.
@@ -85,6 +126,7 @@ namespace nest_rhino_lib
                     nestGeo.rotations.Add(System.Math.Max(0, rotation_overrides[i]));
 
                     ids.Add(counter);
+                    outline_of.Add(i);
                     counter++;
 
                 }
@@ -105,7 +147,10 @@ namespace nest_rhino_lib
 
             // Unordered input is ordered at the end.
             if (!hard_coded_input)
+            {
                 nestGeo.identify_groups(sp0, sp1);
+                values_per_part(nestGeo, outline_of, curves.Count, copies, rotations);
+            }
 
             // A part's attribute geometry is stored on EVERY one of its boundary-curve indices (outer +
             // holes), and every consumer iterates ALL indices in a placed group -> without this, a part with

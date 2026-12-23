@@ -48,6 +48,34 @@ namespace opennest_2
             pManager.AddIntegerParameter("Part Index", "Part Index", "Source part index (into the input list) per instance.", GH_ParamAccess.list);
         }
 
+        // Edges of the placed parts for the preview. Grasshopper draws meshes without edges unless the user switches them
+        // on, so a wireframe view would show nothing.
+        private readonly List<Line> _edges = new List<Line>();
+
+        protected override void BeforeSolveInstance() { _edges.Clear(); }
+
+        public override void DrawViewportWires(IGH_PreviewArgs args)
+        {
+            base.DrawViewportWires(args);
+            if (_edges.Count > 0) args.Display.DrawLines(_edges, Attributes.Selected ? args.WireColour_Selected : args.WireColour);
+        }
+
+        // Open edges and edges between faces that meet at more than 20 degrees; every edge of a smooth mesh.
+        private static IEnumerable<Line> Edges(Mesh mesh)
+        {
+            var sharp = new List<Line>();
+            var all = new List<Line>();
+            mesh.FaceNormals.ComputeFaceNormals();
+            for (int e = 0; e < mesh.TopologyEdges.Count; e++)
+            {
+                Line line = mesh.TopologyEdges.EdgeLine(e);
+                int[] faces = mesh.TopologyEdges.GetConnectedFaces(e);
+                all.Add(line);
+                if (faces.Length != 2 || Vector3d.VectorAngle(mesh.FaceNormals[faces[0]], mesh.FaceNormals[faces[1]]) > 0.35) sharp.Add(line);
+            }
+            return sharp.Count > 0 ? sharp : all;
+        }
+
         protected override void SolveInstance(IGH_DataAccess DA)
         {
             try
@@ -184,6 +212,7 @@ namespace opennest_2
                         world = Transform.Identity;   // did not fit: leave the part where it was
                     }
                     outMeshes.Add(mm);
+                    _edges.AddRange(Edges(mm));
                     outX.Add(world);
                     outC.Add(out_cid[i]);
                     outI.Add(srcOrig[pi]);

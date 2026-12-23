@@ -22,7 +22,7 @@ namespace opennest_gh2.components
         protected override void AddOutputs(OutputAdder outputs)
         {
             outputs.AddCurve("Polyline", "P", "Projected polyline.");
-            outputs.AddPlane("Plane", "Pl", "Best-fit plane.");
+            outputs.AddPlane("Plane", "Pl", "Best-fit plane, its origin in the middle of the polygon.");
         }
 
         protected override void Process(IDataAccess access)
@@ -35,6 +35,9 @@ namespace opennest_gh2.components
             }
             if (Plane.FitPlaneToPoints(poly, out Plane plane) == PlaneFitResult.Failure) { access.AddError("Plane fit failed", ""); return; }
             var proj = new Polyline(poly.Select(p => plane.ClosestPoint(p)));
+            // The fitted plane may start anywhere on itself, also beside the polygon.
+            using (var area = proj.IsClosed ? AreaMassProperties.Compute(proj.ToNurbsCurve()) : null)
+                plane.Origin = plane.ClosestPoint(area != null ? area.Centroid : proj.CenterPoint());
             access.SetItem(0, proj.ToNurbsCurve());
             access.SetItem(1, plane);
         }
@@ -51,7 +54,7 @@ namespace opennest_gh2.components
         protected override void AddInputs(InputAdder inputs)
         {
             inputs.AddCurve("Borders", "Borders", "Outlines and holes of the placed parts: the Borders output of a solver, or any curves in the XY plane.", Access.Tree);
-            inputs.AddNumber("Tolerance", "Tolerance", "Lines closer than this count as one line, in model units. No line moves further than this. 0 = automatic (default): 1/10000 of the middle part size, enough for OpenNest2. OpenNestCollision leaves larger gaps: try 0.5 mm.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddNumber("Tolerance", "Tolerance", "Lines closer than this count as one line, in model units. No line moves further than this. 0 = automatic (default): 1/10000 of the middle part size, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision leaves larger gaps: try 0.5 mm.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddCurve("Sheets", "Sheets", "Optional: the Sheets output of the solver. Lines on the edge of a sheet or of its holes are left out, because they need no cut, and the result has one branch per sheet. Empty (default) = every line is kept.", Access.Tree, Requirement.MayBeMissing);
         }
         protected override void AddOutputs(OutputAdder outputs)
