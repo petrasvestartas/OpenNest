@@ -12,6 +12,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Tidy layouts in all three solvers: when the search is done, loose parts are laid where they share the greatest length with other parts and
   the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation
   limits hold, a fixed input order is not touched. [Cut Lines](docs/components/cut_lines.md) has less to cut after it.
+- The tidy finish takes some tenths of a second, one second at the most, also for round parts with thousands of points
+  (before: minutes, and Rhino did not answer). Round parts stay where they are. ESC and Stop end it; it runs beside the
+  window, not in it.
 - C API: `on_tidy_layout` and `on_nest_tidy` (core, version 5), `NfpOptions.tidy`, `on_nfp_settings.tidy`.
 
 ## [2.101.0.0] - 2026-12-23
