@@ -15,7 +15,7 @@ FOLD = re.compile(r'(<h2 [^>]*class="[^"]*\bfold\b[^"]*"[^>]*>.*?</h2>)(.*?)(?=<
 
 
 def on_page_markdown(markdown, page, **_):
-    if re.search(r"^## .*\{ \.fold \}$", markdown, re.M):
+    if re.search(r"^## .*\{ [^}]*\.fold \}$", markdown, re.M):
         page.meta.setdefault("hide", []).append("toc")
 
 

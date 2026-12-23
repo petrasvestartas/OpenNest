@@ -1,10 +1,12 @@
-# 09 · Multi-sheet
+# Multi-sheet
 
-Nest more parts than one sheet holds. `opennest_collision` fills a single sheet unless you ask for more: `fit_mode=0`
-places all parts on as few sheets as it can, and `max_sheets` sets the limit. The page
-[Sheets, clearance and holes](../../components/sheets_and_clearance.md) explains the other modes.
+`fit_mode=0` places all parts on as few sheets as it can, `max_sheets` is the limit. Other modes: [Fit](../../components/sheets_and_clearance.md#fit).
 
-Project: [Download `09_multi_sheet.zip`](downloads/09_multi_sheet.zip) — standalone (`run.bat` / `run.command` `pip install` compas_nest and run it). Or paste into the Rhino 8 **Script Editor** (Python 3) — `# r: compas_nest` installs it on first **Run**.
+<div class="files" markdown>
+
+<b>Download</b> [Project with script](downloads/09_multi_sheet.zip){ title="09_multi_sheet.zip" }
+
+</div>
 
 ```python
 #! python3

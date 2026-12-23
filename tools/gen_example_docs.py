@@ -49,13 +49,17 @@ def page(num, slug, title, desc, src_rel, fence, code):
             f"```{fence}\n{code.rstrip()}\n```\n")
 
 def index(lang_dir, lang_name, blurb):
-    rows = "\n".join(f"| {num} | [{title}]({slug}.md) — {desc.split('—')[0].strip().rstrip('.')} |"
-                     for (num, slug, title, desc) in EXAMPLES)
-    return (f"# {lang_name} Examples\n\n{blurb}\n\n"
+    text = (f"# {lang_name} Examples\n\n{blurb}\n\n"
             "Each example below is a self-contained project — download it, run `run.bat` (Windows) or\n"
             "`run.command` (macOS, Linux); the first build compiles the engine it uses from source. Every function and\n"
-            "parameter is listed in the [C API reference](../reference.md).\n\n"
-            "| # | Example |\n| --- | --- |\n" + rows + "\n")
+            "parameter is listed in the [C API reference](../reference.md).\n\n")
+    rows = "\n".join(f"| {num} | [{title}]({slug}.md) — {desc.split('—')[0].strip().rstrip('.')} |"
+                     for (num, slug, title, desc) in EXAMPLES)
+    return text + "| # | Example |\n| --- | --- |\n" + rows + "\n"
+
+def index_cpp(blurb, after):
+    rows = "\n".join(f"| {num} | [{title}]({slug}.md) |" for (num, slug, title, desc) in EXAMPLES)
+    return f"# C++\n\n{blurb}\n\n| # | Example |\n| --- | --- |\n{rows}\n{after}"
 
 def main():
     for lang, (fname, fence, lang_name) in LANGS.items():
@@ -68,7 +72,7 @@ def main():
                 f.write(page(num, slug, title, desc, fname, fence, code))
     # NOTE: this file is the source of truth for docs/api/{cpp,csharp}/index.md — main() rewrites both
     # pages unconditionally, so editing the generated .md by hand is reverted by the next run
-    # (docs/developing.md tells maintainers to run this script). Edit the blurbs HERE.
+    # (DEVELOPING.md tells maintainers to run this script). Edit the blurbs HERE.
     engines = ("| Engine | What it does | Examples |\n| --- | --- | --- |\n"
                "| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08, 12, 13 |\n"
                "| `nest_physics` | 2D, collision / overlap relaxation | 01, 05, 09 |\n"
@@ -78,11 +82,13 @@ def main():
     contract = ("You give part and sheet polygons. You get back, per part, *rotate by an angle*, *move by (tx, ty)* and\n"
                 "*which sheet*. The angle is in **degrees** for `nfp_nest` and in **radians** for `np_nest` and `nc_solve`;\n"
                 "sheet id `-1` means the part did not fit.")
-    cpp_blurb = "Four native engines, each behind a plain **C ABI**.\n\n" + engines + contract
+    cpp_blurb = ("Four engines with plain C functions. Every example is a small project: download it and run `run.bat` (Windows) or\n"
+                 "`run.command` (macOS, Linux). [C API reference](../reference.md)")
+    cpp_after = "\n## Which engine is in which example { .fold }\n\n" + engines + contract + "\n"
     cs_blurb = ("Four native engines, called through P/Invoke.\n\n" + engines + contract +
                 "\n\nThe native libraries are found by bare name, so each `.dll`/`.dylib`/`.so` must sit next to the executable.")
     with open(os.path.join(ROOT, "docs", "api", "cpp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(index("cpp", "C++", cpp_blurb))
+        f.write(index_cpp(cpp_blurb, cpp_after))
     with open(os.path.join(ROOT, "docs", "api", "csharp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(index("csharp", "C#", cs_blurb))
     print(f"wrote {len(LANGS) * len(EXAMPLES)} example pages + {len(LANGS)} index pages")
