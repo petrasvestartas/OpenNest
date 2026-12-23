@@ -30,32 +30,43 @@ struct Live {
 } live;
 struct LiveEnd { ~LiveEnd() {std::lock_guard<std::mutex> lock(live.mutex);live.running=false;live.best.clear();} };
 bool is_finite(double x) { return std::isfinite(x); }
+// The values of NcParams.flags (described in nest_constructive.h; 4, 8, 32 and 128 are reserved and rejected).
+enum Flag : int {
+    SMART_ANGLES=1,PROXIES=2,PRIORITY_FEEDBACK=16,REBUILD_WORST=64,SHARE_QUARTER_TURNS=256,AREA_FIRST=512,
+    COMPLETION_GUIDE=1024,STRIP_X=2048,STRIP_Y=4096,LAYOUT_SEARCH=8192,ALIGNED_ROTATIONS=16384,
+    ONE_SIDED_PROXIES=32768,LARGE_PARTS_FIRST=65536,LOOSE_ORDER=131072,STRICT_ORDER=262144,
+    ALL_FLAGS=SMART_ANGLES|PROXIES|PRIORITY_FEEDBACK|REBUILD_WORST|SHARE_QUARTER_TURNS|AREA_FIRST|COMPLETION_GUIDE|STRIP_X|
+              STRIP_Y|LAYOUT_SEARCH|ALIGNED_ROTATIONS|ONE_SIDED_PROXIES|LARGE_PARTS_FIRST|LOOSE_ORDER|STRICT_ORDER
+};
+// Flag LAYOUT_SEARCH: the constructions get the first quarter of the time limit, the search over whole layouts the rest.
+constexpr double LAYOUT_SEARCH_SHARE=0.75;
 constructive::Config config(const NcParams* p) {
     constructive::Config c;
     if(p) {
         require(p->struct_size==sizeof(NcParams),"NcParams struct_size mismatch");
-        require((p->flags & ~(1|2|16|64|256|512|1024|2048|4096|8192|16384|32768|65536|131072|262144))==0,"unknown configuration flags");
-        require((p->flags & 6144)!=6144,"flags 2048 and 4096 select one packing axis each");
-        require((p->flags & 393216)!=393216,"flags 131072 and 262144 select one order each");
-        c.part_order=(p->flags & 262144)?2:(p->flags & 131072)?1:0;
-        c.smart_orientations=(p->flags & 1)!=0;
-        c.conservative_proxies=(p->flags & 2)!=0;
-        c.priority_feedback=(p->flags & 16)?0.5:0;
-        c.rebuild_worst=(p->flags & 64)!=0;
-        c.share_rotated_nfp=(p->flags & 256)!=0;
-        c.area_first=(p->flags & 512)!=0;
-        c.completion_guide=(p->flags & 1024)!=0;
-        c.pack_axis=(p->flags & 2048)?1:(p->flags & 4096)?2:0;
-        c.align_rotations=(p->flags & 16384)!=0;
-        c.tight_proxies=(p->flags & 32768)!=0;
+        const int flags=p->flags;
+        require((flags & ~ALL_FLAGS)==0,"unknown configuration flags");
+        require((flags & (STRIP_X|STRIP_Y))!=(STRIP_X|STRIP_Y),"flags 2048 and 4096 select one packing axis each");
+        require((flags & (LOOSE_ORDER|STRICT_ORDER))!=(LOOSE_ORDER|STRICT_ORDER),"flags 131072 and 262144 select one order each");
+        c.part_order=(flags & STRICT_ORDER)?2:(flags & LOOSE_ORDER)?1:0;
+        c.smart_orientations=(flags & SMART_ANGLES)!=0;
+        c.conservative_proxies=(flags & PROXIES)!=0;
+        c.priority_feedback=(flags & PRIORITY_FEEDBACK)?0.5:0;
+        c.rebuild_worst=(flags & REBUILD_WORST)!=0;
+        c.share_rotated_nfp=(flags & SHARE_QUARTER_TURNS)!=0;
+        c.area_first=(flags & AREA_FIRST)!=0;
+        c.completion_guide=(flags & COMPLETION_GUIDE)!=0;
+        c.pack_axis=(flags & STRIP_X)?1:(flags & STRIP_Y)?2:0;
+        c.align_rotations=(flags & ALIGNED_ROTATIONS)!=0;
+        c.tight_proxies=(flags & ONE_SIDED_PROXIES)!=0;
+        // Experiment switches, read from the environment, are no part of the interface. All of them: README.md.
+        if(const char* v=std::getenv("NC_HOLE_PLACES"))c.hole_places=std::atoi(v)!=0;
+        if(const char* v=std::getenv("NC_FILL_HOLES"))c.fill_holes=std::atoi(v)!=0;
         if(c.conservative_proxies||c.tight_proxies) {
-            // Experiment switch: proxy tolerance in model units.
-            if(const char* v=std::getenv("NC_PROXY_TOL"))c.proxy_tolerance=std::atof(v);
-            if(const char* v=std::getenv("NC_HOLE_PLACES"))c.hole_places=std::atoi(v)!=0;   // experiment switches
-            if(const char* v=std::getenv("NC_FILL_HOLES"))c.fill_holes=std::atoi(v)!=0;
+            if(const char* v=std::getenv("NC_PROXY_TOL"))c.proxy_tolerance=std::atof(v); // model units
             require(c.proxy_tolerance>=0&&is_finite(c.proxy_tolerance),"invalid NC_PROXY_TOL");
         }
-        c.layout_search=(p->flags & 8192)?0.75:0;
+        c.layout_search=(flags & LAYOUT_SEARCH)?LAYOUT_SEARCH_SHARE:0;
         if(c.layout_search>0) {
             // Experiment switches of the layout search; the flag alone gives the documented behaviour.
             if(const char* v=std::getenv("NC_LS_SHARE"))c.layout_search=std::atof(v);
@@ -65,7 +76,7 @@ constructive::Config config(const NcParams* p) {
             require(c.layout_moves>=0,"invalid NC_LS_MOVES");
         }
         // Large parts first: parts of at least a tenth of the sheet. It acts through the layout search.
-        c.large_share=((p->flags & 65536)&&c.layout_search>0)?0.1:0; // without the layout search it does nothing
+        c.large_share=((flags & LARGE_PARTS_FIRST)&&c.layout_search>0)?0.1:0; // without the layout search it does nothing
         if(c.large_share>0) {
             // Experiment switches: share of the sheet, grid in degrees, share of the search time.
             if(const char* v=std::getenv("NC_LARGE_SHARE"))c.large_share=std::atof(v);

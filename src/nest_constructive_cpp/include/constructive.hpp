@@ -98,6 +98,7 @@ struct Result {
     int refill_added=0;
     int hole_moves=0,hole_added=0;                  // after the search: parts moved from open ground into holes, and parts
                                                     // that were left out and found a place afterwards
+    double hole_reserve=0;                          // seconds of the time limit kept for that pass (0: none, or no limit)
     long long layout_moves=0,layout_improvements=0; // layout search: evaluated moves, new best layouts
     long long layout_entries=0;                     // layout search: forced entries of parts that stayed out
     int large_requested=0,large_placed=0;           // large parts first: copies of large parts, and how many of them

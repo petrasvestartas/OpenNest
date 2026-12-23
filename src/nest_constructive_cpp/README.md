@@ -18,6 +18,60 @@ ctest --test-dir src/nest_constructive_cpp/build -C Release --output-on-failure
 
 The outputs are `build/Release/nest_constructive.dll` and `build/Release/constructive_bench.exe`. The public ABI is in `include/nest_constructive.h`. Geometry passed to the ABI is already offset for the required spacing; the DLL does not silently add another part offset.
 
+## Architecture
+
+**Data flow.** `nc_solve` (`capi.cpp`) checks the arrays, turns `NcParams` into a `Config` and the rings into a `Problem`,
+calls `solve` (`engine.cpp`) and writes one `NcPlacement` per copy. `nc_poll` reads the best layout so far from another thread.
+The interfaces do not call it directly: `src/opennest_core/nest_job.cpp` prepares the arrays from sheets and parts in world
+coordinates (`on_nest_constructive_run`, one call for every run of equal sheets) and turns the answer into world transforms.
+
+| File | Purpose |
+| --- | --- |
+| `include/nest_constructive.h` | the C interface: append only, no value or meaning changes |
+| `capi.cpp` | checks, flags (`enum Flag`, the one place with their values), experiment switches from the environment, live layout |
+| `include/constructive.hpp` | `Problem`, `Config`, `Geometry`, `Result`, `solve` |
+| `geometry.cpp` | integer outlines, proxies, convex pieces, no-fit polygons with their cache, the position query, the exact test |
+| `engine.cpp` | the stages of a solve (below), scoring, the construction of sheets |
+| `include/layout_search.hpp` | local search over whole layouts |
+| `include/ordered_search.hpp` | the search for a given order of parts (loose, strict) |
+| `include/sheet_patterns.hpp`, `prefix_archive.hpp`, `coverage_archive.hpp` | finished sheets and first sheets that later constructions reuse |
+| `include/variant_sampling.hpp`, `search_extensions.hpp` | order of the orientations tried, priority feedback, densest sheets |
+
+**Stages of `solve`.**
+1. `Geometry`: every allowed orientation of every part becomes a variant on an integer grid of `1 / scale`.
+2. Quick layout (with a time limit): one greedy pass, shown to the caller, never used by the search.
+3. Constructions (`Search::construct`): sheet after sheet a beam of partial layouts (`fill_sheet`); restarts differ in rank
+   of the parts and in the scan direction, and start from first sheets of earlier ones. With an order of parts
+   `OrderedSearch` runs instead of stages 3 and 4.
+4. Layout search (flag 8192): moves on the best construction until the time is up.
+5. Hole pass (`fill_holes`): parts on open ground move into free holes; parts left out are tried again.
+6. `verified_layout`: the exact test on every copy of the result.
+
+**The position query** (`Geometry::positions`) answers "where can this variant go on this sheet". Its steps: the box the
+origin may lie in; the forbidden region = union of the no-fit polygons of the placed parts; proposals (`propose_corners`
+for the first position alone, `propose_scan_rows` otherwise, alignments for parts in holes); order by the scan direction,
+holes first; choice of up to `limit` positions that lie apart. A proposal is located against the forbidden region
+(`EdgeRows`) and then passes `Impl::valid`, the exact test on the full outlines.
+
+**Invariants.**
+- Every position that leaves `positions` has passed the exact test. Proxies and no-fit polygons only propose.
+- Same input, seed and work (restarts and moves, no time limit, one worker) give the same layout. With a time limit the
+  clock decides how much work is done.
+- A rotation that is not in the part's list is never used; extra orientations only come from flags.
+- With no flag and no fillable hole the layouts are those of the earlier versions (compared from 2.99 on).
+
+**Where to add things.** A new option: a field in `Config` with its default and reason, a flag value in `capi.cpp` and in the
+comment of `nest_constructive.h` (never reuse a value), a line in the table below. A new source of positions: a `propose_*`
+function. A new move: `layout_search.hpp`. A constant gets a name and one line that says why it has this value.
+
+**How to test.** `ctest` in the build folder (geometry, search, holes, C interface); `python tools/run_tests.py --only constructive`
+adds the jobs of the interfaces checked with shapely. For a change that must not alter layouts, run `constructive_bench`
+of both builds on the same `.ncb` files with restarts and `NC_LS_MOVES` fixed and compare the CSV files byte for byte. Time is
+compared as CPU seconds of the same work, never as wall time.
+
+**Experiment switches** (environment, no part of the interface): `NC_TRACE`, `NC_PROXY_TOL`, `NC_HOLE_PLACES`, `NC_FILL_HOLES`,
+`NC_LS_*` and `NC_LARGE_*` (listed with the layout search below).
+
 ## Search options
 
 `NcParams.flags` selects optional behaviour; the values are listed in `include/nest_constructive.h`. With no
