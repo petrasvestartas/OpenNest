@@ -32,7 +32,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   new: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back. Older files keep their setting,
   and a wired Boolean still works. In OpenNest1, OpenNest2, Nest Options and the Rhino command.
 - **Input Order** is also there in OpenNestConstructive and in the command with the engine Constructive.
-- `opennest-mcp` 0.4.0: `input_order` takes `off`, `loose` and `strict`, besides true and false. Strict needs a newer compas_nest and says so if it is missing.
+- `opennest-mcp` 0.4.0: `input_order` takes `off`, `loose` and `strict`, besides true and false, with the solvers `nfp` and `constructive`.
 - `opennest-mcp` 0.4.0: `.pb` session files show solid black parts with open holes on a light sheet, names in white. The outlines are unchanged. Above
   100,000 points the file has outlines only, and the answer says so.
 - `opennest-mcp` 0.4.0: names and numbers are larger in the picture and in `.pb` files; in DXF and SVG they keep their size.

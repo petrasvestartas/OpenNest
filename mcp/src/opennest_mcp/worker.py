@@ -156,9 +156,7 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
     if data["solver"] == "nfp":
         from compas_nest import opennest
 
-        # older versions of compas_nest know only True and False
-        order = {"off": False, "loose": True}.get(data["input_order"], data["input_order"])
-        return opennest(input_order=order, **common)
+        return opennest(input_order=data["input_order"], **common)
     if data["solver"] == "collision":
         from compas_nest import opennest_collision
 
@@ -166,7 +164,7 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
     from compas_nest import opennest_constructive
 
     # as in Grasshopper; the first layout, with every part that fits, is there after a fraction of a second
-    return opennest_constructive(workers=data["threads"], layout_search=True, **common)
+    return opennest_constructive(workers=data["threads"], layout_search=True, input_order=data["input_order"], **common)
 
 
 if __name__ == "__main__":

@@ -123,6 +123,18 @@ async def test_input_order_and_reasons():
             assert (await call(client, "nest", job | {"input_order": order})).structured_content["placed"] > 2
 
 
+@pytest.mark.parametrize("solver", ["nfp", "constructive"])
+async def test_three_orders(solver):
+    sizes = [(560, 130), (340, 340), (480, 300), (560, 400), (300, 240), (100, 100), (420, 170), (480, 300), (230, 160)]
+    job = {"parts": [{"width": w, "height": h} for w, h in sizes], "sheets": [{"width": 1000, "height": 570, "count": 6}], "spacing": 5, "time_limit": 3, "solver": solver}
+    async with connect() as client:
+        for order in ("loose", "strict"):
+            data = (await call(client, "nest", job | {"input_order": order, "picture": False})).structured_content
+            assert data["placed"] == 9 and data["check"]["ok"]
+            sheets = [p["sheet"] for p in sorted(data["placements"], key=lambda p: p["part"])]
+            assert (sheets == sorted(sheets)) is (order == "strict")
+
+
 def test_strict_order_is_checked():
     """An older compas_nest takes strict for loose. Sheets that fall along the order must not pass as strict."""
 
