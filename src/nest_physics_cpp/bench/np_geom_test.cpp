@@ -1,6 +1,7 @@
 // Regression tests of the geometry kernel and the overlap loss (headers only, no DLL, no test framework).
 // Cases marked (jagua-rs) are the ones fixed upstream in jagua-rs 2.0.0 (#137, #138), re-expressed for this port.
 #include "../solver/driver.hpp"
+#include "../solver/group_fill.hpp"
 #include "../solver/contact_skin.hpp"
 #include <cstdio>
 #include <cstring>
@@ -220,12 +221,38 @@ static void contact_skin() {
     CHECK(differ == 0 && hits > 400 && hits < 3600);
 }
 
+// An exception on one of the solver's own threads must arrive on the thread that started them (the C interface
+// catches it there); leaving the thread would end the program. Before 2026-12-23 gf_parallel had no such guard.
+static void threads() {
+    for (int n_threads : {1, 3}) {
+        std::atomic<int> ran{0};
+        bool arrived = false;
+        try {
+            gf_parallel(n_threads, 200, [&](usize i) {
+                ++ran;
+                if (i == 5) throw std::runtime_error("a part does not fit");
+            });
+        } catch (const std::runtime_error&) { arrived = true; }
+        CHECK(arrived);
+        CHECK(ran.load() < 200);                                   // the other threads stop taking jobs
+        CHECK(g_n_workers_tl == 0 && !g_quiet_tl);                 // the calling thread's settings are untouched
+    }
+    int sum = 0;
+    std::mutex m;
+    gf_parallel(3, 50, [&](usize i) { std::lock_guard<std::mutex> l(m); sum += (int)i; });
+    CHECK(sum == 49 * 50 / 2);                                     // without an exception: every job once
+    ThreadErrors errors;
+    errors.guard([] {});
+    errors.rethrow();                                              // nothing kept, nothing thrown
+    CHECK(!errors.any.load());
+}
+
 // --old: run with the pre-2026-12 behaviour; the cases that then FAIL are the defects the switches fix.
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--old") == 0)
         g_geom_fixes = g_robust_contain = g_exact_fit = g_area_loss = g_simpl_sym = g_post_fixes = false;
     for (int i = 1; i < argc; ++i) if (std::strcmp(argv[i], "-v") == 0) g_verbose_test = true;
-    geometry(); parts(); placement_limit(); containment(); loss(); outline(); contact_skin();
+    geometry(); parts(); placement_limit(); containment(); loss(); outline(); contact_skin(); threads();
     std::printf(g_failed ? "np_geom_test: %d FAILED\n" : "np_geom_test: all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

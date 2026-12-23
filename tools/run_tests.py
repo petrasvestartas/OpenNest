@@ -28,7 +28,7 @@ LIB = {"nt": ".dll"}.get(os.name, ".dylib" if sys.platform == "darwin" else ".so
 # name: source folder, CMake options
 ENGINES = {
     "nfp": ("src/opennest_cpp", ["-DNFP_BUILD_TESTS=ON"]),
-    "physics": ("src/nest_physics_cpp", []),
+    "physics": ("src/nest_physics_cpp", ["-DNEST_PHYSICS_BUILD_TESTS=ON"]),
     "job": ("src/opennest_job", []),
     "spectral": ("src/nest_spectral_cpp", ["-DNEST_SPECTRAL_BUILD_CLI=ON"]),
     "constructive": ("src/nest_constructive_cpp", ["-DBUILD_TESTING=ON"]),
@@ -68,6 +68,8 @@ def tests(full, base):
     yield "input order, strict", [[*PY, "src/opennest_cpp/tests/strict_order_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "nfp layouts are valid", [[*sweep, *(("60", "3") if full else ("20", "2"))],
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
+    yield "collision geometry and threads", [[str(built("physics", "np_geom_test" + EXE))]], ["physics"], []
+    yield "collision short cuts", [[str(built("physics", "np_speed_equiv_test" + EXE))]], ["physics"], []
     yield "collision defects", [[*PY, "tools/opennest_job_defects.py", "--binary", job]], ["job"], ["shapely"]
     yield "3D against plain loops", [[str(built("spectral", "correlator_test" + EXE))]], ["spectral"], []
     yield "3D clearance", [[str(built("spectral", "gap_test" + EXE)), *quick]], ["spectral"], []
@@ -92,7 +94,7 @@ def tests(full, base):
         needs = [m for m in ("numpy", "shapely") if m in source]
         needs += ["rhino3dm"] if file.stem == "test_bench_geom" else []
         yield "bench3dm, " + file.stem[5:], [[*PY, str(file)]], \
-            {"test_engines": ["nfp", "physics"], "test_multisheet": ["physics"]}.get(file.stem, []), needs
+            {"test_engines": ["nfp", "physics"], "test_multisheet": ["physics"], "test_np_failures": ["physics"]}.get(file.stem, []), needs
     if base:
         yield "nfp layouts as in the base", [[*order, "--only", "off", "--base", str(built("nfp", "nfp_nest" + LIB, True))]], \
             ["nfp"], []

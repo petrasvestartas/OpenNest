@@ -1414,15 +1414,19 @@ static int np_nest_units(
                 for (int base = 0; base < n_starts && !g_cancel.load(); base += conc) {
                     int hi = std::min(n_starts, base + conc);
                     std::vector<std::thread> ths;
+                    ThreadErrors errors;       // an exception must not leave a thread: thrown again after the joins
                     for (int s = base; s < hi; ++s) {
                         uint64_t st_seed = seed + (uint64_t)s * 1009ull;
                         bool pub = (s == 0);   // only the first start streams the live preview
                         ths.emplace_back([&, s, st_seed, pub]() {
-                            results[(size_t)s] = run_one(st_seed, pub);
-                            done[(size_t)s] = 1;
+                            errors.guard([&] {
+                                results[(size_t)s] = run_one(st_seed, pub);
+                                done[(size_t)s] = 1;
+                            });
                         });
                     }
                     for (auto& t : ths) t.join();
+                    errors.rethrow();
                     for (int s = base; s < hi; ++s) {           // fold in this wave, then early-exit on one sheet
                         if (!done[(size_t)s]) continue;
                         if (!have || better(results[(size_t)s], res)) { res = results[(size_t)s]; have = true; }
@@ -1874,7 +1878,7 @@ extern "C" NP_EXPORT int np_nest_multi(
     const NpParams* params, int flags, int legs, const char* checkpoint_path,
     double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets,
     double* state_tx, double* state_ty, double* state_angle, int* state_sheet)
-{
+try {
     if (part_count <= 0 || sheet_count <= 0 || !params || !part_vertex_counts || !part_xy ||
         !sheet_outer_vertex_counts || !sheet_outer_xy || !out_tx || !out_ty || !out_angle || !out_sheet_id) return 2;
     if (warm_sheet && (!warm_tx || !warm_ty || !warm_angle)) return 2;
@@ -2067,4 +2071,10 @@ extern "C" NP_EXPORT int np_nest_multi(
     g_q_overlap_pairs.store(best.q[0]); g_q_out_of_bounds.store(best.q[1]); g_q_unplaced.store(part_count - c_best);
     g_q_cancelled.store(best.q[3]); g_q_demoted.store(best.q[4]);
     return (best.any && c_best == part_count && best.q[0] == 0 && best.q[1] == 0) ? 0 : 1;
+} catch (...) {
+    // The legs themselves are caught in np_nest_impl; this is for what runs around them (lists, the checkpoint
+    // file). No exception may cross the C interface: nothing is reported as placed.
+    if (out_sheet_id) for (int i = 0; i < part_count; ++i) out_sheet_id[i] = -1;
+    if (out_n_sheets) *out_n_sheets = 0;
+    return 1;
 }
