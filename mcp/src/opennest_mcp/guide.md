@@ -41,7 +41,7 @@ The `.dxf` and `.svg` have all cuts on layer `CUT_LINES`, every line once. Write
 ## Labels
 
 `labels` writes the names or numbers on the nested parts, as single lines for engraving on layer `LABELS`. `numbers` are those of the
-placements: part.copy. `no_label` names the parts without room.
+placements: part.copy. In the picture and the `.pb` they are larger, to be read on a screen. `no_label` names the parts without room.
 
 ## Units
 

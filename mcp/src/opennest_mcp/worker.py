@@ -117,14 +117,12 @@ def _labels(data: dict, polyline: Callable) -> dict:
     names = [text for *_, text in data["placements"]]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # parts without room are told by what is missing in the answer
-        found = part_labels(nest_result(placements, geo, [(0.0, 0.0)] * count, count), names=names)
+        layout, height = nest_result(placements, geo, [(0.0, 0.0)] * count, count), data["shown_height"]
+        found = part_labels(layout, names=names)
+        shown = part_labels(layout, names=names, height=height, min_height=height / 7)
 
-    def strokes(text: str) -> list:
-        return [line.points for line in text_to_polylines(text)]
-
-    box = strokes("\x01")  # what the font draws in place of a character it does not have
-    return {
-        "labels": [
+    def listed(labels: list) -> list:
+        return [
             [
                 label["part_index"],
                 label["frame"].point.x,
@@ -133,8 +131,16 @@ def _labels(data: dict, polyline: Callable) -> dict:
                 label["height"],
                 [[[p.x, p.y] for p in line.points] for line in label["polylines"]],
             ]
-            for label in found
-        ],
+            for label in labels
+        ]
+
+    def strokes(text: str) -> list:
+        return [line.points for line in text_to_polylines(text)]
+
+    box = strokes("\x01")  # what the font draws in place of a character it does not have
+    return {
+        "labels": listed(found),
+        "shown": listed(shown),
         "unknown": "".join(c for c in sorted(set("".join(names))) if not c.isspace() and strokes(c) == box),
     }
 

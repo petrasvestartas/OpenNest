@@ -279,6 +279,13 @@ def _write(paths: list[Path], overwrite: bool, job: Job, placed: list[Placed], s
     return [str(path) for path in paths]
 
 
+def _outlines_only(written: list[str], job: Job, placed: list[Placed]) -> list[str]:
+    """A note if a session file has become too large for filled parts."""
+    from .session_file import has_faces
+
+    return ["Many points: the .pb file has outlines only, no filled parts."] if any(f.lower().endswith(".pb") for f in written) and not has_faces(job, placed) else []
+
+
 # ---------------------------------------------------------------------------------------------------- tools
 
 
@@ -443,6 +450,7 @@ async def nest(
         written: list[str] = []
         if check.ok:
             written = _write(paths, overwrite, job, placed, used, cut, written_on)
+            notes.extend(_outlines_only(written, job, placed))
         elif paths:
             notes.append("The layout did not pass the check, so no files were written. Try solver nfp, or more time.")
         listed, left_out = _placements(placed)
@@ -578,6 +586,7 @@ async def pack_rows(
         job.sheets = [Sheet(rectangle(width, height))]
         listed, left_out = _placements(placed)
         written = _write(paths, overwrite, job, placed, "pack_rows")
+        job.notes.extend(_outlines_only(written, job, placed))
         result = PackResult(
             units=job.units, placed=len(placed), width=round(width, 4), height=round(height, 4), placements=listed, placements_left_out=left_out, files=written, notes=job.notes
         )

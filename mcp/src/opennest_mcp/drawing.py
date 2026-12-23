@@ -70,6 +70,8 @@ class Drawing:
 def read(path: Path, units: str | None = None, curve_tolerance: float | None = None) -> Drawing:
     """Read a file. `units` is the real unit of the file, for files that give none or a wrong one."""
     suffix = path.suffix.lower()
+    if suffix == ".dwg":
+        raise JobError(f"Cannot read {path.name}: DWG is a closed format. Save the drawing as DXF in the CAD program and use that file.")
     if suffix not in READABLE:
         raise JobError(f"Cannot read {path.name}: use a .dxf, .svg, .pb (session) or .json (COMPAS) file.")
     if not path.is_file():
