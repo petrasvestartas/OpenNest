@@ -18,12 +18,13 @@ namespace OpenNestCore
         public List<Curve> Creases { get; } = new List<Curve>();         // joints inside the flat parts
         public List<Curve> Rulings { get; } = new List<Curve>();         // straight lines of the curved faces
         public List<string> Problems { get; } = new List<string>();      // faces that could not be unrolled, in words
+        public List<string> Remarks { get; } = new List<string>();       // faces unrolled although they are not exactly developable
         public double LengthError { get; private set; }                  // flat against the model, relative, worst face
         public double AreaError { get; private set; }
         public double NextX { get; private set; }                         // where the row goes on for the next thing to unroll
 
         // Texts of the inputs and outputs, the same in Grasshopper 1 and 2.
-        public const string TOLERANCE_TEXT = "Length the flat outlines may be off, in model units. 0 or empty (default) = tolerance of the Rhino file.";
+        public const string TOLERANCE_TEXT = "Length the flat outlines may be off, in model units. A larger value gives fewer points and is faster. 0 or empty (default) = tolerance of the Rhino file, but not below a millionth of the size of the model.";
         public const string SEPARATE_TEXT = "True: every face becomes a flat part of its own. False (default): joined faces stay together where they can lie flat without overlap.";
         public const string RULINGS_TEXT = "Number of straight lines of the surface drawn on every curved face, for bending. 0 or empty (default) = none.";
         public const string CREASES_TEXT = "Joints between faces that stayed together, as lines inside the flat parts.";
@@ -39,14 +40,16 @@ namespace OpenNestCore
         public string Report()
         {
             var plain = System.Globalization.CultureInfo.InvariantCulture;
-            string measured = Breps.Count + (Breps.Count == 1 ? " part" : " parts") + ", length within " + (100 * LengthError).ToString("G2", plain) + " %, area within "
-                              + (100 * AreaError).ToString("G2", plain) + " % of the model";
-            return string.Join("\n", new[] { measured }.Concat(Problems));
+            string measured = Breps.Count + (Breps.Count == 1 ? " part" : " parts");
+            if (Breps.Count > 0)
+                measured += ", length within " + (100 * LengthError).ToString("G2", plain) + " %, area within " + (100 * AreaError).ToString("G2", plain) + " % of the model";
+            return string.Join("\n", new[] { measured }.Concat(Remarks).Concat(Problems));
         }
 
         public sealed class Options
         {
             public double Tolerance;        // length the flat outlines may be off, in model units
+            public double FileTolerance;    // used when Tolerance is 0, see TOLERANCE_TEXT
             public bool Separate;           // every face alone
             public int Rulings;             // lines per curved face
             public string Unit = "";        // written behind lengths in the problems
@@ -61,6 +64,10 @@ namespace OpenNestCore
             // file: a ten-thousandth of the size of the model at least, as the core takes without a tolerance.
             const double JOIN_SHARE = 1e-4;
             double size = geometry.GetBoundingBox(false).Diagonal.Length;
+            // A file in millimetres with a tolerance of 0.001 and a hall of 10 m in it: outlines of thousands of points
+            // that no machine follows. A millionth of the size is 0.01 mm there.
+            const double FINEST_SHARE = 1e-6;
+            if (!(options.Tolerance > 0)) options.Tolerance = Math.Max(options.FileTolerance, FINEST_SHARE * size);
             var job = new Unroll { Tolerance = options.Tolerance, JoinTolerance = Math.Max(10 * options.Tolerance, JOIN_SHARE * size), Separate = options.Separate,
                                    Rulings = options.Rulings };
             Func<Point3d, int> faceAt = Read(job, geometry, options);
@@ -331,7 +338,9 @@ namespace OpenNestCore
             {
                 string problem = UnrollResult.Problem(flat.Faces[f], unit);
                 if (problem != null) Problems.Add("Face " + f + " " + problem + ".");
-                if (flat.Faces[f].state != 0) continue;
+                string remark = UnrollResult.Remark(flat.Faces[f], unit);
+                if (remark != null) Remarks.Add("Face " + f + " " + remark + ".");
+                if (flat.Faces[f].part < 0) continue;
                 LengthError = Math.Max(LengthError, flat.Faces[f].length_error);
                 AreaError = Math.Max(AreaError, flat.Faces[f].area_error);
             }

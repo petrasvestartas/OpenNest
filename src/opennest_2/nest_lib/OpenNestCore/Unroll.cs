@@ -135,7 +135,8 @@ namespace OpenNestCore
     public sealed class UnrollResult
     {
         public UnrolledPart[] Parts { get; }            // in a row along x, each with the low corner of its box on y = 0
-        public CoreNative.UnrollFace[] Faces { get; }   // one record per face: state (0 = unrolled), part and what was measured
+        public CoreNative.UnrollFace[] Faces { get; }   // one record per face: state (0 = unrolled, 4 = unrolled but not exactly
+                                                        // developable), part and what was measured
         public double[][] Carried { get; }              // per carried item x, y, ...; empty when its face is not unrolled
 
         internal UnrollResult(CoreNative.UnrollHandle handle, int carried)
@@ -170,6 +171,16 @@ namespace OpenNestCore
             var part = new double[count];
             Array.Copy(from, at, part, 0, count);
             return part;
+        }
+
+        // What to tell the user about a face that was laid flat although it is not exactly developable; null for any other.
+        public static string Remark(CoreNative.UnrollFace face, string unit = "")
+        {
+            if (face.state != 4) return null;
+            string length = string.IsNullOrEmpty(unit) ? "" : " " + unit;
+            var plain = System.Globalization.CultureInfo.InvariantCulture;
+            return "is not exactly developable: laid flat it is " + face.closure.ToString("G2", plain) + length + " off over " + face.size.ToString("G3", plain) + length
+                   + ", length " + (100 * face.length_error).ToString("G2", plain) + " % and area " + (100 * face.area_error).ToString("G2", plain) + " % off";
         }
 
         // Why a face is not in a part, in words for the user; null when it is unrolled.

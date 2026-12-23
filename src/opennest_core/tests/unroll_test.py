@@ -20,7 +20,7 @@ import unroll_io as io
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 QUICK = "--quick" in sys.argv
 SHAPES = sys.argv[sys.argv.index("--shapes") + 1] if "--shapes" in sys.argv else None
-UNROLLED, DOUBLE_CURVED, SINGULAR, BAD_FACE = range(4)
+UNROLLED, DOUBLE_CURVED, SINGULAR, BAD_FACE, NEARLY = range(5)
 OUTLINE, HOLE, CREASE, RULING = range(4)
 bad = 0
 
@@ -496,14 +496,24 @@ def test_sphere():
     check("sphere", f["closure"] > 1.0 and f["ruling_bend"] > 1.0, f"closure {f['closure']}")
     half = sphere(40.0, math.pi / 2)
     check("half sphere", near(run([half])["faces"][0]["total_curvature"], 2 * math.pi, 1e-6), "curvature")
-    # a cylinder with a slight belly: refused by default, unrolled when the caller allows the error, which is reported
-    belly = cylinder(30.0, 80.0)
-    p = np.asarray(belly["points"], float).reshape(9, 2, 4)
-    grid = [[tuple(p[i, 0]), (p[i, 0, 0] * 1.004, p[i, 0, 1] * 1.004, 40.0, p[i, 0, 3]), tuple(p[i, 1])] for i in range(9)]
-    belly = surface((2, 2), belly["knots_u"], [0, 0, 0, 1, 1, 1], grid)
-    refused, allowed = run([belly])["faces"][0], run([belly], curvature_limit=0.1)
-    check("belly", refused["state"] == DOUBLE_CURVED and 1e-3 < refused["total_curvature"] < 0.1, f"curvature {refused['total_curvature']}")
-    check("belly", allowed["faces"][0]["state"] == UNROLLED and len(allowed["parts"]) == 1 and allowed["faces"][0]["closure"] > 1e-4, "not unrolled when allowed")
+    # a cylinder with a slight belly is not exactly developable: laid flat all the same, and marked with its numbers
+    def belly(swell):
+        tube = cylinder(30.0, 80.0)
+        p = np.asarray(tube["points"], float).reshape(9, 2, 4)
+        grid = [[tuple(p[i, 0]), (p[i, 0, 0] * swell, p[i, 0, 1] * swell, 40.0, p[i, 0, 3]), tuple(p[i, 1])] for i in range(9)]
+        return surface((2, 2), tube["knots_u"], [0, 0, 0, 1, 1, 1], grid)
+    nearly, allowed = run([belly(1.0005)]), run([belly(1.0005)], curvature_limit=0.1)
+    f = nearly["faces"][0]
+    check("slight belly", f["state"] == NEARLY and len(nearly["parts"]) == 1 and 1e-3 < f["total_curvature"] < 0.1, f"state {f['state']} curvature {f['total_curvature']}")
+    check("slight belly", 1e-5 < max(f["length_error"], f["area_error"], f["closure"] / f["size"]) < 0.01, f"length {f['length_error']} area {f['area_error']} closure {f['closure']}")
+    check("slight belly", allowed["faces"][0]["state"] == UNROLLED and len(allowed["parts"]) == 1, "not exact when the caller allows the curvature")
+    stout = run([belly(1.3)])
+    check("stout belly", stout["faces"][0]["state"] == DOUBLE_CURVED and not stout["parts"], f"state {stout['faces'][0]['state']}")
+    # a saddle between four corners: refused; a loft whose rulings are slightly twisted: laid flat with a mark
+    saddle = lambda lift: surface((1, 1), [0, 0, 1, 1], [0, 0, 1, 1], [[(0, 0, 0, 1), (0, 100, lift, 1)], [(100, 0, lift, 1), (100, 100, 0, 1)]])
+    check("saddle", run([saddle(40.0)])["faces"][0]["state"] == DOUBLE_CURVED, "not refused")
+    loft = run([saddle(2.0)])
+    check("twisted loft", loft["faces"][0]["state"] == NEARLY and len(loft["parts"]) == 1, f"state {loft['faces'][0]['state']}, {loft['faces'][0]}")
 
 
 def signature(result):
@@ -622,7 +632,7 @@ def test_shapes(folder):
         faces, joints = io.read(path)
         result = run(faces, joints)
         done = [f for f in result["faces"] if f["state"] == UNROLLED]
-        states = [sum(f["state"] == s for f in result["faces"]) for s in range(4)]
+        states = [sum(f["state"] == s for f in result["faces"]) for s in range(5)]
         worst = lambda key: max((f[key] for f in done), default=0.0)
         print(f"  {path.stem}: {len(faces)} faces, states {states}, {len(result['parts'])} parts, curvature {worst('total_curvature'):.1e}, "
               f"closure {worst('closure'):.1e}, length {worst('length_error'):.1e}, area {worst('area_error'):.1e}")

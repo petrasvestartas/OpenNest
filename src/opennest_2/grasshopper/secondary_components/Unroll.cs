@@ -58,6 +58,8 @@ namespace opennest_2
             object input = null;
             if (!DA.GetData(0, ref input) || input == null) return;
             GeometryBase geometry = (input as Grasshopper.Kernel.Types.IGH_GeometricGoo)?.ScriptVariable() as GeometryBase;
+            // a box or a sphere of Grasshopper is no geometry object of Rhino, but it knows its Brep
+            if (geometry == null && input is Grasshopper.Kernel.Types.IGH_GeometricGoo goo && goo.CastTo(out Brep cast)) geometry = cast;
 
             var curves = new List<Curve>();
             var points = new List<Point3d>();
@@ -79,7 +81,7 @@ namespace opennest_2
                 DA.GetData(7, ref rulings);
             }
             var options = new UnrollRhino.Options {
-                Tolerance = tolerance > 0 ? tolerance : nest_rhino_lib.outline_input.tolerance(), Separate = separate, Rulings = Math.Max(0, rulings),
+                Tolerance = Math.Max(0, tolerance), FileTolerance = nest_rhino_lib.outline_input.tolerance(), Separate = separate, Rulings = Math.Max(0, rulings),
                 Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc), StartX = _rowX
             };
 
@@ -89,6 +91,7 @@ namespace opennest_2
                 return;
             }
             _rowX = flat.NextX;
+            foreach (string remark in flat.Remarks) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, remark);
             foreach (string problem in flat.Problems) AddRuntimeMessage(flat.Breps.Count == 0 ? GH_RuntimeMessageLevel.Error : GH_RuntimeMessageLevel.Warning, problem);
 
             DA.SetDataList(0, flat.Breps);

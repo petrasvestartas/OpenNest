@@ -416,6 +416,8 @@ double flat_area(const Work& work) {
     return area;
 }
 
+bool laid_flat(const UnrollFaceReport& report) { return report.state == UNROLLED || report.state == UNROLLED_NEARLY; }
+
 // Measures the face and lays it flat.
 void develop(Work& work, const Limits& limits) {
     UnrollFaceReport& report = work.report;
@@ -443,13 +445,19 @@ void develop(Work& work, const Limits& limits) {
     for (const FlatLoop& loop : work.flat) report.closure = std::max(report.closure, loop.gap);
     report.length_error = length_error(work, map);
     report.area_error = std::fabs(flat_area(work) - measure.area) / measure.area;
-    // A flat pattern whose lengths or area are not those of the face is not handed out, whatever the cause.
-    const bool distorted = std::max(report.length_error, report.area_error) > limits.curvature;
-    // Double curved: more total curvature than allowed, and the flat picture really depends on the way across the
-    // face. A modelled surface is often developable only to its own accuracy; that alone is no reason to refuse.
+    // Exact: lengths and area are those of the face, and either the total curvature is within its limit or the flat
+    // picture does not depend on the way across the face. A modelled surface is often developable only to its own
+    // accuracy (a loft, a rebuilt surface): up to NEARLY it is laid flat all the same and marked, so that the caller
+    // can warn with the measured numbers. Beyond that it is refused.
     const double CLOSURE = 1e-4;                // of the size of the face: a tenth of a millimetre per metre
+    const double NEARLY = 0.01;                 // 1 % in length or area: what sheet material takes up when it is bent,
+                                                // and far below a sphere (tens of percent) or a saddle (several)
+    const bool distorted = std::max(report.length_error, report.area_error) > limits.curvature;
     const bool bent_twice = measure.total_curvature > limits.curvature && report.closure > std::max(limits.tolerance, CLOSURE * report.size);
-    report.state = bent_twice ? UNROLL_DOUBLE_CURVED : (distorted ? UNROLL_SINGULAR : UNROLLED);
+    const double deviation = std::max({report.length_error, report.area_error, report.closure / report.size});
+    if (!distorted && !bent_twice) report.state = UNROLLED;
+    else if (deviation <= NEARLY) report.state = UNROLLED_NEARLY;
+    else report.state = measure.total_curvature > limits.curvature ? UNROLL_DOUBLE_CURVED : UNROLL_SINGULAR;
 }
 
 // ---- joints --------------------------------------------------------------------------------------------
@@ -461,7 +469,7 @@ struct Run {
 bool run_exists(const std::vector<Work>& works, const Run& r) {
     if (r.face < 0 || r.face >= static_cast<int>(works.size())) return false;
     const Work& w = works[r.face];
-    if (w.report.state != UNROLLED || r.loop < 0 || r.loop >= static_cast<int>(w.flat.size())) return false;
+    if (!laid_flat(w.report) || r.loop < 0 || r.loop >= static_cast<int>(w.flat.size())) return false;
     const int n = static_cast<int>(w.loops[r.loop].size());
     return r.first >= 0 && r.first < n && r.count >= 2 && r.count <= n + 1;
 }
@@ -567,7 +575,7 @@ std::vector<std::vector<int>> group_faces(std::vector<Work>& works, const std::v
         }
     std::vector<int> order;
     for (size_t f = 0; f < works.size(); f++)
-        if (works[f].report.state == UNROLLED && works[f].report.part < 0) order.push_back(static_cast<int>(f));
+        if (laid_flat(works[f].report) && works[f].report.part < 0) order.push_back(static_cast<int>(f));
     std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return works[a].report.area > works[b].report.area; });
 
     std::vector<std::vector<int>> parts;
@@ -743,7 +751,7 @@ std::vector<Point2a> carry(const std::vector<Work>& works, const UnrollCarried& 
     std::vector<Point2a> out;
     if (item.face < 0 || item.face >= static_cast<int>(works.size())) return out;
     const Work& work = works[item.face];
-    if (work.report.state != UNROLLED) return out;
+    if (!laid_flat(work.report)) return out;
     const FlatMap map(work.surface, 0.1 * limits.tolerance);
     Sample previous;
     for (const Point3a& p : item.points) {

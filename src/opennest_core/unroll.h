@@ -46,6 +46,8 @@ enum UnrollState {
     UNROLL_DOUBLE_CURVED = 1,       // bends in two directions: it cannot lie flat without stretching
     UNROLL_SINGULAR = 2,            // a kink inside the face or a parametrisation that breaks down
     UNROLL_BAD_FACE = 3,            // unusable surface or loops, or a planar face that is not flat
+    UNROLLED_NEARLY = 4,            // laid flat although it is not exactly developable: up to 1 % off in length or area,
+                                    // see closure, length_error and area_error
 };
 
 enum UnrollLine {

@@ -559,7 +559,8 @@ typedef struct on_unroll_settings {
 
 typedef struct on_unroll_face {
     int state;               // 0 unrolled; not unrolled: 1 bends in two directions, 2 kink inside the face or a parametrisation
-                             // that breaks down, 3 unusable input or a planar face that is not flat
+                             // that breaks down, 3 unusable input or a planar face that is not flat. 4 unrolled although not exactly developable:
+                             // up to 1 % off, the numbers below say how far
     int part;                // the part it lies in, -1 = none
     double size;             // diagonal of the box around the face
     double area;             // in space

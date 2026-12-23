@@ -194,7 +194,7 @@ namespace opennest_gh2.components
             double tolerance = NestGh2Util.First(access, 5, 0.0);
             var options = new OpenNestCore.UnrollRhino.Options
             {
-                Tolerance = tolerance > 0 ? tolerance : fileTolerance, Separate = NestGh2Util.First(access, 6, false),
+                Tolerance = Math.Max(0, tolerance), FileTolerance = fileTolerance, Separate = NestGh2Util.First(access, 6, false),
                 Rulings = Math.Max(0, NestGh2Util.First(access, 7, 0)), Unit = OpenNestCore.UnrollRhino.UnitName(RhinoDoc.ActiveDoc)
             };
             var curves = NestGh2Util.All<Curve>(access, 1).Where(c => c != null).Select(c => c.DuplicateCurve()).ToList();
@@ -218,6 +218,7 @@ namespace opennest_gh2.components
                 all.Add(flat);
             }
             bool nothing = all.All(f => f.Breps.Count == 0);
+            foreach (string remark in all.SelectMany(f => f.Remarks)) access.AddWarning("Not exactly developable", remark);
             foreach (string problem in all.SelectMany(f => f.Problems))
                 if (nothing) access.AddError("Not unrolled", problem); else access.AddWarning("Not unrolled", problem);
 
