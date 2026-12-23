@@ -1,6 +1,7 @@
 #include "tidy_layout.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <map>
@@ -8,6 +9,8 @@
 #include <utility>
 
 #include "clipper2/clipper.h"
+
+#include "clearance.h"
 
 // How it works, sheet by sheet, on a whole-number grid:
 //   1. Where the reference point of a part may lie is the sheet minus the no-fit polygons of all other parts. Its
@@ -31,6 +34,8 @@ struct Edge { double x0, y0, x1, y1; };
 
 struct Shape {
     Paths64 rings;             // outer ring first, relative to the origin of the part as drawn
+    Paths64 slim;              // the same with fewer points and never smaller: what the no-fit polygons are built from
+    bool movable = false;      // it has a straight edge worth laying against something
     Path64 pattern;            // the outer ring drawn in by two units, negated: the moving side of a no-fit polygon
     Point64 inner{0, 0};       // a point of the drawn-in ring
     Rect64 box;
@@ -80,23 +85,48 @@ Paths64 oriented(Paths64 rings) {
     return out;
 }
 
-Shape make_shape(Paths64 rings) {
+// A ring with many points in a form with few that is never smaller (a hole: never larger).
+Path64 slim_ring(const Path64& ring, bool hole, double allowance) {
+    if (ring.size() <= 24) return ring;
+    std::vector<double> xy;
+    for (const Point64& p : ring) { xy.push_back(double(p.x)); xy.push_back(double(p.y)); }
+    const std::vector<double> few = reduce_ring(RingView{int(ring.size()), xy.data()}, allowance, hole);
+    Path64 out;
+    for (size_t k = 0; k + 1 < few.size(); k += 2) out.emplace_back(std::llround(few[k]), std::llround(few[k + 1]));
+    return out.size() >= 3 && out.size() < ring.size() ? out : ring;
+}
+
+// tol: edges this close share their length, in grid units.
+Shape make_shape(Paths64 rings, double tol) {
     Shape s;
     s.rings = std::move(rings);
     if (s.rings.empty()) return s;
     s.box = GetBounds(s.rings[0]);
     s.keep = s.box;
-    Path64 in = s.rings[0];
+    const double allowance = std::max(4.0, 0.002 * std::hypot(double(s.box.Width()), double(s.box.Height())));
+    for (size_t r = 0; r < s.rings.size(); r++) s.slim.push_back(slim_ring(s.rings[r], r > 0, allowance));
+    Path64 in = s.slim[0];
     double best = 0;
-    for (Path64& p : InflatePaths(Paths64{s.rings[0]}, -2.0, JoinType::Miter, EndType::Polygon, 2.0))
+    for (Path64& p : InflatePaths(Paths64{s.slim[0]}, -2.0, JoinType::Miter, EndType::Polygon, 2.0))
         if (Area(p) > best) { best = Area(p); in = std::move(p); }
     s.inner = in[0];
     for (const Point64& p : in) s.pattern.emplace_back(-p.x, -p.y);
     add_edges(s.rings, s.edges, &s.perimeter);
     for (const Edge& e : s.edges) s.longest = std::max(s.longest, std::hypot(e.x1 - e.x0, e.y1 - e.y0));
-    for (const Path64& r : s.rings)
-        for (const Point64& p : r) s.canon.emplace_back(p.x - s.box.left, p.y - s.box.top);
-    std::sort(s.canon.begin(), s.canon.end(), [](const Point64& a, const Point64& b) { return a.x != b.x ? a.x < b.x : a.y < b.y; });
+    // only straight edges of some length can be shared: the many short ones of a curve are left out
+    double outer = 0;
+    for (size_t i = 0, k = s.rings[0].size() - 1; i < s.rings[0].size(); k = i++)
+        outer += std::hypot(double(s.rings[0][i].x - s.rings[0][k].x), double(s.rings[0][i].y - s.rings[0][k].y));
+    const double least = std::max(8.0 * tol, 0.015 * outer);
+    s.edges.erase(std::remove_if(s.edges.begin(), s.edges.end(),
+                                 [&](const Edge& e) { return std::hypot(e.x1 - e.x0, e.y1 - e.y0) < least; }), s.edges.end());
+    s.movable = !s.edges.empty() && s.longest >= 0.04 * s.perimeter;
+    // what tells two orientations apart: for outlines with many points their box and size
+    if (s.rings[0].size() <= 64) {
+        for (const Path64& r : s.rings)
+            for (const Point64& p : r) s.canon.emplace_back(p.x - s.box.left, p.y - s.box.top);
+        std::sort(s.canon.begin(), s.canon.end(), [](const Point64& a, const Point64& b) { return a.x != b.x ? a.x < b.x : a.y < b.y; });
+    }
     return s;
 }
 
@@ -195,16 +225,30 @@ public:
         const double size = sizes[sizes.size() / 2];
         const double tol = set_.tolerance > 0 ? set_.tolerance : std::min(std::max(1e-4 * size, 3e-5), 2e-3 * size);
         tol_ = std::max(2.0, tol * scale_);
-        limit_ = set_.work > 0 ? set_.work : 2e7;    // per sheet; about a second or two
+        const double total = set_.work > 0 ? set_.work : 4e6;
+        deadline_ = std::chrono::steady_clock::now() +
+                    std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(set_.seconds > 0 ? set_.seconds : 1.0));
+        // sheets that hold something to move share the work
+        std::vector<int> busy(sheets_in_.size(), 0);
+        int left = 0;
+        for (const TidyCopy& c : copies_)
+            if (c.sheet >= 0 && c.sheet < int(busy.size()) && c.group >= 0 && c.group < int(groups_.size())) busy[c.sheet]++;
+        for (int n : busy) left += n >= 2;
 
-        for (int s = 0; s < int(sheets_in_.size()); s++) {
+        for (int s = 0; s < int(sheets_in_.size()) && !halted(); s++) {
+            if (busy[s] < 2) continue;
+            begin_ = work_;
+            limit_ = work_ + std::max(0.0, total - work_) / std::max(1, left--);
             if (!open_sheet(s)) continue;
-            work_ = 0;
-            report.contact_before += shared_length();
+            const double shared = shared_length();
+            report.contact_before += shared;
+            bool any_movable = false;
+            for (const Item& it : items_) any_movable = any_movable || shapes_[it.shape].movable;
+            if (!any_movable) { report.contact_after += shared; continue; }     // discs and curves: nothing to lay edge to edge
             const std::vector<Item> start = items_;
             const int passes = set_.passes > 0 ? set_.passes : 3;
             straighten();
-            for (int pass = 0; pass < passes && work_ < limit_; pass++) {
+            for (int pass = 0; pass < passes && !over(); pass++) {
                 bool any = singles();
                 if (set_.pairs && pairs(report)) any = true;
                 if (!any) break;
@@ -224,6 +268,20 @@ public:
     }
 
 private:
+    // True once the caller asked to stop or the clock ran out; from then on no work is left for any sheet.
+    bool halted() {
+        if (halt_) return true;
+        if ((set_.stopped && set_.stopped()) || std::chrono::steady_clock::now() >= deadline_) {
+            halt_ = true;
+            work_ = std::max(work_, limit_);
+        }
+        return halt_;
+    }
+    // Asked in every loop that does geometry.
+    bool over() { return work_ >= limit_ || halted(); }
+    // Half of a sheet's work is for straightening, the rest for the moves that follow.
+    bool half_over() { return work_ >= begin_ + 0.5 * (limit_ - begin_) || halted(); }
+
     // ---- shapes -------------------------------------------------------------------------------------
     static long long angle_key(double a) {
         a = std::fmod(a, 2 * kPi);
@@ -247,10 +305,11 @@ private:
             rings.push_back(std::move(p));
         }
         rings = oriented(std::move(rings));
+        for (const Path64& r : rings) work_ += 30.0 * double(r.size());
         const Rect64 drawn = rings.empty() ? Rect64() : GetBounds(rings[0]);
         if (set_.gap > 0 && !rings.empty())
             rings = oriented(InflatePaths(rings, 0.5 * set_.gap * scale_, JoinType::Miter, EndType::Polygon, 4.0));
-        shapes_.push_back(make_shape(std::move(rings)));
+        shapes_.push_back(make_shape(std::move(rings), tol_));
         if (set_.gap > 0 && !shapes_.back().rings.empty()) shapes_.back().keep = drawn;
         return shape_ids_[key] = int(shapes_.size()) - 1;
     }
@@ -268,7 +327,7 @@ private:
         if (it != nfps_.end()) return it->second;
         const Shape &A = shapes_[a], &B = shapes_[b];
         Paths64 all;
-        for (const Path64& ring : A.rings) {
+        for (const Path64& ring : A.slim) {
             work_ += sum_work(ring.size(), B.pattern.size());
             for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
             all.push_back(TranslatePath(ring, -B.inner.x, -B.inner.y));
@@ -276,8 +335,10 @@ private:
         // A hole is a position in which b lies in a pocket of a. Rounding also leaves holes where b lies on a itself.
         Paths64 out;
         for (Path64& p : Union(all, FillRule::NonZero)) {
-            if (Area(p) < 0 && !p.empty() &&
-                Area(Intersect(A.rings, TranslatePaths(B.rings, p[0].x, p[0].y), FillRule::NonZero)) > 8.0 * B.perimeter) continue;
+            if (Area(p) < 0 && !p.empty()) {
+                work_ += 40.0 * double(A.slim[0].size() + B.slim[0].size());
+                if (Area(Intersect(A.slim, TranslatePaths(B.slim, p[0].x, p[0].y), FillRule::NonZero)) > 8.0 * B.perimeter) continue;
+            }
             out.push_back(std::move(p));
         }
         return nfps_[key] = std::move(out);
@@ -287,6 +348,7 @@ private:
     bool clear(const Shape& b, double px, double py, int skip1, int skip2) {
         const Paths64 at = TranslatePaths(b.rings, std::llround(px), std::llround(py));
         const double slack = 8.0 * b.perimeter;
+        work_ += 20.0 * double(b.rings[0].size());
         if (Area(Difference(at, sheet_, FillRule::NonZero)) > slack) return false;
         for (size_t k = 0; k < items_.size(); k++) {
             if (int(k) == skip1 || int(k) == skip2 || out_[k]) continue;
@@ -295,6 +357,7 @@ private:
             if (qb.left + q.px > b.box.right + px || qb.right + q.px < b.box.left + px ||
                 qb.top + q.py > b.box.bottom + py || qb.bottom + q.py < b.box.top + py) continue;
             const Paths64 other = TranslatePaths(shapes_[q.shape].rings, std::llround(q.px), std::llround(q.py));
+            work_ += 20.0 * double(b.rings[0].size() + other[0].size());
             if (Area(Intersect(at, other, FillRule::NonZero)) > slack) return false;
         }
         return true;
@@ -453,6 +516,7 @@ private:
             const Item& q = items_[k];
             const Rect64& qb = shapes_[q.shape].box;      // far from every allowed position: cannot matter
             if (qb.left + q.px > bx1_ + 4 || qb.right + q.px < bx0_ - 4 || qb.top + q.py > by1_ + 4 || qb.bottom + q.py < by0_ - 4) continue;
+            if (over()) return {};          // no place is offered once the work is used up
             const Paths64& f = nfp(q.shape, shape);
             for (const Path64& p : f) points += p.size();
             c.AddClip(TranslatePaths(f, std::llround(q.px), std::llround(q.py)));
@@ -483,6 +547,7 @@ private:
         std::vector<Spot> spots;
         double most = -1;
         for (const Point64& p : corners(shape, skip1, skip2, lox, hix, loy, hiy)) {
+            if (over()) break;
             const double px = std::clamp(double(p.x), lox, hix), py = std::clamp(double(p.y), loy, hiy);
             spots.push_back({true, px, py, contact_at(B, px, py, skip1, skip2)});
             most = std::max(most, spots.back().contact);
@@ -548,7 +613,7 @@ private:
         return out;
     }
 
-    bool same_look(int a, int b) const { return a == b || shapes_[a].canon == shapes_[b].canon; }
+    bool same_look(int a, int b) const { return a == b || (!shapes_[a].canon.empty() && shapes_[a].canon == shapes_[b].canon); }
 
     bool singles() {
         bool any = false;
@@ -558,11 +623,11 @@ private:
             return items_[a].contact / shapes_[items_[a].shape].perimeter < items_[b].contact / shapes_[items_[b].shape].perimeter;
         });
         for (int k : order) {
-            if (work_ >= limit_) break;
+            if (over()) break;
             Item& it = items_[k];
             const double eps = 2 * tol_;
             if (it.contact >= shapes_[it.shape].perimeter - eps) continue;
-            if (shapes_[it.shape].longest < 0.04 * shapes_[it.shape].perimeter) continue;   // round: no edge to lay against
+            if (!shapes_[it.shape].movable) continue;      // round: no edge to lay against
             if (set_.pairs && partner(k) >= 0) continue;      // moves with its partner, as a block
             const TidyCopy& c = copies_[it.copy];
             Spot best;
@@ -570,7 +635,7 @@ private:
             double best_angle = 0;
             std::vector<int> seen;
             for (double a : angles(it)) {
-                if (work_ >= limit_) break;
+                if (over()) break;
                 const int shape = shape_of(c.group, c.mirrored, a);
                 bool again = false;
                 for (int old : seen) again = again || same_look(old, shape);
@@ -599,6 +664,7 @@ private:
         double bx = 0, by = 0;
         for (const Path64& path : nfp(a, b))
             for (const Point64& p : path) {
+                if (over()) return out;
                 double m = 0;
                 for (const Edge& e : B.edges)
                     for (const Edge& q : A.edges) m += seg_contact(e.x0 + p.x, e.y0 + p.y, e.x1 + p.x, e.y1 + p.y, q, tol_);
@@ -615,7 +681,7 @@ private:
         Paths64 outer;
         for (Path64& p : joined) if (Area(p) > 0) outer.push_back(std::move(p));
         if (outer.size() != 1) return out;
-        shapes_.push_back(make_shape(oriented(std::move(outer))));
+        shapes_.push_back(make_shape(oriented(std::move(outer)), tol_));
         out.shape = int(shapes_.size()) - 1;
         {
             const Rect64 ka = shapes_[a].keep, kb = shapes_[b].keep;      // by value: shapes_ has grown
@@ -673,7 +739,7 @@ private:
         double best_angle = 0;
         std::vector<int> seen;
         for (double angle : angles(a)) {
-            if (work_ >= limit_) break;
+            if (over()) break;
             if (n > 0) {   // the second part must stand on its own steps
                 const double steps = (angle + turn - b.angle) / (2 * kPi / n);
                 if (std::fabs(steps - std::round(steps)) > 1e-6) continue;
@@ -728,7 +794,7 @@ private:
             classes[{c.group, c.mirrored ? 1 : 0}].push_back(int(k));
         }
         for (auto& cls : classes) {
-            if (cls.second.size() < 2 || work_ >= limit_) continue;
+            if (cls.second.size() < 2 || over() || !shapes_[items_[cls.second[0]].shape].movable) continue;
             double mutual = 0;
             const double turn = pair_turn(cls.first.first, cls.first.second != 0, mutual);
             if (turn < 0) continue;
@@ -739,7 +805,7 @@ private:
             for (size_t i = 0; i < open.size(); i++) {
                 if (done[i]) continue;
                 int tries = 0;
-                for (size_t j = i + 1; j < open.size() && tries < 3 && work_ < limit_; j++) {
+                for (size_t j = i + 1; j < open.size() && tries < 3 && !over(); j++) {
                     if (done[j]) continue;
                     tries++;
                     if (try_pair(open[i], open[j], turn, true, report)) { done[i] = done[j] = 1; any = true; break; }
@@ -748,7 +814,7 @@ private:
             // blocks that exist move as blocks
             for (int k : cls.second) {
                 const int other = partner(k);
-                if (other > k && partner(other) == k && work_ < limit_ && try_pair(k, other, turn, false, report)) any = true;
+                if (other > k && partner(other) == k && !over() && try_pair(k, other, turn, false, report)) any = true;
             }
         }
         return any;
@@ -760,22 +826,25 @@ private:
     // place and share more than before.
     void straighten() {
         std::vector<double> snap(items_.size(), 0.0);
-        size_t crooked = 0;
+        size_t crooked = 0, movable = 0;
         for (size_t k = 0; k < items_.size(); k++) {
+            if (!shapes_[items_[k].shape].movable) continue;      // round parts stay where they are
+            movable++;
             snap[k] = snap_of(items_[k]);
             if (std::fabs(snap[k]) > 0.1) snap[k] = 0;
             if (std::fabs(snap[k]) > 1e-7) crooked++;
         }
-        if (3 * crooked < items_.size()) return;
+        if (crooked == 0 || 3 * crooked < movable) return;
         const std::vector<Item> start = items_;
         const double before = shared_length();
-        std::vector<int> order(items_.size());
-        for (size_t k = 0; k < order.size(); k++) order[k] = int(k);
+        std::vector<int> order;
+        for (size_t k = 0; k < items_.size(); k++) if (shapes_[items_[k].shape].movable) order.push_back(int(k));
         std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
             const double ax = shapes_[start[a].shape].box.left + start[a].px, bx = shapes_[start[b].shape].box.left + start[b].px;
             return ax != bx ? ax < bx : shapes_[start[a].shape].box.top + start[a].py < shapes_[start[b].shape].box.top + start[b].py;
         });
-        out_.assign(items_.size(), 1);
+        out_.assign(items_.size(), 0);
+        for (int k : order) out_[k] = 1;
         // Puts item k at the given angle to the free corner nearest to where it was.
         const auto lay = [&](int k, double angle) {
             Item& it = items_[k];
@@ -803,10 +872,10 @@ private:
         rebuild();
         std::vector<int> late;
         for (int k : order) {
-            if (work_ >= 0.5 * limit_) break;      // half of the work is for the moves that follow
+            if (half_over()) break;      // half of the work is for the moves that follow
             if (!lay(k, start[k].angle + snap[k]) && !(snap[k] != 0 && lay(k, start[k].angle))) late.push_back(k);
         }
-        bool ok = work_ < 0.5 * limit_;
+        bool ok = !half_over();
         for (int k : late) {       // what found no place gets any of its upright angles
             // first of all its old place, if that is still free
             bool placed = clear(shapes_[start[k].shape], start[k].px, start[k].py, k, k);
@@ -826,6 +895,9 @@ private:
     std::vector<TidyCopy>& copies_;
     TidySettings set_;
     double scale_ = 1, tol_ = 2, work_ = 0, limit_ = 0;
+    bool halt_ = false;
+    double begin_ = 0;         // work done when the sheet was opened
+    std::chrono::steady_clock::time_point deadline_;
 
     std::vector<Shape> shapes_;
     std::map<std::tuple<int, int, long long>, int> shape_ids_;

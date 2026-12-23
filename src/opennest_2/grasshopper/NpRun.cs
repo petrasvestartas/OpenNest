@@ -105,6 +105,7 @@ namespace opennest_2
         {
             _stop = true;
             NestPhysicsWrapper.np_cancel();
+            StopFinish();
         }
 
         // Call it before Setup. parameters: number of rotations, seed, starts.
@@ -172,6 +173,7 @@ namespace opennest_2
                 _job.SetResult(b, batch.tx, batch.ty, batch.angle, batch.sheet, sheets_used);
                 _finishedRounds = b + 1 < _batches.Count ? rounds_done : 0;
             }
+            Finish();
         }
 
         // NestPhysicsWrapper.np_nest for input arrays that the job holds.

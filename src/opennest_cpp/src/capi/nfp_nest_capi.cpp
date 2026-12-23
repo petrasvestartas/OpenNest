@@ -607,6 +607,7 @@ static void tidyOutputs(int part_count, const int* pvc, const double* pxy, const
     on_core::TidySettings settings;
     settings.gap = std::max(0.0, params->spacing);
     settings.edge_gap = std::max(0.0, params->sheetSpacing);
+    settings.stopped = [] { return g_cancel.load(); };      // nfp_cancel ends the finish too
     const std::vector<on_core::TidyCopy> before = copies;
     on_core::tidy_layout(groups, sheets, copies, settings);
     for (size_t k = 0; k < copies.size(); k++) {
@@ -665,7 +666,7 @@ NFP_API int nfp_nest_ex(
                                    sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
                                    params, &plain, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
                                    out_n_sheets, out_fitness);
-        if (rc > 0 && params->mode != 0 && plain.inputOrder == 0 && part_quantities && out_tx && out_ty && out_angle && out_sheet_id)
+        if (rc > 0 && !g_cancel.load() && params->mode != 0 && plain.inputOrder == 0 && part_quantities && out_tx && out_ty && out_angle && out_sheet_id)
             tidyOutputs(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations, part_hole_counts,
                         part_hole_vertex_counts, part_hole_xy, sheet_count, sheet_vertex_counts, sheet_xy,
                         sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy, params, out_tx, out_ty, out_angle,
