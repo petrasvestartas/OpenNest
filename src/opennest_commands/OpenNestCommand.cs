@@ -219,7 +219,9 @@ namespace opennest_commands
                 {
                     string msg = $"OpenNest [{engineName}] " + (nfp != null ? $"gen {SafeGen(nfp)}/{s_nfpIter}" : run.ProgressText());
                     RhinoApp.SetCommandPrompt(msg + (stopped ? "   stopping…" : "   (ESC stops and keeps the best layout)"));
-                    try { Eto.Forms.Application.Instance?.RunIteration(); } catch { }   // cross-platform UI pump (Win + Mac)
+                    // Rhino sees ESC only in its own message loop, not in the one of Eto.
+                    if (Rhino.Runtime.HostUtils.RunningOnOSX) try { Eto.Forms.Application.Instance?.RunIteration(); } catch { }
+                    RhinoApp.Wait();
                     System.Threading.Thread.Sleep(40);
                 }
             }
