@@ -436,6 +436,44 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
 
 
 // Shorter bounding-box side of the smallest part of the job (0 when there is none).
+// True when the reduced ring `few` has closed a notch of `ring`: a slot no wider than the allowance lies wholly within
+// the allowance, so a reduced outline may bridge it. What the reduced ring adds to a part (takes from a hole) comes in
+// pieces. A piece along a curve has about half of its outline on the reduced ring; a filled notch has only its mouth
+// there and the rest on the ring as drawn.
+static bool closesNotch(const double* ring, int n, const std::vector<double>& few, bool hole) {
+    using namespace Clipper2Lib;
+    double reach = 0;
+    for (int k = 0; k < 2 * n; k++) reach = std::max(reach, std::fabs(ring[k]));
+    if (!(reach > 0)) return false;
+    const double scale = 1e9 / reach;
+    Path64 a, b;
+    for (int k = 0; k < n; k++) a.emplace_back(std::llround(ring[2 * k] * scale), std::llround(ring[2 * k + 1] * scale));
+    for (size_t k = 0; k + 1 < few.size(); k += 2) b.emplace_back(std::llround(few[k] * scale), std::llround(few[k + 1] * scale));
+    if (Area(a) < 0) std::reverse(a.begin(), a.end());
+    if (Area(b) < 0) std::reverse(b.begin(), b.end());
+    const Paths64 pieces = hole ? Difference(Paths64{a}, Paths64{b}, FillRule::NonZero) : Difference(Paths64{b}, Paths64{a}, FillRule::NonZero);
+    const double whole = std::fabs(Area(a)), tol = 8.0;
+    for (const Path64& piece : pieces) {
+        if (Area(piece) < 1e-9 * whole) continue;            // holes of the difference and specks of the rounding
+        double around = 0, fresh = 0;
+        for (size_t k = 0; k < piece.size(); k++) {
+            const Point64 &p = piece[k], &q = piece[(k + 1) % piece.size()];
+            const double len = std::hypot(double(q.x - p.x), double(q.y - p.y)), mx = 0.5 * double(p.x + q.x), my = 0.5 * double(p.y + q.y);
+            around += len;
+            bool drawn = false;                               // does this edge lie on the ring as drawn?
+            for (size_t e = 0; e < a.size() && !drawn; e++) {
+                const Point64 &u = a[e], &v = a[(e + 1) % a.size()];
+                const double dx = double(v.x - u.x), dy = double(v.y - u.y), l2 = dx * dx + dy * dy;
+                const double t = l2 > 0 ? std::clamp(((mx - u.x) * dx + (my - u.y) * dy) / l2, 0.0, 1.0) : 0.0;
+                drawn = std::hypot(mx - (u.x + t * dx), my - (u.y + t * dy)) <= tol;
+            }
+            if (!drawn) fresh += len;
+        }
+        if (fresh < 0.25 * around) return true;
+    }
+    return false;
+}
+
 static double smallestPartSide(int part_count, const int* pvc, const double* pxy) {
     double best = 0;
     size_t cur = 0;
@@ -905,7 +943,12 @@ NFP_API int nfp_nest_ex(
         const auto thin = [&](const double* ring, int n, double allowance, bool hole, std::vector<int>& sizes, std::vector<double>& out,
                               int steps = 0) {
             std::vector<double> few;
-            if (n > 8 && allowance > 0.0) few = on_core::reduce_ring(on_core::RingView{n, ring}, allowance, hole);
+            // notches stay: a ring whose reduced form has closed one is reduced with half the allowance, again and again
+            for (int halved = 0; n > 8 && allowance > 0.0 && halved < 8; halved++, allowance *= 0.5) {
+                few = on_core::reduce_ring(on_core::RingView{n, ring}, allowance, hole);
+                if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n) || !closesNotch(ring, n, few, hole)) break;
+                few.clear();
+            }
             if (!hole && few.size() >= 6) cut_to_reach(few, ring, n, steps);
             if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n)) few.assign(ring, ring + 2 * n); else any = true;
             sizes.push_back(static_cast<int>(few.size() / 2));
