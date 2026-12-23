@@ -15,7 +15,34 @@ All sheets must be the **same upright rectangle**, with the same holes. For othe
 - [⬇ opennestconstructive.ghx](files/opennest_constructive/opennestconstructive.ghx) (Grasshopper 1)
 - [⬇ opennestconstructive.ghz](files/examples_gh2/opennest_constructive/opennestconstructive.ghz) (Grasshopper 2)
 
-PICTURES
+<figure class="shot" markdown>
+[![Rhino with two nested sheets on the left and the OpenNestConstructive definition in Grasshopper 1 on the right](img/opennest_constructive/workspace.webp)](img/opennest_constructive/workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the nested sheets in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
+</figure>
+
+=== "Grasshopper 1"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with Sheets, Geometry and OpenNestConstructive](img/opennest_constructive/opennestconstructive_canvas.webp)](img/opennest_constructive/opennestconstructive_canvas.webp){ target=_blank }
+    <figcaption markdown>The definition is the same as for the other solvers, only **Seconds** takes the place of **Iterations**.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Frames, rings and other parts nested on two sheets, small parts lie in the holes of larger ones](img/opennest_constructive/opennestconstructive_rhino.webp)](img/opennest_constructive/opennestconstructive_rhino.webp){ target=_blank }
+    <figcaption markdown>CAP1</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 2 definition with Sheets, Geometry and OpenNestConstructive](img/opennest_constructive/gh2_opennestconstructive_canvas.webp)](img/opennest_constructive/gh2_opennestconstructive_canvas.webp){ target=_blank }
+    <figcaption markdown>The same parts in Grasshopper 2, with the default options.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![The same parts nested on two sheets in Grasshopper 2](img/opennest_constructive/gh2_opennestconstructive_rhino.webp)](img/opennest_constructive/gh2_opennestconstructive_rhino.webp){ target=_blank }
+    <figcaption markdown>CAP2</figcaption>
+    </figure>
 
 The same engine from code: [C++](../api/cpp/10_constructive.md), [C#](../api/csharp/10_constructive.md).
 

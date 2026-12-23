@@ -6,16 +6,28 @@ Packs 3D boxes into one or more containers.
 
 **Files to download:**
 
-- [⬇ box_packing.ghx](files/bin_packing/box_packing.ghx)
-- [⬇ box_packing_2d.ghx](files/bin_packing/box_packing_2d.ghx)
+- [⬇ box_packing.ghx](files/bin_packing/box_packing.ghx) (Grasshopper 1)
+- [⬇ box_packing_2d.ghx](files/bin_packing/box_packing_2d.ghx) (Grasshopper 1)
 
-![bin_packing — box_packing](img/bin_packing/box_packing.png)
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with Box Packing](img/bin_packing/box_packing_canvas.webp)](img/bin_packing/box_packing_canvas.webp){ target=_blank }
+<figcaption markdown>**Con** is the container, **Geo** holds the boxes. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![bin_packing — box_packing_2d](img/bin_packing/box_packing_2d.png)
+<figure class="shot" markdown>
+[![Coloured boxes packed in a large box](img/bin_packing/box_packing_rhino.webp)](img/bin_packing/box_packing_rhino.webp){ target=_blank }
+<figcaption markdown>The boxes in the container (outline).</figcaption>
+</figure>
 
-![bin_packing — box_packing_2d_screenshot](img/bin_packing/box_packing_2d_screenshot.png)
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with Box Packing for flat parts](img/bin_packing/box_packing_2d_canvas.webp)](img/bin_packing/box_packing_2d_canvas.webp){ target=_blank }
+<figcaption markdown>The second file packs flat rectangles: they are boxes with almost no height.</figcaption>
+</figure>
 
-![bin_packing — box_packing_screenshot](img/bin_packing/box_packing_screenshot.png)
+<figure class="shot" markdown>
+[![Coloured rectangles packed in containers](img/bin_packing/box_packing_2d_rhino.webp)](img/bin_packing/box_packing_2d_rhino.webp){ target=_blank }
+<figcaption markdown>The rectangles in their containers.</figcaption>
+</figure>
 
 ## Inputs
 

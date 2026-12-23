@@ -4,7 +4,7 @@ What users ask about most, and what to do.
 
 ## The solver gives no result
 
-After release 2.96 the solvers show the reason as an error on the component. In older releases it is only written to the
+Since release 2.97 the solvers show the reason as an error on the component. In older releases it is only written to the
 Rhino command line.
 
 1. **Is Run on?** With Run off, the output is empty.
@@ -28,13 +28,14 @@ outlines, so part 0 may not be your curve 0.
 
 ## Parts stay outside the sheets
 
-A part with **Sheet Id** `-1` did not fit. After release 2.96 the solvers also warn how many there are.
+A part with **Sheet Id** `-1` did not fit. Since release 2.97 the solvers also warn how many there are.
 
 - Raise **Copies** on [Sheets](sheets.md): it is the *total* number of sheets.
 - **The part is longer than the sheet, but fits at an angle.** Leave **Rotations** on Geometry empty (Grasshopper 1) or 0
-  (Grasshopper 2) for this part. After release 2.96 OpenNest1 and OpenNest2 then look for the angles at which it fits, even
-  when none of their usual steps does: a 1250 x 100 part goes on a 1200 x 800 sheet at 28 degrees. A number in
-  **Rotations** is a limit that the solvers keep: 1 or 4 allows no such angle, and the part is left out.
+  (Grasshopper 2). A number there is a limit, and 1 or 4 allows no such angle. See
+  [Parts longer than the sheet](long_parts.md), with an example file.
+- In OpenNestCollision, the option **Fit** may be set to *One sheet (max fill)*. It fills one sheet and leaves the rest out,
+  whatever **Copies** says. Choose *All parts*.
 - Lower the offsets. The gap between parts is **twice** the Offset on Geometry.
 - With sheets of different sizes and parts that are not rectangles, OpenNest1 and OpenNest2 stop at the first sheet on
   which nothing fits. Put the largest sheets first, or use [OpenNestCollision](opennest_collision.md).
@@ -51,7 +52,7 @@ Up to release 2.96 an empty, invalid or open curve could stop Sheets and Geometr
 ## "GetDataTree() can only be called on a parameter with access set to GH_ParamAccess.tree"
 
 Geometry (Surfaces) shows this in definitions saved with an older release. Place a new component and connect it again, or
-update to a release after 2.96.
+update to release 2.97 or later.
 
 ## It is slow
 

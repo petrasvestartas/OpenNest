@@ -10,9 +10,42 @@ Nests parts onto sheets with the no-fit-polygon solver (no attributes). Takes cu
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
 - [⬇ opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) (Grasshopper 2)
 
---8<-- "wiring_opennest1.html"
+<figure class="shot" markdown>
+[![Rhino with three nested sheets on the left and the OpenNest1 definition in Grasshopper 1 on the right](img/opennest1/workspace.webp)](img/opennest1/workspace.webp){ target=_blank }
+<figcaption markdown>The whole workspace: the nested sheets in Rhino, the definition in Grasshopper. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![opennest1 — opennest1_screenshot](img/opennest1/opennest1_screenshot.png)
+=== "Grasshopper 1"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with OpenNest1](img/opennest1/opennest1_canvas.webp)](img/opennest1/opennest1_canvas.webp){ target=_blank }
+    <figcaption markdown>Project to Plane and Pack Objects lay the 3D panels flat. Their curves go into **Geo**, one rectangle goes into **Sheets**, and **Run** is true.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Coloured parts nested on three sheets](img/opennest1/opennest1_rhino.webp)](img/opennest1/opennest1_rhino.webp){ target=_blank }
+    <figcaption markdown>The first three of six sheets. The gap between the parts is **Spacing**, here the default of 1. One sheet is enough as input: OpenNest1 copies it as often as needed.</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 2 definition with OpenNest1](img/opennest1/gh2_opennest1_canvas.webp)](img/opennest1/gh2_opennest1_canvas.webp){ target=_blank }
+    <figcaption markdown>The same definition in Grasshopper 2. **Run** is true by default, so no toggle is needed.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Coloured parts nested on three sheets](img/opennest1/gh2_opennest1_rhino.webp)](img/opennest1/gh2_opennest1_rhino.webp){ target=_blank }
+    <figcaption markdown>The first three of six sheets.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![Rhino with three nested sheets on the left and the OpenNest1 definition in Grasshopper 2 on the right](img/opennest1/gh2_workspace.webp)](img/opennest1/gh2_workspace.webp){ target=_blank }
+    <figcaption markdown>The whole workspace with Grasshopper 2.</figcaption>
+    </figure>
+
+!!! tip "A part longer than the sheet"
+    OpenNest1 looks for the angle at which it fits: see [Parts longer than the sheet](long_parts.md).
 
 ## Inputs
 

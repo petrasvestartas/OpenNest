@@ -13,8 +13,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: OpenNest2 could give a slightly different layout for the same input and seed, depending on the timing of the processor
   threads. A layout can differ from the one of 2.97 with the same seed; packing and speed are the same on average.
 - Rhino 9 packages list the Grasshopper 2 components, so that Grasshopper can find OpenNest for a file that needs it.
-- **New: OpenNest for Claude and other AI programs**, without Rhino: the MCP server `opennest-mcp` nests DXF, SVG and session files (.pb) or
-  plain sizes, compares the solvers and checks a layout. See [Claude (MCP)](https://petrasvestartas.github.io/OpenNest/mcp/).
+- Documentation: screenshots of every Grasshopper definition and of its result in Rhino, and a page about
+  [parts longer than the sheet](docs/components/long_parts.md) with an example file for Grasshopper 1 and 2.
+- Example files: new ones for OpenNest3D and Transform Object; OpenNestCollision, Inscribe Circle and Unroll for Grasshopper 2 and
+  the two collision examples for Grasshopper 1 are repaired.
 
 ## [2.97.0.0] - 2026-12-22
 - **New: Grasshopper 2 loads by itself in Rhino 9 for Windows.** The Package Manager is all you need; nothing has to be loaded

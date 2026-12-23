@@ -6,12 +6,18 @@ Reads referenced Rhino objects, with attributes such as text, into planar Breps 
 
 **Files to download:**
 
-- [⬇ rhino_objects.3dm](files/rhino_objects/rhino_objects.3dm)
-- [⬇ rhino_objects.ghx](files/rhino_objects/rhino_objects.ghx)
+- [⬇ rhino_objects.3dm](files/rhino_objects/rhino_objects.3dm) (Rhino model)
+- [⬇ rhino_objects.ghx](files/rhino_objects/rhino_objects.ghx) (Grasshopper 1)
 
-![rhino_objects — rhino_objects](img/rhino_objects/rhino_objects.png)
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with Rhino Objects](img/rhino_objects/rhino_objects_canvas.webp)](img/rhino_objects/rhino_objects_canvas.webp){ target=_blank }
+<figcaption markdown>Open the Rhino model first. The panels show the plates and the objects that belong to each plate. Click a picture to see it in full size.</figcaption>
+</figure>
 
-![rhino_objects — rhino_objects_screenshot](img/rhino_objects/rhino_objects_screenshot.png)
+<figure class="shot" markdown>
+[![Two plates with their text](img/rhino_objects/rhino_objects_rhino.webp)](img/rhino_objects/rhino_objects_rhino.webp){ target=_blank }
+<figcaption markdown>The two plates that the component found (blue and yellow) and the objects that lie on them.</figcaption>
+</figure>
 
 ## Inputs
 

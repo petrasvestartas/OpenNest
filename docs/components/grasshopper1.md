@@ -15,7 +15,10 @@ differences.
     SDK. The `net48` payload exists for Rhino 8 running on .NET Framework 4.8, not for Rhino 7; nothing is
     built or tested against Rhino 6/7.
 
-![Parts nested with OpenNest in Grasshopper](../assets/gh1_nesting.jpg)
+<figure class="shot" markdown>
+[![Rhino with nested curved parts on the left and an OpenNest definition in Grasshopper 1 on the right](img/opennest_collision/workspace.webp)](img/opennest_collision/workspace.webp){ target=_blank }
+<figcaption markdown>OpenNest in Grasshopper 1. The components are in the tab **Params**, panel **OpenNest2**. Click a picture to see it in full size.</figcaption>
+</figure>
 
 ## Example files
 

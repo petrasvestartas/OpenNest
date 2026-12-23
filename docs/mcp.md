@@ -1,5 +1,8 @@
 # Claude (MCP)
 
+!!! note "Coming soon"
+    The package `opennest-mcp` is not on PyPI yet, so the installation below does not work today.
+
 Ask Claude, or another AI program, to nest your parts. `opennest-mcp` gives it the OpenNest solvers. It speaks
 [MCP](https://modelcontextprotocol.io), the common protocol for such tools. It runs on your computer and does not need Rhino.
 

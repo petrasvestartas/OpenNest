@@ -9,8 +9,23 @@ steps of 90 degrees only.
 
 ## Example
 
-There is no Grasshopper example file yet. To try it: wire meshes into **Parts** and a Box into **Container**, then set
-**Run** to true. The same engine from code: [C++](../api/cpp/11_nest_3d.md), [C#](../api/csharp/11_nest_3d.md).
+**Files to download:**
+
+- [⬇ opennest3d.ghx](files/opennest3d/opennest3d.ghx) (Grasshopper 1)
+
+Set **Run** to true to start.
+
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with OpenNest3D](img/opennest3d/opennest3d_canvas.webp)](img/opennest3d/opennest3d_canvas.webp){ target=_blank }
+<figcaption markdown>Four meshes and a box go in. The panel **Quantities** says how many copies of each mesh to pack. Click a picture to see it in full size.</figcaption>
+</figure>
+
+<figure class="shot" markdown>
+[![Blocks, cylinders and spheres packed at the bottom of a box](img/opennest3d/opennest3d_rhino.webp)](img/opennest3d/opennest3d_rhino.webp){ target=_blank }
+<figcaption markdown>16 parts at the bottom of the box. **Clearance** keeps them apart.</figcaption>
+</figure>
+
+The same engine from code: [C++](../api/cpp/11_nest_3d.md), [C#](../api/csharp/11_nest_3d.md).
 
 ## Inputs
 
