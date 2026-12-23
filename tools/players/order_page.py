@@ -81,7 +81,7 @@ def make(out, fig, libs):
         return rows
     orders = [("1, 2, 3 …", n), ("Largest first", sorted(n, key=lambda i: -area[i])), ("Smallest first", sorted(n, key=lambda i: area[i])), ("Backwards", n[::-1])]
     data = {"sheet": [v * Q for v in job.SHEET], "scale": Q, "copies": job.SHEETS, "options": {"spacing": gap, "edge": gap, "rotations": job.ROTATIONS, "seed": job.SEED, "generations": job.ITERATIONS},
-            "foot": "The stored layouts are made with the parts and settings of the example file. The solver is the OpenNest2 engine, the same as in Rhino.", "parts": [], "orders": []}
+            "foot": "Parts and settings of the example file. In Rhino, the free layout has the same number of sheets but a few parts lie on another one.", "parts": [], "orders": []}
     from derive_ghx import widest
     for p, (cx, cy) in zip(parts, centre):
         x, y, r = widest(p)

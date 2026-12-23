@@ -1,109 +1,115 @@
 # Nest in a given order
 
-Parts are often cut, delivered and put together in a fixed order: 1, 2, 3 and so on. Then the first sheet must hold the
-first parts, not a mix of all numbers. Switch on **Input Order**, and the solver places the parts one after another in
-the order in which you supply them.
+Switch on **Input Order** when the first sheet must hold the first parts.
 
 --8<-- "order_page.html"
 
-## What the solver does
-
-- **Input Order on:** part 1 is placed first, then part 2, then part 3. All copies of one part are placed directly
-  after each other. Only the rotation and the position are optimised.
-- **Input Order off:** the solver chooses the order that packs best. This is the default.
-- **A later part may still fill a gap on an earlier sheet.** In the example, these parts have a pink outline. They take no
-  space from the parts before them.
-- **A part that fits nowhere is left out**, and the solver goes on with the next one.
-- **It usually needs more material.** In the order 1, 2, 3 the example takes four sheets instead
-  of three. In the order **Largest first** three are enough.
-
-Only the no-fit polygon solver can do this: OpenNest2 and OpenNest1. OpenNestCollision and OpenNestConstructive have no
-such option.
-
-## If later parts must not go back
-
-No option forbids the gaps. Nest in groups instead, for example one group per delivery. Each group gets its own
-sheets, and the order holds inside the group.
-
-| Interface | How |
-| --- | --- |
-| Grasshopper 1 | Give the parts as a data tree with one branch per group, and leave **Batch** on (the default). See [Batches](sheets_and_clearance.md#batches). |
-| Grasshopper 2 | Groups are not used yet. Use one OpenNest2 component per group. |
-| Rhino command, compas_nest, MCP server | Nest each group on its own. |
-
-Groups need more sheets, because the last sheet of each group stays partly empty.
+A later part may fill a gap on an earlier sheet (pink outline). A part that fits nowhere is left out.
 
 ## Where to switch it on
 
 | Interface | Setting |
 | --- | --- |
-| [OpenNest2](opennest2.md), Grasshopper 1 | **Input Order**, the last option on the component: On |
-| [OpenNest2](opennest2.md), Grasshopper 2 | Option **Input Order** in the input panel: On |
-| [NestOptions](nest_options.md) | Input **Input Order**: 1 |
-| [OpenNest1](opennest1.md) | Input **Input Order**: True |
-| [Rhino command](../rhino/index.md) `OpenNest` | Engine NFP, option **InputOrder**: Yes. The order is the order in which you pick the parts. |
-| [compas_nest](https://github.com/petrasvestartas/compas_nest) | `input_order=True` in `opennest(...)` |
-| [MCP server](../mcp.md) | `input_order: true` in the tool `nest` |
+| [OpenNest2](opennest2.md) | Option **Input Order**: On |
+| [NestOptions](nest_options.md) | **Input Order**: 1 |
+| [OpenNest1](opennest1.md) | **Input Order**: True |
+| [Rhino command](../rhino/index.md) | Engine NFP, **InputOrder**: Yes; the order in which you pick the parts |
+| [compas_nest](https://github.com/petrasvestartas/compas_nest) | `input_order=True` |
+| [MCP server](../mcp.md) | `input_order: true` |
 
-=== "compas_nest"
+OpenNestCollision and OpenNestConstructive do not have it. **Keep Order** on Geometry only sorts the output.
 
-    ```python
-    from compas.geometry import Polyline
-    from compas_nest import nest_geo, nest_sheets, opennest
+??? note "Code for compas_nest and the MCP server"
 
-    sizes = [(420, 170), (560, 130), (300, 240), (230, 160),
-             (340, 260), (100, 90), (380, 230), (480, 300), (90, 60)]
+    === "compas_nest"
 
-    parts = nest_geo()
-    for w, h in sizes:  # the first part added is placed first
-        parts.add_part(Polyline([[0, 0, 0], [w, 0, 0], [w, h, 0], [0, h, 0], [0, 0, 0]]))
+        ```python
+        from compas.geometry import Polyline
+        from compas_nest import nest_geo, nest_sheets, opennest
 
-    sheets = nest_sheets.from_size(1000, 570, count=5)
+        sizes = [(420, 170), (560, 130), (300, 240), (230, 160),
+                 (340, 260), (100, 90), (380, 230), (480, 300), (90, 60)]
 
-    solver = opennest(rotations=4, spacing=4, input_order=True, verbose=False)
-    result = solver.solve(parts, sheets)
+        parts = nest_geo()
+        for w, h in sizes:  # the first part added is placed first
+            parts.add_part(Polyline([[0, 0, 0], [w, 0, 0], [w, h, 0], [0, h, 0], [0, 0, 0]]))
 
-    for p in result.placements:
-        print("part", p["part_index"] + 1, "on sheet", p["sheet_id"] + 1)
-    ```
+        sheets = nest_sheets.from_size(1000, 570, count=5)
 
-=== "MCP server"
+        solver = opennest(rotations=4, spacing=4, input_order=True, verbose=False)
+        result = solver.solve(parts, sheets)
 
-    Ask in your own words:
+        for p in result.placements:
+            print("part", p["part_index"] + 1, "on sheet", p["sheet_id"] + 1)
+        ```
 
-    ```text
-    Nest the parts of /path/to/pavilion.dxf on 5 sheets of 1000 x 570 mm, 4 mm apart.
-    Place them in the order of the file, the first parts first.
-    ```
+    === "MCP server"
 
-    The assistant then calls the tool `nest` with:
+        Ask in your own words:
 
-    ```json
-    {
-      "file": "/path/to/pavilion.dxf",
-      "sheets": [{"width": 1000, "height": 570, "count": 5}],
-      "spacing": 4,
-      "input_order": true
-    }
-    ```
+        ```text
+        Nest the parts of /path/to/pavilion.dxf on 5 sheets of 1000 x 570 mm, 4 mm apart.
+        Place them in the order of the file, the first parts first.
+        ```
 
-## Input Order is not Keep Order
+        The assistant then calls the tool `nest` with:
 
-| Setting | Where | What it does |
-| --- | --- | --- |
-| **Input Order** | OpenNest2, OpenNest1 | Decides which part is **placed** first. |
-| **Keep Order** | [Geometry](geometry.md) | Decides only how the **outputs** are sorted when the parts are a flat list. On: result 0 is your first part. Off: the largest part comes first. |
+        ```json
+        {
+          "file": "/path/to/pavilion.dxf",
+          "sheets": [{"width": 1000, "height": 570, "count": 5}],
+          "spacing": 4,
+          "input_order": true
+        }
+        ```
 
-Input Order follows your order with Keep Order on or off. Switch both on if you also want to read the results in your
-order.
+??? note "Later parts must not go back to earlier sheets"
+
+    Nest in groups; each group gets its own sheets.
+
+    | Interface | How |
+    | --- | --- |
+    | Grasshopper 1 | One data-tree branch per group, **Batch** on. See [Batches](sheets_and_clearance.md#batches). |
+    | Grasshopper 2 | One OpenNest2 component per group |
+    | Others | Nest each group on its own |
 
 ## Example file
 
 - [⬇ fixed_order.ghx](files/fixed_order/fixed_order.ghx) (Grasshopper 1)
+- [⬇ fixed_order.ghz](files/examples_gh2/fixed_order/fixed_order.ghz) (Grasshopper 2)
 
-The file holds the same 26 parts and the same settings. It nests them twice: with **Input Order** on and off. Set one
-**Run** toggle to true at a time. The parts are a data tree with one branch per part, part 1 first, and each number is an
-attribute of its part.
+??? note "Pictures from Rhino"
 
-A smaller example with twelve parts and pictures from Rhino is in
-[Sheets, clearance and holes](sheets_and_clearance.md#example-twelve-numbered-parts).
+    <figure class="shot" markdown>
+    [![Rhino with numbered parts on sheets, and the definition in Grasshopper 1](img/fixed_order/workspace.webp)](img/fixed_order/workspace.webp){ target=_blank }
+    <figcaption markdown>**Input Order** on. Click a picture to see it in full size.</figcaption>
+    </figure>
+
+    === "Grasshopper 1"
+
+        <figure class="shot" markdown>
+        [![Grasshopper 1 definition with two OpenNest2 components](img/fixed_order/fixed_order_canvas.webp)](img/fixed_order/fixed_order_canvas.webp){ target=_blank }
+        <figcaption markdown>Top: on. Bottom: off. The panels show the sheet of every part.</figcaption>
+        </figure>
+
+        <figure class="shot" markdown>
+        [![Numbered parts on four sheets, in their order](img/fixed_order/fixed_order_on_rhino.webp)](img/fixed_order/fixed_order_on_rhino.webp){ target=_blank }
+        <figcaption markdown>On: in the given order.</figcaption>
+        </figure>
+
+        <figure class="shot" markdown>
+        [![Numbered parts on three sheets, mixed](img/fixed_order/fixed_order_off_rhino.webp)](img/fixed_order/fixed_order_off_rhino.webp){ target=_blank }
+        <figcaption markdown>Off: one sheet less, numbers mixed.</figcaption>
+        </figure>
+
+    === "Grasshopper 2"
+
+        <figure class="shot" markdown>
+        [![Grasshopper 2 definition with two OpenNest2 components](img/fixed_order/gh2_fixed_order_canvas.webp)](img/fixed_order/gh2_fixed_order_canvas.webp){ target=_blank }
+        <figcaption markdown>The same file in Grasshopper 2.</figcaption>
+        </figure>
+
+        <figure class="shot" markdown>
+        [![Numbered parts on four sheets, in their order](img/fixed_order/gh2_fixed_order_rhino.webp)](img/fixed_order/gh2_fixed_order_rhino.webp){ target=_blank }
+        <figcaption markdown>On: the same result.</figcaption>
+        </figure>

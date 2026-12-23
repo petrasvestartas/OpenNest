@@ -590,7 +590,7 @@ def fixed_order():
     c.panel("note", panel, "Input Order (last option of OpenNest2) places the parts one after another: 1, 2, 3 ...\n"
             "A later part may still fill a gap on an earlier sheet.\n"
             "Branch 0 of the outputs is part 1, because the parts are a data tree with one branch per part.\n"
-            "Set one Run toggle to True and compare.", 30, -110, 640, 90, "Read me")
+            "Set one Run toggle to True and compare.", 30, -140, 640, 122, "Read me")
     c.save("fixed_order/fixed_order.ghx")
 
 
