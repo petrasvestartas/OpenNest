@@ -113,7 +113,7 @@ with sync_playwright() as p:
     pg.goto(B+tour[0]+'/',wait_until="load"); pg.evaluate("window.samePage=1"); pg.wait_for_timeout(1500)
     for d in tour+tour[:1]:
         if d!=tour[0] or first:
-            pg.locator(f'.md-nav a[href$="{d}/"]').first.evaluate("e=>{document.querySelector('.gh-player').dataset.old=1;e.click()}"); pg.wait_for_url(f'**/{d}/'); pg.wait_for_selector('.gh-player:not([data-old])',state='attached')
+            pg.locator(f'.md-nav a[href$="{d}/"]').first.evaluate("e=>{document.querySelectorAll('.gh-player').forEach(q=>q.dataset.old=1);e.click()}"); pg.wait_for_url(f'**/{d}/'); pg.wait_for_selector('.gh-player:not([data-old])',state='attached')
         R=pg.locator('.gh-player').first; R.scroll_into_view_if_needed()
         try: pg.wait_for_selector('.gh-player[data-on=yes]',timeout=20000)
         except Exception: bad.append(f'page change to {d}: example not started'); print('BAD',bad[-1]); continue

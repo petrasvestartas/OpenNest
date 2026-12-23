@@ -74,7 +74,7 @@ def opennest2():
         places = core.nest(LIBS, every, [sheet], grow=v["offset"], placement=v["packing"])   # one part per curve, as the file gives them
         places = [(kind[p[0]], *p[1:]) for p in places]
         geo.check(parts, [sheet], places, 2 * v["offset"], v["offset"], f"opennest2 {v}")
-        return {"sh": [(s, 0, 0)], "p": [(p[0], *p[1:]) for p in places], "info": count(places), "msg": {2: f"10 gens  ->  {used_sheets(places)} sheet(s)"}}
+        return {"sh": [(s, 0, 0)], "p": [(p[0], *p[1:]) for p in places], "info": count(places)}
     ex.solve(2, [control("offset", "Offset of Geometry", [0, 5, 10], 0, inp=(1, 4), help="The gap between two parts is twice this value."),
                  control("packing", "Packing", [0, 1, 2, 3], 1, names=["Box", "Gravity", "Squeeze", "Bottom Left"], help="Option of OpenNest2: how parts are pulled together.")],
              run, run=5, sheets=0, uses=(4,))
