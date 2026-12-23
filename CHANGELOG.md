@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.108.0.0] - 2026-12-23
 - [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
   overview of all components. The guide for developers is now [DEVELOPING.md](DEVELOPING.md).
 - Grasshopper 2: the icons are black, as in Grasshopper 1 (white on a dark theme). They were grey.
@@ -35,6 +35,17 @@ GitHub Releases. Each entry describes what the release actually changed.
   is taken only with fewer parts left out, fewer sheets or, with as many, no more length. Four frames with sixteen squares for
   their holes: one sheet instead of two. Jobs without holes are unchanged; a job with fillable holes takes longer (measured: up to
   two thirds).
+
+### Commits
+- OpenNestConstructive and OpenNest fill holes of parts, offcuts first, complete C# interface, black Grasshopper 2 icons
+- Changelog: parts into holes
+- NFP: parts into the holes of other parts, as blocks
+- Core version 10: 2.107 has 9 without the functions for offcuts
+- Offcuts first: example files, pictures; the command goes on to full sheets with Collision too
+- Changelog: offcuts first under Unreleased
+- Docs: offcuts first, sheets of any shape for OpenNestConstructive
+- Offcuts first: Sheets takes offcuts, Nest Report and the command give the rest, Constructive takes different sheets
+- Core: the rest of a sheet as one outline, and different sheets for the part-by-part solver
 
 ## [2.107.0.0] - 2026-12-23
 - Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or
