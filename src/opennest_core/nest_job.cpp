@@ -207,7 +207,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
 }
 
 // One batch through the NFP engine: an entry per copy, group after group, on the sheets of the batch as numbered there.
-std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings) {
+std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, double seconds) {
     NfpRun run;
     NfpInput in;
     for (int g = 0; g < static_cast<int>(groups.size()); g++)
@@ -260,7 +260,8 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
         if (attempt > 0 && stop_requested) break;
-        const NfpParams params = nfp_params(settings, attempt, run.enlarged);
+        NfpParams params = nfp_params(settings, attempt, run.enlarged);
+        params.timeBudgetSecs = std::max(0.0, seconds);      // 0: the generations alone end the search
         std::vector<double> tx(n), ty(n), angle(n);
         std::vector<int> sheet(n, -1), part(n, -1);
         int sheets_used = 0, code;
@@ -307,10 +308,11 @@ static std::pair<int, int> left_and_used(const std::vector<Instance>& parts) {
     return {left, static_cast<int>(seen.size())};
 }
 
-bool NestJob::exact_fit(int batch, const on_nfp_settings& settings) {
+bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double seconds) {
     if (batch < 0 || batch >= static_cast<int>(engine_results.size()) || !engine_results[batch].given ||
         batch >= static_cast<int>(flats.size()))
         reject("Set the result of the batch first.");
+    if (stop_requested) return false;
     EngineResult& r = engine_results[batch];
     const auto [left, used_now] = left_and_used(r.parts);
     const auto area = [](const std::vector<Point3>& ring) {
@@ -332,7 +334,7 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings) {
         for (double sum = 0.0; needed < static_cast<int>(room.size()) && sum < parts_area; needed++) sum += room[needed];
         if (used_now <= needed) return false;
     }
-    std::vector<Instance> other = nfp_batch(batch, settings);
+    std::vector<Instance> other = nfp_batch(batch, settings, seconds);
     const auto [left_b, used_b] = left_and_used(other);
     if (left_b > left || (left_b == left && used_b >= used_now)) return false;
     // into the order of the batch as flattened: a copy per entry, the copies of a group as the engine gave them

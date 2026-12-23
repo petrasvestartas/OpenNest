@@ -48,6 +48,7 @@ namespace {
 
 // ---- cross-thread state for cancel / progress / live preview ----------------
 std::atomic<bool>       g_cancel{false};
+thread_local int       g_depth = 0;            // nfp_nest_ex within nfp_nest_ex
 std::atomic<long long>  g_progress{0};
 std::atomic<double>     g_fitness{0.0};
 
@@ -936,6 +937,12 @@ NFP_API int nfp_nest_ex(
     int*          out_n_sheets,
     double*       out_fitness)
 {
+    // nfp_cancel holds for the whole call: the searches this function starts within itself (pairs, exact fit, the
+    // passes of the simplified search) do not clear it again, or a Stop during the first would be lost for the rest.
+    struct Depth {
+        Depth() { if (g_depth++ == 0) g_cancel = false; }
+        ~Depth() { g_depth--; }
+    } depth;
     if (!params || part_count <= 0 || sheet_count <= 0) return -1;
     if (options && options->structSize < static_cast<int>(offsetof(NfpOptions, inputOrder) + sizeof(int))) return -1;
     if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, skipHoles) + sizeof(int)) && options->skipHoles != 0)
@@ -1018,7 +1025,7 @@ NFP_API int nfp_nest_ex(
             std::sort(areas.rbegin(), areas.rend());
             for (double room = 0; needed < sheet_count && room < parts_area; needed++) room += areas[needed];
         }
-        if (rc < 0 || (left == 0 && used <= needed) || inner.inputOrder != 0) return rc;
+        if (rc < 0 || (left == 0 && used <= needed) || inner.inputOrder != 0 || g_cancel.load()) return rc;
         NfpParams fixed = *params;
         const bool timed = params->timeBudgetSecs > 0;       // then the further searches share what the first left of its time
         std::vector<double> xy(2 * static_cast<size_t>(points)), hxy(2 * static_cast<size_t>(hole_points));
@@ -1063,7 +1070,7 @@ NFP_API int nfp_nest_ex(
                                          &sheets, &fitness);
             take(rc_b, sheets, fitness, 0);
         }
-        if (left == 0) return rc;
+        if (left == 0 || g_cancel.load()) return rc;
         inner.exactFit = 2;
         inner.blocks = 0;
         fixed.generations = std::max(1, params->generations / 8);
@@ -1255,7 +1262,6 @@ NFP_API int nfp_nest_ex(
         if (rc != -2) return rc;       // -2: nothing to simplify, solve as usual
     }
 
-    g_cancel = false;
     if (!g_quiet) {
         g_progress = 0;
         g_fitness = 0.0;
@@ -1270,7 +1276,7 @@ NFP_API int nfp_nest_ex(
     // budget/cancel was only checked between generations, so a heavy first generation
     // (high-vertex exact NFP) overran a 5 s budget by 10x+ and nfp_cancel() couldn't stop it.
     // The guard clears the deadline + abort flag on every return path.
-    NfpWorker::Abort = false;
+    NfpWorker::Abort = g_cancel.load();    // a cancelled call stays cancelled in its further searches
     if (params->timeBudgetSecs > 0) {
         long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -1279,7 +1285,7 @@ NFP_API int nfp_nest_ex(
         NfpWorker::DeadlineSteadyMs = 0;
     }
     struct DeadlineGuard {
-        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = 0; NfpWorker::Abort = false; }
+        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = 0; NfpWorker::Abort = g_cancel.load(); }
     } deadlineGuard;
 
     NfpWorker::profReset();

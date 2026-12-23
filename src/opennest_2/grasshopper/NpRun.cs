@@ -161,7 +161,8 @@ namespace opennest_2
                 Batch batch = _batches[b];
                 if (batch.input.part_count == 0 || batch.input.sheet_count == 0) continue;
                 CurBatch = b;
-                int sheets_used;
+                int sheets_used, overlaps = QOverlapPairs, demoted = QDemoted;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 rc = np_nest(batch.input.part_count, batch.input.part_sizes, batch.input.part_xy, batch.input.part_rotations,
                              batch.input.sheet_count, batch.input.sheet_sizes, batch.input.sheet_xy, batch.input.sheet_hole_counts,
                              batch.input.sheet_hole_sizes, batch.input.sheet_hole_xy, batch.input.part_hole_counts,
@@ -171,8 +172,11 @@ namespace opennest_2
                 ReadQuality();   // the engine's verdict on the layout it just returned (see the Q* fields)
                 if (rc != 0) throw new InvalidOperationException("the solver could not use the outlines it was given (code " + rc + ").");
                 _job.SetResult(b, batch.tx, batch.ty, batch.angle, batch.sheet, sheets_used);
-                // parts left out, or more sheets than their area asks for: the search of OpenNest2 is tried as well
-                if (!_stop) _job.ExactFit(b, batch.parameters.num_rotations, batch.parameters.seed, batch.parameters.part_holes_mode != 0);
+                // Parts left out, or more sheets than their area asks for: the search of OpenNest2 is tried as well. Its
+                // layout has no overlaps and nothing taken back, so the verdict of this batch is dropped with the layout.
+                if (batch.parameters.fit_mode != 1 &&
+                    ExactFit(b, batch.parameters.num_rotations, batch.parameters.seed, batch.parameters.part_holes_mode != 0, clock.Elapsed.TotalSeconds))
+                { QOverlapPairs = overlaps; QDemoted = demoted; }
                 _finishedRounds = b + 1 < _batches.Count ? rounds_done : 0;
             }
             Finish();

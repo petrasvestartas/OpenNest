@@ -756,7 +756,7 @@ def other_solvers(engines):
         over = any(inner[i].intersection(inner[j]).area > 0 for i in range(len(placed)) for j in range(i))
         return len(placed), off, over, [q[3] for q in placed]
 
-    exact = lambda job, rotations=4: lib.on_nest_exact_fit(job.p, 0, C.byref(Nfp(C.sizeof(Nfp), rotations, 1, 30, 10, 10, 20, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)))
+    exact = lambda job, rotations=4, seconds=0.0: lib.on_nest_exact_fit(job.p, 0, C.byref(Nfp(C.sizeof(Nfp), rotations, 1, 30, 10, 10, 20, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)), D(seconds))
     for solver in ("collision", "constructive"):
         off_sheet, missed = [], []
         for kind, part in kinds.items():
@@ -783,6 +783,34 @@ def other_solvers(engines):
         before = [q[2].wkb for q in job.polygons()] if state(job, 1500, 1000, 1.0)[0] == 4 else None
         check(before is not None and exact(job) == 0 and state(job, 1500, 1000, 1.0)[0] == 4 and [q[2].wkb for q in job.polygons()] == before,
               f"{solver} + on_nest_exact_fit on a complete layout: 0, the layout stays")
+
+    # A large job with parts left out (a result with nothing placed): the search keeps to its time and ends on Stop.
+    import threading
+    rng = random.Random(11)
+    many = [([[(a * math.cos(t) * f, b * math.sin(t) * f) for t, f in ((2 * math.pi * (k + rng.uniform(0.0, 0.6)) / n, rng.uniform(0.6, 1.0)) for k in range(n))]], 2, 0)
+            for n, a, b in ((rng.randint(5, 9), rng.uniform(60, 220), rng.uniform(40, 160)) for _ in range(120))]
+
+    def nothing_placed():
+        job = Job([[rect(2500, 1250)]] * 5, many)
+        flat = Flat()
+        assert lib.on_nest_flatten(job.p, 0, C.byref(flat)) >= 0
+        m = flat.part_count
+        assert lib.on_nest_set_result(job.p, 0, dbls([0] * m), dbls([0] * m), dbls([0] * m), ints([-1] * m), 0) >= 0
+        return job
+    job = nothing_placed()
+    start = time.time()
+    taken = exact(job, seconds=0.5)
+    took = time.time() - start
+    lib.on_nest_assemble(job.p)
+    count = sum(q[1] >= 0 for q in job.polygons())
+    check(taken == 1 and count > 0 and took < 1.2, f"on_nest_exact_fit with a limit of 0.5 s on 240 parts: {count} placed in {took:.2f} s")
+    job = nothing_placed()
+    threading.Timer(0.3, lambda: lib.on_nest_stop(job.p)).start()
+    start = time.time()
+    exact(job)
+    took = time.time() - start
+    check(took < 1.0, f"on_nest_stop 0.3 s into on_nest_exact_fit without a limit: back after {took:.2f} s")
+    check(exact(job) == 0, "on_nest_exact_fit after on_nest_stop: does not start")
 
 
 def round_parts():

@@ -14,6 +14,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision and OpenNestConstructive place parts that fill their sheet exactly: when parts are left out, or more sheets
   are used than the area of the parts asks for, the search of OpenNest2 is tried on the same job with quarter turns (fewer where
   the rotations do not allow them) and taken only if it places more parts or needs fewer sheets. Rotation limits of parts hold.
+  It takes at most a tenth of the solver's own time, between 0.25 and 3 seconds, and ends at once on Stop or ESC.
+- Fixed: Stop during OpenNest1/2 could be lost when it came in the first of several searches of one run (pairs, exact fit); the
+  later searches then ran to their end.
 - C API: `on_nest_exact_fit` (core, version 9).
 - New component [Geometry (Solids)](docs/components/geometry_solids.md) for Grasshopper 1 and 2: a model of flat plates in, parts for the
   solver out. Every plate is laid flat, equal plates are copies of one part, every thickness gets its own sheets, one row per thickness, and

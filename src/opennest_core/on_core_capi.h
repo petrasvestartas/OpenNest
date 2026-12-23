@@ -260,7 +260,13 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
 // included). Its result replaces the given one only with more copies placed or, with as many, fewer sheets.
 // Returns 1 when it was taken, 0 when the given result stays, below 0 on an error. Costs nothing when nothing is
 // left out and the sheets are as few as the area allows.
-ON_API int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings);
+// seconds > 0: the search ends after that time (then the same seed need not give the same layout); 0: its generations
+// end it. on_nest_stop ends it at once, and after on_nest_stop it does not start.
+// The job holds, and the search keeps: the sheets of the batch with their holes, the rotation number of every group,
+// and with settings.input_order the order of the groups. It knows nothing of what only the other engine was told:
+// priorities (np_nest_prio), "one sheet only" (fit mode 1), an order of parts other than settings.input_order. A
+// caller that used one of these does not call it. Copies the other engine mirrored are placed unmirrored.
+ON_API int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings, double seconds);
 // Builds the result from all batches. Parts without a sheet, and batches without a result, go into a row to the
 // right of all sheets. Returns the number of those parts.
 ON_API int on_nest_assemble(on_nest* job);

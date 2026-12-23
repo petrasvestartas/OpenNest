@@ -135,8 +135,25 @@ namespace opennest_2
             _finished = true;
         }
 
-        // Call it in Stop, after _stop is set: a stop during the finish ends the finish.
-        protected void StopFinish() { if (_finishing) _job.Stop(); }
+        // Call it in Stop, after _stop is set: a stop during the finish, or during ExactFit, ends it.
+        protected void StopFinish() { if (_finishing || _fitting) _job.Stop(); }
+
+        private volatile bool _fitting;
+        // BACKGROUND THREAD, after SetResult of a batch of OpenNestCollision or OpenNestConstructive: parts left out, or
+        // more sheets than their area asks for, and the search of OpenNest2 is tried as well (NestJob.ExactFit). It gets
+        // a tenth of the time the solver took for the batch, between 0.25 and 3 seconds. True when its layout was taken.
+        // Not called by a run that keeps an order of parts or fills one sheet only: that search knows neither.
+        protected bool ExactFit(int batch, int rotations, int seed, bool useHoles, double solverSeconds)
+        {
+            if (_stop) return false;
+            _fitting = true;
+            try
+            {
+                if (_stop) return false;                    // Stop came between the two lines above
+                return _job.ExactFit(batch, rotations, seed, useHoles, Math.Max(0.25, Math.Min(3.0, 0.1 * solverSeconds)));
+            }
+            finally { _fitting = false; }
+        }
 
         // UI THREAD: the final transforms and sheets (after Solve). Sheet ids count through the sheets of all batches.
         public void Assemble()

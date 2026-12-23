@@ -81,6 +81,7 @@ namespace opennest_2
                     parameters.scan_step = batch.job.scan_step;
                     parameters.scale = batch.job.scale;
                     var stats = new Native.Stats { struct_size = Marshal.SizeOf(typeof(Native.Stats)) };
+                    var batchClock = System.Diagnostics.Stopwatch.StartNew();
                     int code = Native.nc_solve(input.xy, input.point_count, input.ring_starts, input.ring_sizes, input.ring_groups,
                                                input.ring_holes, input.ring_count, input.quantities, input.mirrors, input.group_count,
                                                input.angles, input.angle_starts, input.angle_counts, input.angle_count,
@@ -88,7 +89,7 @@ namespace opennest_2
                     if (code < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Native.nc_last_error()));
                     _job.SetResult(b, batch.output, stats.sheets);
                     // parts left out, or more sheets than their area asks for: the search of OpenNest2 is tried as well
-                    if (!_stop) _job.ExactFit(b, _settings.rotations, _parameters.seed, _settings.use_holes != 0);
+                    ExactFit(b, _settings.rotations, _parameters.seed, _settings.use_holes != 0, batchClock.Elapsed.TotalSeconds);
                 }
                 Finish();
             }

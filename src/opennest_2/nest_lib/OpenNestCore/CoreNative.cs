@@ -266,7 +266,7 @@ namespace OpenNestCore
         public static extern int on_nest_set_result(JobHandle job, int batch, double[] tx, double[] ty,
                                                     double[] angle, int[] sheet, int sheets_used);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_exact_fit(JobHandle job, int batch, ref NfpSettings settings);
+        public static extern int on_nest_exact_fit(JobHandle job, int batch, ref NfpSettings settings, double seconds);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_assemble(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]

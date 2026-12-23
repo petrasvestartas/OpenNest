@@ -380,11 +380,11 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
     return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used); return 0; });
 }
 
-ON_API int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings) {
+ON_API int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings, double seconds) {
     return guarded(job, [&] {
         if (!settings || settings->struct_size < static_cast<int>(sizeof(on_nfp_settings)))
             throw std::invalid_argument("on_nfp_settings.struct_size is not set.");
-        return job->exact_fit(batch, *settings) ? 1 : 0;
+        return job->exact_fit(batch, *settings, seconds) ? 1 : 0;
     });
 }
 
