@@ -8,6 +8,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Examples: 48 curved strips on one sheet with OpenNestCollision, in Grasshopper 1 and 2; curved surfaces laid flat with Unroll.
 - OpenNestCollision puts jobs that nearly fit on one sheet more often: when the area of the parts fits the sheet and only a little
   is missing, the search goes on from its best layout instead of opening a second sheet, within the Iterations or the time that are
   set. 24 test jobs of 14 parts, 80 % full: 24 on one sheet, before 3.
