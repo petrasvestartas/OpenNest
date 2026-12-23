@@ -2087,8 +2087,10 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     if (r->Rotation >= 360.0f) {
                         r->Rotation = std::fmod(r->Rotation, 360.0f);
                     }
-                    if (config.inputOrder) {   // from the unrotated part, not step by step
-                        r->Rotation = canonicalAngle(r->Rotation, part->rotationCount);
+                    // From the unrotated part, not step by step: the caches shared by the threads are keyed
+                    // by the angle, so the outline must depend on the angle only, not on the way to it.
+                    if (config.inputOrder) r->Rotation = canonicalAngle(r->Rotation, part->rotationCount);
+                    if (!config.faithful) {
                         const NFP fresh = rotatePolygon(*unrotatedById[part->Id], r->Rotation);
                         r->Points = fresh.Points;
                         r->children = fresh.children;
