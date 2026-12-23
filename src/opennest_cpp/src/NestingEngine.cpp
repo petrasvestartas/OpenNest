@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <chrono>
 #include <unordered_set>
+#include <cstdlib>
 
 namespace nest {
 
@@ -337,6 +338,13 @@ void NestingEngine::ResponseProcessor(SheetPlacement payload) {
     }
 }
 
+// exactFit: every fifth individual is placed with the angles of its genes alone. With all rotations tried, each part
+// takes the angle that looks best at its own step, which can cost sheets a plain search does not need (two long curved
+// frames: a sheet each, or both on one). So the layouts of the plain angles stay among the candidates.
+static void plainAngles(NestConfig& c, int index) {
+    if (c.exactFit && c.tryAllRotations && !c.inputOrder && index % 5 == 4 && !std::getenv("NFP_X_NOPLAIN")) c.tryAllRotations = false;
+}
+
 void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
     background.ResponseAction = [this](SheetPlacement sp) { ResponseProcessor(sp); };
 
@@ -425,6 +433,7 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
             data.sheetchildren = sheetchildren;
             data.individual = ga->population[i];
             data.config = config;
+            plainAngles(data.config, data.index);
             if (config.policyGene && !config.faithful && (data.individual.policy >= 0 || !data.individual.partPolicy.empty())) {
                 data.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
                 if (data.individual.policy >= 0) data.config.heightWeight = config.policyHeightWeight(data.individual.policy);
@@ -514,6 +523,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         d.sheetsources = sheetsources;
         d.sheetchildren = sheetchildren;
         d.config = config;
+        plainAngles(d.config, d.index);
         if (config.policyGene && !config.faithful && (srcInd.policy >= 0 || !srcInd.partPolicy.empty())) {
             d.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
             if (srcInd.policy >= 0) d.config.heightWeight = config.policyHeightWeight(srcInd.policy);

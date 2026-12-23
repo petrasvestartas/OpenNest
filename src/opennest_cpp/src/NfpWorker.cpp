@@ -2287,7 +2287,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             // exactFit: the first part of a sheet takes the angle of its gene too. Below, the candidate with the
             // smallest reference position wins, which is the same angle for a part whatever the search proposes;
             // a sheet that only fills with the first part turned was out of reach.
-            if ((geneFirst || config.exactFit) && placed.empty())
+            if ((geneFirst || (config.exactFit && !std::getenv("NFP_X_NOFIRST"))) && placed.empty())
                 rotationCandidates.erase(rotationCandidates.begin() + 1, rotationCandidates.end());
 
             hasPosition = false;

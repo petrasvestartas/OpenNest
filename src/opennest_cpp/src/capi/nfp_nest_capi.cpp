@@ -436,11 +436,43 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
 
 
 // Shorter bounding-box side of the smallest part of the job (0 when there is none).
-// True when the reduced ring `few` has closed a notch of `ring`: a slot no wider than the allowance lies wholly within
-// the allowance, so a reduced outline may bridge it. What the reduced ring adds to a part (takes from a hole) comes in
-// pieces. A piece along a curve has about half of its outline on the reduced ring; a filled notch has only its mouth
-// there and the rest on the ring as drawn.
-static bool closesNotch(const double* ring, int n, const std::vector<double>& few, bool hole) {
+// The smallest width of a ring: the least distance between two parallel lines that hold it.
+static double leastWidth(const double* ring, int n) {
+    std::vector<std::pair<double, double>> p(n), hull;
+    for (int k = 0; k < n; k++) p[k] = {ring[2 * k], ring[2 * k + 1]};
+    std::sort(p.begin(), p.end());
+    p.erase(std::unique(p.begin(), p.end()), p.end());
+    if (p.size() < 3) return 0.0;
+    const auto cross = [](const std::pair<double, double>& o, const std::pair<double, double>& a, const std::pair<double, double>& b) {
+        return (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first);
+    };
+    for (int pass = 0; pass < 2; pass++) {
+        const size_t start = hull.size();
+        for (size_t k = 0; k < p.size(); k++) {
+            const auto& q = pass == 0 ? p[k] : p[p.size() - 1 - k];
+            while (hull.size() >= start + 2 && cross(hull[hull.size() - 2], hull.back(), q) <= 0) hull.pop_back();
+            hull.push_back(q);
+        }
+        hull.pop_back();
+    }
+    double least = std::numeric_limits<double>::infinity();
+    for (size_t k = 0; k < hull.size(); k++) {
+        const auto &u = hull[k], &v = hull[(k + 1) % hull.size()];
+        const double len = std::hypot(v.first - u.first, v.second - u.second);
+        if (!(len > 0)) continue;
+        double far = 0;
+        for (const auto& q : hull) far = std::max(far, std::fabs(cross(u, v, q)) / len);
+        least = std::min(least, far);
+    }
+    return std::isfinite(least) ? least : 0.0;
+}
+
+// True when the reduced ring `few` has closed a notch of `ring` that is at least `enter` wide: a slot no wider than
+// the allowance lies wholly within the allowance, so a reduced outline may bridge it. What the reduced ring adds to a
+// part (takes from a hole) comes in pieces. A piece along a curve has about half of its outline on the reduced ring; a
+// filled notch has only its mouth there and the rest on the ring as drawn. Its width is about twice its area by the
+// length of its outline.
+static bool closesNotch(const double* ring, int n, const std::vector<double>& few, bool hole, double enter) {
     using namespace Clipper2Lib;
     double reach = 0;
     for (int k = 0; k < 2 * n; k++) reach = std::max(reach, std::fabs(ring[k]));
@@ -452,14 +484,14 @@ static bool closesNotch(const double* ring, int n, const std::vector<double>& fe
     if (Area(a) < 0) std::reverse(a.begin(), a.end());
     if (Area(b) < 0) std::reverse(b.begin(), b.end());
     const Paths64 pieces = hole ? Difference(Paths64{a}, Paths64{b}, FillRule::NonZero) : Difference(Paths64{b}, Paths64{a}, FillRule::NonZero);
-    const double whole = std::fabs(Area(a)), tol = 8.0;
-    for (const Path64& piece : pieces) {
-        if (Area(piece) < 1e-9 * whole) continue;            // holes of the difference and specks of the rounding
-        double around = 0, fresh = 0;
-        for (size_t k = 0; k < piece.size(); k++) {
-            const Point64 &p = piece[k], &q = piece[(k + 1) % piece.size()];
+    const double tol = 8.0;
+    struct Piece { const Path64* outer; double area, around, fresh; };
+    std::vector<Piece> found;
+    const auto measure = [&](const Path64& path, Piece& into) {
+        for (size_t k = 0; k < path.size(); k++) {
+            const Point64 &p = path[k], &q = path[(k + 1) % path.size()];
             const double len = std::hypot(double(q.x - p.x), double(q.y - p.y)), mx = 0.5 * double(p.x + q.x), my = 0.5 * double(p.y + q.y);
-            around += len;
+            into.around += len;
             bool drawn = false;                               // does this edge lie on the ring as drawn?
             for (size_t e = 0; e < a.size() && !drawn; e++) {
                 const Point64 &u = a[e], &v = a[(e + 1) % a.size()];
@@ -467,10 +499,18 @@ static bool closesNotch(const double* ring, int n, const std::vector<double>& fe
                 const double t = l2 > 0 ? std::clamp(((mx - u.x) * dx + (my - u.y) * dy) / l2, 0.0, 1.0) : 0.0;
                 drawn = std::hypot(mx - (u.x + t * dx), my - (u.y + t * dy)) <= tol;
             }
-            if (!drawn) fresh += len;
+            if (!drawn) into.fresh += len;
         }
-        if (fresh < 0.25 * around) return true;
+    };
+    for (const Path64& path : pieces)
+        if (Area(path) > 0) { found.push_back({&path, Area(path), 0.0, 0.0}); measure(path, found.back()); }
+    for (const Path64& path : pieces) {                       // a piece with a hole: a band all round, the hole is its other side
+        if (!(Area(path) < 0) || path.empty()) continue;
+        for (Piece& piece : found)
+            if (PointInPolygon(path[0], *piece.outer) != PointInPolygonResult::IsOutside) { piece.area += Area(path); measure(path, piece); break; }
     }
+    for (const Piece& piece : found)
+        if (piece.around > 0 && piece.fresh < 0.25 * piece.around && 2.0 * piece.area / piece.around >= enter * scale) return true;
     return false;
 }
 
@@ -620,7 +660,7 @@ static void tidyOutputs(int part_count, const int* pvc, const double* pxy, const
                         const int* phc, const int* phvc, const double* phxy, int sheet_count, const int* svc,
                         const double* sxy, const int* shc, const int* shvc, const double* shxy,
                         const NfpParams* params, double* out_tx, double* out_ty, double* out_angle,
-                        const int* out_sheet_id) {
+                        const int* out_sheet_id, double seconds = 0) {
     constexpr double kRad = 3.14159265358979323846 / 180.0;
     const auto ring = [](const double*& at, int n) { std::vector<double> r(at, at + 2 * n); at += 2 * n; return r; };
     std::vector<on_core::TidyGroup> groups(part_count);
@@ -654,6 +694,7 @@ static void tidyOutputs(int part_count, const int* pvc, const double* pxy, const
     settings.gap = std::max(0.0, params->spacing);
     settings.edge_gap = std::max(0.0, params->sheetSpacing);
     settings.stopped = [] { return g_cancel.load(); };      // nfp_cancel ends the finish too
+    settings.seconds = seconds;
     const std::vector<on_core::TidyCopy> before = copies;
     on_core::tidy_layout(groups, sheets, copies, settings);
     for (size_t k = 0; k < copies.size(); k++) {
@@ -691,7 +732,29 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
     const double *at = pxy, *hole_at = phxy;
     const int* hole_size = phvc;
     int total = 0, blocks = 0;
+
+    // The usual search comes first and has the whole time. Looking for pairs takes time too (200 different parts, two
+    // copies each, limit 6 s: 193 of 400 placed where the usual search alone placed 292), so under a time limit pairs
+    // are only tried with what the usual search left over, and not at all when it left parts out.
+    NfpOptions inner{};                         // only the caller's bytes: its block may be an older, shorter one
+    std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
+    inner.blocks = 0;
+    inner.tidy = 0;
+    const auto started = std::chrono::steady_clock::now();
+    const auto spent = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
+    const bool timed = params->timeBudgetSecs > 0;
+    const int rc_a = nfp_nest_ex(part_count, pvc, pxy, pqty, prot, phc, phvc, phxy, sheet_count, svc, sxy, shc, shvc, shxy,
+                                 params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index, out_n_sheets,
+                                 out_fitness);
+    if (rc_a < 0 || g_cancel.load()) return rc_a;
+    if (timed) {
+        int copies = 0, left = 0;
+        for (int i = 0; i < part_count; i++) copies += std::max(0, pqty[i]);
+        for (int k = 0; k < copies; k++) left += out_sheet_id[k] < 0;
+        if (left > 0 || spent() > 0.8 * params->timeBudgetSecs) return rc_a;
+    }
     for (int i = 0; i < part_count; i++) {
+        if (timed && spent() > 0.9 * params->timeBudgetSecs) return rc_a;
         const int holes = phc ? phc[i] : 0, own = prot ? prot[i] : 0;
         outlines[i].assign(at, at + 2 * pvc[i]);
         at += 2 * pvc[i];
@@ -747,19 +810,13 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
             hole_at += 2 * n;
         }
     }
-    if (blocks == 0) return -2;
-
-    NfpOptions inner{};                         // only the caller's bytes: its block may be an older, shorter one
-    std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
-    inner.blocks = 0;
-    inner.tidy = 0;
-    NfpParams half_a = *params, half_b = *params;
+    if (blocks == 0) return rc_a;
     // The job with blocks runs on top of the usual search with a third of its generations. It has about half the
     // parts, so that is about a sixth more time. The generation counter stays where the usual search left it.
+    NfpParams half_b = *params;
     half_b.generations = std::max(1, params->generations / 3);
-    half_a.generations = params->generations;         // the usual search loses nothing; a time budget is shared
-    half_b.timeBudgetSecs = params->timeBudgetSecs / 6.0;
-    half_a.timeBudgetSecs = params->timeBudgetSecs - half_b.timeBudgetSecs;
+    half_b.timeBudgetSecs = timed ? params->timeBudgetSecs - spent() : 0.0;
+    if (timed && half_b.timeBudgetSecs < 0.05 * params->timeBudgetSecs) return rc_a;
 
     // Parts left out, sheets, and how far the parts reach on the last sheet.
     struct Rank { int left = 0, sheets = 0; double length = 0, fitness = 0; };
@@ -783,10 +840,6 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
         return r;
     };
 
-    const int rc_a = nfp_nest_ex(part_count, pvc, pxy, pqty, prot, phc, phvc, phxy, sheet_count, svc, sxy, shc, shvc, shxy,
-                                 &half_a, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index, out_n_sheets,
-                                 out_fitness);
-    if (rc_a < 0 || g_cancel.load()) return rc_a;
     const Rank plain = rank(out_tx, out_ty, out_angle, out_sheet_id, out_fitness ? *out_fitness : 0.0);
 
     int n = 0;
@@ -881,17 +934,23 @@ NFP_API int nfp_nest_ex(
         NfpOptions plain{};            // a caller of an older version hands over a shorter block
         std::memcpy(&plain, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
         plain.tidy = 0;
+        const auto started = std::chrono::steady_clock::now();
         const int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
                                    part_hole_counts, part_hole_vertex_counts, part_hole_xy,
                                    sheet_count, sheet_vertex_counts, sheet_xy,
                                    sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
                                    params, &plain, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
                                    out_n_sheets, out_fitness);
-        if (rc > 0 && !g_cancel.load() && params->mode != 0 && plain.inputOrder == 0 && part_quantities && out_tx && out_ty && out_angle && out_sheet_id)
+        // under a time limit the finish ends half a second after it at the latest
+        double seconds = 0;
+        if (params->timeBudgetSecs > 0)
+            seconds = std::min(1.0, params->timeBudgetSecs + 0.5 - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+        if (rc > 0 && !g_cancel.load() && params->mode != 0 && plain.inputOrder == 0 && part_quantities && out_tx && out_ty && out_angle && out_sheet_id &&
+            (params->timeBudgetSecs <= 0 || seconds > 0.05))
             tidyOutputs(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations, part_hole_counts,
                         part_hole_vertex_counts, part_hole_xy, sheet_count, sheet_vertex_counts, sheet_xy,
                         sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy, params, out_tx, out_ty, out_angle,
-                        out_sheet_id);
+                        out_sheet_id, seconds);
         return rc;
     }
 
@@ -910,6 +969,12 @@ NFP_API int nfp_nest_ex(
         // A reduced outline reaches up to the allowance beyond an arc, so a part whose outermost point lies on an arc
         // was wider than drawn and no longer fitted a sheet it fills exactly. The reduced outline is cut back to the
         // reach of the drawn one in the directions that matter: along both axes at every angle the part may take.
+        // Half the least width of the narrowest part: a notch narrower than that takes no part of this job.
+        double enter = std::numeric_limits<double>::infinity();
+        {
+            const double* ring = part_xy;
+            for (int i = 0; i < part_count; ring += 2 * part_vertex_counts[i], i++) enter = std::min(enter, 0.5 * leastWidth(ring, part_vertex_counts[i]));
+        }
         const auto cut_to_reach = [](std::vector<double>& few, const double* ring, int n, int steps) {
             if (steps <= 0 || steps > 16) steps = 4;
             const int turns = steps % 4 == 0 ? steps : (steps % 2 == 0 ? 2 * steps : 4 * steps);   // every step, every axis
@@ -943,10 +1008,11 @@ NFP_API int nfp_nest_ex(
         const auto thin = [&](const double* ring, int n, double allowance, bool hole, std::vector<int>& sizes, std::vector<double>& out,
                               int steps = 0) {
             std::vector<double> few;
-            // notches stay: a ring whose reduced form has closed one is reduced with half the allowance, again and again
+            // notches stay: a ring whose reduced form has closed one that a part of the job could enter is reduced with
+            // half the allowance, again and again
             for (int halved = 0; n > 8 && allowance > 0.0 && halved < 8; halved++, allowance *= 0.5) {
                 few = on_core::reduce_ring(on_core::RingView{n, ring}, allowance, hole);
-                if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n) || !closesNotch(ring, n, few, hole)) break;
+                if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n) || !closesNotch(ring, n, few, hole, enter)) break;
                 few.clear();
             }
             if (!hole && few.size() >= 6) cut_to_reach(few, ring, n, steps);
@@ -993,6 +1059,8 @@ NFP_API int nfp_nest_ex(
         NfpOptions inner{};
         std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
         inner.exactFit = 2;
+        const auto started = std::chrono::steady_clock::now();
+        const auto rest = [&] { return params->timeBudgetSecs - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
         int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
                              part_hole_counts, part_hole_vertex_counts, part_hole_xy,
                              sheet_count, sheet_vertex_counts, sheet_xy,
@@ -1011,7 +1079,8 @@ NFP_API int nfp_nest_ex(
         NfpParams fixed = *params;
         inner.blocks = 0;
         fixed.generations = std::max(1, params->generations / 8);
-        fixed.timeBudgetSecs = params->timeBudgetSecs / 16.0;
+        const bool timed = params->timeBudgetSecs > 0;       // then the passes share what the search left of its time
+        fixed.timeBudgetSecs = timed ? std::max(0.02 * params->timeBudgetSecs, std::min(params->timeBudgetSecs / 16.0, rest())) : 0.0;
         std::vector<double> xy(2 * static_cast<size_t>(points)), hxy(2 * static_cast<size_t>(hole_points));
         std::vector<int> once(part_count, 1), turned(part_count, 0);
         std::vector<double> tx(total), ty(total), angle(total);
@@ -1061,6 +1130,8 @@ NFP_API int nfp_nest_ex(
             take(rc_b, sheets, fitness, 0);
         }
         for (int quarter = 0; quarter < 4 && left > 0 && !g_cancel.load(); quarter++) {
+            if (timed && rest() < 0.05 * params->timeBudgetSecs) break;
+            fixed.timeBudgetSecs = timed ? std::min(params->timeBudgetSecs / 16.0, rest()) : 0.0;
             const double *at = part_xy, *hole_at = part_hole_xy;
             double *to = xy.data(), *hole_to = hxy.data();
             const int* hole_size = part_hole_vertex_counts;
@@ -1108,7 +1179,7 @@ NFP_API int nfp_nest_ex(
                                    sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
                                    params, options, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
                                    out_n_sheets, out_fitness);
-        if (rc != -2) return rc;       // -2: no part offers a block, solve as usual
+        return rc;
     }
 
     if (!g_inStage && params->mode != 0 &&

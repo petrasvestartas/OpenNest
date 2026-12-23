@@ -44,7 +44,7 @@ dbls = lambda v: (C.c_double * max(1, len(v)))(*v)
 
 
 class Options(C.Structure):
-    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks".split()]
+    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks thinOutlines exactFit".split()]
 
 
 class NpParams(C.Structure):
@@ -160,7 +160,9 @@ def solve_nfp(libs, case, seed, gap, a):
         par.curveTolerance, par.sheetSpacing, par.clipByRects, par.exploreConcave = 0.1, 0, 1, 1
         par.numSeeds, par.stagnationGens, par.smartRotations = 0, 30, 1
     engine_blocks = int(a.blocks == 3)
-    opt = Options(C.sizeof(Options) if a.tidy or engine_blocks else 16, 0, 0, a.extended, 0, a.tidy, engine_blocks)
+    opt = Options(28 if a.tidy or engine_blocks else 16, 0, 0, a.extended, 0, a.tidy, engine_blocks)
+    if a.plugin:       # as nest_job.cpp: curved outlines with fewer points, exact fits; a library from before a field ignores it
+        opt = Options(C.sizeof(Options), 0, 0, a.extended, 0, a.tidy, engine_blocks, 1, a.exact)
     tx, ty, an = ((C.c_double * n)() for _ in range(3))
     sid, idx, ns, fit = (C.c_int * n)(), (C.c_int * n)(), C.c_int(), C.c_double()
     outer, holes = flat_parts(P)
@@ -478,6 +480,7 @@ def main():
     ap.add_argument("--pairs", type=int, default=1)
     ap.add_argument("--free", type=int, default=0, help="1: the finish may turn parts to any angle (collision solver without limits)")
     ap.add_argument("--blocks", type=int, default=0, help="1: pairs of equal parts as one block; 2: half the work plain, half with blocks, the better one")
+    ap.add_argument("--exact", type=int, default=1, help="with --plugin: NfpOptions.exactFit")
     ap.add_argument("--plugin", type=int, default=0, help="1: OpenNest2 with the engine settings of the plug-ins")
     ap.add_argument("--tag", default="")
     ap.add_argument("--out")
