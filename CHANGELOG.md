@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
   many starts it saves. With compas_nest 0.3, round parts nest much faster.
 - Grasshopper 2: the plane of Project to Plane has its origin in the middle of the polygon. Before, it could lie beside it.
@@ -18,6 +18,14 @@ GitHub Releases. Each entry describes what the release actually changed.
   of different values now repeats over the parts, so such a definition with holes can give another result.
 - OpenNestConstructive shows a first layout sooner: where the sheets leave some room, every part is on a sheet after a fraction of a second
   instead of 2 to 8 seconds. On tightly filled sheets it takes as long as before. The final layouts are as good as before.
+
+### Commits
+- Release: one value per part in flat lists, first layout of OpenNestConstructive sooner, Project to Plane in the middle
+- Constructive: a quick first layout before the search
+- Geometry, flat list: Copies and Rotations per part, holes not counted
+- OpenNest3D: edges of the placed parts in the preview
+- Cut Lines: numbers for OpenNestConstructive, advice corrected
+- Project to Plane (Grasshopper 2): origin in the middle of the polygon
 
 ## [2.99.0.0] - 2026-12-23
 - **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into
