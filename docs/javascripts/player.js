@@ -423,6 +423,7 @@
     beamButtons() { this.laser.querySelectorAll('[role=radio]').forEach(b => b.setAttribute('aria-checked', b.dataset.l === (this.beam ? this.mode : 'parts'))); this.laser.classList.toggle('on', !!this.beam); this.laser.querySelector('[data-l=go]').innerHTML = this.beaming ? '<svg viewBox="0 0 24 24"><path class="f" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg><span>Pause</span>' : '<svg viewBox="0 0 24 24"><path class="f" d="M8 5l11 7-11 7z"/></svg><span>Start</span>'; }
     beamOn(on) {
       this.beamStop(); this.beam = on; this.view.classList.toggle('dark', on); this.dot.hidden = !on; if (this.laser.firstChild) this.beamButtons(); if (!on) { this.v.beam.innerHTML = ''; return; }
+      this.eyeJob = null; this.fitView(true);
       const lines = this.laserOf[this.mode].map(r => { const p = [[r[0], r[1]]]; for (let i = 2; i < r.length; i += 2) p.push([p.at(-1)[0] + r[i], p.at(-1)[1] + r[i + 1]]); const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, l, d: ring(r) }; });
       const facts = m => { let cut = 0, air = 0, at = this.laserOf.home[0]; for (const r of this.laserOf[m]) { let x = r[0], y = r[1]; air += Math.hypot(x - at[0], y - at[1]); for (let i = 2; i < r.length; i += 2) { cut += Math.hypot(r[i], r[i + 1]); x += r[i]; y += r[i + 1]; } at = [x, y]; } return [cut * this.data.q, this.laserOf[m].length, air * this.data.q]; };
       // Moves with the laser off belong to the path, three times as fast as a cut.

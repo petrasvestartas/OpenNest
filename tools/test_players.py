@@ -80,6 +80,8 @@ with sync_playwright() as p:
             if o>0: err(f'player {o} px too wide')
             f=R.locator('button:visible').evaluate_all("l=>l.filter(b=>!b.textContent.trim()&&!b.getAttribute('aria-label')).length")
             if f: err(f'{f} buttons without a name')
+            f=R.locator('.ghp-bar').evaluate("e=>{const l=[...e.querySelectorAll('button')].map(b=>b.getBoundingClientRect()).filter(r=>r.width);let n=0;l.forEach((a,i)=>l.slice(i+1).forEach(c=>{if(Math.min(a.right,c.right)-Math.max(a.x,c.x)>1&&Math.min(a.bottom,c.bottom)-Math.max(a.y,c.y)>1)n++}));return n}")
+            if f: err(f'{f} buttons on top of each other')
             if msgs: err(f'console {msgs[:2]}')
             tot['drags']+=drags; tot['runs']+=runs; tot['players']+=1; pg.close()
         print(mode,'finished',tot,flush=True); c.close()
