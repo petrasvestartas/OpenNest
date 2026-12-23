@@ -43,6 +43,12 @@ The `.dxf` and `.svg` have all cuts on layer `CUT_LINES`, every line once. Write
 `labels` writes the names or numbers on the nested parts, as single lines for engraving on layer `LABELS`. `numbers` are those of the
 placements: part.copy. In the picture and the `.pb` they are larger, to be read on a screen. `no_label` names the parts without room.
 
+## Files to look at and to cut
+
+An `.svg` named in `output_files` is the drawing to cut, as the `.dxf` is. With a `.pb` and no `.svg` named, an `.svg` of the same name is written
+beside it: a picture for the browser, solid black parts, all sheets. `svg_style` `picture` or `cut` makes every `.svg` one or the other. Tell the user
+which one it is.
+
 ## Units
 
 One unit per job: `units`, or the unit of the file. A file in another unit is converted. If a DXF names no unit or a wrong one

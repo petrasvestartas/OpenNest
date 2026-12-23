@@ -6,6 +6,8 @@ import os
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Literal
+from xml.sax.saxutils import escape
 from xml.sax.saxutils import quoteattr
 
 from PIL import Image
@@ -25,9 +27,11 @@ from .job import move
 from .labels import LAYER as LABELS
 from .labels import Labels
 
+SvgStyle = Literal["auto", "cut", "picture"]  # auto: drawing to cut if the call names the .svg, picture if it comes by itself beside a .pb
 WRITABLE = (".svg", ".dxf", ".pb", ".json", ".png")
 PART, SHEET, LINE, LIGHT = "#010101", "#F4F4F4", "#333333", "#FFFFFF"  # parts are black shapes with a light edge
-SVG_TITLE = "<title>OpenNest layout</title>"
+SVG_TITLE, SVG_PICTURE = "<title>OpenNest layout</title>", "<title>OpenNest picture</title>"  # the drawing to cut, the picture to look at
+GROUND = "#E6E6E6"  # around the sheets of the SVG picture
 SHARED = "#D81B60"  # edges of two parts that are cut once
 MAX_PICTURED = 12
 
@@ -103,15 +107,11 @@ def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850
         canvas = _Canvas((0, 0, 1, 0.2), 500, 120)
         canvas.text((0.5, 0.1), "No part was placed", 16)
         return canvas.png()
-    cell_w, cell_h = max(u.width for u in shown), max(u.height for u in shown)
-    gap = 0.06 * max(cell_w, cell_h)
-    columns = min(range(1, len(shown) + 1), key=lambda n: _waste(n, len(shown), cell_w + gap, cell_h + gap, width / height))
-    rows = math.ceil(len(shown) / columns)
-    full_w, full_h = columns * cell_w + (columns - 1) * gap, rows * (cell_h + gap)
+    corners, gap, full_w, full_h = _side_by_side([(u.width, u.height) for u in shown], width / height)
     canvas = _Canvas((0, -full_h, full_w, 0), width, height)
     text = max(10.0, min(18.0, gap * canvas.scale * 0.6))
     for k, u in enumerate(shown):
-        dx, dy = (k % columns) * (cell_w + gap), -(k // columns + 1) * (cell_h + gap)
+        dx, dy = corners[k]
         sheet = job.sheets[u.sheet - 1]
         canvas.ring([(x + dx, y + dy) for x, y in sheet.outline], SHEET, LINE, 1.0)
         for hole in sheet.holes:
@@ -143,6 +143,15 @@ def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850
             title += f"  (+ {len(use) - len(shown)} more sheets)"
         canvas.text((dx, dy + u.height + 0.25 * gap), title, text, anchor="ls")
     return canvas.png()
+
+
+def _side_by_side(sizes: list[tuple[float, float]], ratio: float) -> tuple[list[tuple[float, float]], float, float, float]:
+    """Rows of sheets that fill a window of this width / height well: lower left corners, the gap for a title above each, full size."""
+    w, h = max(x for x, _ in sizes), max(y for _, y in sizes)
+    gap = 0.06 * max(w, h)
+    columns = min(range(1, len(sizes) + 1), key=lambda n: _waste(n, len(sizes), w + gap, h + gap, ratio))
+    corners = [((k % columns) * (w + gap), -(k // columns + 1) * (h + gap)) for k in range(len(sizes))]
+    return corners, gap, columns * w + (columns - 1) * gap, math.ceil(len(sizes) / columns) * (h + gap)
 
 
 def _waste(columns: int, count: int, w: float, h: float, ratio: float) -> float:
@@ -246,6 +255,56 @@ def to_svg(job: Job, placed: list[Placed], cut: CutLines | None = None, labels: 
     return "\n".join(lines).encode()
 
 
+def svg_picture(job: Job, placed: list[Placed], labels: Labels | None = None) -> bytes:
+    """The layout to look at in a browser: black parts with open holes on white sheets. It fills the window; its numbers are lengths in the unit of the job."""
+    use = layout.sheet_use(job, placed)
+    corners, gap, w, h = _side_by_side([(u.width, u.height) for u in use] or [(1.0, 0.5)], 16 / 9)
+    pad = 0.5 * gap
+    line = max(w, h) / 1100  # about one pixel
+    if placed:
+        line = min(line, 0.04 * math.sqrt(min(_box_area(job.parts[p.part].outline) for p in placed)))
+
+    def path(rings: Sequence[Ring], closed: bool = True) -> str:
+        return "".join("M" + " ".join(f"{x:.7g},{-y:.7g}" for x, y in r) + ("Z" if closed else "") for r in rings)
+
+    def shift(ring: Ring, dx: float, dy: float) -> Ring:
+        return [(x + dx, y + dy) for x, y in ring]
+
+    unit = job.units or "unit"
+    size = min(0.5 * gap, max(w, h) / 70)
+    sheets, parts, light, titles = [], [], [], []
+    for u, (dx, dy) in zip(use, corners, strict=False):
+        sheet = job.sheets[u.sheet - 1]
+        sheets.append(f'<path d="{path([shift(r, dx, dy) for r in [sheet.outline, *sheet.holes]])}"/>')
+        for p in placed:
+            if p.sheet == u.sheet - 1:
+                part = job.parts[p.part]
+                parts.append(f'<path d="{path([move(r, p, dx, dy) for r in [part.outline, *part.holes]])}"/>')
+                light += [move(m, p, dx, dy) for m in part.marks]
+        for text in labels.shown if labels else []:
+            if text.sheet == u.sheet - 1:
+                light += [shift(stroke, dx, dy) for stroke in text.strokes]
+        title = escape(f"Sheet {u.sheet}: {u.parts} parts, {u.used_percent:g} % used")
+        # drawn at 16 and scaled: browsers set very small letters badly, and in metres they would be very small
+        titles.append(f'<text transform="translate({dx:.7g} {-(dy + u.height + 0.25 * gap):.7g}) scale({size / 16:.7g})" font-size="16">{title}</text>')
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="{-pad:.7g} {-pad:.7g} {w + 2 * pad:.7g} {h + 2 * pad:.7g}" data-unit="{unit}">',
+        SVG_PICTURE,
+        f"<desc>To look at, not for cutting. 1 in the coordinates = 1 {unit}.</desc>",
+        f'<rect id="GROUND" x="{-w - pad:.7g}" y="{-h - pad:.7g}" width="{3 * w + 2 * pad:.7g}" height="{3 * h + 2 * pad:.7g}" fill="{GROUND}"/>',
+        f'<g id="SHEETS" fill="{LIGHT}" fill-rule="evenodd" stroke="#AAAAAA" stroke-width="{line:.6g}">',
+        *sheets,
+        f'</g>\n<g id="PARTS" fill="{PART}" fill-rule="evenodd" stroke="{LIGHT}" stroke-width="{line:.6g}" stroke-linejoin="round">',
+        *parts,
+        "</g>",
+    ]
+    if light:
+        lines += [f'<path id="MARKS" fill="none" stroke="{LIGHT}" stroke-width="{1.5 * line:.6g}" stroke-linecap="round" stroke-linejoin="round" d="{path(light, False)}"/>']
+    lines += [f'<g id="TITLES" fill="{LINE}" font-family="sans-serif">', *titles, "</g>\n</svg>\n"]
+    return "\n".join(lines).encode()
+
+
 def to_dxf(job: Job, placed: list[Placed], cut: CutLines | None = None, labels: Labels | None = None) -> bytes:
     from .drawing import _ezdxf
 
@@ -266,9 +325,10 @@ def to_dxf(job: Job, placed: list[Placed], cut: CutLines | None = None, labels: 
     return out.getvalue().encode("utf-8", "surrogateescape")
 
 
-def render(kind: str, job: Job, placed: list[Placed], solver: str, cut: CutLines | None = None, labels: Labels | None = None) -> bytes:
+def render(kind: str, job: Job, placed: list[Placed], solver: str, cut: CutLines | None = None, labels: Labels | None = None, look: bool = False) -> bytes:
+    """`look`: an .svg as a picture instead of the drawing to cut."""
     if kind == ".svg":
-        return to_svg(job, placed, cut, labels)
+        return svg_picture(job, placed, labels) if look else to_svg(job, placed, cut, labels)
     if kind == ".dxf":
         return to_dxf(job, placed, cut, labels)
     if kind == ".png":
@@ -290,8 +350,8 @@ def absolute(path: str, what: str) -> Path:
     return p
 
 
-def check_outputs(paths: Sequence[str], overwrite: bool, inputs: Sequence[Path] = ()) -> list[Path]:
-    """Look at the output paths before any work is done."""
+def check_outputs(paths: Sequence[str], overwrite: bool, inputs: Sequence[Path] = (), svg: SvgStyle = "auto") -> dict[Path, bool]:
+    """Look at the output paths before any work is done. True for an .svg that is a picture to look at, see `SvgStyle`."""
     out = []
     for text in paths:
         path = absolute(text, "Output file")
@@ -308,13 +368,14 @@ def check_outputs(paths: Sequence[str], overwrite: bool, inputs: Sequence[Path] 
         if path in out:
             raise JobError(f"{path} is listed twice.")
         out.append(path)
-    return out + _drawings_beside(out, overwrite, inputs)
+    kinds = {p: svg == "picture" and p.suffix.lower() == ".svg" for p in out}
+    return kinds | dict.fromkeys(_svgs_beside(out, overwrite, inputs, SVG_TITLE if svg == "cut" else SVG_PICTURE), svg != "cut")
 
 
-def _drawings_beside(paths: Sequence[Path], overwrite: bool, inputs: Sequence[Path]) -> list[Path]:
+def _svgs_beside(paths: Sequence[Path], overwrite: bool, inputs: Sequence[Path], title: str) -> list[Path]:
     """An .svg for every session file, which not everybody can open. None if the call asks for an .svg itself.
 
-    Nobody named this file, so it never replaces another one, except an earlier layout of ours when overwrite is set."""
+    Nobody named this file, so it never replaces another one, except an earlier one of ours of the same kind when overwrite is set."""
     if any(p.suffix.lower() == ".svg" for p in paths):
         return []
 
@@ -323,7 +384,7 @@ def _drawings_beside(paths: Sequence[Path], overwrite: bool, inputs: Sequence[Pa
             return False
         if not path.exists():
             return True
-        return overwrite and not any(s.exists() and path.samefile(s) for s in inputs) and SVG_TITLE.encode() in path.read_bytes()[:1000]
+        return overwrite and not any(s.exists() and path.samefile(s) for s in inputs) and title.encode() in path.read_bytes()[:1000]
 
     out: list[Path] = []
     for path in paths:
