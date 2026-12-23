@@ -176,7 +176,8 @@ namespace detail {
 // Item ordering for one pass. Both are "largest first"; they disagree on long-thin vs bulky
 // items, which is where the two passes complement each other.
 // Input keeps the caller's order (NestConfig::inputOrder).
-enum class RectOrder { MaxSide, Area, Input };
+// Strict also keeps the bin number from falling along that order (NestConfig::strictOrder).
+enum class RectOrder { MaxSide, Area, Input, Strict };
 
 // One complete deterministic pass, plus the summary the portfolio ranks on.
 struct RectPass {
@@ -197,7 +198,7 @@ inline RectPass packOnce(std::vector<RectToPack> items,
     // Largest-first. `id` is the final key so the comparator is a strict total order: equal-sized
     // items then sort identically regardless of std::sort's (unspecified) handling of ties, which
     // keeps the whole fast path reproducible across platforms and standard libraries.
-    if (order != RectOrder::Input) std::sort(items.begin(), items.end(), [order](const RectToPack& a, const RectToPack& b) {
+    if (order != RectOrder::Input && order != RectOrder::Strict) std::sort(items.begin(), items.end(), [order](const RectToPack& a, const RectToPack& b) {
         if (order == RectOrder::MaxSide) {
             double am = std::max(a.w, a.h), bm = std::max(b.w, b.h);
             if (am != bm) return am > bm;
@@ -215,9 +216,60 @@ inline RectPass packOnce(std::vector<RectToPack> items,
     RectPass out;
     out.placements.reserve(items.size());
 
+    // The parts of the last bin and `it` packed anew, largest first. True when the bin takes them all.
+    std::vector<RectToPack> onBin;
+    double onBinArea = 0, refusedArea = std::numeric_limits<double>::infinity();   // of its parts / of the smallest one refused
+    const auto packTogether = [&](const RectToPack& it) {
+        const size_t b = bins.size() - 1;
+        const double area = it.w * it.h;
+        if (area >= refusedArea || onBinArea + area > binDims[b][2] * binDims[b][3] * (1 + 1e-9)) return false;
+        onBin.push_back(it);
+        const std::vector<std::vector<RectFree>> voids{blockedPerBin && b < blockedPerBin->size() ? (*blockedPerBin)[b]
+                                                                                                 : std::vector<RectFree>{}};
+        for (RectOrder largest : {RectOrder::MaxSide, RectOrder::Area}) {
+            const RectPass again = packOnce(onBin, {binDims[b]}, &voids, largest, true);
+            if (again.placed != static_cast<int>(onBin.size())) continue;
+            out.placements.resize(out.placements.size() - (onBin.size() - 1));
+            bins[b] = MaxRectsBin(binDims[b][0], binDims[b][1], binDims[b][2], binDims[b][3]);
+            for (const auto& v : voids[0]) bins[b].place(v.x, v.y, v.w, v.h);
+            lox[b] = loy[b] = std::numeric_limits<double>::infinity();
+            hix[b] = hiy[b] = -std::numeric_limits<double>::infinity();
+            for (const auto& p : again.placements) {
+                const auto& r = *std::find_if(onBin.begin(), onBin.end(), [&](const RectToPack& q) { return q.id == p.id; });
+                const double w = p.rotated ? r.h : r.w, h = p.rotated ? r.w : r.h;
+                bins[b].place(p.x, p.y, w, h);
+                out.placements.push_back({p.id, static_cast<int>(b), p.x, p.y, p.rotated});
+                lox[b] = std::min(lox[b], p.x); loy[b] = std::min(loy[b], p.y);
+                hix[b] = std::max(hix[b], p.x + w); hiy[b] = std::max(hiy[b], p.y + h);
+            }
+            onBinArea += area;
+            return true;
+        }
+        onBin.pop_back();
+        refusedArea = area;
+        return false;
+    };
+
     for (const auto& it : items) {
         int placedBin = -1; bool rot = false; double px = 0, py = 0;
-        for (size_t b = 0; b < bins.size(); ++b) {
+        if (order == RectOrder::Strict) {
+            // Only the last bin is open. Without room on it the item goes to the next bin that can take it, and the
+            // bins in between stay empty; without such a bin the item is left out and the last bin stays open.
+            if (!bins.empty() && bins.back().score(it, rot, px, py)) placedBin = static_cast<int>(bins.size()) - 1;
+            else if (!bins.empty() && packTogether(it)) continue;
+            size_t next = bins.size();
+            for (; placedBin < 0 && next < binDims.size(); ++next) {
+                MaxRectsBin trial(binDims[next][0], binDims[next][1], binDims[next][2], binDims[next][3]);
+                if (blockedPerBin && next < blockedPerBin->size())
+                    for (const auto& v : (*blockedPerBin)[next]) trial.place(v.x, v.y, v.w, v.h);
+                if (trial.score(it, rot, px, py)) break;
+            }
+            if (placedBin < 0 && next == binDims.size()) continue;
+            if (placedBin < 0) { onBin.clear(); onBinArea = 0; refusedArea = std::numeric_limits<double>::infinity(); }
+            onBin.push_back(it);
+            onBinArea += it.w * it.h;
+        }
+        for (size_t b = 0; b < bins.size() && order != RectOrder::Strict; ++b) {
             if (bins[b].score(it, rot, px, py)) { placedBin = (int)b; break; }
         }
         // Open further bins until the item fits. Don't stop at the first empty bin that can't take
@@ -366,11 +418,12 @@ inline std::vector<RectPacked> packMaxRects(
         const std::vector<std::array<double, 4>>& binDims,
         const std::vector<std::vector<RectFree>>* blockedPerBin = nullptr,
         bool inputOrder = false,   // pack strictly in the order of `items` instead of largest first
-        bool turnedPass = false)   // items left out: try once more with every item that may turn standing on its side
+        bool turnedPass = false,   // items left out: try once more with every item that may turn standing on its side
+        bool strictOrder = false)  // with inputOrder: no item goes to a bin before that of the item ahead of it
 {
     using detail::RectOrder;
     const std::vector<RectOrder> orders = inputOrder
-        ? std::vector<RectOrder>{RectOrder::Input}
+        ? std::vector<RectOrder>{strictOrder ? RectOrder::Strict : RectOrder::Input}
         : std::vector<RectOrder>{RectOrder::MaxSide, RectOrder::Area};
 
     // The rotation-floor passes only differ from the as-given passes when the global setting is

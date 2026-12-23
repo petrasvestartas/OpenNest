@@ -210,7 +210,7 @@ namespace OpenNestCore
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        public struct ConstructiveSettings { public int struct_size, rotations, mirror, use_holes, extra_angles; }
+        public struct ConstructiveSettings { public int struct_size, rotations, mirror, use_holes, extra_angles, input_order; }
 
         [StructLayout(LayoutKind.Sequential)]
         public struct ConstructiveBatch

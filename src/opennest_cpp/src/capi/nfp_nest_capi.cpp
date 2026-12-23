@@ -408,7 +408,7 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         if (tilted && !straight) return -1;
     }
 
-    auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked, cfg.inputOrder, cfg.exactFit);
+    auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked, cfg.inputOrder, cfg.exactFit, cfg.strictOrder);
 
     for (auto& p : ctx.Polygons) p->sheet = nullptr;   // reset; anything unplaced stays sheet==null
     for (const auto& pk : placed) {
@@ -592,7 +592,11 @@ static int simplifiedSearchSolve(
     for (int i = 0; i < part_count; i++)
         for (int c = 0, q = (pqty && pqty[i] > 0) ? pqty[i] : 1; c < q; c++) instPart.push_back(i);
     std::vector<int> seq = order;
-    {
+    const bool strict = options && options->inputOrder == 2;
+    if (strict) {
+        seq.resize(n);
+        for (int k = 0; k < n; k++) seq[k] = k;                      // the order of the parts, not that of the search
+    } else {
         std::vector<char> used(n, 0);
         for (int k : seq) if (k >= 0 && k < n) used[k] = 1;
         for (int k = 0; k < n; k++) if (!used[k]) seq.push_back(k);   // unplaced ones get another try, last
@@ -641,7 +645,7 @@ static int simplifiedSearchSolve(
     NfpOptions o2;
     std::memset(&o2, 0, sizeof o2);
     o2.structSize = static_cast<int>(sizeof o2);
-    o2.inputOrder = 1;
+    o2.inputOrder = strict ? 2 : 1;
     std::vector<double> tx(n), ty(n), ang(n);
     std::vector<int> sid(n, -1), pidx(n, -1);
     int nsB = 0;
@@ -1018,7 +1022,7 @@ NFP_API int nfp_nest_ex(
             std::sort(areas.rbegin(), areas.rend());
             for (double room = 0; needed < sheet_count && room < parts_area; needed++) room += areas[needed];
         }
-        if (rc < 0 || (left == 0 && used <= needed) || inner.inputOrder != 0) return rc;
+        if (rc < 0 || (left == 0 && used <= needed) || (inner.inputOrder != 0 && inner.inputOrder != 2)) return rc;
         NfpParams fixed = *params;
         const bool timed = params->timeBudgetSecs > 0;       // then the further searches share what the first left of its time
         std::vector<double> xy(2 * static_cast<size_t>(points)), hxy(2 * static_cast<size_t>(hole_points));
@@ -1285,6 +1289,7 @@ NFP_API int nfp_nest_ex(
     NfpWorker::profReset();
     NestConfig cfg = toConfig(params);
     cfg.inputOrder = (options && options->inputOrder != 0) || envNumber("NFP_X_INPUTORDER", 0) != 0;   // env: benchmarks only
+    cfg.strictOrder = (options && options->inputOrder == 2) || envNumber("NFP_X_INPUTORDER", 0) == 2;
     if (cfg.inputOrder && !g_seedRotations.empty()) cfg.seedRotations = g_seedRotations;
     if (cfg.inputOrder && static_cast<int>(g_sourceAlias.size()) == part_count) cfg.sourceAlias = g_sourceAlias;
     g_sourceAlias.clear();

@@ -46,7 +46,7 @@ below, and their wires are lost.
 | **Element Holes** | Integer | 1 | 0 Off, 1 Fill |
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
-| **Input Order** | Integer | 0 | 0 Off, 1 On. On places the parts in the order you supply them; later ones may still fill gaps on earlier sheets. See [Fixed order](fixed_order.md). |
+| **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 
 **For OpenNestCollision**
 
@@ -75,6 +75,7 @@ below, and their wires are lost.
 | **Mirror** | Integer | 0 | 0 Off, 1 On. On lets parts be turned over. |
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
+| **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 
 ## Outputs
 

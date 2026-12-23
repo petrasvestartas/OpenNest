@@ -44,7 +44,7 @@ Like [OpenNest2](opennest2.md#how-it-works), but every part takes the first angl
 | **Seed** | Integer | item | Same number, same layout. _Default: 1._ |
 | **Reset** | Boolean | item | True stops the solver and clears the result. _Default: false._ |
 | **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. _Default: false._ |
-| **Input Order** | Boolean | item | True: places the parts in the order you supply them; later ones may still fill gaps on earlier sheets. Usually looser. See [Fixed order](fixed_order.md). _Default: false._ |
+| **Input Order** | Integer | item | 0 Off, 1 Loose, 2 Strict, or the word; False and True mean Off and Loose. See [Nest in a given order](fixed_order.md). _Default: 0._ |
 
 ## Outputs
 

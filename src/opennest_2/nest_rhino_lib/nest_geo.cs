@@ -1190,7 +1190,7 @@ namespace nest_rhino_lib
                 if (where == PointContainment.Inside) inside++;
                 else if (where == PointContainment.Outside) outside++;
             }
-            return inside > outside;
+            return inside > outside || outside == 0;   // the caller has found a corner inside, the others may lie on the outline
         }
 
         // Puts what is not in the list yet at its end.
