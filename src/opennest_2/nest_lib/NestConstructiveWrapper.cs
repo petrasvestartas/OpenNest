@@ -10,7 +10,7 @@ namespace NestConstructive
         private const CallingConvention CC = CallingConvention.Cdecl;
 
         // Values for Parameters.flags, which can be added up.
-        public const int LAYOUT_SEARCH = 8192, ALIGNED_ROTATIONS = 16384, ONE_SIDED_PROXIES = 32768;
+        public const int AREA_FIRST = 512, LAYOUT_SEARCH = 8192, ALIGNED_ROTATIONS = 16384, ONE_SIDED_PROXIES = 32768;
 
         [StructLayout(LayoutKind.Sequential)]
         public struct Parameters

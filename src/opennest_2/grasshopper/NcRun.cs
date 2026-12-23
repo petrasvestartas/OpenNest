@@ -15,9 +15,11 @@ namespace opennest_2
         {
             public CoreNative.ConstructiveBatch job;
             public Native.Placement[] output;
+            public int copies;                       // of the whole batch
         }
 
         private readonly List<Batch> _batches = new List<Batch>();
+        private readonly object _runs = new object();    // the preview reads a run while the solve goes on to the next one
         private readonly Stopwatch _clock = new Stopwatch();
         private CoreNative.ConstructiveSettings _settings;
         protected override int TidyRotations { get { return Math.Max(1, _settings.rotations); } }
@@ -56,14 +58,23 @@ namespace opennest_2
                           NestOptionCatalog.Token(options, "layout_search") != 0);
         }
 
-        public override bool Ready { get { return _batches.Exists(b => b.output.Length > 0); } }
+        public override bool Ready { get { return _batches.Exists(b => b.copies > 0); } }
 
         protected override void Prepare(int b)
         {
-            var batch = new Batch { job = _job.Constructive(b, _settings) };
+            var batch = new Batch();
+            Next(batch, b);
+            batch.copies = batch.output.Length;
+            _batches.Add(batch);
+        }
+
+        // Sheets of different shape are solved run by run: every run of equal sheets gets the parts that are left.
+        private bool Next(Batch batch, int b)
+        {
+            batch.job = _job.NextRun(b, _settings);
             batch.output = new Native.Placement[batch.job.copy_count];
             for (int i = 0; i < batch.output.Length; i++) batch.output[i].sheet = -1;
-            _batches.Add(batch);
+            return batch.output.Length > 0;
         }
 
         public override void Solve()
@@ -75,18 +86,30 @@ namespace opennest_2
                 {
                     CurBatch = b;
                     Batch batch = _batches[b];
-                    CoreNative.ConstructiveInput input = batch.job.input;
-                    Native.Parameters parameters = _parameters;
-                    parameters.max_sheets = input.sheet_limit;
-                    parameters.scan_step = batch.job.scan_step;
-                    parameters.scale = batch.job.scale;
-                    var stats = new Native.Stats { struct_size = Marshal.SizeOf(typeof(Native.Stats)) };
-                    int code = Native.nc_solve(input.xy, input.point_count, input.ring_starts, input.ring_sizes, input.ring_groups,
-                                               input.ring_holes, input.ring_count, input.quantities, input.mirrors, input.group_count,
-                                               input.angles, input.angle_starts, input.angle_counts, input.angle_count,
-                                               input.width, input.height, ref parameters, batch.output, batch.output.Length, ref stats);
-                    if (code < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Native.nc_last_error()));
-                    _job.SetResult(b, batch.output, stats.sheets);
+                    double left = _parameters.time_limit;
+                    for (bool more = batch.output.Length > 0; more;)
+                    {
+                        CoreNative.ConstructiveInput input = batch.job.input;
+                        Native.Parameters parameters = _parameters;
+                        // The time of the batch is shared; a run that ends early leaves its time to the others.
+                        parameters.time_limit = Math.Max(Math.Min(1.0, left), left / Math.Max(1, batch.job.reserved));
+                        if (batch.job.reserved > 1) parameters.flags |= Native.AREA_FIRST;
+                        parameters.max_sheets = input.sheet_limit;
+                        parameters.scan_step = batch.job.scan_step;
+                        parameters.scale = batch.job.scale;
+                        var stats = new Native.Stats { struct_size = Marshal.SizeOf(typeof(Native.Stats)) };
+                        int code = Native.nc_solve(input.xy, input.point_count, input.ring_starts, input.ring_sizes, input.ring_groups,
+                                                   input.ring_holes, input.ring_count, input.quantities, input.mirrors, input.group_count,
+                                                   input.angles, input.angle_starts, input.angle_counts, input.angle_count,
+                                                   input.width, input.height, ref parameters, batch.output, batch.output.Length, ref stats);
+                        if (code < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Native.nc_last_error()));
+                        left = Math.Max(0.1, left - stats.elapsed);
+                        lock (_runs)
+                        {
+                            _job.SetRun(b, batch.output);
+                            more = !_stop && Next(batch, b);
+                        }
+                    }
                 }
                 Finish();
             }
@@ -118,9 +141,12 @@ namespace opennest_2
 
         protected override List<PlacedCopy> LiveLayout()
         {
-            var placed = new Native.Placement[_batches[0].output.Length];
-            var stats = new Native.Stats { struct_size = Marshal.SizeOf(typeof(Native.Stats)) };
-            return Native.nc_poll(placed, placed.Length, ref stats) > 0 ? _job.Place(0, placed) : null;
+            lock (_runs)
+            {
+                var placed = new Native.Placement[_batches[0].output.Length];
+                var stats = new Native.Stats { struct_size = Marshal.SizeOf(typeof(Native.Stats)) };
+                return Native.nc_poll(placed, placed.Length, ref stats) > 0 ? _job.Place(0, placed, _batches[0].copies) : null;
+            }
         }
     }
 }

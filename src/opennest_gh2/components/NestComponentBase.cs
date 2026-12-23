@@ -198,6 +198,8 @@ namespace opennest_gh2.components
             inputs.Sheets = inputs.Batches > 0 ? sheets.Select(nest_sheets.Merge).ToList() : new List<nest_sheets> { nest_sheets.Merge(sheets.SelectMany(b => b)) };
             string note = nest_lib.NestMessages.Branches(inputs.Batches, sheets.Count, inputs.Geometry.by_thickness);
             if (note != null) access.AddWarning("Branches", note);
+            note = nest_lib.NestMessages.OffcutsTwice(inputs.Batches, sheets.Count, inputs.Sheets.LastOrDefault()?.offcuts ?? 0);
+            if (note != null) access.AddWarning("Offcuts", note);
             if (!Prepare(access, inputs, budget, options)) return;
 
             _ranBefore = true;

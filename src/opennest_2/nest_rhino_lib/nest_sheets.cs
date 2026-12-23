@@ -28,6 +28,30 @@ namespace nest_rhino_lib
     {
         public Polyline[][] sheets = new Polyline[100][];
 
+        // So many sheets at the start of the list are offcuts: each of them exists once.
+        public int offcuts;
+
+        // Puts offcuts before the other sheets, in a row to the left of them, so the other sheets stay where they are.
+        // One list per offcut: outline, holes. The solvers fill the sheets in the order of the list.
+        public void put_offcuts_first(List<List<Polyline>> rests, double gap)
+        {
+            if (rests.Count == 0) return;
+            BoundingBox all = BoundingBox.Empty;
+            foreach (Polyline[] sheet in sheets) all.Union(sheet[0].BoundingBox);
+            Point3d corner = sheets[0][0].BoundingBox.Min;
+            double x = all.Min.X;
+            var placed = new List<Polyline[]>();
+            foreach (List<Polyline> rest in Enumerable.Reverse(rests))
+            {
+                BoundingBox box = rest[0].BoundingBox;
+                x -= box.Max.X - box.Min.X + gap;
+                var move = Transform.Translation(x - box.Min.X, corner.Y - box.Min.Y, corner.Z - box.Min.Z);
+                placed.Insert(0, rest.Select(ring => { var moved = new Polyline(ring); moved.Transform(move); return moved; }).ToArray());
+            }
+            sheets = placed.Concat(sheets).ToArray();
+            offcuts += placed.Count;
+        }
+
         public double width = 2000;
 
         public double height = 100;
@@ -51,7 +75,11 @@ namespace nest_rhino_lib
         {
             List<nest_sheets> copies = list.Where(s => s != null).Select(s => s.duplicate()).ToList();
             if (copies.Count < 2) return copies.FirstOrDefault();
-            copies[0].sheets = copies.Where(s => s.sheets != null).SelectMany(s => s.sheets).Where(s => s != null && s.Length > 0).ToArray();
+            IEnumerable<Polyline[]> usable(IEnumerable<Polyline[]> list_of_one) => list_of_one.Where(s => s != null && s.Length > 0);
+            var filled = copies.Where(s => s.sheets != null).ToList();
+            Polyline[][] first = filled.SelectMany(s => usable(s.sheets.Take(s.offcuts))).ToArray();
+            copies[0].sheets = first.Concat(filled.SelectMany(s => usable(s.sheets.Skip(s.offcuts)))).ToArray();
+            copies[0].offcuts = first.Length;
             return copies[0];
         }
 

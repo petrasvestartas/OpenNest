@@ -174,6 +174,8 @@ namespace opennest_gh2.components
             inputs.AddText("Names", "Names", "Optional: one text per part, in the order of your outlines (a shorter list repeats). In a flat list of outlines, holes do not count.\nEmpty (default) = the number of the part, from 0.", Access.Tree, Requirement.MayBeMissing);
             inputs.AddText("File", "File", "Optional: where to write the CSV, for example C:\\jobs\\nest.csv. An existing file is replaced. Empty (default) = no file.", Access.Tree, Requirement.MayBeMissing);
             inputs.AddBoolean("Write", "Write", "Write the file: connect a Button. False (default) = no file.", Access.Tree, Requirement.MayBeMissing).Set(false);
+            inputs.AddNumber("Smallest Rest", "Smallest Rest", "The smallest width of a rest that you keep, in model units. Narrower is waste. 0 (default) = a tenth of the short side of the sheet.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddNumber("Rest Gap", "Rest Gap", "Distance from the last part to the cut, in model units. 0 (default) = right behind the part.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
@@ -181,6 +183,7 @@ namespace opennest_gh2.components
             outputs.AddText("CSV", "CSV", "The same as CSV: a table of the sheets, an empty line, a table of the parts. For a spreadsheet, comma between columns and point in numbers.", Access.Item);
             outputs.AddNumber("Used", "Used", "How full every sheet is, in percent of its area. Holes in parts are not counted as covered.", Access.Twig);
             outputs.AddCurve("Free", "Free", "The largest empty rectangle of every sheet, parallel to the axes.", Access.Twig);
+            outputs.AddCurve("Rest", "Rest", "What is left of every sheet, to be kept: cut off with one straight cut behind the last part. Connect it to Offcuts of Sheets for the next job. Waste is left out.", Access.Twig);
         }
 
         protected override void Process(IDataAccess access)
@@ -200,6 +203,7 @@ namespace opennest_gh2.components
             access.SetItem(1, report.Csv);
             access.SetTwig(2, report.Used.ToArray());
             access.SetTwig(3, report.Free.Where(c => c != null).ToArray());
+            access.SetTwig(4, report.Rests(NestGh2Util.First(access, 7, 0.0), NestGh2Util.First(access, 8, 0.0)).Where(c => c != null).ToArray());
 
             if (!NestGh2Util.First(access, 6, false)) return;
             string file = NestGh2Util.First(access, 5, "");

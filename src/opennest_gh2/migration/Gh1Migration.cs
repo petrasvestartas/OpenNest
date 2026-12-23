@@ -23,7 +23,7 @@ namespace opennest_gh2.migration
             new ByName("d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e", old => new GeometrySurfacesComponent()),
             new ByName("d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e", old => new GeometryRhinoComponent()),
             new MergeMigrator(),
-            Gh1MigrationRule.Identity("11e19ce6-e1a3-47b1-9a91-ecc987d1dfca", "7a1e9c20-1d44-4b8f-9c33-2e6a5b0d1f01", 5, 2),   // Sheets
+            Gh1MigrationRule.Identity("11e19ce6-e1a3-47b1-9a91-ecc987d1dfca", "7a1e9c20-1d44-4b8f-9c33-2e6a5b0d1f01", 6, 2),   // Sheets
             // Sheets (Surfaces): Surfaces, Gap, Rows, Count, Offset -> Surfaces, Copies, Gap, Offset
             new Gh1MigrationRule("11e19ce6-e1a3-47b1-9a91-ecc959d1dfca", "11e19ce6-e1a3-47b1-9a91-ecc959d1dfca",
                 new[] { (0, 0), (1, 2), (3, 1), (4, 3) }, new[] { (0, 0), (1, 1) }).Dropping(2),
@@ -50,7 +50,7 @@ namespace opennest_gh2.migration
             Same("3278ccf2-7220-1478-ae14-1b111e786bbd", 5, 2),   // Pack Objects
             Same("9f26532c-7e2b-4ac3-aeba-b9715f810ca3", 3, 5),   // Cut Lines
             Same("6846b96a-374b-45ae-ad0d-6a80b50afa65", 6, 4),   // Label
-            Same("8258b14e-4e4d-481f-85ed-1f4e70d949fc", 7, 4),   // Nest Report
+            Same("8258b14e-4e4d-481f-85ed-1f4e70d949fc", 9, 5),   // Nest Report
             Same("bcbcc447-9081-4042-97fb-12acd3641017", 6, 6),   // Geometry (Solids)
         };
 

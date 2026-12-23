@@ -144,6 +144,10 @@ namespace OpenNestCore
                                                 int cut_count, int[] cut_sizes, double[] cut_xy, [Out] SheetReport[] sheets,
                                                 [Out] int[] out_sheets, out SheetReport total);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_rest(int part_count, int[] line_counts, int[] sizes, double[] xy, int[] part_sheets,
+                                               int sheet_count, int[] sheet_line_counts, int[] sheet_sizes, double[] sheet_xy,
+                                               double smallest, double gap, int max_out, [Out] int[] out_sizes, [Out] double[] out_xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_report_text(int kind, int sheet_count, SheetReport[] sheets, int part_count, int[] part_groups,
                                                 int[] part_sheets, int group_count, byte[] names, int first_sheet, int max_out, [Out] byte[] text);
 
@@ -268,8 +272,11 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_assemble(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_constructive_batch(JobHandle job, int batch, ref ConstructiveSettings settings,
-                                                            out ConstructiveBatch arrays);
+        public static extern int on_nest_constructive_run(JobHandle job, int batch, ref ConstructiveSettings settings,
+                                                          out ConstructiveBatch arrays);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_set_run(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
+                                                 int[] sheet, int[] mirrored);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_place_mirrored(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
                                                         int[] sheet, int[] mirrored, int max_out, int[] out_group,

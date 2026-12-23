@@ -408,6 +408,8 @@ namespace opennest_2
                 // sheet branch get copies of the last one, moved aside, so layouts never overlap.
                 string branches = nest_lib.NestMessages.Branches(batchCount, batchSheets.Count, merged.by_thickness);
                 if (branches != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, branches);
+                string twice = nest_lib.NestMessages.OffcutsTwice(batchCount, batchSheets.Count, batchSheets.LastOrDefault()?.offcuts ?? 0);
+                if (twice != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, twice);
 
                 SheetRun pending;
                 try

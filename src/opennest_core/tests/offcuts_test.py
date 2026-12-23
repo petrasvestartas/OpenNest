@@ -138,7 +138,8 @@ def constructive(job, copies, seconds=1.5):
             return runs
         runs += 1
         assert f.reserved2 >= 1
-        p = nc.Params(64, f.sheet_limit, 8, 4, 32, 1000000, 1, 100, 4, 32768 | 8192 | 16384, seconds / f.reserved2, f.scan_step, f.scale)
+        p = nc.Params(64, f.sheet_limit, 8, 4, 32, 1000000, 1, 100, 4,
+                      32768 | 8192 | 16384 | (512 if f.reserved2 > 1 else 0), seconds / f.reserved2, f.scan_step, f.scale)
         out, stats = (nc.Copy * n)(), nc.Stats(48)
         code = nc.engine.nc_solve(P(f.xy), f.points, P(f.ring_starts), P(f.ring_sizes), P(f.ring_groups), P(f.ring_holes),
                                   f.rings, P(f.quantities), P(f.mirrors), f.groups, P(f.angles), P(f.angle_starts),

@@ -3,6 +3,7 @@ using Grasshopper.Kernel.Types;
 using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Grasshopper.Kernel.Data;
 
 
@@ -10,6 +11,9 @@ namespace opennest_2
 {
     public class component_sheets : GH_Component, IGH_VariableParameterComponent
     {
+        private const string OFFCUTS = "Offcuts";
+        private const string OFFCUTS_HELP = "Optional: rests of earlier jobs, for example the Rest output of Nest Report. Each is used once and before the other sheets. A curve inside another one is a hole. Empty (default) = none.";
+
         public component_sheets()
           : base("Sheets", "Sheets",
             "Defines the sheets to nest onto (with optional holes) from closed polylines; supports gap, rows and copies.",
@@ -27,13 +31,14 @@ namespace opennest_2
             pManager.AddCurveParameter("Polylines", "Polylines", "Closed sheet outlines. Curved ones become polylines that stay inside the sheet. A curve inside another one in the same branch is a hole.", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Gap", "Gap", "Gap between sheets.", GH_ParamAccess.list, new List<double>(){0.1});
             pManager.AddNumberParameter("Rows", "Rows", "Number of sheets per row; a list sets each row in turn. Empty = one row.", GH_ParamAccess.list);
-            pManager.AddNumberParameter("Copies", "Copies", "TOTAL number of sheets, not copies of each: several different sheets are repeated in turn until this number is reached. Empty = 100.", GH_ParamAccess.item);
+            pManager.AddNumberParameter("Copies", "Copies", "TOTAL number of sheets, not copies of each: several different sheets are repeated in turn until this number is reached. Offcuts are not counted. Empty = 100.", GH_ParamAccess.item);
             pManager.AddNumberParameter("Offset", "Offset", "Inward MARGIN for nesting (model units; 0 = OFF, fast). Parts keep this setback from the sheet edge; any sheet holes grow by it.", GH_ParamAccess.item, 0);
             pManager[1].Optional = true;
             pManager[2].Optional = true;
             pManager[3].Optional = true;
             pManager[4].Optional = true;
-            
+            pManager.AddCurveParameter(OFFCUTS, OFFCUTS, OFFCUTS_HELP, GH_ParamAccess.tree);
+            pManager[5].Optional = true;
 
         }
 
@@ -101,12 +106,23 @@ namespace opennest_2
             }
 
 
+            // Definitions of older versions have no such input until it is added with +.
+            var offcuts = new List<List<Polyline>>();
+            int offcuts_input = Params.IndexOfInputParam(OFFCUTS);
+            if (offcuts_input >= 0 && DA.GetDataTree(offcuts_input, out GH_Structure<GH_Curve> rests))
+            {
+                var unusable = new nest_rhino_lib.input_report();
+                offcuts = nest_rhino_lib.outline_input.offcuts(rests.Branches.Select(b => b.Select(c => c?.Value).ToArray()), unusable);
+                string without = unusable.text("offcut curves were");
+                if (without != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, without);
+            }
+
             // Offset each sheet's outline ONCE (margin: outer shrinks, holes grow) BEFORE the copies are made,
             // so the copies just follow the offset base (fast — no per-copy offsetting).
             if (sheet_margin != 0)
             {
                 double mtol = nest_rhino_lib.outline_input.tolerance();
-                foreach (var sheet in plines_list)
+                foreach (var sheet in plines_list.Concat(offcuts))
                 {
                     int outerIdx = 0; double maxd = -1;
                     for (int k = 0; k < sheet.Count; k++) { double dd = sheet[k].BoundingBox.Diagonal.Length; if (dd > maxd) { maxd = dd; outerIdx = k; } }
@@ -120,6 +136,7 @@ namespace opennest_2
 
             // Create nest_sheet class
             nest_rhino_lib.nest_sheets nest_sheets = new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies);
+            nest_sheets.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
 
             // Convert array of arrays to a GH_Structure
             Grasshopper.Kernel.Data.GH_Structure<GH_Curve> output_curves = new Grasshopper.Kernel.Data.GH_Structure<GH_Curve>();
@@ -153,8 +170,8 @@ namespace opennest_2
 
         bool IGH_VariableParameterComponent.CanInsertParameter(GH_ParameterSide side, int index)
         {
-            //We only let input parameters to be added (output number is fixed at one)
-            if (side == GH_ParameterSide.Input)
+            // The Offcuts input, for definitions saved before it was there
+            if (side == GH_ParameterSide.Input && index == Params.Input.Count && Params.IndexOfInputParam(OFFCUTS) < 0)
             {
                 return true;
             }
@@ -184,9 +201,9 @@ namespace opennest_2
             IGH_Param param = new Grasshopper.Kernel.Parameters.Param_Curve();
             param.Access = GH_ParamAccess.tree;
             param.Optional = true;
-            param.Name = "polylines";
+            param.Name = OFFCUTS;
             param.NickName = param.Name;
-            param.Description = "polylines" + (Params.Input.Count + 1);
+            param.Description = OFFCUTS_HELP;
 
             return param;
         }

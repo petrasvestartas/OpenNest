@@ -298,7 +298,8 @@ ON_API int on_nest_constructive_batch(on_nest* job, int batch, const on_construc
 // in their order, with the parts that are still left:
 //   while (on_nest_constructive_run(job, batch, &settings, &run) > 0) { nc_solve(run...); on_nest_set_run(job, batch, ...); }
 // Sheets that are all equal are one run, the same as on_nest_constructive_batch. An outline that is no upright rectangle
-// becomes its box with keep-outs. run.reserved = runs expected with this one, to share out the time. on_nest_place_mirrored
+// becomes its box with keep-outs. run.reserved = runs expected with this one, to share out the time; when it is more than 1,
+// rank the layouts by area (nc_solve flag 512), so that the sheet is as full as can be. on_nest_place_mirrored
 // gives the parts of the earlier runs as well. Returns the copies of the run, 0 when no parts or no sheets are left.
 ON_API int on_nest_constructive_run(on_nest* job, int batch, const on_constructive_settings* settings,
                                     on_constructive_batch* out);
