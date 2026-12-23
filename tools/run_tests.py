@@ -50,6 +50,7 @@ def tests(full, base):
     sweep = [*PY, "src/opennest_cpp/tools/exact_mode_sweep.py", nfp]
     yield "core", [[*PY, "src/opennest_core/tests/core_test.py", nfp]], ["nfp"], []
     yield "part rotations", [[*PY, "src/opennest_cpp/tests/part_rotations_test.py", nfp]], ["nfp"], []
+    yield "same seed, same layout", [[*PY, "src/opennest_cpp/tests/same_seed_test.py", nfp]], ["nfp"], []
     yield "mixed sheets", [[*PY, "src/opennest_cpp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []
     yield "nfp regressions", [[str(built("nfp", "nfp_tests" + EXE))]], ["nfp"], []
     for part in ("sequence", "trace", "repeat"):

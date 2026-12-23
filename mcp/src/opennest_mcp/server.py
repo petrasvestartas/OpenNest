@@ -1,0 +1,632 @@
+"""The MCP server: tools, guide and prompt. Runs over stdio, reads and writes only the files named in a call."""
+
+import argparse
+import logging
+import time
+from collections.abc import Awaitable
+from collections.abc import Callable
+from functools import wraps
+from importlib.resources import files
+from pathlib import Path
+from typing import Annotated
+from typing import Any
+
+import anyio.to_thread
+from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
+from mcp.server.mcpserver import Image
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult
+from mcp.types import TextContent
+from mcp.types import ToolAnnotations
+from pydantic import BaseModel
+from pydantic import Field
+
+from . import __version__
+from . import drawing
+from . import engine
+from . import layout
+from . import output
+from .job import MAX_COPIES
+from .job import MAX_SECONDS
+from .job import MAX_THREADS
+from .job import MM_PER_UNIT
+from .job import Job
+from .job import JobError
+from .job import Placed
+from .job import Sheet
+from .job import check_size
+from .job import parts_from_input
+from .job import sheets_from_input
+from .models import CompareResult
+from .models import FileOptions
+from .models import InspectResult
+from .models import Length
+from .models import NestResult
+from .models import PackResult
+from .models import PartIn
+from .models import PartInfo
+from .models import PlacementIn
+from .models import PlacementOut
+from .models import SheetIn
+from .models import SheetInfo
+from .models import Size
+from .models import Solver
+from .models import SolverRow
+from .models import Units
+from .models import ValidateResult
+
+MAX_LISTED = 200
+
+INSTRUCTIONS = """\
+OpenNest places parts on sheets with little waste: laser, plasma and water jet cutting, CNC routing, fabric, leather, paper.
+For a DXF, SVG or session file call inspect_parts first and tell the user about broken outlines or a missing unit. Then call nest.
+Ask for the sheet size and the spacing if the user did not give them. Lengths are in one unit per job.
+Always look at check.ok, not_placed and the picture of a result before you call it done. Paths must be absolute.
+The resource opennest://guide says which solver and settings suit which job."""
+
+mcp = MCPServer("opennest", title="OpenNest", version=__version__, instructions=INSTRUCTIONS, website_url="https://petrasvestartas.github.io/OpenNest/mcp/", log_level="WARNING")
+
+# ---------------------------------------------------------------------------------------------------- parameters
+
+Parts = Annotated[list[PartIn] | None, Field(description="Parts as shapes. Give either parts or file.", max_length=1000)]
+File = Annotated[
+    str | None, Field(description="Absolute path of a DXF, SVG, session (.pb) or COMPAS JSON file with the parts as closed outlines. An outline inside another one is a hole.")
+]
+Options = Annotated[FileOptions | None, Field(description="How to read the file: unit, layers, copies, settings of single parts.")]
+Sheets = Annotated[
+    list[SheetIn] | None,
+    Field(description="Sheets in stock. Not needed if they are drawn in the file, on a layer or group named SHEET or SHEETS or on file_options.sheet_layer.", max_length=200),
+]
+Spacing = Annotated[Length | None, Field(description="Smallest distance between parts, for example the cut width. Default 0, or the value in a session file.")]
+Margin = Annotated[Length | None, Field(description="Smallest distance from parts to the edge and holes of the sheet. Default: same as spacing.")]
+Rotations = Annotated[
+    int | None,
+    Field(
+        ge=0,
+        le=3600,
+        description="Angles allowed for all parts: 0 = free (default), 1 = never turned, for example because of wood grain, 2 = 0 and 180 degrees, 4 = quarter turns, N = steps of 360/N.",
+    ),
+]
+InputOrder = Annotated[bool, Field(description="Place parts in the order given, all copies of one part together. A later part may still fill a gap on an earlier sheet.")]
+JobUnits = Annotated[Units | None, Field(description="Unit of all lengths in this call and in the result. Default: unit of the file. A file in another unit is converted.")]
+Threads = Annotated[int, Field(ge=1, le=MAX_THREADS, description="Processor threads.")]
+Overwrite = Annotated[bool, Field(description="Replace output files that exist. Only after the user has agreed.")]
+Picture = Annotated[bool, Field(description="Return a picture of the result.")]
+Outputs = Annotated[
+    list[str] | None,
+    Field(
+        max_length=10,
+        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS), .pb (session for laika_cpp and its viewer), "
+        ".json (complete layout, for validate_layout), .png.",
+    ),
+]
+
+READS = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False)
+
+
+def tool(title: str, annotations: ToolAnnotations) -> Callable[[Any], Any]:
+    """Register a tool. Mistakes of the caller reach the model as they are."""
+
+    def register(function: Callable[..., Awaitable[CallToolResult]]) -> Any:
+        @wraps(function)
+        async def call(*args: Any, **kwargs: Any) -> CallToolResult:
+            try:
+                return await function(*args, **kwargs)
+            except JobError as error:
+                raise ToolError(str(error)) from error
+
+        return mcp.tool(title=title, annotations=annotations)(call)
+
+    return register
+
+
+def answer(result: BaseModel, text: str, png: bytes | None = None) -> CallToolResult:
+    content: list[Any] = [TextContent(type="text", text=text)]
+    if png:
+        content.append(Image(data=png, format="png").to_image_content())
+    return CallToolResult(content=content, structured_content=result.model_dump(mode="json"))
+
+
+# ---------------------------------------------------------------------------------------------------- the job
+
+
+def _read(file: str, options: FileOptions, spare_problems: bool = False) -> tuple[drawing.Drawing, drawing.Arranged]:
+    path = output.absolute(file, "File")
+    d = drawing.read(path, options.units, options.curve_tolerance)
+    sheet_layer = options.sheet_layer or next((c.layer for c in d.curves if c.layer.lower() in ("sheet", "sheets")), None)
+    a = drawing.arrange(d, options.layers, sheet_layer, options.join_tolerance)
+    if a.problems and not (options.skip_broken or spare_problems):
+        first = a.problems[0]
+        raise JobError(
+            f"{path.name} has {len(a.problems)} broken outlines. The first one, on layer {first.layer!r} near ({first.near[0]:.6g}, {first.near[1]:.6g}): {first.detail} "
+            "inspect_parts lists and shows all of them. file_options.skip_broken nests the rest without them."
+        )
+    return d, a
+
+
+def build_job(
+    parts: list[PartIn] | None,
+    file: str | None,
+    options: FileOptions | None,
+    sheets: list[SheetIn] | None,
+    spacing: float | None,
+    margin: float | None,
+    rotations: int | None,
+    units: str | None,
+    need_sheets: bool = True,
+) -> Job:
+    if (parts is None) == (file is None):
+        raise JobError("Give either parts or file." if parts is None else "Give parts or file, not both.")
+    settings: dict[str, float] = {}
+    if file is None:
+        job = Job(parts_from_input(parts or [], rotations or 0), [], units=units or "")
+    else:
+        options = options or FileOptions()
+        d, a = _read(file, options)
+        settings = d.settings
+        limit = rotations if rotations is not None else int(settings.get("rotations", 0))
+        factor = MM_PER_UNIT[d.units] / MM_PER_UNIT[units] if units and d.units else 1.0
+        if units and not d.units:
+            a.notes.append(f"The file names no unit, so its numbers are taken as {units}. Set file_options.units if that is wrong.")
+        elif not units and not d.units:
+            a.notes.append("The file names no unit. The sheet size and spacing must be in the same unit as the drawing.")
+        for part in a.parts:
+            part.outline = drawing.scaled(part.outline, factor)
+            part.holes = [drawing.scaled(h, factor) for h in part.holes]
+            part.marks = [drawing.scaled(m, factor) for m in part.marks]
+            part.copies *= options.copies
+            part.rotations = part.rotations or limit
+        if a.problems:
+            a.notes.append(f"{len(a.problems)} broken outlines were left out.")
+        for s in options.part_settings:
+            if s.part > len(a.parts):
+                raise JobError(f"part_settings names part {s.part}, but the file has {len(a.parts)} parts. inspect_parts lists them.")
+            if s.copies is not None:
+                a.parts[s.part - 1].copies = s.copies
+            if s.rotations is not None:
+                a.parts[s.part - 1].rotations = s.rotations
+            if s.turn is not None:
+                a.parts[s.part - 1].turn = s.turn
+        drawn = [Sheet(drawing.scaled(s.outline, factor), [drawing.scaled(h, factor) for h in s.holes]) for s in a.sheets]
+        if drawn and sheets:
+            a.notes.append(f"{len(drawn)} sheets drawn in the file are not used, because sheets are given.")
+        job = Job(a.parts, drawn, units=units or d.units, curve_tolerance=d.curve_tolerance * factor, notes=a.notes)
+    if sheets:
+        job.sheets = sheets_from_input(sheets)
+    job.spacing = spacing if spacing is not None else settings.get("spacing", 0.0)
+    job.sheet_margin = margin if margin is not None else settings.get("sheet_margin", job.spacing)
+    check_size(job)
+    if need_sheets:
+        if not job.sheets:
+            raise JobError("There are no sheets. Give sheets, for example [{width: 1000, height: 500, count: 5}], or name file_options.sheet_layer.")
+        if all(min(s.size) <= 2 * job.sheet_margin for s in job.sheets):
+            raise JobError(f"A sheet_margin of {job.sheet_margin:g} leaves no room on the sheets. Lower it, or check the unit.")
+    if job.copies == 0:
+        raise JobError("All parts have 0 copies.")
+    return job
+
+
+def _placements(placed: list[Placed]) -> tuple[list[PlacementOut], int]:
+    listed = [PlacementOut(part=p.part + 1, copy_number=p.copy + 1, sheet=p.sheet + 1, x=round(p.x, 4), y=round(p.y, 4), angle=round(p.angle, 4)) for p in placed[:MAX_LISTED]]
+    return listed, len(placed) - len(listed)
+
+
+def _placement_lines(listed: list[PlacementOut], left_out: int) -> list[str]:
+    lines = ["Placements (part copy sheet x y angle):"] + [f"{p.part} {p.copy_number} {p.sheet} {p.x:g} {p.y:g} {p.angle:g}" for p in listed]
+    if left_out:
+        lines.append(f"... and {left_out} more. A .json output file has all of them.")
+    return lines
+
+
+def _write(paths: list[Path], overwrite: bool, job: Job, placed: list[Placed], solver: str) -> list[str]:
+    data = [(path, output.render(path.suffix.lower(), job, placed, solver)) for path in paths]
+    for path, content in data:
+        output.write(path, content, overwrite)
+    return [str(path) for path in paths]
+
+
+# ---------------------------------------------------------------------------------------------------- tools
+
+
+@tool("Inspect a drawing", READS)
+async def inspect_parts(
+    file: Annotated[str, Field(description="Absolute path of a DXF, SVG, session (.pb) or COMPAS JSON file.")],
+    file_options: Options = None,
+    picture: Picture = True,
+) -> Annotated[CallToolResult, InspectResult]:
+    """Read a drawing and list its parts with sizes, holes, layers and unit, and open or crossing outlines, before nesting.
+
+    Changes nothing. The part numbers are the ones used by nest and file_options.part_settings."""
+    options = file_options or FileOptions()
+
+    def work() -> tuple[InspectResult, bytes | None]:
+        d, a = _read(file, options, spare_problems=True)
+        rings = [r for p in a.parts for r in [p.outline]] + [[(x + c[0], y + c[1]) for x, y in s.outline] for s, c in zip(a.sheets, a.sheet_corners, strict=True)]
+        xs, ys = [x for r in rings for x, _ in r] or [0.0], [y for r in rings for _, y in r] or [0.0]
+        layers: dict[str, int] = {}
+        infos = []
+        for i, p in enumerate(a.parts, 1):
+            layers[p.layer] = layers.get(p.layer, 0) + 1 + len(p.holes)
+            px, py = [x for x, _ in p.outline], [y for _, y in p.outline]
+            infos.append(
+                PartInfo(
+                    part=i,
+                    name=p.name,
+                    layer=p.layer,
+                    width=round(max(px) - min(px), 4),
+                    height=round(max(py) - min(py), 4),
+                    area=round(p.polygon().area, 4),
+                    holes=len(p.holes),
+                    points=len(p.outline) + sum(map(len, p.holes)),
+                    marks=len(p.marks),
+                    copies=p.copies,
+                )
+            )
+        notes = list(a.notes)
+        if not d.units:
+            notes.append("The file names no unit. Ask the user, and give it as file_options.units.")
+        for p in infos:
+            others = [q for q in infos if q is not p and q.width <= p.width and q.height <= p.height]
+            if not a.sheets and p.holes >= 3 and len(others) == 0 and len(infos) <= 3 and p.area < 0.5 * p.width * p.height:
+                notes.append(f"Part {p.part} encloses {p.holes} other outlines. If it is the sheet, name its layer in file_options.sheet_layer.")
+        result = InspectResult(
+            file=file,
+            units=d.units,
+            width=round(max(xs) - min(xs), 4),
+            height=round(max(ys) - min(ys), 4),
+            layers=layers,
+            parts=infos[:MAX_LISTED],
+            part_count=len(infos),
+            sheets=[SheetInfo(sheet=i, width=round(s.size[0], 4), height=round(s.size[1], 4), holes=len(s.holes)) for i, s in enumerate(a.sheets, 1)],
+            problems=a.problems[: layout.MAX_PROBLEMS],
+            problem_count=len(a.problems),
+            ready=bool(a.parts) and not a.problems,
+            notes=notes,
+        )
+        return result, output.picture_of_drawing(a) if picture else None
+
+    result, png = await anyio.to_thread.run_sync(work)
+    unit = result.units or "units"
+    lines = [f"{result.part_count} parts, {len(result.sheets)} sheets, drawing {result.width:g} x {result.height:g} {unit}."]
+    lines += [f"Part {p.part} ({p.name}, layer {p.layer or '-'}): {p.width:g} x {p.height:g}, {p.holes} holes, {p.copies} x" for p in result.parts]
+    lines += [f"Sheet {s.sheet}: {s.width:g} x {s.height:g}" for s in result.sheets]
+    lines += [f"Problem, {p.kind}, layer {p.layer or '-'}, near ({p.near[0]:.6g}, {p.near[1]:.6g}): {p.detail}" for p in result.problems]
+    lines += result.notes
+    lines.append("Ready to nest." if result.ready else "Not ready: fix the problems, or leave the broken outlines out with file_options.skip_broken.")
+    return answer(result, "\n".join(lines), png)
+
+
+@tool("Nest parts on sheets", WRITES)
+async def nest(
+    ctx: Context,
+    parts: Parts = None,
+    file: File = None,
+    sheets: Sheets = None,
+    solver: Annotated[
+        Solver,
+        Field(description="auto = nfp, then collision if that may save material. nfp = most jobs. collision = any angle, curved parts. constructive = equal rectangular sheets."),
+    ] = "auto",
+    spacing: Spacing = None,
+    sheet_margin: Margin = None,
+    rotations: Rotations = None,
+    input_order: InputOrder = False,
+    time_limit: Annotated[float, Field(ge=1, le=MAX_SECONDS, description="Seconds to search. The solver may end earlier. Use 60 or more for a tight final layout.")] = 20,
+    units: JobUnits = None,
+    file_options: Options = None,
+    output_files: Outputs = None,
+    overwrite: Overwrite = False,
+    threads: Threads = 2,
+    picture: Picture = True,
+) -> Annotated[CallToolResult, NestResult]:
+    """Place parts on sheets with little waste. Returns where every part goes, parts that did not fit and why, the use of every sheet, an independent check and a picture.
+
+    Example: parts=[{"width": 200, "height": 100, "copies": 10}, {"diameter": 60, "copies": 8}], sheets=[{"width": 1000, "height": 500, "count": 3}], spacing=2, units="mm"."""
+    started = time.monotonic()
+    paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [])
+    job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units))
+    refusal = engine.why_not(solver, job, input_order) if solver != "auto" else None
+    if refusal:
+        raise JobError(f"Not possible: {refusal}. Use solver nfp or auto.")
+
+    done = 0.0
+
+    async def progress(passed: float, _: float) -> None:
+        await ctx.report_progress(min(done + passed, time_limit), time_limit, f"{done + passed:.0f} of {time_limit:g} s")
+
+    notes = list(job.notes)
+    if solver == "auto":
+        first = time_limit if input_order else max(1.0, 0.6 * time_limit)
+        used, placed = "nfp", await engine.solve(job, "nfp", first, threads, input_order, progress)
+        rest = time_limit - (time.monotonic() - started)
+        tight = len(placed) < job.copies or len({p.sheet for p in placed}) > 1
+        if tight and rest >= 1 and not input_order:
+            done = time_limit - rest
+            other = await engine.solve(job, "collision", rest, threads, False, progress)
+            if layout.check(job, other).ok and layout.score(job, other) > layout.score(job, placed):
+                used, placed = "collision", other
+            notes.append(f"auto tried nfp and collision, {used} was better.")
+    else:
+        used, placed = solver, await engine.solve(job, solver, time_limit, threads, input_order, progress)
+
+    def finish() -> tuple[NestResult, bytes | None]:
+        check = layout.check(job, placed)
+        written: list[str] = []
+        if check.ok:
+            written = _write(paths, overwrite, job, placed, used)
+        elif paths:
+            notes.append("The layout did not pass the check, so no files were written. Try solver nfp, or more time.")
+        listed, left_out = _placements(placed)
+        result = NestResult(
+            solver=used,
+            units=job.units,
+            placed=len(placed),
+            total=job.copies,
+            sheets_used=len({p.sheet for p in placed}),
+            sheets=layout.sheet_use(job, placed),
+            not_placed=layout.not_placed(job, placed),
+            check=check,
+            placements=listed,
+            placements_left_out=left_out,
+            files=written,
+            seconds=round(time.monotonic() - started, 1),
+            notes=notes,
+        )
+        return result, output.picture(job, placed) if picture else None
+
+    result, png = await anyio.to_thread.run_sync(finish)
+    lines = [f"{result.placed} of {result.total} parts placed on {result.sheets_used} sheet(s) with {used} in {result.seconds:g} s."]
+    lines += [f"Sheet {s.sheet}: {s.parts} parts, {s.used_percent:g} % used" for s in result.sheets]
+    lines += [f"Not placed: {n.copies} x part {n.part} ({n.name}). {n.reason}" for n in result.not_placed]
+    lines.append("Check passed: no overlaps, spacing, margin and rotation limits hold." if result.check.ok else f"CHECK FAILED, do not cut: {result.check.problem_count} problems.")
+    lines += [f"- {p.kind}, sheet {p.sheet}, parts {p.parts}: {p.detail}" for p in result.check.problems[:10]]
+    lines += [f"Written: {f}" for f in result.files] + result.notes
+    lines += _placement_lines(result.placements, result.placements_left_out)
+    return answer(result, "\n".join(lines), png)
+
+
+@tool("Compare the solvers", READS)
+async def compare_solvers(
+    ctx: Context,
+    parts: Parts = None,
+    file: File = None,
+    sheets: Sheets = None,
+    spacing: Spacing = None,
+    sheet_margin: Margin = None,
+    rotations: Rotations = None,
+    time_limit: Annotated[float, Field(ge=3, le=MAX_SECONDS, description="Seconds for all solvers together, split evenly.")] = 30,
+    units: JobUnits = None,
+    file_options: Options = None,
+    threads: Threads = 2,
+    picture: Picture = True,
+) -> Annotated[CallToolResult, CompareResult]:
+    """Run the same job with each solver and compare them in a short table. Writes nothing: call nest with the best solver and the same time to get files."""
+    job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units))
+    names = ("nfp", "collision", "constructive")
+    possible = [n for n in names if engine.why_not(n, job, False) is None]
+    share = time_limit / len(possible)
+    table: list[SolverRow] = []
+    best: tuple[tuple[float, int, float], str, list[Placed]] | None = None
+    for name in names:
+        row = SolverRow(solver=name, total=job.copies)
+        table.append(row)
+        if name not in possible:
+            row.note = f"Not run: {engine.why_not(name, job, False)}."
+            continue
+        before = possible.index(name) * share
+
+        async def progress(passed: float, _: float, before: float = before, name: str = name) -> None:
+            await ctx.report_progress(before + passed, time_limit, name)
+
+        started = time.monotonic()
+        try:
+            placed = await engine.solve(job, name, share, threads, False, progress)
+        except JobError as error:
+            row.note = str(error)
+            continue
+        row.seconds = round(time.monotonic() - started, 1)
+        row.placed, row.sheets_used = len(placed), len({p.sheet for p in placed})
+        check = await anyio.to_thread.run_sync(layout.check, job, placed)
+        row.valid = check.ok
+        if not check.ok:
+            row.note = f"{check.problem_count} problems, first: {check.problems[0].detail}"
+        if placed:
+            area = sum(job.parts[p.part].polygon().area for p in placed)
+            row.used_percent = round(100 * area / sum(job.sheets[s].polygon().area for s in {p.sheet for p in placed}), 1)
+            row.last_sheet_percent = layout.last_sheet_percent(job, placed)
+        score = layout.score(job, placed)
+        if check.ok and placed and (best is None or score > best[0]):
+            best = score, name, placed
+    result = CompareResult(best=best[1] if best else None, units=job.units, table=table, notes=job.notes)
+    lines = ["solver | placed | sheets | used % | last sheet % | valid | seconds"]
+    lines += [
+        f"{r.solver} | {r.placed}/{r.total} | {r.sheets_used} | {r.used_percent:g} | {r.last_sheet_percent:g} | {'yes' if r.valid else 'no'} | {r.seconds:g} {r.note}"
+        for r in table
+    ]
+    lines.append(f"Best: {result.best}. The picture shows its layout." if best else "No solver placed a part.")
+    lines += result.notes
+    return answer(result, "\n".join(lines), output.picture(job, best[2]) if picture and best else None)
+
+
+@tool("Lay parts out in rows", WRITES)
+async def pack_rows(
+    parts: Parts = None,
+    file: File = None,
+    columns: Annotated[int, Field(ge=1, le=MAX_COPIES, description="Parts per row.")] = 10,
+    max_width: Annotated[Size | None, Field(description="Start a new row beyond this width, in place of columns.")] = None,
+    gap: Annotated[Length | None, Field(description="Distance between the boxes of the parts. Default: 5 percent of the largest part.")] = None,
+    units: JobUnits = None,
+    file_options: Options = None,
+    output_files: Outputs = None,
+    overwrite: Overwrite = False,
+    picture: Picture = True,
+) -> Annotated[CallToolResult, PackResult]:
+    """Lay parts out in rows without nesting and without turning them: an overview, a label sheet or a clean drawing. To save material use nest, also for plain rectangles."""
+    paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [])
+    job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, None, 0.0, 0.0, None, units, need_sheets=False))
+    job.parts = [p for p in job.parts if p.copies]
+    if gap is None:
+        gap = 0.05 * max(max(x for x, _ in p.outline) - min(x for x, _ in p.outline) for p in job.parts)
+    placed = await engine.pack(job, columns, gap, max_width)
+
+    def finish() -> tuple[PackResult, bytes | None]:
+        from .job import move
+        from .job import rectangle
+
+        points = [q for p in placed for q in move(job.parts[p.part].outline, p)]
+        x0, y0 = min(x for x, _ in points), min(y for _, y in points)
+        for p in placed:
+            p.x, p.y = p.x - x0, p.y - y0
+        width, height = max(x for x, _ in points) - x0, max(y for _, y in points) - y0
+        job.sheets = [Sheet(rectangle(width, height))]
+        listed, left_out = _placements(placed)
+        written = _write(paths, overwrite, job, placed, "pack_rows")
+        result = PackResult(
+            units=job.units, placed=len(placed), width=round(width, 4), height=round(height, 4), placements=listed, placements_left_out=left_out, files=written, notes=job.notes
+        )
+        return result, output.picture(job, placed) if picture else None
+
+    result, png = await anyio.to_thread.run_sync(finish)
+    lines = [f"{result.placed} parts in rows, {result.width:g} x {result.height:g} {result.units}."]
+    lines += [f"Written: {f}" for f in result.files] + result.notes + _placement_lines(result.placements, result.placements_left_out)
+    return answer(result, "\n".join(lines), png)
+
+
+@tool("Check a layout", READS)
+async def validate_layout(
+    file: Annotated[str | None, Field(description="Absolute path of a layout: .json written by nest, or a .dxf, .svg or .pb drawing with the placed parts and the sheets.")] = None,
+    parts: Parts = None,
+    sheets: Sheets = None,
+    placements: Annotated[list[PlacementIn] | None, Field(description="With parts and sheets: placements as returned by nest.", max_length=MAX_COPIES)] = None,
+    spacing: Annotated[Length | None, Field(description="Distance between parts to check. Default: the value in the file, else 0.")] = None,
+    sheet_margin: Annotated[Length | None, Field(description="Distance to the sheet edge to check. Default: the value in the file, else 0.")] = None,
+    units: JobUnits = None,
+    file_options: Options = None,
+    picture: Picture = True,
+) -> Annotated[CallToolResult, ValidateResult]:
+    """Check a layout without the solver: overlaps, spacing, sheet margin, sheet holes, and for .json files and placements also rotation limits and copies.
+
+    In a drawing the sheets must be on a layer named SHEET (or file_options.sheet_layer). A part that lies completely inside another one counts as its hole there; the .json file has no such gap."""
+
+    def work() -> tuple[ValidateResult, bytes | None]:
+        notes: list[str] = []
+        lost = 0
+        if file is not None:
+            if parts or placements:
+                raise JobError("Give a file, or parts, sheets and placements, not both.")
+            path = output.absolute(file, "File")
+            if not path.is_file():
+                raise JobError(f"There is no file {path}.")
+            found = layout.from_json(path) if path.suffix.lower() == ".json" and path.stat().st_size < 50 * 1024 * 1024 else None
+            if found:
+                job, placed = found
+                numbers = True
+            else:
+                job, placed, lost, notes = _drawn_layout(file, file_options or FileOptions(), units, sheets)
+                numbers = False
+        else:
+            if not (parts and sheets and placements is not None):
+                raise JobError("Give a file, or parts, sheets and placements.")
+            job = Job(parts_from_input(parts), sheets_from_input(sheets), units=units or "")
+            check_size(job)
+            for p in placements:
+                if p.part > len(job.parts) or p.sheet > len(job.sheets):
+                    raise JobError(f"A placement names part {p.part} on sheet {p.sheet}, but there are {len(job.parts)} parts and {len(job.sheets)} sheets.")
+            placed = [Placed(p.part - 1, i, p.sheet - 1, p.x, p.y, p.angle) for i, p in enumerate(placements)]
+            numbers = True
+        if spacing is not None:
+            job.spacing = spacing
+        if sheet_margin is not None:
+            job.sheet_margin = sheet_margin
+        check = layout.check(job, placed, numbers)
+        if lost:
+            from .models import Problem
+
+            check.ok = False
+            check.problem_count += 1
+            check.problems.insert(0, Problem(kind="outside", detail=f"{lost} parts lie on no sheet."))
+        result = ValidateResult(
+            units=job.units, parts=len(placed), sheets=len({p.sheet for p in placed}), spacing=job.spacing, sheet_margin=job.sheet_margin, check=check, notes=notes
+        )
+        return result, output.picture(job, placed) if picture and placed else None
+
+    result, png = await anyio.to_thread.run_sync(work)
+    held = f"spacing {result.spacing:g}, sheet margin {result.sheet_margin:g}, tolerance {result.check.tolerance:.3g}"
+    lines = [f"{result.parts} parts on {result.sheets} sheets, {held}: " + ("no problems." if result.check.ok else f"{result.check.problem_count} problems.")]
+    lines += [f"- {p.kind}, sheet {p.sheet}, parts {p.parts}: {p.detail}" for p in result.check.problems] + result.notes
+    return answer(result, "\n".join(lines), png)
+
+
+def _drawn_layout(file: str, options: FileOptions, units: str | None, sheets: list[SheetIn] | None) -> tuple[Job, list[Placed], int, list[str]]:
+    """A layout from a drawing. Every part gets the sheet that holds most of it."""
+    from shapely.geometry import Polygon
+
+    if sheets:
+        raise JobError("With a drawing, the sheets must be in the file, on a layer named SHEET or on file_options.sheet_layer.")
+    d, a = _read(file, options, spare_problems=True)
+    broken = [p for p in a.problems if p.kind != "overlapping"]  # the check finds overlaps by itself
+    if broken and not options.skip_broken:
+        raise JobError(f"The drawing has {len(broken)} open or crossing outlines, so it cannot be checked. inspect_parts lists them.")
+    if not a.sheets:
+        raise JobError("No sheets found. Put the sheet outlines on a layer named SHEET, or give file_options.sheet_layer.")
+    factor = MM_PER_UNIT[d.units] / MM_PER_UNIT[units] if units and d.units else 1.0
+    corners = [(x * factor, y * factor) for x, y in a.sheet_corners]
+    job = Job([], [Sheet(drawing.scaled(s.outline, factor), [drawing.scaled(h, factor) for h in s.holes]) for s in a.sheets], units=units or d.units)
+    job.spacing, job.sheet_margin = d.settings.get("spacing", 0.0), d.settings.get("sheet_margin", 0.0)
+    shapes = [Polygon([(x + cx, y + cy) for x, y in s.outline]) for s, (cx, cy) in zip(job.sheets, corners, strict=True)]
+    placed, lost = [], 0
+    for part in a.parts:
+        part.outline = drawing.scaled(part.outline, factor)
+        part.holes = [drawing.scaled(h, factor) for h in part.holes]
+        outline = Polygon(part.outline)
+        areas = [outline.intersection(s).area for s in shapes]
+        best = max(range(len(shapes)), key=areas.__getitem__)
+        if areas[best] <= 0:
+            lost += 1
+            continue
+        job.parts.append(part)
+        placed.append(Placed(len(job.parts) - 1, 0, best, -corners[best][0], -corners[best][1], 0.0))
+    return job, placed, lost, a.notes
+
+
+# cut_lines goes here: common cut lines for parts that touch (spacing 0), as few continuous polylines. The algorithm is a
+# C++ function of the OpenNest core; add it to compas_nest first, then a job {"solver": "cut_lines"} in worker.py, and this
+# tool takes the same input as validate_layout and writes files like nest.
+
+
+# ---------------------------------------------------------------------------------------------------- guide and prompt
+
+
+@mcp.resource("opennest://guide", name="guide", title="Which solver and settings", description="Which solver and which settings suit which job.", mime_type="text/markdown")
+def guide() -> str:
+    return files("opennest_mcp").joinpath("guide.md").read_text(encoding="utf-8")
+
+
+@mcp.prompt(title="Nest this file")
+def nest_this_file(
+    file: Annotated[str, Field(description="Path of the DXF, SVG or .pb file")],
+    sheet: Annotated[str, Field(description="Sheet size, for example 2500 x 1250 mm")] = "",
+    spacing: Annotated[str, Field(description="Distance between parts, for example 2 mm")] = "",
+) -> str:
+    """Inspect a file, nest it, check the result and write a DXF next to it."""
+    return f"""Nest the parts of this file with the opennest tools: {file}
+Sheet: {sheet or "ask me for the size and the number of sheets, unless they are drawn in the file"}.
+Distance between parts: {spacing or "ask me, and suggest a value for my machine"}.
+
+1. Call inspect_parts. Tell me the number of parts, the unit and any broken outline. Ask before you leave something out.
+2. Read opennest://guide if you are not sure about the solver or the settings.
+3. Call nest. Write a .dxf and a .json next to the input file, with new names. Do not overwrite files without asking me.
+4. Tell me in a few sentences: sheets used, use of every sheet, parts that did not fit and why, and whether the check passed. Suggest one change if it can save material."""
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="opennest-mcp", description="MCP server for OpenNest. An MCP client starts it and talks to it over stdin and stdout.")
+    parser.add_argument("--version", action="version", version=f"opennest-mcp {__version__}")
+    parser.parse_args()
+    logging.captureWarnings(True)
+    mcp.run(transport="stdio")
+
+
+if __name__ == "__main__":
+    main()
