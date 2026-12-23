@@ -41,6 +41,41 @@ int main(){try {
         require(placed.size()>=6,"corner query test placed too little");
     }
     {
+        // Large parts first: a part that covers at least large_share of the sheet gets extra orientations,
+        // marked as extra: its hull-edge directions and a grid of 10 degrees. A small part and a part with
+        // an angle list keep what they have. The trapezoid has one slanted edge (1 in 10); laid along an
+        // axis it gives four new orientations, the grid 32 more (36 less the four right angles).
+        Problem q;q.width=20;q.height=10;
+        const Shape trapezoid{{{0,0},{10,0},{10,3},{0,4}},{}};
+        q.parts={trapezoid,Shape{rect(0,0,2,2),{}},trapezoid};q.angles={{},{},{0}};
+        Config lc;lc.rotations=4;lc.smart_orientations=false;lc.conservative_proxies=false;lc.scan_step=1;
+        Geometry plain(q,lc);
+        require(plain.variants_for(0).size()==4&&plain.variants_for(1).size()==4&&plain.variants_for(2).size()==1,"unexpected usual orientations");
+        for(const auto& variant:plain.variants())require(!variant.extra,"extra orientation without the option");
+        lc.large_share=.1;
+        Geometry rich(q,lc);
+        require(rich.variants_for(0).size()==40,"a large part did not get 36 extra orientations");
+        require(rich.variants_for(1).size()==4&&rich.variants_for(2).size()==1,"a small part or an angle list got extra orientations");
+        int extras=0;bool slanted=false;
+        const double tilt=std::atan2(1.,10.);
+        for(std::size_t k=0;k<rich.variants_for(0).size();++k) {
+            const auto& variant=rich.variants()[static_cast<std::size_t>(rich.variants_for(0)[k])];
+            require(variant.extra==(k>=4),"the usual orientations must come first and unmarked");
+            extras+=variant.extra;
+            // The slanted edge lies along x after a turn by its own slope.
+            if(std::abs(std::remainder(variant.angle-tilt,1.5707963267948966))<1e-9)slanted=true;
+        }
+        require(extras==36&&slanted,"hull-edge direction of the slanted edge is missing");
+        for(int vi:rich.variants_for(1))require(!rich.variants()[static_cast<std::size_t>(vi)].extra,"small part marked");
+        lc.large_grid=0;
+        Geometry edges_only(q,lc);
+        require(edges_only.variants_for(0).size()==8,"without a grid a large part gets its hull-edge directions only");
+        lc.large_grid=.001;
+        bool refused=false;
+        try {Geometry bad(q,lc);} catch(const std::invalid_argument&) {refused=true;}
+        require(refused,"a grid finer than one degree was accepted");
+    }
+    {
         // Proxy outlines. The inflated proxy keeps two rounded plates apart and closes a narrow
         // notch; the one-sided proxy keeps straight edges and notches exactly.
         const auto rounded=[](double w,double h,double r,int steps) {

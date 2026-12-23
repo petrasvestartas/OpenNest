@@ -21,7 +21,7 @@ constructive::Config config(const NcParams* p) {
     constructive::Config c;
     if(p) {
         require(p->struct_size==sizeof(NcParams),"NcParams struct_size mismatch");
-        require((p->flags & ~(1|2|16|64|256|512|1024|2048|4096|8192|16384|32768))==0,"unknown configuration flags");
+        require((p->flags & ~(1|2|16|64|256|512|1024|2048|4096|8192|16384|32768|65536))==0,"unknown configuration flags");
         require((p->flags & 6144)!=6144,"flags 2048 and 4096 select one packing axis each");
         c.smart_orientations=(p->flags & 1)!=0;
         c.conservative_proxies=(p->flags & 2)!=0;
@@ -46,6 +46,19 @@ constructive::Config config(const NcParams* p) {
             if(const char* v=std::getenv("NC_LS_RULE"))c.layout_rule=std::atoi(v);
             require(c.layout_search>0&&c.layout_search<=1,"invalid NC_LS_SHARE");
             require(c.layout_moves>=0,"invalid NC_LS_MOVES");
+        }
+        // Large parts first: parts of at least a tenth of the sheet. It acts through the layout search.
+        c.large_share=((p->flags & 65536)&&c.layout_search>0)?0.1:0; // without the layout search it does nothing
+        if(c.large_share>0) {
+            // Experiment switches: share of the sheet, grid in degrees, share of the search time.
+            if(const char* v=std::getenv("NC_LARGE_SHARE"))c.large_share=std::atof(v);
+            if(const char* v=std::getenv("NC_LARGE_GRID"))c.large_grid=std::atof(v)*0.017453292519943295;
+            if(const char* v=std::getenv("NC_LARGE_TIME"))c.large_time=std::atof(v);
+            require(c.large_share>0&&c.large_share<=1,"invalid NC_LARGE_SHARE");
+            require(c.large_grid==0||(c.large_grid>=0.0174&&c.large_grid<=3.1416),"invalid NC_LARGE_GRID");
+            require(c.large_time>=0&&c.large_time<=1,"invalid NC_LARGE_TIME");
+            // The first phase asks for many orientation pairs of the large parts; quarter-turn copies share them.
+            c.share_rotated_nfp=true;
         }
         c.max_sheets=p->max_sheets;c.beam_width=p->beam_width;c.branch_parts=p->branch_parts;
         c.position_limit=p->position_limit;c.restarts=p->restarts;c.workers=p->workers;
