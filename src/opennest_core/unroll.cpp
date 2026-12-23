@@ -332,7 +332,7 @@ double off_chord(const Sample& p, const Sample& a, const Sample& b) {
 const int HALVINGS = 14;                        // of an edge of a loop: 16384 chords at most
 
 // Paths from the base point, and short paths along the loops: from corner to corner (`along`), and between
-// neighbours on an edge (`near`: each of the three probes of a chord and each halving adds one). The short paths
+// neighbours on an edge (`near`: each of the three probes of a piece and each halving adds one). The short paths
 // are so much finer that a whole chain of them stays below the error of one far path.
 struct Maps {
     FlatMap far, along, near;
@@ -342,19 +342,85 @@ struct Maps {
     static constexpr double MIN_SINE = 0.01;    // half a degree between Su and Sv: below it short paths give way to far ones
 };
 
+// The flat curve of a piece of an edge as a polynomial of degree four through its two ends and three probes.
+// Evaluating it costs nothing next to a path over the surface.
+struct Arc {
+    const Sample* node[5];                      // at t = 0, 1/4, 1/2, 3/4, 1
+    Sample at(double t) const {
+        Sample out{node[0]->u + t * (node[4]->u - node[0]->u), node[0]->v + t * (node[4]->v - node[0]->v), Flat{}};
+        for (int i = 0; i < 5; i++) {
+            double weight = 1.0;
+            for (int j = 0; j < 5; j++)
+                if (j != i) weight *= (4 * t - j) / (i - j);
+            out.flat.theta += weight * node[i]->flat.theta;
+            out.flat.x += weight * node[i]->flat.x;
+            out.flat.y += weight * node[i]->flat.y;
+        }
+        return out;
+    }
+    // How far the polynomial of degree three through the ends and the outer probes misses the middle probe. The
+    // polynomial of degree four is closer to the curve than that, as long as the curve is smooth.
+    double doubt() const {
+        const auto miss = [&](double Flat::* c) {
+            return (node[1]->flat.*c + node[3]->flat.*c) * (2.0 / 3) - (node[0]->flat.*c + node[4]->flat.*c) / 6 - node[2]->flat.*c;
+        };
+        return std::hypot(miss(&Flat::x), miss(&Flat::y));
+    }
+};
+
+bool knot_between(const std::vector<double>& knots, double a, double b) {
+    for (double k : knots)
+        if (k > std::min(a, b) && k < std::max(a, b)) return true;
+    return false;
+}
+
 // Adds samples between a and b until the flat curve stays within `within` of the chords. Three probes per chord,
-// so that a curve that crosses its chord in the middle is not taken for straight.
-bool refine_edge(const Work& work, const Maps& maps, const Sample& a, const Sample& b, double within, int depth, FlatLoop& out) {
+// so that a curve that crosses its chord in the middle is not taken for straight. `place(from, t, out)` gives the
+// sample at t between a and b, coming from a sample before it.
+template <class Place>
+bool add_chords(const Place& place, const Sample& a, const Sample& b, double t0, double t1, double within, int depth, FlatLoop& out) {
     Sample probe[3];
     bool straight = true;
     for (int k = 0; k < 3; k++) {
-        const double t = 0.25 * (k + 1);
-        if (!flat_between(work, maps.far, maps.near, k ? probe[k - 1] : a, a.u + t * (b.u - a.u), a.v + t * (b.v - a.v), probe[k])) return false;
+        if (!place(k ? probe[k - 1] : a, t0 + 0.25 * (k + 1) * (t1 - t0), probe[k])) return false;
         straight = straight && off_chord(probe[k], a, b) <= within;
     }
     if (straight || depth >= HALVINGS) {
         for (const Sample& p : probe) out.fine.push_back({p.flat.x, p.flat.y});
         return true;
+    }
+    const double mid = 0.5 * (t0 + t1);
+    if (!add_chords(place, a, probe[1], t0, mid, within, depth + 1, out)) return false;
+    out.samples.push_back(probe[1]);
+    out.fine.push_back({probe[1].flat.x, probe[1].flat.y});
+    return add_chords(place, probe[1], b, mid, t1, within, depth + 1, out);
+}
+
+// The samples of one edge of a loop. Paths over the surface are followed only until the flat curve between two of
+// them is known as a polynomial; the chords are then cut from that.
+bool refine_edge(const Work& work, const Maps& maps, const Sample& a, const Sample& b, double within, int depth, FlatLoop& out) {
+    const double FIT = 0.125;                   // of `within` for the polynomial, the rest for the chords
+    const double chord = (1 - FIT) * within;
+    Sample probe[3];
+    bool straight = true;
+    for (int k = 0; k < 3; k++) {
+        const double t = 0.25 * (k + 1);
+        if (!flat_between(work, maps.far, maps.near, k ? probe[k - 1] : a, a.u + t * (b.u - a.u), a.v + t * (b.v - a.v), probe[k])) return false;
+        straight = straight && off_chord(probe[k], a, b) <= chord;
+    }
+    if (straight || depth >= HALVINGS) {
+        for (const Sample& p : probe) out.fine.push_back({p.flat.x, p.flat.y});
+        return true;
+    }
+    const Arc arc{{&a, &probe[0], &probe[1], &probe[2], &b}};
+    // between knot lines the surface, and with it the flat curve, is as smooth as the polynomial needs
+    const bool smooth = !knot_between(work.surface.knots_u, a.u, b.u) && !knot_between(work.surface.knots_v, a.v, b.v);
+    if (smooth && arc.doubt() <= FIT * within) {
+        const auto on_arc = [&](const Sample&, double t, Sample& at) {
+            at = arc.at(t);
+            return true;
+        };
+        return add_chords(on_arc, a, b, 0.0, 1.0, chord, depth, out);
     }
     if (!refine_edge(work, maps, a, probe[1], within, depth + 1, out)) return false;
     out.samples.push_back(probe[1]);
