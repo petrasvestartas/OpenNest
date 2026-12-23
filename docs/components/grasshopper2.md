@@ -1,7 +1,7 @@
 # Grasshopper 2
 
 OpenNest runs in **Grasshopper 2** — the new node editor of **Rhino 9**. It does not run in Rhino 8. Most components
-work as in [Grasshopper 1](grasshopper1.md), so the same component tutorials apply — **Nesting** ([OpenNest2](opennest2.md), [OpenNest1](opennest1.md),
+work as in [Grasshopper 1](index.md), so the same component tutorials apply — **Nesting** ([OpenNest2](opennest2.md), [OpenNest1](opennest1.md),
 [OpenNestCollision](opennest_collision.md), [OpenNestConstructive](opennest_constructive.md)), **Geometry & sheets**, and **Utilities** (see the navigation).
 
 <figure class="shot" markdown>
@@ -75,4 +75,4 @@ Do not load the file with the Plug-in Manager of Rhino. The packages for Rhino 8
 [Download the Grasshopper 2 examples (.zip)](files/opennestexamplesgh2.zip){ .md-button .md-button--primary }
 
 Unzip and open the example definitions in Grasshopper 2 (Rhino 9). Single files are listed on
-[Example files](example_files.md).
+[Example files](index.md).
