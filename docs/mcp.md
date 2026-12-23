@@ -155,7 +155,8 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 
 ??? plain "Session files (.pb)"
     The format of `session_py`, `session_rust` and `laika_cpp`, with the rules of the [web service](api/web_service.md). Closed polylines in a
-    group `sheets` are sheets, all others are parts. A result has a group for each sheet, and `cut lines 1`, `cut lines 2` with shared edges.
+    group `sheets` are sheets, all others are parts. A result has a group for each sheet, and `cut lines 1`, `cut lines 2` with shared edges. Black faces
+    below the outlines are only for viewing.
 
     A component of the type `opennest` holds settings as JSON:
 

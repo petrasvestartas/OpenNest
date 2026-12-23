@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import statistics
 import subprocess
 import sys
 from collections.abc import Awaitable
@@ -97,8 +98,10 @@ async def label(job: Job, placed: list[Placed], kind: str) -> labels.Labels:
         return [(x * scale, y * scale) for x, y in points]
 
     texts = labels.texts(job, placed, kind)
+    middle = math.sqrt(statistics.median(job.parts[p.part].polygon().area for p in placed)) * scale
     data = {
         "solver": "labels",
+        "height": 0.2 * middle,  # to be read on a picture of the whole sheet; parts with less room get a smaller text
         "parts": [{"outline": ring(p.outline), "holes": [ring(h) for h in p.holes], "marks": [ring(m) for m in p.marks]} for p in job.parts],
         "placements": [(p.part, p.sheet, p.x * scale, p.y * scale, math.radians(p.angle), text) for p, text in zip(placed, texts, strict=True)],
     }

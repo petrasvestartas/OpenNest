@@ -97,6 +97,7 @@ def test_session_py_reads_our_file_and_we_read_its_file(tmp_path):
     session = session_py.Session.pb_load(str(layout_file(tmp_path)))
     names = sorted(p.name for p in session.objects.polylines)
     assert names == sorted(["sheet", "sheet", "bar #0", "bar #0 mark", "bar #1", "bar #1 mark", "frame #0", "frame #0 hole"])
+    assert sorted(m.name for m in session.objects.meshes) == ["bar #0 face", "bar #1 face", "frame #0 face", "sheet face", "sheet face"]
     settings = next(c for c in session.objects.components if c.type_name == "opennest").extra
     assert settings["spacing"] == 1.0 and len(settings["placements"]) == 3
 
@@ -146,3 +147,37 @@ def test_turn_is_kept(tmp_path):
     path = tmp_path / "turn.pb"
     path.write_bytes(session.SerializeToString())
     assert drawing.arrange(drawing.read(path)).parts[0].turn == 90
+
+
+def test_parts_are_black_faces_with_open_holes(tmp_path):
+    path = layout_file(tmp_path)
+    session = pb.Session.FromString(path.read_bytes())
+    faces = {}
+    for data in session.objects.meshes:
+        mesh = pb.Mesh.FromString(data)
+        area = 0.0
+        for f in mesh.faces.values():
+            (ax, ay), (bx, by), (cx, cy) = [(mesh.vertices[k].x, mesh.vertices[k].y) for k in f.vertices]
+            turn = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+            assert turn > 0  # seen from above
+            area += turn / 2
+        x, y = [v.x for v in mesh.vertices.values()], [v.y for v in mesh.vertices.values()]
+        faces.setdefault(mesh.name, []).append((area, min(x), min(y), max(x), max(y), {v.z for v in mesh.vertices.values()}, mesh.objectcolor.r))
+    lines = {p.name: p for p in session.objects.polylines}
+    for name, area in (("bar #0", 200), ("bar #1", 200), ("frame #0", 40 * 40 - 20 * 20)):
+        ((found, *box, z, grey),) = faces[name + " face"]
+        c = lines[name].coords
+        assert found == pytest.approx(area) and box == pytest.approx([min(c[::3]), min(c[1::3]), max(c[::3]), max(c[1::3])])
+        assert max(z) < 0 and grey < 0.05 and lines[name].linecolor.r > 0.9
+    assert [f[0] for f in faces["sheet face"]] == pytest.approx([20000, 20000]) and all(f[6] > 0.9 for f in faces["sheet face"])
+    assert max(z for f in faces["sheet face"] for z in f[5]) < min(faces["bar #0 face"][0][5])
+    assert all(z == 0 for p in session.objects.polylines for z in p.coords[2::3])
+    shown = {c.name for g in session.tree.root.children for c in g.children}
+    assert {pb.Mesh.FromString(m).guid for m in session.objects.meshes} <= shown
+    assert "meshes" not in " ".join(drawing.arrange(drawing.read(path)).notes)
+
+
+def test_very_large_layout_has_only_outlines(tmp_path, monkeypatch):
+    monkeypatch.setattr("opennest_mcp.session_file.MAX_FACE_POINTS", 10)
+    path = layout_file(tmp_path)
+    assert not pb.Session.FromString(path.read_bytes()).objects.meshes and len(drawing.arrange(drawing.read(path)).parts) == 3

@@ -117,7 +117,7 @@ def _labels(data: dict, polyline: Callable) -> dict:
     names = [text for *_, text in data["placements"]]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # parts without room are told by what is missing in the answer
-        found = part_labels(nest_result(placements, geo, [(0.0, 0.0)] * count, count), names=names)
+        found = part_labels(nest_result(placements, geo, [(0.0, 0.0)] * count, count), names=names, height=data["height"], min_height=data["height"] / 7)
 
     def strokes(text: str) -> list:
         return [line.points for line in text_to_polylines(text)]
