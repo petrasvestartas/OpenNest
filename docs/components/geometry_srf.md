@@ -36,34 +36,11 @@ One component per group, each with its own **Rotations**, joined by [Merge](merg
     - [OpenNestCollision](opennest_collision.md) turns a part without a limit freely. Its **Rotations** option only sets the number of start angles; 1 = parts are not turned.
     - Release 2.96 and older ignore a single value for several parts: give one value per part.
 
-## Example file
+## Example files
 
-- [⬇ geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx) (Grasshopper 1)
-- [⬇ rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) (Grasshopper 1)
-
-??? note "Pictures from Rhino"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with Geometry (Surfaces) and OpenNestCollision](img/geometry_srf/geometry_surface_canvas.webp)](img/geometry_srf/geometry_surface_canvas.webp){ target=_blank }
-    <figcaption markdown>Planar surfaces go straight into Geometry (Surfaces). The options of the solver are open.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Ring segments nested on four sheets](img/geometry_srf/geometry_surface_rhino.webp)](img/geometry_srf/geometry_surface_rhino.webp){ target=_blank }
-    <figcaption markdown>The result in Rhino: ring segments lie inside each other. No **Offset** is set, so the parts nearly touch.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Rhino with 37 nested parts and the definition in Grasshopper 1](img/geometry_srf/rotation_workspace.webp)](img/geometry_srf/rotation_workspace.webp){ target=_blank }
-    <figcaption markdown>The whole workspace: the nested sheet in Rhino, the definition in Grasshopper.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with three Geometry (Surfaces) components, Merge and OpenNest2](img/geometry_srf/rotation_per_part_canvas.webp)](img/geometry_srf/rotation_per_part_canvas.webp){ target=_blank }
-    <figcaption markdown>Every group has its own Geometry (Surfaces) component with its own **Rotations**. [Merge](merge.md) joins them for one solver.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Plates in one direction, corner pieces at right angles, curved strips at any angle](img/geometry_srf/rotation_per_part_rhino.webp)](img/geometry_srf/rotation_per_part_rhino.webp){ target=_blank }
-    <figcaption markdown>The result in Rhino: the fixed plates all lie as drawn, the corner pieces turn by right angles, and the curved strips take any angle.</figcaption>
-    </figure>
+- [⬇ small_geometry_surface.ghx](files/geometry_srf/small_geometry_surface.ghx) (Grasshopper 1), the example above
+- [⬇ small_geometry_surface.ghz](files/examples_gh2/geometry_srf/small_geometry_surface.ghz) (Grasshopper 2), the example above
+- [⬇ geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx) (Grasshopper 1), the whole example
+- [⬇ small_rotation_per_part.ghx](files/geometry_srf/small_rotation_per_part.ghx) (Grasshopper 1), the example above
+- [⬇ small_rotation_per_part.ghz](files/examples_gh2/geometry_srf/small_rotation_per_part.ghz) (Grasshopper 2), the example above
+- [⬇ rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) (Grasshopper 1), the whole example

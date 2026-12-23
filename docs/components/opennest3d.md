@@ -57,18 +57,10 @@ One entry per copy.
 
 --8<-- "player_opennest3d.html"
 
-**Files to download:**
-
-- [⬇ opennest3d.ghx](files/opennest3d/opennest3d.ghx) (Grasshopper 1)
-
-Set **Run** to true to start.
-
-<figure class="shot" markdown>
-[![Grasshopper 1 definition with OpenNest3D](img/opennest3d/opennest3d_canvas.webp)](img/opennest3d/opennest3d_canvas.webp){ target=_blank }
-<figcaption markdown>Four meshes and a box go in. The panel **Quantities** says how many copies of each mesh to pack. Click a picture to see it in full size.</figcaption>
-</figure>
+- [⬇ small_opennest3d.ghx](files/opennest3d/small_opennest3d.ghx) (Grasshopper 1), the example above
+- [⬇ opennest3d.ghx](files/opennest3d/opennest3d.ghx) (Grasshopper 1), the whole example
 
 <figure class="shot" markdown>
 [![Blocks, cylinders and spheres packed at the bottom of a box](img/opennest3d/opennest3d_rhino.webp)](img/opennest3d/opennest3d_rhino.webp){ target=_blank }
-<figcaption markdown>16 parts at the bottom of the box. **Clearance** keeps them apart.</figcaption>
+<figcaption markdown>The result in Rhino.</figcaption>
 </figure>

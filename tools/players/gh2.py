@@ -27,9 +27,20 @@ OUT, FILES = os.path.join(ROOT, "docs", "assets", "players"), os.path.join(ROOT,
 Z = 2.5   # pixels per unit of the canvas
 NAMES = {"Outlines": "Parts"}   # ports with another name in Grasshopper 2
 OUTPUTS = {"All Geo": "All Geometry"}
-# whole example, and what a reader should know
+# whole example where it is not the file of the same name without small_
 MORE = {"opennest1": "opennest1/opennest1.ghz", "opennest2": "opennest2/opennest2.ghz", "opennest_collision": "opennest_collision/opennest_collsions.ghz",
         "opennest_constructive": "opennest_constructive/opennestconstructive.ghz", "cut_lines": "cut_lines/cut_lines.ghz"}
+
+
+def pair(one, two):
+    """For every port of Grasshopper 1 the place of the same port in Grasshopper 2: by name, the others by place."""
+    found = [next((k for k, b in enumerate(two) if b == a or b == NAMES.get(a) or b == OUTPUTS.get(a)), None) for a in one]
+    if len(set(found) - {None}) < len([f for f in found if f is not None]):   # the same name twice
+        found = [None] * len(one)
+    free = [k for k in range(len(two)) if k not in found]
+    if None in found and len(one) == len(two):
+        found = [f if f is not None else k if k in free else free[0] for k, f in enumerate(found)]
+    return found
 
 
 def sprite(name, tiles):
@@ -60,6 +71,13 @@ def knob(im):
 def split(out):
     """Borders and All Geometry of Grasshopper 2 are flat lists: outline, its holes, next outline. One branch per part, like Grasshopper 1."""
     borders, whole = ([i for b in out[k] for i in b["items"]] for k in (1, 2))
+    if len(whole) > len(borders):   # as many objects on every part, no holes
+        n, rest = divmod(len(whole), len(borders))
+        assert not rest and len(borders) == sum(len(b["items"]) for b in out[3]), "every part has the same number of objects"
+        out[1] = [{"path": f"{{{i};0}}", "items": [a]} for i, a in enumerate(borders)]
+        out[2] = [{"path": f"{{{i}}}", "items": whole[i * n:i * n + n]} for i in range(len(borders))]
+        out[6] = []
+        return
     assert len(borders) == len(whole), "every part has its outlines only"
     groups = []
     for a, b in zip(borders, whole):
@@ -85,9 +103,15 @@ def results(name, ids, folder, one):
             for n, i in ids.items():
                 o = {"name": nodes[n].name, "msg": "", "notes": []}
                 for key2, ports in (("in", nodes[n].ins), ("out", nodes[n].outs)):
-                    have = {p["name"]: p["data"] for p in two[i].get(key2, [])}
-                    names = [ghx.item(p, "Name") for p in ports] or [""]
-                    o[key2] = [[{"path": b["path"], "items": b["items"]} for b in have.get(NAMES.get(q, q), have.get(OUTPUTS.get(q, q), []))] for q in names]
+                    have = two[i].get(key2, [])
+                    at = pair([ghx.item(p, "Name") for p in ports], [p["name"] for p in have]) if ports else [0]
+                    o[key2] = [[{"path": b["path"], "items": b["items"]} for b in have[k]["data"]] if k is not None and k < len(have) else [] for k in at]
+                if nodes[n].name == "Geometry (Rhino)" and o["out"][1]:   # one branch per part, like Grasshopper 1
+                    lines, whole = ([i for b in o["out"][k] for i in b["items"]] for k in (1, 4))
+                    m = len(whole) // len(lines)
+                    assert len(whole) == m * len(lines), "every part has the same number of objects"
+                    o["out"][1] = [{"path": f"{{{k}}}", "items": [i]} for k, i in enumerate(lines)]
+                    o["out"][4] = [{"path": f"{{{k}}}", "items": whole[k * m:k * m + m]} for k in range(len(lines))]
                 if nodes[n].name.startswith("OpenNest") and nodes[n].name != "OpenNest1":
                     split(o["out"])
                 if nodes[n].name == "OpenNest1":
@@ -119,12 +143,36 @@ def results(name, ids, folder, one):
     return None if [{k: [v["sh"], v["p"]] for k, v in s["layouts"].items()} for s in own["solves"]] == mine else own
 
 
+def bridge(one, have):
+    """Leaves out the wires of objects that are missing in Grasshopper 2; what went through such an object goes straight on. New steps, if any."""
+    wires, steps = one["wires"], one["steps"]
+    if all(w[0] in have and w[2] in have for w in wires):
+        return None
+    keep, new = {}, []
+    for k, w in enumerate(wires):
+        if w[2] not in have:
+            continue
+        if w[0] not in have:
+            before = next((v for v in wires if v[2] == w[0]), None)
+            if before is None:
+                continue
+            w = [*before[:2], w[2], w[3], w[4]]
+        keep[k] = len(new)
+        new.append(w)
+    one["wires"] = new
+    steps = [s | {"add": [n for n in s["add"] if n in have], "w": [keep[w] for w in s["w"] if w in keep]} for s in steps]
+    assert all(s["add"] or s["w"] or s.get("run") for s in steps), "a step without anything to do"
+    return steps
+
+
 def make(name, folder, dumps):
     one = json.load(open(os.path.join(OUT, name + ".json"), encoding="utf-8"))
     jobs = json.load(open(os.path.join(folder, name + "_spec.json")))
     info = json.load(open(os.path.join(folder, name + ".json")))
-    nodes, tiles = [], []
-    for n, job in zip(one["nodes"], jobs["objects"], strict=True):
+    nodes, tiles, spots, by = [], [], {}, {j["id"]: j for j in jobs["objects"]}
+    one["nodes"] = [n for n in one["nodes"] if str(n["id"]) in by]   # some objects are not needed in Grasshopper 2
+    for n in one["nodes"]:
+        job = by[str(n["id"])]
         a, m = info[job["guid"]], {k: n[k] for k in ("id", "k", "nm", "nk", "d", "v", "lo", "hi", "wired") if k in n}
         x, y, w, h = a["pin"]["bounds"]
         m["b"] = [round(v, 1) for v in (x, y, w, h)]
@@ -133,11 +181,12 @@ def make(name, folder, dumps):
         if n["k"] == "comp":
             m["bar"] = round(x + w / 2, 1)
             for key in ("in", "out"):
-                old = {NAMES.get(p["n"], p["n"]): p for p in n[key]}
+                at = pair([p["n"] for p in n[key]], [p["name"] for p in a[key]])
+                spots[n["id"], key] = at
                 m[key] = []
-                for p in a[key]:
+                for k, p in enumerate(a[key]):
                     b, (gx, gy) = p["pin"]["bounds"], p["pin"]["inlet" if key == "in" else "outlet"]
-                    q = old.get(p["name"]) or {}
+                    q = n[key][at.index(k)] if k in at else {}
                     gy -= 3000 * round((b[1] - y) / 3000)   # the photos were taken with the objects 3000 apart
                     m[key].append({"n": p["name"], "y": round(gy, 1), "h": round(b[3], 1), "d": q.get("d") or p.get("info") or ""} | ({"v": q["v"]} if "v" in q else {}) | ({"h2": q["n"]} if q and q["n"] != p["name"] else {}))
         marks = []
@@ -165,23 +214,22 @@ def make(name, folder, dumps):
                     tiles.append((im.crop((x0, y0, x1, y1)), job["id"], text, dx + x0 / Z, dy + y0 / Z))
         nodes.append(m)
     place = {n["id"]: n for n in nodes}
-    old = {n["id"]: n for n in one["nodes"]}
+    steps = bridge(one, set(place))
 
     def port(node, key, k):
-        if key not in old[node]:
-            return 0
-        n = old[node][key][k]["n"]
-        return next(i for i, p in enumerate(place[node][key]) if p["n"] == NAMES.get(n, n) or p.get("h2") == n)
+        return spots[node, key][k] if (node, key) in spots else 0
     # the list outputs of a component are lists here, not trees; what a free parameter holds is the same in both
     two = json.load(open(os.path.join(dumps, f"{name}_{next(rhino_jobs.combos(name))[0]}.json"), encoding="utf-8"))
-    ids = {n["id"]: j["guid"] for n, j in zip(one["nodes"], jobs["objects"])}
+    ids = {n["id"]: by[str(n["id"])]["guid"] for n in one["nodes"]}
 
     def kind(a, k, was):
         return was if place[a]["k"] != "comp" else int(sum(len(b["items"]) for b in two[ids[a]]["out"][k]["data"]) > 1)
     wires = [[a, port(a, "out", ao), b, port(b, "in", bi), kind(a, port(a, "out", ao), k)] for a, ao, b, bi, k in one["wires"]]
     file = os.path.join("examples_gh2", rhino_jobs.JOBS[name][0][:-4] + ".ghz")
     assert os.path.exists(os.path.join(FILES, file)), file
-    return {"gh": 2, "file": file, "nodes": nodes, "wires": wires, "photo": sprite(name, tiles)} | ({"whole": "examples_gh2/" + MORE[name]} if name in MORE else {"whole": None}) | (results(name, ids, dumps, one) or {})
+    big = os.path.join("examples_gh2", MORE.get(name, rhino_jobs.JOBS[name][0].replace("small_", "", 1)[:-4] + ".ghz"))
+    out = {"gh": 2, "file": file, "nodes": nodes, "wires": wires, "photo": sprite(name, tiles), "whole": big if big != file and os.path.exists(os.path.join(FILES, big)) else None}
+    return out | ({"steps": steps} if steps else {}) | (results(name, ids, dumps, one) or {})
 
 
 if __name__ == "__main__":

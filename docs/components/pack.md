@@ -21,33 +21,9 @@ Lays objects flat in rows, one row per branch.
 | **Geo** (G) | Geometry | The objects, flat |
 | **Transformation** (T) | Transform | The move of each object |
 
-## Example file
+## Example files
 
-- [⬇ pack_objects.ghx](files/pack/pack_objects.ghx) (Grasshopper 1)
-- [⬇ pack_objects.ghz](files/examples_gh2/pack/pack_objects.ghz) (Grasshopper 2)
-
-??? note "Pictures from Rhino"
-
-    === "Grasshopper 1"
-
-        <figure class="shot" markdown>
-        [![Grasshopper 1 definition with Pack Objects](img/pack/pack_objects_canvas.webp)](img/pack/pack_objects_canvas.webp){ target=_blank }
-        <figcaption markdown>The objects go in with one plane each.</figcaption>
-        </figure>
-
-        <figure class="shot" markdown>
-        [![Panels in rows](img/pack/pack_objects_rhino.webp)](img/pack/pack_objects_rhino.webp){ target=_blank }
-        <figcaption markdown>The panels lie flat, one row per branch.</figcaption>
-        </figure>
-
-    === "Grasshopper 2"
-
-        <figure class="shot" markdown>
-        [![Grasshopper 2 definition with Pack Objects](img/pack/gh2_pack_objects_canvas.webp)](img/pack/gh2_pack_objects_canvas.webp){ target=_blank }
-        <figcaption markdown>The same in Grasshopper 2.</figcaption>
-        </figure>
-
-        <figure class="shot" markdown>
-        [![Panels in rows](img/pack/gh2_pack_objects_rhino.webp)](img/pack/gh2_pack_objects_rhino.webp){ target=_blank }
-        <figcaption markdown>The same panels in Rhino.</figcaption>
-        </figure>
+- [⬇ small_pack_objects.ghx](files/pack/small_pack_objects.ghx) (Grasshopper 1), the example above
+- [⬇ small_pack_objects.ghz](files/examples_gh2/pack/small_pack_objects.ghz) (Grasshopper 2), the example above
+- [⬇ pack_objects.ghx](files/pack/pack_objects.ghx) (Grasshopper 1), the whole example
+- [⬇ pack_objects.ghz](files/examples_gh2/pack/pack_objects.ghz) (Grasshopper 2), the whole example

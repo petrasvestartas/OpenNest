@@ -26,19 +26,9 @@ Makes parts from Rhino objects. One layer holds the outlines, everything else mo
 | **Groups** | Integer | Rhino groups of each part |
 | **All** | Geometry | All objects of each part |
 
-## Example file
+## Example files
 
-- [⬇ rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) (Rhino model)
-- [⬇ rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) (Grasshopper 1)
-
-??? note "Pictures from Rhino"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with Geometry (Rhino)](img/geometry_rhino/rhino_objects_canvas.webp)](img/geometry_rhino/rhino_objects_canvas.webp){ target=_blank }
-    <figcaption markdown>Open the Rhino model first. **Layer** names the layer of the outlines, **Guid** holds the referenced objects.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![One closed outline from the Rhino model](img/geometry_rhino/rhino_objects_rhino.webp)](img/geometry_rhino/rhino_objects_rhino.webp){ target=_blank }
-    <figcaption markdown>The outline that the component found on the layer, ready for a solver. [Merge](merge.md) shows two of these components in a complete nest.</figcaption>
-    </figure>
+- [⬇ rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) (Rhino model, open it first)
+- [⬇ small_geometry_rhino.ghx](files/geometry_rhino/small_geometry_rhino.ghx) (Grasshopper 1), the example above
+- [⬇ small_geometry_rhino.ghz](files/examples_gh2/geometry_rhino/small_geometry_rhino.ghz) (Grasshopper 2), the example above
+- [⬇ rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) (Grasshopper 1), the whole example

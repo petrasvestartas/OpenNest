@@ -28,46 +28,18 @@ Cuts a line that two parts share only once. Nest with **Offset** 0, then wire **
 
 ## Which solver
 
-Start with OpenNest2, **Rotations** 4 for right angles. Length saved, mean of ten seeds:
+OpenNest2 or OpenNestConstructive: their parts touch exactly. Length saved, mean of ten seeds, smallest and largest in brackets:
 
 | Parts | OpenNest2 | OpenNestConstructive | OpenNestCollision |
 | --- | --- | --- | --- |
-| Rectangles | 38.6 % | 35.8 % | 18.3 % |
-| Trapezoids | 31.4 % | 32.3 % | 8.0 % |
-| Mixed parts | 27.8 % | 25.4 % | 1.2 % |
-| Triangles | 25.2 % | 22.2 % | 0 % |
-| Curved parts | 9.0 % | 9.4 % | 1.3 % |
+| Rectangles | 50.1 % (50.1 to 50.1) | 52.8 % (51.5 to 53.9) | 43.4 % (35.5 to 47.2) |
+| Notched | 36.0 % (35.0 to 36.9) | 34.2 % (32.6 to 36.2) | 18.7 % (14.6 to 28.6) |
+| Frames | 32.4 % (32.1 to 32.4) | 30.7 % (28.2 to 31.6) | 16.9 % (9.6 to 27.5) |
+| Mixed | 31.2 % (29.4 to 32.6) | 26.8 % (24.3 to 29.6) | 13.1 % (2.3 to 19.8) |
+| Triangles | 31.0 % (25.0 to 39.3) | 30.0 % (26.0 to 34.0) | 12.1 % (5.5 to 20.5) |
+| Curved | 0.5 % (0.3 to 0.8) | 0.5 % (0.2 to 0.8) | 0.1 % (0.0 to 0.2) |
 
-??? note "All measurements and limits"
-
-    Parts that touch on sheets of 1200 x 800 mm, lines on the sheet edge **not** left out. OpenNest2: 4 rotations, Gravity, 12 iterations. OpenNestConstructive: 10 seconds.
-
-    Smallest and largest saving of ten seeds:
-
-    | Parts | OpenNest2 | OpenNestConstructive | OpenNestCollision | OpenNestCollision, Tolerance 0.5 mm |
-    | --- | --- | --- | --- | --- |
-    | Rectangles | 38.6 % (38.6 to 38.6) | 35.8 % (34.6 to 37.3) | 18.3 % (5.1 to 29.0) | 21.7 % (14.2 to 29.0) |
-    | Trapezoids | 31.4 % (31.4 to 31.4) | 32.3 % (27.1 to 38.2) | 8.0 % (0 to 20.7) | 16.9 % (5.5 to 27.1) |
-    | Mixed parts | 27.8 % (26.1 to 28.2) | 25.4 % (22.4 to 28.6) | 1.2 % (0 to 2.3) | 5.9 % (2.3 to 10.5) |
-    | Triangles | 25.2 % (24.5 to 27.9) | 22.2 % (22.1 to 22.4) | 0 % | 2.0 % (0 to 4.4) |
-    | Curved parts | 9.0 % (8.2 to 9.7) | 9.4 % (7.6 to 12.0) | 1.3 % (0.2 to 3.0) | 4.3 % (2.8 to 6.0) |
-
-    Starts, mean of the same runs:
-
-    | Parts | Before | OpenNest2 | OpenNestConstructive |
-    | --- | --- | --- | --- |
-    | Rectangles | 40 | 19.0 | 31.8 |
-    | Trapezoids | 26 | 14.0 | 21.5 |
-    | Mixed parts | 40 | 31.3 | 34.2 |
-    | Triangles | 36 | 10.4 | 11.0 |
-    | Curved parts | 30 | 27.8 | 24.3 |
-
-    - A shared line saves at most half of the length. Time also depends on starts and empty moves.
-    - More rotations are not better: with 8, trapezoids fell from 31.4 % to 24.7 %.
-    - **Packing** Squeeze saved more on triangles (36.0 %) and mixed parts (30.9 %), Box on trapezoids (34.7 %). One seed each.
-    - Curves share a line only where both have the same whole arc.
-    - Three or more nearly parallel lines with gaps close to Tolerance are not always joined.
-    - Overlapping parts are not repaired.
+Gap 0, lines on the sheet edge left out. Curved parts share almost nothing. For the jobs see [Which solver?](which_solver.md)
 
 ## Example file
 

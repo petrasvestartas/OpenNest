@@ -24,38 +24,14 @@ Unrolls bent plates and boxes flat, with the curves, points and text on them.
 | **TextDotsLocation** (TXT L) | Generic | Places of the labels |
 | **TextDots** (TXT) | Generic | Labels |
 
-## Example file
+## Example files
 
-- [⬇ unroll.ghx](files/unroll/unroll.ghx) (Grasshopper 1)
-- [⬇ unroll.ghz](files/examples_gh2/unroll/unroll.ghz) (Grasshopper 2)
+- [⬇ small_unroll.ghx](files/unroll/small_unroll.ghx) (Grasshopper 1), the example above
+- [⬇ small_unroll.ghz](files/examples_gh2/unroll/small_unroll.ghz) (Grasshopper 2), the example above
+- [⬇ unroll.ghx](files/unroll/unroll.ghx) (Grasshopper 1), the whole example
+- [⬇ unroll.ghz](files/examples_gh2/unroll/unroll.ghz) (Grasshopper 2), the whole example
 
-??? note "Pictures from Rhino"
-
-    === "Grasshopper 1"
-
-        <figure class="shot" markdown>
-        [![Grasshopper 1 definition with three Unroll examples](img/unroll/unroll_canvas.webp)](img/unroll/unroll_canvas.webp){ target=_blank }
-        <figcaption markdown>Three examples in one file: a box, many folded plates that are packed after unrolling, and text that is unrolled with its plate.</figcaption>
-        </figure>
-
-        <figure class="shot" markdown>
-        [![A box and its flat pattern](img/unroll/unroll_rhino.webp)](img/unroll/unroll_rhino.webp){ target=_blank }
-        <figcaption markdown>The box and its flat pattern beside it.</figcaption>
-        </figure>
-
-        <figure class="shot" markdown>
-        [![Rows of flat plates](img/unroll/unroll_many_rhino.webp)](img/unroll/unroll_many_rhino.webp){ target=_blank }
-        <figcaption markdown>The second example: all plates unrolled and laid out with [Pack Objects](pack.md).</figcaption>
-        </figure>
-
-    === "Grasshopper 2"
-
-        <figure class="shot" markdown>
-        [![Grasshopper 2 definition with three Unroll examples](img/unroll/gh2_unroll_canvas.webp)](img/unroll/gh2_unroll_canvas.webp){ target=_blank }
-        <figcaption markdown>The same in Grasshopper 2.</figcaption>
-        </figure>
-
-        <figure class="shot" markdown>
-        [![A box and its flat pattern](img/unroll/gh2_unroll_rhino.webp)](img/unroll/gh2_unroll_rhino.webp){ target=_blank }
-        <figcaption markdown>The box and its flat pattern beside it.</figcaption>
-        </figure>
+<figure class="shot" markdown>
+[![A box and its flat pattern in Rhino](img/unroll/unroll_rhino.webp)](img/unroll/unroll_rhino.webp){ target=_blank }
+<figcaption markdown>The whole example: a box and its flat pattern.</figcaption>
+</figure>
