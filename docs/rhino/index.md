@@ -90,7 +90,7 @@ Plates out of a model get the same number in the model.
 Parts without room for a label are listed in the command line. See [Label](../components/label.md).
 
 **Rest** (Off / On, default Off) draws what is left of every sheet on the layer `opennest_rest`. Pick such a rest as a sheet in the next
-job: sheets on this layer are used once and before the others. See [Offcuts first](../components/offcuts.md).
+job: sheets on this layer are used once and before the others, also with Fit = OneSheet. Delete a rest from the layer once it is cut. See [Offcuts first](../components/offcuts.md).
 
 ### Engine = NFP (no‑fit‑polygon + genetic algorithm)
 

@@ -61,7 +61,7 @@ namespace opennest_commands
             bool IsRest(Pick p) => p.Attr != null && doc.Layers.FindIndex(p.Attr.LayerIndex)?.Name == RestLayer;
             sheetPicks = sheetPicks.OrderBy(p => IsRest(p) ? 0 : 1).ToList();
             int offcuts = sheetPicks.Count(p => IsRest(p) && GeometryToOutlines(p.Geom).Count > 0);
-            if (offcuts > 0) RhinoApp.WriteLine($"OpenNest: {offcuts} offcut(s) from the layer {RestLayer}, used once and before the other sheets.");
+            if (offcuts > 0) RhinoApp.WriteLine($"OpenNest: {offcuts} offcut(s) from the layer {RestLayer}, used once and before the other sheets. They stay on that layer: delete them there once they are cut.");
             var sheetObjs = sheetPicks.Select(p => GeometryToOutlines(p.Geom)).Where(o => o.Count > 0).ToList();
             if (sheetObjs.Count == 0) { RhinoApp.WriteLine("OpenNest: no closed sheet outlines."); return Result.Failure; }
 
@@ -205,8 +205,9 @@ namespace opennest_commands
                 if (s_engine == COLLISION)
                 {
                     var col = new opennest_2.NpRun();
+                    // An offcut is only the beginning: with offcuts the parts always go on to the next sheet.
                     col.SetParameters(new List<double> { s_colRot, s_colSeed, s_colStarts }, s_colIter, partHolesMode: s_colHoles,
-                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 ? 1 : 0);
+                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 && offcuts == 0 ? 1 : 0);
                     run = col;
                 }
                 else
