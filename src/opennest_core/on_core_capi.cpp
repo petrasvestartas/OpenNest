@@ -10,6 +10,7 @@
 #include "cut_lines.h"
 #include "inscribed_circle.h"
 #include "nest_job.h"
+#include "nest_report.h"
 #include "oriented_box.h"
 #include "outline_simplify.h"
 #include "part_labels.h"
@@ -36,7 +37,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 6; }
+ON_API int on_core_version(void) { return 7; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -494,6 +495,105 @@ ON_API int on_labels_beside(int part_count, const int* line_counts, const int* s
     }
     return static_cast<int>(taken.size());
 } catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
+// ---- report ------------------------------------------------------------------------------------------
+
+namespace {
+
+std::vector<PartRings> rings_of(int count, const int* line_counts, const int* sizes, const double* xy) {
+    std::vector<PartRings> out;
+    for (LabelPart& part : label_parts(count, line_counts, sizes, xy, nullptr)) out.push_back(std::move(part.rings));
+    return out;
+}
+
+double line_length(const std::vector<double>& p) {
+    double sum = 0;
+    for (size_t i = 2; i + 1 < p.size(); i += 2) sum += std::hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+    return sum;
+}
+
+on_sheet_report to_c(const SheetReport& s) {
+    return {s.width, s.height, s.area, s.part_area, s.free_x, s.free_y, s.free_width, s.free_height, s.cut_length, s.parts, s.starts};
+}
+
+SheetReport from_c(const on_sheet_report& s) {
+    return {s.width, s.height, s.area, s.part_area, s.free_x, s.free_y, s.free_width, s.free_height, s.cut_length, s.parts, s.starts};
+}
+
+} // namespace
+
+ON_API int on_nest_report(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* part_sheets,
+                          int sheet_count, const int* sheet_line_counts, const int* sheet_sizes, const double* sheet_xy,
+                          int cut_count, const int* cut_sizes, const double* cut_xy, on_sheet_report* out, int* out_sheets,
+                          on_sheet_report* total) try {
+    if (part_count < 0 || sheet_count < 0 || (part_count > 0 && (!line_counts || !sizes || !xy))) return ON_ERR_INPUT;
+    if (sheet_count > 0 && (!sheet_line_counts || !sheet_sizes || !sheet_xy || !out)) return ON_ERR_INPUT;
+    if (cut_count > 0 && (!cut_sizes || !cut_xy)) return ON_ERR_INPUT;
+    const auto parts = rings_of(part_count, line_counts, sizes, xy);
+    const auto sheets = rings_of(sheet_count, sheet_line_counts, sheet_sizes, sheet_xy);
+    const std::vector<int> one(std::max(0, cut_count), 1);
+    const auto cuts = rings_of(std::max(0, cut_count), one.data(), cut_sizes, cut_xy);
+
+    std::vector<SheetReport> reports(sheet_count);
+    std::vector<std::vector<const PartRings*>> on(sheet_count);
+    int placed = 0;
+    for (int i = 0; i < part_count; i++) {
+        const int s = part_sheets ? std::max(-1, part_sheets[i]) : sheet_around(sheets, parts[i]);
+        if (s >= sheet_count) return ON_ERR_INPUT;
+        if (out_sheets) out_sheets[i] = s;
+        if (s < 0) continue;
+        placed++;
+        on[s].push_back(&parts[i]);
+        reports[s].parts++;
+        reports[s].part_area += material_area(parts[i]);
+        if (cut_count >= 0) continue;
+        for (std::vector<double> ring : parts[i]) {
+            if (ring.size() < 4) continue;
+            ring.insert(ring.end(), {ring[0], ring[1]});
+            reports[s].cut_length += line_length(ring);
+            reports[s].starts++;
+        }
+    }
+    for (const PartRings& cut : cuts) {
+        const int s = sheet_around(sheets, cut);
+        if (s < 0 || cut[0].size() < 4) continue;
+        reports[s].cut_length += line_length(cut[0]);
+        reports[s].starts++;
+    }
+    for (int s = 0; s < sheet_count; s++) {
+        double x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
+        for (const auto& ring : sheets[s])
+            for (size_t i = 0; i + 1 < ring.size(); i += 2) {
+                x0 = std::min(x0, ring[i]); x1 = std::max(x1, ring[i]);
+                y0 = std::min(y0, ring[i + 1]); y1 = std::max(y1, ring[i + 1]);
+            }
+        if (x1 > x0) { reports[s].width = x1 - x0; reports[s].height = y1 - y0; }
+        reports[s].area = material_area(sheets[s]);
+        free_rectangle(sheets[s], on[s], reports[s]);
+        out[s] = to_c(reports[s]);
+    }
+    if (total) *total = to_c(report_total(reports));
+    return placed;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_report_text(int kind, int sheet_count, const on_sheet_report* sheets, int part_count, const int* part_groups,
+                          const int* part_sheets, int group_count, const char* names, int first_sheet, int max_out, char* out) try {
+    if (kind < 0 || kind > 2 || sheet_count < 0 || part_count < 0 || group_count < 0 || (sheet_count > 0 && !sheets)
+        || (part_count > 0 && (!part_groups || !part_sheets)) || (group_count > 0 && !names)) return ON_ERR_INPUT;
+    ReportText r;
+    for (int s = 0; s < sheet_count; s++) r.sheets.push_back(from_c(sheets[s]));
+    r.groups.assign(part_groups, part_groups + part_count);
+    r.on_sheet.assign(part_sheets, part_sheets + part_count);
+    for (int g : r.groups) if (g < 0 || g >= group_count) return ON_ERR_INPUT;
+    for (int& s : r.on_sheet) { if (s >= sheet_count) return ON_ERR_INPUT; s = std::max(-1, s); }
+    for (int g = 0; g < group_count; g++) { r.names.emplace_back(names); names += r.names.back().size() + 1; }
+    r.first_sheet = first_sheet;
+    const std::string text = kind == 2 ? report_csv(r) : report_lines(r, kind == 0);
+    const int size = static_cast<int>(text.size());
+    if (size > max_out || !out) return -size;
+    std::copy(text.begin(), text.end(), out);
+    return size;
+} catch (...) { return ON_ERR_SOLVE; }
 
 // ---- tidy layouts ------------------------------------------------------------------------------------
 
