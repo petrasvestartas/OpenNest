@@ -1,6 +1,6 @@
 # 08 · Text (font)
 
-Render a label to single-stroke engraving polylines using the bundled OpenNest VDA font.
+Text as single lines for engraving.
 
 Project: [Download `08_text.zip`](downloads/08_text.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 
@@ -10,12 +10,12 @@ using System;
 using System.Runtime.InteropServices;
 
 static class Program {
-    [DllImport("nfp_nest", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-    static extern int nfp_text_to_polylines(string text, double height, int font, double spacing,
+    [DllImport("nfp_nest", CallingConvention = CallingConvention.Cdecl)]
+    static extern int nfp_text_to_polylines([MarshalAs(UnmanagedType.LPUTF8Str)] string text, double height, int font, double spacing,
         int max_strokes, int[] vcount, int max_points, double[] xy, out int total);
 
     static void Main() {
-        string text = "compas_nest\n0 1 2 3";
+        string text = "OpenNest\n0 1 2 3";
         double height = 10.0;
         int    font   = 0;                               // 0 = regular, 1 = bold
 

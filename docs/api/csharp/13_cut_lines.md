@@ -1,8 +1,6 @@
 # 13 · Zero distance and common cut lines
 
-Nest parts without a gap, then turn them into cutting lines with `on_cut_lines`: a line that two parts share is cut only once, and nothing is cut on the edge of the sheet.
-
-The function belongs to the shared core inside `nfp_nest`. What to know before you use it, for example about the kerf: [Cut Lines](../../components/cut_lines.md).
+Parts without a gap: a line that two parts share is cut once.
 
 Project: [Download `13_cut_lines.zip`](downloads/13_cut_lines.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

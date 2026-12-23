@@ -1,17 +1,17 @@
 # Bounding Box Edges
 
-Gives the two base edges of the bounding box, for example for dimensions.
+Gives the two base edges of the bounding box, for example for dimensions. Grasshopper 1 only.
 
 --8<-- "player_bounding_box_edges.html"
 
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **G** (Geo) | Geometry | item | Any object |
 | **P** (Plane) | Plane | item | Direction of the box. Empty = world axes. |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -21,11 +21,8 @@ Gives the two base edges of the bounding box, for example for dimensions.
 | **D1** (Dist1) | Number | Length of the second edge |
 | **B** (Box) | Box | The box |
 
-## Example files
+<div class="files" markdown>
 
-- [⬇ bounding_box_edges.ghx](files/bbox_edges/bounding_box_edges.ghx) (Grasshopper 1)
+<b>Example</b> [Grasshopper 1](files/bbox_edges/bounding_box_edges.ghx){ title="bounding_box_edges.ghx" }
 
-<figure class="shot" markdown>
-[![A block in its bounding box with two pink edges](img/bbox_edges/bounding_box_edges_rhino.webp)](img/bbox_edges/bounding_box_edges_rhino.webp){ target=_blank }
-<figcaption markdown>The object, its box and the two edges in Rhino.</figcaption>
-</figure>
+</div>

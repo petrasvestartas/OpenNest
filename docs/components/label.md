@@ -4,7 +4,7 @@ Writes the number or the name of every part inside the part, clear of holes and 
 
 --8<-- "player_label.html"
 
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Writes the number or the name of every part inside the part, clear of holes and 
 | **Smallest** | Number | item | Smallest text height in model units. Parts without room for it get no label. 0 = a quarter of Size. _Default: 0._ |
 | **Beside** | Boolean | item | For parts that are too small. False = no label, and a remark names them. True = the label in the free space next to the part; look whether it is still on the sheet. _Default: False._ |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -24,46 +24,15 @@ Writes the number or the name of every part inside the part, clear of holes and 
 | **Planes** | Plane | Middle and reading direction of every text, for another font. |
 | **Heights** | Number | Height of every text, in model units. |
 
-The [Rhino command](../rhino/index.md) has the option **Labels**.
+## Good to know { .fold }
 
-## Example
+- Without **Names** a label is the number of the part, then of the copy, both from 0.
+- The [Rhino command](../rhino/index.md) has the option **Labels**.
 
-**Files to download:**
+<div class="files" markdown>
 
-- [⬇ small_label.ghx](files/label/small_label.ghx) (Grasshopper 1)
-- [⬇ small_label.ghz](files/examples_gh2/label/small_label.ghz) (Grasshopper 2)
-- Whole example: [label.ghx](files/label/label.ghx), [label.ghz](files/examples_gh2/label/label.ghz)
+<b>Example</b> [Grasshopper 1](files/label/small_label.ghx){ title="small_label.ghx" } [Grasshopper 2](files/examples_gh2/label/small_label.ghz){ title="small_label.ghz" }
 
-=== "Grasshopper 1"
+<b>Larger example</b> [Grasshopper 1](files/label/label.ghx){ title="label.ghx" } [Grasshopper 2](files/examples_gh2/label/label.ghz){ title="label.ghz" }
 
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition: Sheets and Geometry, OpenNest2, a panel with names and Label](img/label/label_canvas.webp)](img/label/label_canvas.webp){ target=_blank }
-    <figcaption markdown>**Geometry** goes to the solver and to Label, **Transforms** from the solver to Label.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![A sheet of black parts, each with its name in white](img/label/label_rhino.webp)](img/label/label_rhino.webp){ target=_blank }
-    <figcaption markdown>The result in Rhino.</figcaption>
-    </figure>
-
-=== "Grasshopper 2"
-
-    <figure class="shot" markdown>
-    [![The same definition in Grasshopper 2](img/label/gh2_label_canvas.webp)](img/label/gh2_label_canvas.webp){ target=_blank }
-    <figcaption markdown>Grasshopper 2.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![The result of Grasshopper 2 in Rhino](img/label/gh2_label_rhino.webp)](img/label/gh2_label_rhino.webp){ target=_blank }
-    <figcaption markdown>The result in Rhino.</figcaption>
-    </figure>
-
-The whole example, round and pointed parts, with names and without. Without names a label is the number of the part, then of the copy, both from 0.
-
-<figure class="shot" markdown>
-[![A sheet of black round and pointed parts, each with its name in white](img/label/label_names_rhino.webp)](img/label/label_names_rhino.webp){ target=_blank }
-</figure>
-
-<figure class="shot" markdown>
-[![The same sheet with part and copy numbers](img/label/label_numbers_rhino.webp)](img/label/label_numbers_rhino.webp){ target=_blank }
-</figure>
+</div>

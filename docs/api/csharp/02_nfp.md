@@ -1,6 +1,6 @@
 # 02 · NFP + GA
 
-Nest parts into a sheet with the NFP + genetic-algorithm engine (handles concave parts + holes).
+Nest with the no-fit polygon solver of OpenNest1 and OpenNest2.
 
 Project: [Download `02_nfp.zip`](downloads/02_nfp.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

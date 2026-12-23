@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using NestPhysics;
 using OpenNestCore;
 
@@ -45,14 +44,6 @@ namespace opennest_2
         // It is still read (and discarded) rather than deleted because it is the engine's tripwire for a
         // post-pass moving a part AFTER the demotion — the sheet-id renumbering did exactly that.
 
-        // Declared here rather than in NestPhysicsWrapper so this diagnostic stays self-contained: an
-        // older nest_physics.dll without the export throws EntryPointNotFoundException on first call,
-        // which ReadQuality swallows (QAvailable stays false and no message is shown).
-        [System.Runtime.InteropServices.DllImport("nest_physics",
-            CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
-        private static extern int np_last_quality(out int overlapPairs, out int outOfBounds,
-                                                  out int unplaced, out int cancelled, out int demoted);
-
         // Accumulate the engine's verdict for the solve that just finished (batch mode sums its batches).
         //
         // np_last_quality reports whichever solve wrote the engine's globals LAST — the verdict is
@@ -66,7 +57,7 @@ namespace opennest_2
         {
             try
             {
-                np_last_quality(out int ovl, out int _oob, out int _unp, out int can, out int dem);
+                NestPhysicsWrapper.np_last_quality(out int ovl, out int _oob, out int _unp, out int can, out int dem);
                 QOverlapPairs += ovl; QDemoted += dem; QCancelled |= (can != 0);
                 QAvailable = true;
             }
@@ -84,6 +75,7 @@ namespace opennest_2
         private readonly List<Batch> _batches = new List<Batch>();
         private NpParams _np;
         protected override int TidyRotations { get { return 0; } }
+        protected override bool FillHoles { get { return _np.part_holes_mode != 0; } }
         private long _finishedRounds = 0;
 
         public long TotalBudget { get { return _np.iter_budget * Math.Max(1, _np.n_starts) * BatchCount; } }
@@ -163,7 +155,7 @@ namespace opennest_2
                 CurBatch = b;
                 int sheets_used, overlaps = QOverlapPairs, demoted = QDemoted;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
-                rc = np_nest(batch.input.part_count, batch.input.part_sizes, batch.input.part_xy, batch.input.part_rotations,
+                rc = NestPhysicsWrapper.np_nest(batch.input.part_count, batch.input.part_sizes, batch.input.part_xy, batch.input.part_rotations,
                              batch.input.sheet_count, batch.input.sheet_sizes, batch.input.sheet_xy, batch.input.sheet_hole_counts,
                              batch.input.sheet_hole_sizes, batch.input.sheet_hole_xy, batch.input.part_hole_counts,
                              batch.input.part_hole_sizes, batch.input.part_hole_xy, ref batch.parameters,
@@ -181,14 +173,6 @@ namespace opennest_2
             }
             Finish();
         }
-
-        // NestPhysicsWrapper.np_nest for input arrays that the job holds.
-        [DllImport("nest_physics", CallingConvention = CallingConvention.Cdecl)]
-        private static extern int np_nest(int part_count, IntPtr part_vertex_counts, IntPtr part_xy, IntPtr part_rotations,
-            int sheet_count, IntPtr sheet_outer_vertex_counts, IntPtr sheet_outer_xy, IntPtr sheet_hole_counts,
-            IntPtr hole_vertex_counts, IntPtr hole_xy, IntPtr part_hole_counts, IntPtr part_hole_vertex_counts,
-            IntPtr part_hole_xy, ref NpParams parameters, [In, Out] double[] out_tx, [In, Out] double[] out_ty,
-            [In, Out] double[] out_angle, [In, Out] int[] out_sheet_id, out int out_n_sheets);
 
         protected override List<PlacedCopy> LiveLayout()
         {

@@ -26,7 +26,7 @@ Each engine is a standalone CMake project. The top‑level `CMakeLists.txt` supe
 (`nfp_nest`, `nest_physics`, `nest_constructive`, `nest_spectral`) in one shot — each into its own
 `src/<engine>/build/Release/`, which is where `opennest_2.csproj` looks for them (it warns if
 `nest_spectral` is missing). You can still configure and build any one engine on its own; see
-[Build & Publish §3](https://petrasvestartas.github.io/OpenNest/developing/#3-build-the-native-engines).
+[Build & Publish §3](../DEVELOPING.md#3-build-the-native-engines).
 
 **Windows (x64):**
 

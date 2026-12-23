@@ -76,6 +76,12 @@ def tests(full, base):
         ["constructive"], []
     yield "constructive jobs", [[*PY, "src/opennest_core/tests/constructive_job_test.py", nfp,
                                  str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
+    constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))
+    api = ["nfp", "physics", "constructive"]
+    # one command after the other: they share build folders
+    yield "C# API", [[*PY, "tools/api_test/api_test.py"], [*PY, "tools/api_test/nesting_test.py", nfp, physics, constructive],
+                     *([[*PY, "tools/api_test/examples_test.py", nfp, physics, constructive, spectral]] if full else [])], \
+        api + (["spectral"] if full else []), [".NET SDK", "shapely"]
     validation = ROOT / "tools" / "validation"
     if validation.exists():
         yield "layout validator", [[*PY, str(validation / "test_layout_validator.py")]], [], ["numpy"]
@@ -97,6 +103,8 @@ def tests(full, base):
 
 
 def missing(need):
+    if need == ".NET SDK":      # also found by its folder alone
+        return not shutil.which("dotnet") and not Path(os.environ.get("DOTNET_ROOT") or "-", "dotnet" + EXE).exists()
     return importlib.util.find_spec(need) is None
 
 

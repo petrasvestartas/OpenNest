@@ -7,9 +7,7 @@ using Grasshopper.Kernel.Types;
 
 namespace opennest_2
 {
-    // The three choices of Input Order, with the numbers of the engine. One text for all interfaces.
-    public enum PartOrder { Off = 0, Loose = 1, Strict = 2 }
-
+    // Names and texts of PartOrder (nest_lib/OpenNestCore/Nesting.cs), the same for all interfaces.
     public static class PartOrders
     {
         public static readonly string[] Names = { "Off", "Loose", "Strict" };

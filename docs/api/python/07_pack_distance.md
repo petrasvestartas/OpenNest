@@ -1,9 +1,12 @@
-# 07 · Pack (distance)
+# Pack (distance)
 
-Pack parts by row width with `pack(..., max_width=...)`: a row fills up to the given distance, then the next
-element wraps to a new row (`columns` is ignored in this mode).
+`pack(..., max_width=...)` starts a new row at a given width.
 
-Project: [Download `07_pack_distance.zip`](downloads/07_pack_distance.zip) — standalone (`run.bat` / `run.command` `pip install` compas_nest and run it). Or paste into the Rhino 8 **Script Editor** (Python 3) — `# r: compas_nest` installs it on first **Run**. [compas_nest source](https://github.com/petrasvestartas/compas_nest/blob/main/examples/07_pack_distance.py)
+<div class="files" markdown>
+
+<b>Download</b> [Project with script](downloads/07_pack_distance.zip){ title="07_pack_distance.zip" }
+
+</div>
 
 ```python
 #! python3

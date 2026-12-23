@@ -8,6 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
+  overview of all components. The guide for developers is now [DEVELOPING.md](DEVELOPING.md).
 - Grasshopper 2: the icons are black, as in Grasshopper 1 (white on a dark theme). They were grey.
 - [Offcuts first](docs/components/offcuts.md): **Nest Report** has a new output **Rest**, what is left of every sheet behind one straight cut.
   **Sheets** has a new input **Offcuts**: each is used once and before the other sheets. In Grasshopper 1, zoom in and click + on a
@@ -16,6 +18,13 @@ GitHub Releases. Each entry describes what the release actually changed.
   and before the others.
 - OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
   sheets had to be the same rectangle.
+- C#: the class [`Nesting`](docs/api/csharp/index.md) nests with all three solvers, without Rhino and Grasshopper: spacing, margin, holes,
+  rotation limits, order of parts, rest of a sheet, report and cut lines. For other programs it is the small library `src/opennest_net`.
+- C#: every function, struct and option of the C API is declared and public, for example the later fields of `NfpOptions` (`exactFit`,
+  `tidy`, `skipHoles`), `np_nest_multi`, `on_tidy_layout` and names for all values of `NcParams.flags`.
+- Fixed: with Element Holes Off, OpenNestCollision and OpenNestConstructive could still put loose parts into the holes of others at the
+  end of the solve. With holes off, the last tidying step is now left out for jobs that have parts with holes.
+- Fixed: OpenNestCollision with Fit "All parts (group & fill)" could end the whole program when one small part was left over.
 - `opennest-mcp` 0.4.1: the SVG written beside a `.pb` file is now a picture for the browser: solid black parts, all sheets, fitted to the
   window. An SVG that you ask for by name is still the drawing to cut. `svg_style` chooses, and the answer says which one it is.
 - C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 10).
