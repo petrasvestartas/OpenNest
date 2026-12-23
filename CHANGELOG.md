@@ -21,6 +21,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Documentation corrected: a seed of OpenNestCollision gives the same layout only with the same number of processor cores.
 - OpenNest3D: parts no longer overlap and always keep the **Clearance**, also to the walls. Before, round, slanted and thin parts could reach
   into each other or through a wall, by more than a voxel. Such parts now need a little more room; boxes of whole voxels pack as before.
+- Package manager: OpenNest is found by laser, cnc, cutting, sheet, true shape and similar words, with a longer description.
 
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how

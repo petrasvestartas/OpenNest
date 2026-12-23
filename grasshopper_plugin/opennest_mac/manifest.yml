@@ -3,7 +3,10 @@ name: OpenNest
 version: 2.100.0.0
 authors:
 - Petras Vestartas
-description: 2D Polygonal Nesting
+description: >
+  Nesting for laser, CNC and sheet cutting in Rhino and Grasshopper. Places any shape, with holes, on sheets of any shape.
+  Three solvers, rotation limits per part, fixed order, shared cut lines, 3D packing. Free and open source.
+  Examples and guide at https://petrasvestartas.github.io/OpenNest/
 url: https://ko-fi.com/petrasvestartas
 # ASCII only below: the publish workflow rewrites this file every release with a regex + Set-Content.
 # Grasshopper's Package Restore looks a missing plug-in up by name, then by plug-in ID. Our name never matches
@@ -16,4 +19,22 @@ url: https://ko-fi.com/petrasvestartas
 keywords:
 - guid:69663e7d-f412-4b90-ba83-520c906eaeec
 - guid:73f7a328-a594-3f93-c813-5f3cfb67e447
+- nesting
+- nest
+- packing
+- laser
+- laser cutting
+- cnc
+- cutting
+- cut
+- sheet
+- sheets
+- true shape
+- irregular
+- fabrication
+- plywood
+- sheet metal
+- bin packing
+- cut list
+- 3d packing
 icon: icon.png
