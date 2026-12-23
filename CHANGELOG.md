@@ -21,6 +21,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   Files in millimetres and inches give the same outlines as before.
 - Fixed: in Grasshopper 2 the solvers stopped with "Index was out of range" for parts from Geometry (Rhino). With **Merge**, attributes of a
   second Geometry could land on the wrong parts after a Geometry (Rhino), also in Grasshopper 1.
+- Fixed: parts drawn against each other that overlap by a hair were read as a part with a hole. In Grasshopper 1 they landed on top of other
+  parts, in Grasshopper 2 Geometry (Rhino) stopped with an error, as it did for an outline around a circle with a cross. A touching
+  neighbour now stays a part of its own.
 - C API: `on_plates_create`, `on_plates_counts`, `on_plates_solids`, `on_plates_parts`, `on_plates_destroy`, `on_nest_batch_rows`,
   `on_nest_batch_move` (core, version 8).
 
