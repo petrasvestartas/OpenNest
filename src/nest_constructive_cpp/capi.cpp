@@ -34,8 +34,10 @@ constructive::Config config(const NcParams* p) {
     constructive::Config c;
     if(p) {
         require(p->struct_size==sizeof(NcParams),"NcParams struct_size mismatch");
-        require((p->flags & ~(1|2|16|64|256|512|1024|2048|4096|8192|16384|32768|65536))==0,"unknown configuration flags");
+        require((p->flags & ~(1|2|16|64|256|512|1024|2048|4096|8192|16384|32768|65536|131072|262144))==0,"unknown configuration flags");
         require((p->flags & 6144)!=6144,"flags 2048 and 4096 select one packing axis each");
+        require((p->flags & 393216)!=393216,"flags 131072 and 262144 select one order each");
+        c.part_order=(p->flags & 262144)?2:(p->flags & 131072)?1:0;
         c.smart_orientations=(p->flags & 1)!=0;
         c.conservative_proxies=(p->flags & 2)!=0;
         c.priority_feedback=(p->flags & 16)?0.5:0;

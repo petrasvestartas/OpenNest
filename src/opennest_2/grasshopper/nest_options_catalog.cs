@@ -31,8 +31,11 @@ namespace opennest_2
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
             // After the font on purpose: Nest Options binds its saved inputs by index, so new rows go at the END.
             // Read by key (not part of BuildOptionStrings), like batch.
-            NestOption.Choice("input_order", "Input Order", new[] { "Off", "On" }, new[] { "0", "1" }, 0, "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order. With Batch ON the order holds within each batch."),
+            Order(),
         };
+
+        private static NestOption Order()
+            => NestOption.Choice("input_order", "Input Order", PartOrders.Names, new[] { "0", "1", "2" }, 0, PartOrders.Info + "\nWith Batch ON the order holds within each batch.");
 
         // OpenNestCollision (physics / penetration-depth solver, nest_physics.dll). ORDER IS LOAD-BEARING:
         // Nest Options binds its saved inputs by index. NpRun reads the rows by key; the font row must stay LAST.
@@ -49,7 +52,7 @@ namespace opennest_2
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
         };
 
-        // OpenNestConstructive (part by part, nest_constructive). Read by key; the font row must stay LAST.
+        // OpenNestConstructive (part by part, nest_constructive). Read by key; append new rows at the END.
         public static List<NestOption> Constructive() => new List<NestOption>
         {
             NestOption.Number("num_of_rotations", "Rotations", 8, 1, 360, 0, "Orientations each part may try, in even steps of 360/n degrees. 1 = parts are not turned. A number in the Rotations input of the Geometry component replaces this one for its parts."),
@@ -61,6 +64,8 @@ namespace opennest_2
             NestOption.Choice("mirror", "Mirror", new[] { "Off", "On" }, new[] { "0", "1" }, 0, "On: parts may also be turned over. Only for material with two equal sides."),
             NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together. ON (default): each Geometry data-tree BRANCH is a batch with its own sheets (geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1, ...; if there are fewer sheet branches, further batches get copies of the last one, placed to the right). To use only the sheets you have, give every batch its own branch of Sheets. One geometry branch -> one combined nest. OFF: nest everything together (fewest sheets)."),
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
+            // After the font on purpose, as in OpenNest2.
+            Order(),
         };
 
         // Value of a number row, and the number a choice row stands for.
@@ -105,6 +110,7 @@ namespace opennest_2
                 }
 
                 string value = parts.Length > 1 ? line.Substring(parts[0].Length).Trim() : "";
+                if (opt.Key == "input_order" && PartOrders.TryParse(value, out PartOrder order)) value = order.ToString();
                 switch (opt.Kind)
                 {
                     case NestOptionKind.Choice:

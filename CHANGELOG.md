@@ -8,6 +8,14 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- **Input Order** has three choices, [with a picture](docs/components/fixed_order.md). **Off** (default): the solver chooses the order. **Loose**: parts
+  are placed in the order they are supplied, a later part may still fill a gap on an earlier sheet; this is what On and True did. **Strict** is
+  new: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back. Older files keep their setting,
+  and a wired Boolean still works. In OpenNest1, OpenNest2, Nest Options and the Rhino command.
+- **Input Order** is also there in OpenNestConstructive and in the command with the engine Constructive.
+- `opennest-mcp`: `input_order` takes `off`, `loose` and `strict`, besides true and false. Strict needs a newer compas_nest and says so if it is missing.
+- C API: `NfpOptions.inputOrder` and `on_nfp_settings.input_order` 2 = strict; `nest_constructive` flags 131072 (loose) and 262144 (strict);
+  `on_constructive_settings.input_order`.
 - OpenNest1 and OpenNest2 place parts that fill their sheet exactly: four rounded 300 x 200 parts on a 600 x 400 sheet, parts
   grown by Offset or held apart by Spacing, in millimetres, metres and inches. Before, such a job often left parts out. When parts
   are left out, or more sheets are used than the area of the parts asks for, further searches follow and are taken only if they

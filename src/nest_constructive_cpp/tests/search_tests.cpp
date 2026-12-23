@@ -14,6 +14,7 @@ static void require(bool value, const char* why) { if (!value) throw std::runtim
 static Shape rectangle(double w,double h) { return {{{0,0},{w,0},{w,h},{0,h}}, {}}; }
 static Config cfg() { Config c; c.time_limit=0;c.workers=1;c.restarts=3;c.rotations=1;c.max_sheets=2;
     c.beam_width=2;c.branch_parts=2;c.position_limit=3;c.scan_step=5;return c; }
+static std::vector<int> quantities_of(const Problem& p){return p.quantities.empty()?std::vector<int>(p.parts.size(),1):p.quantities;}
 static void verify(const Problem& p,const Config& c,const Result& r) {
     Geometry g(p,c);std::vector<Placement> previous;std::set<std::pair<int,int>> copies;
     for(const auto& v:r.placements) {
@@ -412,6 +413,21 @@ int main() {
             verify(p,c,quick);
             require(after>0&&after<=c.max_sheets&&after<before,"the quick start gave no complete layout first");
             require(quick.placements.size()==20&&quick.sheets<=plain.sheets,"the quick start made the result worse");
+        }
+        {
+            // The order of the parts is given. Loose: the small square fills the gap beside the first one. Strict: it does not
+            // go back, a bar that fits nowhere opens no sheet, and a sheet is packed anew before it is closed.
+            Problem p;p.width=10;p.height=10;p.parts={rectangle(9,9),rectangle(20,1),rectangle(8,8),rectangle(1,1)};
+            auto c=cfg();c.max_sheets=4;c.restarts=6;
+            const auto sheets=[&](int order){c.part_order=order;auto r=solve(p,c,cancel);verify(p,c,r);
+                std::vector<int> at;for(auto n:quantities_of(p))at.resize(at.size()+n,-1);
+                std::vector<int> first(p.parts.size(),0);for(std::size_t i=1;i<first.size();++i)first[i]=first[i-1]+quantities_of(p)[i-1];
+                for(const auto& v:r.placements)at[first[v.part]+v.copy]=v.sheet;
+                return at;};
+            require(sheets(1)==std::vector<int>{0,-1,1,0},"loose order");
+            require(sheets(2)==std::vector<int>{0,-1,1,1},"strict order");
+            p.parts={rectangle(3,3),rectangle(9.5,6),rectangle(9,9)};p.quantities={2,1,1};
+            require(sheets(2)==std::vector<int>{0,0,0,1},"strict order closed a sheet with room");
         }
         std::cout<<"constructive search contracts passed\n";
     } catch(const std::exception& e) { std::cerr<<e.what()<<"\n";return 1; }

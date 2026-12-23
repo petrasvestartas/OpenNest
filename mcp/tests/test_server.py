@@ -19,6 +19,9 @@ from mcp import Client
 from mcp import MCPError
 from mcp import StdioServerParameters
 
+from opennest_mcp import engine
+from opennest_mcp.job import Placed
+
 pytestmark = pytest.mark.anyio
 MARK = f"OPENNEST_TEST_RUN={os.getpid()}"  # in the environment of every process started here
 JOB = {"parts": PARTS, "sheets": SHEETS, "spacing": 3, "sheet_margin": 5, "units": "mm", "time_limit": 4}
@@ -115,6 +118,20 @@ async def test_input_order_and_reasons():
         reasons = {n["part"]: n["reason"] for n in data["not_placed"]}
         assert "Too large" in reasons[3] and "2000" in reasons[3] and "No room left" in reasons[2]
         assert "input order" in await error(client, "nest", job | {"solver": "collision"})
+        for order in ("off", "loose"):
+            assert (await call(client, "nest", job | {"input_order": order})).structured_content["placed"] > 2
+
+
+def test_strict_order_is_checked():
+    """An older compas_nest takes strict for loose. Sheets that fall along the order must not pass as strict."""
+
+    def layout_of(*places):
+        return [Placed(part=part, copy=0, sheet=sheet, x=0, y=0, angle=0) for part, sheet in places]
+
+    assert engine.order_name(True) == "loose" and engine.order_name(False) == "off" and engine.order_name("strict") == "strict"
+    assert engine.sheets_follow_order(layout_of((0, 0), (0, 1), (1, 1), (2, 2)))
+    assert engine.sheets_follow_order(layout_of((0, 1), (0, 0), (1, 1)))  # copies of one part are equal
+    assert not engine.sheets_follow_order(layout_of((0, 0), (1, 1), (2, 0)))
 
 
 @pytest.mark.parametrize("solver", ["nfp", "collision"])

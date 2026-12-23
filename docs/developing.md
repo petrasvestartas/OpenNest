@@ -217,6 +217,7 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 | Nest report | `python src/opennest_core/tests/report_test.py <nfp_nest>` |
 | Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |
 | Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
+| Input order, strict | `python src/opennest_cpp/tests/strict_order_test.py <nfp_nest>` |
 | `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |
 | Web service (Rust) | `cargo test --manifest-path src/opennest_service/Cargo.toml` |
 | Grasshopper 2 plug-in: ids, icons, rules for opening Grasshopper 1 files | `dotnet run -c Release --project tools/gh2_test/gh2_test.csproj` |

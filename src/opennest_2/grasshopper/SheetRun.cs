@@ -49,14 +49,16 @@ namespace opennest_2
         protected abstract void Prepare(int batch);
 
         // One nest on all sheets.
-        public void Setup(nest_rhino_lib.nest_sheets sheets, nest_rhino_lib.nest_geo geo)
+        public void Setup(nest_rhino_lib.nest_sheets sheets, nest_rhino_lib.nest_geo geo, IList<int> input_ranks = null)
         {
-            Setup(new List<nest_rhino_lib.nest_sheets> { sheets }, geo, null, 1);
+            Setup(new List<nest_rhino_lib.nest_sheets> { sheets }, geo, null, 1, input_ranks);
         }
 
         // Batches: every batch nests its groups across its own sheets. Group g belongs to batch groupBatch[g], which
         // nests on sheetSets[batch], or on a copy of the last set when there are fewer sets.
-        public void Setup(List<nest_rhino_lib.nest_sheets> sheetSets, nest_rhino_lib.nest_geo geo, int[] groupBatch, int batchCount)
+        // input_ranks: position of every group in the user's input for a fixed order, null = as in the geometry.
+        public void Setup(List<nest_rhino_lib.nest_sheets> sheetSets, nest_rhino_lib.nest_geo geo, int[] groupBatch, int batchCount,
+                          IList<int> input_ranks = null)
         {
             _geo = geo;
             BatchCount = Math.Max(1, batchCount);
@@ -65,7 +67,7 @@ namespace opennest_2
                 _job.AddSheets(s, sheetSets[s]);
                 _sheetSets.Add(NestJob.Usable(sheetSets[s]));
             }
-            _job.AddGroups(geo, groupBatch, null);
+            _job.AddGroups(geo, groupBatch, input_ranks);
             if (_sheetSets.Any(s => s.Count > 0) && geo.boundary_sorted.Count > 0)
                 for (int b = 0; b < BatchCount; b++) Prepare(b);
             for (int i = 0; i < geo.boundary_sorted.Count; i++)

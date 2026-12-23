@@ -33,10 +33,11 @@ namespace opennest_commands
         static int s_nfpRot = 8, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
         static double s_spacing = 0;       // NFP and Constructive
         static bool s_labels = false;      // name or number on every part
-        static bool s_nfpAllRot = true, s_nfpInputOrder = false;
+        static bool s_nfpAllRot = true;
+        static int s_order = 0;            // opennest_2.PartOrder; NFP and Constructive
         const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
-        // Rhino options have no tooltip, so this is printed when InputOrder is switched on.
-        const string InputOrderHelp = "InputOrder: Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order. The order supplied is the order the parts were picked in.";
+        // Rhino options have no tooltip, so this is printed when InputOrder is chosen.
+        const string InputOrderHelp = "InputOrder: " + opennest_2.PartOrders.Info + "\nThe parts are supplied in the order they were picked in.";
         static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 0;
         static int s_conRot = 8, s_conSeed = 100, s_conThreads = 2, s_conHoles = 1;
         static double s_conSeconds = opennest_2.OpenNestConstructiveComponent.DefaultSeconds;
@@ -169,14 +170,14 @@ namespace opennest_commands
             // 6) SOLVE on a background thread (pump the UI).
             nest_lib.rhino_example nfp = null;
             opennest_2.SheetRun run = null;   // Collision and Constructive
+            // InputOrder follows the order the parts were picked in; `parts` is sorted largest first.
+            var ranks = geoLocal.boundary_sorted.Select(g => parts[counterToPart[g[0].Item1]].PickIndex).ToList();
             if (s_engine == NFP)
             {
                 var p = new List<double> { s_nfpRot, 0, s_nfpPlace, 0, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
-                // InputOrder follows the order the parts were picked in; `parts` is sorted largest first.
-                var ranks = geoLocal.boundary_sorted.Select(g => parts[counterToPart[g[0].Item1]].PickIndex).ToList();
                 nfp = new nest_lib.rhino_example(ref sheetsLocal, ref geoLocal, p, s_nfpIter, ranks);
                 nfp.TryAllRotations = s_nfpAllRot ? 1 : 0; nfp.UseHoles = s_nfpHoles; nfp.ExactNfp = 1;
-                nfp.InputOrder = s_nfpInputOrder ? 1 : 0;
+                nfp.InputOrder = s_order;
             }
             else
             {
@@ -190,10 +191,11 @@ namespace opennest_commands
                 else
                 {
                     var con = new opennest_2.NcRun();
-                    con.SetParameters(s_conSeconds, s_conRot, s_conSeed, s_conThreads, s_conHoles != 0, s_conMirror, s_conExtraAngles, s_conLayoutSearch);
+                    con.SetParameters(s_conSeconds, s_conRot, s_conSeed, s_conThreads, s_conHoles != 0, s_conMirror, s_conExtraAngles, s_conLayoutSearch,
+                                      (opennest_2.PartOrder)s_order);
                     run = con;
                 }
-                try { run.Setup(sheetsLocal, geoLocal); }
+                try { run.Setup(sheetsLocal, geoLocal, ranks); }
                 catch (Exception ex)
                 {
                     RhinoApp.WriteLine("OpenNest: " + nest_lib.NestMessages.Failure(ex));
@@ -477,7 +479,6 @@ namespace opennest_commands
                 var oiMut = new OptionInteger(s_nfpMut, 0, 100);
                 var oiPop = new OptionInteger(s_nfpPop, 1, 100000);
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
-                var otInputOrder = new OptionToggle(s_nfpInputOrder, "No", "Yes");
                 var oiStarts = new OptionInteger(s_colStarts, 1, 64);
                 var otLabels = new OptionToggle(s_labels, "Off", "On");
                 var oiPoles = new OptionInteger(s_colPoles, 4, 64);
@@ -487,7 +488,7 @@ namespace opennest_commands
                 var otLayoutSearch = new OptionToggle(s_conLayoutSearch, "No", "Yes");
                 var otMirror = new OptionToggle(s_conMirror, "No", "Yes");
 
-                int oPlace = -1, oHoles = -1, oCompact = -1, oFit = -1;
+                int oPlace = -1, oOrder = -1, oHoles = -1, oCompact = -1, oFit = -1;
                 if (eng == NFP)
                 {
                     go.AddOptionInteger("Rotations", ref oiRot);
@@ -498,7 +499,7 @@ namespace opennest_commands
                     go.AddOptionInteger("Mutation", ref oiMut);
                     go.AddOptionInteger("Population", ref oiPop);
                     go.AddOptionToggle("AllRotations", ref otAllRot);
-                    go.AddOptionToggle("InputOrder", ref otInputOrder);
+                    oOrder = go.AddOptionList("InputOrder", opennest_2.PartOrders.Names, s_order);
                     oHoles = go.AddOptionList("ElementHoles", new[] { "Off", "Fill" }, s_nfpHoles);
                 }
                 else if (eng == CONSTRUCTIVE)
@@ -509,6 +510,7 @@ namespace opennest_commands
                     go.AddOptionInteger("Seed", ref oiSeed);
                     go.AddOptionDouble("Seconds", ref odSeconds);
                     go.AddOptionToggle("LayoutSearch", ref otLayoutSearch);
+                    oOrder = go.AddOptionList("InputOrder", opennest_2.PartOrders.Names, s_order);
                     go.AddOptionInteger("Threads", ref oiThreads);
                     oHoles = go.AddOptionList("ElementHoles", new[] { "Off", "Fill" }, s_conHoles);
                     go.AddOptionToggle("Mirror", ref otMirror);
@@ -535,8 +537,6 @@ namespace opennest_commands
                 {
                     s_nfpRot = oiRot.CurrentValue; s_nfpSeed = oiSeed.CurrentValue; s_nfpIter = oiIter.CurrentValue;
                     s_spacing = odSpacing.CurrentValue; s_nfpMut = oiMut.CurrentValue; s_nfpPop = oiPop.CurrentValue; s_nfpAllRot = otAllRot.CurrentValue;
-                    if (otInputOrder.CurrentValue && !s_nfpInputOrder) RhinoApp.WriteLine(InputOrderHelp);
-                    s_nfpInputOrder = otInputOrder.CurrentValue;
                 }
                 else if (eng == CONSTRUCTIVE)
                 {
@@ -555,6 +555,11 @@ namespace opennest_commands
                     int idx = go.OptionIndex();
                     if (idx == oEngine) s_engine = go.Option().CurrentListOptionIndex;
                     else if (idx == oPlace) s_nfpPlace = go.Option().CurrentListOptionIndex;
+                    else if (idx == oOrder)
+                    {
+                        s_order = go.Option().CurrentListOptionIndex;
+                        if (s_order != 0) RhinoApp.WriteLine(InputOrderHelp);
+                    }
                     else if (idx == oHoles) 
                     {
                         int holes = go.Option().CurrentListOptionIndex;

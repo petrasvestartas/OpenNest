@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Grasshopper2.Components;
+using Grasshopper2.Data;
 using Grasshopper2.Parameters;
 using Grasshopper2.UI;
 using Grasshopper2.UI.Icon;
@@ -32,7 +33,7 @@ namespace opennest_gh2.components
             inputs.AddInteger("Seed", "Seed", "Random seed.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddBoolean("Reset", "Reset", "Set true to clear the outputs.", Access.Item, Requirement.MayBeMissing).Set(false);
             inputs.AddBoolean("Run", "Run", "Set true to nest.", Access.Item, Requirement.MayBeMissing).Set(true);
-            inputs.AddBoolean("Input Order", "Input Order", "Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.", Access.Item, Requirement.MayBeMissing).Set(false);
+            inputs.AddEnum("Input Order", "Input Order", PartOrders.Info, PartOrder.Off, Access.Item, Requirement.MayBeMissing);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -62,8 +63,9 @@ namespace opennest_gh2.components
             access.GetItem(5, out int rotations);
             access.GetItem(6, out int iterations);
             access.GetItem(7, out int seed);
-            bool inputOrder = false;   // a component from an older file has no input 10
-            if (Parameters.InputCount > 10) access.GetItem(10, out inputOrder);
+            // A component from an older file has no input 10, or a Boolean one: False = Off, True = Loose.
+            var inputOrder = PartOrder.Off;
+            if (Parameters.InputCount > 10 && access.GetIPear(10, out IPear order)) PartOrders.TryRead(order.Item, out inputOrder);
 
             var box = BoundingBox.Empty;
             foreach (var curve in partCurves.Concat(sheetCurves)) box.Union(curve.GetBoundingBox(false));
@@ -73,7 +75,7 @@ namespace opennest_gh2.components
             var helper = new nest_geo();
             var outlines = sheetCurves.Select(c => helper.sheet_to_polylines(new[] { c }, segment, false)).Where(o => o.Count > 0).ToList();
             if (outlines.Count == 0) { access.AddError("No sheets", "The sheet curves have no usable outline."); return; }
-            AddOverflowSheets(outlines, partCurves, gap);
+            AddOverflowSheets(outlines, partCurves, gap, PartOrders.SheetFactor(inputOrder));
             var sheets = new nest_sheets(outlines, new List<double> { gap, gap }, new List<int>(), outlines.Count);
             var sheetsAsDrawn = NestGh2Util.Curves(OpenNestCore.NestJob.Usable(sheets));
 
@@ -95,7 +97,7 @@ namespace opennest_gh2.components
             // rotations, (unused), placement, spacing, seed, curve tolerance, mutation, population, (unused)
             var nest = new nest_lib.rhino_example(ref sheets, ref geometry,
                 new List<double> { rotations, 0, placement, 0, seed, tolerance, 10, 10, 0 }, Math.Max(1, iterations))
-            { ExactNfp = 1, InputOrder = inputOrder ? 1 : 0 };
+            { ExactNfp = 1, InputOrder = (int)inputOrder };
             var token = access.Solution.Token;
             try { NestSolver.Run(EngineGate.Nfp, token, () => nest.StopRequested = true, () => nest.static_solver(ref geometry)); }
             catch (Exception e) when (!(e is OperationCanceledException)) { access.AddError("Nest failed", nest_lib.NestMessages.Failure(e)); return; }
@@ -140,12 +142,12 @@ namespace opennest_gh2.components
         }
 
         // Parts that do not fit go on copies of the sheets, to the right of them. The number follows from the areas.
-        private static void AddOverflowSheets(List<List<Polyline>> sheets, List<Curve> parts, double gap)
+        private static void AddOverflowSheets(List<List<Polyline>> sheets, List<Curve> parts, double gap, double more)
         {
             double Area(BoundingBox b) => (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y);
             var all = BoundingBox.Empty;
             foreach (var sheet in sheets) all.Union(sheet[0].BoundingBox);
-            int copies = OpenNestCore.CoreGeometry.sheet_copies(parts.Sum(p => Area(p.GetBoundingBox(false))), sheets.Sum(s => Area(s[0].BoundingBox)));
+            int copies = OpenNestCore.CoreGeometry.sheet_copies(more * parts.Sum(p => Area(p.GetBoundingBox(false))), sheets.Sum(s => Area(s[0].BoundingBox)));
 
             var originals = sheets.ToList();
             for (int copy = 1; copy < copies; copy++)
