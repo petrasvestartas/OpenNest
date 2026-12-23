@@ -1,7 +1,7 @@
 {
   "name": "opennest",
   "displayName": "OpenNest",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Nest parts on sheets with little waste: DXF, SVG or plain shapes in, checked layout and picture out",
   "author": { "name": "Petras Vestartas", "url": "https://github.com/petrasvestartas" },
   "homepage": "https://petrasvestartas.github.io/OpenNest/mcp/",

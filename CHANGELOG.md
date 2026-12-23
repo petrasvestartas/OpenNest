@@ -7,6 +7,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- `opennest-mcp` 0.2.1: `constructive` works as in Grasshopper, with the layout search. With a short time limit it now places every part that
+  has room; before, some were left out. Needs compas_nest 0.3.2.
+
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
   many starts it saves. With compas_nest 0.3, round parts nest much faster.
