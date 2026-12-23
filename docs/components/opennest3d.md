@@ -55,7 +55,7 @@ One entry per copy.
 
 ## Example
 
-<!-- player:opennest3d -->
+--8<-- "player_opennest3d.html"
 
 **Files to download:**
 

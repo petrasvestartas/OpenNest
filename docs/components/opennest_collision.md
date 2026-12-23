@@ -54,7 +54,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
 ## Example
 
-<!-- player:opennest_collision -->
+--8<-- "player_opennest_collision.html"
 
 **Files to download:**
 
