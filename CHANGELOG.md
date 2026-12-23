@@ -7,6 +7,15 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- OpenNest1 and OpenNest2 are several times faster with circles and free curves: outlines with many points are searched in a form with
+  fewer points that is never smaller than the part (holes never larger), so parts cannot overlap. Curved parts may lie apart by up to
+  0.1 % of their size, never more than **Tolerance**; straight edges and corners stay where they are. Ten jobs of curved parts: 6 times
+  faster, same sheets, used length within 0.3 %.
+- Rows of four triangles or trapezoids are also offered with a distance between parts (Spacing, Offset): the parts of a block lie at
+  exactly that distance.
+- C API: `NfpOptions.thinOutlines`.
+
 ## [2.103.0.0] - 2026-12-23
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
   Four triangles or trapezoids in turn are also offered as one row when parts touch (Spacing 0). The usual search still runs in full; the layout
