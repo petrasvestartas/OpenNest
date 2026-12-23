@@ -6,6 +6,7 @@
 #include "solver/group_fill.hpp"
 #include "solver/multi_sheet.hpp"
 #include "nest_physics_capi.h"
+#include "unit_scale.h"
 #include <vector>
 #include <cmath>
 #include <thread>
@@ -824,7 +825,7 @@ struct NpWarmSeed { const int* present; const double *tx, *ty, *angle; };
 struct NpMultiSeed { const int* sheet; const double *tx, *ty, *angle; int flags; bool emit; };
 static Sheets g_ms_resume;
 
-static int np_nest_impl(
+static int np_nest_units(
     int           part_count,
     const int*    part_vertex_counts,
     const double* part_xy,
@@ -1561,6 +1562,83 @@ static int np_nest_impl(
     }
 }
 
+// Jobs drawn in small units. The solver works in single precision with slacks of fixed length (PACKER_SLACK 0.001,
+// the floor of bounds_tol 0.002): right for millimetres, but on a sheet of 1.8 x 1.25 (metres) or 70 x 49 (inches) they
+// let parts lie up to 8e-4 of the sheet off its edge. Such a job is solved enlarged by on_core::enlargement, the rule
+// of the other engines, and the positions are divided again. A job in metres is solved as the same job in
+// millimetres; jobs whose sheets are 100 units or longer are untouched.
+static std::atomic<double> g_unit_times{1.0};
+
+static int np_nest_impl(
+    int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* part_priority,
+    int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy,
+    const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy,
+    const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy,
+    const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets,
+    const NpWarmSeed* warm = nullptr, const NpMultiSeed* multi = nullptr)
+{
+    double times = 1.0;
+    if (params && part_count > 0 && sheet_count > 0 && sheet_outer_vertex_counts && sheet_outer_xy) {
+        double side = 0.0;
+        const double* at = sheet_outer_xy;
+        for (int s = 0; s < sheet_count; ++s) {
+            double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+            for (int k = 0; k < sheet_outer_vertex_counts[s]; ++k, at += 2) {
+                x0 = std::min(x0, at[0]); x1 = std::max(x1, at[0]); y0 = std::min(y0, at[1]); y1 = std::max(y1, at[1]);
+            }
+            if (sheet_outer_vertex_counts[s] > 0) side = std::max(side, std::max(x1 - x0, y1 - y0));
+        }
+        times = on_core::enlargement(side);
+    }
+    g_unit_times.store(times, std::memory_order_relaxed);
+    if (times == 1.0)
+        return np_nest_units(part_count, part_vertex_counts, part_xy, part_rotations, part_priority, sheet_count,
+                             sheet_outer_vertex_counts, sheet_outer_xy, sheet_hole_counts, hole_vertex_counts, hole_xy,
+                             part_hole_counts, part_hole_vertex_counts, part_hole_xy, params,
+                             out_tx, out_ty, out_angle, out_sheet_id, out_n_sheets, warm, multi);
+    try {
+        const auto larger = [times](const double* xy, const int* sizes, long long rings) {
+            std::vector<double> out;
+            if (!xy || !sizes) return out;
+            size_t points = 0;
+            for (long long r = 0; r < rings; ++r) points += (size_t)std::max(0, sizes[r]);
+            out.assign(xy, xy + 2 * points);
+            for (double& v : out) v *= times;
+            return out;
+        };
+        const auto total = [](const int* counts, int n) { long long t = 0; if (counts) for (int i = 0; i < n; ++i) t += std::max(0, counts[i]); return t; };
+        const std::vector<double> parts = larger(part_xy, part_vertex_counts, part_count);
+        const std::vector<double> sheets = larger(sheet_outer_xy, sheet_outer_vertex_counts, sheet_count);
+        const std::vector<double> holes = larger(hole_xy, hole_vertex_counts, total(sheet_hole_counts, sheet_count));
+        const std::vector<double> part_holes = larger(part_hole_xy, part_hole_vertex_counts, total(part_hole_counts, part_count));
+        NpParams P = *params;
+        if (P.simplify_tolerance > 0.0) P.simplify_tolerance *= times;
+        std::vector<double> sx, sy;                        // the poses a search starts from
+        NpWarmSeed warm_l{};
+        NpMultiSeed multi_l{};
+        const auto seeds = [&](const double* tx, const double* ty) {
+            sx.assign(tx, tx + part_count); sy.assign(ty, ty + part_count);
+            for (double& v : sx) v *= times;
+            for (double& v : sy) v *= times;
+        };
+        if (warm) { warm_l = *warm; if (warm->tx && warm->ty) { seeds(warm->tx, warm->ty); warm_l.tx = sx.data(); warm_l.ty = sy.data(); } }
+        if (multi) { multi_l = *multi; if (multi->tx && multi->ty) { seeds(multi->tx, multi->ty); multi_l.tx = sx.data(); multi_l.ty = sy.data(); } }
+        const int rc = np_nest_units(part_count, part_vertex_counts, parts.data(), part_rotations, part_priority, sheet_count,
+                                     sheet_outer_vertex_counts, sheets.data(), sheet_hole_counts, hole_vertex_counts,
+                                     hole_xy ? holes.data() : nullptr, part_hole_counts, part_hole_vertex_counts,
+                                     part_hole_xy ? part_holes.data() : nullptr, &P,
+                                     out_tx, out_ty, out_angle, out_sheet_id, out_n_sheets,
+                                     warm ? &warm_l : nullptr, multi ? &multi_l : nullptr);
+        for (int i = 0; i < part_count; ++i) {
+            if (out_tx) out_tx[i] /= times;
+            if (out_ty) out_ty[i] /= times;
+        }
+        return rc;
+    } catch (...) {
+        return 1;
+    }
+}
+
 extern "C" NP_EXPORT int np_nest(
     int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations,
     int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy,
@@ -1598,8 +1676,9 @@ extern "C" NP_EXPORT int np_last_prio(int* out_mandatory, int* out_mandatory_mis
     int miss = g_p_missing.load(std::memory_order_relaxed);
     if (out_mandatory)         *out_mandatory = m;
     if (out_mandatory_missing) *out_mandatory_missing = miss;
-    if (out_placed_area)       *out_placed_area = g_p_placed_area.load(std::memory_order_relaxed);
-    if (out_offered_area)      *out_offered_area = g_p_offered_area.load(std::memory_order_relaxed);
+    const double times = g_unit_times.load(std::memory_order_relaxed);   // areas of the job as given
+    if (out_placed_area)       *out_placed_area = g_p_placed_area.load(std::memory_order_relaxed) / (times * times);
+    if (out_offered_area)      *out_offered_area = g_p_offered_area.load(std::memory_order_relaxed) / (times * times);
     if (out_retries)           *out_retries = g_prio_retries.load(std::memory_order_relaxed);
     return miss;
 }
@@ -1647,6 +1726,7 @@ extern "C" NP_EXPORT int np_poll_layout(
     if (out_n_sheets) *out_n_sheets = 0;
     std::lock_guard<std::mutex> lk(g_live.mtx);
     if (!g_live.active || g_live.items.empty()) return 0;
+    const double times = g_unit_times.load(std::memory_order_relaxed);   // the job is solved this many times larger
     f32 sw = g_live.sheet_w > 0.0f ? g_live.sheet_w : 1.0f;
     // Band pitch: bin_pack_columns lays sheets out as columns of width sheet_w separated by a keep-out
     // gap, so a column starts every col_pitch; greedy_fill leaves col_pitch 0 => pitch == sheet_w.
@@ -1666,8 +1746,8 @@ extern "C" NP_EXPORT int np_poll_layout(
         AffineTransform finalT = mpre.transform(dtb.compose());
         RigidTransform rd = finalT.decompose();
         if (out_angle) out_angle[oi] = (double)rd.rotation;
-        if (out_tx) out_tx[oi] = (double)rd.tx;
-        if (out_ty) out_ty[oi] = (double)rd.ty;
+        if (out_tx) out_tx[oi] = (double)rd.tx / times;
+        if (out_ty) out_ty[oi] = (double)rd.ty / times;
         if (out_sheet_id) out_sheet_id[oi] = sh;
         if (sh + 1 > max_sheet) max_sheet = sh + 1;
         ++written;
