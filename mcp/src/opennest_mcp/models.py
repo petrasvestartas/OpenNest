@@ -116,7 +116,7 @@ class NotPlaced(BaseModel):
 
 
 class Problem(BaseModel):
-    kind: str = Field(description="overlap, spacing, margin, outside, rotation or copies")
+    kind: str = Field(description="overlap, spacing, margin, outside, rotation, copies or cut_lines")
     sheet: int | None = None
     parts: list[int] = Field(default_factory=list)
     detail: str
@@ -131,6 +131,17 @@ class Check(BaseModel):
     tolerance: float = Field(description="Smaller deviations are ignored, in the unit of the job.")
 
 
+class CutResult(BaseModel):
+    """What it saves to cut shared edges once. Lengths of outlines and holes, without engraving and moves."""
+
+    length_before: float
+    length_after: float
+    saved_percent: float
+    starts_before: int = Field(description="How often the machine starts, one start per outline and hole.")
+    starts_after: int
+    tolerance: float = Field(description="Lines closer than this count as one.")
+
+
 class NestResult(BaseModel):
     solver: str
     units: str = Field(description="Unit of all lengths, empty if unknown.")
@@ -142,6 +153,7 @@ class NestResult(BaseModel):
     check: Check
     placements: list[PlacementOut] = Field(description="At most 200. A .json output file has all of them.")
     placements_left_out: int = 0
+    cut: CutResult | None = Field(None, description="With cut_shared_once.")
     files: list[str] = Field(default_factory=list, description="Files written.")
     seconds: float
     notes: list[str] = Field(default_factory=list)

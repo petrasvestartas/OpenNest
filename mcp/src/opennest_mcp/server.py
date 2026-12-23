@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from . import __version__
+from . import cutting
 from . import drawing
 from . import engine
 from . import layout
@@ -39,6 +40,7 @@ from .job import check_size
 from .job import parts_from_input
 from .job import sheets_from_input
 from .models import CompareResult
+from .models import CutResult
 from .models import FileOptions
 from .models import InspectResult
 from .models import Length
@@ -48,6 +50,7 @@ from .models import PartIn
 from .models import PartInfo
 from .models import PlacementIn
 from .models import PlacementOut
+from .models import Problem
 from .models import SheetIn
 from .models import SheetInfo
 from .models import Size
@@ -93,11 +96,25 @@ JobUnits = Annotated[Units | None, Field(description="Unit of all lengths in thi
 Threads = Annotated[int, Field(ge=1, le=MAX_THREADS, description="Processor threads.")]
 Overwrite = Annotated[bool, Field(description="Replace output files that exist. Only after the user has agreed.")]
 Picture = Annotated[bool, Field(description="Return a picture of the result.")]
+CutOnce = Annotated[
+    bool,
+    Field(
+        description="Cut edges that two parts share only once, to save time on a laser. Needs spacing 0. Works best with solver nfp (auto takes only nfp) and rotations 4. "
+        "A .dxf or .svg then has all cuts on one layer CUT_LINES, every line once, in cutting order, in place of CUT and HOLES. "
+        "Tell the user: the cut width (kerf) cannot be compensated on a shared edge, both parts lose half of it; and parts can move once they are cut loose, so use tabs or hold them down."
+    ),
+]
+CutTolerance = Annotated[
+    Size | None,
+    Field(
+        description="With cut_shared_once: edges closer than this count as one, and may move that far. Default: 1/10000 of the middle part size, enough for nfp. Collision leaves gaps: try 0.5 mm."
+    ),
+]
 Outputs = Annotated[
     list[str] | None,
     Field(
         max_length=10,
-        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS), .pb (session for laika_cpp and its viewer), "
+        description="Absolute paths of files to write; the ending decides the format: .dxf or .svg (layers SHEET, CUT, HOLES, MARKS; see cut_shared_once), .pb (session for laika_cpp and its viewer), "
         ".json (complete layout, for validate_layout), .png.",
     ),
 ]
@@ -135,6 +152,11 @@ def answer(result: BaseModel, text: str, png: bytes | None = None) -> CallToolRe
 def _read(file: str, options: FileOptions, spare_problems: bool = False) -> tuple[drawing.Drawing, drawing.Arranged]:
     path = output.absolute(file, "File")
     d = drawing.read(path, options.units, options.curve_tolerance)
+    if any(c.layer.upper() == cutting.LAYER for c in d.curves) and (not options.layers or cutting.LAYER in map(str.upper, options.layers)):
+        raise JobError(
+            f"{path.name} holds cutting lines (layer {cutting.LAYER}): edges of two parts are in it once, so single parts cannot be told from the gaps between them. "
+            "Use the .json or .pb file written by the same nest call. Without one, give validate_layout the parts, sheets and placements of that call."
+        )
     sheet_layer = options.sheet_layer or next((c.layer for c in d.curves if c.layer.lower() in ("sheet", "sheets")), None)
     a = drawing.arrange(d, options.layers, sheet_layer, options.join_tolerance)
     if a.problems and not (options.skip_broken or spare_problems):
@@ -220,8 +242,19 @@ def _placement_lines(listed: list[PlacementOut], left_out: int) -> list[str]:
     return lines
 
 
-def _write(paths: list[Path], overwrite: bool, job: Job, placed: list[Placed], solver: str) -> list[str]:
-    data = [(path, output.render(path.suffix.lower(), job, placed, solver)) for path in paths]
+def cut_result(cut: cutting.CutLines) -> CutResult:
+    return CutResult(
+        length_before=round(cut.length_before, 4),
+        length_after=round(cut.length_after, 4),
+        saved_percent=round(cut.saved_percent, 1),
+        starts_before=cut.starts_before,
+        starts_after=cut.starts_after,
+        tolerance=float(f"{cut.tolerance:.3g}"),
+    )
+
+
+def _write(paths: list[Path], overwrite: bool, job: Job, placed: list[Placed], solver: str, cut: cutting.CutLines | None = None) -> list[str]:
+    data = [(path, output.render(path.suffix.lower(), job, placed, solver, cut)) for path in paths]
     for path, content in data:
         output.write(path, content, overwrite)
     return [str(path) for path in paths]
@@ -306,12 +339,16 @@ async def nest(
     sheets: Sheets = None,
     solver: Annotated[
         Solver,
-        Field(description="auto = nfp, then collision if that may save material. nfp = most jobs. collision = any angle, curved parts. constructive = equal rectangular sheets."),
+        Field(
+            description="auto = nfp, then collision if that may save material. nfp = most jobs. collision = any angle, curved parts. constructive = OpenNestConstructive, for equal rectangular sheets."
+        ),
     ] = "auto",
     spacing: Spacing = None,
     sheet_margin: Margin = None,
     rotations: Rotations = None,
     input_order: InputOrder = False,
+    cut_shared_once: CutOnce = False,
+    cut_tolerance: CutTolerance = None,
     time_limit: Annotated[float, Field(ge=1, le=MAX_SECONDS, description="Seconds to search. The solver may end earlier. Use 60 or more for a tight final layout.")] = 20,
     units: JobUnits = None,
     file_options: Options = None,
@@ -326,6 +363,10 @@ async def nest(
     started = time.monotonic()
     paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [])
     job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units))
+    if cut_shared_once:
+        cutting.refuse(job, cut_tolerance)
+    elif cut_tolerance is not None:
+        raise JobError("cut_tolerance works only together with cut_shared_once.")
     refusal = engine.why_not(solver, job, input_order) if solver != "auto" else None
     if refusal:
         raise JobError(f"Not possible: {refusal}. Use solver nfp or auto.")
@@ -337,11 +378,11 @@ async def nest(
 
     notes = list(job.notes)
     if solver == "auto":
-        first = time_limit if input_order else max(1.0, 0.6 * time_limit)
+        first = time_limit if input_order or cut_shared_once else max(1.0, 0.6 * time_limit)
         used, placed = "nfp", await engine.solve(job, "nfp", first, threads, input_order, progress)
         rest = time_limit - (time.monotonic() - started)
         tight = len(placed) < job.copies or len({p.sheet for p in placed}) > 1
-        if tight and rest >= 1 and not input_order:
+        if tight and rest >= 1 and not input_order and not cut_shared_once:
             done = time_limit - rest
             other = await engine.solve(job, "collision", rest, threads, False, progress)
             if layout.check(job, other).ok and layout.score(job, other) > layout.score(job, placed):
@@ -350,11 +391,30 @@ async def nest(
     else:
         used, placed = solver, await engine.solve(job, solver, time_limit, threads, input_order, progress)
 
+    check = await anyio.to_thread.run_sync(layout.check, job, placed)
+    cut = await engine.cut_lines(job, placed, cut_tolerance) if cut_shared_once and placed and check.ok else None
+
     def finish() -> tuple[NestResult, bytes | None]:
-        check = layout.check(job, placed)
+        if cut:
+            wrong = cutting.missing(cutting.rings(job, placed), cut, check.tolerance)
+            if wrong > 1e-6 * cut.length_before + check.tolerance:
+                check.ok = False
+                check.problem_count += 1
+                check.problems.append(Problem(kind="cut_lines", detail=f"The cutting lines differ from the outlines on a length of {wrong:.4g}. Nest without cut_shared_once."))
+            notes.append(
+                "Shared edges: the cut width (kerf) cannot be compensated there, each of the two parts loses half of it. Parts can move once they are cut loose: use tabs, or hold them down."
+            )
+            if used == "collision":
+                notes.append("The collision solver leaves small gaps between parts. With nfp they touch and share more edges.")
+            if any(p.rotations == 0 for p in job.parts):
+                notes.append("With rotations 4 parts with right angles usually share more edges than with free rotation.")
+            if any(p.suffix.lower() in (".dxf", ".svg") for p in paths):
+                notes.append(
+                    f"The drawing has the lines to cut on layer {cutting.LAYER}, not the single parts, so validate_layout cannot check it. It reads the .json and .pb of this call."
+                )
         written: list[str] = []
         if check.ok:
-            written = _write(paths, overwrite, job, placed, used)
+            written = _write(paths, overwrite, job, placed, used, cut)
         elif paths:
             notes.append("The layout did not pass the check, so no files were written. Try solver nfp, or more time.")
         listed, left_out = _placements(placed)
@@ -369,11 +429,12 @@ async def nest(
             check=check,
             placements=listed,
             placements_left_out=left_out,
+            cut=cut_result(cut) if cut else None,
             files=written,
             seconds=round(time.monotonic() - started, 1),
             notes=notes,
         )
-        return result, output.picture(job, placed) if picture else None
+        return result, output.picture(job, placed, cut=cut) if picture else None
 
     result, png = await anyio.to_thread.run_sync(finish)
     lines = [f"{result.placed} of {result.total} parts placed on {result.sheets_used} sheet(s) with {used} in {result.seconds:g} s."]
@@ -381,6 +442,11 @@ async def nest(
     lines += [f"Not placed: {n.copies} x part {n.part} ({n.name}). {n.reason}" for n in result.not_placed]
     lines.append("Check passed: no overlaps, spacing, margin and rotation limits hold." if result.check.ok else f"CHECK FAILED, do not cut: {result.check.problem_count} problems.")
     lines += [f"- {p.kind}, sheet {p.sheet}, parts {p.parts}: {p.detail}" for p in result.check.problems[:10]]
+    if result.cut:
+        c = result.cut
+        lines.append(
+            f"To cut: {c.length_after:g} instead of {c.length_before:g} {result.units}, {c.saved_percent:g} % saved. Starts: {c.starts_after} instead of {c.starts_before}. Shared edges are orange."
+        )
     lines += [f"Written: {f}" for f in result.files] + result.notes
     lines += _placement_lines(result.placements, result.placements_left_out)
     return answer(result, "\n".join(lines), png)
@@ -507,7 +573,7 @@ async def validate_layout(
 ) -> Annotated[CallToolResult, ValidateResult]:
     """Check a layout without the solver: overlaps, spacing, sheet margin, sheet holes, and for .json files and placements also rotation limits and copies.
 
-    In a drawing the sheets must be on a layer named SHEET (or file_options.sheet_layer). A part that lies completely inside another one counts as its hole there; the .json file has no such gap."""
+    In a drawing the sheets must be on a layer named SHEET (or file_options.sheet_layer). A part that lies completely inside another one counts as its hole there; the .json file has no such gap. For a layout with cut_shared_once give the .json or .pb file: its .dxf and .svg do not have the single parts."""
 
     def work() -> tuple[ValidateResult, bytes | None]:
         notes: list[str] = []
@@ -541,8 +607,6 @@ async def validate_layout(
             job.sheet_margin = sheet_margin
         check = layout.check(job, placed, numbers)
         if lost:
-            from .models import Problem
-
             check.ok = False
             check.problem_count += 1
             check.problems.insert(0, Problem(kind="outside", detail=f"{lost} parts lie on no sheet."))
@@ -588,11 +652,6 @@ def _drawn_layout(file: str, options: FileOptions, units: str | None, sheets: li
         job.parts.append(part)
         placed.append(Placed(len(job.parts) - 1, 0, best, -corners[best][0], -corners[best][1], 0.0))
     return job, placed, lost, a.notes
-
-
-# cut_lines goes here: common cut lines for parts that touch (spacing 0), as few continuous polylines. The algorithm is a
-# C++ function of the OpenNest core; add it to compas_nest first, then a job {"solver": "cut_lines"} in worker.py, and this
-# tool takes the same input as validate_layout and writes files like nest.
 
 
 # ---------------------------------------------------------------------------------------------------- guide and prompt

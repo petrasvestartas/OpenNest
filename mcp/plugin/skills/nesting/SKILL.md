@@ -16,11 +16,13 @@ description: Nest parts on sheets with the OpenNest tools. Use when the user wan
    more time. If parts are left out, tell the user the reason given.
 5. **Save material.** A nearly empty last sheet is worth another try: more time, `compare_solvers`, a smaller margin, free rotations, or
    fewer copies. Say what you changed and what it brought.
-6. **Hand over.** Write `.dxf` for the machine and `.json` to check or repeat it, next to the input and under new names. Overwrite only
+6. **Save cutting time.** Laser, straight parts, exact size not critical: offer `cut_shared_once` with `spacing` 0, `rotations` 4 and solver
+   `nfp`. Say first that the kerf cannot be compensated on shared edges and that loose parts can move. Report length and starts saved.
+7. **Hand over.** Write `.dxf` for the machine and `.json` to check or repeat it, next to the input and under new names. Overwrite only
    after the user has agreed. Report sheets, use in percent, parts left out, and the check.
 
 Solvers: `nfp` for most jobs, touching parts and a fixed order (`input_order`); `collision` for curved parts and any angle;
-`constructive` for equal rectangular sheets with a few angles. More in the resource `opennest://guide`.
+`constructive` (OpenNestConstructive) for equal rectangular sheets with a few angles. More in the resource `opennest://guide`.
 
 If the tools are missing, the server did not start. It needs `uv`. The first start downloads the solvers, which can take longer than the
 client waits: run `uvx opennest-mcp --version` once, then restart.

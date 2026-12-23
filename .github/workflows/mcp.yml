@@ -1,9 +1,9 @@
 name: MCP server (PyPI + MCP registry)
 
-# Publishes the Python package in mcp/ as opennest-mcp. Runs only for tags mcp-v<version>, for example mcp-v0.1.1, and
+# Publishes the Python package in mcp/ as opennest-mcp. Runs only for tags mcp-v<version>, for example mcp-v0.2.0, and
 # has nothing to do with the Yak release in publish.yml, which runs for pushes to main.
 # A tag on a commit with "[skip ci]" in its message does not start it; then start it by hand for the tag:
-#   gh workflow run mcp.yml --ref mcp-v0.1.1
+#   gh workflow run mcp.yml --ref mcp-v0.2.0
 # Started by hand on main it only runs the tests: gh workflow run mcp.yml --ref main
 # Needs once: a trusted publisher on PyPI for project opennest-mcp, repository petrasvestartas/OpenNest, workflow mcp.yml,
 # environment pypi. The registry needs no secret, it takes the identity of this repository.

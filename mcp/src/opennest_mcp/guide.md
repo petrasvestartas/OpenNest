@@ -9,7 +9,7 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 | `auto` | `nfp` first. If parts are left over or a second sheet is needed, `collision` gets the rest of the time and the better layout is kept | When in doubt |
 | `nfp` | No-fit polygons and a genetic search. Parts never overlap | Most jobs, fixed angles, input order, parts that touch |
 | `collision` | Lets parts overlap, then pushes them apart. Turns free parts to any angle | Curved or odd parts, tight single sheets, parts in holes |
-| `constructive` | Places part after part, tries many orders | Equal rectangular sheets, a few fixed angles |
+| `constructive` | OpenNestConstructive. Places part after part, tries many orders | Equal rectangular sheets, a few fixed angles |
 
 `compare_solvers` runs all of them on the same job and shows a table.
 
@@ -25,6 +25,17 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
   Usually needs more material. Only `nfp`.
 - `time_limit`: 10 to 20 seconds for a first look, 60 to 300 for material that matters. Many parts with many points need more.
 - Sheets: give as many as are in stock. The solver uses as few as it can.
+
+## Cut shared edges once
+
+`cut_shared_once` with `spacing` 0: parts touch, and an edge of two parts is cut once. It saves the most with straight parts of similar
+size, solver `nfp` and `rotations` 4; round parts save almost nothing. The answer says how much length and how many starts are saved.
+Use it only if the user agrees with this:
+
+- The cut width (kerf) cannot be compensated on a shared edge. Each of the two parts loses half of it. For exact sizes use a spacing.
+- A part can move once it is cut loose, and its neighbour is then cut wrong. Use tabs, or hold the sheet down.
+
+The `.dxf` and `.svg` have all cuts on layer `CUT_LINES`, every line once. Write a `.json` as well: it has the single parts for `validate_layout`.
 
 ## Units
 

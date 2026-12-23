@@ -95,6 +95,22 @@ async def main() -> None:
         "units": "mm",
         "time_limit": 60,
     }
+    touching = {
+        "parts": [
+            {"name": "door", "width": 400, "height": 300, "copies": 6},
+            {"name": "drawer", "width": 300, "height": 200, "copies": 8},
+            {"name": "gusset", "outline": [[0, 0], [200, 0], [0, 200]], "copies": 12},
+            {"name": "strip", "width": 300, "height": 100, "copies": 6},
+        ],
+        "sheets": [{"width": 1500, "height": 1250, "count": 2}],
+        "spacing": 0,
+        "sheet_margin": 10,
+        "units": "mm",
+        "rotations": 4,
+        "solver": "nfp",
+        "cut_shared_once": True,
+        "time_limit": 30,
+    }
     async with Client(StdioServerParameters(command=sys.executable, args=["-m", "opennest_mcp"])) as client:
 
         async def show(name: str, tool: str, arguments: dict) -> dict:
@@ -129,6 +145,7 @@ async def main() -> None:
             }
             await show("shelf_nested", "nest", job)
             await show("check", "validate_layout", {"file": target, "spacing": 4, "sheet_margin": 10, "picture": False})
+        await show("cut_once", "nest", touching)
         await show("curved", "compare_solvers", curved)
 
 
