@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.106.0.0] - 2026-12-23
 - New component [Geometry (Solids)](docs/components/geometry_solids.md) for Grasshopper 1 and 2: a model of flat plates in, parts for the
   solver out. Every plate is laid flat, equal plates are copies of one part, every thickness gets its own sheets, one row per thickness, and
   the numbers on the plates in the model are those of **Label** on the sheets. Bent plates, pockets, open solids and meshes are left out with
@@ -23,6 +23,21 @@ GitHub Releases. Each entry describes what the release actually changed.
   second Geometry could land on the wrong parts after a Geometry (Rhino), also in Grasshopper 1.
 - C API: `on_plates_create`, `on_plates_counts`, `on_plates_solids`, `on_plates_parts`, `on_plates_destroy`, `on_nest_batch_rows`,
   `on_nest_batch_move` (core, version 8).
+
+### Commits
+- Release: Geometry (Solids), Grasshopper 2 solvers with batches, Geometry (Rhino) works in Grasshopper 2
+- docs: pictures of Geometry (Solids)
+- docs: Geometry (Solids), example files and pictures
+- numbers in the model lie on the plate, also on curved plates
+- tests for outline sampling and batch messages; command counts only used sheets
+- OpenNest command nests closed solids by thickness; OpenNest1 reads and solves the same in both Grasshoppers
+- Grasshopper 2: Geometry (Solids); solvers take several Geometry branches as batches and give out only used sheets
+- outlines: sampled finer than the file tolerance in metres
+- Geometry (Solids): one row of sheets per thickness
+- core: batches of one thickness lie in rows (on_nest_batch_rows, on_nest_batch_move); default as before
+- Geometry (Solids): default tolerance follows the size of small models
+- Grasshopper 1: Geometry (Solids)
+- core: flat plates out of solids, with thickness groups and equal plates
 
 ## [2.105.0.0] - 2026-12-23
 - OpenNest1 and OpenNest2 place parts that fill their sheet exactly: four rounded 300 x 200 parts on a 600 x 400 sheet, parts
