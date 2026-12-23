@@ -319,3 +319,38 @@ typedef struct on_cut_report {
 ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets,
                         double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources,
                         int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report);
+
+// ---- tidy layouts ------------------------------------------------------------------------------------
+
+typedef struct on_tidy_settings {
+    int struct_size;         // sizeof(on_tidy_settings), required
+    int passes;              // rounds over all parts, 0 = 3
+    int pairs;               // bool: also move two equal parts as one block
+    int reserved;
+    double gap;              // distance the parts keep from each other
+    double edge_gap;         // distance to the sheet edge and to sheet holes
+    double tolerance;        // edges this close share their length; 0 = as on_cut_lines
+    double work;             // limit of the geometry work, 0 = default
+} on_tidy_settings;
+
+typedef struct on_tidy_report {
+    double contact_before, contact_after;   // length the parts share with each other and with the sheet edge
+    int moved, paired;                      // copies moved; of them, copies moved as blocks of two
+} on_tidy_report;
+
+// Makes a finished layout of any solver tidy: loose copies are taken out and put back where they share the greatest
+// length with other parts and the sheet edge, alone or two equal ones as a block (two right triangles as a rectangle).
+// No copy leaves the box around the parts of its sheet, so sheets and used length stay. The same input gives the same
+// output.
+//   groups   parts as drawn: rings per group (outer first, then holes), points per ring, all points x,y.
+//            group_rotations: N > 0 = a copy may only turn by steps of 360 / N degrees, 0 = any angle. Null: all 0
+//   sheets   rings per sheet (outer first, then holes), in the coordinates the copies are placed in
+//   copies   group, sheet (below 0 = not placed, left alone) and mirrored (null: none) of every copy. A copy lies at
+//            x' = R(angle) * (mirrored ? (-x, y) : (x, y)) + (tx, ty), angle in radians. angle, tx and ty are read
+//            and, for copies that move, written.
+// Returns the number of copies moved.
+ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const int* ring_sizes, const double* xy,
+                          const int* group_rotations, int sheet_count, const int* sheet_ring_counts,
+                          const int* sheet_ring_sizes, const double* sheet_xy, int copy_count, const int* copy_groups,
+                          const int* copy_sheets, const int* copy_mirrored, double* angle, double* tx, double* ty,
+                          const on_tidy_settings* settings, on_tidy_report* report);
