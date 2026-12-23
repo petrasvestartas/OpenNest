@@ -250,7 +250,7 @@ lines = text(0, out, [0, 0, 1, 2], where, names, 1).split("\n")
 check(lines[0].startswith("Sheets: 2 of 3 used") and lines[1] == "Parts: 3 placed, 1 left out: Küche" and lines[3].startswith("Sheet 1: 3.3 % full, 2 parts")
       and "Part Side, left: 2 copies, sheet 1" in lines and "Part Küche: 1 copy, 1 left out" in lines, "text to read")
 check(text(1, out, [0, 0, 1, 2], where, names, 1).split("\n") == [t for t in lines if not t.startswith("Part ")], "text without the list of parts")
-check(text(0, [], [], [], []).startswith("Sheets: 0 of 0 used, 0.0 % full"), "text of nothing")
+check(text(0, [], [], [], []).startswith("Sheets: 0 used, 0.0 % full"), "text of nothing")
 
 many = [affinity.translate(star(60, 9, 10), 25 * (i % 80), 25 * (i // 80)) for i in range(1000 if QUICK else 4000)]
 start = time.time()

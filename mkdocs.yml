@@ -99,6 +99,7 @@ nav:
           - "Simplify": components/simplify.md
           - "Cut Lines": components/cut_lines.md
           - "Label": components/label.md
+          - "Nest Report": components/nest_report.md
   - AI (MCP): mcp.md
   - Rhino Commands:
       - "OpenNest": rhino/index.md

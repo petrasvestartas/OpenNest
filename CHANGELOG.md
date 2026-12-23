@@ -8,6 +8,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,
+  cut length and starts, where every part lies and what is left out, as text and as CSV file. The Rhino command prints a short version when it
+  is done. C API: `on_nest_report`, `on_report_text`, `on_sheets_of_rings` (core, version 7).
+- **Label**: 0 and 8 are open and easy to read, also in small texts.
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
   Four triangles or trapezoids in turn are also offered as one row when parts touch (Spacing 0). The usual search still runs in full; the layout
   with fewer sheets, then the shorter one is taken. About 10 % more time. Not with **Input Order**, not for parts with holes.

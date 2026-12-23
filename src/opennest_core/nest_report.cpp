@@ -288,7 +288,7 @@ std::string report_lines(const ReportText& r, bool parts) {
     const auto copies = copies_per_sheet(r);
     int used = 0;
     for (const SheetReport& s : r.sheets) used += s.parts > 0;
-    std::string out = "Sheets: " + std::to_string(used) + " of " + std::to_string(r.sheets.size()) + " used, " + percent(total) + " % full\n";
+    std::string out = "Sheets: " + std::to_string(used) + (used < static_cast<int>(r.sheets.size()) ? " of " + std::to_string(r.sheets.size()) : "") + " used, " + percent(total) + " % full\n";
     out += "Parts: " + std::to_string(total.parts) + " placed, " + std::to_string(r.groups.size() - total.parts) + " left out";
     std::string left;
     for (size_t g = 0; g < copies.size(); g++) {

@@ -46,13 +46,15 @@ namespace OpenNestCore
             var lines = cuts?.Where(c => c != null).Select(c => Points(c, curve_tolerance)).ToList();
             string Name(int number) => names != null && names.Count > 0 ? names[number % names.Count] ?? ""
                                                                        : (number + first_number).ToString(CultureInfo.InvariantCulture);
+            // The solvers sort the parts by size; the report lists them as they came.
+            var order = Enumerable.Range(0, parts.Count).OrderBy(i => parts[i].Number).ToList();
             var report = new NestReport
             {
                 _sheets = new CoreNative.SheetReport[count],
-                _groups = parts.SelectMany((p, i) => Enumerable.Repeat(i, moves == null ? 1 : moves[i].Count)).ToArray(),
+                _groups = parts.SelectMany((p, i) => Enumerable.Repeat(order.IndexOf(i), moves == null ? 1 : moves[i].Count)).ToArray(),
                 _onSheet = new int[placed.Counts.Length],
                 _groupCount = parts.Count,
-                _names = parts.SelectMany(p => Encoding.UTF8.GetBytes(Name(p.Number).Replace('\0', ' ') + "\0")).ToArray(),
+                _names = order.SelectMany(i => Encoding.UTF8.GetBytes(Name(parts[i].Number).Replace('\0', ' ') + "\0")).ToArray(),
                 _firstNumber = first_number,
                 _z = rings.Count > 0 ? rings[0].PointAtStart.Z : 0
             };
