@@ -405,7 +405,8 @@ def nests():
                 rings, sheets = spread(nest, 1200 * f)
                 lines, r = cut(rings, 0, sheets=sheets)
                 text = problem(rings, lines, r)
-                check(not text and r.length_after < r.length_before * (1 + 1e-9), f"{engine}, {name}, {unit}: {r.length_before / f:.0f} -> {r.length_after / f:.0f} "
+                # joined corners move by less than the tolerance, so without a shared line the length may grow by that much
+                check(not text and r.length_after < r.length_before + r.tolerance, f"{engine}, {name}, {unit}: {r.length_before / f:.0f} -> {r.length_after / f:.0f} "
                       f"({100 * (1 - r.length_after / r.length_before):.1f} % saved), {r.starts_before} -> {len(lines)} starts {text}")
 
 

@@ -23,7 +23,7 @@ namespace OpenNestCore
         {
             get
             {
-                double saved = LengthBefore - Length;
+                double saved = Math.Max(0, LengthBefore - Length);   // joined corners may add less than the tolerance
                 return string.Format(CultureInfo.InvariantCulture, "{0:0.###} of {1:0.###} ({2:0.0} %), {3} starts instead of {4}",
                     saved, LengthBefore, LengthBefore > 0 ? 100 * saved / LengthBefore : 0, Starts, StartsBefore);
             }
