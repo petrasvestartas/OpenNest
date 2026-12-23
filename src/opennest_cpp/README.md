@@ -37,19 +37,33 @@ compiles alone (target `nfp_capi_parts`), so the include order does not matter.
 
 The interfaces set `exactFit` and `thinOutlines` (`opennest_core/nest_job.cpp`); Tidy adds `tidy` and `blocks`.
 
-### Placing one individual (`NfpWorker::placeParts`)
+### Placing one individual (`NfpWorker::placeParts`, `worker/place_parts.inc`)
 
-For every sheet, for every part in the order of the individual:
+`placeParts` is the loop over sheets and parts; each step of a placement is a named function of the same file:
 
-1. Candidates: the angles to try (gene, the part's own angles, the grid; `computeFitAngles` when none fits)
-   and for each the inner-fit polygon of the sheet (`getInnerNfp`, cached).
-2. Free region per candidate: union of the no-fit polygons with the parts already placed (`getOuterNfp`,
-   cached per pair and relative angle; the union is cached per part and angle and grows with the sheet),
-   subtracted from the inner-fit polygon. Clipper2 on an integer grid of `1 / clipperScale`.
-3. Score every vertex of the free region (box growth, gravity), re-rank near ties by contact length
-   (`PlacedEdges`), take the best over all candidates.
+| step | function | state it uses |
+|---|---|---|
+| parts as drawn, symmetry, parts at the angles of their genes | `startIndividual` | fills `Individual` |
+| the angles at which a part fits the empty sheet | `collectCandidates` (`CandidateList`: own angles, grid, rescue) | `Individual`, the sheet's regions |
+| first part of a sheet | `firstPosition` | candidates |
+| box or hull of the layout so far | `measureLayout` | `OpenSheet` |
+| per candidate angle: free region = sheet region minus the union of the no-fit polygons | `freeRegion` | `Step` (read-only, shared by threads) |
+| per candidate angle: score of every corner, near ties by contact length | `bestPosition`, `mostContact` | `Step`, `LayoutSoFar` |
+| all angles (threads), best one | `evaluateCandidates`, `pickWinner` | `CandResult` per angle |
+| score of the finished sheet | `measureSheet` | `OpenSheet` |
+
+`Individual`: what stays the same for all parts of the individual. `OpenSheet`: the sheet being filled (placed
+parts, positions, union cache, angles without room). `Step`: one part to be added. Pair polygons come from
+`getOuterNfp` (cached per pair and relative angle), inner-fit regions from `getInnerNfp`; Clipper2 works on an
+integer grid of `1 / clipperScale`.
 
 Fitness = sheets (by area) + width used on the last sheet + a large penalty per part left out.
+
+What is left in `placeParts` (about 250 lines) is the order of things: opening and closing sheets, the fitness
+sum, and the rules of strict order (`placeTogether`, which places a sheet anew through `placeParts` itself, and
+the breaks that close a sheet). These share six or more variables of the two loops and leave them with `break`
+and `continue`; as functions they would take all of them as arguments and return which loop to leave. That
+would move the complexity, not remove it, so the split stops there.
 
 ### Invariants
 
