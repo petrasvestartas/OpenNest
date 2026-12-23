@@ -30,7 +30,7 @@ int main(void) {
     q.num_orientations = 24;                        // 1, 4, 6 or 24 right-angle orientations
     q.height_penalty = 0;                           // 0 = default (1e8): fill from the floor up
     q.sort_by_volume = 1; q.threads = 2;
-    q.clearance = 2;                                // gap between parts and to the walls, rounded up to voxels
+    q.clearance = 2;                                // smallest distance between parts and to the walls
 
     std::vector<double> tx(n), ty(n), tz(n), rot(9 * n);
     std::vector<int> box(n), part(n);

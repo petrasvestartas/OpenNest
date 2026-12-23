@@ -108,6 +108,6 @@ value too; example 10 shows a working set.
 | `voxel_resolution` | Voxels along the longest side of the box, 0 = 64 |
 | `num_orientations` | 1, 4, 6 or 24 right-angle orientations |
 | `height_penalty` | How strongly parts are kept low, 0 = 1e8 |
-| `clearance` | Gap between parts and to the walls, rounded up to whole voxels |
+| `clearance` | Smallest distance between parts and to the walls; 0 = parts may touch |
 | `sort_by_volume` | 1 = largest part first |
 | `threads` | Worker threads |

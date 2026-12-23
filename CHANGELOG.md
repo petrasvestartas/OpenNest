@@ -18,8 +18,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Website: the buttons for GitHub and Ko-fi in the header are visible at every window width.
 - Documentation: every solver is explained step by step with figures you can use, and OpenNest1, OpenNest2, OpenNestCollision,
   OpenNestConstructive and OpenNest3D run live in the page. [Which solver?](docs/components/which_solver.md) compares the flat solvers on the same parts.
-- Documentation corrected: a seed of OpenNestCollision gives the same layout only with the same number of processor cores, and the
-  **Clearance** of OpenNest3D can end up to about one voxel smaller than asked for.
+- Documentation corrected: a seed of OpenNestCollision gives the same layout only with the same number of processor cores.
+- OpenNest3D: parts no longer overlap and always keep the **Clearance**, also to the walls. Before, round, slanted and thin parts could reach
+  into each other or through a wall, by more than a voxel. Such parts now need a little more room; boxes of whole voxels pack as before.
 
 ## [2.100.0.0] - 2026-12-23
 - `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how

@@ -145,7 +145,7 @@
 
   F.add('pack3d', function (figure) {
     if (!window.OpenNestLive || !OpenNestLive.supported()) return Promise.reject(new Error('This browser cannot run the solver.'));
-    var f = T.frame(figure), host = el('div'), set = { resolution: 32, orientations: 4, clearance: 3 }, sorted = [], run = null, show;
+    var f = T.frame(figure), host = el('div'), set = { resolution: 32, orientations: 4, clearance: 0 }, sorted = [], run = null, show;
     f.stage.replaceChildren(host); show = viewer(host);
     if (!show) return Promise.reject(new Error('This browser cannot draw in 3D.'));
     function draw(n) { show(sorted.slice(0, n).map(function (q, i) { return { mesh: MESHES[q.part], move: q.move, rotation: q.rotation, hot: i === n - 1 && n < sorted.length }; })); if (sorted.length && n && n < sorted.length) f.say('Part ' + n + ' of ' + sorted.length + ': ' + MESHES[sorted[n - 1].part].name + '.'); }
@@ -163,7 +163,7 @@
     }
     var steps = T.slider('Parts', 0, COUNT.reduce(function (a, b) { return a + b; }), 1, 0, function (n) { draw(Math.min(n, sorted.length)); }, null, true);
     f.bar([T.button('Run', solve, 'sf-run'), T.choice('Resolution', [16, 24, 32, 48], 2, function (i) { set.resolution = [16, 24, 32, 48][i]; }),
-      T.choice('Orientations', [1, 4, 6, 24], 1, function (i) { set.orientations = [1, 4, 6, 24][i]; }), T.choice('Clearance', [0, 3, 6], 1, function (i) { set.clearance = [0, 3, 6][i]; })]);
+      T.choice('Orientations', [1, 4, 6, 24], 1, function (i) { set.orientations = [1, 4, 6, 24][i]; }), T.choice('Clearance', [0, 3, 6], 0, function (i) { set.clearance = [0, 3, 6][i]; })]);
     f.bar([steps]);
     show([]); f.say('19 parts and a box of 100 x 100 x 100. Press <b>Run</b>: the real solver works on your computer.');
     return Promise.resolve();

@@ -12,9 +12,6 @@ Largest part first, each one as low as possible, then close to the others. Nothi
 
 --8<-- "solver_pack3d.html"
 
-!!! warning "Round and slanted parts need a clearance"
-    With **Clearance** 0 they can overlap by almost one voxel. Set it to the gap you want plus one voxel.
-
 **Good for**
 
 - any closed mesh, also hollow or notched
@@ -24,13 +21,11 @@ Largest part first, each one as low as possible, then close to the others. Nothi
 **Less good for**
 
 - odd angles: parts turn by 90 degrees only
-- tight gaps: the voxels are coarse
+- tight gaps: round and slanted parts can lie up to about one voxel further apart
 - the last bit of height: one pass, no search
 
 ??? note "Details"
-    - One voxel is the longest side of the box divided by **Resolution**. It belongs to a part if its middle lies inside the part.
-    - In our test with discs and wedges, parts overlapped by up to 0.7 voxels with clearance 0, and not at all with more. The gap was up to
-      half a voxel smaller than asked for.
+    - One voxel is the longest side of the box divided by **Resolution**. Every voxel a part enters is kept free, so parts never overlap.
     - All positions are checked at once with a fast Fourier transform.
     - **From code:** [C++](../api/cpp/11_nest_3d.md), [C#](../api/csharp/11_nest_3d.md).
 
@@ -45,7 +40,7 @@ Largest part first, each one as low as possible, then close to the others. Nothi
 | **Height Penalty** | Number | item | How strongly parts are kept low. Zero or less uses the default. _Default: 1e8._ |
 | **Quantities** | Integer | list | Copies per part. _Default: 1 each._ |
 | **Run** | Boolean | item | True solves. Grasshopper waits until the solve is done. _Default: false._ |
-| **Clearance** | Number | item | Gap between parts and to the walls, in model units, rounded up to whole voxels. The real gap can be up to about one voxel smaller, see the [warning](#try-it). _Default: 0._ |
+| **Clearance** | Number | item | Smallest distance between parts and to the walls, in model units. 0 = parts may touch, but never overlap. The real gap can be up to about one voxel larger. _Default: 0._ |
 
 ## Outputs
 
