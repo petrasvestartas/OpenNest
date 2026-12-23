@@ -47,8 +47,8 @@ uvx opennest-mcp --version
     ??? plain "It is not in the list, or it finds no drawing"
         - Write the full path in place of `uvx`. `which uvx` shows it, on Windows `where uvx`. Windows paths need `\\` for each `\`.
         - Give the full path of a drawing. A file dropped into the chat cannot be read.
-        - These steps follow the [official guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers). We tested Claude Code and
-          the terminal version of Antigravity, on Linux.
+        - These steps follow the [official guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers). We tested Claude Code,
+          Codex and the terminal version of Antigravity, on Linux.
 
 === "Antigravity"
 
