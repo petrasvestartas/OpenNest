@@ -18,7 +18,7 @@ internal static class Program
         "7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31", "8eb83827-eb1d-457e-a45e-a29a241d314d", "9bcf7312-b1fb-4a6e-8b4e-5c213154771c",
         "a7f3d2c8-91b4-4e6a-b05d-3c8e7f2a1d96", "b2c4e8a6-3f17-4d92-8a05-1c7b9e0d2a02", "c3d5f9b7-4a28-4e03-9b16-2d8c0a1e3b03",
         "76049ede-89de-4076-bf48-414661ac4fa4", "d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e", "d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e", "e47a4beb-a459-4915-90a7-a18adc56f33c",
-        "9f26532c-7e2b-4ac3-aeba-b9715f810ca3"
+        "9f26532c-7e2b-4ac3-aeba-b9715f810ca3", "6846b96a-374b-45ae-ad0d-6a80b50afa65"
     };
 
     // Grasshopper 1 components without a Grasshopper 2 version yet.

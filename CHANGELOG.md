@@ -8,6 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- New component [Label](docs/components/label.md) for Grasshopper 1 and 2, and option **Labels** of the Rhino command: the number or your own name
+  on every nested part, as single lines for engraving. It lies inside the part, clear of holes and edges, is never mirrored, and gets smaller where
+  there is little room. C API: `on_place_labels`, `on_move_label`, `on_labels_beside` (core, version 6).
 - Sheets of different sizes: a sheet that takes no part is skipped in every mode of OpenNest1 and OpenNest2, also with **Input Order**; thousands of such sheets no longer slow the nest, a skipped sheet does not count in the fitness, the Rhino command draws and counts only sheets with parts, and `opennest_job` reports `n_sheets` as the sheets in use.
 - Tidy layouts in all three solvers: when the search is done, loose parts are laid where they share the greatest length with other parts and
   the sheet edge, two equal parts also as one block (two right triangles as a rectangle). Sheets and used length stay as they are. Rotation

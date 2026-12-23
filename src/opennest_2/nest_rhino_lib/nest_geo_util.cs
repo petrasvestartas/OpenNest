@@ -67,6 +67,7 @@ namespace nest_rhino_lib
             }
             Apply("Copies", copies, 1, geo.copies);
             Apply("Rotations", rotations, 0, geo.rotations);
+            for (int k = 0; k < outline_of.Count; k++) geo.part_numbers[k] = is_hole.Take(outline_of[k]).Count(hole => !hole);
             for (int g = 0; g < geo.boundary_sorted.Count; g++)
                 geo.disply_texts[g].PlainText = geo.copies[geo.boundary_sorted[g][0].Item1].ToString();
         }
@@ -124,6 +125,7 @@ namespace nest_rhino_lib
                     nestGeo.indices.Add(counter);
                     nestGeo.copies.Add(number_of_copies[i]);
                     nestGeo.rotations.Add(System.Math.Max(0, rotation_overrides[i]));
+                    nestGeo.part_numbers.Add(i);
 
                     ids.Add(counter);
                     outline_of.Add(i);
