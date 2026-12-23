@@ -34,6 +34,8 @@ struct Edge { double x0, y0, x1, y1; };
 
 struct Shape {
     Paths64 rings;             // outer ring first, relative to the origin of the part as drawn
+    Paths64 edge;              // the part grown by the edge distance, filled when that is below half the gap: `rings`
+                               // against a sheet grown by the difference is no test at holes and inward corners
     Paths64 slim;              // the same with fewer points and never smaller: what the no-fit polygons are built from
     bool movable = false;      // it has a straight edge worth laying against something
     Path64 pattern;            // the outer ring drawn in by two units, negated: the moving side of a no-fit polygon
@@ -429,9 +431,14 @@ private:
         rings = oriented(std::move(rings));
         for (const Path64& r : rings) work_ += 30.0 * double(r.size());
         const Rect64 drawn = rings.empty() ? Rect64() : GetBounds(rings[0]);
+        Paths64 edge;
+        if (own_edge() && !rings.empty())
+            edge = set_.edge_gap * scale_ >= 1.0
+                       ? InflatePaths(rings, set_.edge_gap * scale_, JoinType::Round, EndType::Polygon) : rings;
         if (set_.gap > 0 && !rings.empty())
             rings = oriented(InflatePaths(rings, 0.5 * set_.gap * scale_, JoinType::Miter, EndType::Polygon, 4.0));
         shapes_.push_back(make_shape(std::move(rings), tol_));
+        shapes_.back().edge = std::move(edge);
         if (set_.gap > 0 && !shapes_.back().rings.empty()) shapes_.back().keep = drawn;
         return shape_ids_[key] = int(shapes_.size()) - 1;
     }
@@ -467,11 +474,25 @@ private:
     }
 
     // The last check of a move: at px, py the shape lies on no other part and inside the sheet, but for a few grid units.
+    // The edge distance is below half the gap: the sheet the grown parts are tested against is LARGER than the real
+    // one. Its holes are smaller and their corners, like the inward corners of the outline, have moved back by more
+    // than a slanted edge of a part has grown, so a part could end inside a hole. Then every position is also tested
+    // with the part grown by the edge distance against the sheet as drawn.
+    bool own_edge() const { return (set_.edge_gap - 0.5 * set_.gap) * scale_ <= -1.0; }
+
     bool clear(const Shape& b, double px, double py, int skip1, int skip2) {
         const Paths64 at = TranslatePaths(b.rings, std::llround(px), std::llround(py));
         const double slack = 8.0 * b.perimeter;
         work_ += 20.0 * double(b.rings[0].size());
         if (Area(Difference(at, sheet_, FillRule::NonZero)) > slack) return false;
+        if (!b.edge.empty()) {
+            work_ += 20.0 * double(b.edge[0].size());
+            // An area alone lets the tip of a sharp corner through: what lies off the sheet must also be thinner than
+            // four units everywhere, as only the rounding of the two outlines is.
+            const Paths64 off = Difference(TranslatePaths(b.edge, std::llround(px), std::llround(py)), sheet_drawn_, FillRule::NonZero);
+            if (!off.empty() && (Area(off) > slack || !InflatePaths(off, -2.0, JoinType::Miter, EndType::Polygon, 2.0).empty()))
+                return false;
+        }
         for (size_t k = 0; k < items_.size(); k++) {
             if (int(k) == skip1 || int(k) == skip2 || out_[k]) continue;
             const Item& q = items_[k];
@@ -508,6 +529,7 @@ private:
         }
         sheet_ = oriented(std::move(rings));
         if (sheet_.empty()) return false;
+        sheet_drawn_ = sheet_;
         const double inset = (set_.edge_gap - 0.5 * set_.gap) * scale_;
         if (std::fabs(inset) >= 1.0) sheet_ = InflatePaths(sheet_, -inset, JoinType::Miter, EndType::Polygon, 4.0);
         if (sheet_.empty()) return false;
@@ -950,6 +972,11 @@ private:
         if (outer.size() != 1) return out;
         shapes_.push_back(make_shape(oriented(std::move(outer)), tol_));
         out.shape = int(shapes_.size()) - 1;
+        if (!shapes_[a].edge.empty() && !shapes_[b].edge.empty()) {
+            Paths64 edge = shapes_[a].edge;
+            for (const Path64& r : shapes_[b].edge) edge.push_back(TranslatePath(r, std::llround(bx), std::llround(by)));
+            shapes_.back().edge = Union(edge, FillRule::NonZero);
+        }
         {
             const Rect64 ka = shapes_[a].keep, kb = shapes_[b].keep;      // by value: shapes_ has grown
             const int64_t mx = std::llround(bx), my = std::llround(by);
@@ -1175,6 +1202,7 @@ private:
     std::map<std::pair<int, int>, std::pair<double, double>> pair_turns_;
 
     Paths64 sheet_;
+    Paths64 sheet_drawn_;          // the sheet without the distance: what Shape::edge is tested against
     std::vector<Edge> sheet_edges_;
     std::map<int, Paths64> sheet_bands_;
     std::vector<Item> items_;

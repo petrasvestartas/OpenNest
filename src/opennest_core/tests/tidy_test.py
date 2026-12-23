@@ -1,6 +1,6 @@
 """Tests of the tidy finish (on_tidy_layout, on_nest_tidy, on_nfp_settings.tidy).
 
-    python tidy_test.py path/to/nfp_nest.so
+    python tidy_test.py path/to/nfp_nest.so [path/to/nest_physics.so path/to/nest_constructive.so]
 
 A finished layout must keep its sheets and the box around its parts, stay valid, and share more length.
 """
@@ -654,9 +654,207 @@ def round_parts():
     check(code == 0 and after == copies and seconds < 0.2, f"100 discs of 2000 points: nothing moved, {seconds:.3f} s")
 
 
+class NpParams(C.Structure):
+    _fields_ = [("num_rotations", C.c_int), ("spacing", D), ("simplify_tolerance", D), ("seed", C.c_int),
+                ("time_budget_secs", D), ("iter_budget", C.c_longlong), ("iter_mode", C.c_int), ("max_sheets", C.c_int),
+                ("n_starts", C.c_int), ("part_holes_mode", C.c_int), ("pole_max", C.c_int), ("final_compact", C.c_int),
+                ("fit_mode", C.c_int), ("n_threads", C.c_int)]
+
+
+class Flat(C.Structure):
+    _fields_ = [("part_count", C.c_int), ("sheet_count", C.c_int)] + \
+               [(n, P) for n in "part_sizes part_xy part_rotations sheet_sizes sheet_xy sheet_hole_counts sheet_hole_sizes sheet_hole_xy "
+                                "part_hole_counts part_hole_sizes part_hole_xy".split()]
+
+
+class NcInput(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "point_count ring_count group_count angle_count sheet_limit reserved".split()] + \
+               [("width", D), ("height", D)] + \
+               [(n, P) for n in "xy ring_starts ring_sizes ring_groups ring_holes quantities mirrors angles angle_starts angle_counts".split()]
+
+
+class NcBatch(C.Structure):
+    _fields_ = [("input", NcInput), ("copy_count", C.c_int), ("reserved", C.c_int), ("scan_step", D), ("scale", D)]
+
+
+class NcSettings(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "struct_size rotations mirror use_holes extra_angles".split()]
+
+
+class NcParams(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "struct_size max_sheets beam_width branch_parts position_limit restarts workers seed rotations flags".split()] + \
+               [(n, D) for n in "time_limit scan_step scale".split()]
+
+
+class NcPlacement(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "part copy sheet mirrored".split()] + [(n, D) for n in "tx ty angle".split()]
+
+
+class NcStats(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "struct_size placed requested sheets iterations cancelled".split()] + \
+               [("nfp_hits", C.c_int64), ("nfp_misses", C.c_int64), ("elapsed", D)]
+
+
+def edge_cases(units=(1.0, 0.001), pairs=((4, 0), (6, 0), (6, 1), (6, 2.9), (6, 3), (6, 6))):
+    """Sheets with a rectangular, a round and a slanted hole and an L-shaped sheet; triangles and slanted parts."""
+    circle = [(450 + 110 * math.cos(2 * math.pi * k / 48), 300 + 110 * math.sin(2 * math.pi * k / 48)) for k in range(48)]
+    sheets = {"rectangular hole": [rect(900, 600), rect(200, 200, 350, 200)], "round hole": [rect(900, 600), circle],
+              "slanted hole": [rect(900, 600), [(450, 170), (590, 300), (450, 430), (310, 300)]],
+              "L-shaped sheet": [[(0, 0), (900, 0), (900, 300), (450, 300), (450, 600), (0, 600)]]}
+    parts = [([[(0, 0), (150, 0), (0, 150)]], 8, 0), ([[(0, 0), (160, 0), (220, 80), (60, 80)]], 5, 0), ([[(0, 0), (180, 40), (40, 140)]], 5, 0)]
+    for name, sheet in sheets.items():
+        for gap, edge in pairs:
+            for u in units:
+                if u != 1.0 and (gap, edge) not in ((4, 0), (6, 2.9)):
+                    continue
+                times = lambda rings: [[(x * u, y * u) for x, y in r] for r in rings]
+                yield f"{name}, gap {gap} edge {edge}, {'mm' if u == 1.0 else 'm'}", times(sheet), [(times(r), n, k) for r, n, k in parts], gap * u, edge * u, u
+
+
+def prepared(sheet, parts, gap, edge):
+    """What a solver without distances of its own is given: parts grown by half the gap, the sheet drawn in by the edge distance."""
+    ring = lambda r: [tuple(p) for p in r.coords[:-1]]
+    grown = []
+    for rings, n, k in parts:
+        g = Polygon(rings[0]).buffer(gap / 2, join_style="mitre", mitre_limit=4) if gap > 0 else Polygon(rings[0])
+        grown.append(([ring(g.exterior)], n, k))
+    s = Polygon(sheet[0], sheet[1:])
+    s = s.buffer(-edge, join_style="mitre", mitre_limit=4) if edge > 0 else s
+    return [ring(s.exterior)] + [ring(i) for i in s.interiors], grown
+
+
+def job_copies(job):
+    """The placed copies of a job as on_tidy_layout takes them: group, sheet, mirrored, angle, tx, ty."""
+    n = -lib.on_nest_result(job.p, 0, None, None, None)
+    group, sheet, at = ints([0] * n), ints([0] * n), (Placement * max(1, n))()
+    lib.on_nest_result(job.p, n, group, sheet, at)
+    return [(g, 0, 0, math.atan2(a.m10, a.m00), a.tx, a.ty) for g, s, a in zip(group[:n], sheet[:n], at[:n]) if s == 0]
+
+
+def solved(solver, engines, sheet, parts, seed=3):
+    """A layout of one solver through the job API, as copies for on_tidy_layout. Parts that find no room are left out."""
+    job = Job([sheet], parts)
+    if solver == "nfp":
+        job.solve(generations=4, seed=seed)
+    elif solver == "collision":
+        flat = Flat()
+        assert lib.on_nest_flatten(job.p, 0, C.byref(flat)) >= 0
+        n = flat.part_count
+        par = NpParams(num_rotations=8, seed=seed, iter_mode=1, iter_budget=400, max_sheets=1, n_starts=1, part_holes_mode=1,
+                       pole_max=16, final_compact=2, fit_mode=0, n_threads=1)
+        tx, ty, angle, sid, used = dbls([0] * n), dbls([0] * n), dbls([0] * n), ints([0] * n), C.c_int()
+        code = engines[solver].np_nest(n, P(flat.part_sizes), P(flat.part_xy), P(flat.part_rotations), flat.sheet_count, P(flat.sheet_sizes),
+                                       P(flat.sheet_xy), P(flat.sheet_hole_counts), P(flat.sheet_hole_sizes), P(flat.sheet_hole_xy),
+                                       P(flat.part_hole_counts), P(flat.part_hole_sizes), P(flat.part_hole_xy), C.byref(par), tx, ty, angle,
+                                       sid, C.byref(used))
+        assert code == 0 and lib.on_nest_set_result(job.p, 0, tx, ty, angle, sid, used.value) >= 0
+        lib.on_nest_assemble(job.p)
+    else:
+        batch, settings = NcBatch(), NcSettings(C.sizeof(NcSettings), 8, 0, 1, 0)
+        if lib.on_nest_constructive_batch(job.p, 0, C.byref(settings), C.byref(batch)) < 0:
+            return None                      # this solver takes upright rectangular sheets only
+        i, n = batch.input, batch.copy_count
+        par = NcParams(C.sizeof(NcParams), i.sheet_limit, 2, 2, 12, 1, 1, seed, 8, 32768, 0.0, batch.scan_step, batch.scale)   # a small search
+        at, stats = (NcPlacement * max(1, n))(), NcStats(struct_size=C.sizeof(NcStats))
+        code = engines[solver].nc_solve(P(i.xy), i.point_count, P(i.ring_starts), P(i.ring_sizes), P(i.ring_groups), P(i.ring_holes),
+                                        i.ring_count, P(i.quantities), P(i.mirrors), i.group_count, P(i.angles), P(i.angle_starts),
+                                        P(i.angle_counts), i.angle_count, D(i.width), D(i.height), C.byref(par), at, n, C.byref(stats))
+        assert code >= 0
+        used = 1 + max([q.sheet for q in at[:n]] + [-1])
+        assert lib.on_nest_set_mirrored(job.p, 0, dbls([q.tx for q in at[:n]]), dbls([q.ty for q in at[:n]]), dbls([q.angle for q in at[:n]]),
+                                        ints([q.sheet for q in at[:n]]), ints([q.mirrored for q in at[:n]]), used) >= 0
+        lib.on_nest_assemble(job.p)
+    return job_copies(job)
+
+
+def edge_faults(sheet, groups, before, after, gap, edge, u):
+    """What a finished layout does to the sheet as drawn: area off it or in its holes, distance to edge and holes,
+    distance between parts. Nothing may be worse than before the finish or than asked for."""
+    on = Polygon(sheet[0], sheet[1:])
+    old, new = [shape(groups[c[0]], c) for c in before], [shape(groups[c[0]], c) for c in after]
+    off = lambda shapes: max(p.area - p.intersection(on).area for p in shapes)
+    near = lambda shapes: min(p.distance(on.boundary) for p in shapes)
+    apart = lambda shapes: min(p.distance(q) for i, p in enumerate(shapes) for q in shapes[:i])
+    text = []
+    if off(new) > max(off(old), 0.0) + 1e-3 * u * u:
+        text.append(f"area off the sheet or in a hole {off(new) / u / u:.3f}")
+    if near(new) < min(near(old), edge) - 1e-3 * u:
+        text.append(f"distance to the edge {near(new) / u:.3f}")
+    if apart(new) < min(apart(old), gap) - 1e-3 * u:
+        text.append(f"distance between parts {apart(new) / u:.3f}")
+    return ", ".join(text)
+
+
+def sheet_holes(engines):
+    """An edge distance below half the gap: no part ends in a hole of the sheet or beyond an inward corner of it. The
+    parts are tested as grown by half the gap against a sheet grown by the rest, which is no test where the sheet
+    outline turns inwards; the finish also tests each part, grown by the edge distance, against the sheet as drawn."""
+    moved = 0
+    for solver in ("nfp", "collision", "constructive"):
+        if solver != "nfp" and solver not in engines:
+            print(f"skip {solver}: its library was not given")
+            continue
+        wrong, count = [], 0
+        for name, sheet, parts, gap, edge, u in edge_cases():
+            start = solved(solver, engines, *prepared(sheet, parts, gap, edge))
+            if not start:
+                continue
+            groups = [rings for rings, _, _ in parts]
+            code, done, report = tidy(groups, [sheet], start, gap=gap, edge_gap=edge)
+            text = edge_faults(sheet, groups, start, done, gap, edge, u) if code >= 0 else f"code {code}"
+            count += 1
+            moved += report.moved
+            if text:
+                wrong.append(f"{name}: {text}")
+        check(not wrong and count > 0, f"{solver}, on_tidy_layout with gap and edge distance on {count} sheets with holes or an inward corner: "
+              f"nothing in a hole, distances kept {'; '.join(wrong[:3])}")
+    check(moved > 0, f"the finish moved {moved} copies on these sheets")
+
+    # NfpOptions.tidy: the engine's own spacing and sheetSpacing, finish on top
+    wrong, count = [], 0
+    for name, sheet, parts, gap, edge, u in edge_cases():
+        def nest(finish):
+            n = sum(q for _, q, _ in parts)
+            par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=3, curveTolerance=0.0, clipperScale=1e5 / u,
+                            spacing=gap, sheetSpacing=edge, rotationLimit=360, useHoles=1, mode=1, generations=3, useParallel=1,
+                            edgeSamples=-1, tryAllRotations=1, exactNfp=1, stagnationGens=-1)
+            tx, ty, an = ((D * n)() for _ in range(3))
+            sid, idx, ns, fit = (C.c_int * n)(), (C.c_int * n)(), C.c_int(), D()
+            code = lib.nfp_nest_ex(len(parts), ints([len(r[0]) for r, _, _ in parts]), dbls([v for r, _, _ in parts for p in r[0] for v in p]),
+                                   ints([q for _, q, _ in parts]), ints([0] * len(parts)), ints([0] * len(parts)), ints([]), dbls([]),
+                                   1, ints([len(sheet[0])]), dbls([v for p in sheet[0] for v in p]), ints([len(sheet) - 1]),
+                                   ints([len(r) for r in sheet[1:]]), dbls([v for r in sheet[1:] for p in r for v in p]),
+                                   C.byref(par), C.byref(NfpOptions(24, 0, 0, 0, 0, finish)), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+            assert code >= 0
+            return [(idx[k], 0, 0, math.radians(an[k]), tx[k], ty[k]) for k in range(n) if sid[k] == 0]
+        start, done = nest(0), nest(1)
+        groups = [rings for rings, _, _ in parts]
+        text = "copies left out" if len(start) != len(done) else edge_faults(sheet, groups, start, done, gap, edge, u)
+        count += 1
+        if text:
+            wrong.append(f"{name}: {text}")
+    check(not wrong, f"NfpOptions.tidy on {count} sheets with holes or an inward corner: nothing in a hole, distances kept {'; '.join(wrong[:3])}")
+
+    # the job of the NFP engine: on_nfp_settings.spacing with the finish, the edge distance is 0 there
+    wrong, count = [], 0
+    for name, sheet, parts, gap, edge, u in edge_cases(pairs=((4, 0), (6, 0))):
+        plain, done = Job([sheet], parts), Job([sheet], parts)
+        plain.solve(generations=3, spacing=gap)
+        done.solve(generations=3, spacing=gap, tidy=1)
+        groups = [rings for rings, _, _ in parts]
+        a, b = job_copies(plain), job_copies(done)
+        text = "copies left out" if len(a) != len(b) else edge_faults(sheet, groups, a, b, gap, 0.0, u)
+        count += 1
+        if text:
+            wrong.append(f"{name}: {text}")
+    check(not wrong, f"NFP job with spacing and the finish on {count} sheets: nothing in a hole, distances kept {'; '.join(wrong[:3])}")
+
+
 def main():
+    engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
     direct()
     jobs()
+    sheet_holes(engines)
     round_parts()
     blocks()
     thin_outlines()
