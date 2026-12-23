@@ -33,6 +33,8 @@ def states(data, n):
     elif n["k"] == "panel":
         texts = [text(v) for v in mine["v"]] if mine else [n["v"]] + [l["panels"][str(n["id"])] for l in layouts if str(n["id"]) in l.get("panels", {})]
         out = [{"key": t, "kind": "panel", "text": t} for t in dict.fromkeys(texts)]
+        if len(out) == 1:   # its text never changes: photographed as it stands in the file
+            out[0]["kind"] = "plain"
     elif n["k"] == "comp":
         texts = [n.get("msg") or ""] + [l["msg"][str(n["id"])] for l in layouts if str(n["id"]) in l.get("msg", {})]
         out = [{"key": t, "kind": "message", "text": t.replace("→", "->")} for t in dict.fromkeys(texts)]
@@ -91,7 +93,7 @@ if __name__ == "__main__":
     only = sys.argv[2:]
     files = []
     for f in sorted(glob.glob(os.path.join(ROOT, "docs", "assets", "players", "*.json"))):
-        if f.endswith("_gh1.json"):
+        if f.endswith(("_gh1.json", "_gh2.json")):
             continue
         data = json.load(open(f))
         if "nodes" not in data or only and data["id"] not in only:

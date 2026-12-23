@@ -4,6 +4,7 @@ One function per example file. gen_players.py checks that the steps hold every c
 """
 import math
 
+import core
 import cut
 import geo
 from compas_nest import opennest
@@ -63,12 +64,15 @@ def opennest2():
     drawn = [tuple((round(x, 6), round(y, 6)) for x, y in r) for r in ex.curves(4)]   # equal parts lie on each other: one part and how many
     parts = geo.nested([list(r) for r in dict.fromkeys(drawn)])
     copies = [drawn.count(tuple(p[0])) for p in parts]
-    assert sum(copies) == 80
+    every = geo.nested([list(r) for r in drawn])
+    kind = [next(k for k, p in enumerate(parts) if p[0] == e[0]) for e in every]
+    assert sum(copies) == len(every) == 80
     ex.show(4, parts)
     s = ex.show(3, [sheet])[0]
 
     def run(v):
-        places = geo.solve(nfp(offset=v["offset"], packing=v["packing"]), parts, [sheet], copies)
+        places = core.nest(LIBS, every, [sheet], grow=v["offset"], placement=v["packing"])   # one part per curve, as the file gives them
+        places = [(kind[p[0]], *p[1:]) for p in places]
         geo.check(parts, [sheet], places, 2 * v["offset"], v["offset"], f"opennest2 {v}")
         return {"sh": [(s, 0, 0)], "p": [(p[0], *p[1:]) for p in places], "info": count(places), "msg": {2: f"10 gens  ->  {used_sheets(places)} sheet(s)"}}
     ex.solve(2, [control("offset", "Offset of Geometry", [0, 5, 10], 0, inp=(1, 4), help="The gap between two parts is twice this value."),

@@ -95,11 +95,11 @@ OpenNestCollision and OpenNestConstructive do not have it. **Keep Order** on Geo
     === "Grasshopper 2"
 
         <figure class="shot" markdown>
-        [![Grasshopper 2 definition with two OpenNest2 components](img/fixed_order/gh2_fixed_order_canvas.webp)](img/fixed_order/gh2_fixed_order_canvas.webp){ target=_blank }
+        [![Grasshopper 2 definition with one OpenNest2 component and Input Order on](img/fixed_order/gh2_fixed_order_canvas.webp)](img/fixed_order/gh2_fixed_order_canvas.webp){ target=_blank }
         <figcaption markdown>The same file in Grasshopper 2.</figcaption>
         </figure>
 
         <figure class="shot" markdown>
-        [![Numbered parts on four sheets, in their order](img/fixed_order/gh2_fixed_order_rhino.webp)](img/fixed_order/gh2_fixed_order_rhino.webp){ target=_blank }
+        [![Numbered parts on three sheets, in their order](img/fixed_order/gh2_fixed_order_rhino.webp)](img/fixed_order/gh2_fixed_order_rhino.webp){ target=_blank }
         <figcaption markdown>On: the same result.</figcaption>
         </figure>
