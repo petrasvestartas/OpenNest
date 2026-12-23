@@ -1058,15 +1058,19 @@ NFP_API int nfp_nest_ex(
                                out_n_sheets, out_fitness);
     }
 
-    // exactFit 1: when parts are left out, short searches follow in which all parts stand at the same quarter turn.
-    // The usual search gives each part the angle that looks best at its own step, so a sheet that only fills as a
-    // plain grid (four rounded 300 x 200 as 2 x 2 on 600 x 400) was out of reach. It costs nothing when all parts
-    // are placed. 2 is the value this block passes on: the geometry of exactFit without these searches.
+    // exactFit 1: the usual search runs unchanged. Only when it leaves parts out, or uses more sheets than the area of
+    // the parts asks for, further searches follow, and a result is taken only when it leaves fewer parts out or, with
+    // as many placed, uses fewer sheets. First the search with the geometry of exactFit (value 2, passed on by this
+    // block): positions that fit without any play are kept, the first part of a sheet stands at the angle of its gene
+    // and every fifth layout is built with the plain angles only. The usual search gives each part the angle that
+    // looks best at its own step, so a sheet that only fills as a plain grid (four rounded 300 x 200 as 2 x 2 on
+    // 600 x 400) or two long frames that only fit side by side were out of reach. Then, if parts are still left out,
+    // every part as its box, and short searches in which all parts stand at the same quarter turn.
     if (!g_inStage && params->mode != 0 && options &&
         options->structSize >= static_cast<int>(offsetof(NfpOptions, exactFit) + sizeof(int)) && options->exactFit == 1) {
         NfpOptions inner{};
         std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
-        inner.exactFit = 2;
+        inner.exactFit = 0;
         const auto started = std::chrono::steady_clock::now();
         const auto rest = [&] { return params->timeBudgetSecs - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
         int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
@@ -1076,19 +1080,40 @@ NFP_API int nfp_nest_ex(
                              params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
                              out_n_sheets, out_fitness);
         int total = 0, left = 0, points = 0, hole_rings = 0, hole_points = 0;
-        for (int i = 0; i < part_count; i++) {
-            total += std::max(0, part_quantities[i]);
-            points += part_vertex_counts[i];
-            if (part_hole_counts) hole_rings += part_hole_counts[i];
+        const auto ringArea = [](const double* ring, int n) {
+            double twice = 0;
+            for (int k = 0; k < n; k++) twice += ring[2 * k] * ring[2 * ((k + 1) % n) + 1] - ring[2 * ((k + 1) % n)] * ring[2 * k + 1];
+            return std::fabs(0.5 * twice);
+        };
+        double parts_area = 0;
+        {
+            const double* ring = part_xy;
+            for (int i = 0; i < part_count; ring += 2 * part_vertex_counts[i], i++) {
+                total += std::max(0, part_quantities[i]);
+                points += part_vertex_counts[i];
+                parts_area += std::max(0, part_quantities[i]) * ringArea(ring, part_vertex_counts[i]);
+                if (part_hole_counts) hole_rings += part_hole_counts[i];
+            }
         }
         for (int h = 0; h < hole_rings; h++) hole_points += part_hole_vertex_counts[h];
+        const auto sheetsOf = [&](const int* ids) {
+            std::vector<int> seen;
+            for (int k = 0; k < total; k++)
+                if (ids[k] >= 0 && std::find(seen.begin(), seen.end(), ids[k]) == seen.end()) seen.push_back(ids[k]);
+            return static_cast<int>(seen.size());
+        };
         for (int k = 0; k < total; k++) left += out_sheet_id[k] < 0;
-        if (rc < 0 || left == 0 || inner.inputOrder != 0) return rc;
+        int used = sheetsOf(out_sheet_id), needed = 0;        // needed: the fewest sheets whose area holds the parts
+        {
+            std::vector<double> areas;
+            const double* ring = sheet_xy;
+            for (int i = 0; i < sheet_count; ring += 2 * sheet_vertex_counts[i], i++) areas.push_back(ringArea(ring, sheet_vertex_counts[i]));
+            std::sort(areas.rbegin(), areas.rend());
+            for (double room = 0; needed < sheet_count && room < parts_area; needed++) room += areas[needed];
+        }
+        if (rc < 0 || (left == 0 && used <= needed) || inner.inputOrder != 0) return rc;
         NfpParams fixed = *params;
-        inner.blocks = 0;
-        fixed.generations = std::max(1, params->generations / 8);
-        const bool timed = params->timeBudgetSecs > 0;       // then the passes share what the search left of its time
-        fixed.timeBudgetSecs = timed ? std::max(0.02 * params->timeBudgetSecs, std::min(params->timeBudgetSecs / 16.0, rest())) : 0.0;
+        const bool timed = params->timeBudgetSecs > 0;       // then the further searches share what the first left of its time
         std::vector<double> xy(2 * static_cast<size_t>(points)), hxy(2 * static_cast<size_t>(hole_points));
         std::vector<int> once(part_count, 1), turned(part_count, 0);
         std::vector<double> tx(total), ty(total), angle(total);
@@ -1102,7 +1127,8 @@ NFP_API int nfp_nest_ex(
         const auto take = [&](int rc_b, int sheets, double fitness, int quarter) {
             int left_b = 0;
             for (int k = 0; k < total; k++) left_b += sheet[k] < 0;
-            if (rc_b < 0 || left_b >= left) return;
+            const int used_b = sheetsOf(sheet.data());
+            if (rc_b < 0 || left_b > left || (left_b == left && used_b >= used)) return;
             int k = 0;
             for (int i = 0; i < part_count; i++)
                 for (int c = 0; c < std::max(0, part_quantities[i]); c++, k++) {
@@ -1113,8 +1139,28 @@ NFP_API int nfp_nest_ex(
             if (out_n_sheets) *out_n_sheets = sheets;
             if (out_fitness) *out_fitness = fitness;
             left = left_b;
+            used = used_b;
             rc = rc_b;
         };
+        if (!timed || rest() >= 0.1 * params->timeBudgetSecs) {
+            inner.exactFit = 2;
+            if (left == 0) fixed.generations = std::max(1, params->generations / 4);   // all placed: a short look for fewer sheets
+            fixed.timeBudgetSecs = timed ? rest() : 0.0;
+            int sheets = 0;
+            double fitness = 0;
+            const int rc_b = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                                         part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                                         sheet_count, sheet_vertex_counts, sheet_xy,
+                                         sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                                         &fixed, &inner, tx.data(), ty.data(), angle.data(), sheet.data(), index.data(),
+                                         &sheets, &fitness);
+            take(rc_b, sheets, fitness, 0);
+        }
+        if (left == 0) return rc;
+        inner.exactFit = 2;
+        inner.blocks = 0;
+        fixed.generations = std::max(1, params->generations / 8);
+        fixed.timeBudgetSecs = timed ? std::max(0.02 * params->timeBudgetSecs, std::min(params->timeBudgetSecs / 16.0, rest())) : 0.0;
         {
             // First the plain grid: every part as the box around it. Parts that only touch at single points when
             // they fill a sheet (lenses, discs) are otherwise pushed into each other's bays and the grid is lost.

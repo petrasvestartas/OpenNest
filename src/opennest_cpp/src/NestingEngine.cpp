@@ -342,7 +342,7 @@ void NestingEngine::ResponseProcessor(SheetPlacement payload) {
 // takes the angle that looks best at its own step, which can cost sheets a plain search does not need (two long curved
 // frames: a sheet each, or both on one). So the layouts of the plain angles stay among the candidates.
 static void plainAngles(NestConfig& c, int index) {
-    if (c.exactFit && c.tryAllRotations && !c.inputOrder && index % 5 == 4 && !std::getenv("NFP_X_NOPLAIN")) c.tryAllRotations = false;
+    if (c.exactFit && c.tryAllRotations && !c.inputOrder && index % 5 == 4) c.tryAllRotations = false;
 }
 
 void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
