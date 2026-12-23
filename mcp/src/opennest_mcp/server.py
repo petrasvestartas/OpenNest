@@ -101,7 +101,7 @@ Rotations = Annotated[
 InputOrder = Annotated[
     bool | Literal["off", "loose", "strict"],
     Field(
-        description="Order of the parts. off (default, false): the solver chooses. loose (true): parts are placed in the order given, a later part may still fill a gap on an earlier sheet. strict: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back; usually needs the most sheets."
+        description="Order of the parts. off (default, false): the solver chooses. loose (true): parts are placed in the order given, a later part may still fill a gap on an earlier sheet. strict: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back; usually needs the most sheets. Solvers nfp and constructive."
     ),
 ]
 JobUnits = Annotated[Units | None, Field(description="Unit of all lengths in this call and in the result. Default: unit of the file. A file in another unit is converted.")]
