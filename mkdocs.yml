@@ -50,6 +50,7 @@ exclude_docs: |
 
 extra_css:
   - stylesheets/extra.css
+  - stylesheets/mcp-replay.css      # recorded talks of mcp.md
 
 nav:
   - Home: index.md

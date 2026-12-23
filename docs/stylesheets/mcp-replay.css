@@ -1,0 +1,75 @@
+/* The recorded talks of docs/mcp.md (tools/gen_mcp_sessions.py, docs/javascripts/mcp-replay.js). Flat, one accent. */
+.md-typeset .talk { --talk-line: #d9d9d9; --talk-soft: #f4f4f4; --talk-accent: #d81b60; margin: 1.2em 0 2em; border: 1px solid var(--talk-line); border-radius: 6px; scroll-margin-top: 3.4rem; }
+[data-md-color-scheme="slate"] .md-typeset .talk { --talk-line: #4a4d57; --talk-soft: #2c2e38; }
+.md-typeset .talk-steps { list-style: none; margin: 0; padding: .9rem 1rem .2rem; }
+.md-typeset .talk-steps > .talk-step { margin: 0 0 1.1rem; font-size: .72rem; line-height: 1.55; }
+.md-typeset .talk-step[hidden] { display: none; }
+.md-typeset .talk-step p { margin: 0 0 .5em; }
+.md-typeset .talk-step ul { margin: 0 0 .5em; }
+.md-typeset .talk-step li { margin-bottom: .2em; }
+.md-typeset .talk-step .talk-who { margin: 0 0 .2rem; font-size: .62rem; font-weight: 700; color: var(--md-default-fg-color--light); }
+.md-typeset .talk-who span { font-weight: 400; }
+.md-typeset .talk-steps > .talk-you { margin-left: 12%; padding: .6rem .8rem .55rem; background: var(--talk-soft); border-radius: 6px; }
+.md-typeset .talk-steps > .talk-claude { margin-right: 6%; }
+.md-typeset .talk-table { overflow-x: auto; margin: .3em 0 .7em; }
+.md-typeset .talk-t { border-collapse: collapse; font-size: .64rem; line-height: 1.45; }
+.md-typeset .talk-t :is(th, td) { padding: .3em 1.1em .3em 0; text-align: left; border-bottom: 1px solid var(--talk-line); vertical-align: top; }
+
+/* call: open it to see the settings */
+.md-typeset .talk-tool details, .md-typeset .talk-more { margin: 0; padding: 0; border: 1px solid var(--talk-line); border-radius: 4px; box-shadow: none; font-size: inherit; background: none; }
+.md-typeset .talk-tool summary, .md-typeset .talk-more summary { margin: 0; padding: .45rem .7rem .45rem 1.7rem; background: none; font-weight: 400; min-height: 0; border: 0; }
+.md-typeset .talk-tool summary::before, .md-typeset .talk-more summary::before { content: "+"; -webkit-mask: none; mask: none; background: none; left: .65rem; top: .4rem; width: auto; height: auto; font-weight: 700; color: var(--talk-accent); }
+.md-typeset details.talk-call[open] > summary::before, .md-typeset details.talk-more[open] > summary::before { content: "\2212"; }
+.md-typeset .talk-tool summary::after, .md-typeset .talk-more summary::after { display: none; }
+.md-typeset .talk-tool details > :not(summary), .md-typeset .talk-more > :not(summary) { margin-left: .7rem; margin-right: .7rem; }
+.md-typeset .talk-tool pre { margin: 0 .7rem .7rem; }
+.md-typeset .talk-tool pre > code { max-height: 16rem; font-size: .6rem; }
+.md-typeset .talk-more { border: 0; }
+.md-typeset .talk-more summary { padding: .1rem 0 .1rem 1rem; color: var(--md-default-fg-color--light); }
+.md-typeset .talk-more summary::before { left: 0; top: .05rem; }
+.md-typeset .talk-more > :not(summary) { margin-left: 1rem; }
+
+/* the layout: black parts on white sheets in both themes */
+.md-typeset .talk-sheets { --cols: 1; display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: flex-end; }
+@media (min-width: 40em) { .md-typeset .talk-sheets[data-cols="2"] { --cols: 2; } }
+.md-typeset .talk-sheet { flex: none; width: calc((100% - (var(--cols) - 1) * 1rem) * var(--w) / var(--cols)); min-width: 7.5rem; max-width: none; margin: 0; text-align: left; }
+.md-typeset .talk-sheets[data-cols="0"] .talk-sheet { max-width: calc(18rem * var(--ratio)); } /* a single sheet is not higher than 18rem */
+.md-typeset .talk-sheet figcaption { max-width: none; margin: 0 0 .25rem; font-style: normal; font-size: .62rem; line-height: 1.4; color: var(--md-default-fg-color--light); }
+.md-typeset .talk-sheet figcaption b { color: var(--md-default-fg-color); }
+.md-typeset .talk-sheet svg { display: block; width: 100%; height: auto; overflow: hidden; }
+.talk-ground { fill: #fff; stroke: #8a8a8a; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.talk-part path { fill: #010101; fill-rule: evenodd; stroke: #fff; stroke-width: .8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.talk-part .talk-mark { fill: none; stroke-width: 1.4; }
+.talk-part text { fill: #fff; text-anchor: middle; dominant-baseline: central; font-family: var(--md-text-font-family, sans-serif); font-weight: 500; }
+.talk-shared { fill: none; stroke: #d81b60; stroke-width: 2.6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.md-typeset .talk-answer img { display: block; border: 1px solid var(--talk-line); background: #fff; }
+.md-typeset .talk-legend { font-size: .62rem; color: var(--md-default-fg-color--light); margin-top: .4em !important; }
+.md-typeset .talk-file { display: inline-block; margin: 0 .5em .2em 0; font-family: var(--md-code-font-family, monospace); font-size: .64rem; }
+.md-typeset .talk-files { margin-top: .5em !important; }
+
+/* buttons */
+.md-typeset .talk-bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .55rem 1rem; background: var(--md-default-bg-color); }
+.md-typeset .talk-line { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--talk-line); }
+.md-typeset .talk-line i { display: block; height: 100%; background: var(--talk-accent); transition: width .25s; }
+.md-typeset .talk-button { padding: .3rem .75rem; border: 1px solid var(--talk-line); border-radius: 4px; font-size: .66rem; font-weight: 600; line-height: 1.4; color: var(--md-default-fg-color); background: var(--md-default-bg-color); cursor: pointer; }
+.md-typeset .talk-button:hover:enabled { border-color: var(--md-default-fg-color); }
+.md-typeset .talk-button:focus-visible, .md-typeset .talk summary:focus-visible { outline: 2px solid var(--talk-accent); outline-offset: 2px; }
+.md-typeset .talk-button:disabled { opacity: .4; cursor: default; }
+.md-typeset .talk-play { min-width: 5.2rem; border-color: var(--talk-accent); background: var(--talk-accent); color: #fff; }
+.md-typeset .talk-play:hover:enabled { border-color: #ad1457; background: #ad1457; }
+.md-typeset .talk-status { font-size: .64rem; color: var(--md-default-fg-color--light); }
+.md-typeset .talk-all { margin-left: auto; }
+.md-typeset .talk-copy { padding: .12rem .5rem; font-size: .6rem; font-weight: 400; background: none; }
+.md-typeset .talk-foot { margin: 0; padding: .5rem 1rem .6rem; border-top: 1px solid var(--talk-line); font-size: .62rem; line-height: 1.5; color: var(--md-default-fg-color--light); }
+
+@media (max-width: 40em) {
+  .md-typeset .talk-steps { padding: .8rem .7rem .1rem; }
+  .md-typeset .talk-foot { padding: .5rem .7rem; }
+  .md-typeset .talk-steps > .talk-you { margin-left: 5%; }
+  .md-typeset .talk-steps > .talk-claude { margin-right: 0; }
+  .md-typeset .talk-bar { gap: .25rem; padding-inline: .5rem; }
+  .md-typeset .talk-bar .talk-button { padding: .3rem .42rem; font-size: .6rem; }
+  .md-typeset .talk-bar .talk-play { min-width: 4.1rem; }
+}
+@media (prefers-reduced-motion: reduce) { .md-typeset .talk-line i { transition: none; } }
+@media print { .md-typeset .talk-step[hidden] { display: block; } .md-typeset .talk-bar, .md-typeset .talk-copy { display: none; } }
