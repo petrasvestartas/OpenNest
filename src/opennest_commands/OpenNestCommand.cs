@@ -15,8 +15,8 @@ namespace opennest_commands
     // markup. Every Grasshopper option is a clickable command-line option (Engine, Rotations, Seed, …).
     //
     // CLASSIFICATION (one mixed pick): a planar SURFACE becomes a part (outer loop = border, inner loops =
-    // holes); a closed CURVE becomes a part border (closed curves inside it = holes); ANY other object that
-    // sits inside a part's border becomes an ATTRIBUTE that travels with that part. Holes are kept empty by the
+    // holes); a closed CURVE becomes a part without holes; ANY object inside a part's border, closed curves too,
+    // becomes an ATTRIBUTE that travels with that part. Holes come only from surfaces and are kept empty by the
     // solver. Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes / opennest_labels, with a
     // sublayer per source layer, preserving each object's color / material / name / groups. The solve runs on a
     // BACKGROUND thread (UI pumped) so Rhino never freezes.

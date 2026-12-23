@@ -9,6 +9,7 @@
 #include "GeometryUtil.h"
 #include "RectPack.h"
 #include "../../../opennest_core/tidy_layout.h"
+#include "../../../opennest_core/clearance.h"
 
 #include <vector>
 #include <memory>
@@ -38,7 +39,8 @@ static_assert(offsetof(NfpOptions, extendedSearch) == 12, "NfpOptions layout cha
 static_assert(offsetof(NfpOptions, skipHoles) == 16, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, tidy) == 20, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, blocks) == 24, "NfpOptions layout changed");
-static_assert(sizeof(NfpOptions) == 28, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, thinOutlines) == 28, "NfpOptions layout changed");
+static_assert(sizeof(NfpOptions) == 32, "NfpOptions layout changed");
 #endif
 
 namespace {
@@ -668,7 +670,7 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
         if (pqty[i] >= 2 && holes == 0 && pvc[i] <= 64) pair = offered(outlines[i]);
         // a row of four: two such pairs as one block again, where that fills its box still better (triangles and
         // trapezoids in turn). A pair that is a rectangle already needs none.
-        if (pair.ok && !pair.rectangle && pqty[i] >= 4 && params->spacing <= 0.0) four = offered(pair.outline);
+        if (pair.ok && !pair.rectangle && pqty[i] >= 4) four = offered(pair.outline);
         const auto add = [&](const std::vector<double>& ring, int count, int with_holes) {
             vc.push_back(static_cast<int>(ring.size() / 2));
             xy.insert(xy.end(), ring.begin(), ring.end());
@@ -850,6 +852,53 @@ NFP_API int nfp_nest_ex(
                         sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy, params, out_tx, out_ty, out_angle,
                         out_sheet_id);
         return rc;
+    }
+
+    if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, thinOutlines) + sizeof(int)) &&
+        options->thinOutlines != 0) {
+        // The search works on outlines with fewer points that are never smaller; the positions hold for the originals.
+        // Of the part's diagonal. Measured on ten jobs of curved parts with four seeds: 0.02 % makes the search 3.1
+        // times as fast, 0.05 % 5.0, 0.1 % 6.1, 0.2 % 8.0 times; the used length changes by -0.3 to +0.3 % in the
+        // mean with none of them, which is within the scatter between seeds.
+        constexpr double share = 0.001;
+        std::vector<int> vc, hvc;
+        std::vector<double> xy, hxy;
+        const double *at = part_xy, *hole_at = part_hole_xy;
+        const int* hole_size = part_hole_vertex_counts;
+        bool any = false;
+        const auto thin = [&](const double* ring, int n, double allowance, bool hole, std::vector<int>& sizes, std::vector<double>& out) {
+            std::vector<double> few;
+            if (n > 8 && allowance > 0.0) few = on_core::reduce_ring(on_core::RingView{n, ring}, allowance, hole);
+            if (few.size() < 6 || few.size() >= static_cast<size_t>(2 * n)) few.assign(ring, ring + 2 * n); else any = true;
+            sizes.push_back(static_cast<int>(few.size() / 2));
+            out.insert(out.end(), few.begin(), few.end());
+        };
+        for (int i = 0; i < part_count; i++) {
+            const int n = part_vertex_counts[i];
+            double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+            for (int k = 0; k < n; k++) {
+                x0 = std::min(x0, at[2 * k]); x1 = std::max(x1, at[2 * k]);
+                y0 = std::min(y0, at[2 * k + 1]); y1 = std::max(y1, at[2 * k + 1]);
+            }
+            double allowance = share * std::hypot(x1 - x0, y1 - y0);
+            if (params->curveTolerance > 0.0) allowance = std::min(allowance, params->curveTolerance);
+            thin(at, n, allowance, false, vc, xy);
+            at += 2 * n;
+            for (int h = 0; part_hole_counts && h < part_hole_counts[i]; h++) {
+                const int m = *hole_size++;
+                thin(hole_at, m, allowance, true, hvc, hxy);
+                hole_at += 2 * m;
+            }
+        }
+        NfpOptions inner = *options;
+        inner.thinOutlines = 0;
+        if (any)
+            return nfp_nest_ex(part_count, vc.data(), xy.data(), part_quantities, part_rotations,
+                               part_hole_counts, part_hole_counts ? hvc.data() : nullptr, part_hole_counts ? hxy.data() : nullptr,
+                               sheet_count, sheet_vertex_counts, sheet_xy,
+                               sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
+                               params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                               out_n_sheets, out_fitness);
     }
 
     if (!g_inStage && params->mode != 0 && options &&
