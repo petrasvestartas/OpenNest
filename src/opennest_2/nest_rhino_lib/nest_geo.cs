@@ -288,7 +288,7 @@ namespace nest_rhino_lib
             if (pts.Count == 0) pts.Add(curve.PointAtStart);
 
             Polyline polyline = new Polyline(pts);
-            if (polyline.Last().DistanceTo(polyline[0]) > outline_input.sampling_tolerance())
+            if (polyline.Last().DistanceTo(polyline[0]) > outline_input.near())
             {
                 polyline.Add(polyline[0]);
             }
@@ -806,7 +806,7 @@ namespace nest_rhino_lib
             {
                 curve.DivideByCount(Math.Min(30, Math.Max(3, (int)(curve.GetLength() / Math.Abs(segment_division_length)))), true, out point3dArray);
                 polyline.AddRange(point3dArray);
-                if (polyline.Last().DistanceTo(polyline[0]) > outline_input.sampling_tolerance())
+                if (polyline.Last().DistanceTo(polyline[0]) > outline_input.near())
                 {
                     polyline.Add(polyline[0]);
                 }
@@ -818,7 +818,7 @@ namespace nest_rhino_lib
                 polyline.Clear();
                 curve.DivideByCount(Math.Min(8, Math.Max(4, (int)(curve.GetLength() / Math.Abs(segment_division_length * 0.5)))), true, out point3dArray3);
                 polyline.AddRange(point3dArray3);
-                if (polyline.Last().DistanceTo(polyline[0]) > outline_input.sampling_tolerance())
+                if (polyline.Last().DistanceTo(polyline[0]) > outline_input.near())
                 {
                     polyline.Add(polyline[0]);
                 }
@@ -1052,7 +1052,7 @@ namespace nest_rhino_lib
                     //iterate found polylines points while checking point inclusion in XY plane
                     for (int j = 0; j < plines_simplified[i].Item2.Count; j++)
                     {
-                        if (temp_curve.Contains(plines_simplified[id].Item2[j], testPlane, outline_input.sampling_tolerance()) == PointContainment.Inside)
+                        if (temp_curve.Contains(plines_simplified[id].Item2[j], testPlane, outline_input.near()) == PointContainment.Inside)
                         {
                             visited.Add(id);
 
@@ -1163,7 +1163,7 @@ namespace nest_rhino_lib
                     if (check_point == Point3d.Unset)
                         continue;
 
-                    if (boundary_sorted[i][0].Item4.Contains(check_point, Plane.WorldXY, outline_input.sampling_tolerance()) == PointContainment.Inside)
+                    if (boundary_sorted[i][0].Item4.Contains(check_point, Plane.WorldXY, outline_input.near()) == PointContainment.Inside)
                         group.Add(indices[id]);
                 }
 

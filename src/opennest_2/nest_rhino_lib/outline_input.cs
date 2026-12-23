@@ -24,6 +24,13 @@ namespace nest_rhino_lib
             return inch > 0 ? System.Math.Min(tolerance(), 0.001 * inch) : tolerance();
         }
 
+        // 0.01 mm in model units: points closer than this are the same point.
+        public static double near()
+        {
+            double mm = RhinoMath.UnitScale(UnitSystem.Millimeters, RhinoDoc.ActiveDoc?.ModelUnitSystem ?? UnitSystem.Millimeters);
+            return mm > 0 ? 0.01 * mm : 0.01;
+        }
+
         public static double angle_tolerance()
         {
             RhinoDoc doc = RhinoDoc.ActiveDoc;
@@ -38,6 +45,18 @@ namespace nest_rhino_lib
             if (curve.IsShort(tolerance())) return "shorter than the model tolerance";
             if (!curve.IsClosed && curve.IsLinear(tolerance())) return "a straight line";
             return null;
+        }
+
+        // The outline of a closed curve for OpenNest1, null when it is open.
+        public static Polyline closed_polyline(Curve curve)
+        {
+            if (curve == null || !curve.IsValid) return null;
+            if (!curve.TryGetPolyline(out Polyline polyline))
+            {
+                PolylineCurve chords = curve.ToPolyline(20, 1, 0, 0, 0, near(), 0, 0, true);
+                if (chords == null || !chords.TryGetPolyline(out polyline)) return null;
+            }
+            return polyline != null && polyline.IsValid && polyline.Count > 2 ? polyline : null;
         }
 
         // Any curve-like item (curve, circle, arc, rectangle, line, ...) as a curve, else null.
