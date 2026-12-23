@@ -320,28 +320,41 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
         for (size_t k = 0; k + 1 < ring.size(); k++) twice += ring[k].x * ring[k + 1].y - ring[k + 1].x * ring[k].y;
         return std::fabs(0.5 * twice);
     };
+    const std::vector<int> own = sheets_of_batch(batch);
+    std::vector<double> room;
+    for (int s : own) {
+        double a = area(sheets[s].rings[0]);
+        for (size_t h = 1; h < sheets[s].rings.size(); h++) a -= area(sheets[s].rings[h]);
+        room.push_back(a);
+    }
+    // Sheets of different size count by their area: a few offcuts are better than one more full sheet.
+    const auto material = [&](const std::vector<Instance>& parts) {
+        std::vector<char> on(room.size(), 0);
+        double sum = 0.0;
+        for (const Instance& i : parts)
+            if (i.sheet >= 0 && i.sheet < static_cast<int>(on.size()) && !on[i.sheet]) { on[i.sheet] = 1; sum += room[i.sheet]; }
+        return sum;
+    };
+    const double material_now = material(r.parts);
     int needed = 0;                                 // the fewest sheets whose area holds the parts
     if (left == 0) {
         double parts_area = 0.0;
-        for (int g : flats[batch].groups) parts_area += area(groups[g].rings[0]);
-        std::vector<double> room;
-        for (int s : sheets_of_batch(batch)) {
-            double a = area(sheets[s].rings[0]);
-            for (size_t h = 1; h < sheets[s].rings.size(); h++) a -= area(sheets[s].rings[h]);
-            room.push_back(a);
-        }
-        std::sort(room.rbegin(), room.rend());
-        for (double sum = 0.0; needed < static_cast<int>(room.size()) && sum < parts_area; needed++) sum += room[needed];
+        for (const Instance& i : r.parts) parts_area += area(groups[i.group].rings[0]);
+        std::vector<double> largest = room;
+        std::sort(largest.rbegin(), largest.rend());
+        for (double sum = 0.0; needed < static_cast<int>(largest.size()) && sum < parts_area; needed++) sum += largest[needed];
         if (used_now <= needed) return false;
     }
     std::vector<Instance> other = nfp_batch(batch, settings, seconds);
-    const auto [left_b, used_b] = left_and_used(other);
-    if (left_b > left || (left_b == left && used_b >= used_now)) return false;
-    // into the order of the batch as flattened: a copy per entry, the copies of a group as the engine gave them
+    const int left_b = left_and_used(other).first;
+    if (left_b > left || (left_b == left && material(other) >= material_now * (1 - 1e-9))) return false;
+    // into the order of the given result (flats holds only the last run of sheets of different shape): a copy
+    // per entry, the copies of a group as the engine gave them
     std::map<int, std::vector<Instance>> by_group;
     for (auto it = other.rbegin(); it != other.rend(); ++it) by_group[it->group].push_back(*it);
     std::vector<Instance> parts;
-    for (int g : flats[batch].groups) {
+    for (const Instance& given : r.parts) {
+        const int g = given.group;
         std::vector<Instance>& rest = by_group[g];
         if (rest.empty()) { parts.push_back({g, -1, IDENTITY}); continue; }
         parts.push_back(rest.back());
@@ -468,9 +481,9 @@ std::vector<Instance> NestJob::place(int batch, const double* tx, const double* 
         const Point3 lo = box_of(sheets[s].rings[0]).lo;
         corner.push_back({lo.x + move.x, lo.y + move.y, lo.z});
     }
-    std::vector<Instance> all;
+    std::vector<Instance> all = flats[batch].before;
     for (size_t f = 0; f < flats[batch].groups.size(); f++) {
-        const int g = flats[batch].groups[f], s = sheet[f];
+        const int g = flats[batch].groups[f], s = sheet[f] < 0 ? -1 : sheet[f] + flats[batch].first_sheet;
         if (s < 0 || s >= static_cast<int>(own.size())) { all.push_back({g, -1, IDENTITY}); continue; }
         all.push_back({g, s, turn_about_first(groups[g].rings[0][0], angle[f], mirrored && mirrored[f],
                                               tx[f] + corner[s].x, ty[f] + corner[s].y, corner[s].z)});
@@ -694,7 +707,145 @@ void NestJob::constructive_batch(int batch, const on_constructive_settings& sett
     if (unequal_sheets(own))
         reject("OpenNestConstructive needs sheets that are all the same upright rectangle with the same holes. "
                "Use OpenNest2 or OpenNestCollision for other sheets.");
-    const std::vector<std::vector<Point3>>& stock = sheets[own[0]].rings;
+    std::vector<int> copies;
+    for (const GroupEntry& g : groups) copies.push_back(g.batch == batch ? std::max(1, g.copies) : 0);
+    build_constructive(batch, own, copies, settings, out);
+}
+
+// Two sheets of the same shape. Upright rectangles may start at any corner, other outlines must have the same points.
+bool NestJob::same_sheet(int a, int b) const {
+    if (!unequal_sheets({a, b})) return true;
+    const auto &p = sheets[a].rings, &q = sheets[b].rings;
+    if (p.size() != q.size()) return false;
+    const Point3 from = box_of(p[0]).lo, to = box_of(q[0]).lo;
+    for (size_t r = 0; r < p.size(); r++) {
+        if (p[r].size() != q[r].size()) return false;
+        for (size_t k = 0; k < p[r].size(); k++)
+            if (distance(minus(p[r][k], from), minus(q[r][k], to)) > SAME) return false;
+    }
+    return true;
+}
+
+int NestJob::constructive_run(int batch, const on_constructive_settings& settings, on_constructive_batch& out) {
+    if (batch < 0 || batch >= std::max(1, batches)) reject("No such batch.");
+    const std::vector<int> own = sheets_of_batch(batch);
+    if (own.empty() || groups.empty()) reject("No parts or sheets.");
+    if (static_cast<int>(runs.size()) < std::max(1, batches)) runs.resize(std::max(1, batches));
+    Runs& run = runs[batch];
+    if (!run.started) {
+        run.started = true;
+        for (const GroupEntry& g : groups) run.left.push_back(g.batch == batch ? std::max(1, g.copies) : 0);
+    }
+    out = {};
+    double left = 0;
+    const auto area = [](const Rings& r) {
+        double sum = 0;
+        for (size_t k = 0; k < r.rings.size(); k++) {
+            double twice = 0;
+            for (size_t i = 1; i < r.rings[k].size(); i++) twice += r.rings[k][i - 1].x * r.rings[k][i].y - r.rings[k][i].x * r.rings[k][i - 1].y;
+            sum += (k ? -0.5 : 0.5) * std::fabs(twice);
+        }
+        return std::max(0.0, sum);
+    };
+    run.strict = settings.input_order == 2;
+    if (run.ask.open) {
+        std::vector<int> one(groups.size(), 0);
+        one[run.ask.flat.groups[run.ask.at]] = 1;
+        build_constructive(batch, {own[run.ask.on]}, one, settings, out);
+        flats[batch].first_sheet = run.ask.on;
+        run.count = 1;
+        out.reserved = 1000;             // the answer comes at once or not at all
+        return out.copy_count;
+    }
+    int copies = 0;
+    for (size_t g = 0; g < groups.size(); g++) { copies += run.left[g]; left += run.left[g] * area(groups[g]); }
+    if (copies == 0 || run.next >= static_cast<int>(own.size())) return 0;
+
+    // Runs until the sheets hold the parts, when they get four fifths full.
+    std::vector<int> on;
+    int expected = 0;
+    double room = 0;
+    for (size_t s = run.next; s < own.size() && (on.empty() || expected == 1 || 0.8 * room < left); s++) {
+        if (s == static_cast<size_t>(run.next) || !same_sheet(own[s - 1], own[s])) {
+            if (expected > 0 && 0.8 * room >= left) break;
+            expected++;
+        }
+        if (expected == 1) on.push_back(own[s]);
+        room += area(sheets[own[s]]);
+    }
+    build_constructive(batch, on, run.left, settings, out);
+    flats[batch].first_sheet = run.next;
+    run.count = static_cast<int>(on.size());
+    out.reserved = expected;
+    return out.copy_count;
+}
+
+int NestJob::set_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored) {
+    if (batch < 0 || batch >= static_cast<int>(runs.size()) || runs[batch].count == 0) reject("There is no run to take this result.");
+    Runs& run = runs[batch];
+    if (!run.strict) return keep_run(batch, tx, ty, angle, sheet, mirrored);
+
+    const std::vector<int> own = sheets_of_batch(batch);
+    Question& ask = run.ask;
+    const int end = ask.open ? run.next : run.next + run.count, sheet_count = static_cast<int>(own.size());
+    bool close = false;
+    if (ask.open) {
+        close = sheet[0] >= 0;
+        for (ask.on++; ask.on < sheet_count && same_sheet(own[ask.on - 1], own[ask.on]);) ask.on++;
+    } else {
+        const size_t n = flats[batch].groups.size();
+        ask = {};
+        ask.flat = flats[batch];
+        ask.tx.assign(tx, tx + n);
+        ask.ty.assign(ty, ty + n);
+        ask.angle.assign(angle, angle + n);
+        ask.sheet.assign(sheet, sheet + n);
+        ask.mirrored.assign(n, 0);
+        if (mirrored) ask.mirrored.assign(mirrored, mirrored + n);
+    }
+    const int n = static_cast<int>(ask.sheet.size());
+    ask.open = false;
+    while (!close && end < sheet_count) {
+        if (ask.on < 0) {
+            while (ask.at < n && (ask.sheet[ask.at] >= 0 || std::count(ask.nowhere.begin(), ask.nowhere.end(), ask.flat.groups[ask.at]))) ask.at++;
+            if (ask.at == n) break;
+            ask.on = end;
+        }
+        if (ask.on < sheet_count) { ask.open = true; break; }
+        ask.nowhere.push_back(ask.flat.groups[ask.at]);
+        ask.on = -1;
+    }
+    // While a question is open, the parts after the refused one count as left: a solve stopped now keeps the order.
+    std::vector<int> kept = ask.sheet;
+    if (close || ask.open) std::fill(kept.begin() + ask.at, kept.end(), -1);
+    flats[batch] = ask.flat;
+    run.count = end - (run.next = ask.flat.first_sheet);
+    return keep_run(batch, ask.tx.data(), ask.ty.data(), ask.angle.data(), kept.data(), ask.mirrored.data());
+}
+
+int NestJob::keep_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored) {
+    Runs& run = runs[batch];
+    std::vector<Instance> placed, open;
+    for (const Instance& i : place(batch, tx, ty, angle, sheet, mirrored)) (i.sheet >= 0 ? placed : open).push_back(i);
+    std::fill(run.left.begin(), run.left.end(), 0);
+    for (const Instance& i : open) run.left[i.group]++;
+    int last = 0;
+    for (const Instance& i : placed) last = std::max(last, i.sheet + 1);
+    run.next += run.count;
+    run.count = 0;
+    EngineResult result{placed, last, true};
+    result.parts.insert(result.parts.end(), open.begin(), open.end());
+    std::stable_sort(result.parts.begin(), result.parts.end(), [](const Instance& a, const Instance& b) { return a.group < b.group; });
+    if (engine_results.size() < flats.size()) engine_results.resize(flats.size());
+    engine_results[batch] = std::move(result);
+    flats[batch].before = std::move(placed);
+    return static_cast<int>(open.size());
+}
+
+// The engine's arrays for these sheets, all equal, and so many copies of every group.
+void NestJob::build_constructive(int batch, const std::vector<int>& on, const std::vector<int>& copies,
+                                 const on_constructive_settings& settings, on_constructive_batch& out) {
+    const std::vector<std::vector<Point3>>& stock = sheets[on[0]].rings;
     const Box box = box_of(stock[0]);
     const double width = box.hi.x - box.lo.x, height = box.hi.y - box.lo.y;
     const int steps = std::max(1, settings.rotations);
@@ -702,6 +853,7 @@ void NestJob::constructive_batch(int batch, const on_constructive_settings& sett
     if (static_cast<int>(flats.size()) < std::max(1, batches)) flats.resize(std::max(1, batches));
     if (built_batches.size() < flats.size()) built_batches.resize(flats.size());
     FlatBatch f;            // place() and set_result() read the group of every copy from here
+    f.before = std::move(flats[batch].before);
     ConstructiveArrays a;
     double reach = std::max(width, height);
     auto add_ring = [&](const std::vector<Point3>& ring, int owner, bool hole) {
@@ -716,8 +868,19 @@ void NestJob::constructive_batch(int batch, const on_constructive_settings& sett
         if (ring.size() >= 2 && distance(ring.front(), ring.back()) < CLOSED) ring.pop_back();
         if (ring.size() >= 3) add_ring(ring, -1, false);
     }
+    if (unequal_sheets({on[0]})) {       // no upright rectangle: what the outline leaves of its box is a keep-out
+        std::vector<double> outline;
+        const double unit = std::max(width, height) / 1000;       // frame_keepouts drops pieces that are tiny in mm
+        for (const Point3& p : stock[0]) { outline.push_back((p.x - box.lo.x) / unit); outline.push_back((p.y - box.lo.y) / unit); }
+        for (const std::vector<double>& piece : frame_keepouts(static_cast<int>(stock[0].size()), outline.data())) {
+            std::vector<Point3> ring;
+            for (size_t k = 0; k + 1 < piece.size(); k += 2) ring.push_back({piece[k] * unit, piece[k + 1] * unit, 0});
+            if (ring.size() >= 2 && distance(ring.front(), ring.back()) < CLOSED) ring.pop_back();
+            if (ring.size() >= 3) add_ring(ring, -1, false);
+        }
+    }
     std::vector<int> order;
-    for (int g = 0; g < static_cast<int>(groups.size()); g++) if (groups[g].batch == batch) order.push_back(g);
+    for (int g = 0; g < static_cast<int>(groups.size()); g++) if (copies[g] > 0) order.push_back(g);
     if (settings.input_order)
         std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return groups[a].rank < groups[b].rank; });
     for (int g : order) {
@@ -725,7 +888,7 @@ void NestJob::constructive_batch(int batch, const on_constructive_settings& sett
         const int owner = static_cast<int>(a.quantities.size());
         const std::vector<std::vector<Point3>> local = local_rings(group);
         for (size_t h = 0; h < (settings.use_holes ? local.size() : 1); h++) add_ring(local[h], owner, h > 0);
-        a.quantities.push_back(std::max(1, group.copies));
+        a.quantities.push_back(copies[g]);
         a.mirrors.push_back(settings.mirror ? 1 : 0);
         f.groups.insert(f.groups.end(), a.quantities.back(), g);
         // An empty list leaves the choice of the even steps to the engine.
@@ -741,7 +904,7 @@ void NestJob::constructive_batch(int batch, const on_constructive_settings& sett
     b = std::move(a);
     flats[batch] = std::move(f);
     out.input = {static_cast<int>(b.xy.size() / 2), static_cast<int>(b.ring_sizes.size()),
-                 static_cast<int>(b.quantities.size()), static_cast<int>(b.angles.size()), static_cast<int>(own.size()), 0,
+                 static_cast<int>(b.quantities.size()), static_cast<int>(b.angles.size()), static_cast<int>(on.size()), 0,
                  width, height, ptr(b.xy), ptr(b.ring_starts), ptr(b.ring_sizes), ptr(b.ring_groups), ptr(b.ring_holes),
                  ptr(b.quantities), ptr(b.mirrors), ptr(b.angles), ptr(b.angle_starts), ptr(b.angle_counts)};
     out.copy_count = static_cast<int>(flats[batch].groups.size());

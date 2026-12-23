@@ -17,6 +17,8 @@ For a file, give **File** a path and connect a Button to **Write**.
 | **Names** | Text | list | One text per part, in the order of your outlines; a shorter list repeats. In a flat list of outlines, holes do not count. Empty = numbers from 0. |
 | **File** | Text | item | Where to write the CSV. An existing file is replaced. Empty = no file. |
 | **Write** | Boolean | item | Write the file: connect a Button. _Default: False._ |
+| **Smallest Rest** | Number | item | A narrower rest is waste. In model units, 0 = a tenth of the short side of the sheet. _Default: 0._ |
+| **Rest Gap** | Number | item | Distance from the last part to the cut, in model units. _Default: 0._ |
 
 ## Outputs
 
@@ -26,6 +28,7 @@ For a file, give **File** a path and connect a Button to **Write**.
 | **CSV** | Text | The same for a spreadsheet: a table of the sheets, an empty line, a table of the parts. |
 | **Used** | Number | How full every sheet is, in percent of its area. |
 | **Free** | Curve | The largest empty rectangle of every sheet, parallel to the axes. With slanted edges around it, close to the largest. |
+| **Rest** | Curve | What is left of every sheet behind one straight cut, for the next job. See [Offcuts first](offcuts.md). |
 
 ## Example
 

@@ -31,6 +31,8 @@ namespace opennest_2
             pManager.AddTextParameter("Names", "Names", "Optional: one text per part, in the order of your outlines (a shorter list repeats). In a flat list of outlines, holes do not count.\nEmpty (default) = the number of the part, from 0.", GH_ParamAccess.list);
             pManager.AddTextParameter("File", "File", "Optional: where to write the CSV, for example C:\\jobs\\nest.csv. An existing file is replaced. Empty (default) = no file.", GH_ParamAccess.item, "");
             pManager.AddBooleanParameter("Write", "Write", "Write the file: connect a Button. False (default) = no file.", GH_ParamAccess.item, false);
+            pManager.AddNumberParameter("Smallest Rest", "Smallest Rest", "The smallest width of a rest that you keep, in model units. Narrower is waste. 0 (default) = a tenth of the short side of the sheet.", GH_ParamAccess.item, 0);
+            pManager.AddNumberParameter("Rest Gap", "Rest Gap", "Distance from the last part to the cut, in model units. 0 (default) = right behind the part.", GH_ParamAccess.item, 0);
             pManager[3].Optional = true;
             pManager[4].Optional = true;
         }
@@ -41,6 +43,7 @@ namespace opennest_2
             pManager.AddTextParameter("CSV", "CSV", "The same as CSV: a table of the sheets, an empty line, a table of the parts. For a spreadsheet, comma between columns and point in numbers.", GH_ParamAccess.item);
             pManager.AddNumberParameter("Used", "Used", "How full every sheet is, in percent of its area. Holes in parts are not counted as covered.", GH_ParamAccess.list);
             pManager.AddCurveParameter("Free", "Free", "The largest empty rectangle of every sheet, parallel to the axes.", GH_ParamAccess.list);
+            pManager.AddCurveParameter("Rest", "Rest", "What is left of every sheet, to be kept: cut off with one straight cut behind the last part. Connect it to Offcuts of Sheets for the next job. Waste is left out.", GH_ParamAccess.list);
         }
 
         protected override void BeforeSolveInstance() => Message = "";
@@ -70,6 +73,10 @@ namespace opennest_2
             DA.SetData(1, report.Csv);
             DA.SetDataList(2, report.Used);
             DA.SetDataList(3, report.Free);
+            double smallest = 0, gap = 0;
+            DA.GetData(7, ref smallest);
+            DA.GetData(8, ref gap);
+            DA.SetDataList(4, report.Rests(smallest, gap).Where(c => c != null));
 
             if (!write) return;
             if (string.IsNullOrWhiteSpace(file)) { AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Write is on, but File is empty."); return; }

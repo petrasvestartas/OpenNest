@@ -68,6 +68,7 @@ nav:
       - "Sheets, clearance and holes": components/sheets_and_clearance.md
       - "Parts longer than the sheet": components/long_parts.md
       - "Nest in a given order": components/fixed_order.md
+      - "Offcuts first": components/offcuts.md
       - "Speed and outline detail": components/outline_detail.md
       - "Common problems": components/common_problems.md
       - Nesting:

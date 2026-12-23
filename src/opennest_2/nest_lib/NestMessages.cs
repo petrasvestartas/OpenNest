@@ -47,6 +47,13 @@ namespace nest_lib
                 : sheetBranches + " sheet branches but only " + batches + " geometry branches: the further sheet branches are not used.";
         }
 
+        // Null when no offcut is used more than once: batches without a sheet branch of their own copy the last one.
+        public static string OffcutsTwice(int batches, int sheetBranches, int offcutsOfLast)
+        {
+            return batches < 2 || batches <= sheetBranches || offcutsOfLast == 0 ? null
+                : "The " + offcutsOfLast + " offcut(s) exist once, but " + (batches - Math.Max(1, sheetBranches) + 1) + " batches use them. Give every batch a sheet branch of its own.";
+        }
+
         // The wire is connected but carries something else, or nothing.
         public const string MissingInput = "Nothing to nest. Sheets needs the output of the Sheets component and Geometry "
             + "the output of the Geometry component; curves and surfaces cannot be connected directly.";

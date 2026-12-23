@@ -7,6 +7,16 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- [Offcuts first](docs/components/offcuts.md): **Nest Report** has a new output **Rest**, what is left of every sheet behind one straight cut.
+  **Sheets** has a new input **Offcuts**: each is used once and before the other sheets. In Grasshopper 1, zoom in and click + on a
+  Sheets component of an older file to get the input.
+- The Rhino command has the option **Rest**: it draws the rests on the layer `opennest_rest`. Sheets picked from this layer are used once
+  and before the others.
+- OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
+  sheets had to be the same rectangle.
+- C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 10).
+
 ## [2.107.0.0] - 2026-12-23
 - Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or
   inches. Jobs with sheets below 100 units are now solved enlarged, by the same rule as the other solvers. Files in millimetres

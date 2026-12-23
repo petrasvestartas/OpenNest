@@ -24,8 +24,9 @@ namespace opennest_gh2.components
             inputs.AddCurve("Polylines", "P", "Closed sheet outline polylines; one branch per sheet (outer + optional holes).", Access.Tree);
             inputs.AddNumber("Gap", "G", "Gap between arrayed sheets.", Access.Tree, Requirement.MayBeMissing).Set(0.1);
             inputs.AddInteger("Rows", "R", "Sheets per row before partitioning (0/empty = one row).", Access.Tree, Requirement.MayBeMissing);
-            inputs.AddInteger("Copies", "C", "Total number of sheets, not copies of each.", Access.Tree, Requirement.MayBeMissing).Set(100);
+            inputs.AddInteger("Copies", "C", "Total number of sheets, not copies of each. Offcuts are not counted.", Access.Tree, Requirement.MayBeMissing).Set(100);
             inputs.AddNumber("Offset", "O", "Inward MARGIN for nesting (model units; 0 = off). Parts keep this setback from the sheet edge; any sheet holes grow by it.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddCurve("Offcuts", "Oc", "Optional: rests of earlier jobs, for example the Rest output of Nest Report. Each is used once and before the other sheets. A curve inside another one is a hole. Empty (default) = none.", Access.Tree, Requirement.MayBeMissing);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
@@ -37,12 +38,22 @@ namespace opennest_gh2.components
         {
             if (!NestGh2Util.Tree(access, 0, out Tree<Curve> tree) || tree.LeafCount == 0) { access.AddWarning("No sheets", "Connect closed sheet outline curves."); return; }
             tree.ToArrays(out Curve[][] branches);
+            var unusable = new input_report();
+            var offcuts = NestGh2Util.Tree(access, 5, out Tree<Curve> rests) && rests.LeafCount > 0 ? Offcuts(rests, unusable) : null;
+            string without = unusable.text("offcut curves were");
+            if (without != null) access.AddWarning("Offcuts left out", without);
             SetSheets(access, branches, NestGh2Util.All<int>(access, 2).Where(r => r > 0).ToList(),
-                NestGh2Util.First(access, 3, 100), NestGh2Util.First(access, 1, 0.1), NestGh2Util.First(access, 4, 0.0));
+                NestGh2Util.First(access, 3, 100), NestGh2Util.First(access, 1, 0.1), NestGh2Util.First(access, 4, 0.0), offcuts);
+        }
+
+        private static List<List<Polyline>> Offcuts(Tree<Curve> tree, input_report report)
+        {
+            tree.ToArrays(out Curve[][] lists);
+            return outline_input.offcuts(lists, report);
         }
 
         // One sheet per entry: its outline and its holes. Also used by Sheets (Surfaces).
-        internal static void SetSheets(IDataAccess access, IEnumerable<Curve[]> loops, List<int> rows, int copies, double gap, double margin)
+        internal static void SetSheets(IDataAccess access, IEnumerable<Curve[]> loops, List<int> rows, int copies, double gap, double margin, List<List<Polyline>> offcuts = null)
         {
             var outlines = new List<List<Polyline>>();
             int leftOut = 0, closed = 0;
@@ -61,6 +72,7 @@ namespace opennest_gh2.components
             if (outlines.Count == 0) { access.AddWarning("No closed sheet outlines", "Sheets need closed curves or planar surfaces."); return; }
 
             var sheets = new nest_sheets(outlines, new List<double> { gap, gap }, rows, Math.Max(1, copies));
+            if (offcuts != null) sheets.put_offcuts_first(offcuts, gap);
             if (margin != 0) sheets.offset_sheet_boundary(margin);
             access.SetItem(0, sheets);
             access.SetTwig(1, NestGh2Util.Curves(sheets.sheets));

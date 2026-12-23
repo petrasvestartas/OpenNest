@@ -218,28 +218,29 @@ namespace OpenNestCore
 
         public double Fitness { get { return CoreNative.on_nest_fitness(handle); } }
 
-        // The arrays of one batch for the part-by-part solver.
-        internal CoreNative.ConstructiveBatch Constructive(int batch, CoreNative.ConstructiveSettings settings)
+        // The arrays for the part-by-part solver: the next run of equal sheets and the copies that are left. copy_count is 0
+        // when nothing is left. Its result goes to SetRun.
+        internal CoreNative.ConstructiveBatch NextRun(int batch, CoreNative.ConstructiveSettings settings)
         {
             CoreNative.ConstructiveBatch arrays;
-            Require(CoreNative.on_nest_constructive_batch(handle, batch, ref settings, out arrays));
+            Require(CoreNative.on_nest_constructive_run(handle, batch, ref settings, out arrays));
             return arrays;
         }
 
-        // Placed copies among an output of the part-by-part solver.
-        public List<PlacedCopy> Place(int batch, NestConstructive.Native.Placement[] output)
+        // Placed copies among an output of the part-by-part solver, with those of the runs before. count: copies of the batch.
+        public List<PlacedCopy> Place(int batch, NestConstructive.Native.Placement[] output, int count)
         {
             double[] tx, ty, angle; int[] sheet, mirrored;
             Columns(output, out tx, out ty, out angle, out sheet, out mirrored);
-            return Placed(sheet.Length, (int max, int[] group, CoreNative.Placement[] at) =>
+            return Placed(count, (int max, int[] group, CoreNative.Placement[] at) =>
                 CoreNative.on_nest_place_mirrored(handle, batch, tx, ty, angle, sheet, mirrored, max, group, at));
         }
 
-        public void SetResult(int batch, NestConstructive.Native.Placement[] output, int sheets_used)
+        public void SetRun(int batch, NestConstructive.Native.Placement[] output)
         {
             double[] tx, ty, angle; int[] sheet, mirrored;
             Columns(output, out tx, out ty, out angle, out sheet, out mirrored);
-            Require(CoreNative.on_nest_set_mirrored(handle, batch, tx, ty, angle, sheet, mirrored, sheets_used));
+            Require(CoreNative.on_nest_set_run(handle, batch, tx, ty, angle, sheet, mirrored));
         }
 
         private static void Columns(NestConstructive.Native.Placement[] output, out double[] tx, out double[] ty,
