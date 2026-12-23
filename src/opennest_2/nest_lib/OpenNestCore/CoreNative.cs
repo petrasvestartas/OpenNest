@@ -4,8 +4,9 @@ using System.Runtime.InteropServices;
 namespace OpenNestCore
 {
     // P/Invoke into the OpenNest core (src/opennest_core/on_core_capi.h), which ships inside nfp_nest.
-    // Points are interleaved x,y unless a parameter is named xyz. Sizes: see Buffer.
-    internal static class CoreNative
+    // Points are interleaved x,y unless a parameter is named xyz. Sizes: see Buffer. What the functions do is written in
+    // that header; tools/api_test compares it with this file. Outside Rhino, Nesting is the simple way in.
+    public static class CoreNative
     {
         private const string LIBRARY_NAME = "nfp_nest";
         private const CallingConvention CC = CallingConvention.Cdecl;
@@ -45,6 +46,8 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_offset_ring(int n, double[] xy, double distance, int shrink,
                                                 double round_sagitta, int max_out, double[] out_xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern double on_round_sagitta(double distance, double units_per_mm);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_rdp_ring(int n, double[] xy, double eps, byte[] locked, int max_out,
                                              int[] keep);
@@ -144,12 +147,16 @@ namespace OpenNestCore
                                                 int cut_count, int[] cut_sizes, double[] cut_xy, [Out] SheetReport[] sheets,
                                                 [Out] int[] out_sheets, out SheetReport total);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_rest(int part_count, int[] line_counts, int[] sizes, double[] xy, int[] part_sheets,
+                                               int sheet_count, int[] sheet_line_counts, int[] sheet_sizes, double[] sheet_xy,
+                                               double smallest, double gap, int max_out, [Out] int[] out_sizes, [Out] double[] out_xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_report_text(int kind, int sheet_count, SheetReport[] sheets, int part_count, int[] part_groups,
                                                 int[] part_sheets, int group_count, byte[] names, int first_sheet, int max_out, [Out] byte[] text);
 
         // ---- flat plates out of solids, see FlatPlates ----
 
-        internal sealed class PlatesHandle : SafeHandle
+        public sealed class PlatesHandle : SafeHandle
         {
             private PlatesHandle() : base(IntPtr.Zero, true) { }
             public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
@@ -157,22 +164,22 @@ namespace OpenNestCore
         }
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        internal static extern PlatesHandle on_plates_create(int solid_count, int[] face_counts, int[] face_planar, int[] loop_counts, int[] loop_sizes,
+        public static extern PlatesHandle on_plates_create(int solid_count, int[] face_counts, int[] face_planar, int[] loop_counts, int[] loop_sizes,
                                                              double[] loop_xyz, int[] normal_counts, double[] normal_points, double[] normals, int[] kinds,
                                                              double tolerance, double equal, int turn, double x, double y, double gap);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         private static extern void on_plates_destroy(IntPtr plates);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        internal static extern int on_plates_counts(PlatesHandle plates, [Out] int[] out4);
+        public static extern int on_plates_counts(PlatesHandle plates, [Out] int[] out4);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        internal static extern int on_plates_solids(PlatesHandle plates, [Out] int[] state, [Out] int[] part, [Out] double[] thickness, [Out] double[] moves);
+        public static extern int on_plates_solids(PlatesHandle plates, [Out] int[] state, [Out] int[] part, [Out] double[] thickness, [Out] double[] moves);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        internal static extern int on_plates_parts(PlatesHandle plates, [Out] int[] groups, [Out] int[] twins, [Out] int[] ring_counts, [Out] int[] ring_sizes,
+        public static extern int on_plates_parts(PlatesHandle plates, [Out] int[] groups, [Out] int[] twins, [Out] int[] ring_counts, [Out] int[] ring_sizes,
                                                    [Out] int[] ring_faces, [Out] int[] ring_loops, [Out] double[] xy, [Out] double[] group_thickness);
 
         // ---- nesting jobs, see NestJob ----
 
-        internal sealed class JobHandle : SafeHandle
+        public sealed class JobHandle : SafeHandle
         {
             private JobHandle() : base(IntPtr.Zero, true) { }
             public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
@@ -270,8 +277,20 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_assemble(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_constructive(JobHandle job, int angle_count, double[] degrees, int mirror,
+                                                      int max_sheets, out ConstructiveInput arrays);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_place_constructive(JobHandle job, int group, int sheet, double tx, double ty,
+                                                            double angle, int mirrored, out Placement at);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_constructive_batch(JobHandle job, int batch, ref ConstructiveSettings settings,
                                                             out ConstructiveBatch arrays);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_constructive_run(JobHandle job, int batch, ref ConstructiveSettings settings,
+                                                          out ConstructiveBatch arrays);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_set_run(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
+                                                 int[] sheet, int[] mirrored);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_place_mirrored(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
                                                         int[] sheet, int[] mirrored, int max_out, int[] out_group,
@@ -287,6 +306,24 @@ namespace OpenNestCore
             public double gap, edge_gap, tolerance, work;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct TidyReport
+        {
+            public double contact_before, contact_after;
+            public int moved, paired;
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_tidy_layout(int group_count, int[] group_ring_counts, int[] ring_sizes, double[] xy,
+                                                int[] group_rotations, int sheet_count, int[] sheet_ring_counts,
+                                                int[] sheet_ring_sizes, double[] sheet_xy, int copy_count, int[] copy_groups,
+                                                int[] copy_sheets, int[] copy_mirrored, [In, Out] double[] angle,
+                                                [In, Out] double[] tx, [In, Out] double[] ty, ref TidySettings settings,
+                                                out TidyReport report);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_pair_block(int ring_count, int[] ring_sizes, double[] xy, int rotations, double gap,
+                                               int max_points, [Out] double[] out_xy, [Out] double[] out8);
+        // report: IntPtr.Zero, or room for a TidyReport
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_tidy(JobHandle job, ref TidySettings settings, int rotations, IntPtr report);
 

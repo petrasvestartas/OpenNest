@@ -2,12 +2,18 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>   <!-- runs with a newer .NET as well -->
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>example</AssemblyName>
     <!-- run.bat / run.command clone OpenNest into this folder; its C# sources are not part of the example. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);OpenNest/**</DefaultItemExcludes>
+    <OpenNest Condition="'$(OpenNest)' == ''">OpenNest</OpenNest>
   </PropertyGroup>
+  <!-- Only for the examples that use OpenNest's own C# classes instead of declaring the C functions. -->
+  <ItemGroup Condition="$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/Program.cs').Contains('// engines:'))">
+    <ProjectReference Include="$(OpenNest)/src/opennest_net/opennest_net.csproj" />
+  </ItemGroup>
   <!-- The native engine is built from source by run.bat / run.command and
        copied next to the executable; it is P/Invoked by bare name at runtime. -->
 </Project>

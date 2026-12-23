@@ -1,10 +1,12 @@
-# 04 · Clearance offset
+# Clearance offset
 
-Add a clearance gap before solving: `offset_geo` grows every part outline (and shrinks its holes) and
-`offset_sheets` shrinks the sheet outlines. The solve runs on the offset geometry; you draw the **original** parts
-at the solved poses, so the real clearance gaps show.
+`offset_geo` grows the parts, `offset_sheets` shrinks the sheets. The original parts are drawn, so you see the gap.
 
-Project: [Download `04_offset.zip`](downloads/04_offset.zip) — standalone (`run.bat` / `run.command` `pip install` compas_nest and run it). Or paste into the Rhino 8 **Script Editor** (Python 3) — `# r: compas_nest` installs it on first **Run**. [compas_nest source](https://github.com/petrasvestartas/compas_nest/blob/main/examples/04_collision_dataset.py)
+<div class="files" markdown>
+
+<b>Download</b> [Project with script](downloads/04_offset.zip){ title="04_offset.zip" }
+
+</div>
 
 ```python
 #! python3

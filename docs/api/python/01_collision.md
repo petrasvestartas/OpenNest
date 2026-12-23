@@ -1,9 +1,12 @@
-# 01 · Collision
+# Collision
 
-Nest a mix of parts — bars, a square with a hole, strips, triangles and an L — onto a sheet with a hole, with the
-physics (collision) engine. Sheet outlines are drawn black, the placed parts blue.
+A mix of parts on a sheet with a hole, turned to any angle.
 
-Project: [Download `01_collision.zip`](downloads/01_collision.zip) — standalone (`run.bat` / `run.command` `pip install` compas_nest and run it). Or paste into the Rhino 8 **Script Editor** (Python 3) — `# r: compas_nest` installs it on first **Run**. [compas_nest source](https://github.com/petrasvestartas/compas_nest/blob/main/examples/01_collision_viewer.py)
+<div class="files" markdown>
+
+<b>Download</b> [Project with script](downloads/01_collision.zip){ title="01_collision.zip" }
+
+</div>
 
 ```python
 #! python3

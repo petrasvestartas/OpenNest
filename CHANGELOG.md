@@ -7,6 +7,33 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
+  overview of all components. The guide for developers is now [DEVELOPING.md](DEVELOPING.md).
+- Grasshopper 2: the icons are black, as in Grasshopper 1 (white on a dark theme). They were grey.
+- [Offcuts first](docs/components/offcuts.md): **Nest Report** has a new output **Rest**, what is left of every sheet behind one straight cut.
+  **Sheets** has a new input **Offcuts**: each is used once and before the other sheets. In Grasshopper 1, zoom in and click + on a
+  Sheets component of an older file to get the input.
+- The Rhino command has the option **Rest**: it draws the rests on the layer `opennest_rest`. Sheets picked from this layer are used once
+  and before the others.
+- OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
+  sheets had to be the same rectangle.
+- C#: the class [`Nesting`](docs/api/csharp/index.md) nests with all three solvers, without Rhino and Grasshopper: spacing, margin, holes,
+  rotation limits, order of parts, rest of a sheet, report and cut lines. For other programs it is the small library `src/opennest_net`.
+- C#: every function, struct and option of the C API is declared and public, for example the later fields of `NfpOptions` (`exactFit`,
+  `tidy`, `skipHoles`), `np_nest_multi`, `on_tidy_layout` and names for all values of `NcParams.flags`.
+- Fixed: with Element Holes Off, OpenNestCollision and OpenNestConstructive could still put loose parts into the holes of others at the
+  end of the solve. With holes off, the last tidying step is now left out for jobs that have parts with holes.
+- Fixed: OpenNestCollision with Fit "All parts (group & fill)" could end the whole program when one small part was left over.
+- `opennest-mcp` 0.4.1: the SVG written beside a `.pb` file is now a picture for the browser: solid black parts, all sheets, fitted to the
+  window. An SVG that you ask for by name is still the drawing to cut. `svg_style` chooses, and the answer says which one it is.
+- C API: `on_sheet_rest`, `on_nest_constructive_run`, `on_nest_set_run` (core, version 10).
+- OpenNest1/2: parts that fit into the holes of other parts go there, several to a hole and tightly. Every hole is nested as a small
+  sheet first (every allowed angle, exact fit included) and a part with its filled holes is then placed as one block; the layout
+  is taken only with fewer parts left out, fewer sheets or, with as many, no more length. Four frames with sixteen squares for
+  their holes: one sheet instead of two. Jobs without holes are unchanged; a job with fillable holes takes longer (measured: up to
+  two thirds).
+
 ## [2.107.0.0] - 2026-12-23
 - Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or
   inches. Jobs with sheets below 100 units are now solved enlarged, by the same rule as the other solvers. Files in millimetres

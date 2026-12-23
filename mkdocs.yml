@@ -34,7 +34,8 @@ theme:
     - navigation.instant.progress   # thin progress bar on slower loads
     - navigation.tabs               # top-level sections become header TABS -> the left menu only shows the open section
     - navigation.tabs.sticky        # keep the tabs visible while scrolling
-    - navigation.sections           # group nested sub-sections as headers in the left menu
+    - navigation.indexes            # a group opens its overview page; the groups themselves stay closed (no navigation.sections)
+    - navigation.path               # where am I: the groups above the title
     - navigation.top                # back-to-top button
     - navigation.footer             # previous / next page links
     - content.code.copy             # copy button on code blocks
@@ -44,6 +45,9 @@ theme:
     # (Geometry / Example / Inputs / Outputs ...) into the LEFT menu. Now those headings live in the
     # clean right-hand table of contents, and the left menu is just the page tree.
 
+hooks:
+  - tools/docs_hooks.py             # closed rows for headings with { .fold }, addresses of joined pages
+
 # Not pages: figure fragments that pages include with --8<-- (tools/gen_figures.py).
 exclude_docs: |
   _figures/
@@ -52,6 +56,7 @@ extra_css:
   - stylesheets/extra.css
   - stylesheets/mcp-replay.css      # recorded talks of mcp.md
   - stylesheets/solvers.css
+  - stylesheets/player.css          # here and not in player_loader.js: a page change without reload removes style sheets added by scripts
 
 extra_javascript:
   - javascripts/opennest_live.js
@@ -60,24 +65,18 @@ extra_javascript:
 
 nav:
   - Home: index.md
-  - Rhino Grasshopper:
-      - "Grasshopper 1": components/grasshopper1.md
-      - "Grasshopper 2": components/grasshopper2.md
-      - "Example files": components/example_files.md
-      - "Which solver?": components/which_solver.md
-      - "Sheets, clearance and holes": components/sheets_and_clearance.md
-      - "Parts longer than the sheet": components/long_parts.md
-      - "Nest in a given order": components/fixed_order.md
-      - "Speed and outline detail": components/outline_detail.md
-      - "Common problems": components/common_problems.md
-      - Nesting:
+  - Install: install.md
+  - Grasshopper:
+      - components/index.md
+      - Solvers:
+          - "Which solver?": components/which_solver.md
           - "OpenNest2": components/opennest2.md
-          - "OpenNest1": components/opennest1.md
           - "OpenNestCollision": components/opennest_collision.md
-          - "NestOptions": components/nest_options.md
           - "OpenNestConstructive": components/opennest_constructive.md
+          - "OpenNest1": components/opennest1.md
           - "OpenNest3D": components/opennest3d.md
-      - Geometry & sheets:
+          - "NestOptions": components/nest_options.md
+      - Parts and sheets:
           - "Geometry": components/geometry.md
           - "Geometry (Surfaces)": components/geometry_srf.md
           - "Geometry (Rhino)": components/geometry_rhino.md
@@ -85,30 +84,37 @@ nav:
           - "Merge": components/merge.md
           - "Sheets": components/sheets.md
           - "Sheets (Surfaces)": components/sheets_surfaces.md
-      - Utilities:
+      - After nesting:
+          - "Label": components/label.md
+          - "Cut Lines": components/cut_lines.md
+          - "Nest Report": components/nest_report.md
           - "Transform Object": components/transform_guid.md
+      - Tools:
           - "Unroll": components/unroll.md
           - "Project to Plane": components/project.md
           - "Region Slits": components/region_slits.md
           - "Rhino Objects": components/rhino_objects.md
           - "Text": components/text.md
+          - "Simplify": components/simplify.md
           - "Inscribed Circle": components/inscribe_circle.md
           - "Pack Objects": components/pack.md
-          - "Principal Component Analysis": components/pca.md
           - "Box Packing": components/bin_packing.md
+          - "Principal Component Analysis": components/pca.md
           - "Bounding Box Edges": components/bbox_edges.md
-          - "Simplify": components/simplify.md
-          - "Cut Lines": components/cut_lines.md
-          - "Label": components/label.md
-          - "Nest Report": components/nest_report.md
+      - How to:
+          - "Gaps, sheets and holes": components/sheets_and_clearance.md
+          - "Nest in a given order": components/fixed_order.md
+          - "Offcuts first": components/offcuts.md
+          - "Parts longer than the sheet": components/long_parts.md
+          - "Make it faster": components/outline_detail.md
+          - "Grasshopper 2": components/grasshopper2.md
+          - "Common problems": components/common_problems.md
+  - Rhino command: rhino/index.md
   - AI (MCP): mcp.md
-  - Rhino Commands:
-      - "OpenNest": rhino/index.md
-  - API Reference:
-      - "C API reference": api/reference.md
-      - "Command line and web service": api/web_service.md
-      - "C++ Examples":
-          - "Overview": api/cpp/index.md
+  - Code:
+      - "Overview": api/index.md
+      - "C++":
+          - api/cpp/index.md
           - "01 Collision": api/cpp/01_collision.md
           - "02 NFP + GA": api/cpp/02_nfp.md
           - "03 Live animation": api/cpp/03_live.md
@@ -122,8 +128,8 @@ nav:
           - "11 3D nesting": api/cpp/11_nest_3d.md
           - "12 Rotation limits and fixed order": api/cpp/12_rotation_and_order.md
           - "13 Zero distance and cut lines": api/cpp/13_cut_lines.md
-      - "C# Examples":
-          - "Overview": api/csharp/index.md
+      - "C#":
+          - api/csharp/index.md
           - "01 Collision": api/csharp/01_collision.md
           - "02 NFP + GA": api/csharp/02_nfp.md
           - "03 Live animation": api/csharp/03_live.md
@@ -137,8 +143,11 @@ nav:
           - "11 3D nesting": api/csharp/11_nest_3d.md
           - "12 Rotation limits and fixed order": api/csharp/12_rotation_and_order.md
           - "13 Zero distance and cut lines": api/csharp/13_cut_lines.md
-      - "Python Examples":
-          - "Overview": api/python/index.md
+          - "14 All solvers with one class": api/csharp/14_all_solvers.md
+          - "15 Exact fit": api/csharp/15_exact_fit.md
+          - "16 Offcuts, rest and report": api/csharp/16_offcuts.md
+      - "Python":
+          - api/python/index.md
           - "01 Collision": api/python/01_collision.md
           - "02 NFP + GA": api/python/02_nfp.md
           - "03 Live animation": api/python/03_live.md
@@ -148,8 +157,10 @@ nav:
           - "07 Pack distance": api/python/07_pack_distance.md
           - "08 Text": api/python/08_text.md
           - "09 Multi-sheet": api/python/09_multi_sheet.md
-  - Build & Publish: developing.md
-  - Credits: references.md
+      - "C API reference": api/reference.md
+      - "Command line and web service": api/web_service.md
+      - "Build from source": developing.md
+      - "Credits": references.md
 
 markdown_extensions:
   - admonition

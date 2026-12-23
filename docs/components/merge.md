@@ -4,22 +4,23 @@ Joins parts with different settings for one solver. Zoom in and press + for more
 
 --8<-- "player_merge.html"
 
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Geometry** (G) | Generic | list | Parts from a Geometry component. |
 | **Geometry** (G) | Generic | list | More parts. |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Geometry** (G) | Generic | All parts together |
 
-## Example files
+<div class="files" markdown>
 
-- [⬇ merge.3dm](files/merge/merge.3dm) (Rhino model, open it first)
-- [⬇ small_merge.ghx](files/merge/small_merge.ghx) (Grasshopper 1), the example above
-- [⬇ small_merge.ghz](files/examples_gh2/merge/small_merge.ghz) (Grasshopper 2), the example above
-- [⬇ merge.ghx](files/merge/merge.ghx) (Grasshopper 1), the whole example
+<b>Example</b> [Grasshopper 1](files/merge/small_merge.ghx){ title="small_merge.ghx" } [Grasshopper 2](files/examples_gh2/merge/small_merge.ghz){ title="small_merge.ghz" } [Rhino model](files/merge/merge.3dm){ title="merge.3dm" }
+
+<b>Larger example</b> [Grasshopper 1](files/merge/merge.ghx){ title="merge.ghx" }
+
+</div>

@@ -1,94 +1,31 @@
-# Nesting in Rhino (the `OpenNest` command)
+# Rhino command
 
-OpenNest also runs as a **Rhino command** — no Grasshopper needed. Type **`OpenNest`** on the command line,
-select your sheets, select your parts, and it nests them on a background thread (Rhino stays responsive) and
-**bakes the result into layers**, carrying each part's markings and Rhino object data along.
+Type `OpenNest` in Rhino. Pick the sheets, press Enter, pick the parts with everything on them, press Enter.
 
-It installs with the same package as the Grasshopper components (Rhino **Package Manager** → search **OpenNest**),
-on both **Windows and macOS** — one install delivers the Grasshopper components *and* the `OpenNest` command.
+<figure class="shot" markdown>
+[![47 parts, some with holes, nested on two sheets by the OpenNest command](img/constructive.webp)](img/constructive.webp){ target=_blank }
+</figure>
 
-**Files to download:**
+- Click the options in the command line before you pick the parts. **Engine** chooses the solver: NFP, Collision or Constructive. See [Which solver?](../components/which_solver.md)
+- ESC stops and keeps the best layout so far. One Undo removes the whole nest.
+- The command line shows how full every sheet is, as in [Nest Report](../components/nest_report.md).
 
-- [⬇ OpenNest_Rhino.3dm](files/OpenNest_Rhino.3dm) — the example model used below.
+## What you can pick { .fold }
 
----
-
-## How it classifies your selection
-
-You make **one mixed selection** of parts and markup; OpenNest sorts it out automatically by geometry type and
-spatial containment — the same logic the Grasshopper *Geometry* components use:
-
-| You draw… | …it becomes |
+| You pick | You get |
 | --- | --- |
-| A **planar surface** (or Brep / NURBS surface / SubD / extrusion) standing on its own | a **part** — its outer loop is the border, its **trimmed inner loops are holes** (kept empty) |
-| A **closed solid** that is a flat plate | a **part**, laid flat; equal plates are copies, every thickness gets its own sheets. See [Geometry (Solids)](../components/geometry_solids.md) |
-| A **closed curve** standing on its own | a **part** (no holes) |
-| **Any closed boundary inside a part** (surface / brep / subd / closed curve) | an **attribute** — kept verbatim and moved *with* its part |
-| **Any other geometry inside a part** — text, open curves, hatches, points, dots | an **attribute** — moved with its part |
+| Planar surface, SubD or extrusion | A part. Its trimmed inner loops are holes. |
+| Closed solid that is a flat plate | A part, laid flat. Equal plates are copies, every thickness gets its own sheets. See [Geometry (Solids)](../components/geometry_solids.md). |
+| Closed curve | A part without holes |
+| Anything inside a part: curves, text, hatches, points | Moves with the part |
 
-So **holes come only from trimmed surfaces** (exactly like sheets), and anything sitting inside a part — a logo
-outline, an engraving, a label, a drilled feature — rides along as an attribute instead of being nested on its own.
+Sheets are picked first. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right.
 
----
+## Options { .fold }
 
-## Step by step
+**Labels** and **Rest** work with every engine. The values stay for the Rhino session.
 
-### 1 · Prepare the model
-
-Lay out your **parts** (closed polylines or planar surfaces) with their **markings on their own layers**
-(here: *Outline*, *Attributes*, *Attributes2*), and place your **sheet surfaces** below. Type `OpenNest`.
-
-![Step 1 — parts with layered markings and two sheet surfaces; type OpenNest](img/step1.png)
-
-### 2 · Select the sheets
-
-At **“Select SHEET(s) to nest onto”**, pick the sheet surface(s) and press **Enter**. A surface's trimmed holes
-become keep‑out regions automatically.
-
-![Step 2 — select the two sheet surfaces](img/step2.png)
-
-### 3 · Select the parts and set options
-
-At **“Select PARTS — markup … set options below”**, click the **command‑line options** to configure the nest,
-then pick everything (parts **and** their markup) and press **Enter**. Click **`Engine`** to switch between
-**NFP**, **Collision** and **Constructive** — the option list changes to that engine's settings.
-
-![Step 3 — select parts + markup with the full option menu](img/step4.png)
-
-### 4 · Read the result
-
-It solves on a background thread (the prompt shows the live progress; **ESC** stops and keeps the best layout so far) and **bakes** into three layers,
-with a **sublayer per source layer** (name **and** colour copied) so your layer structure and by‑layer colours
-are preserved. If the parts don't fit, extra sheet copies are added to the **right** automatically.
-
-![Step 4 — nested result baked into opennest_outlines / opennest_attributes on two sheets](img/step3.png)
-
-**Output layers**
-
-| Layer | Contents |
-| --- | --- |
-| `opennest_sheets` | the frame of each used sheet |
-| `opennest_outlines` | placed part borders (+ holes), under a sublayer per source layer |
-| `opennest_attributes` | placed markings (text, curves, breps…), each keeping its own colour / material / name, under a sublayer per source layer |
-| `opennest_labels` | with **Labels** On: name of the part (its Rhino object name) or its number, from 1 in the order picked, as single lines in the part |
-
-Each placed part instance (outline + its attributes) is also put into its own **group**, so you can move a nested
-part as a unit.
-
-The command line then shows how full every sheet is, its largest empty rectangle, and cut length and starts, as in
-[Nest Report](../components/nest_report.md). Sheets count from 1 there.
-
----
-
-## Parameters
-
-Pick the engine first; the options below switch to match it. Values are **sticky** for the Rhino session.
-
-**Labels** (Off / On, default Off) is there for every engine: it writes the name or number into each placed part.
-Plates out of a model get the same number in the model.
-Parts without room for a label are listed in the command line. See [Label](../components/label.md).
-
-### Engine = NFP (no‑fit‑polygon + genetic algorithm)
+### NFP, the engine of OpenNest2
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -103,7 +40,7 @@ Parts without room for a label are listed in the command line. See [Label](../co
 | **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
 | **ElementHoles** | Fill | Nest smaller parts **into** larger parts' holes (Off / Fill). |
 
-### Engine = Collision (penetration‑depth physics relaxation)
+### Collision
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -116,9 +53,7 @@ Parts without room for a label are listed in the command line. See [Label](../co
 | **Compact** | BottomLeft | Post‑pack tightening slide (Off / BottomLeft / Multi). |
 | **Fit** | OneSheet | OneSheet = fill a single sheet (overflow placed outside); AllParts = use as many sheets as needed. |
 
-### Engine = Constructive (part by part)
-
-All selected sheets must be the same upright rectangle, with the same holes.
+### Constructive
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -133,23 +68,27 @@ All selected sheets must be the same upright rectangle, with the same holes.
 | **ElementHoles** | Fill | Nest smaller parts into larger parts' holes (Off / Fill). |
 | **Mirror** | No | Yes: parts may also be turned over. Only for material with two equal sides. |
 
-<figure class="shot" markdown>
-[![47 parts, some with holes, nested on two sheets by the OpenNest command](img/constructive.webp)](img/constructive.webp){ target=_blank }
-<figcaption markdown>47 surfaces nested by the command with **Engine** Constructive, **Spacing** 5 and **Seconds** 5.</figcaption>
-</figure>
+## Layers of the result { .fold }
 
-!!! tip "Which engine?"
-    **NFP** packs with exact no‑fit‑polygon math — best for clean, non‑overlapping layouts of polygonal parts.
-    **Collision** uses an inscribed‑circle (Poles) surrogate that relaxes overlaps — great for dense packing, but
-    very sharp corners can need more **Poles**. For guaranteed no‑overlap on spiky shapes, use **NFP**.
-    **Constructive** is for equal rectangular sheets and a fixed time. More in [Which solver?](../components/which_solver.md).
+| Layer | Contents |
+| --- | --- |
+| `opennest_sheets` | Used sheets |
+| `opennest_outlines` | Parts with their holes |
+| `opennest_attributes` | What lies on the parts |
+| `opennest_labels` | With **Labels** on: the name of the part, or its number, from 1 in the order picked. See [Label](../components/label.md). |
+| `opennest_rest` | With **Rest** on: what is left of every sheet. Pick it as a sheet in the next job, and delete it once it is cut. See [Offcuts first](../components/offcuts.md). |
 
----
+Outlines and attributes get a sublayer for every layer of yours, with its name and colour. Every placed part is a group.
 
-## Notes
+## Good to know { .fold }
 
-- Every vertex of a boundary is kept (no simplification) and curved edges are divided finely, so placed parts never overlap their neighbours.
-- The solve runs on a background thread and keeps Rhino responsive (you can orbit/zoom while it works); the
-  command line shows live progress.
-- Results are baked as real Rhino geometry (not a live preview), wrapped in a single **Undo** — so one `Undo`
-  removes the whole nest.
+- Every vertex is kept and curved edges are divided finely, so placed parts do not overlap their neighbours.
+- **Rotations** has no limit per part. For a fixed grain direction use [Geometry](../components/geometry.md) in Grasshopper.
+- Sheets on the layer `opennest_rest` are used once and before the others, also with **Fit** OneSheet.
+- Parts without room for a label are listed in the command line.
+
+<div class="files" markdown>
+
+<b>Example</b> [Rhino model](files/OpenNest_Rhino.3dm){ title="OpenNest_Rhino.3dm" }
+
+</div>

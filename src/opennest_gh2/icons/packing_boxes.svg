@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <rect x="10.92" y="15.22" width="7.99" height="5.17" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <rect x="10.92" y="10.05" width="9.66" height="5.17" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <rect x="4.49" y="6.15" width="6.43" height="7.81" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <rect x="4.49" y="13.95" width="6.43" height="6.43" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <rect x="4.49" y="4.3" width="16.09" height="16.09" fill="none" stroke="gh:Foreground" stroke-width="1"/>
+  <rect x="10.92" y="15.22" width="7.99" height="5.17" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <rect x="10.92" y="10.05" width="9.66" height="5.17" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <rect x="4.49" y="6.15" width="6.43" height="7.81" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <rect x="4.49" y="13.95" width="6.43" height="6.43" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <rect x="4.49" y="4.3" width="16.09" height="16.09" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
 </svg>

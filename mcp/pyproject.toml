@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opennest-mcp"
-version = "0.4.0"
+version = "0.4.1"
 description = "MCP server for OpenNest: nest parts on sheets from Claude and other MCP clients. DXF, SVG, three solvers, checked layouts."
 readme = "README.md"
 license = "MIT"

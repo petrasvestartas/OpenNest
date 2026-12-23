@@ -16,6 +16,9 @@ namespace OpenNestCore
         private int[] _groups, _onSheet;
         private byte[] _names;
         private int _groupCount, _firstNumber;
+        private PartLabels.Lines _placed;
+        private int[] _ringsPerSheet;
+        private List<double[]> _sheetRings;
         private double _z;
 
         // Per sheet, also the empty ones: part of its area that is covered, in percent.
@@ -38,8 +41,7 @@ namespace OpenNestCore
 
             var rings = sheets.Where(c => c != null && c.IsClosed).ToList();
             var outlines = rings.Select(c => Points(c, curve_tolerance)).ToList();
-            var on = new int[rings.Count];
-            int count = CoreGeometry.Require(CoreNative.on_sheets_of_rings(rings.Count, Sizes(outlines), Join(outlines), on));
+            int[] on = SheetsOf(outlines, out int count);
             var bySheet = Enumerable.Range(0, rings.Count).OrderBy(i => on[i]).Select(i => outlines[i]).ToList();
             var perSheet = Enumerable.Range(0, count).Select(s => on.Count(k => k == s)).ToArray();
 
@@ -56,12 +58,47 @@ namespace OpenNestCore
                 _groupCount = parts.Count,
                 _names = order.SelectMany(i => Encoding.UTF8.GetBytes(Name(parts[i].Number).Replace('\0', ' ') + "\0")).ToArray(),
                 _firstNumber = first_number,
-                _z = rings.Count > 0 ? rings[0].PointAtStart.Z : 0
+                _z = rings.Count > 0 ? rings[0].PointAtStart.Z : 0,
+                _placed = placed, _ringsPerSheet = perSheet, _sheetRings = bySheet
             };
             CoreGeometry.Require(CoreNative.on_nest_report(placed.Counts.Length, placed.Counts, placed.Sizes, placed.XY, null, count, perSheet,
                 Sizes(bySheet), Join(bySheet), lines == null ? -1 : lines.Count, lines == null ? null : Sizes(lines), lines == null ? null : Join(lines),
                 report._sheets, report._onSheet, out report._total));
             return report;
+        }
+
+        // What is left of every sheet with parts, to be kept: one straight cut across the sheet behind the last part. Null when
+        // it is narrower than smallest (0 = a tenth of the short side of the sheet). gap: from the last part to the cut.
+        public List<Curve> Rests(double smallest, double gap)
+        {
+            var sizes = new int[_sheets.Length];
+            double[] xy = null;
+            int Fill(int size) => CoreNative.on_sheet_rest(_placed.Counts.Length, _placed.Counts, _placed.Sizes, _placed.XY, _onSheet, _sheets.Length,
+                                                           _ringsPerSheet, Sizes(_sheetRings), Join(_sheetRings), smallest, gap, size, sizes, xy);
+            int count = Fill(0);
+            if (count < 0 && count > CoreNative.ERR_INPUT) count = -count;
+            xy = new double[2 * CoreGeometry.Require(count)];
+            if (count > 0) CoreGeometry.Require(Fill(count));
+            var rests = new List<Curve>();
+            int at = 0;
+            foreach (int size in sizes)
+            {
+                var ring = new Polyline(Enumerable.Range(at, size).Select(i => new Point3d(xy[2 * i], xy[2 * i + 1], _z)));
+                if (size > 0) ring.Add(ring[0]);
+                rests.Add(size > 0 ? ring.ToNurbsCurve() : null);
+                at += size;
+            }
+            return rests;
+        }
+
+        // The sheet every closed curve belongs to: a curve inside another one is its hole.
+        internal static int[] SheetsOf(IList<Curve> rings, double tolerance, out int count) => SheetsOf(rings.Select(c => Points(c, tolerance)).ToList(), out count);
+
+        private static int[] SheetsOf(List<double[]> outlines, out int count)
+        {
+            var on = new int[outlines.Count];
+            count = CoreGeometry.Require(CoreNative.on_sheets_of_rings(outlines.Count, Sizes(outlines), Join(outlines), on));
+            return on;
         }
 
         // Writes the CSV text and returns the full path. Without an ending the file gets .csv.

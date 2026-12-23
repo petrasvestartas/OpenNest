@@ -1,6 +1,6 @@
 # 06 · Pack (array)
 
-Lay parts out in a deterministic grid: a fixed number of columns per row (no nesting).
+Parts in a grid with a fixed number of columns, without nesting.
 
 Project: [Download `06_pack_array.zip`](downloads/06_pack_array.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

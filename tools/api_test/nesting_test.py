@@ -1,0 +1,102 @@
+"""Nests from C# with the class Nesting and all three solvers, without Rhino, and checks the layouts with shapely.
+
+    python tools/api_test/nesting_test.py NFP_NEST NEST_PHYSICS NEST_CONSTRUCTIVE     the three built libraries
+"""
+import json
+import shutil
+import sys
+from itertools import combinations
+from pathlib import Path
+
+from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
+
+from api_test import HERE, build, dotnet, output
+
+OFFCUT = Polygon([(100, 50), (500, 50), (500, 250), (250, 250), (250, 450), (100, 450)])
+SHEET = Polygon([(1000, 0), (1600, 0), (1600, 400), (1000, 400)], [[(1500, 300), (1560, 300), (1560, 360), (1500, 360)]])
+SHEETS = [OFFCUT] + [SHEET] * 5
+COPIES, LIMITS = [3, 9, 6, 4], [2, 0, 0, 1]     # as in NestingRuns.cs
+TOL = 2e-2                                       # the solvers work on a grid
+
+
+def ring(xy):
+    return list(zip(xy[::2], xy[1::2]))
+
+
+def check(layout):
+    faults = []
+    expect = lambda ok, text: ok or faults.append(text)
+    on = {}
+    count = [0] * len(COPIES)
+    for p in layout["parts"]:
+        expect(p["copy"] == count[p["part"]], "copies are not numbered in order")
+        count[p["part"]] += 1
+        limit = LIMITS[p["part"]] or layout["rotations"]
+        turns = p["angle"] * limit / 360
+        expect(not limit or abs(turns - round(turns)) < 1e-6, f"part {p['part']} is turned by {p['angle']:.4f} degrees, limit {limit}")
+        expect(not p["mirrored"] or layout["name"] == "mirror", "a part is mirrored")
+        shape = Polygon(ring(p["outline"]), [ring(p["hole"])] if p["hole"] else [])
+        expect(shape.exterior.is_ccw != p["mirrored"], "Mirrored is wrong")
+        if p["sheet"] >= 0:
+            on.setdefault(p["sheet"], []).append((p, shape))
+    expect(count == COPIES, f"copies {count}")
+    expect(layout["placed"] == sum(map(len, on.values())) == sum(COPIES), f"{layout['placed']} of {sum(COPIES)} placed")
+    expect(layout["used"] == len(on) and layout["overlaps"] == 0, "sheets used or overlaps")
+    margin = max(layout["margin"], layout["spacing"] / 2)
+    for s, placed in on.items():
+        room = SHEETS[s]
+        for p, shape in placed:
+            expect(shape.difference(room.buffer(TOL)).area == 0, f"part {p['part']} leaves sheet {s}")
+            expect(shape.distance(room.boundary) > margin - TOL, f"part {p['part']} is {shape.distance(room.boundary):.4f} from the edge, margin {margin}")
+        for (p, a), (q, b) in combinations(placed, 2):
+            expect(a.intersection(b).area < TOL * min(a.length, b.length), f"parts {p['part']} and {q['part']} overlap on sheet {s}")
+            expect(a.distance(b) > layout["spacing"] - TOL, f"parts {p['part']} and {q['part']} are {a.distance(b):.4f} apart, spacing {layout['spacing']}")
+            if not layout["holes"]:
+                expect(not Polygon(a.exterior).buffer(-1).intersects(b) and not Polygon(b.exterior).buffer(-1).intersects(a), "a part lies in a hole")
+        # what is left behind one cut
+        rest = layout["rests"][s] and Polygon(ring(layout["rests"][s]))
+        if rest:
+            expect(rest.area > 0 and rest.difference(Polygon(room.exterior).buffer(1e-6)).area < 1e-3, f"the rest leaves sheet {s}")
+            expect(all(rest.distance(shape) > 5 - 1e-6 for _, shape in placed), f"a part is in the rest of sheet {s}")
+        # the cut lines: every outline is cut, apart from what lies on the sheet edge, and nothing twice
+        lines = [LineString(ring(line)) for line in layout["cut"][s]]
+        cut = unary_union(lines)
+        for p, shape in placed:
+            open_part = shape.boundary.difference(cut.buffer(0.1)).difference(room.boundary.buffer(0.1))
+            expect(open_part.length < 0.5, f"{open_part.length:.2f} of part {p['part']} is not cut")
+        expect(sum(x.length for x in lines) < cut.length + 0.5, f"lines of sheet {s} are cut twice")
+    expect(all(not rest for s, rest in enumerate(layout["rests"]) if s not in on), "a rest of an unused sheet")
+    expect(layout["on_sheet"] == [len(on.get(s, [])) for s in range(len(SHEETS))], "parts per sheet in the report")
+    expect(abs(layout["part_area"] - sum(x.area for v in on.values() for _, x in v)) < 1, "area in the report")
+    expect("Plätte" in layout["csv"], "names in the report")
+    if layout["order"] == 2:
+        numbers = [p["sheet"] for p in layout["parts"]]
+        expect(numbers == sorted(numbers), f"strict order goes back: {numbers}")
+    return sorted(set(faults))
+
+
+def main():
+    net = dotnet()
+    out = build(net)
+    for library in sys.argv[1:]:
+        shutil.copy(library, out)
+    data = json.loads(output([net, out / "api_test.dll", "nest"]))
+    failed = 0
+    for layout in data["layouts"]:
+        faults = check(layout)
+        failed += bool(faults)
+        print(f"{'FAIL' if faults else 'ok  '}  {layout['solver']:<13}{layout['name']:<9} sheets {layout['used']}, placed {layout['placed']}", *faults, sep="\n      " if faults else "")
+    for s in data["stopped"]:
+        ok = s["ended"] and s["seconds"] < 10 and s["placed"] > 0 and "busy" in s["busy"]
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  {s['solver']:<13}stop      after {s['seconds']:.1f} s, placed {s['placed']}")
+    wanted = ["Add sheets and parts first", "at least three points", "cannot keep an order", "no room left inside the margin"]
+    ok = all(w in f for w, f in zip(wanted, data["faults"]))
+    failed += not ok
+    print(f"{'ok  ' if ok else 'FAIL'}  wrong input is refused" + ("" if ok else f" {data['faults']}"))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

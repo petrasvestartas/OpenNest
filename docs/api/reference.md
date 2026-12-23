@@ -1,6 +1,6 @@
 # C API reference
 
-All functions of the four native engines. The headers in the source are the full reference; this page is the overview.
+The functions of the four engines. The headers in the source have every detail.
 
 | Library | Header | Used by |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ All functions of the four native engines. The headers in the source are the full
 | `nc_solve` | radians | quantity array |
 | `nest_spectral` | 3 x 3 matrix | quantity array |
 
-## nfp_nest
+## nfp_nest { .fold }
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -39,6 +39,7 @@ All functions of the four native engines. The headers in the source are the full
 | `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](cpp/13_cut_lines.md) |
 | `on_place_labels` | Find the place, size and direction of a name or number on every part. `on_move_label` moves it with the part, `on_labels_beside` finds places next to parts without room. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Label](../components/label.md). | |
 | `on_nest_report` | Numbers about a finished layout: area used, parts, cut length, starts and the largest empty rectangle per sheet. `on_report_text` writes them as text or CSV, `on_sheets_of_rings` sorts loose outlines into sheets with holes. |
+| `on_sheet_rest` | What is left of every sheet behind one straight cut, as an outline for the next job. |
 | `on_plates_create` | Flat plates out of solids: thickness, outline with holes, equal plates, groups of one thickness and the move from the model to the sheet. `on_plates_counts`, `on_plates_solids` and `on_plates_parts` read the result, `on_plates_destroy` frees it. |
 | `nfp_poll_layout` | Best layout so far, while a solve runs on another thread | [03](cpp/03_live.md) |
 | `nfp_progress`, `nfp_fitness` | Generation and fitness reached so far | [03](cpp/03_live.md) |
@@ -60,7 +61,7 @@ Main fields of `NfpParams`:
 | `exactNfp` | 1 = full resolution, slower |
 | `mode` | 0 single thread, 1 default, 2 several seeds in parallel (`numSeeds`) |
 
-## nest_physics
+## nest_physics { .fold }
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -86,7 +87,7 @@ Main fields of `NpParams`:
 | `final_compact` | 0 off, 1 slide down and left, 2 slide in several directions |
 | `n_threads` | Threads for `fit_mode` 3, 0 = 4 |
 
-## nest_constructive
+## nest_constructive { .fold }
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -99,7 +100,7 @@ Main fields of `NpParams`:
 Set `struct_size` in `NcParams` and `NcStats` to the size of the struct. All other fields of `NcParams` need a valid
 value too; example 10 shows a working set.
 
-## nest_spectral
+## nest_spectral { .fold }
 
 | Function | What it does | Example |
 | --- | --- | --- |

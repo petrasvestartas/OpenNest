@@ -7,7 +7,7 @@ namespace NfpNest
     [StructLayout(LayoutKind.Sequential)]
     public struct NfpParams
     {
-        public int    placementType;   // 0=box, 1=gravity, 2=squeeze
+        public int    placementType;   // 0=box, 1=gravity, 2=squeeze, 3=bottom left
         public int    rotations;
         public int    mutationRate;
         public int    populationSize;
@@ -17,11 +17,11 @@ namespace NfpNest
         public double spacing;
         public double sheetSpacing;
         public double rotationLimit;
-        public int    useHoles;
+        public int    useHoles;        // ignored: see NfpOptions.skipHoles
         public int    exploreConcave;
         public int    clipByHull;
         public int    clipByRects;
-        public int    simplify;
+        public int    simplify;        // ignored
         public int    mode;            // 0=faithful (parity), 1=default, 2=turbo (multi-seed)
         public int    generations;
         public int    numSeeds;
@@ -48,13 +48,18 @@ namespace NfpNest
     [StructLayout(LayoutKind.Sequential)]
     public struct NfpOptions
     {
-        public int    structSize;       // = Marshal.SizeOf<NfpOptions>()
-        // Keep input order (default: false). True: parts are placed one after another in the order they are
-        // supplied, copies of one part together; only rotation and position are optimised. A later part may
-        // still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits
-        // nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses
-        // the order.
-        public int    inputOrder;       // bool
+        public int structSize;         // = Marshal.SizeOf<NfpOptions>()
+        public int inputOrder;         // 0 off: the solver chooses the order. 1 loose: parts in the order they are supplied, a later
+                                       // one may still fill a gap on an earlier sheet. 2 strict: no later part goes back to an
+                                       // earlier sheet. A part that fits nowhere is left out. The number of opennest_2.PartOrder
+        // All bool, 0 = off:
+        public int simplifiedSearch;   // search on simpler outlines, then place the outlines as given
+        public int extendedSearch;     // wider search with the same number of evaluations
+        public int skipHoles;          // nothing is put into the holes of parts
+        public int tidy;               // loose parts are put where they touch most; not with inputOrder
+        public int blocks;             // two equal parts are also offered as one block; not with inputOrder
+        public int thinOutlines;       // curves with fewer points, never smaller than the part
+        public int exactFit;           // further searches for parts that fill a sheet exactly, when parts are left out
     }
 
     // P/Invoke into nfp_nest.dll (the C++ Boost.Polygon NFP/SvgNest GA nester). The DLL is copied next to
@@ -150,6 +155,22 @@ namespace NfpNest
             double   miter_limit,      // <= 0 => 2.0
             int      max_out_vertices,
             double[] out_xy);
+
+        // Text as single strokes for engraving. text: UTF-8 with a zero at the end, Utf8() makes it. font: 0 regular, 1 bold.
+        // Returns the number of strokes; call it with zeros and null arrays first to learn the sizes.
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int nfp_text_to_polylines(
+            byte[]   text,
+            double   height,
+            int      font,
+            double   spacing,          // gap between letters in em, below 0 = 0.1
+            int      max_strokes,
+            int[]    out_stroke_vertex_counts,
+            int      max_points,
+            double[] out_xy,
+            out int  out_total_points);
+
+        public static byte[] Utf8(string text) { return System.Text.Encoding.UTF8.GetBytes(text + "\0"); }
 
         // Cooperative cancel + progress for running nfp_nest on a background thread, and a live snapshot
         // of the current best layout for an animated preview (same role as the np_* equivalents).

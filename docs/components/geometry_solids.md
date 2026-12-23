@@ -1,34 +1,18 @@
 # Geometry (Solids)
 
-A model of flat plates becomes a cutting layout: every plate is laid flat, equal plates are counted, and each thickness gets its own sheets.
+A model of flat plates becomes a cutting layout: plates lie flat, equal ones are counted, each thickness gets its own sheets.
 
 <figure class="shot" markdown>
 [![A reading nook of 34 plates with a number on every plate, and the same plates in black with the same numbers on sheets, one row per thickness](img/geometry_solids/solids_model.webp)](img/geometry_solids/solids_model.webp){ target=_blank }
-<figcaption markdown>The same number in the model and on the sheet: 4.1 is plate 1 of part 4, both count from 0. One row per thickness.</figcaption>
 </figure>
 
-## Example
+Use it in place of [Geometry](geometry.md), with any solver for sheets. 4.1 is plate 1 of part 4, in the model and on the sheet.
 
-**Files to download:**
+<figure class="shot" markdown>
+[![Grasshopper: solids go to Geometry (Solids), then with Sheets to OpenNest2, and to Label](img/geometry_solids/solids_canvas.webp)](img/geometry_solids/solids_canvas.webp){ target=_blank }
+</figure>
 
-- [⬇ geometry_solids.ghx](files/geometry_solids/geometry_solids.ghx) (Grasshopper 1)
-- [⬇ geometry_solids.ghz](files/examples_gh2/geometry_solids/geometry_solids.ghz) (Grasshopper 2)
-
-=== "Grasshopper 1"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition: solids go to Geometry (Solids), then with Sheets to OpenNest2, and to Label](img/geometry_solids/solids_canvas.webp)](img/geometry_solids/solids_canvas.webp){ target=_blank }
-    <figcaption markdown>Use **Geometry (Solids)** in place of Geometry. It works with OpenNest2, OpenNestCollision and OpenNestConstructive.</figcaption>
-    </figure>
-
-=== "Grasshopper 2"
-
-    <figure class="shot" markdown>
-    [![The same definition in Grasshopper 2](img/geometry_solids/gh2_solids_canvas.webp)](img/geometry_solids/gh2_solids_canvas.webp){ target=_blank }
-    <figcaption markdown>Grasshopper 2.</figcaption>
-    </figure>
-
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -39,7 +23,7 @@ A model of flat plates becomes a cutting layout: every plate is laid flat, equal
 | **Rotations** | Integer | item | 0 = as set in the solver, 1 = no rotation, 2 = along the grain, 4 = steps of 90 degrees. The long side lies along X. _Default: 0._ |
 | **Attributes** | Geometry | tree | Engravings or drill marks at their place in the model, one branch per solid. |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -51,9 +35,14 @@ A model of flat plates becomes a cutting layout: every plate is laid flat, equal
 | **Left Out** | Geometry | Solids that are no flat plates. The message says why. |
 | **Numbers** | Text dot | Only Grasshopper 2: the numbers on the plates in the model. Grasshopper 1 shows them in the preview. |
 
-??? note "What counts as a flat plate"
+## Good to know { .fold }
 
-    A closed solid with two parallel faces and holes that go through. Slanted edges are allowed, the larger outline is cut.
-    Bent plates, pockets, holes in the edge, open solids and meshes are left out with a message.
+- **A flat plate** is a closed solid with two parallel faces and holes that go through. Slanted edges are allowed, the larger outline is cut.
+- Bent plates, pockets, holes in the edge, open solids and meshes are left out with a message.
+- The [Rhino command](../rhino/index.md) does the same; there parts are numbered from 1, or have the name of their object.
 
-The [Rhino command](../rhino/index.md) does the same with closed solids; there parts are numbered from 1, or have the name of their object.
+<div class="files" markdown>
+
+<b>Example</b> [Grasshopper 1](files/geometry_solids/geometry_solids.ghx){ title="geometry_solids.ghx" } [Grasshopper 2](files/examples_gh2/geometry_solids/geometry_solids.ghz){ title="geometry_solids.ghz" }
+
+</div>

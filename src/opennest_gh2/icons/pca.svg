@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <polygon points="7.54,17.06 10.98,8.76 19.28,12.20 15.84,20.49" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <path d="M8.33,10.63c.25-.1.35-.37.24-.65s-.37-.4-.63-.29-.35.37-.24.65.37.4.63.29Z" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <path d="M14.38,8.25c.25-.1.35-.37.24-.65s-.37-.4-.63-.29-.35.37-.24.65.37.4.63.29Z" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <path d="M13.61,14.9c.25-.1.35-.37.24-.65s-.37-.4-.63-.29-.35.37-.24.65.37.4.63.29Z" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <line x1="10.98" y1="8.76" x2="8.56" y2="2.91" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <polygon points="16.86 6.34 19.28 12.19 15.84 20.49 7.55 17.05 5.13 11.2 8.56 2.91 16.86 6.34" fill="none" stroke="gh:Foreground" stroke-width="1"/>
+  <polygon points="7.54,17.06 10.98,8.76 19.28,12.20 15.84,20.49" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <path d="M8.33,10.63c.25-.1.35-.37.24-.65s-.37-.4-.63-.29-.35.37-.24.65.37.4.63.29Z" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <path d="M14.38,8.25c.25-.1.35-.37.24-.65s-.37-.4-.63-.29-.35.37-.24.65.37.4.63.29Z" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <path d="M13.61,14.9c.25-.1.35-.37.24-.65s-.37-.4-.63-.29-.35.37-.24.65.37.4.63.29Z" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <line x1="10.98" y1="8.76" x2="8.56" y2="2.91" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <polygon points="16.86 6.34 19.28 12.19 15.84 20.49 7.55 17.05 5.13 11.2 8.56 2.91 16.86 6.34" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
 </svg>

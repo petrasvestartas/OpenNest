@@ -38,10 +38,12 @@ internal static class Program
         Test("Input Order: option lines", PartOrderTest.OptionLines);
         Test("library missing: the reason is shown", () => SolverLibraryTest.Missing());   // before the next one, which loads it
         Test("library found although loaded from memory", () => SolverLibraryTest.Found(plugin));
+        Test("every declared function is in its library", () => NativeFunctionsTest.Run(plugin));
         Test("parts left out are counted", SolverLibraryTest.LeftOut);
         Test("only sheets with parts are in the output", MixedSheetsTest.Run);
         Test("tidy finish: parts stay on their sheets and in their box", TidyTest.Run);
         Test("tidy finish: Stop ends a running finish", TidyTest.StopEndsFinish);
+        Test("Element Holes Off: the finish leaves them empty", TidyTest.HolesStayEmpty);
         Test("Input Order Strict: sheet numbers never fall", PartOrderTest.StrictSheets);
         Test("items left out are named", () =>
         {
@@ -76,6 +78,11 @@ internal static class Program
         Test("Batches: a message only when the branches of Sheets do not fit", () =>
             nest_lib.NestMessages.Branches(3, 1, true) == null && nest_lib.NestMessages.Branches(3, 3, true) == null && nest_lib.NestMessages.Branches(0, 4, false) == null
             && nest_lib.NestMessages.Branches(3, 2, true).EndsWith("below.") && nest_lib.NestMessages.Branches(3, 2, false).EndsWith("to the right.") && nest_lib.NestMessages.Branches(2, 3, false).Contains("not used"));
+        Test("Offcuts: a message only when batches share them", () =>
+            nest_lib.NestMessages.OffcutsTwice(3, 1, 0) == null && nest_lib.NestMessages.OffcutsTwice(3, 3, 2) == null && nest_lib.NestMessages.OffcutsTwice(0, 1, 2) == null
+            && nest_lib.NestMessages.OffcutsTwice(3, 2, 1).Contains("2 batches"));
+        Test("Offcuts: one of each, first and to the left, the other sheets stay", OffcutsTest.Order);
+        Test("Offcuts: filled before the full sheets, part by part", OffcutsTest.Constructive);
         Test("Keep Order: parts in the order of the input, their geometry with them", () =>
         {
             var geo = new nest_rhino_lib.nest_geo();

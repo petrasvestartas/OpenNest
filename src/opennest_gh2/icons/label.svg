@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <polygon points="2 5.4 20.4 2.6 22.4 18.2 13.6 21.4 2.8 19.8" fill="none" stroke="gh:Foreground" stroke-width="1"/>
-  <polyline points="6.6 10 9 8 9 16.6" fill="none" stroke="gh:Foreground" stroke-width="1.6"/>
-  <polyline points="12.9 10.4 12.9 9.2 14.1 8 15.9 8 17.1 9.2 17.1 11 12.9 15.8 17.6 15.8" fill="none" stroke="gh:Foreground" stroke-width="1.6"/>
+  <polygon points="2 5.4 20.4 2.6 22.4 18.2 13.6 21.4 2.8 19.8" fill="none" stroke="gh:ForegroundStark" stroke-width="1"/>
+  <polyline points="6.6 10 9 8 9 16.6" fill="none" stroke="gh:ForegroundStark" stroke-width="1.6"/>
+  <polyline points="12.9 10.4 12.9 9.2 14.1 8 15.9 8 17.1 9.2 17.1 11 12.9 15.8 17.6 15.8" fill="none" stroke="gh:ForegroundStark" stroke-width="1.6"/>
 </svg>
