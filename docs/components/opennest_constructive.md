@@ -21,7 +21,10 @@ Choose it when parts may only turn to a few fixed angles, or may be mirrored. Fo
 !!! note "Needs the solver library"
     The file opens in Rhino 9, but nests only with a build of OpenNest that has `nest_constructive`.
 
---8<-- "wiring_opennest_constructive.html"
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with Sheets, Geometry and OpenNest Constructive](img/opennest_constructive/opennest_constructive_canvas.webp)](img/opennest_constructive/opennest_constructive_canvas.webp){ target=_blank }
+<figcaption markdown>Sheets and Geometry feed the solver, as for the other solvers. **Status** reports the search. Here **Run** is still off. Click a picture to see it in full size.</figcaption>
+</figure>
 
 The same engine from code: [C++](../api/cpp/10_constructive.md), [C#](../api/csharp/10_constructive.md).
 

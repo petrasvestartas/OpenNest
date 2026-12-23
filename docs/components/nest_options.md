@@ -11,7 +11,15 @@ Wire its output into the **Options** input of the solver. A wired option wins ov
 
 - [⬇ nest_options.ghx](files/nest_options/nest_options.ghx) (Grasshopper 1)
 
---8<-- "wiring_nest_options.html"
+<figure class="shot" markdown>
+[![Grasshopper 1 definition with NestOptions wired into OpenNest2](img/nest_options/nest_options_canvas.webp)](img/nest_options/nest_options_canvas.webp){ target=_blank }
+<figcaption markdown>NestOptions is wired into **Options** of OpenNest2. Its input names follow the solver. Click a picture to see it in full size.</figcaption>
+</figure>
+
+<figure class="shot" markdown>
+[![80 coloured parts nested on one sheet](img/nest_options/nest_options_rhino.webp)](img/nest_options/nest_options_rhino.webp){ target=_blank }
+<figcaption markdown>The result in Rhino. Change a value on NestOptions and the solver runs again.</figcaption>
+</figure>
 
 ## Inputs
 

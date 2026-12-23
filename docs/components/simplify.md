@@ -9,9 +9,29 @@ Reduces a closed curve's vertex count, auto-offsetting outward just enough that 
 - [⬇ simplify.ghx](files/simplify/simplify.ghx) (Grasshopper 1)
 - [⬇ simplify.ghz](files/examples_gh2/simplify/simplify.ghz) (Grasshopper 2)
 
-![simplify — simplify](img/simplify/simplify.png)
+=== "Grasshopper 1"
 
-![simplify — simplify_screenshot](img/simplify/simplify_screenshot.png)
+    <figure class="shot" markdown>
+    [![Grasshopper 1 definition with Simplify](img/simplify/simplify_canvas.webp)](img/simplify/simplify_canvas.webp){ target=_blank }
+    <figcaption markdown>**Simplify** sets how far the new line may be from the old one. Click a picture to see it in full size.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![An outline and the simpler outline around it](img/simplify/simplify_rhino.webp)](img/simplify/simplify_rhino.webp){ target=_blank }
+    <figcaption markdown>The simpler outline (red) has fewer points and always contains the original (blue).</figcaption>
+    </figure>
+
+=== "Grasshopper 2"
+
+    <figure class="shot" markdown>
+    [![Grasshopper 2 definition with Simplify](img/simplify/gh2_simplify_canvas.webp)](img/simplify/gh2_simplify_canvas.webp){ target=_blank }
+    <figcaption markdown>The same in Grasshopper 2.</figcaption>
+    </figure>
+
+    <figure class="shot" markdown>
+    [![An outline and the simpler outline around it](img/simplify/gh2_simplify_rhino.webp)](img/simplify/gh2_simplify_rhino.webp){ target=_blank }
+    <figcaption markdown>The same outline in Rhino.</figcaption>
+    </figure>
 
 ## Inputs
 

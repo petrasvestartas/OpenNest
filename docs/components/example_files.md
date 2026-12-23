@@ -9,19 +9,20 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 
 | Component | Grasshopper 1 | Grasshopper 2 |
 | --- | --- | --- |
-| [OpenNest2](opennest2.md) | [opennest2.ghx](files/opennest2/opennest2.ghx), [order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (2) | [opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) |
+| [OpenNest2](opennest2.md) | [opennest2.ghx](files/opennest2/opennest2.ghx), [order_of_parts.ghx](files/opennest2/order_of_parts.ghx) | [opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) |
 | [OpenNest1](opennest1.md) | [opennest1.ghx](files/opennest1/opennest1.ghx) | [opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) |
 | [OpenNestCollision](opennest_collision.md) | [opennestcollision.ghx](files/opennest_collision/opennestcollision.ghx) | [opennest_collsions.ghz](files/examples_gh2/opennest_collision/opennest_collsions.ghz) |
-| [NestOptions](nest_options.md) | [nest_options.ghx](files/nest_options/nest_options.ghx) (2) | none |
+| [NestOptions](nest_options.md) | [nest_options.ghx](files/nest_options/nest_options.ghx) | none |
 | [OpenNest Constructive](opennest_constructive.md) | [opennest_constructive_untested.ghx](files/opennest_constructive/opennest_constructive_untested.ghx) (1) | no component |
-| [OpenNest3D](opennest3d.md) | none | no component |
+| [OpenNest3D](opennest3d.md) | [opennest3d.ghx](files/opennest3d/opennest3d.ghx) | no component |
 | [Geometry](geometry.md) | [geometry.ghx](files/geometry/geometry.ghx) | none |
-| [Geometry (Surfaces)](geometry_srf.md) | [geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx), [rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) (2) | none |
+| [Parts longer than the sheet](long_parts.md) | [long_part.ghx](files/geometry/long_part.ghx) | [long_part.ghz](files/examples_gh2/geometry/long_part.ghz) |
+| [Geometry (Surfaces)](geometry_srf.md) | [geometry_surface.ghx](files/geometry_srf/geometry_surface.ghx), [rotation_per_part.ghx](files/geometry_srf/rotation_per_part.ghx) | none |
 | [Geometry (Rhino)](geometry_rhino.md) | [rhino_objects.ghx](files/geometry_rhino/rhino_objects.ghx) with [rhino_objects.3dm](files/geometry_rhino/rhino_objects.3dm) | none |
 | [Merge](merge.md) | [merge.ghx](files/merge/merge.ghx) with [merge.3dm](files/merge/merge.3dm) | none |
 | [Sheets](sheets.md) | [sheets.ghx](files/sheets/sheets.ghx) | none |
 | [Sheets (Surfaces)](sheets_surfaces.md) | [sheet_surface.ghx](files/sheets_surfaces/sheet_surface.ghx) | [sheet_surface.ghz](files/examples_gh2/sheets_surfaces/sheet_surface.ghz) |
-| [Transform Object](transform_guid.md) | [transform_object.ghx](files/transform_guid/transform_object.ghx) | none |
+| [Transform Object](transform_guid.md) | [transform_object.ghx](files/transform_guid/transform_object.ghx) with [transform_object.3dm](files/transform_guid/transform_object.3dm) | none |
 | [Unroll](unroll.md) | [unroll.ghx](files/unroll/unroll.ghx) | [unroll.ghz](files/examples_gh2/unroll/unroll.ghz) |
 | [Project to Plane](project.md) | [project_to_plane.ghx](files/project/project_to_plane.ghx) | [project_to_plane.ghz](files/examples_gh2/project/project_to_plane.ghz) |
 | [Region Slits](region_slits.md) | [region_slits.ghx](files/region_slits/region_slits.ghx) | [region_slits.ghz](files/examples_gh2/region_slits/region_slits.ghz) |
@@ -35,8 +36,6 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [Simplify](simplify.md) | [simplify.ghx](files/simplify/simplify.ghx) | [simplify.ghz](files/examples_gh2/simplify/simplify.ghz) |
 
 (1) Needs a build of OpenNest with the library `nest_constructive`. Not in the zip.
-
-(2) Not in the zip.
 
 ## Rhino command
 
