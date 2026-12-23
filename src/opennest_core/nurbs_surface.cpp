@@ -89,27 +89,37 @@ struct Seed {
     double distance, u, v;
 };
 
-// Newton steps on (S - p) . Su = 0 and (S - p) . Sv = 0, kept inside the domain.
+// Moves the seed along (-du, -dv), kept inside the domain, by the largest of the shares 1, 1/2, 1/4, ... that brings
+// it nearer to p. A full step may overshoot where the surface bends or its parametrisation has a kink. A full step
+// that keeps the distance is taken too: next to the nearest point the distance no longer shows the last digits.
+bool step_nearer(const NurbsSurface& surface, const V3& p, double du, double dv, Seed& seed) {
+    const int HALVINGS = 12;                    // down to 1/4096 of the step: below that the direction is no descent
+    double share = 1.0;
+    for (int k = 0; k < HALVINGS; k++, share *= 0.5) {
+        const double u = std::clamp(seed.u - share * du, surface.u0(), surface.u1());
+        const double v = std::clamp(seed.v - share * dv, surface.v0(), surface.v1());
+        const double distance = norm(surface.at(u, v).s - p);
+        if (distance < seed.distance || (k == 0 && distance == seed.distance && (u != seed.u || v != seed.v))) {
+            seed = {distance, u, v};
+            return true;
+        }
+    }
+    return false;
+}
+
+// Newton steps on (S - p) . Su = 0 and (S - p) . Sv = 0. Where the full second derivative is no minimum, or its step
+// does not come nearer, the step without the curvature terms (Gauss-Newton), which always points downhill.
 Seed polish(const NurbsSurface& surface, const V3& p, Seed seed) {
-    const int MAX_STEPS = 40;                   // Newton doubles the digits per step; this is far more than needed
+    const int MAX_STEPS = 60;                   // Newton doubles the digits per step; the rest is for damped steps far away
     for (int step = 0; step < MAX_STEPS; step++) {
         const SurfacePoint q = surface.at(seed.u, seed.v);
         const V3 r = q.s - p;
         const double fu = dot(r, q.su), fv = dot(r, q.sv);
-        double a = dot(q.su, q.su) + dot(r, q.suu), b = dot(q.su, q.sv) + dot(r, q.suv), c = dot(q.sv, q.sv) + dot(r, q.svv);
-        double det = a * c - b * b;
-        if (!(det > 0) || !(a > 0)) {           // not a minimum of the full model: leave the curvature terms out
-            a = dot(q.su, q.su); b = dot(q.su, q.sv); c = dot(q.sv, q.sv);
-            det = a * c - b * b;
-        }
-        if (!(det > 0)) break;
-        const double u = std::clamp(seed.u - (c * fu - b * fv) / det, surface.u0(), surface.u1());
-        const double v = std::clamp(seed.v - (a * fv - b * fu) / det, surface.v0(), surface.v1());
-        const double distance = norm(surface.at(u, v).s - p);
-        if (!(distance <= seed.distance)) break;
-        const bool still = u == seed.u && v == seed.v;
-        seed = {distance, u, v};
-        if (still) break;
+        const double a = dot(q.su, q.su), b = dot(q.su, q.sv), c = dot(q.sv, q.sv);
+        const double an = a + dot(r, q.suu), bn = b + dot(r, q.suv), cn = c + dot(r, q.svv);
+        const double newton = an * cn - bn * bn, gauss = a * c - b * b;
+        if (newton > 0 && an > 0 && step_nearer(surface, p, (cn * fu - bn * fv) / newton, (an * fv - bn * fu) / newton, seed)) continue;
+        if (!(gauss > 0) || !step_nearer(surface, p, (c * fu - b * fv) / gauss, (a * fv - b * fu) / gauss, seed)) break;
     }
     return seed;
 }

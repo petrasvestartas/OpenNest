@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="../opennest_2/nest_lib/OpenNestCore/CoreNative.cs" />
     <Compile Include="../opennest_2/nest_lib/OpenNestCore/Nesting.cs" />
+    <Compile Include="../opennest_2/nest_lib/OpenNestCore/Unroll.cs" />
     <Compile Include="../opennest_2/nest_lib/OpenNestCore/SolverSettings.cs" />
     <Compile Include="../opennest_2/grasshopper/EngineGate.cs" />
     <Compile Include="../opennest_2/nest_lib/NfpNestWrapper/NfpNestWrapper.cs" />

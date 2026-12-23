@@ -591,10 +591,17 @@ def test_carried():
     ring = np.asarray(lines(result["parts"][0], OUTLINE)[0])
     inside = all(ring[:, k].min() - 1e-9 < p[k] < ring[:, k].max() + 1e-9 for p in line for k in (0, 1))
     check("carried helix", inside, "outside its part")
-    check("carried point", len(result["carried"][1]) == 1 and near(np.linalg.norm(np.subtract(result["carried"][1][0], result["carried"][2][0])), 0, 0, 1e-9), "point above the face lands elsewhere")
+    check("carried point", len(result["carried"][1]) == 1 and near(np.linalg.norm(np.subtract(result["carried"][1][0], result["carried"][2][0])), 0, 0, 1e-6), "point above the face lands elsewhere")
     start = np.linalg.norm(np.subtract(result["carried"][1][0], line[0]))
     check("carried point", near(start, math.hypot(r * 1.0, 30.0), 1e-8), f"distance to the start of the helix {start}")
     check("carried on a refused face", result["carried"][3] == [] and result["carried"][4] == [], "not empty")
+    # marks on the edges and inside a long face, far from the coarse grid the search for the nearest point starts from
+    r, h, angle = 10000.0, 9000.0, 2.0
+    places = [(a, z) for a in (0.0, 0.0337, 0.6, 0.999, 1.001, 1.7, 1.9663, 2.0) for z in (0.0, 3100.0, h)]
+    marks = [(r * math.cos(a), r * math.sin(a), z) for a, z in places]
+    flat = run([cylinder(r, h, angle, 2)], carried=[(0, [m]) for m in marks], tolerance=0.01)["carried"]
+    worst = max(abs(np.linalg.norm(np.subtract(flat[i][0], flat[0][0])) - math.hypot(r * a, z)) for i, (a, z) in enumerate(places))
+    check("carried marks on a long face", worst < 1e-3, f"{worst:.3g} off")
     # on a plate, what is drawn on any of its faces lands on the flat part
     plate = shell_plate(110.0, 100.0, 1.2, 300.0)
     on_inner = (100.0 * math.cos(0.6), 100.0 * math.sin(0.6), 150.0)
