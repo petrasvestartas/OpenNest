@@ -19,6 +19,10 @@ namespace {
 // the scale; with the rows of all vertices the query stops at MAX_SCAN_ROWS, lowest rows first.
 constexpr long long MAX_GRID_ROWS=2048;
 constexpr std::size_t MAX_SCAN_ROWS=8192;
+// A position query locates its first candidates ring by ring; sorting the edges into rows pays after this many.
+constexpr long long LOCATE_BY_ROWS_AFTER=32;
+// Alignments of vertex pairs tried per query for parts in holes that the free region cannot show (no play).
+constexpr std::size_t CAVITY_SAMPLES=32768;
 using namespace Clipper2Lib;
 using I = int64_t;
 constexpr double coordinate_limit = 1e12; // sums/translations remain far below Clipper's 2^61 bound
@@ -762,6 +766,102 @@ struct Geometry::Impl {
     }
 };
 
+namespace {
+// Positions a query proposes inside the box the shape's origin may lie in: unsorted, with duplicates. They are
+// sorted and made unique once, and each one that is chosen passes the exact test.
+struct Proposals {
+    I left,right,bottom,top;
+    std::vector<std::pair<I,I>> points;
+    void add(I x,I y){if(x>=left&&x<=right&&y>=bottom&&y<=top)points.emplace_back(x,y);}
+};
+// Corners of the free region: the vertices of the forbidden region and the points where its boundary crosses
+// the box. Enough for the first position in a packing direction (the query of the layout search).
+void propose_corners(const Paths64& forbidden,Proposals& out) {
+    for(const auto& ring:forbidden)for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
+        const auto a=ring[j],b=ring[i];
+        out.add(b.x,b.y);
+        if(a.y!=b.y)for(I y:{out.bottom,out.top})if(y>=std::min(a.y,b.y)&&y<=std::max(a.y,b.y)) {
+            const long double x=a.x+static_cast<long double>(y-a.y)*(b.x-a.x)/(b.y-a.y);
+            out.add(static_cast<I>(std::floor(x)),y);out.add(static_cast<I>(std::ceil(x)),y);
+        }
+        if(a.x!=b.x)for(I x:{out.left,out.right})if(x>=std::min(a.x,b.x)&&x<=std::max(a.x,b.x)) {
+            const long double y=a.y+static_cast<long double>(x-a.x)*(b.y-a.y)/(b.x-a.x);
+            out.add(x,static_cast<I>(std::floor(y)));out.add(x,static_cast<I>(std::ceil(y)));
+        }
+    }
+}
+// Vertices of the free and of the forbidden region, and the points where scan rows meet their boundaries. The rows
+// are the heights of all vertices and an even grid of `step`. False when stopped.
+bool propose_scan_rows(const Paths64& feasible,const Paths64& forbidden,I step,const Stop& stop,Proposals& out) {
+    const I bottom=out.bottom,top=out.top;
+    // Closed-set contacts survive even when feasible polygon area is zero.
+    for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto v:ring)out.add(v.x,v.y);
+    std::vector<I> rows{bottom,top};
+    for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto p:ring)if(p.y>=bottom&&p.y<=top)rows.push_back(p.y);
+    // Bound scan work independently of coordinate scale; critical boundary rows remain included.
+    step=std::max<I>(step,(top-bottom)/MAX_GRID_ROWS+1);
+    for(I y=bottom;y<top;y+=step)rows.push_back(y);
+    std::sort(rows.begin(),rows.end());
+    rows.erase(std::unique(rows.begin(),rows.end()),rows.end());
+    if(rows.size()>MAX_SCAN_ROWS)rows.resize(MAX_SCAN_ROWS);
+    for(I y:rows){out.add(out.left,y);out.add(out.right,y);}
+    // An edge only meets the rows between its ends, so it visits those alone.
+    for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths) {
+        if(stopped(stop))return false;
+        for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
+            const auto a=ring[j],b=ring[i];
+            if(a.y==b.y) {
+                if(std::binary_search(rows.begin(),rows.end(),a.y)){out.add(a.x,a.y);out.add(b.x,a.y);}
+                continue;
+            }
+            const auto last=std::upper_bound(rows.begin(),rows.end(),std::max(a.y,b.y));
+            for(auto row=std::lower_bound(rows.begin(),rows.end(),std::min(a.y,b.y));row!=last;++row) {
+                const long double x=a.x+static_cast<long double>(*row-a.y)*(b.x-a.x)/(b.y-a.y);
+                out.add(static_cast<I>(std::floor(x)),*row);out.add(static_cast<I>(std::ceil(x)),*row);
+            }
+        }
+    }
+    return true;
+}
+// The edges of a region sorted into rows by height, for a query that tests many points: a point only meets the
+// edges of its row. Same decisions as PointInPolygon ring by ring with the winding numbers added: on an edge, or
+// the winding number from the crossings to its right, with the same cross product.
+struct EdgeRows {
+    I low=0,high=-1;size_t bands=0;long long tested=0;
+    std::vector<std::vector<std::pair<Point64,Point64>>> rows;
+    size_t band(I y)const{return static_cast<size_t>((y-low)*static_cast<I>(bands)/(high-low+1));}
+    void build(const Paths64& region) {
+        size_t edges=0;bool any=false;
+        for(const auto& ring:region)for(auto q:ring) {
+            if(!any){low=high=q.y;any=true;}
+            low=std::min(low,q.y);high=std::max(high,q.y);++edges;
+        }
+        bands=std::max<size_t>(1,std::min<size_t>(1024,edges/2));
+        rows.assign(bands,{});
+        if(!any)return;
+        for(const auto& ring:region)for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
+            const auto a=ring[j],b=ring[i];
+            for(size_t k=band(std::min(a.y,b.y)),end=band(std::max(a.y,b.y));k<=end;++k)rows[k].emplace_back(a,b);
+        }
+    }
+    // 1: on the boundary of the region, 0: outside it, -1: inside
+    int locate(I x,I y)const {
+        if(y<low||y>high)return 0;
+        const Point64 q(x,y);int winding=0;
+        for(const auto& edge:rows[band(y)]) {
+            const auto a=edge.first,b=edge.second;
+            if(a.y==b.y){if(q.y==a.y&&q.x>=std::min(a.x,b.x)&&q.x<=std::max(a.x,b.x))return 1;continue;}
+            if(q.y<std::min(a.y,b.y)||q.y>std::max(a.y,b.y))continue;
+            const double side=CrossProduct(a,b,q);
+            if(side==0)return 1;
+            if(a.y<b.y){if(q.y<b.y&&side>0)++winding;}
+            else if(q.y<a.y&&side<0)--winding;
+        }
+        return winding!=0?-1:0;
+    }
+};
+}
+
 Geometry::Geometry(const Problem& p,const Config& c):impl_(std::make_unique<Impl>(p,c)){}
 Geometry::~Geometry()=default;
 const std::vector<Variant>& Geometry::variants()const{return impl_->variants;}
@@ -857,59 +957,14 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     // rejection cheap and keeps internal obstacle vertices out of the proposal set.
     forbidden=Union(forbidden,FillRule::NonZero);
     if(stopped(stop))return {};
-    Paths64 domain{{{left,bottom},{right,bottom},{right,top},{left,top}}};
-    Paths64 feasible;
-    // Proposals, unsorted and with duplicates; they are sorted and made unique once, below.
-    std::vector<std::pair<I,I>> candidates;
-    auto add=[&](I x,I y){if(x>=left&&x<=right&&y>=bottom&&y<=top)candidates.emplace_back(x,y);};
+    Proposals proposals{left,right,bottom,top,{}};
+    auto add=[&](I x,I y){proposals.add(x,y);};
     add(left,bottom);add(right,bottom);add(left,top);add(right,top);
-    if(corners_only) {
-        // Corners of the free region = vertices of the forbidden region inside the domain and
-        // the points where its boundary crosses the domain boundary.
-        for(const auto& ring:forbidden)for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
-            const auto a=ring[j],b=ring[i];
-            add(b.x,b.y);
-            if(a.y!=b.y)for(I y:{bottom,top})if(y>=std::min(a.y,b.y)&&y<=std::max(a.y,b.y)) {
-                const long double x=a.x+static_cast<long double>(y-a.y)*(b.x-a.x)/(b.y-a.y);
-                add(static_cast<I>(std::floor(x)),y);add(static_cast<I>(std::ceil(x)),y);
-            }
-            if(a.x!=b.x)for(I x:{left,right})if(x>=std::min(a.x,b.x)&&x<=std::max(a.x,b.x)) {
-                const long double y=a.y+static_cast<long double>(x-a.x)*(b.y-a.y)/(b.x-a.x);
-                add(x,static_cast<I>(std::floor(y)));add(x,static_cast<I>(std::ceil(y)));
-            }
-        }
-    } else {
-        feasible=Difference(domain,forbidden,FillRule::NonZero);
-        // Closed-set contacts survive even when feasible polygon area is zero.
-        for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto v:ring)add(v.x,v.y);
-        // Scan rows: the heights of all vertices and an even grid. Each row proposes the points where it meets
-        // the boundary of the free and of the forbidden region.
-        std::vector<I> rows{bottom,top};
-        for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto p:ring)if(p.y>=bottom&&p.y<=top)rows.push_back(p.y);
-        I step=std::max<I>(1,quantize(std::max(g.config.scan_step,1/g.config.scale),g.config.scale));
-        // Bound scan work independently of coordinate scale; critical boundary rows remain included.
-        step=std::max<I>(step,(top-bottom)/MAX_GRID_ROWS+1);
-        for(I y=bottom;y<top;y+=step)rows.push_back(y);
-        std::sort(rows.begin(),rows.end());
-        rows.erase(std::unique(rows.begin(),rows.end()),rows.end());
-        if(rows.size()>MAX_SCAN_ROWS)rows.resize(MAX_SCAN_ROWS);
-        for(I y:rows){add(left,y);add(right,y);}
-        // An edge only meets the rows between its ends, so it visits those alone.
-        for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths) {
-            if(stopped(stop))return {};
-            for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
-                const auto a=ring[j],b=ring[i];
-                if(a.y==b.y) {
-                    if(std::binary_search(rows.begin(),rows.end(),a.y)){add(a.x,a.y);add(b.x,a.y);}
-                    continue;
-                }
-                const auto last=std::upper_bound(rows.begin(),rows.end(),std::max(a.y,b.y));
-                for(auto row=std::lower_bound(rows.begin(),rows.end(),std::min(a.y,b.y));row!=last;++row) {
-                    const long double x=a.x+static_cast<long double>(*row-a.y)*(b.x-a.x)/(b.y-a.y);
-                    add(static_cast<I>(std::floor(x)),*row);add(static_cast<I>(std::ceil(x)),*row);
-                }
-            }
-        }
+    if(corners_only)propose_corners(forbidden,proposals);
+    else {
+        const Paths64 feasible=Difference(Paths64{{{left,bottom},{right,bottom},{right,top},{left,top}}},forbidden,FillRule::NonZero);
+        const I step=std::max<I>(1,quantize(std::max(g.config.scan_step,1/g.config.scale),g.config.scale));
+        if(!propose_scan_rows(feasible,forbidden,step,stop,proposals))return {};
     }
     // Include alignment with material-hole vertices for zero-width cavities that
     // boolean polygon output cannot represent. Every proposal is independently checked.
@@ -958,7 +1013,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     }
     // Give every eligible cavity a share before sampling more vertices from any
     // one cavity. Uniform pair-index sampling avoids starving late contour edges.
-    const size_t total_budget=32768;
+    const size_t total_budget=CAVITY_SAMPLES;
     for(size_t task=0;task<cavity_tasks.size();++task) {
         if(stopped(stop))return {};
         const auto& t=cavity_tasks[task];
@@ -997,7 +1052,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             add_task(a.x+t.offset.x-b.x,a.y+t.offset.y-b.y);
         }
     }
-    std::vector<std::pair<I,I>> ordered=std::move(candidates);
+    std::vector<std::pair<I,I>> ordered=std::move(proposals.points);
     // Bit 2 selects column-major order (nearest column first); the default is row-major.
     const bool column_major=(((direction%8)+8)%8&4)!=0;
     direction=((direction%4)+4)%4;
@@ -1023,50 +1078,14 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     // A point outside the box of a ring is outside the ring: the many small rings around free pockets cost nothing.
     std::vector<std::array<I,4>> forbidden_box;
     for(const auto& ring:forbidden)forbidden_box.push_back(ring_box(ring));
-    // A query that tests many candidates sorts the edges of the forbidden region into rows once; a candidate
-    // then only meets the edges of its row. Same decisions as PointInPolygon ring by ring: on an edge, or the
-    // winding number from the crossings to its right, with the same cross product.
-    struct EdgeRows {
-        I low=0,high=-1;size_t bands=0;long long tested=0;
-        std::vector<std::vector<std::pair<Point64,Point64>>> rows;
-        size_t band(I y)const{return static_cast<size_t>((y-low)*static_cast<I>(bands)/(high-low+1));}
-    } edge_rows;
-    auto build_rows=[&] {
-        size_t edges=0;bool any=false;
-        for(const auto& ring:forbidden)for(auto q:ring) {
-            if(!any){edge_rows.low=edge_rows.high=q.y;any=true;}
-            edge_rows.low=std::min(edge_rows.low,q.y);edge_rows.high=std::max(edge_rows.high,q.y);++edges;
-        }
-        edge_rows.bands=std::max<size_t>(1,std::min<size_t>(1024,edges/2));
-        edge_rows.rows.assign(edge_rows.bands,{});
-        if(!any)return;
-        for(const auto& ring:forbidden)for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
-            const auto a=ring[j],b=ring[i];
-            for(size_t k=edge_rows.band(std::min(a.y,b.y)),end=edge_rows.band(std::max(a.y,b.y));k<=end;++k)edge_rows.rows[k].emplace_back(a,b);
-        }
-    };
-    // 1: on the boundary of the forbidden region, 0: outside it, -1: inside
-    auto locate_rows=[&](Key p) {
-        if(p.second<edge_rows.low||p.second>edge_rows.high)return 0;
-        const Point64 q(p.first,p.second);int winding=0;
-        for(const auto& edge:edge_rows.rows[edge_rows.band(p.second)]) {
-            const auto a=edge.first,b=edge.second;
-            if(a.y==b.y){if(q.y==a.y&&q.x>=std::min(a.x,b.x)&&q.x<=std::max(a.x,b.x))return 1;continue;}
-            if(q.y<std::min(a.y,b.y)||q.y>std::max(a.y,b.y))continue;
-            const double side=CrossProduct(a,b,q);
-            if(side==0)return 1;
-            if(a.y<b.y){if(q.y<b.y&&side>0)++winding;}
-            else if(q.y<a.y&&side<0)--winding;
-        }
-        return winding!=0?-1:0;
-    };
+    EdgeRows edge_rows;
     std::map<Key,bool> validity;
     auto valid_candidate=[&](Key p) {
         auto known=validity.find(p);if(known!=validity.end())return known->second;
         bool allowed=true;
-        if(!cavity_candidates.count(p)&&++edge_rows.tested>32) {
-            if(edge_rows.bands==0)build_rows();
-            allowed=locate_rows(p)>=0;
+        if(!cavity_candidates.count(p)&&++edge_rows.tested>LOCATE_BY_ROWS_AFTER) {
+            if(edge_rows.bands==0)edge_rows.build(forbidden);
+            allowed=edge_rows.locate(p.first,p.second)>=0;
         }
         else if(!cavity_candidates.count(p)) {
             int winding=0;bool boundary=false;
