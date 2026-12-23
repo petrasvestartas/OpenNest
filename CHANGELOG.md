@@ -14,7 +14,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision and OpenNestConstructive place parts that fill their sheet exactly: when parts are left out, or more sheets
   are used than the area of the parts asks for, the search of OpenNest2 is tried on the same job with quarter turns (fewer where
   the rotations do not allow them) and taken only if it places more parts or needs fewer sheets. Rotation limits of parts hold.
-  It takes at most a tenth of the solver's own time, between 0.25 and 3 seconds, and ends at once on Stop or ESC.
+  It takes at most a tenth of the solver's own time, between 0.25 and 3 seconds, and ends at once on Stop or ESC. It is usually done
+  in a few hundredths of a second.
 - Fixed: Stop during OpenNest1/2 could be lost when it came in the first of several searches of one run (pairs, exact fit); the
   later searches then ran to their end.
 - C API: `on_nest_exact_fit` (core, version 9).

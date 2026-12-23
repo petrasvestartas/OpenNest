@@ -132,6 +132,7 @@ std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass
 bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
                                        // so the live preview keeps the layout before it
 bool g_inStage = false;                // true while simplifiedSearch runs its two solves
+bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
 
 // Build the part/sheet NFPs into the context from the flat C arrays. Returns the
 // instance->part-index map (one entry per emitted instance, expansion order).
@@ -1000,13 +1001,22 @@ NFP_API int nfp_nest_ex(
         NfpOptions inner{};
         std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
         inner.exactFit = 0;
+        // With a time limit a search uses all the time it is given, and the short searches at the end, which find the
+        // plain grids, were never reached. Here the generations end a search as well, and the long searches leave time.
+        struct GenerationsEnd {
+            bool was = g_generationsEnd;
+            GenerationsEnd() { g_generationsEnd = true; }
+            ~GenerationsEnd() { g_generationsEnd = was; }
+        } generationsEnd;
+        NfpParams usual = *params;
+        if (params->timeBudgetSecs > 0) usual.timeBudgetSecs = 0.5 * params->timeBudgetSecs;
         const auto started = std::chrono::steady_clock::now();
         const auto rest = [&] { return params->timeBudgetSecs - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
         int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
                              part_hole_counts, part_hole_vertex_counts, part_hole_xy,
                              sheet_count, sheet_vertex_counts, sheet_xy,
                              sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
-                             params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                             &usual, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
                              out_n_sheets, out_fitness);
         int total = 0, left = 0, points = 0, hole_rings = 0, hole_points = 0;
         const auto ringArea = [](const double* ring, int n) {
@@ -1074,7 +1084,7 @@ NFP_API int nfp_nest_ex(
         if (!timed || rest() >= 0.1 * params->timeBudgetSecs) {
             inner.exactFit = 2;
             if (left == 0) fixed.generations = std::max(1, params->generations / 4);   // all placed: a short look for fewer sheets
-            fixed.timeBudgetSecs = timed ? rest() : 0.0;
+            fixed.timeBudgetSecs = timed ? 0.5 * rest() : 0.0;
             int sheets = 0;
             double fitness = 0;
             const int rc_b = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
@@ -1453,9 +1463,8 @@ NFP_API int nfp_nest_ex(
             if (timed) {
                 double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 if (el >= params->timeBudgetSecs) break;
-            } else if (gen > gens) {
-                break;
             }
+            if ((!timed || g_generationsEnd) && gen > gens) break;
             ctx.NestIterateGeneration();
             if (!g_quiet) g_progress = gen;
             double f = bestFit;
@@ -1471,9 +1480,8 @@ NFP_API int nfp_nest_ex(
             if (timed) {
                 double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 if (el >= params->timeBudgetSecs) break;
-            } else if (step > totalSteps) {
-                break;
             }
+            if ((!timed || g_generationsEnd) && step > totalSteps) break;
             ctx.NestIterate(1);
             if (profile) placeMsTotal += ctx.Nest.background.LastPlacePartTime;
             long genNow = (step - 1) / pop + 1;

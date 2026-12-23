@@ -756,7 +756,7 @@ def other_solvers(engines):
         over = any(inner[i].intersection(inner[j]).area > 0 for i in range(len(placed)) for j in range(i))
         return len(placed), off, over, [q[3] for q in placed]
 
-    exact = lambda job, rotations=4, seconds=0.0: lib.on_nest_exact_fit(job.p, 0, C.byref(Nfp(C.sizeof(Nfp), rotations, 1, 30, 10, 10, 20, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)), D(seconds))
+    exact = lambda job, rotations=4, seconds=0.0, seed=30: lib.on_nest_exact_fit(job.p, 0, C.byref(Nfp(C.sizeof(Nfp), rotations, 1, seed, 10, 10, 20, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)), D(seconds))
     for solver in ("collision", "constructive"):
         off_sheet, missed = [], []
         for kind, part in kinds.items():
@@ -798,13 +798,30 @@ def other_solvers(engines):
     many = [([[(a * math.cos(t) * f, b * math.sin(t) * f) for t, f in ((2 * math.pi * (k + rng.uniform(0.0, 0.6)) / n, rng.uniform(0.6, 1.0)) for k in range(n))]], 2, 0)
             for n, a, b in ((rng.randint(5, 9), rng.uniform(60, 220), rng.uniform(40, 160)) for _ in range(120))]
 
-    def nothing_placed():
-        job = Job([[rect(2500, 1250)]] * 5, many)
+    def nothing_placed(sheets=[[rect(2500, 1250)]] * 5, parts=many):
+        job = Job(sheets, parts)
         flat = Flat()
         assert lib.on_nest_flatten(job.p, 0, C.byref(flat)) >= 0
         m = flat.part_count
         assert lib.on_nest_set_result(job.p, 0, dbls([0] * m), dbls([0] * m), dbls([0] * m), ints([-1] * m), 0) >= 0
         return job
+    # The plug-ins always give a limit, 0.25 s at least: the plain grids are found within it, whichever way the part is drawn.
+    corner = lambda cx, cy, a0: [(cx + 20 * math.cos(math.radians(a0 + 90 * i / 8)), cy + 20 * math.sin(math.radians(a0 + 90 * i / 8))) for i in range(9)]
+    coarse = lambda w, h: corner(w - 20, 20, -90) + corner(w - 20, h - 20, 0) + corner(20, h - 20, 90) + corner(20, 20, 180)
+    digits = lambda ring: [(round(x, 9), round(y, 9)) for x, y in ring]
+    missed, slowest = [], 0.0
+    for kind, part in {**kinds, "coarse": coarse(300, 200), "nine digits": digits(coarse(300, 200))}.items():
+        for cols, rows, turned in ((4, 1, 0), (2, 2, 0), (3, 3, 0), (1, 6, 1), (2, 2, 1)):
+            w, h = (200, 300) if turned else (300, 200)
+            for own, seed in ((0, 1), (0, 2), (4, 1), (4, 2), (4, 3)):
+                job = nothing_placed([[rect(cols * w, rows * h)]], [([part], cols * rows, own)])
+                start = time.time()
+                exact(job, seconds=0.25, seed=seed)
+                slowest = max(slowest, time.time() - start)
+                count = state(job, cols * w, rows * h, 1.0)[0]
+                if count != cols * rows:
+                    missed.append(f"{kind} {cols}x{rows} {'turned ' if turned else ''}own limit {own} seed {seed}: {count}")
+    check(not missed, f"on_nest_exact_fit with a limit of 0.25 s: {5 * 5 * (len(kinds) + 2)} sheets filled as a plain grid, slowest {slowest:.2f} s; {len(missed)} missed {missed[:4]}")
     job = nothing_placed()
     start = time.time()
     taken = exact(job, seconds=0.5)
