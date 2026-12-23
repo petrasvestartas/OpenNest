@@ -19,7 +19,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestConstructive takes sheets of any shape, also different ones. They are filled in their order, one kind after the other. Before, all
   sheets had to be the same rectangle.
 - OpenNestConstructive fills the holes of parts with other parts, several to a hole. Four frames with sixteen squares for their holes: one
-  sheet instead of two. With the same work it needs about half the time on most of the 19 test jobs, with and without holes.
+  sheet instead of two. With the same work it is faster than 2.107 on all 19 test jobs, with and without holes, on some in half the time.
 - C#: the class [`Nesting`](docs/api/csharp/index.md) nests with all three solvers, without Rhino and Grasshopper: spacing, margin, holes,
   rotation limits, order of parts, rest of a sheet, report and cut lines. For other programs it is the small library `src/opennest_net`.
 - C#: every function, struct and option of the C API is declared and public, for example the later fields of `NfpOptions` (`exactFit`,
