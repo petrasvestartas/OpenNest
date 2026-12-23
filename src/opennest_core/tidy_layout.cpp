@@ -193,10 +193,11 @@ public:
         const double size = sizes[sizes.size() / 2];
         const double tol = set_.tolerance > 0 ? set_.tolerance : std::min(std::max(1e-4 * size, 3e-5), 2e-3 * size);
         tol_ = std::max(2.0, tol * scale_);
-        limit_ = set_.work > 0 ? set_.work : 2e8;
+        limit_ = set_.work > 0 ? set_.work : 2e7;    // per sheet; about a second or two
 
         for (int s = 0; s < int(sheets_in_.size()); s++) {
             if (!open_sheet(s)) continue;
+            work_ = 0;
             report.contact_before += shared_length();
             const std::vector<Item> start = items_;
             const int passes = set_.passes > 0 ? set_.passes : 3;
@@ -250,6 +251,12 @@ private:
         return shape_ids_[key] = int(shapes_.size()) - 1;
     }
 
+    // Work of a Minkowski sum and its union: it grows faster than the number of edge pairs.
+    static double sum_work(size_t a, size_t b) {
+        const double pairs = double(a) * double(b);
+        return 10.0 * pairs * (1.0 + pairs / 400.0);
+    }
+
     // Where the origin of b may not lie when a has its origin at 0, 0.
     const Paths64& nfp(int a, int b) {
         const auto key = std::make_pair(a, b);
@@ -258,7 +265,7 @@ private:
         const Shape &A = shapes_[a], &B = shapes_[b];
         Paths64 all;
         for (const Path64& ring : A.rings) {
-            work_ += double(ring.size()) * double(B.pattern.size());
+            work_ += sum_work(ring.size(), B.pattern.size());
             for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
             all.push_back(TranslatePath(ring, -B.inner.x, -B.inner.y));
         }
@@ -428,7 +435,7 @@ private:
         if (bands == sheet_bands_.end()) {
             Paths64 all;
             for (const Path64& ring : sheet_) {
-                work_ += double(ring.size()) * double(B.pattern.size());
+                work_ += sum_work(ring.size(), B.pattern.size());
                 for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
             }
             bands = sheet_bands_.emplace(shape, Union(all, FillRule::NonZero)).first;
@@ -559,6 +566,7 @@ private:
             double best_angle = 0;
             std::vector<int> seen;
             for (double a : angles(it)) {
+                if (work_ >= limit_) break;
                 const int shape = shape_of(c.group, c.mirrored, a);
                 bool again = false;
                 for (int old : seen) again = again || same_look(old, shape);
@@ -655,6 +663,7 @@ private:
         double best_angle = 0;
         std::vector<int> seen;
         for (double angle : angles(a)) {
+            if (work_ >= limit_) break;
             if (n > 0) {   // the second part must stand on its own steps
                 const double steps = (angle + turn - b.angle) / (2 * kPi / n);
                 if (std::fabs(steps - std::round(steps)) > 1e-6) continue;
@@ -784,10 +793,10 @@ private:
         rebuild();
         std::vector<int> late;
         for (int k : order) {
-            if (work_ >= limit_) break;
+            if (work_ >= 0.5 * limit_) break;      // half of the work is for the moves that follow
             if (!lay(k, start[k].angle + snap[k]) && !(snap[k] != 0 && lay(k, start[k].angle))) late.push_back(k);
         }
-        bool ok = work_ < limit_;
+        bool ok = work_ < 0.5 * limit_;
         for (int k : late) {       // what found no place gets any of its upright angles
             // first of all its old place, if that is still free
             bool placed = clear(shapes_[start[k].shape], start[k].px, start[k].py, k, k);

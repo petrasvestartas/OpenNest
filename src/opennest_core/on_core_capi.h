@@ -330,7 +330,7 @@ typedef struct on_tidy_settings {
     double gap;              // distance the parts keep from each other
     double edge_gap;         // distance to the sheet edge and to sheet holes
     double tolerance;        // edges this close share their length; 0 = as on_cut_lines
-    double work;             // limit of the geometry work, 0 = default
+    double work;             // limit of the geometry work per sheet, 0 = default (a second or two)
 } on_tidy_settings;
 
 typedef struct on_tidy_report {

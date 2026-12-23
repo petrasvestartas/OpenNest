@@ -28,7 +28,7 @@ struct TidySettings {
     double tolerance = 0;    // edges this close share their length; 0 = a ten-thousandth of the middle part size
     int passes = 0;          // rounds over all parts; 0 = 3
     bool pairs = true;       // also move two equal parts as one block
-    double work = 0;         // limit of the geometry work, about the number of edge pairs looked at; 0 = 2e8
+    double work = 0;         // limit of the geometry work, about the number of edge pairs looked at; per sheet; 0 = 2e7, a second or two
 };
 
 struct TidyReport {
