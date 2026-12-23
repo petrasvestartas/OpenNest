@@ -140,7 +140,7 @@ A part grown by its own offset also stays away from the sheet edge. The real dis
 --8<-- "clearance.html"
 
 <figure class="shot" markdown>
-[![Coloured parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
+[![Parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
 <figcaption markdown>A real nest with **Offset** 10 on Geometry: every gap between two parts is 20 or more. No offset is set on Sheets, so the parts are 10 from the edge.</figcaption>
 </figure>
 

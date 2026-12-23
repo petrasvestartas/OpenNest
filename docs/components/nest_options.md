@@ -17,7 +17,7 @@ Wire its output into the **Options** input of the solver. A wired option wins ov
 </figure>
 
 <figure class="shot" markdown>
-[![80 coloured parts nested on one sheet](img/nest_options/nest_options_rhino.webp)](img/nest_options/nest_options_rhino.webp){ target=_blank }
+[![80 parts nested on one sheet](img/nest_options/nest_options_rhino.webp)](img/nest_options/nest_options_rhino.webp){ target=_blank }
 <figcaption markdown>The result in Rhino. Change a value on NestOptions and the solver runs again.</figcaption>
 </figure>
 

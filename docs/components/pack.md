@@ -17,7 +17,7 @@ Lays objects out in a row, orienting each from 3D to 2D with a chosen spacing.
     </figure>
 
     <figure class="shot" markdown>
-    [![Coloured panels in rows](img/pack/pack_objects_rhino.webp)](img/pack/pack_objects_rhino.webp){ target=_blank }
+    [![Panels in rows](img/pack/pack_objects_rhino.webp)](img/pack/pack_objects_rhino.webp){ target=_blank }
     <figcaption markdown>The panels lie flat, one row per branch.</figcaption>
     </figure>
 
@@ -29,7 +29,7 @@ Lays objects out in a row, orienting each from 3D to 2D with a chosen spacing.
     </figure>
 
     <figure class="shot" markdown>
-    [![Coloured panels in rows](img/pack/gh2_pack_objects_rhino.webp)](img/pack/gh2_pack_objects_rhino.webp){ target=_blank }
+    [![Panels in rows](img/pack/gh2_pack_objects_rhino.webp)](img/pack/gh2_pack_objects_rhino.webp){ target=_blank }
     <figcaption markdown>The same panels in Rhino.</figcaption>
     </figure>
 

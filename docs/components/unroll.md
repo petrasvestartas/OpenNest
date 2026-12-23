@@ -17,8 +17,8 @@ Unrolls a developable Brep or mesh to flat, carrying along its curves, points an
     </figure>
 
     <figure class="shot" markdown>
-    [![A grey box and its flat blue pattern](img/unroll/unroll_rhino.webp)](img/unroll/unroll_rhino.webp){ target=_blank }
-    <figcaption markdown>The box (grey) and its flat pattern (blue).</figcaption>
+    [![A box and its flat pattern](img/unroll/unroll_rhino.webp)](img/unroll/unroll_rhino.webp){ target=_blank }
+    <figcaption markdown>The box and its flat pattern beside it.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
@@ -34,8 +34,8 @@ Unrolls a developable Brep or mesh to flat, carrying along its curves, points an
     </figure>
 
     <figure class="shot" markdown>
-    [![A grey box and its flat blue pattern](img/unroll/gh2_unroll_rhino.webp)](img/unroll/gh2_unroll_rhino.webp){ target=_blank }
-    <figcaption markdown>The box (grey) and its flat pattern (blue).</figcaption>
+    [![A box and its flat pattern](img/unroll/gh2_unroll_rhino.webp)](img/unroll/gh2_unroll_rhino.webp){ target=_blank }
+    <figcaption markdown>The box and its flat pattern beside it.</figcaption>
     </figure>
 
 ## Inputs
