@@ -2015,6 +2015,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     std::vector<SheetPlacementItem> allplacements;
     double fitness = 0;
     double sheetarea = -1;
+    double skippedArea = 0, skippedCost = 0;   // of the empty sheets since the last one that took a part
     int totalPlaced = 0;
 
     while (!parts.empty()) {
@@ -2025,8 +2026,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         auto sheet = sheets.front();
         sheets.erase(sheets.begin());
         sheetarea = std::fabs(GeometryUtil::polygonArea(*sheet));
-        totalsheetarea += sheetarea;
-        fitness += config.faithful ? 1.0 : sheetarea;   // canonical C#: +1 per opened sheet
+        const double sheetCost = config.faithful ? 1.0 : sheetarea;   // canonical C#: +1 per opened sheet
 
         std::unordered_map<uint64_t, ClipCacheItem> clipCache;
         Clipper2Lib::Paths64 combinedNfp;
@@ -2776,6 +2776,17 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             }
         }
 
+        // A sheet costs its area when it takes a part. One that takes none is skipped: it costs nothing when a later
+        // sheet is used, and as before when the nest ends without one (parts are left over then).
+        if (placements.empty()) {
+            skippedArea += sheetarea;
+            skippedCost += sheetCost;
+        } else {
+            skippedArea = skippedCost = 0;
+            totalsheetarea += sheetarea;
+            fitness += sheetCost;
+        }
+
         if (!minwidth.has_value()) {
             // no placement
         } else {
@@ -2799,16 +2810,19 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             item.sheetSource = sheet->source.value();
             item.sheetplacements = placements;
             allplacements.push_back(item);
-        } else if ((config.faithful && !config.inputOrder) || aborted()) {
+        } else if (aborted()) {
             break;
-        } else if (!config.inputOrder) {
-            // Equal sheets would stay empty too; go on with the next one of another shape, it may be larger.
-            sheets.erase(sheets.begin(), std::find_if(sheets.begin(), sheets.end(),
-                                                      [&](const auto& next) { return !sameShape(*sheet, *next); }));
+        } else {
+            // None of the parts left fits this sheet, so none will fit a later sheet of the same shape: those are
+            // decided here, once. Sheets of another shape follow, they may be larger.
+            sheets.erase(std::remove_if(sheets.begin(), sheets.end(),
+                                        [&](const auto& later) { return sameShape(*sheet, *later); }), sheets.end());
         }
 
         if (sheets.empty()) break;
     }
+    totalsheetarea += skippedArea;
+    fitness += skippedCost;
 
     // Parts that couldn't be placed — penalty. Canonical C#: +2 per unplaced part.
     for (i = 0; i < static_cast<int>(parts.size()); i++) {

@@ -252,7 +252,7 @@ namespace opennest_commands
                 int outlineParent = EnsureLayer(doc, "opennest_outlines",   Guid.Empty, System.Drawing.Color.Black);
                 int attrParent    = EnsureLayer(doc, "opennest_attributes", Guid.Empty, System.Drawing.Color.DimGray);
                 int baked = 0;
-                var placedBB = BoundingBox.Empty;   // union of placed part outlines -> which sheets were used
+                var placedBoxes = new List<BoundingBox>();   // one per placed copy -> which sheets were used
 
                 for (int i = 0; i < geoLocal.boundary_sorted.Count; i++)
                 {
@@ -266,13 +266,14 @@ namespace opennest_commands
                     {
                         var T = xs[k];
                         var guids = new List<Guid>();
+                        var copyBox = BoundingBox.Empty;
 
                         // border + holes -> opennest_outlines (sublayer per source layer), source object's attrs
                         int outLayer = SubLayerForSource(doc, outlineParent, part.Attr);
                         foreach (var ring in part.Rings)
                         {
                             var c = ring.DuplicateCurve(); if (c == null) continue; c.Transform(T);
-                            placedBB.Union(c.GetBoundingBox(false));
+                            copyBox.Union(c.GetBoundingBox(false));
                             var at = DupAttr(part.Attr); at.LayerIndex = outLayer;
                             var id = doc.Objects.AddCurve(c, at);
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
@@ -287,12 +288,13 @@ namespace opennest_commands
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
                         }
 
+                        if (copyBox.IsValid) placedBoxes.Add(copyBox);
                         // group this placed part instance (outline + its attributes) together
                         if (guids.Count > 0) doc.Groups.Add($"opennest_part_{i}_{k}", guids);
                     }
                 }
 
-                int sheetsUsed = AddSheetFrames(doc, sheetFrames, sheetLayer, placedBB);
+                int sheetsUsed = AddSheetFrames(doc, sheetFrames, sheetLayer, placedBoxes);
                 doc.Views.Redraw();
                 RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into opennest_outlines / opennest_attributes, on {sheetsUsed} sheet(s).");
             }
@@ -609,23 +611,35 @@ namespace opennest_commands
             return bb.IsValid ? bb.Diagonal.Length : 0;
         }
 
-        // Bake the frame of each USED sheet (one whose left edge is at/left of the rightmost placed part).
-        // Empty trailing overflow copies are skipped. Returns the number of sheets drawn.
-        private static int AddSheetFrames(RhinoDoc doc, nest_sheets sheets, int layerIndex, BoundingBox placedBB)
+        // Bake the frame of each USED sheet: one that holds the middle of a placed part. A sheet that took no part
+        // is not drawn and not counted, wherever it lies; with no part placed the first sheet is drawn.
+        // Returns the number of sheets drawn.
+        private static int AddSheetFrames(RhinoDoc doc, nest_sheets sheets, int layerIndex, List<BoundingBox> placedBoxes)
         {
             var at = new ObjectAttributes { LayerIndex = layerIndex };
-            double maxX = placedBB.IsValid ? placedBB.Max.X : double.NegativeInfinity;
-            int used = 0;
+            int used = 0, first = -1;
             for (int s = 0; s < sheets.sheets.Length; s++)
             {
                 var sh = sheets.sheets[s];
                 if (sh == null) continue;
+                if (first < 0) first = s;
                 var sbb = BoundingBox.Empty;
                 foreach (var pl in sh) if (pl != null) sbb.Union(pl.BoundingBox);
-                bool isUsed = (s == 0) || (sbb.IsValid && sbb.Min.X <= maxX + 1e-6);
+                if (!sbb.IsValid) continue;
+                bool isUsed = false;
+                foreach (var box in placedBoxes)
+                {
+                    var c = box.Center;
+                    if (c.X >= sbb.Min.X && c.X <= sbb.Max.X && c.Y >= sbb.Min.Y && c.Y <= sbb.Max.Y) { isUsed = true; break; }
+                }
                 if (!isUsed) continue;
                 used++;
                 foreach (var pl in sh) if (pl != null && pl.Count >= 2) doc.Objects.AddPolyline(pl, at);
+            }
+            if (used == 0 && first >= 0)
+            {
+                used = 1;
+                foreach (var pl in sheets.sheets[first]) if (pl != null && pl.Count >= 2) doc.Objects.AddPolyline(pl, at);
             }
             return used;
         }

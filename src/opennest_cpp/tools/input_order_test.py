@@ -222,8 +222,7 @@ def test_sequence(lib):
             check(not bad, f"sequence {name} seed {seed}: {len(ks)} prefixes, {summary(full)}"
                            + (f"; prefixes that differ: {bad}" if bad else ""))
         off, _ = run(lib, [(prefix(case, k), 0, over) for k in (n // 2, n)])
-        if name != "small_sheet_first":     # off, the engine stops at a sheet that takes nothing
-            check(places(off[0], n // 2) != places(off[1], n // 2), f"sequence {name}: the check does fail with the option off")
+        check(places(off[0], n // 2) != places(off[1], n // 2), f"sequence {name}: the check does fail with the option off")
 
 
 def test_trace(lib):
@@ -243,7 +242,7 @@ def test_trace(lib):
                 wrong = sum(s != sorted(s) for s in sheets)
                 if order:
                     check(sheets and not wrong, f"trace {name} mode {mode}: {len(sheets)} filled sheets, {wrong} out of order")
-                elif name != "small_sheet_first":
+                else:
                     check(wrong > 0, f"trace {name} mode {mode}: option off does reorder ({wrong} of {len(sheets)})")
 
 
@@ -267,6 +266,13 @@ def close(a, b):
         abs(f(x) - f(y)) < 1e-9 for k in ("tx", "ty", "angle") for x, y in zip(a[k], b[k]))
 
 
+def skipped_sheet(old, new):
+    """A base from before the skipped sheet stopped counting: every part on the large sheets, and no higher fitness
+    than the base where that one placed the parts too (in mode 0 it stopped at the small sheet)."""
+    f = float.fromhex
+    return all(s >= 1 for s in new["sheet"]) and (old["rc"] == 0 or (old["rc"] == new["rc"] and f(new["fitness"]) <= f(old["fitness"])))
+
+
 def test_off(lib, base):
     total = 0
     for name, case in cases().items():
@@ -276,12 +282,14 @@ def test_off(lib, base):
         old, _ = run(base, [(case, None, o) for o in overs], serial=True)
         for how in (None, "null", 0):
             new, _ = run(lib, [(case, how, o) for o in overs], serial=True)
-            check(new == old, f"off {name}: {len(overs)} runs identical to base via "
+            check(new == old or (name == "small_sheet_first" and all(map(skipped_sheet, old, new))),
+                  f"off {name}: {len(overs)} runs identical to base via "
                               + {None: "nfp_nest", "null": "nfp_nest_ex(NULL)", 0: "nfp_nest_ex(0)"}[how])
             total += len(overs)
         old, _ = run(base, [(case, None, o) for o in overs])
         new, _ = run(lib, [(case, None, o) for o in overs])
-        check(all(map(close, old, new)), f"off {name}: {len(overs)} threaded runs equal to 1e-9")
+        check(all(map(close, old, new)) or (name == "small_sheet_first" and all(map(skipped_sheet, old, new))),
+              f"off {name}: {len(overs)} threaded runs equal to 1e-9")
         total += len(overs)
     print(f"      {total} solves compared")
 

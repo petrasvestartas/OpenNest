@@ -887,6 +887,13 @@ int main(int argc, char** argv) {
         int q_overlap = -1, q_oob = -1, q_unplaced = -1, q_demoted = -1;
         long long rounds = 0;
     };
+    // Sheets that hold a part. The solver's own number is the last used sheet + 1, which counts the empty ones before it.
+    auto sheets_in_use = [](const std::vector<int>& sid) {
+        std::vector<int> ids;
+        for (int s : sid) if (s >= 0) ids.push_back(s);
+        std::sort(ids.begin(), ids.end());
+        return int(std::unique(ids.begin(), ids.end()) - ids.begin());
+    };
     auto better = [](const Layout& a, const Layout& b) {
         if (!b.have) return a.have;
         if (!a.have) return false;
@@ -998,7 +1005,7 @@ int main(int argc, char** argv) {
                 for (int k = 0; k < n; ++k) fold_back(job, f, k, ptx[k], pty[k], pang[k], psid[k]);
                 Layout snap;
                 snap.have = placed > 0; snap.stage = stage_name; snap.tx = ptx; snap.ty = pty; snap.ang = pang; snap.sid = psid;
-                snap.n_sheets = pns; snap.unplaced = n - placed; snap.rounds = np_progress();
+                snap.n_sheets = sheets_in_use(psid); snap.unplaced = n - placed; snap.rounds = np_progress();
                 const Layout& chosen = better(best, snap) ? best : snap;
                 std::string reason = g_signal_stop.load() ? "signal" : file_stop.load() ? "cancel_file" : "wall_cap";
                 std::string note = stage_name + " did not stop within the grace period; " +
@@ -1017,7 +1024,7 @@ int main(int argc, char** argv) {
                 int placed = np_poll_layout(n, ptx.data(), pty.data(), pang.data(), psid.data(), &pns);
                 std::string ev = "{\"event\":\"progress\",\"t\":" + js::number(t) + ",\"stage\":" + js::quote(stage_name) + ",\"rounds\":" +
                                  std::to_string(np_progress()) + ",\"placed\":" + std::to_string(placed) +
-                                 ",\"n_sheets\":" + std::to_string(pns);
+                                 ",\"n_sheets\":" + std::to_string(placed > 0 ? sheets_in_use(psid) : pns);
                 if (opt.events_layout) {
                     // while this stage has nothing yet, show the best layout from the earlier stage
                     if (placed == 0 && best.have) {
@@ -1076,7 +1083,7 @@ int main(int argc, char** argv) {
         L.have = rc == 0;
         L.stage = st.name;
         L.tx = tx; L.ty = ty; L.ang = ang; L.sid = sid;
-        L.n_sheets = n_sheets;
+        L.n_sheets = rc == 0 ? sheets_in_use(sid) : n_sheets;
         int q_cancelled = -1;
         L.clean = np_last_quality(&L.q_overlap, &L.q_oob, &L.q_unplaced, &q_cancelled, &L.q_demoted) != 0;
         L.unplaced = L.q_unplaced >= 0 ? L.q_unplaced : int(std::count(sid.begin(), sid.end(), -1));
