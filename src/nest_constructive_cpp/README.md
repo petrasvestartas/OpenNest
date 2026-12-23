@@ -50,6 +50,8 @@ Four options were added after a study of the public record of commercial sequenc
 | 16384 | `align_rotations` | A part that is drawn tilted gets a second set of uniform rotations, which starts at the angle that makes its minimum-area bounding rectangle axis-parallel. Explicit angle lists are not changed. |
 | 32768 | `tight_proxies` | No-fit polygons are built on outlines that leave the exact outline to the outside only (below). Includes value 2 (proxies). |
 | 65536 | `large_share=0.1` | Large parts first (below). Ignored without value 8192. Includes value 256. |
+| 131072 | `part_order=1` | Loose order: the parts are taken in the order given, copies together. A later part may fill a gap on an earlier sheet. Replaces the constructions and the layout search (`ordered_search.hpp`): random restarts that keep the first parts of the best layout, until the time is up. |
+| 262144 | `part_order=2` | Strict order: as 131072, but a part that does not fit closes the sheet, and no later part goes back. Not together with 131072. |
 
 Without a packing axis the measure of a sheet is the smaller of its used width and used height (the remnant of a cut across the sheet). On a strip benchmark that measure rewards a single row along the whole strip; use value 2048 there.
 

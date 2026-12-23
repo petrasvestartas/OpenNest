@@ -171,6 +171,9 @@ namespace opennest_2
                 IGH_Param p;
                 switch (o.Kind)
                 {
+                    case NestOptionKind.Choice when o.Key == "input_order":
+                        p = new PartOrderParam(o.Label);
+                        break;
                     case NestOptionKind.Choice:
                         var ip = new Param_Integer();
                         for (int i = 0; i < o.ChoiceTokens.Count; i++)

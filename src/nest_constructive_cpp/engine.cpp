@@ -5,6 +5,7 @@
 #include "sheet_patterns.hpp"
 #include "search_extensions.hpp"
 #include "layout_search.hpp"
+#include "ordered_search.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -384,7 +385,8 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         config.branch_parts < 1 || config.position_limit < 1 || config.variant_limit < 1 || config.max_sheets < 0 ||
         config.restarts < 0 || config.workers < 1 || config.time_limit < 0 ||
         config.pack_axis < 0 || config.pack_axis > 2 || !(config.layout_search >= 0) || config.layout_search > 1 ||
-        config.layout_moves < 0 || !(config.large_time >= 0) || config.large_time > 1)
+        config.layout_moves < 0 || !(config.large_time >= 0) || config.large_time > 1 ||
+        config.part_order < 0 || config.part_order > 2)
         throw std::invalid_argument("invalid constructive search configuration");
     std::vector<int> quantities(problem.parts.size(), 1);
     if (!problem.quantities.empty()) {
@@ -612,10 +614,39 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
             abort.store(true);
         }
     };
+    // The order of the parts is given: nothing of the search above keeps it, so it has its own.
+    auto ordered_worker = [&](int index) {
+        try {
+            detail::OrderedSearch search(problem, config, geometry, quantities, stop,
+                static_cast<std::uint64_t>(config.seed) * 0x9e3779b97f4a7c15ULL + 0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(index + 1));
+            while (!stop()) {
+                const int iteration = next.fetch_add(1);
+                if (iteration >= config.restarts || requested == 0) break;
+                iterations.fetch_add(1);
+                std::vector<Placement> best;
+                { std::lock_guard<std::mutex> lock(best_mutex); best = incumbent.placed; }
+                State state; state.used.assign(quantities.size(), 0);
+                state.placed = search.layout(iteration, best);
+                for (const auto& p : state.placed) ++state.used[p.part];
+                publish(state);
+            }
+        } catch (...) {
+            std::lock_guard<std::mutex> lock(error_mutex);
+            if (!error) error = std::current_exception();
+            abort.store(true);
+        }
+    };
     const unsigned hardware = std::max(1u, std::thread::hardware_concurrency());
     const int workers = std::max(1, std::min({config.workers, 32, static_cast<int>(hardware), std::max(1, config.restarts)}));
     std::vector<std::thread> threads;
-    if (!(config.layout_search >= 1)) {
+    if (config.part_order) {
+        searching.store(true);                          // the whole time limit
+        for (int i = 1; i < workers; ++i) threads.emplace_back(ordered_worker, i);
+        ordered_worker(0);
+        for (auto& thread : threads) thread.join();
+        threads.clear();
+        if (error) std::rethrow_exception(error);
+    } else if (!(config.layout_search >= 1)) {
         for (int i = 1; i < workers; ++i) threads.emplace_back(worker);
         worker();
         for (auto& thread : threads) thread.join();
@@ -625,7 +656,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     }
     std::atomic<long long> layout_moves{0}, layout_improvements{0}, layout_entries{0};
     std::atomic<int> large_requested{0}, large_placed{0};
-    if (config.layout_search > 0 && requested > 0 && !cancelled.load() && !abort.load()) {
+    if (!config.part_order && config.layout_search > 0 && requested > 0 && !cancelled.load() && !abort.load()) {
         // Local search over whole layouts (layout_search.hpp), started from the best construction.
         searching.store(true);
         const auto search_start = Clock::now();

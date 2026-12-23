@@ -101,10 +101,14 @@ NFP_API int nfp_nest(
 // read from past the end of an old caller's struct; this block does carry one and may grow at its end.
 typedef struct NfpOptions {
     int structSize;         // sizeof(NfpOptions) as the caller compiled it (REQUIRED)
-    // bool. Keep input order (default: false). True: parts are placed one after another in the order they are
-    // supplied, copies of one part together; only rotation and position are optimised. A later part may still
-    // fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
-    // left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
+    // Order of the parts. 0, off (default): the solver chooses it.
+    // 1, loose: parts are placed one after another in the order they are supplied, copies of one part together;
+    // only rotation and position are optimised. A later part may still fill a gap on an earlier sheet. A part that
+    // fits nowhere is left out and the sequence goes on.
+    // 2, strict: as 1, but the sheet number never falls along the order. A part without room on the sheet being
+    // filled goes to the next sheet that can take it, and no later part goes back. Sheets that are too small for the
+    // part stay empty. A part that no remaining sheet can take is left out and closes no sheet.
+    // Both usually need more material, strict the most. Any other value but 0 is taken as 1.
     // Left-out parts have out_sheet_id -1.
     int inputOrder;
     // bool. Search on simplified outlines, then place exactly (default: false = search on the outlines
