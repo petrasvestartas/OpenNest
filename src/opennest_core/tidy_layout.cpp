@@ -429,6 +429,8 @@ private:
             rings.push_back(std::move(p));
         }
         rings = oriented(std::move(rings));
+        if (set_.solid_parts)   // holes of parts are not to be used: the part is its outline, filled
+            rings.erase(std::remove_if(rings.begin(), rings.end(), [](const Path64& r) { return Area(r) < 0; }), rings.end());
         for (const Path64& r : rings) work_ += 30.0 * double(r.size());
         const Rect64 drawn = rings.empty() ? Rect64() : GetBounds(rings[0]);
         Paths64 edge;

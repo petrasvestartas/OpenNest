@@ -496,7 +496,7 @@ typedef struct on_tidy_settings {
     int struct_size;         // sizeof(on_tidy_settings), required
     int passes;              // rounds over all parts, 0 = 3
     int pairs;               // bool: also move two equal parts as one block
-    int reserved;
+    int reserved;            // 0, or 1 = holes of parts are not used: no copy is put into a hole of another part
     double gap;              // distance the parts keep from each other
     double edge_gap;         // distance to the sheet edge and to sheet holes
     double tolerance;        // edges this close share their length; 0 = as on_cut_lines
