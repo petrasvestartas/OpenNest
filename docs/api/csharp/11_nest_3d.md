@@ -1,8 +1,6 @@
 # 11 · 3D nesting
 
-Pack triangle meshes into a box with the 3D engine `nest_spectral` (voxel grid, 24 orientations, clearance).
-
-The Grasshopper version is [OpenNest3D](../../components/opennest3d.md).
+Pack meshes into a box.
 
 Project: [Download `11_nest_3d.zip`](downloads/11_nest_3d.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

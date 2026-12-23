@@ -78,9 +78,9 @@ struct InitialPlacer {
     void place_item(usize part_id) {
         while (true) {
             if (auto p = find_placement(part_id)) { prob.place_item(*p); return; }
-            const f32 next = prob.strip_width() * 1.2f;
-            if (!(next < width_limit)) throw std::runtime_error("initial placement: a part does not fit the strip height");
-            prob.change_strip_width(next);
+            // The last try is at the limit itself: a step past it would give up on a strip that is still too narrow.
+            if (!(prob.strip_width() < width_limit)) throw std::runtime_error("initial placement: a part does not fit the strip height");
+            prob.change_strip_width(min_f(prob.strip_width() * 1.2f, width_limit));
         }
     }
 

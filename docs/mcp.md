@@ -1,8 +1,10 @@
 # AI assistants (MCP)
 
-Tell Claude, Antigravity, Codex or another assistant which parts and sheets you have. It nests them with OpenNest. Press **Play**:
+Tell Claude, Antigravity, Codex or another assistant which parts and sheets you have. It nests them with OpenNest.
 
---8<-- "mcp_shelves.html"
+[![In the terminal the request to nest parts.svg, beside it the drawing with 35 loose parts and the finished sheet](assets/mcp/drawing/drawing_to_nest.webp)](assets/mcp/drawing/drawing_to_nest.webp){ target=_blank }
+
+A drawing goes in, a layout comes out: [parts.svg](assets/mcp/drawing/parts.svg){ download } · [nest.pb](assets/mcp/drawing/nest.pb){ download } · [nest.svg](assets/mcp/drawing/nest.svg){ download } · real talk with Antigravity
 
 ## Install
 
@@ -81,31 +83,7 @@ uvx opennest-mcp --version
 
     **Check it:** the program lists five tools, one of them is `nest`.
 
-## Examples
-
-Real talks with Claude. Open the line with the tool name to see the settings.
-
-### Wood grain
-
---8<-- "mcp_shelf.html"
-
-### Given order
-
-First free, then in the order 1 to 12.
-
---8<-- "mcp_panels.html"
-
-### Which solver?
-
---8<-- "mcp_leaves.html"
-
-### Cut shared edges once
-
-Shared edges are pink. Each part loses half of the cut width there, and loose parts can move. [More](components/cut_lines.md)
-
---8<-- "mcp_doors.html"
-
-## Say this, get that
+## What you can say { .fold }
 
 | Say this | Get that |
 |---|---|
@@ -127,49 +105,83 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 | "Only lay the parts out in rows" | Overview without nesting |
 | "Is layout.dxf safe to cut?" | Check for overlaps and distances |
 
-??? plain "Problems"
-    | Problem | Solution |
-    |---|---|
-    | Does not connect | Run `uvx opennest-mcp --version`, then start your program again |
-    | "Still connecting" | Say "try again with OpenNest" |
-    | Works in one folder only | Add it with `--scope user` |
-    | No picture in the terminal | Say "save it as layout.png" |
-    | Drawing not found | Give the full path |
-    | Broken outlines | Repair them, or say "leave them out" |
-    | Parts 25.4 times too large or small | Say "the drawing is in inches" or "in millimetres" |
-    | Parts left out | More sheets or a smaller margin |
-    | Last sheet nearly empty | Say "search longer" or give a left-over piece |
-    | File exists | Say "replace it", or give a new name |
-    | Remove it | `/plugin uninstall opennest@opennest`, or `claude mcp remove opennest` |
+## Real talks with Claude { .fold }
 
-??? plain "Files"
-    | Format | Read | Write |
-    |---|---|---|
-    | DXF | Lines, arcs, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS`, `LABELS` |
-    | SVG | Paths and basic shapes | Same layers |
-    | `.pb` | Session file | Session file, and an SVG of the same name beside it |
-    | JSON | COMPAS shapes, layouts | Layout, to check or repeat it |
-    | PNG | no | Picture |
+Open the line with the tool name to see the settings.
 
-    - A closed curve inside a part is a hole. Open curves inside, such as engraving, move with it to `MARKS`.
-    - With shared edges cut once, all cuts are on `CUT_LINES`. Check such a layout with the `.json`.
+### Free shapes
 
-??? plain "Session files (.pb)"
-    The format of `session_py`, `session_rust` and `laika_cpp`, with the rules of the [web service](api/web_service.md). Closed polylines in a
-    group `sheets` are sheets, all others are parts. A result has a group for each sheet, and `cut lines 1`, `cut lines 2` with shared edges. Black faces
-    below the outlines are only for viewing.
+--8<-- "mcp_shelves.html"
 
-    A component of the type `opennest` holds settings as JSON:
+### Wood grain
 
-    | Key | Content |
-    |---|---|
-    | `spacing`, `margin`, `rotations` | Settings of the job |
-    | `units` | Unit, millimetres if missing |
-    | `parts` | `guid` or `name`, `copies`, `rotations` (0 = free), `turn` in degrees |
-    | `placements` | Result: `guid`, `part`, `copy`, `sheet`, `x`, `y`, `angle`. Counted from 0, from the lower left corner of the sheet |
+--8<-- "mcp_shelf.html"
 
-??? plain "Limits"
-    - Works on your computer, without network. Claude does see the results and names of parts.
-    - 600 seconds, 16 threads, 20 MB for a file, 1000 different parts, 3000 copies, 200 sheets.
-    - Parts are never mirrored. A layout that fails the check is not written.
-    - No `.3dm` files: export DXF from Rhino.
+### Given order
+
+First free, then in the order 1 to 12.
+
+--8<-- "mcp_panels.html"
+
+### Which solver?
+
+--8<-- "mcp_leaves.html"
+
+### Cut shared edges once
+
+Shared edges are pink. Each part loses half of the cut width there, and loose parts can move. [More](components/cut_lines.md)
+
+--8<-- "mcp_doors.html"
+
+## Problems { .fold }
+
+| Problem | Solution |
+|---|---|
+| Does not connect | Run `uvx opennest-mcp --version`, then start your program again |
+| "Still connecting" | Say "try again with OpenNest" |
+| Works in one folder only | Add it with `--scope user` |
+| No picture in the terminal | Say "save it as layout.png" |
+| Drawing not found | Give the full path |
+| Broken outlines | Repair them, or say "leave them out" |
+| Parts 25.4 times too large or small | Say "the drawing is in inches" or "in millimetres" |
+| Parts left out | More sheets or a smaller margin |
+| Last sheet nearly empty | Say "search longer" or give a left-over piece |
+| File exists | Say "replace it", or give a new name |
+| Remove it | `/plugin uninstall opennest@opennest`, or `claude mcp remove opennest` |
+
+## Files { .fold }
+
+| Format | Read | Write |
+|---|---|---|
+| DXF | Lines, arcs, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS`, `LABELS` |
+| SVG | Paths and basic shapes | Same layers |
+| `.pb` | Session file | Session file, and beside it an SVG picture for the browser |
+| JSON | COMPAS shapes, layouts | Layout, to check or repeat it |
+| PNG | no | Picture |
+
+- A closed curve inside a part is a hole. Open curves inside, such as engraving, move with it to `MARKS`.
+- With shared edges cut once, all cuts are on `CUT_LINES`. Check such a layout with the `.json`.
+
+
+
+### Session files (.pb)
+
+The format of `session_py`, `session_rust` and `laika_cpp`, with the rules of the [web service](api/web_service.md). Closed polylines in a
+group `sheets` are sheets, all others are parts. A result has a group for each sheet, and `cut lines 1`, `cut lines 2` with shared edges. Black faces
+below the outlines are only for viewing.
+
+A component of the type `opennest` holds settings as JSON:
+
+| Key | Content |
+|---|---|
+| `spacing`, `margin`, `rotations` | Settings of the job |
+| `units` | Unit, millimetres if missing |
+| `parts` | `guid` or `name`, `copies`, `rotations` (0 = free), `turn` in degrees |
+| `placements` | Result: `guid`, `part`, `copy`, `sheet`, `x`, `y`, `angle`. Counted from 0, from the lower left corner of the sheet |
+
+## Limits { .fold }
+
+- Works on your computer, without network. Claude does see the results and names of parts.
+- 600 seconds, 16 threads, 20 MB for a file, 1000 different parts, 3000 copies, 200 sheets.
+- Parts are never mirrored. A layout that fails the check is not written.
+- No `.3dm` files: export DXF from Rhino.

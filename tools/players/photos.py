@@ -37,7 +37,7 @@ def states(data, n):
             out[0]["kind"] = "plain"
     elif n["k"] == "comp":
         texts = [n.get("msg") or ""] + [l["msg"][str(n["id"])] for l in layouts if str(n["id"]) in l.get("msg", {})]
-        out = [{"key": t, "kind": "message", "text": t.replace("→", "->")} for t in dict.fromkeys(texts)]
+        out = [{"key": t, "kind": "message", "text": t} for t in dict.fromkeys(texts)]
         for c in controls:
             if c.get("opt") and c["opt"][0] == n["id"]:
                 out += [{"key": f"{c['opt'][1]}={v}", "kind": "option", "index": int(v)} for v in c["v"]]

@@ -1,6 +1,6 @@
 # 03 · Live animation (NFP)
 
-Run the NFP engine on a background thread and poll the evolving best layout (progress, fitness, live poses).
+Read the best layout while the solver runs on another thread, then stop it.
 
 Project: [Download `03_live.zip`](downloads/03_live.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 
@@ -36,19 +36,19 @@ static class Program {
     static extern int nfp_poll_layout(int n, double[] tx, double[] ty, double[] ang, int[] sid, int[] pidx, out int nSheets);
 
     static void Main() {
-        var pvc = new int[12]; var pxy = new double[12 * 8];
-        for (int i = 0; i < 12; i++) {
-            double w = 20 + (i % 4) * 6, h = 14;
-            pvc[i] = 4;
-            double[] r = { 0,0, w,0, w,h, 0,h };
-            Array.Copy(r, 0, pxy, i * 8, 8);
+        var pvc = new int[12]; var pxy = new double[12 * 12];
+        for (int i = 0; i < 12; i++) {                     // twelve different L shapes
+            double w = 40 + i * 3, h = 70 - i * 3;
+            pvc[i] = 6;
+            double[] r = { 0,0, w,0, w,15, 12,15, 12,h, 0,h };
+            Array.Copy(r, 0, pxy, i * 12, 12);
         }
         var pqty = new int[12]; for (int i = 0; i < 12; i++) pqty[i] = 1;
-        int[] svc = { 4 }; double[] sxy = { 0,0, 200,0, 200,200, 0,200 };
+        int[] svc = { 4 }; double[] sxy = { 0,0, 170,0, 170,170, 0,170 };
 
         var p = new NfpParams { placementType = 1, rotations = 8, populationSize = 10, mutationRate = 10,
                                 seed = 7, clipperScale = 1e7, curveTolerance = 0.3, mode = 1,
-                                generations = 200, useParallel = 1, numSeeds = 4 };
+                                generations = 2000, useParallel = 1, numSeeds = 4 };
         var tx = new double[12]; var ty = new double[12]; var ang = new double[12];
         var sid = new int[12]; var pidx = new int[12];
 
@@ -57,7 +57,7 @@ static class Program {
             1, svc, sxy, new int[1], null, null, ref p, tx, ty, ang, sid, pidx, out _, out _));
 
         for (int frame = 0; frame < 5; frame++) {
-            Thread.Sleep(100);
+            Thread.Sleep(300);
             var ptx = new double[12]; var pty = new double[12]; var pang = new double[12];
             var psid = new int[12]; var ppidx = new int[12];
             int placed = nfp_poll_layout(12, ptx, pty, pang, psid, ppidx, out _);

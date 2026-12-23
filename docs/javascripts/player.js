@@ -192,7 +192,6 @@
       const known = all[v] ?? all[''] ?? Object.values(all)[0], [sx, sy, w, h, dx, dy] = known, { z, s } = this.photos, e = this.dom[n.id].querySelector('.ph'), at = (o, m) => Object.entries(m).forEach(([k, x]) => o.setAttribute(k, x));
       at(e, { x: n.b[0] + dx, y: n.b[1] + dy, width: w / z, height: h / z, viewBox: `${sx} ${sy} ${w} ${h}` }); at(e.firstElementChild, { width: s[0], height: s[1] });
       if (n.k === 'slider') { const [a, b] = n.track; n.knob = lerp(a, b, clamp((v - n.lo) / (n.hi - n.lo || 1), 0, 1)); }
-      if (n.k === 'comp') { const [x, y, w, h] = n.b; this.dom[n.id].querySelector('.msg').innerHTML = v && !all[v] ? `<path class="bar" d="M${x + 7.7} ${y + h}H${x + w - 7.7}V${y + h + 11}q0 3 -3 3H${x + 10.7}q-3 0 -3 -3z"/>${label(x + w / 2, y + h + 10.6, short(v, w - 14, 5), 'light', 'text-anchor="middle"')}` : ''; }
     }
     buttons() {
       const b = this.bar.querySelector('[data-a=next]'), p = this.pending().length, r = this.toRun().length, [a, z] = this.range(this.partNo()), last = this.step === z, play = this.bar.querySelector('[data-a=play]');

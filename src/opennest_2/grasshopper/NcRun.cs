@@ -23,32 +23,15 @@ namespace opennest_2
         private readonly Stopwatch _clock = new Stopwatch();
         private CoreNative.ConstructiveSettings _settings;
         protected override int TidyRotations { get { return Math.Max(1, _settings.rotations); } }
+        protected override bool FillHoles { get { return _settings.use_holes != 0; } }
         private Native.Parameters _parameters;
 
         // Call it before Setup. seconds: for every batch. order: of the groups in Setup, or of the ranks given there.
         public void SetParameters(double seconds, int rotations, int seed, int threads, bool elementHoles, bool mirror,
                                   bool extraAngles, bool layoutSearch, PartOrder order = PartOrder.Off)
         {
-            _settings = new CoreNative.ConstructiveSettings
-            {
-                struct_size = Marshal.SizeOf(typeof(CoreNative.ConstructiveSettings)),
-                rotations = Math.Max(1, rotations),
-                mirror = mirror ? 1 : 0,
-                use_holes = elementHoles ? 1 : 0,
-                extra_angles = extraAngles && rotations > 1 ? 1 : 0,
-                input_order = (int)order
-            };
-            _parameters = new Native.Parameters
-            {
-                struct_size = Marshal.SizeOf(typeof(Native.Parameters)),
-                beam_width = 8, branch_parts = 4, position_limit = 32,
-                restarts = 1000000,                      // the time is the only budget
-                workers = Math.Max(1, threads), seed = Math.Max(0, seed), rotations = _settings.rotations,
-                flags = Native.ONE_SIDED_PROXIES | (layoutSearch ? Native.LAYOUT_SEARCH : 0)
-                      | (_settings.extra_angles != 0 ? Native.ALIGNED_ROTATIONS : 0)
-                      | (order == PartOrder.Loose ? Native.LOOSE_ORDER : order == PartOrder.Strict ? Native.STRICT_ORDER : 0),
-                time_limit = Math.Max(1.0, seconds)
-            };
+            _settings = SolverSettings.Constructive(rotations, elementHoles, mirror, extraAngles, (int)order);
+            _parameters = SolverSettings.Constructive(_settings, seconds, seed, threads, layoutSearch);
         }
 
         // The option rows of NestOptionCatalog.Constructive.
@@ -93,21 +76,7 @@ namespace opennest_2
                     double left = _parameters.time_limit;
                     for (bool more = batch.output.Length > 0; more;)
                     {
-                        CoreNative.ConstructiveInput input = batch.job.input;
-                        Native.Parameters parameters = _parameters;
-                        // The time of the batch is shared; a run that ends early leaves its time to the others.
-                        parameters.time_limit = Math.Max(Math.Min(1.0, left), left / Math.Max(1, batch.job.reserved));
-                        if (batch.job.reserved > 1 && _settings.input_order == 0) parameters.flags |= Native.AREA_FIRST;
-                        parameters.max_sheets = input.sheet_limit;
-                        parameters.scan_step = batch.job.scan_step;
-                        parameters.scale = batch.job.scale;
-                        var stats = new Native.Stats { struct_size = Marshal.SizeOf(typeof(Native.Stats)) };
-                        int code = Native.nc_solve(input.xy, input.point_count, input.ring_starts, input.ring_sizes, input.ring_groups,
-                                                   input.ring_holes, input.ring_count, input.quantities, input.mirrors, input.group_count,
-                                                   input.angles, input.angle_starts, input.angle_counts, input.angle_count,
-                                                   input.width, input.height, ref parameters, batch.output, batch.output.Length, ref stats);
-                        if (code < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Native.nc_last_error()));
-                        left = Math.Max(0.1, left - stats.elapsed);
+                        SolverSettings.SolveRun(batch.job, _parameters, batch.output, ref left);
                         lock (_runs)
                         {
                             _job.SetRun(b, batch.output);

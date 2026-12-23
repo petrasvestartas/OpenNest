@@ -4,7 +4,7 @@ A long part can fit at an angle. Leave **Rotations** on Geometry empty (Grasshop
 
 --8<-- "player_long_part.html"
 
-## It still stays outside
+## It still stays outside { .fold }
 
 - At its angle the part must fit in both directions: 1250 x 100 fits on 1200 x 800, not on 1200 x 600.
 - **Offset** makes parts larger and sheets smaller. Lower it to test.
@@ -13,9 +13,10 @@ A long part can fit at an angle. Leave **Rotations** on Geometry empty (Grasshop
 - OpenNest1 in Grasshopper 2 simplifies outlines: use OpenNest2 there.
 - Release 2.96 and older may leave the part out. Update OpenNest.
 
-## Example files
+<div class="files" markdown>
 
-- [⬇ small_long_part.ghx](files/geometry/small_long_part.ghx) (Grasshopper 1), the example above
-- [⬇ small_long_part.ghz](files/examples_gh2/geometry/small_long_part.ghz) (Grasshopper 2), the example above
-- [⬇ long_part.ghx](files/geometry/long_part.ghx) (Grasshopper 1), the whole example
-- [⬇ long_part.ghz](files/examples_gh2/geometry/long_part.ghz) (Grasshopper 2), the whole example
+<b>Example</b> [Grasshopper 1](files/geometry/small_long_part.ghx){ title="small_long_part.ghx" } [Grasshopper 2](files/examples_gh2/geometry/small_long_part.ghz){ title="small_long_part.ghz" }
+
+<b>Larger example</b> [Grasshopper 1](files/geometry/long_part.ghx){ title="long_part.ghx" } [Grasshopper 2](files/examples_gh2/geometry/long_part.ghz){ title="long_part.ghz" }
+
+</div>

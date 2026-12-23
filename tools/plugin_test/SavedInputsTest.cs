@@ -45,6 +45,33 @@ internal static class SavedInputsTest
         return wrong == 0 && changedByFile > 0;
     }
 
+    // Inputs and outputs that came later: Grasshopper would tell the user about missing chunks.
+    public static bool NestReport(string root)
+    {
+        int older = 0, wrong = 0;
+        foreach (string path in Directory.GetFiles(root, "*.ghx", SearchOption.AllDirectories))
+        {
+            var archive = new GH_Archive();
+            if (!archive.Deserialize_Xml(WithoutBitmaps(path))) throw new Exception("cannot read " + path);
+            var objects = archive.GetRootNode.FindChunk("Definition")?.FindChunk("DefinitionObjects");
+            for (int i = 0; objects != null && i < objects.GetInt32("ObjectCount"); i++)
+            {
+                var o = objects.FindChunk("Object", i);
+                if (o == null || o.GetGuid("GUID") != new Guid("8258b14e-4e4d-481f-85ed-1f4e70d949fc")) continue;
+                if (o.FindChunk("Container").FindChunk("param_input", 7) == null) older++;
+                var component = new component_nest_report();
+                int messages = archive.MessageCount(true, true, true);
+                component.Read(o.FindChunk("Container"));
+                messages = archive.MessageCount(true, true, true) - messages;
+                if (messages == 0 && component.Params.Input.Count == 9 && component.Params.Output.Count == 5) continue;
+                wrong++;
+                Console.WriteLine("FAIL " + Path.GetFileName(path) + ": " + messages + " messages, " + component.Params.Input.Count + " inputs, " + component.Params.Output.Count + " outputs");
+            }
+        }
+        Console.WriteLine(older + " older Nest Report components read, wrong " + wrong);
+        return wrong == 0 && older > 0;   // without an older file the test would prove nothing
+    }
+
     private static IEnumerable<IGH_Param> Inputs(GH_IReader container)
     {
         var data = container.FindChunk("ParameterData");

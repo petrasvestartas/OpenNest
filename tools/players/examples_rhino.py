@@ -87,17 +87,12 @@ def long_part():
 def geometry_surface():
     ex = Example("geometry_surface", "geometry_srf/small_geometry_surface.ghx", "Geometry from planar surfaces", whole="geometry_srf/geometry_surface.ghx")
     given(ex, first(ex, "geometry_surface", "1"), 5, "solid")
-    nest(ex, "geometry_surface", 3, [("Simplify", 100)], run=1, sheets=0, uses=(5,), msg=rounds_of(3))
+    nest(ex, "geometry_surface", 3, [("Simplify", 100)], run=1, sheets=0, uses=(5,))
     ex.step([5, 2], "**Geometry (Surfaces)** reads outlines and holes from planar surfaces.")
     ex.step([4], "**Simplify** drops small detail.", main=2)
     ex.step([0, 3], "A sheet and **OpenNestCollision**.", main=3)
     ex.step([1], "Set **Run** to True.", run=[0], main=3)
     return ex
-
-
-def rounds_of(node):
-    """The message of the solver as Rhino shows it."""
-    return lambda r, n: r.node(node)["msg"].replace("→", "->")
 
 
 def short(r, n):
@@ -146,7 +141,7 @@ def sheets_surfaces():
     ex = Example("sheets_surfaces", "sheets_surfaces/small_sheet_surface.ghx", "Sheets from surfaces", whole="sheets_surfaces/sheet_surface.ghx")
     r = first(ex, "sheets_surfaces", "1")
     given(ex, r, 5)
-    nest(ex, "sheets_surfaces", 4, [("Iterations", 100)], run=2, sheets=0, uses=(5,), msg=rounds_of(4))
+    nest(ex, "sheets_surfaces", 4, [("Iterations", 100)], run=2, sheets=0, uses=(5,))
     ex.step([5, 0], "**Sheets (Surfaces)** keeps the shape and the holes of a surface.")
     ex.step([3], "Five parts with holes.")
     ex.step([1, 4], "**OpenNestCollision** takes both.", main=4)
@@ -173,9 +168,9 @@ def merge():
 def order_of_parts():
     ex = Example("order_of_parts", "opennest2/order_of_parts.ghx", "Twelve parts in their order")
     given(ex, first(ex, "order_of_parts", "1"), 2)
-    nest(ex, "order_of_parts", 0, [("Input Order", True, {"names": ["Off", "On"]})], run=3, uses=(2,), msg=fitness(), gap=lambda v: 1, edge=lambda v: 1)
+    nest(ex, "order_of_parts", 0, [("Input Order", 1, {"names": ["Off", "Loose", "Strict"]})], run=3, uses=(2,), msg=fitness(), gap=lambda v: 1, edge=lambda v: 1)
     ex.step([1, 2, 0], "Twelve parts, number 1 first.")
-    ex.step([4], "**Input Order**: True places them one after another.", main=0)
+    ex.step([4], "**Input Order**: 0 = Off, 1 = Loose, 2 = Strict.", main=0)
     ex.step([3], "Set **Run** to True.", run=[0], main=0)
     return ex
 
@@ -281,16 +276,12 @@ def opennest_collision():
     r = first(ex, "opennest_collision", "2")
     given(ex, r, 3)
     given(ex, r, 4)
-    nest(ex, "opennest_collision", 2, [("Iterations", 4000, {"help": "More iterations, denser layouts."})], run=5, sheets=0, uses=(4,), msg=rounds)
+    nest(ex, "opennest_collision", 2, [("Iterations", 4000, {"help": "More iterations, denser layouts."})], run=5, sheets=0, uses=(4,))
     ex.step([3, 0], "**Sheets** takes the outline.")
     ex.step([4, 1], "**Geometry** takes 48 curved parts.")
     ex.step([2], "**OpenNestCollision** pushes them until none overlap.")
     ex.step([5], "Set **Run** to True.", run=[0], main=2)
     return ex
-
-
-def rounds(r, n):
-    return r.node(2)["msg"].replace("→", "->")
 
 
 @example
@@ -299,7 +290,7 @@ def opennest_constructive():
     r = first(ex, "opennest_constructive", "1")
     given(ex, r, 3)
     given(ex, r, 4)
-    nest(ex, "opennest_constructive", 2, [("Offset", 5, {"help": "The gap between two parts is twice this value."})], run=5, sheets=0, uses=(4,), msg=lambda r, n: f"10 s  ->  {n} sheet(s)", gap=lambda v: 2 * v["Offset"], edge=lambda v: v["Offset"])
+    nest(ex, "opennest_constructive", 2, [("Offset", 5, {"help": "The gap between two parts is twice this value."})], run=5, sheets=0, uses=(4,), gap=lambda v: 2 * v["Offset"], edge=lambda v: v["Offset"])
     ex.step([3, 0], "**Sheets** takes the outline.")
     ex.step([4, 1], "**Geometry** takes 47 parts.")
     ex.step([2], "**OpenNestConstructive** places one after another, the large ones first.")

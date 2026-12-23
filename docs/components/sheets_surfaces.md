@@ -4,7 +4,7 @@ Makes the sheets from planar surfaces. Their holes stay empty.
 
 --8<-- "player_sheets_surfaces.html"
 
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -14,16 +14,17 @@ Makes the sheets from planar surfaces. Their holes stay empty.
 | **Count** | Number | list | **Total** number of sheets, not copies of each; only the first value counts. _Default when unwired: 1._ |
 | **Offset** | Number | item | Distance the parts keep from the sheet edge and from its holes (model units). 0 = none. _Default: 0._ |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Sheets** | Generic | Sheets for a solver |
 | **Polylines** | Curve | Outlines of the sheets |
 
-## Example files
+<div class="files" markdown>
 
-- [⬇ small_sheet_surface.ghx](files/sheets_surfaces/small_sheet_surface.ghx) (Grasshopper 1), the example above
-- [⬇ small_sheet_surface.ghz](files/examples_gh2/sheets_surfaces/small_sheet_surface.ghz) (Grasshopper 2), the example above
-- [⬇ sheet_surface.ghx](files/sheets_surfaces/sheet_surface.ghx) (Grasshopper 1), the whole example
-- [⬇ sheet_surface.ghz](files/examples_gh2/sheets_surfaces/sheet_surface.ghz) (Grasshopper 2), the whole example
+<b>Example</b> [Grasshopper 1](files/sheets_surfaces/small_sheet_surface.ghx){ title="small_sheet_surface.ghx" } [Grasshopper 2](files/examples_gh2/sheets_surfaces/small_sheet_surface.ghz){ title="small_sheet_surface.ghz" }
+
+<b>Larger example</b> [Grasshopper 1](files/sheets_surfaces/sheet_surface.ghx){ title="sheet_surface.ghx" } [Grasshopper 2](files/examples_gh2/sheets_surfaces/sheet_surface.ghz){ title="sheet_surface.ghz" }
+
+</div>

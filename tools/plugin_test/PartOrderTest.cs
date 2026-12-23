@@ -34,6 +34,7 @@ internal static class PartOrderTest
                 {
                     var o = objects.FindChunk("Object", i);
                     var saved = o != null && o.GetGuid("GUID") == OpenNest1 ? o.FindChunk("Container").FindChunk("param_input", 10) : null;
+                    if (saved != null && Flags(saved) == 0) saved = null;   // saved by a newer version, holds a number
                     int messages = archive.MessageCount(true, true, false);
                     if (saved != null) Expect(Path.GetFileName(path) + " with " + stored, Stored(Read(saved)), stored ? 1 : 0);
                     // Grasshopper shows these to the user when a file is opened
@@ -151,6 +152,9 @@ internal static class PartOrderTest
     }
 
     private static int Stored(PartOrderParam input) => input.PersistentData.DataCount == 1 ? input.PersistentData.get_FirstItem(true)?.Value ?? -1 : -1;
+
+    private static int Flags(GH_IReader chunk)
+        => chunk.Items.Count(i => i.Name == "boolean") + chunk.Chunks.Sum(c => Flags((GH_IReader)c));
 
     private static string WithInputOrder(string path, bool value)
     {

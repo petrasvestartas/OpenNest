@@ -159,6 +159,22 @@ def test_layout():
     assert not any(Polygon(f.exterior).contains(p[2]) for f in frames for p in placed if p[0] == 2), "holes are off"
 
 
+def test_holes_filled():
+    """Four frames fill the sheet, so the sixteen squares fit only four to a hole. Also in the order of the parts."""
+    stock = [[rect(0, 0, 1000, 1000)]] * 3
+    parts = [(0, [rect(0, 0, 480, 480), rect(40, 40, 400, 400)[::-1]], 4, 4), (0, [rect(0, 0, 180, 180)], 16, 4)]
+    for order in (0, 1, 2):
+        placed, used, left_out = nest([stock], parts, rotations=4, order=order)
+        frames = [p for p in placed if p[0] == 0]
+        inside = sum(1 for p in placed if p[0] == 1 and any(f[1] == p[1] and Polygon(f[2].exterior).contains(p[2]) for f in frames))
+        assert (left_out, len(used), inside) == (0, 1, 16), (order, left_out, len(used), inside)
+    # A frame in a frame, and squares in the inner one.
+    parts = [(0, [rect(0, 0, 800, 800), rect(50, 50, 700, 700)[::-1]], 1, 4), (0, [rect(0, 0, 690, 690), rect(45, 45, 600, 600)[::-1]], 1, 4),
+             (0, [rect(0, 0, 290, 290)], 4, 4)]
+    placed, used, left_out = nest([[[rect(0, 0, 800, 800)]]], parts, rotations=4)
+    assert left_out == 0 and len(used) == 1, (left_out, len(used))
+
+
 def test_limits():
     stock = [[rect(0, 0, 100, 80)]] * 6
     parts = [(0, ELL, 3, 1), (0, ELL, 3, 2), (0, ELL, 3, 4), (0, ELL, 3, 6), (0, ELL, 3, 0)]

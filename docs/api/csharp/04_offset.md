@@ -1,6 +1,6 @@
 # 04 · Clearance offset
 
-Grow every part and shrink the sheet by a clearance with nfp_offset_polygon, then nest the offset geometry — works with every engine; only `nfp_nest` also has a `spacing` parameter.
+A gap between parts: grow the parts and shrink the sheet before nesting.
 
 Project: [Download `04_offset.zip`](downloads/04_offset.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

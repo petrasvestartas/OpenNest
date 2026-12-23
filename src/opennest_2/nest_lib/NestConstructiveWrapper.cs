@@ -10,8 +10,19 @@ namespace NestConstructive
         private const CallingConvention CC = CallingConvention.Cdecl;
 
         // Values for Parameters.flags, which can be added up.
-        public const int AREA_FIRST = 512, LAYOUT_SEARCH = 8192, ALIGNED_ROTATIONS = 16384, ONE_SIDED_PROXIES = 32768,
-                         LOOSE_ORDER = 131072, STRICT_ORDER = 262144;
+        public const int
+            SMART_ANGLES = 1, NFP_PROXIES = 2,
+            PRIORITY_FEEDBACK = 16,        // parts left out come earlier in later restarts
+            KEEP_DENSE_SHEETS = 64,        // every fourth restart rebuilds the emptiest sheets of the best layout
+            SHARE_QUARTER_TURNS = 256,     // no-fit polygons shared between quarter turns
+            AREA_FIRST = 512,              // incomplete layouts are ranked by placed area
+            COMPLETION_GUIDE = 1024,       // denser sheets, about four times the work
+            STRIP_X = 2048, STRIP_Y = 4096,   // shortest length along x or y; not both
+            LAYOUT_SEARCH = 8192,          // improves whole layouts in the last three quarters of the time
+            ALIGNED_ROTATIONS = 16384,     // tilted parts are also tried upright
+            ONE_SIDED_PROXIES = 32768,     // includes NFP_PROXIES
+            LARGE_PARTS_FIRST = 65536,     // only with LAYOUT_SEARCH; includes SHARE_QUARTER_TURNS
+            LOOSE_ORDER = 131072, STRICT_ORDER = 262144;   // not both
 
         [StructLayout(LayoutKind.Sequential)]
         public struct Parameters
@@ -33,6 +44,8 @@ namespace NestConstructive
             public double elapsed;
         }
 
+        [DllImport(Dll, CallingConvention = CC)] public static extern IntPtr nc_version();
+        // Of the last nc_solve on the same thread.
         [DllImport(Dll, CallingConvention = CC)] public static extern IntPtr nc_last_error();
         [DllImport(Dll, CallingConvention = CC)] public static extern void nc_cancel();
         // The best layout so far, for another thread than the one in nc_solve.

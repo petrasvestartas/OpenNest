@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.InteropServices;
 
 namespace NestPhysics
@@ -88,6 +89,84 @@ namespace NestPhysics
         public static extern int np_last_prio(out int out_mandatory, out int out_mandatory_missing,
                                               out double out_placed_area, out double out_offered_area,
                                               out int out_retries);
+
+        // np_nest for arrays that a nesting job holds (CoreNative.Flat).
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int np_nest(int part_count, IntPtr part_vertex_counts, IntPtr part_xy, IntPtr part_rotations,
+            int sheet_count, IntPtr sheet_outer_vertex_counts, IntPtr sheet_outer_xy, IntPtr sheet_hole_counts,
+            IntPtr hole_vertex_counts, IntPtr hole_xy, IntPtr part_hole_counts, IntPtr part_hole_vertex_counts,
+            IntPtr part_hole_xy, ref NpParams parameters, double[] out_tx, double[] out_ty, double[] out_angle,
+            int[] out_sheet_id, out int out_n_sheets);
+
+        // Puts more parts on one sheet that already holds some (warm_present 1, with their position). Returns 0 only when
+        // every part has a place, 1 when not, 2 for wrong input.
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int np_nest_warm_one(
+            int part_count,
+            int[] part_vertex_counts,
+            double[] part_xy,
+            int[] part_rotations,
+            int[] warm_present,
+            double[] warm_tx,
+            double[] warm_ty,
+            double[] warm_angle,
+            int sheet_count,
+            int[] sheet_outer_vertex_counts,
+            double[] sheet_outer_xy,
+            int[] sheet_hole_counts,
+            int[] hole_vertex_counts,
+            double[] hole_xy,
+            int[] part_hole_counts,
+            int[] part_hole_vertex_counts,
+            double[] part_hole_xy,
+            ref NpParams parameters,
+            double[] out_tx,
+            double[] out_ty,
+            double[] out_angle,
+            int[] out_sheet_id,
+            out int out_n_sheets);
+
+        // All sheets at once, a fixed number of equal ones. warm_*: a layout to start from, or null. flags 1: go on from the
+        // layout that holds most. legs: searches one after the other. checkpoint_path: file to resume from, or null.
+        // state_*: null, or room for the state to go on from. Returns 0 when all parts are placed, 1 partial, 2 wrong input.
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int np_nest_multi(
+            int part_count,
+            int[] part_vertex_counts,
+            double[] part_xy,
+            int[] part_rotations,
+            int[] warm_sheet,
+            double[] warm_tx,
+            double[] warm_ty,
+            double[] warm_angle,
+            int sheet_count,
+            int[] sheet_outer_vertex_counts,
+            double[] sheet_outer_xy,
+            int[] sheet_hole_counts,
+            int[] hole_vertex_counts,
+            double[] hole_xy,
+            int[] part_hole_counts,
+            int[] part_hole_vertex_counts,
+            double[] part_hole_xy,
+            ref NpParams parameters,
+            int flags,
+            int legs,
+            string checkpoint_path,
+            double[] out_tx,
+            double[] out_ty,
+            double[] out_angle,
+            int[] out_sheet_id,
+            out int out_n_sheets,
+            double[] state_tx,
+            double[] state_ty,
+            double[] state_angle,
+            int[] state_sheet);
+
+        // The verdict on the layout of the last solve. Read it after every solve: the solver removes overlaps step by step,
+        // so a layout can still have some. Returns 1 when it is clean. demoted: parts taken back off a sheet.
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int np_last_quality(out int out_overlap_pairs, out int out_out_of_bounds, out int out_unplaced,
+                                                 out int out_cancelled, out int out_demoted);
 
         // Cooperative cancel + progress for running np_nest on a background thread.
         // np_cancel(): ask the running solve to stop at the next round and return its best-so-far.

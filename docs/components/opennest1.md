@@ -2,35 +2,11 @@
 
 The short way: curves or surfaces go straight in, no [Sheets](sheets.md) or [Geometry](geometry.md) component needed.
 
-## How it works
+--8<-- "player_opennest1.html"
 
-Like [OpenNest2](opennest2.md#how-it-works), but every part takes the first angle that fits.
+**Good for** quick tests, with one number for the gap. For copies, batches, attributes and rotation limits use [OpenNest2](opennest2.md).
 
---8<-- "solver_live_opennest1.html"
-
-## How Spacing works
-
---8<-- "solver_spacing.html"
-
-**Good for**
-
-- quick tests
-- one number for the gap
-- one sheet as input, copied as needed
-
-**Less good for**
-
-- attributes, copies, batches: use [OpenNest2](opennest2.md)
-- parts with a grain: no rotation limit per part
-- tight layouts: OpenNest2 compares more angles
-
-??? note "Details"
-    - Only the outline used for nesting grows. **Geo** and **Transform** carry your own curves.
-    - `Spacing = S` equals **Offset** `S / 2` on both [Geometry](geometry.md) and [Sheets](sheets.md) in front of OpenNest2.
-    - If an outline cannot be offset, those parts get **no** gap and the component shows a warning.
-    - Curves are nested through a polygon around them, so the real gap is `S` or a little more.
-
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -46,7 +22,7 @@ Like [OpenNest2](opennest2.md#how-it-works), but every part takes the first angl
 | **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. _Default: false._ |
 | **Input Order** | Integer | item | 0 Off, 1 Loose, 2 Strict, or the word; False and True mean Off and Loose. See [Nest in a given order](fixed_order.md). _Default: 0._ |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -56,46 +32,22 @@ Like [OpenNest2](opennest2.md#how-it-works), but every part takes the first angl
 | **Transform** | Transform | Moves and turns each part to its place. |
 | **IDS** | Integer | Sheet id number, `-1` if the part did not fit. Such a part stays where you drew it. |
 
-## Example
+## Good to know { .fold }
 
---8<-- "player_opennest1.html"
+- **Spacing** `S` equals **Offset** `S / 2` on both Geometry and Sheets in front of OpenNest2. The real gap is `S` or a little more.
+- If an outline cannot be offset, those parts get **no** gap and the component shows a warning.
+- Every part takes the first angle that fits. OpenNest2 compares more angles and packs tighter.
+- In [Grasshopper 2](grasshopper2.md) it takes outlines without holes.
+- A [part longer than the sheet](long_parts.md) is turned to the angle at which it fits.
 
-**Files to download:**
+## How Spacing works { .fold }
 
-- [⬇ small_opennest1.ghx](files/opennest1/small_opennest1.ghx) (Grasshopper 1), the example above
-- [⬇ small_opennest1.ghz](files/examples_gh2/opennest1/small_opennest1.ghz) (Grasshopper 2), the example above
-- [⬇ opennest1.ghx](files/opennest1/opennest1.ghx) (Grasshopper 1), the whole example
-- [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
-- [⬇ opennest1.ghz](files/examples_gh2/opennest1/opennest1.ghz) (Grasshopper 2), the whole example
+--8<-- "solver_spacing.html"
 
-=== "Grasshopper 1"
+<div class="files" markdown>
 
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with OpenNest1](img/opennest1/opennest1_canvas.webp)](img/opennest1/opennest1_canvas.webp){ target=_blank }
-    <figcaption markdown>The parts go into **Geo**, one rectangle into **Sheets**.</figcaption>
-    </figure>
+<b>Example</b> [Grasshopper 1](files/opennest1/small_opennest1.ghx){ title="small_opennest1.ghx" } [Grasshopper 2](files/examples_gh2/opennest1/small_opennest1.ghz){ title="small_opennest1.ghz" }
 
-    <figure class="shot" markdown>
-    [![Parts nested on two sheets](img/opennest1/opennest1_rhino.webp)](img/opennest1/opennest1_rhino.webp){ target=_blank }
-    <figcaption markdown>26 parts on two sheets.</figcaption>
-    </figure>
+<b>Larger example</b> [Grasshopper 1](files/opennest1/opennest1.ghx){ title="opennest1.ghx" } [Grasshopper 2](files/examples_gh2/opennest1/opennest1.ghz){ title="opennest1.ghz" }
 
-=== "Grasshopper 2"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 2 definition with OpenNest1](img/opennest1/gh2_opennest1_canvas.webp)](img/opennest1/gh2_opennest1_canvas.webp){ target=_blank }
-    <figcaption markdown>The same definition in Grasshopper 2.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Parts nested on two sheets](img/opennest1/gh2_opennest1_rhino.webp)](img/opennest1/gh2_opennest1_rhino.webp){ target=_blank }
-    <figcaption markdown>OpenNest1 in Grasshopper 2 takes outlines without holes; for holes use [OpenNest2](opennest2.md).</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Rhino with two nested sheets on the left and the OpenNest1 definition in Grasshopper 2 on the right](img/opennest1/gh2_workspace.webp)](img/opennest1/gh2_workspace.webp){ target=_blank }
-    <figcaption markdown>The whole workspace with Grasshopper 2.</figcaption>
-    </figure>
-
-!!! tip "A part longer than the sheet"
-    OpenNest1 looks for the angle at which it fits: see [Parts longer than the sheet](long_parts.md).
+</div>

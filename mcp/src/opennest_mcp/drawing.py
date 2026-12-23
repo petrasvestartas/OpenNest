@@ -188,6 +188,8 @@ def _read_svg(path: Path, units: str | None, tolerance: float | None) -> Drawing
         raise JobError(f"{path.name} is not a readable SVG file ({error}).") from error
     width = str((root.values.get("attributes") or {}).get("width", ""))
     physical = width.strip().lower().endswith(("mm", "cm", "in", "pt", "pc", "q"))
+    if (root.values.get("attributes") or {}).get("data-unit"):
+        raise JobError(f"{path.name} is a picture of a layout, only to look at. Use the .pb, .json or .dxf file of this layout.")
     drawing = Drawing([], "mm" if physical else "")
     if not physical:
         drawing.notes.append("The SVG gives no real size, so its numbers are taken as they are.")

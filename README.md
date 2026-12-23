@@ -2,21 +2,25 @@
 
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/petrasvestartas)
 
-**2D polygonal nesting for Rhino / Grasshopper** — pack irregular parts onto sheets with minimal waste
-(parts and sheets may have **holes**, parts can nest **inside** holes, and sheets can be **non‑rectangular**).
-The nesting engines are **C++ implementations** for Rhino .NET user interface.
+**Packs parts onto sheets with little waste.** Parts and sheets may have holes, and parts can lie inside the holes of others.
 
-![Parts nested to fill a shape with OpenNest](docs/assets/screenshot05.png)
+![Hexagon panels of a shell, nested on a sheet](docs/assets/home/shell_to_sheet.webp)
 
-## Documentation
+One engine in **C++**, used from:
 
-Install, components, build & publish: **https://petrasvestartas.github.io/OpenNest/**
+| | |
+|---|---|
+| **Rhino, Grasshopper 1 and 2** | [Install](https://petrasvestartas.github.io/OpenNest/install/) with the Package Manager |
+| **Python** | `pip install compas_nest`, [documentation](https://petrasvestartas.github.io/compas_nest/) |
+| **.NET** | [C# API](https://petrasvestartas.github.io/OpenNest/api/csharp/) |
+| **AI assistants (MCP)** | `uvx opennest-mcp`, [guide](https://petrasvestartas.github.io/OpenNest/mcp/) |
+| **C++** | [C++ API](https://petrasvestartas.github.io/OpenNest/api/cpp/) |
 
-## Python
+Sheets can have any shape:
 
-The same nesting engines are also available from **Python** as the COMPAS plugin **compas_nest**
-(`pip install compas_nest`; runs in the Rhino 8 Script Editor too):
-**https://petrasvestartas.github.io/compas_nest/**
+![The 256 blocks of a shell, nested inside the outline of a rhino head](docs/assets/shell_to_rhino.png)
+
+Documentation: **https://petrasvestartas.github.io/OpenNest/**
 
 ## License
 

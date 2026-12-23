@@ -116,6 +116,8 @@ def graph(ex, nodes, wires):
                 for k, p in enumerate(ports):
                     b = ghx.rect(p)[0]
                     row = {"n": ghx.item(p, "NickName") or ghx.item(p, "Name"), "y": round(b[1] + b[3] / 2, 1), "h": round(b[3], 1), "d": ghx.item(p, "Description", "").split("\n")[0]}
+                    if row["n"] == "Input Order":   # files of older versions keep the old words
+                        row["d"] = "0 Off: the solver chooses the order. 1 Loose: your order, gaps on earlier sheets may be filled. 2 Strict: no part goes back."
                     if key == "in" and not any(w[2] == n.i and w[3] == k for w in wires):
                         v = [x for _, x in n.data(k) if isinstance(x, str)]
                         if v:
@@ -280,7 +282,7 @@ def pictures(names):
     from playwright.sync_api import sync_playwright
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=DOCS))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    page_text = ('<!doctype html><meta charset="utf-8"><body class="md-typeset" style="margin:0;font-family:Inter,sans-serif;--md-default-bg-color:#fff;--md-default-fg-color:#1d1d1d;--md-default-fg-color--light:#646464;'
+    page_text = ('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/stylesheets/player.css"><body class="md-typeset" style="margin:0;font-family:Inter,sans-serif;--md-default-bg-color:#fff;--md-default-fg-color:#1d1d1d;--md-default-fg-color--light:#646464;'
                  '--md-default-fg-color--lightest:#dcdcdc"><div style="width:760px"><div class="gh-player" data-player="%s.json" style="margin:0"></div></div><script src="/javascripts/player_loader.js"></script>')
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")

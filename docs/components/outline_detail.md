@@ -1,14 +1,10 @@
-# Speed and outline detail
+# Make it faster
 
-Curves become short straight pieces, and many pieces make a nest slow. **Simplify** is the setting that helps.
+Curves with many points make a nest slow. Set **Simplify** on [Geometry](geometry.md) above 0. You always get your original curves back.
 
 --8<-- "outline_detail.html"
 
-You always get your original curves back.
-
-## Simplify
-
-An input of [Geometry](geometry.md), [Geometry (Surfaces)](geometry_srf.md) and [Geometry (Rhino)](geometry_rhino.md), in model units.
+## Simplify { .fold }
 
 | Value | Effect | Speed |
 | --- | --- | --- |
@@ -18,11 +14,11 @@ An input of [Geometry](geometry.md), [Geometry (Surfaces)](geometry_srf.md) and 
 
 The simpler outline always contains the part: no overlap, but slightly larger gaps. A large value closes narrow notches.
 
-## Hull
+## Hull { .fold }
 
 The convex hull closes **every** notch; holes stay. Good for discs and rounded plates, not for frames, brackets or parts that interlock.
 
-## Which one to use
+## Which one to use { .fold }
 
 | Your parts | Setting |
 | --- | --- |
@@ -32,8 +28,8 @@ The convex hull closes **every** notch; holes stay. Good for discs and rounded p
 | Very tight fits | Simplify 0, slow |
 | Scans, long polylines | Simplify above 0 |
 
-??? note "OpenNest1, and the Simplify component"
+## OpenNest1 { .fold }
 
-    [OpenNest1](opennest1.md) has **Tolerance** instead: above 0, vertices almost on a straight line are dropped. It saves less time than Simplify.
+It has **Tolerance** instead: above 0, vertices almost on a straight line are dropped. It saves less time than Simplify.
 
-    The [Simplify](simplify.md) component shows how many vertices remain, but the solver then returns the simpler curve.
+The [Simplify](simplify.md) component shows how many vertices remain, but the solver then returns the simpler curve.

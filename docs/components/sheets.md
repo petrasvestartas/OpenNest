@@ -4,7 +4,7 @@ Makes the sheets from closed curves. A curve inside another one is a hole and st
 
 --8<-- "player_sheets.html"
 
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -15,27 +15,17 @@ Makes the sheets from closed curves. A curve inside another one is a hole and st
 | **Offset** | Number | item | Distance the parts keep from the sheet edge and from its holes (model units). 0 = none. _Default: 0._ |
 | **Offcuts** | Curve | tree | Rests of earlier jobs. Each is used once and before the other sheets. Empty = none. See [Offcuts first](offcuts.md). |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Sheets** | Generic | Sheets for a solver |
 | **Polylines** | Curve | Outlines of the sheets |
 
-## Example file
+<div class="files" markdown>
 
-- [⬇ small_sheets.ghx](files/sheets/small_sheets.ghx) (Grasshopper 1), the example above
-- [⬇ small_sheets.ghz](files/examples_gh2/sheets/small_sheets.ghz) (Grasshopper 2), the example above
-- [⬇ sheets.ghx](files/sheets/sheets.ghx) (Grasshopper 1), the whole example
+<b>Example</b> [Grasshopper 1](files/sheets/small_sheets.ghx){ title="small_sheets.ghx" } [Grasshopper 2](files/examples_gh2/sheets/small_sheets.ghz){ title="small_sheets.ghz" }
 
-??? note "Pictures from Rhino"
+<b>Larger example</b> [Grasshopper 1](files/sheets/sheets.ghx){ title="sheets.ghx" }
 
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with Sheets, Geometry and OpenNest2](img/sheets/sheets_canvas.webp)](img/sheets/sheets_canvas.webp){ target=_blank }
-    <figcaption markdown>Three outlines with holes go into **Polylines**; **Copies** says how many of each.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Square parts nested on three irregular sheets with holes](img/sheets/sheets_rhino.webp)](img/sheets/sheets_rhino.webp){ target=_blank }
-    <figcaption markdown>Irregular sheets. The solver keeps the parts out of the holes, and **Offset** keeps them away from the edges.</figcaption>
-    </figure>
+</div>
