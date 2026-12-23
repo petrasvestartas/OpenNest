@@ -314,6 +314,7 @@ struct IntegerShape {
     // Holes that another part of the job fits into (set by Geometry): indices into `material` and their boxes.
     std::vector<size_t> open_holes;
     std::vector<std::array<I,4>> open_boxes;
+    double hole_tolerance=0; // open holes are cut out as stand-ins that lie inside them by at most this, grid units; 0: exactly
     mutable std::once_flag hollow_once;
     mutable Paths64 hollow;
     explicit IntegerShape(Paths64 p,double proxy_tolerance=0,bool outward=false):material(std::move(p)) {
@@ -404,7 +405,21 @@ struct IntegerShape {
                 set.insert(poly,hole);
             };
             for(const auto& ring:bulk)insert(ring,twice_area(ring)<0);
-            for(size_t index:open_holes)insert(material[index],true);
+            for(size_t index:open_holes) {
+                // A hole with many points is cut out as a simpler ring inside it that keeps its notches and
+                // curves, like the outlines: the no-fit polygon costs by the number of convex pieces.
+                const Path64& hole=material[index];
+                Path64 inner=hole_tolerance>0?simplify_outward(hole,hole_tolerance):Path64{};
+                bool use=inner.size()>=3&&inner.size()+2<hole.size();
+                if(use) {
+                    Path64 forward(inner.rbegin(),inner.rend()),exact(hole.rbegin(),hole.rend());
+                    auto cleaned=Union(Paths64{forward},FillRule::NonZero);
+                    use=cleaned.size()==1&&twice_area(cleaned.front())>0&&
+                        !has_area(Difference(cleaned,Paths64{exact},FillRule::NonZero));
+                    if(use)inner=std::move(cleaned.front());
+                }
+                insert(use?inner:hole,true);
+            }
             std::vector<bp::polygon_data<I>> trapezoids;
             set.get_trapezoids(trapezoids);
             for(const auto& polygon:trapezoids) {
@@ -646,6 +661,7 @@ struct Geometry::Impl {
                         shapes[j]->max_y-shapes[j]->min_y<=box[3]-box[1];
                 if(open){holder.open_holes.push_back(ri);holder.open_boxes.push_back(box);}
             }
+            holder.hole_tolerance=proxy_tolerance;
         }
         for(const auto& d:p.defects)shapes.push_back(std::make_shared<IntegerShape>(material(d,c.scale),proxy_tolerance,c.tight_proxies));
         if(std::getenv("NC_TRACE")) {
@@ -905,8 +921,9 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             if(!fits_box(r,shape.max_x-shape.min_x,shape.max_y-shape.min_y))continue;
             auto box=ring_box(r);
             const I play_x=box[2]-box[0]-(shape.max_x-shape.min_x),play_y=box[3]-box[1]-(shape.max_y-shape.min_y);
+            const I slack=static_cast<I>(4*holder.hole_tolerance); // the stand-in of the hole is smaller by up to the tolerance on every side
             const bool covered=std::find(holder.open_holes.begin(),holder.open_holes.end(),ri)!=holder.open_holes.end()&&
-                play_x>(box[2]-box[0])/1000+4&&play_y>(box[3]-box[1])/1000+4;
+                play_x>(box[2]-box[0])/1000+4+slack&&play_y>(box[3]-box[1])/1000+4+slack;
             for(size_t mi=0;mi<shape.material.size();++mi)if(shape.ring_sign[mi]>0)cavity_tasks.push_back({&r,&shape.material[mi],obstacle.second,
                 box[0]+obstacle.second.x-shape.min_x,box[1]+obstacle.second.y-shape.min_y,
                 box[2]+obstacle.second.x-shape.max_x,box[3]+obstacle.second.y-shape.max_y,true,covered});

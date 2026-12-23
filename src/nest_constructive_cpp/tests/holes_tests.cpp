@@ -125,6 +125,17 @@ int main() {
                 require(n.placed == 2 && n.inside == 1, "exact fit" + mode + ": placed " + std::to_string(n.placed));
             }
         }
+        {
+            // The pass that fills holes after the search has its share of the time limit: the solve ends inside it.
+            Problem p; p.width = 2005; p.height = 1005;
+            p.parts = {Shape{rounded(485, 2.5), {square(395, 45, 45)}}, Shape{rounded(185, 2.5), {}}};
+            p.quantities = {4, 16};
+            auto c = cfg(0.75); c.layout_moves = 0; c.restarts = 1000000; c.time_limit = 1.5;
+            const auto r = run(p, c);
+            const auto n = count(p, c, r, 1);
+            require(n.placed == 20 && n.inside == 16, "time limit: placed " + std::to_string(n.placed) + " inside " + std::to_string(n.inside));
+            require(r.elapsed <= c.time_limit + 0.5, "time limit of 1.5 s: solve took " + std::to_string(r.elapsed) + " s");
+        }
         std::cout << "constructive hole tests passed\n";
         return 0;
     } catch (const std::exception& e) {
