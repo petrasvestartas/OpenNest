@@ -27,7 +27,8 @@ class Label:
 
 @dataclass
 class Labels:
-    placed: list[Label] = field(default_factory=list)
+    placed: list[Label] = field(default_factory=list)  # for a machine: DXF, SVG and JSON
+    shown: list[Label] = field(default_factory=list)  # larger, to be read on a screen: picture and session file
     no_room: list[str] = field(default_factory=list)  # their texts
     unknown: str = ""  # characters the engraving font does not have
 

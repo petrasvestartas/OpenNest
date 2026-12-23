@@ -8,12 +8,35 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or
+  inches. Jobs with sheets below 100 units are now solved enlarged, by the same rule as the other solvers. Files in millimetres
+  are unchanged.
+- OpenNestCollision and OpenNestConstructive place parts that fill their sheet exactly: when parts are left out, or more sheets
+  are used than the area of the parts asks for, the search of OpenNest2 is tried on the same job with quarter turns (fewer where
+  the rotations do not allow them) and taken only if it places more parts or needs fewer sheets. Rotation limits of parts hold.
+  It takes at most a tenth of the solver's own time, between 0.25 and 3 seconds, and ends at once on Stop or ESC. It is usually done
+  in a few hundredths of a second.
+- Fixed: Stop during OpenNest1/2 could be lost when it came in the first of several searches of one run (pairs, exact fit); the
+  later searches then ran to their end.
+- C API: `on_nest_exact_fit` (core, version 9).
+- OpenNestCollision, **Rotations** 1: parts are not turned, as in OpenNestConstructive. Before, a part without a limit of its own
+  could still end at any angle. All other values work as before; a part's own **Rotations** value still wins.
+- Fixed: a new run of OpenNest1/2 could show the layout of the run before for a moment. The preview is now empty until the new
+  run has a layout of its own.
+- `opennest_job` also places parts that fill their sheet exactly (same search, same limits; events `exact_fit_start` and
+  `exact_fit`). Not with `fit_mode` 1 or a margin below half the spacing.
+- Fixed: with several sheets the live preview of OpenNestCollision showed the parts of finished sheets as not placed while a
+  later sheet was solved. The final layout was right.
 - **Input Order** has three choices, [with a picture](docs/components/fixed_order.md). **Off** (default): the solver chooses the order. **Loose**: parts
   are placed in the order they are supplied, a later part may still fill a gap on an earlier sheet; this is what On and True did. **Strict** is
   new: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back. Older files keep their setting,
   and a wired Boolean still works. In OpenNest1, OpenNest2, Nest Options and the Rhino command.
 - **Input Order** is also there in OpenNestConstructive and in the command with the engine Constructive.
 - `opennest-mcp`: `input_order` takes `off`, `loose` and `strict`, besides true and false. Strict needs a newer compas_nest and says so if it is missing.
+- `opennest-mcp`: `.pb` session files show solid black parts with open holes on a light sheet, names in white. The outlines are unchanged. Above
+  100,000 points the file has outlines only, and the answer says so.
+- `opennest-mcp`: names and numbers are larger in the picture and in `.pb` files; in DXF and SVG they keep their size.
+- `opennest-mcp`: a DWG file is answered with what to do: save the drawing as DXF.
 - C API: `NfpOptions.inputOrder` and `on_nfp_settings.input_order` 2 = strict; `nest_constructive` flags 131072 (loose) and 262144 (strict);
   `on_constructive_settings.input_order`.
 - Fixed: parts drawn against each other that overlap by a hair were read as a part with a hole. In Grasshopper 1 they landed on top of other

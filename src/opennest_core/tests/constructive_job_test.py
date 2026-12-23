@@ -27,6 +27,11 @@ class Settings(C.Structure):
     _fields_ = fields(I, "struct_size rotations mirror use_holes extra_angles input_order")
 
 
+class NfpSettings(C.Structure):
+    _fields_ = fields(I, "struct_size rotations placement seed mutation population generations attempts all_rotations exact_nfp use_holes "
+                         "simplify input_order tidy") + fields(D, "spacing curve_tolerance rotation_limit")
+
+
 class Batch(C.Structure):
     _fields_ = fields(I, "points rings groups angle_count sheet_limit reserved") + fields(D, "width height") + fields(
         P, "xy ring_starts ring_sizes ring_groups ring_holes quantities mirrors angles angle_starts angle_counts") + fields(
@@ -75,7 +80,7 @@ def prepare(sheet_sets, parts, batch=0, rotations=8, mirror=0, holes=1, extra=1,
     return job, out, code
 
 
-def nest(sheet_sets, parts, rotations=8, mirror=0, holes=1, extra=1, seconds=0.0, order=0, ranks=None, restarts=4):
+def nest(sheet_sets, parts, rotations=8, mirror=0, holes=1, extra=1, seconds=0.0, order=0, ranks=None, restarts=4, fit=None):
     """Returns [(part, sheet or -1, polygon, turn in degrees, mirrored)], the polygons of the sheets used, left out"""
     batches = max(p[0] for p in parts) + 1
     for b in range(batches):
@@ -97,6 +102,9 @@ def nest(sheet_sets, parts, rotations=8, mirror=0, holes=1, extra=1, seconds=0.0
         shown = core.on_nest_place_mirrored(job, b, *numbers, sheet, flipped, n, (I * n)(), (Placement * n)())
         assert shown == stats.placed
         assert core.on_nest_set_mirrored(job, b, *numbers, sheet, flipped, stats.sheets) >= 0
+        if fit is not None:        # on_nest_exact_fit with this order of parts
+            assert core.on_nest_exact_fit(job, b, C.byref(NfpSettings(C.sizeof(NfpSettings), 4, 1, 3, 10, 10, 20, 1, 1, 1, 1, 0, fit, 2, 0.0, 0.0, 360.0)),
+                                          D(0.0)) >= 0
     left_out = core.on_nest_assemble(job)
     total = sum(p[2] for p in parts)
     group, sheet, at = (I * total)(), (I * total)(), (Placement * total)()
@@ -221,6 +229,12 @@ def test_order():
     assert run([(90, 90), (80, 80), (8, 8)], 1) == [0, 1, 0], "loose: the gap is filled"
     assert run([(90, 90), (150, 20), (8, 8)], 2) == [0, -1, 0], "a part for no sheet closes none"
     assert run([(30, 30), (95, 60), (90, 90)], 2, [2, 1, 1]) == [0, 0, 0, 1], "placed anew before the sheet is closed"
+    # on_nest_exact_fit sees three sheets where the area asks for two. Told the order it leaves a strict layout alone;
+    # without the order it would put the third part back onto the first sheet.
+    fitted = lambda fit: in_order(nest([stock], [(0, [rect(0, 0, w, h)], 1, 0) for w, h in ((90, 40), (90, 90), (90, 40))], rotations=4, order=2,
+                                       seconds=0.2, fit=fit)[0], range(3))
+    assert fitted(None) == [0, 1, 2] and fitted(2) == [0, 1, 2], "strict stays strict after on_nest_exact_fit"
+    assert len(set(fitted(0))) == 2, "without the order the search of OpenNest2 saves a sheet"
 
 
 def test_order_random():

@@ -193,6 +193,21 @@ int NestJob::solve_nfp(const on_nfp_settings& settings) {
 }
 
 void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset) {
+    std::vector<Instance> best = nfp_batch(batch, settings);
+
+    // Sheets without parts are left out, and the parts refer to the sheets that remain.
+    std::map<int, int> position;
+    for (const Instance& i : best) if (i.sheet >= 0) position[i.sheet] = 0;
+    for (auto& [sheet_index, at] : position) {
+        at = sheet_offset++;
+        used.push_back({std::min(batch, sheet_sets - 1), sheet_index, batch});
+    }
+    for (Instance& i : best) if (i.sheet >= 0) i.sheet = position[i.sheet];
+    instances.insert(instances.end(), best.begin(), best.end());
+}
+
+// One batch through the NFP engine: an entry per copy, group after group, on the sheets of the batch as numbered there.
+std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, double seconds) {
     NfpRun run;
     NfpInput in;
     for (int g = 0; g < static_cast<int>(groups.size()); g++)
@@ -225,11 +240,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
         for (size_t h = 1; h < rings.size(); h++)
             in.sheet_hole_sizes.push_back(append_open(rings[h], corner, in.sheet_hole_xy));
     }
-    if (run.order.empty() || run.sheets.empty()) {
-        const std::vector<Instance> none = read_nfp(run, {}, {}, {}, {}, {});
-        instances.insert(instances.end(), none.begin(), none.end());
-        return;
-    }
+    if (run.order.empty() || run.sheets.empty()) return read_nfp(run, {}, {}, {}, {}, {});
 
     run.enlarged = nfp_enlargement(in.sheet_xy);
     if (run.enlarged != 1.0)
@@ -249,7 +260,8 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
         if (attempt > 0 && stop_requested) break;
-        const NfpParams params = nfp_params(settings, attempt, run.enlarged);
+        NfpParams params = nfp_params(settings, attempt, run.enlarged);
+        params.timeBudgetSecs = std::max(0.0, seconds);      // 0: the generations alone end the search
         std::vector<double> tx(n), ty(n), angle(n);
         std::vector<int> sheet(n, -1), part(n, -1);
         int sheets_used = 0, code;
@@ -282,16 +294,64 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
         }
     }
     best_fitness = best_fit;
+    return best;
+}
 
-    // Sheets without parts are left out, and the parts refer to the sheets that remain.
-    std::map<int, int> position;
-    for (const Instance& i : best) if (i.sheet >= 0) position[i.sheet] = 0;
-    for (auto& [sheet_index, at] : position) {
-        at = sheet_offset++;
-        used.push_back({std::min(batch, sheet_sets - 1), sheet_index, batch});
+// The result another engine gave for a batch, measured: copies without a sheet and sheets in use.
+static std::pair<int, int> left_and_used(const std::vector<Instance>& parts) {
+    int left = 0;
+    std::vector<int> seen;
+    for (const Instance& i : parts) {
+        if (i.sheet < 0) left++;
+        else if (std::find(seen.begin(), seen.end(), i.sheet) == seen.end()) seen.push_back(i.sheet);
     }
-    for (Instance& i : best) if (i.sheet >= 0) i.sheet = position[i.sheet];
-    instances.insert(instances.end(), best.begin(), best.end());
+    return {left, static_cast<int>(seen.size())};
+}
+
+bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double seconds) {
+    if (batch < 0 || batch >= static_cast<int>(engine_results.size()) || !engine_results[batch].given ||
+        batch >= static_cast<int>(flats.size()))
+        reject("Set the result of the batch first.");
+    if (stop_requested) return false;
+    EngineResult& r = engine_results[batch];
+    const auto [left, used_now] = left_and_used(r.parts);
+    const auto area = [](const std::vector<Point3>& ring) {
+        double twice = 0.0;
+        for (size_t k = 0; k + 1 < ring.size(); k++) twice += ring[k].x * ring[k + 1].y - ring[k + 1].x * ring[k].y;
+        return std::fabs(0.5 * twice);
+    };
+    int needed = 0;                                 // the fewest sheets whose area holds the parts
+    if (left == 0) {
+        double parts_area = 0.0;
+        for (int g : flats[batch].groups) parts_area += area(groups[g].rings[0]);
+        std::vector<double> room;
+        for (int s : sheets_of_batch(batch)) {
+            double a = area(sheets[s].rings[0]);
+            for (size_t h = 1; h < sheets[s].rings.size(); h++) a -= area(sheets[s].rings[h]);
+            room.push_back(a);
+        }
+        std::sort(room.rbegin(), room.rend());
+        for (double sum = 0.0; needed < static_cast<int>(room.size()) && sum < parts_area; needed++) sum += room[needed];
+        if (used_now <= needed) return false;
+    }
+    std::vector<Instance> other = nfp_batch(batch, settings, seconds);
+    const auto [left_b, used_b] = left_and_used(other);
+    if (left_b > left || (left_b == left && used_b >= used_now)) return false;
+    // into the order of the batch as flattened: a copy per entry, the copies of a group as the engine gave them
+    std::map<int, std::vector<Instance>> by_group;
+    for (auto it = other.rbegin(); it != other.rend(); ++it) by_group[it->group].push_back(*it);
+    std::vector<Instance> parts;
+    for (int g : flats[batch].groups) {
+        std::vector<Instance>& rest = by_group[g];
+        if (rest.empty()) { parts.push_back({g, -1, IDENTITY}); continue; }
+        parts.push_back(rest.back());
+        rest.pop_back();
+    }
+    int last = -1;
+    for (const Instance& i : parts) last = std::max(last, i.sheet);
+    r.parts = std::move(parts);
+    r.sheets_used = last + 1;
+    return true;
 }
 
 // Engine output to one entry per copy, group after group. The engine names a part per entry; the k-th entry of a

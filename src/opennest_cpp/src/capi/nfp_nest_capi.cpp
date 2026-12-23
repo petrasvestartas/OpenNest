@@ -48,6 +48,7 @@ namespace {
 
 // ---- cross-thread state for cancel / progress / live preview ----------------
 std::atomic<bool>       g_cancel{false};
+thread_local int       g_depth = 0;            // nfp_nest_ex within nfp_nest_ex
 std::atomic<long long>  g_progress{0};
 std::atomic<double>     g_fitness{0.0};
 
@@ -131,6 +132,7 @@ std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass
 bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
                                        // so the live preview keeps the layout before it
 bool g_inStage = false;                // true while simplifiedSearch runs its two solves
+bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
 
 // Build the part/sheet NFPs into the context from the flat C arrays. Returns the
 // instance->part-index map (one entry per emitted instance, expansion order).
@@ -940,6 +942,23 @@ NFP_API int nfp_nest_ex(
     int*          out_n_sheets,
     double*       out_fitness)
 {
+    // nfp_cancel holds for the whole call: the searches this function starts within itself (pairs, exact fit, the
+    // passes of the simplified search) do not clear it again, or a Stop during the first would be lost for the rest.
+    // The layout, fitness and progress a caller may poll are cleared here, before anything else: until this call has
+    // a layout of its own, nfp_poll_layout gives an empty one and never the parts of the call before.
+    struct Depth {
+        Depth() {
+            if (g_depth++ != 0) return;
+            g_cancel = false;
+            g_progress = 0;
+            g_fitness = 0.0;
+            std::lock_guard<std::mutex> lock(g_snap.mtx);
+            g_snap.placed = 0; g_snap.nSheets = 0;
+            g_snap.tx.clear(); g_snap.ty.clear(); g_snap.angle.clear();
+            g_snap.sheetId.clear(); g_snap.partIndex.clear();
+        }
+        ~Depth() { g_depth--; }
+    } depth;
     if (!params || part_count <= 0 || sheet_count <= 0) return -1;
     if (options && options->structSize < static_cast<int>(offsetof(NfpOptions, inputOrder) + sizeof(int))) return -1;
     if (options && options->structSize >= static_cast<int>(offsetof(NfpOptions, skipHoles) + sizeof(int)) && options->skipHoles != 0)
@@ -982,13 +1001,22 @@ NFP_API int nfp_nest_ex(
         NfpOptions inner{};
         std::memcpy(&inner, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
         inner.exactFit = 0;
+        // With a time limit a search uses all the time it is given, and the short searches at the end, which find the
+        // plain grids, were never reached. Here the generations end a search as well, and the long searches leave time.
+        struct GenerationsEnd {
+            bool was = g_generationsEnd;
+            GenerationsEnd() { g_generationsEnd = true; }
+            ~GenerationsEnd() { g_generationsEnd = was; }
+        } generationsEnd;
+        NfpParams usual = *params;
+        if (params->timeBudgetSecs > 0) usual.timeBudgetSecs = 0.5 * params->timeBudgetSecs;
         const auto started = std::chrono::steady_clock::now();
         const auto rest = [&] { return params->timeBudgetSecs - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
         int rc = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
                              part_hole_counts, part_hole_vertex_counts, part_hole_xy,
                              sheet_count, sheet_vertex_counts, sheet_xy,
                              sheet_hole_counts, sheet_hole_vertex_counts, sheet_hole_xy,
-                             params, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
+                             &usual, &inner, out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
                              out_n_sheets, out_fitness);
         int total = 0, left = 0, points = 0, hole_rings = 0, hole_points = 0;
         const auto ringArea = [](const double* ring, int n) {
@@ -1022,7 +1050,7 @@ NFP_API int nfp_nest_ex(
             std::sort(areas.rbegin(), areas.rend());
             for (double room = 0; needed < sheet_count && room < parts_area; needed++) room += areas[needed];
         }
-        if (rc < 0 || (left == 0 && used <= needed) || (inner.inputOrder != 0 && inner.inputOrder != 2)) return rc;
+        if (rc < 0 || (left == 0 && used <= needed) || (inner.inputOrder != 0 && inner.inputOrder != 2) || g_cancel.load()) return rc;
         NfpParams fixed = *params;
         const bool timed = params->timeBudgetSecs > 0;       // then the further searches share what the first left of its time
         std::vector<double> xy(2 * static_cast<size_t>(points)), hxy(2 * static_cast<size_t>(hole_points));
@@ -1056,7 +1084,7 @@ NFP_API int nfp_nest_ex(
         if (!timed || rest() >= 0.1 * params->timeBudgetSecs) {
             inner.exactFit = 2;
             if (left == 0) fixed.generations = std::max(1, params->generations / 4);   // all placed: a short look for fewer sheets
-            fixed.timeBudgetSecs = timed ? rest() : 0.0;
+            fixed.timeBudgetSecs = timed ? 0.5 * rest() : 0.0;
             int sheets = 0;
             double fitness = 0;
             const int rc_b = nfp_nest_ex(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
@@ -1067,7 +1095,7 @@ NFP_API int nfp_nest_ex(
                                          &sheets, &fitness);
             take(rc_b, sheets, fitness, 0);
         }
-        if (left == 0) return rc;
+        if (left == 0 || g_cancel.load()) return rc;
         inner.exactFit = 2;
         inner.blocks = 0;
         fixed.generations = std::max(1, params->generations / 8);
@@ -1259,7 +1287,6 @@ NFP_API int nfp_nest_ex(
         if (rc != -2) return rc;       // -2: nothing to simplify, solve as usual
     }
 
-    g_cancel = false;
     if (!g_quiet) {
         g_progress = 0;
         g_fitness = 0.0;
@@ -1274,7 +1301,7 @@ NFP_API int nfp_nest_ex(
     // budget/cancel was only checked between generations, so a heavy first generation
     // (high-vertex exact NFP) overran a 5 s budget by 10x+ and nfp_cancel() couldn't stop it.
     // The guard clears the deadline + abort flag on every return path.
-    NfpWorker::Abort = false;
+    NfpWorker::Abort = g_cancel.load();    // a cancelled call stays cancelled in its further searches
     if (params->timeBudgetSecs > 0) {
         long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -1283,7 +1310,7 @@ NFP_API int nfp_nest_ex(
         NfpWorker::DeadlineSteadyMs = 0;
     }
     struct DeadlineGuard {
-        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = 0; NfpWorker::Abort = false; }
+        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = 0; NfpWorker::Abort = g_cancel.load(); }
     } deadlineGuard;
 
     NfpWorker::profReset();
@@ -1436,9 +1463,8 @@ NFP_API int nfp_nest_ex(
             if (timed) {
                 double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 if (el >= params->timeBudgetSecs) break;
-            } else if (gen > gens) {
-                break;
             }
+            if ((!timed || g_generationsEnd) && gen > gens) break;
             ctx.NestIterateGeneration();
             if (!g_quiet) g_progress = gen;
             double f = bestFit;
@@ -1454,9 +1480,8 @@ NFP_API int nfp_nest_ex(
             if (timed) {
                 double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 if (el >= params->timeBudgetSecs) break;
-            } else if (step > totalSteps) {
-                break;
             }
+            if ((!timed || g_generationsEnd) && step > totalSteps) break;
             ctx.NestIterate(1);
             if (profile) placeMsTotal += ctx.Nest.background.LastPlacePartTime;
             long genNow = (step - 1) / pop + 1;

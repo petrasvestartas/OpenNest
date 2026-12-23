@@ -12,7 +12,7 @@
 #include <optional>
 #include <initializer_list>
 
-namespace nest {
+namespace nest_physics {
 
 // Circle/Rect vs the four child quadrants — exact per-quadrant test.
 template <class T>
@@ -424,4 +424,4 @@ struct QuadtreeNode {
     }
 };
 
-} // namespace nest
+} // namespace nest_physics

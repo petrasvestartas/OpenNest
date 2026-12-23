@@ -52,7 +52,7 @@ below, and their wires are lost.
 
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
-| **Rotations** | Integer | 3600 | 1 to 3600. Number of start angles; parts end at any angle. |
+| **Rotations** | Integer | 3600 | 1 to 3600. Number of start angles; parts end at any angle. 1 = parts are not turned. |
 | **Seed** | Integer | 100 | 0 to 100000. Change it if a run needs one sheet more than expected. |
 | **Starts** | Integer | 1 | 1 to 64. Number of seeds to run; the best layout is kept. |
 | **Element Holes** | Integer | 1 | 0 Off, 1 Fill, 2 Fill First |

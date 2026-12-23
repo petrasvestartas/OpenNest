@@ -83,6 +83,32 @@ async def test_session_has_no_closed_labels(tmp_path):
     assert strokes and all(math.dist(c[:3], c[-3:]) > 0.1 for c in strokes)
 
 
+async def test_names_are_larger_on_the_screen_only(tmp_path):
+    """A machine needs longer for larger letters, so DXF, SVG and JSON keep the size of compas_nest."""
+    from opennest_mcp.proto import opennest_session_pb2 as pb
+
+    files = [str(tmp_path / f"a.{e}") for e in ("dxf", "svg", "pb", "json")]
+    job = {"parts": [{"name": "I", "width": 300, "height": 300}], "sheets": SHEETS, "units": "mm", "time_limit": 1, "labels": "names", "output_files": files}
+    async with connect() as client:
+        await call(client, "nest", job)
+    (label,) = json.loads((tmp_path / "a.json").read_text())["labels"]
+    assert label["height"] == pytest.approx(0.12 * 300, rel=1e-3)
+    engraved = sum(line.length for line in dxf_lines(files[0])["LABELS"])
+    assert svg_lengths(files[1])["LABELS"] == pytest.approx(engraved, rel=1e-6)
+    session = pb.Session.FromString((tmp_path / "a.pb").read_bytes())
+    shown = sum(math.dist(p.coords[i : i + 3], p.coords[i + 3 : i + 6]) for p in session.objects.polylines if p.name.endswith(" label") for i in range(0, len(p.coords) - 3, 3))
+    assert shown == pytest.approx(engraved * 0.2 / 0.12, rel=1e-3)
+
+
+async def test_answer_says_when_the_session_has_outlines_only(tmp_path):
+    disc = {"diameter": 10, "copies": 1400}  # 72 points each
+    async with connect() as client:
+        for count in (1400, 10):
+            files = [str(tmp_path / f"{count}.pb"), str(tmp_path / f"{count}.dxf")]
+            result = await call(client, "pack_rows", {"parts": [disc | {"copies": count}], "output_files": files, "picture": False})
+            assert ("outlines only" in result.content[0].text) is (count == 1400)
+
+
 async def test_with_shared_edges_in_inches(tmp_path):
     path = tmp_path / "a.dxf"
     job = {"parts": [{"width": 4, "height": 4, "copies": 4}], "sheets": [{"width": 8, "height": 8}], "units": "in", "rotations": 4, "solver": "nfp", "time_limit": 2}

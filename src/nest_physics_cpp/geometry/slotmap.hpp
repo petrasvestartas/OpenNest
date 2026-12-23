@@ -10,7 +10,7 @@
 #include <cassert>
 #include <utility>
 
-namespace nest {
+namespace nest_physics {
 
 struct SlotKey {
     uint32_t idx = 0;
@@ -111,4 +111,4 @@ struct SecondaryMap {
     }
 };
 
-} // namespace nest
+} // namespace nest_physics

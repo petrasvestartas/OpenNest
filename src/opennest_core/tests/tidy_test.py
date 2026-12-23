@@ -708,6 +708,136 @@ def exact_fit():
               f"limit {seconds:g} s, 400 parts: {len(placed)} placed with pairs and finish, {without} without, in {took:.2f} s")
 
 
+def other_solvers(engines):
+    """OpenNestCollision and OpenNestConstructive through the job API. In metres and inches no part lies off its sheet;
+    on_nest_exact_fit places what fills a sheet exactly, keeps the rotation limit and leaves a complete layout alone."""
+    if len(engines) < 2:
+        print("skip  other solvers: no collision or constructive library given")
+        return
+    arc = lambda cx, cy, r, a0: [(cx + r * math.cos(math.radians(a0 + 90 * i / 24)), cy + r * math.sin(math.radians(a0 + 90 * i / 24))) for i in range(25)]
+    kinds = {"straight": rect(300, 200), "rounded": arc(260, 40, 40, -90) + arc(260, 160, 40, 0) + arc(40, 160, 40, 90) + arc(40, 40, 40, 180)}
+
+    def run(solver, part, n, width, height, u, rotations=4, seed=30, own=0):
+        job = Job([[[(x * u, y * u) for x, y in rect(width, height)]]], [([[(x * u, y * u) for x, y in part]], n, own)])
+        if solver == "collision":
+            flat = Flat()
+            assert lib.on_nest_flatten(job.p, 0, C.byref(flat)) >= 0
+            m = flat.part_count
+            par = NpParams(num_rotations=rotations, seed=seed, iter_mode=1, iter_budget=600, max_sheets=1, n_starts=1, part_holes_mode=1,
+                           pole_max=16, final_compact=2, fit_mode=0, n_threads=1)
+            tx, ty, angle, sid, used = dbls([0] * m), dbls([0] * m), dbls([0] * m), ints([0] * m), C.c_int()
+            code = engines[solver].np_nest(m, P(flat.part_sizes), P(flat.part_xy), P(flat.part_rotations), flat.sheet_count, P(flat.sheet_sizes),
+                                           P(flat.sheet_xy), P(flat.sheet_hole_counts), P(flat.sheet_hole_sizes), P(flat.sheet_hole_xy),
+                                           P(flat.part_hole_counts), P(flat.part_hole_sizes), P(flat.part_hole_xy), C.byref(par), tx, ty, angle,
+                                           sid, C.byref(used))
+            assert code == 0 and lib.on_nest_set_result(job.p, 0, tx, ty, angle, sid, used.value) >= 0
+        else:
+            batch, settings = NcBatch(), NcSettings(C.sizeof(NcSettings), rotations, 0, 1, 0)
+            assert lib.on_nest_constructive_batch(job.p, 0, C.byref(settings), C.byref(batch)) >= 0
+            i, m = batch.input, batch.copy_count
+            par = NcParams(C.sizeof(NcParams), i.sheet_limit, 2, 2, 12, 1, 1, seed, rotations, 32768, 0.0, batch.scan_step, batch.scale)
+            at, stats = (NcPlacement * max(1, m))(), NcStats(struct_size=C.sizeof(NcStats))
+            code = engines[solver].nc_solve(P(i.xy), i.point_count, P(i.ring_starts), P(i.ring_sizes), P(i.ring_groups), P(i.ring_holes),
+                                            i.ring_count, P(i.quantities), P(i.mirrors), i.group_count, P(i.angles), P(i.angle_starts),
+                                            P(i.angle_counts), i.angle_count, D(i.width), D(i.height), C.byref(par), at, m, C.byref(stats))
+            assert code >= 0
+            assert lib.on_nest_set_mirrored(job.p, 0, dbls([q.tx for q in at[:m]]), dbls([q.ty for q in at[:m]]), dbls([q.angle for q in at[:m]]),
+                                            ints([q.sheet for q in at[:m]]), ints([q.mirrored for q in at[:m]]),
+                                            1 + max([q.sheet for q in at[:m]] + [-1])) >= 0
+        return job
+
+    def state(job, width, height, u):
+        """Copies placed, the furthest a part lies off the sheet as a share of its size, overlap, angles."""
+        lib.on_nest_assemble(job.p)
+        placed = [q for q in job.polygons() if q[1] >= 0]
+        size = max(width, height) * u
+        off = max([max(0.0, -q[2].bounds[0], -q[2].bounds[1], q[2].bounds[2] - width * u, q[2].bounds[3] - height * u) for q in placed] or [0.0]) / size
+        inner = [q[2].buffer(-1e-6 * size) for q in placed]
+        over = any(inner[i].intersection(inner[j]).area > 0 for i in range(len(placed)) for j in range(i))
+        return len(placed), off, over, [q[3] for q in placed]
+
+    exact = lambda job, rotations=4, seconds=0.0, seed=30: lib.on_nest_exact_fit(job.p, 0, C.byref(Nfp(C.sizeof(Nfp), rotations, 1, seed, 10, 10, 20, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)), D(seconds))
+    for solver in ("collision", "constructive"):
+        off_sheet, missed = [], []
+        for kind, part in kinds.items():
+            for unit, u in (("mm", 1.0), ("m", 0.001), ("inch", 1 / 25.4)):
+                for cols, rows, turned in ((4, 1, 0), (2, 2, 0), (1, 6, 1)):
+                    w, h = (200, 300) if turned else (300, 200)
+                    job = run(solver, part, cols * rows, cols * w, rows * h, u)
+                    count, off, over, _ = state(job, cols * w, rows * h, u)
+                    if u != 1.0 and (off > 1e-6 or over):
+                        off_sheet.append(f"{kind} {unit} {cols}x{rows}: {off:.2g}")
+                    taken = exact(job)
+                    after = state(job, cols * w, rows * h, u)
+                    if after[0] != cols * rows or after[1] > 1e-6 or after[2] or taken != (count < cols * rows):
+                        missed.append(f"{kind} {unit} {cols}x{rows}: {count} -> {after[0]} of {cols * rows}, off {after[1]:.2g}, taken {taken}")
+        check(not off_sheet, f"{solver}, metres and inches: no part off its sheet by more than 1e-6 of the sheet size {off_sheet[:3]}")
+        check(not missed, f"{solver} + on_nest_exact_fit: 18 sheets filled as a plain grid, all parts placed, taken only when parts were left out {missed[:3]}")
+        # parts that may not be turned (their own limit) are not turned: six upright parts cannot fill the turned sheet
+        job = run(solver, kinds["straight"], 6, 200, 1800, 1.0, own=1)
+        taken = exact(job, 1)
+        count, off, over, angles = state(job, 200, 1800, 1.0)
+        check(count == 0 and all(abs(a) < 1e-9 for a in angles), f"{solver} + on_nest_exact_fit, parts with one rotation: no part turned ({count} placed, taken {taken})")
+        # the solver's count 1 means the same for parts without an own limit: none placed on the turned sheet, none turned on a wide one
+        job = run(solver, kinds["straight"], 6, 200, 1800, 1.0, rotations=1)
+        first = state(job, 200, 1800, 1.0)[0]
+        taken = exact(job, 1)
+        wide = run(solver, kinds["straight"], 4, 1300, 450, 1.0, rotations=1)
+        count, off, over, angles = state(wide, 1300, 450, 1.0)
+        check(first == 0 and state(job, 200, 1800, 1.0)[0] == 0 and count == 4 and all(abs(a) < 1e-9 for a in angles),
+              f"{solver}, Rotations 1 and no own limit: parts are not turned ({first} placed on the turned sheet, taken {taken}; {count} of 4 on the wide sheet, angles {sorted(set(angles))[:3]})")
+        # nothing left out and no sheet to save: the layout of the solver stays
+        job = run(solver, kinds["straight"], 4, 1500, 1000, 1.0)
+        before = [q[2].wkb for q in job.polygons()] if state(job, 1500, 1000, 1.0)[0] == 4 else None
+        check(before is not None and exact(job) == 0 and state(job, 1500, 1000, 1.0)[0] == 4 and [q[2].wkb for q in job.polygons()] == before,
+              f"{solver} + on_nest_exact_fit on a complete layout: 0, the layout stays")
+
+    # A large job with parts left out (a result with nothing placed): the search keeps to its time and ends on Stop.
+    import threading
+    rng = random.Random(11)
+    many = [([[(a * math.cos(t) * f, b * math.sin(t) * f) for t, f in ((2 * math.pi * (k + rng.uniform(0.0, 0.6)) / n, rng.uniform(0.6, 1.0)) for k in range(n))]], 2, 0)
+            for n, a, b in ((rng.randint(5, 9), rng.uniform(60, 220), rng.uniform(40, 160)) for _ in range(120))]
+
+    def nothing_placed(sheets=[[rect(2500, 1250)]] * 5, parts=many):
+        job = Job(sheets, parts)
+        flat = Flat()
+        assert lib.on_nest_flatten(job.p, 0, C.byref(flat)) >= 0
+        m = flat.part_count
+        assert lib.on_nest_set_result(job.p, 0, dbls([0] * m), dbls([0] * m), dbls([0] * m), ints([-1] * m), 0) >= 0
+        return job
+    # The plug-ins always give a limit, 0.25 s at least: the plain grids are found within it, whichever way the part is drawn.
+    corner = lambda cx, cy, a0: [(cx + 20 * math.cos(math.radians(a0 + 90 * i / 8)), cy + 20 * math.sin(math.radians(a0 + 90 * i / 8))) for i in range(9)]
+    coarse = lambda w, h: corner(w - 20, 20, -90) + corner(w - 20, h - 20, 0) + corner(20, h - 20, 90) + corner(20, 20, 180)
+    digits = lambda ring: [(round(x, 9), round(y, 9)) for x, y in ring]
+    missed, slowest = [], 0.0
+    for kind, part in {**kinds, "coarse": coarse(300, 200), "nine digits": digits(coarse(300, 200))}.items():
+        for cols, rows, turned in ((4, 1, 0), (2, 2, 0), (3, 3, 0), (1, 6, 1), (2, 2, 1)):
+            w, h = (200, 300) if turned else (300, 200)
+            for own, seed in ((0, 1), (0, 2), (4, 1), (4, 2), (4, 3)):
+                job = nothing_placed([[rect(cols * w, rows * h)]], [([part], cols * rows, own)])
+                start = time.time()
+                exact(job, seconds=0.25, seed=seed)
+                slowest = max(slowest, time.time() - start)
+                count = state(job, cols * w, rows * h, 1.0)[0]
+                if count != cols * rows:
+                    missed.append(f"{kind} {cols}x{rows} {'turned ' if turned else ''}own limit {own} seed {seed}: {count}")
+    check(not missed, f"on_nest_exact_fit with a limit of 0.25 s: {5 * 5 * (len(kinds) + 2)} sheets filled as a plain grid, slowest {slowest:.2f} s; {len(missed)} missed {missed[:4]}")
+    job = nothing_placed()
+    start = time.time()
+    taken = exact(job, seconds=0.5)
+    took = time.time() - start
+    lib.on_nest_assemble(job.p)
+    count = sum(q[1] >= 0 for q in job.polygons())
+    check(taken == 1 and count > 0 and took < 1.2, f"on_nest_exact_fit with a limit of 0.5 s on 240 parts: {count} placed in {took:.2f} s")
+    job = nothing_placed()
+    threading.Timer(0.3, lambda: lib.on_nest_stop(job.p)).start()
+    start = time.time()
+    exact(job)
+    took = time.time() - start
+    check(took < 1.0, f"on_nest_stop 0.3 s into on_nest_exact_fit without a limit: back after {took:.2f} s")
+    check(exact(job) == 0, "on_nest_exact_fit after on_nest_stop: does not start")
+
+
 def round_parts():
     """Outlines with very many points: the finish ends in time, leaves round parts alone and still tidies the others."""
     for points in (500, 2000):
@@ -973,6 +1103,79 @@ def sheet_holes(engines):
     check(not wrong, f"NFP job with spacing and the finish on {count} sheets: nothing in a hole, distances kept {'; '.join(wrong[:3])}")
 
 
+def live_layouts(engines):
+    """What a caller may poll while a solve runs: never the layout of the call before (NFP), and the sheets that
+    are finished stay in it while the next ones are solved (Collision)."""
+    import threading
+    sheet = rect(1200, 800)
+
+    def nest(parts, generations, plugin=0):
+        n = sum(q for _, q, _ in parts)
+        par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=30, curveTolerance=0.1, clipperScale=1e5,
+                        rotationLimit=360, clipByRects=1, exploreConcave=1, mode=1, generations=generations, useParallel=1, edgeSamples=-1,
+                        tryAllRotations=1, exactNfp=1, stagnationGens=-1, smartRotations=1)
+        tx, ty, an = ((D * max(1, n))() for _ in range(3))
+        sid, idx = (C.c_int * max(1, n))(), (C.c_int * max(1, n))()
+        ns, fit = C.c_int(), D()
+        options = NfpOptions(C.sizeof(NfpOptions), tidy=2 * plugin, blocks=plugin, exactFit=plugin)     # plugin: as the plug-ins call it
+        return lib.nfp_nest_ex(len(parts), ints([len(r) for r, _, _ in parts]), dbls([v for r, _, _ in parts for p in r for v in p]),
+                               ints([q for _, q, _ in parts]), ints([t for _, _, t in parts]), ints([0] * len(parts)), ints([]), dbls([]),
+                               3, ints([4] * 3), dbls([v for p in sheet for v in p] * 3), ints([0] * 3), ints([]), dbls([]),
+                               C.byref(par), C.byref(options), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+
+    def poll(n=24):
+        tx, ty, an = ((D * n)() for _ in range(3))
+        sid, idx, ns = (C.c_int * n)(), (C.c_int * n)(), C.c_int()
+        placed = lib.nfp_poll_layout(n, tx, ty, an, sid, idx, C.byref(ns))
+        return placed, [idx[k] for k in range(n) if sid[k] >= 0]
+
+    lib.nfp_poll_layout.restype = C.c_int
+    first = [(rect(300, 200), 6, 0), (rect(200, 100), 6, 0), ([(0, 0), (240, 0), (0, 160)], 6, 0), ([(0, 0), (300, 0), (240, 120), (60, 120)], 6, 0)]
+    nest(first, 2)
+    kept = poll()
+    nest([], 1)                                      # refused, but the call has begun: the old layout is gone
+    check(kept[0] == 24 and set(kept[1]) == {0, 1, 2, 3} and poll()[0] == 0, f"NFP: the polled layout is empty once the next call begins ({kept[0]} before, {poll()[0]} after)")
+    nest(first, 2)
+    seen, stale = 0, 0
+    hook = [(0, 0), (300, 0), (300, 200), (220, 200), (220, 80), (0, 80)]
+    worker = threading.Thread(target=nest, args=([(hook, 14, 0)], 12, 1))
+    worker.start()
+    while worker.is_alive():
+        placed, parts = poll()
+        seen += placed > 0
+        stale += any(p != 0 for p in parts) or placed > 14
+    worker.join()
+    check(seen > 0 and stale == 0, f"NFP: a new solve never shows parts of the one before ({seen} polls with a layout, {stale} with old parts)")
+
+    # Collision, two sheets: while the second is solved, the parts of the first stay on it in the live layout.
+    job = Job([[rect(1000, 600)], [rect(1000, 600)]], [([rect(300, 200)], 14, 0)])
+    flat = Flat()
+    assert lib.on_nest_flatten(job.p, 0, C.byref(flat)) >= 0
+    m, eng = flat.part_count, engines["collision"]
+    par = NpParams(num_rotations=4, seed=30, iter_mode=1, iter_budget=3000, max_sheets=2, n_starts=1, part_holes_mode=1, pole_max=16, final_compact=2,
+                   fit_mode=0, n_threads=1)
+    tx, ty, angle, sid, used = dbls([0] * m), dbls([0] * m), dbls([0] * m), ints([0] * m), C.c_int()
+    worker = threading.Thread(target=lambda: eng.np_nest(
+        m, P(flat.part_sizes), P(flat.part_xy), P(flat.part_rotations), flat.sheet_count, P(flat.sheet_sizes), P(flat.sheet_xy), P(flat.sheet_hole_counts),
+        P(flat.sheet_hole_sizes), P(flat.sheet_hole_xy), P(flat.part_hole_counts), P(flat.part_hole_sizes), P(flat.part_hole_xy), C.byref(par), tx, ty, angle,
+        sid, C.byref(used)))
+    later, lost, most = 0, 0, 0
+    worker.start()
+    while worker.is_alive():
+        ltx, lty, lan, lsid, lns = dbls([0] * m), dbls([0] * m), dbls([0] * m), ints([0] * m), C.c_int()
+        if eng.np_poll_layout(m, ltx, lty, lan, lsid, C.byref(lns)) <= 0:
+            continue
+        on = [sum(lsid[k] == i for k in range(m)) for i in (0, 1)]
+        most = max(most, sum(on))
+        if on[1] > 0:
+            later += 1
+            lost += on[0] == 0
+    worker.join()
+    final = [sum(sid[k] == i for k in range(m)) for i in (0, 1)]
+    check(final[0] > 0 and final[1] > 0 and later > 0 and lost == 0 and most == m,
+          f"Collision: finished sheets stay in the live layout ({later} polls during the second sheet, {lost} without the first; most parts shown {most} of {m}; final {final})")
+
+
 def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
     direct()
@@ -982,6 +1185,8 @@ def main():
     blocks()
     thin_outlines()
     exact_fit()
+    other_solvers(engines)
+    live_layouts(engines)
     options_struct()
     print("passed" if not bad else f"{bad} failed")
     return bad > 0

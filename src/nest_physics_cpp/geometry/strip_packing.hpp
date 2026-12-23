@@ -4,7 +4,7 @@
 #include "scene.hpp"
 #include <chrono>
 
-namespace nest {
+namespace nest_physics {
 
 inline double now_seconds() {
     using namespace std::chrono;
@@ -186,4 +186,4 @@ struct StripProblem {
     usize n_placed_items() const { return layout.placed_parts.size(); }
 };
 
-} // namespace nest
+} // namespace nest_physics

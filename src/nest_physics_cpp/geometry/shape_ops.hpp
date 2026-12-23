@@ -8,7 +8,7 @@
 #pragma once
 #include "polygon.hpp"
 
-namespace nest {
+namespace nest_physics {
 
 enum class ShapeModifyMode { Inflate, Deflate };
 
@@ -286,4 +286,4 @@ inline Polygon offset_shape(const Polygon&, ShapeModifyMode, f32) {
     throw std::runtime_error("offset_shape not ported (geo-buffer); nest default uses min_part_separation=None");
 }
 
-} // namespace nest
+} // namespace nest_physics

@@ -3,10 +3,12 @@
 import json
 import math
 import os
+import statistics
 import subprocess
 import sys
 from collections.abc import Awaitable
 from collections.abc import Callable
+from importlib.metadata import version
 from typing import Any
 
 import anyio
@@ -23,6 +25,10 @@ from .job import Sheet
 from .job import turned
 
 TIDY_KINDS_PER_SECOND = 10  # with more kinds than this, the search needs the whole time to place the parts at all
+STRICT_NEEDS_UPDATE = (
+    f"Strict order needs a newer compas_nest than the installed {version('compas_nest')}: update it, "
+    "or use input_order loose, where a later part may still fill a gap on an earlier sheet."
+)
 GRACE = 15.0  # seconds after the time limit until the process is ended
 Progress = Callable[[float, float], Awaitable[None]]
 
@@ -108,8 +114,10 @@ async def label(job: Job, placed: list[Placed], kind: str) -> labels.Labels:
         return [(x * scale, y * scale) for x, y in points]
 
     texts = labels.texts(job, placed, kind)
+    middle = math.sqrt(statistics.median(job.parts[p.part].polygon().area for p in placed)) * scale
     data = {
         "solver": "labels",
+        "shown_height": 0.2 * middle,  # to be read on a picture of the whole sheet; parts with less room get a smaller text
         "parts": [{"outline": ring(p.outline), "holes": [ring(h) for h in p.holes], "marks": [ring(m) for m in p.marks]} for p in job.parts],
         "placements": [(p.part, p.sheet, p.x * scale, p.y * scale, math.radians(p.angle), text) for p, text in zip(placed, texts, strict=True)],
     }
@@ -118,10 +126,11 @@ async def label(job: Job, placed: list[Placed], kind: str) -> labels.Labels:
     if "error" in answer:
         raise JobError(f"No labels: {answer['error']}. Nest with labels none.")
     out = labels.Labels(unknown=answer["unknown"])
-    for i, x, y, angle, height, strokes in answer["labels"]:
-        p = placed[i]
-        lines = [[(u / scale, v / scale) for u, v in line] for line in strokes]
-        out.placed.append(labels.Label(p.part, p.copy, p.sheet, texts[i], x / scale, y / scale, math.degrees(angle) % 360.0, height / scale, lines))
+    for found, wanted in ((answer["labels"], out.placed), (answer["shown"], out.shown)):
+        for i, x, y, angle, height, strokes in found:
+            p = placed[i]
+            lines = [[(u / scale, v / scale) for u, v in line] for line in strokes]
+            wanted.append(labels.Label(p.part, p.copy, p.sheet, texts[i], x / scale, y / scale, math.degrees(angle) % 360.0, height / scale, lines))
     done = {i for i, *_ in answer["labels"]}
     out.no_room = [text for i, text in enumerate(texts) if i not in done and text.strip()]
     return out

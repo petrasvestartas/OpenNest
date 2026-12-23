@@ -1,5 +1,5 @@
 // The part of the session file (.pb) that OpenNest reads and writes. Field numbers are those of session_proto /
-// laika_proto (session.proto, objects.proto, tree.proto, polyline.proto, color.proto, xform.proto). The package and file
+// laika_proto (session.proto, objects.proto, tree.proto, polyline.proto, mesh.proto, color.proto, xform.proto). The package and file
 // have their own names, so that this module can live in one process with session_py. Fields that are not listed
 // are kept as unknown fields. `bytes` stands for messages that are only counted.
 //
@@ -23,6 +23,25 @@ message Polyline {
   double width = 4;
   Color linecolor = 5;
   optional bool is_visible = 9;
+}
+
+message Vertex {
+  double x = 1;
+  double y = 2;
+  double z = 3;
+}
+
+message Face {
+  repeated uint64 vertices = 1;  // keys of the vertices, counter-clockwise
+}
+
+// Written only, into Objects.meshes. Those of other files are only counted.
+message Mesh {
+  string guid = 1;
+  string name = 2;
+  map<uint64, Vertex> vertices = 3;
+  map<uint64, Face> faces = 4;
+  Color objectcolor = 15;
 }
 
 message Component {

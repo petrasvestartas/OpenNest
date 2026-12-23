@@ -43,7 +43,7 @@
 #include <condition_variable>
 #include <array>
 
-namespace nest {
+namespace nest_physics {
 
 struct MsSeed { usize part_id = 0; int sheet = 0; RigidTransform dt; };
 
@@ -1366,4 +1366,4 @@ inline Sheets multi_sheet_search(const std::vector<std::pair<Part, usize>>& part
     return out;
 }
 
-} // namespace nest
+} // namespace nest_physics

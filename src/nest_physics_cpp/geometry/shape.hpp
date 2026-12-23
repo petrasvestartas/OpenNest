@@ -3,7 +3,7 @@
 #include "polygon.hpp"
 #include "shape_ops.hpp"
 
-namespace nest {
+namespace nest_physics {
 
 // NP_SIMPL_MAXDEV (model units, default 0 = off): cap on how far the simplified / concavity-closed
 // collision outline may deviate from the exact outline (see SourceShape::convert_to_internal). Set per
@@ -102,4 +102,4 @@ struct SourceShape {
     f32 diameter() const { return shape.diameter; }
 };
 
-} // namespace nest
+} // namespace nest_physics

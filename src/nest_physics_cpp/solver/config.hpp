@@ -4,8 +4,8 @@
 #include "sampler.hpp"
 #include "../geometry/collision_engine.hpp"
 
-namespace nest {
-using namespace nest;
+namespace nest_physics {
+using namespace nest_physics;
 
 struct RelaxConfig {
     usize iter_no_imprv_limit;
@@ -69,4 +69,4 @@ inline SolverConfig default_solver_config() {
     return c;
 }
 
-} // namespace nest
+} // namespace nest_physics

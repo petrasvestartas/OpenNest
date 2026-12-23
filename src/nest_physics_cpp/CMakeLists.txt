@@ -28,6 +28,8 @@ endif()
 
 add_library(nest_physics SHARED nest_physics_capi.cpp)
 target_include_directories(nest_physics PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# unit_scale.h: the one rule of all engines for jobs drawn in metres or inches (header only)
+target_include_directories(nest_physics PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core)
 # Emit exactly `nest_physics.dll` / `nest_physics.dylib` (no "lib" prefix) to match the P/Invoke name.
 set_target_properties(nest_physics PROPERTIES PREFIX "" OUTPUT_NAME "nest_physics")
 
@@ -79,7 +81,7 @@ if(NEST_PHYSICS_BUILD_BENCH)
     target_include_directories(np_speed_equiv_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     # Profiling and bit-identity harness (bench/np_prof.cpp); NP_COUNTERS adds the operation counters.
     add_executable(np_prof bench/np_prof.cpp)
-    target_include_directories(np_prof PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(np_prof PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core)
     target_compile_definitions(np_prof PRIVATE NP_COUNTERS)
     if(NOT MSVC)
         target_link_libraries(np_speed_equiv_test PRIVATE Threads::Threads)
