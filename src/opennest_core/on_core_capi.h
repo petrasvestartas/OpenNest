@@ -248,6 +248,13 @@ ON_API int on_nest_place(on_nest* job, int batch, const double* tx, const double
                          const int* sheet, int max_out, int* out_group, on_placement* out_at);
 ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                               const int* sheet, int sheets_used);
+// For the collision and the part-by-part engine, after on_nest_set_result or on_nest_set_mirrored of the batch: when
+// copies are left without a sheet, or more sheets are used than the area of the parts asks for, OpenNest1/2 nests the
+// batch with `settings` (rotations as the other engine had them; its searches for parts that fill a sheet exactly
+// included). Its result replaces the given one only with more copies placed or, with as many, fewer sheets.
+// Returns 1 when it was taken, 0 when the given result stays, below 0 on an error. Costs nothing when nothing is
+// left out and the sheets are as few as the area allows.
+ON_API int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings);
 // Builds the result from all batches. Parts without a sheet, and batches without a result, go into a row to the
 // right of all sheets. Returns the number of those parts.
 ON_API int on_nest_assemble(on_nest* job);

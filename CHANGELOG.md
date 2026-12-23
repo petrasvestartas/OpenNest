@@ -8,6 +8,13 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Fixed: OpenNestCollision could put parts up to 0.08 % of the sheet size beyond the sheet edge in files drawn in metres or
+  inches. Jobs with sheets below 100 units are now solved enlarged, by the same rule as the other solvers. Files in millimetres
+  are unchanged.
+- OpenNestCollision and OpenNestConstructive place parts that fill their sheet exactly: when parts are left out, or more sheets
+  are used than the area of the parts asks for, the search of OpenNest2 is tried on the same job with quarter turns (fewer where
+  the rotations do not allow them) and taken only if it places more parts or needs fewer sheets. Rotation limits of parts hold.
+- C API: `on_nest_exact_fit` (core, version 8).
 - OpenNest1 and OpenNest2 place parts that fill their sheet exactly: four rounded 300 x 200 parts on a 600 x 400 sheet, parts
   grown by Offset or held apart by Spacing, in millimetres, metres and inches. Before, such a job often left parts out. When parts
   are left out, or more sheets are used than the area of the parts asks for, further searches follow and are taken only if they

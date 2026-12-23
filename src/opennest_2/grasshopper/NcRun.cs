@@ -87,6 +87,8 @@ namespace opennest_2
                                                input.width, input.height, ref parameters, batch.output, batch.output.Length, ref stats);
                     if (code < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Native.nc_last_error()));
                     _job.SetResult(b, batch.output, stats.sheets);
+                    // parts left out, or more sheets than their area asks for: the search of OpenNest2 is tried as well
+                    if (!_stop) _job.ExactFit(b, _settings.rotations, _parameters.seed, _settings.use_holes != 0);
                 }
                 Finish();
             }

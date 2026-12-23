@@ -171,6 +171,8 @@ namespace opennest_2
                 ReadQuality();   // the engine's verdict on the layout it just returned (see the Q* fields)
                 if (rc != 0) throw new InvalidOperationException("the solver could not use the outlines it was given (code " + rc + ").");
                 _job.SetResult(b, batch.tx, batch.ty, batch.angle, batch.sheet, sheets_used);
+                // parts left out, or more sheets than their area asks for: the search of OpenNest2 is tried as well
+                if (!_stop) _job.ExactFit(b, batch.parameters.num_rotations, batch.parameters.seed, batch.parameters.part_holes_mode != 0);
                 _finishedRounds = b + 1 < _batches.Count ? rounds_done : 0;
             }
             Finish();
