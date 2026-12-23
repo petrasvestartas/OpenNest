@@ -20,6 +20,7 @@ from mcp import MCPError
 from mcp import StdioServerParameters
 
 pytestmark = pytest.mark.anyio
+MARK = f"OPENNEST_TEST_RUN={os.getpid()}"  # in the environment of every process started here
 JOB = {"parts": PARTS, "sheets": SHEETS, "spacing": 3, "sheet_margin": 5, "units": "mm", "time_limit": 4}
 # 200 different wavy parts keep every solver busy for longer than the tests wait
 HEAVY = {
@@ -31,7 +32,7 @@ HEAVY = {
 
 @asynccontextmanager
 async def connect(cwd=None):
-    async with Client(StdioServerParameters(command=sys.executable, args=["-m", "opennest_mcp"], cwd=cwd)) as client:
+    async with Client(StdioServerParameters(command=sys.executable, args=["-m", "opennest_mcp"], cwd=cwd, env=dict([MARK.split("=")]))) as client:
         yield client
 
 
@@ -51,12 +52,24 @@ def pictures(result) -> list[bytes]:
     return [base64.b64decode(c.data) for c in result.content if c.type == "image" and c.mime_type == "image/png"]
 
 
+async def wait_for_workers(running: bool, seconds: float = 20) -> None:
+    if sys.platform != "linux":
+        return await anyio.sleep(1)
+    with anyio.fail_after(seconds):
+        while bool(workers()) != running:
+            await anyio.sleep(0.05)
+
+
+def parent(pid: int) -> int:
+    return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+
+
 def workers() -> list[int]:
-    """Solver processes of this user that run now (Linux only)."""
+    """Solver processes started by this test run (Linux only). Others on the computer do not count."""
     found = []
     for path in Path("/proc").glob("[0-9]*/cmdline"):
         try:
-            if b"opennest_mcp.worker" in path.read_bytes():
+            if b"opennest_mcp.worker" in path.read_bytes() and MARK.encode() in path.with_name("environ").read_bytes():
                 found.append(int(path.parent.name))
         except OSError:
             pass
@@ -98,7 +111,7 @@ async def test_input_order_and_reasons():
         job = {"parts": parts, "sheets": [{"width": 500, "height": 400}], "time_limit": 3, "input_order": True, "picture": False}
         result = await call(client, "nest", job)
         data = result.structured_content
-        assert data["solver"] == "nfp" and not pictures(result)
+        assert data["solver"] == "nfp" and not pictures(result) and data["placed"] > 2
         reasons = {n["part"]: n["reason"] for n in data["not_placed"]}
         assert "Too large" in reasons[3] and "2000" in reasons[3] and "No room left" in reasons[2]
         assert "input order" in await error(client, "nest", job | {"solver": "collision"})
@@ -235,12 +248,13 @@ async def test_time_limit_holds():
 
 async def test_cancel_stops_the_solver():
     async with connect() as client:
-        before = set(workers())
-        with anyio.move_on_after(3):
-            await client.call_tool("nest", HEAVY | {"solver": "collision", "time_limit": 120})
-            pytest.fail("it should still be running")
-        await anyio.sleep(1)
-        assert not set(workers()) - before
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(client.call_tool, "nest", HEAVY | {"solver": "collision", "time_limit": 120})
+            await wait_for_workers(True)
+            await anyio.sleep(2)
+            assert workers() or sys.platform != "linux", "it should still be running"
+            tasks.cancel_scope.cancel()
+        await wait_for_workers(False)
         started = time.monotonic()  # the next call does not wait for the old one
         await call(client, "nest", JOB | {"time_limit": 1, "solver": "nfp"})
         assert time.monotonic() - started < 10
@@ -248,8 +262,6 @@ async def test_cancel_stops_the_solver():
 
 @pytest.mark.skipif(sys.platform != "linux", reason="looks into /proc")
 async def test_solver_ends_with_the_server():
-    before = set(workers())
-
     async def lost_call(client):
         with pytest.raises(MCPError):
             await client.call_tool("nest", HEAVY | {"solver": "nfp", "time_limit": 120})
@@ -257,13 +269,10 @@ async def test_solver_ends_with_the_server():
     async with connect() as client:
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(lost_call, client)
-            await anyio.sleep(3)
-            new = set(workers()) - before
-            assert new
-            server = int(Path(f"/proc/{next(iter(new))}/stat").read_text().split()[3])
-            os.kill(server, 9)
-            await anyio.sleep(1)
-            assert not set(workers()) - before
+            await wait_for_workers(True)
+            await anyio.sleep(2)
+            os.kill(parent(workers()[0]), 9)
+            await wait_for_workers(False)
 
 
 async def test_threads():
@@ -272,11 +281,12 @@ async def test_threads():
         pytest.skip("looks into /proc")
     async with connect() as client:
         for solver in ("nfp", "collision", "constructive"):
-            before, most = set(workers()), 0.0
+            most = 0.0
             async with anyio.create_task_group() as tasks:
                 tasks.start_soon(client.call_tool, "nest", HEAVY | {"solver": solver, "time_limit": 5, "threads": 2, "picture": False})
-                await anyio.sleep(2)
-                worker = next(iter(set(workers()) - before))
+                await wait_for_workers(True)
+                await anyio.sleep(1)
+                worker = workers()[0]
 
                 def cpu(worker=worker):
                     fields = Path(f"/proc/{worker}/stat").read_text().rsplit(")", 1)[1].split()

@@ -22,7 +22,7 @@ from .job import Ring
 from .job import move
 
 WRITABLE = (".svg", ".dxf", ".pb", ".json", ".png")
-PALETTE = ("#4E79A7", "#F28E2B", "#59A14F", "#E15759", "#76B7B2", "#EDC948", "#B07AA1", "#9C755F", "#FF9DA7", "#86BC86", "#A0CBE8", "#D4A6C8")
+PART, SHEET, LINE, LIGHT = "#010101", "#F4F4F4", "#333333", "#FFFFFF"  # parts are black shapes with a light edge
 MAX_PICTURED = 12
 
 # ---------------------------------------------------------------------------------------------------- picture
@@ -46,7 +46,7 @@ class _Canvas:
     def at(self, p: tuple[float, float]) -> tuple[float, float]:
         return ((p[0] - self.x0) * self.scale + self.pad) * self.OVER, ((self.y1 - p[1]) * self.scale + self.pad + self.top) * self.OVER
 
-    def ring(self, ring: Ring, fill: str | None, line: str = "#333333", width: float = 1.0) -> None:
+    def ring(self, ring: Ring, fill: str | None, line: str = LINE, width: float = 1.0) -> None:
         points = [self.at(p) for p in ring]
         if fill:
             self.draw.polygon(points, fill=fill)
@@ -81,7 +81,7 @@ def _label_spot(outline: Ring, holes: list[Ring]) -> tuple[tuple[float, float], 
 
 
 def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850) -> bytes:
-    """All sheets in use, parts numbered and coloured by kind."""
+    """All sheets in use, parts numbered by kind."""
     use = layout.sheet_use(job, placed)
     shown = use[:MAX_PICTURED]
     if not shown:
@@ -98,22 +98,24 @@ def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850
     for k, u in enumerate(shown):
         dx, dy = (k % columns) * (cell_w + gap), -(k // columns + 1) * (cell_h + gap)
         sheet = job.sheets[u.sheet - 1]
-        canvas.ring([(x + dx, y + dy) for x, y in sheet.outline], "#F1F1EE", "#222222", 1.6)
+        canvas.ring([(x + dx, y + dy) for x, y in sheet.outline], SHEET, LINE, 1.0)
         for hole in sheet.holes:
-            canvas.ring([(x + dx, y + dy) for x, y in hole], "#C9C9C4", "#222222", 1.0)
+            canvas.ring([(x + dx, y + dy) for x, y in hole], LIGHT, LINE, 1.0)
         here = [p for p in placed if p.sheet == u.sheet - 1]
         for p in sorted(here, key=lambda p: -_box_area(job.parts[p.part].outline)):  # parts in holes come last
             part = job.parts[p.part]
-            canvas.ring(move(part.outline, p, dx, dy), PALETTE[p.part % len(PALETTE)], width=0.8)
+            canvas.ring(move(part.outline, p, dx, dy), PART, LIGHT, 0.8)
             for hole in part.holes:
-                canvas.ring(move(hole, p, dx, dy), "#F1F1EE", width=0.8)
+                canvas.ring(move(hole, p, dx, dy), SHEET, SHEET, 0.8)
+        for ring in [sheet.outline, *sheet.holes]:  # again, parts on the edge have covered it
+            canvas.ring([(x + dx, y + dy) for x, y in ring], None)
         for p in here:
             part = job.parts[p.part]
             for mark in part.marks:
-                canvas.curve(move(mark, p, dx, dy), "#FFFFFF", 0.8)
+                canvas.curve(move(mark, p, dx, dy), LIGHT, 1.3)
             spot, room = _label_spot(part.outline, part.holes)
             if room * canvas.scale > 7:
-                canvas.text(move([spot], p, dx, dy)[0], str(p.part + 1), min(16.0, room * canvas.scale * 0.9))
+                canvas.text(move([spot], p, dx, dy)[0], str(p.part + 1), min(16.0, room * canvas.scale * 0.9), LIGHT)
         title = f"Sheet {u.sheet}: {u.parts} parts, {u.used_percent:g} % used"
         if k == len(shown) - 1 and len(use) > len(shown):
             title += f"  (+ {len(use) - len(shown)} more sheets)"
@@ -135,17 +137,20 @@ def picture_of_drawing(arranged: Arranged, width: int = 1100, height: int = 850)
     box = min(x for x, _ in points), min(y for _, y in points), max(x for x, _ in points), max(y for _, y in points)
     canvas = _Canvas(box, width, height)
     for ring in sheets:
-        canvas.ring(ring, "#F1F1EE", "#222222", 1.6)
-    for i, part in enumerate(arranged.parts):
-        canvas.ring(part.outline, PALETTE[i % len(PALETTE)], width=0.8)
+        canvas.ring(ring, SHEET, LINE, 1.0)
+    boxes = [(min(x for x, _ in r), min(y for _, y in r), max(x for x, _ in r), max(y for _, y in r)) for r in sheets]
+    for part in sorted(arranged.parts, key=lambda p: -_box_area(p.outline)):  # parts in holes come last
+        x, y = part.outline[0]
+        on_sheet = any(b[0] <= x <= b[2] and b[1] <= y <= b[3] for b in boxes)
+        canvas.ring(part.outline, PART, LIGHT, 0.8)
         for hole in part.holes:
-            canvas.ring(hole, "#FFFFFF", width=0.8)
+            canvas.ring(hole, *[SHEET if on_sheet else LIGHT] * 2, 0.8)
         for mark in part.marks:
-            canvas.curve(mark, "#FFFFFF", 0.8)
+            canvas.curve(mark, LIGHT, 1.3)
     for i, part in enumerate(arranged.parts):
         spot, room = _label_spot(part.outline, part.holes)
         if room * canvas.scale > 6:
-            canvas.text(spot, str(i + 1), min(16.0, room * canvas.scale * 0.9))
+            canvas.text(spot, str(i + 1), min(16.0, room * canvas.scale * 0.9), LIGHT)
     for problem in arranged.problems[: layout.MAX_PROBLEMS]:
         x, y = canvas.at((problem.near[0], problem.near[1]))
         r = 9 * canvas.OVER

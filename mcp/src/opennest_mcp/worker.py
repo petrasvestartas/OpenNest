@@ -17,13 +17,19 @@ def main() -> None:
     answer = os.fdopen(os.dup(1), "w", encoding="utf-8")
     os.dup2(2, 1)  # everything else that is printed goes to stderr
     sys.stdout = sys.stderr
-    line = sys.stdin.readline()
+    # Read commands from a copy of stdin and leave an empty one in its place: on Windows, a library that is loaded while
+    # a thread waits for input on stdin would wait as well, until the next command.
+    commands = os.fdopen(os.dup(0), encoding="utf-8")
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)
+    os.close(empty)
+    line = commands.readline()
     if not line:
         return
     stop = threading.Event()
 
     def listen() -> None:
-        for command in sys.stdin:
+        for command in commands:
             if command.strip() == "cancel":
                 stop.set()
         os._exit(3)
