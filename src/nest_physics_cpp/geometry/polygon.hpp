@@ -7,6 +7,7 @@
 #include "surrogate.hpp"
 #include <deque>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace nest_physics {
 
@@ -213,27 +214,57 @@ inline std::vector<usize> convex_hull_indices(const Polygon& shape) {
 // cannot represent the node midpoints. Shapes that find a pole at the first depth are unaffected.
 constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
 
+// What a node centre knows about the outline alone: inside or not, and the distance to the nearest edge. It costs
+// one pass over all edges and does not depend on the poles found so far, so the searches for the poles of one part
+// (48 by default, all over the same tree of squares) share it: PoleSearchMemo keeps it per node. A node is named by
+// its path from the root (1, then 4 x parent + quadrant); the squares of a path are always the same floats.
+struct OutlineAtPoint {
+    bool inside;
+    f32 dist_to_border;
+
+    static OutlineAtPoint measure(const Polygon& poly, const Point& p) {
+        // Smallest distance to an edge: one square root of the smallest squared distance. The square root is
+        // monotone and correctly rounded, so this is the value the smallest of the single roots would be.
+        f32 sq_dist_to_border = F32_MAX;
+        for (usize i = 0; i < poly.n_vertices(); ++i)
+            sq_dist_to_border = min_f(sq_dist_to_border, sq_distance_to(poly.edge(i), p));
+        return {collides(poly, p), min_f(F32_MAX, std::sqrt(sq_dist_to_border))};
+    }
+};
+
+struct PoleSearchMemo {
+    // An outline of a few edges is measured faster than it is looked up.
+    static constexpr usize MIN_VERTICES = 8;
+    std::unordered_map<uint64_t, OutlineAtPoint> of_node;
+
+    OutlineAtPoint at(uint64_t path, const Polygon& poly, const Point& ctr) {
+        auto it = of_node.find(path);
+        if (it != of_node.end()) return it->second;
+        const OutlineAtPoint m = OutlineAtPoint::measure(poly, ctr);
+        of_node.emplace(path, m);
+        return m;
+    }
+};
+
 struct POINode {
     usize level;
     Rect bbox;
     f32 radius;
     f32 distance;
+    uint64_t path;
 
-    POINode(const Rect& bbox_, usize level_, const Polygon& poly, const std::vector<Circle>& poles)
-        : level(level_), bbox(bbox_) {
+    POINode(const Rect& bbox_, usize level_, const Polygon& poly, const std::vector<Circle>& poles,
+            PoleSearchMemo* memo = nullptr, uint64_t path_ = 1)
+        : level(level_), bbox(bbox_), path(path_) {
         radius = bbox.diameter() / 2.0f;
         Point ctr = bbox.centroid();
-        bool centroid_inside = collides(poly, ctr);
+        const OutlineAtPoint outline = memo ? memo->at(path, poly, ctr) : OutlineAtPoint::measure(poly, ctr);
+        bool centroid_inside = outline.inside;
         if (centroid_inside)
             for (const auto& c : poles)
                 if (collides(c, ctr)) { centroid_inside = false; break; }
 
-        // Smallest distance to an edge: one square root of the smallest squared distance. The square root is
-        // monotone and correctly rounded, so this is the value the smallest of the single roots would be.
-        f32 sq_dist_to_border = F32_MAX;
-        for (usize i = 0; i < poly.n_vertices(); ++i)
-            sq_dist_to_border = min_f(sq_dist_to_border, sq_distance_to(poly.edge(i), ctr));
-        f32 dist_to_border = min_f(F32_MAX, std::sqrt(sq_dist_to_border));
+        f32 dist_to_border = outline.dist_to_border;
         for (const auto& c : poles)
             dist_to_border = min_f(dist_to_border, separation_distance(c, ctr).second);
 
@@ -246,17 +277,18 @@ struct POINode {
         const Point m = bbox.centroid();
         return bbox.x_min < m.x && m.x < bbox.x_max && bbox.y_min < m.y && m.y < bbox.y_max;
     }
-    std::array<POINode, 4> split(const Polygon& poly, const std::vector<Circle>& poles) const {
+    std::array<POINode, 4> split(const Polygon& poly, const std::vector<Circle>& poles, PoleSearchMemo* memo) const {
         auto qd = bbox.quadrants();
-        return {POINode(qd[0], level - 1, poly, poles), POINode(qd[1], level - 1, poly, poles),
-                POINode(qd[2], level - 1, poly, poles), POINode(qd[3], level - 1, poly, poles)};
+        return {POINode(qd[0], level - 1, poly, poles, memo, 4 * path + 0), POINode(qd[1], level - 1, poly, poles, memo, 4 * path + 1),
+                POINode(qd[2], level - 1, poly, poles, memo, 4 * path + 2), POINode(qd[3], level - 1, poly, poles, memo, 4 * path + 3)};
     }
 };
 
-inline std::optional<Circle> search_pole(const Polygon& shape, const std::vector<Circle>& poles, usize depth) {
+inline std::optional<Circle> search_pole(const Polygon& shape, const std::vector<Circle>& poles, usize depth,
+                                         PoleSearchMemo* memo = nullptr) {
     Rect square_bbox = shape.bbox.inflate_to_square();
     std::deque<POINode> queue;
-    queue.emplace_back(square_bbox, depth, shape, poles);
+    queue.emplace_back(square_bbox, depth, shape, poles, memo);
     std::optional<Circle> best;
     auto best_dist = [&]() -> f32 { return best ? best->radius : 0.0f; };
 
@@ -266,7 +298,7 @@ inline std::optional<Circle> search_pole(const Polygon& shape, const std::vector
         if (node.distance > best_dist())
             best = Circle::try_new(node.bbox.centroid(), node.distance);
         if (node.distance_upperbound() > best_dist() && node.can_split()) {
-            auto children = node.split(shape, poles);
+            auto children = node.split(shape, poles, memo);
             for (auto& ch : children) queue.push_back(ch);
         }
     }
@@ -283,10 +315,12 @@ inline std::vector<Circle> generate_surrogate_poles(const Polygon& shape,
                                                     const std::array<std::pair<usize, f32>, N_POLE_LIMITS>& n_pole_limits) {
     std::vector<Circle> all_poles = {shape.poi};
     f32 total_pole_area = shape.poi.area();
+    PoleSearchMemo memo_store;
+    PoleSearchMemo* memo = shape.n_vertices() >= PoleSearchMemo::MIN_VERTICES ? &memo_store : nullptr;
     while (true) {
         // The extra poles are optional: a thin shape can run out of room for them before a limit is reached.
         // (Throwing here made build_part drop the whole part as unplaceable.)
-        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0]);
+        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0], memo);
         if (!next) break;
         total_pole_area += next->area();
         all_poles.push_back(*next);

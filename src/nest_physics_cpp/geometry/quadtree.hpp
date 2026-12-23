@@ -139,6 +139,7 @@ struct QuadtreePartial {
 
     static QuadtreePartial from_entire_shape(const Polygon& shape) {
         QuadtreePartial p;
+        p.edges.reserve(shape.n_vertices());
         for (usize i = 0; i < shape.n_vertices(); ++i) p.edges.push_back(shape.edge(i));
         p.ff_bbox = shape.bbox;
         return p;
@@ -212,7 +213,7 @@ struct QuadtreeObstacle {
                 h.qt_bbox = quadrants[i]; h.okey = okey; h.entity = entity;
                 if (i == enclosed) { h.presence = presence; h.partial = partial; }
                 else h.presence = QuadtreePresence::None;
-                out[i] = h;
+                out[i] = std::move(h);      // moved, here and below: an entry owns its list of edges
             }
             return out;
         }
@@ -226,7 +227,7 @@ struct QuadtreeObstacle {
                 QuadtreeObstacle h;
                 h.qt_bbox = q; h.okey = okey; h.entity = entity; h.presence = QuadtreePresence::Partial;
                 h.partial = QuadtreePartial::from_parent(*partial, std::move(colliding));
-                constricted[i] = h;
+                constricted[i] = std::move(h);
             }
         }
         for (int i = 0; i < 4; ++i) {
@@ -250,10 +251,10 @@ struct QuadtreeObstacle {
             }
             QuadtreeObstacle h;
             h.qt_bbox = quadrant; h.okey = okey; h.entity = entity; h.presence = pres;
-            constricted[i] = h;
+            constricted[i] = std::move(h);
         }
         std::array<QuadtreeObstacle, 4> out;
-        for (int i = 0; i < 4; ++i) out[i] = *constricted[i];
+        for (int i = 0; i < 4; ++i) out[i] = std::move(*constricted[i]);
         return out;
     }
 };

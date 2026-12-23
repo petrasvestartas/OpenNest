@@ -68,6 +68,13 @@ def write_jobs(OUT, SP):
         w = 3.0 * a / h + 2.0 * max(math.dist(p["outer"][0], q) for p in parts for q in p["outer"])
         nrot = max(p["rot"] for p in parts) or 32
         save(f"strip_{inst}", parts, [S(rect(w, h))], fit_mode=1, num_rotations=nrot, group="strip", strip=True)
+    # the same strips with free rotation: the only fair comparison with June 2026, which had no rotation limits
+    for inst in ["albano", "trousers", "swim", "shirts"]:
+        parts, h = sparrow(inst)
+        parts = [dict(p, rot=0) for p in parts]
+        a = sum(area(p["outer"]) for p in parts)
+        w = 3.0 * a / h + 2.0 * max(math.dist(p["outer"][0], q) for p in parts for q in p["outer"])
+        save(f"stripfree_{inst}", parts, [S(rect(w, h))], fit_mode=1, group="strip", strip=True)
     # the same public parts on real sheets (fewest sheets): sheet = strip height x 0.45 of the strip-area length
     for inst, frac in [("shirts", 0.45), ("trousers", 0.40), ("dagli", 0.45)]:
         parts, h = sparrow(inst); a = sum(area(p["outer"]) for p in parts)
