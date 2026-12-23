@@ -1,0 +1,14 @@
+{
+  "name": "opennest",
+  "description": "OpenNest: nest parts on sheets from Claude",
+  "owner": { "name": "Petras Vestartas", "url": "https://github.com/petrasvestartas" },
+  "plugins": [
+    {
+      "name": "opennest",
+      "source": "./mcp/plugin",
+      "description": "Nest parts on sheets with little waste: DXF, SVG or plain shapes in, checked layout and picture out",
+      "category": "design",
+      "keywords": ["nesting", "laser cutting", "cnc", "dxf", "svg"]
+    }
+  ]
+}
