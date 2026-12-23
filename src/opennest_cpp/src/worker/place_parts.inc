@@ -20,6 +20,84 @@ static bool sameShape(const NFP& a, const NFP& b) {
     return true;
 }
 
+// Debug print (env NFP_VERIFY_PLACE=1): the reference point of the chosen position must lie ON the union of the
+// no-fit polygons (contact) or outside. Strictly inside means the part overlaps a placed part; then the union is
+// printed too.
+static void reportPlacement(const NFP& part, const PlacementItem& position, const Clipper2Lib::Paths64& unionOfNfps,
+                            size_t placedBefore, double clipperScale) {
+    Clipper2Lib::Point64 refPt(
+        static_cast<int64_t>(std::llround((part[0].x + position.x) * clipperScale)),
+        static_cast<int64_t>(std::llround((part[0].y + position.y) * clipperScale)));
+    int winding = 0;
+    bool onBoundary = false;
+    for (auto& pth : unionOfNfps) {
+        auto rIn = Clipper2Lib::PointInPolygon(refPt, pth);
+        if (rIn == Clipper2Lib::PointInPolygonResult::IsOn) { onBoundary = true; break; }
+        if (rIn == Clipper2Lib::PointInPolygonResult::IsInside)
+            winding += Clipper2Lib::Area(pth) > 0 ? 1 : -1;
+    }
+    std::cerr << "[NFP_VERIFY_PLACE] place id=" << part.Id
+              << " src=" << part.source.value_or(-1)
+              << " rot=" << part.Rotation
+              << " pos=(" << position.x << "," << position.y << ")"
+              << " placed_before=" << placedBefore
+              << " unionPaths=" << unionOfNfps.size()
+              << " refPt=" << (onBoundary ? "ON" : (winding != 0 ? "INSIDE" : "OUT"))
+              << "\n";
+    if (!onBoundary && winding != 0) {
+        std::cerr << "[NFP_VERIFY_PLACE] BUG: part src=" << part.source.value_or(-1)
+                  << " rot=" << part.Rotation
+                  << " placed STRICTLY INSIDE combined NFP at (" << position.x
+                  << ", " << position.y << "), placed_count=" << placedBefore
+                  << ", union paths=" << unionOfNfps.size() << "\n";
+        for (auto& pth : unionOfNfps) {
+            std::cerr << "  union path area=" << (Clipper2Lib::Area(pth) /
+                         (clipperScale * clipperScale)) << ":";
+            for (auto& pt : pth)
+                std::cerr << " " << (pt.x / clipperScale) << ","
+                          << (pt.y / clipperScale);
+            std::cerr << "\n";
+        }
+        std::cerr << "  ref point: " << (part[0].x + position.x) << ","
+                  << (part[0].y + position.y) << "\n";
+    }
+}
+
+// Debug print (env NFP_VERIFY_OVERLAP=1): every pair of placed outlines that overlaps, with its no-fit polygon.
+static void reportOverlaps(NfpWorker& worker, const std::vector<std::shared_ptr<NFP>>& placed, const std::vector<PlacementItem>& placements) {
+    for (size_t a = 0; a < placed.size(); a++) {
+        for (size_t b = a + 1; b < placed.size(); b++) {
+            Clipper2Lib::Paths64 pa{ClipperUtil::ScaleUpPathsShifted(*placed[a], 1e4, placements[a].x, placements[a].y)};
+            Clipper2Lib::Paths64 pb{ClipperUtil::ScaleUpPathsShifted(*placed[b], 1e4, placements[b].x, placements[b].y)};
+            double ia = 0;
+            for (auto& q : Clipper2Lib::Intersect(pa, pb, Clipper2Lib::FillRule::NonZero))
+                ia += std::fabs(Clipper2Lib::Area(q)) / 1e8;
+            if (ia > 1e-3) {
+                std::cerr << "[NFP_VERIFY_OVERLAP] area=" << ia << " A(order " << a << ") src=" << placed[a]->source.value_or(-1)
+                          << " rot=" << placed[a]->Rotation << " at (" << placements[a].x << "," << placements[a].y << ")"
+                          << "  B(order " << b << ") src=" << placed[b]->source.value_or(-1) << " rot=" << placed[b]->Rotation
+                          << " at (" << placements[b].x << "," << placements[b].y << ")\n";
+                auto nf = worker.getOuterNfp(*placed[a], *placed[b], 0);
+                if (nf) {
+                    std::cerr << "  nfp(A,B) outer:";
+                    for (auto& pt : nf->Points) std::cerr << " " << pt.x << "," << pt.y;
+                    std::cerr << "\n  children=" << nf->children.size() << "  B[0]=" << (*placed[b])[0].x << "," << (*placed[b])[0].y << "\n";
+                    for (auto& ch : nf->children) {
+                        std::cerr << "   child lobe=" << ch->forbiddenLobe << ":";
+                        for (auto& pt : ch->Points) std::cerr << " " << pt.x << "," << pt.y;
+                        std::cerr << "\n";
+                    }
+                }
+                std::cerr << "  A:";
+                for (auto& pt : placed[a]->Points) std::cerr << " " << pt.x << "," << pt.y;
+                std::cerr << "\n  B:";
+                for (auto& pt : placed[b]->Points) std::cerr << " " << pt.x << "," << pt.y;
+                std::cerr << "\n";
+            }
+        }
+    }
+}
+
 // `drawn` turned by `degrees`, with what the search knows about the part `like`. A candidate angle (whole = false)
 // carries neither the lock of its gene nor the placement policy: both are read from the part as the individual
 // brought it.
@@ -773,48 +851,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             if (!hasPosition) profCount(kStepsNoPosition);
 
             if (hasPosition) {
-                // Debug guard (env NFP_VERIFY_PLACE=1): the winning position's reference point
-                // must lie ON the combined-NFP boundary (contact) or outside — strictly inside
-                // means the part overlaps an already-placed part. Dumps the offending geometry.
-                if (std::getenv("NFP_VERIFY_PLACE") != nullptr) {
-                    const Clipper2Lib::Paths64& winnerCombinedNfp = candResults[winnerCi].combinedNfp;
-                    Clipper2Lib::Point64 refPt(
-                        static_cast<int64_t>(std::llround(((*winnerPart)[0].x + position.x) * config.clipperScale)),
-                        static_cast<int64_t>(std::llround(((*winnerPart)[0].y + position.y) * config.clipperScale)));
-                    int winding = 0;
-                    bool onBoundary = false;
-                    for (auto& pth : winnerCombinedNfp) {
-                        auto rIn = Clipper2Lib::PointInPolygon(refPt, pth);
-                        if (rIn == Clipper2Lib::PointInPolygonResult::IsOn) { onBoundary = true; break; }
-                        if (rIn == Clipper2Lib::PointInPolygonResult::IsInside)
-                            winding += Clipper2Lib::Area(pth) > 0 ? 1 : -1;
-                    }
-                    std::cerr << "[NFP_VERIFY_PLACE] place id=" << winnerPart->Id
-                              << " src=" << winnerPart->source.value_or(-1)
-                              << " rot=" << winnerPart->Rotation
-                              << " pos=(" << position.x << "," << position.y << ")"
-                              << " placed_before=" << placed.size()
-                              << " unionPaths=" << winnerCombinedNfp.size()
-                              << " refPt=" << (onBoundary ? "ON" : (winding != 0 ? "INSIDE" : "OUT"))
-                              << "\n";
-                    if (!onBoundary && winding != 0) {
-                        std::cerr << "[NFP_VERIFY_PLACE] BUG: part src=" << winnerPart->source.value_or(-1)
-                                  << " rot=" << winnerPart->Rotation
-                                  << " placed STRICTLY INSIDE combined NFP at (" << position.x
-                                  << ", " << position.y << "), placed_count=" << placed.size()
-                                  << ", union paths=" << winnerCombinedNfp.size() << "\n";
-                        for (auto& pth : winnerCombinedNfp) {
-                            std::cerr << "  union path area=" << (Clipper2Lib::Area(pth) /
-                                         (config.clipperScale * config.clipperScale)) << ":";
-                            for (auto& pt : pth)
-                                std::cerr << " " << (pt.x / config.clipperScale) << ","
-                                          << (pt.y / config.clipperScale);
-                            std::cerr << "\n";
-                        }
-                        std::cerr << "  ref point: " << ((*winnerPart)[0].x + position.x) << ","
-                                  << ((*winnerPart)[0].y + position.y) << "\n";
-                    }
-                }
+                if (std::getenv("NFP_VERIFY_PLACE") != nullptr)
+                    reportPlacement(*winnerPart, position, candResults[winnerCi].combinedNfp, placed.size(), config.clipperScale);
 
                 // Cache EVERY valid candidate's union (not just the winner): each union
                 // covers placed[0..size-1] for its (source, rotation) key, so duplicate-
@@ -852,40 +890,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             compactPlacements(placed, placements, *sheet, config);
         }
 
-        // Debug guard (env NFP_VERIFY_OVERLAP=1): pairwise intersection area of the placed outlines.
-        if (std::getenv("NFP_VERIFY_OVERLAP") != nullptr) {
-            for (size_t a = 0; a < placed.size(); a++) {
-                for (size_t b = a + 1; b < placed.size(); b++) {
-                    Clipper2Lib::Paths64 pa{ClipperUtil::ScaleUpPathsShifted(*placed[a], 1e4, placements[a].x, placements[a].y)};
-                    Clipper2Lib::Paths64 pb{ClipperUtil::ScaleUpPathsShifted(*placed[b], 1e4, placements[b].x, placements[b].y)};
-                    double ia = 0;
-                    for (auto& q : Clipper2Lib::Intersect(pa, pb, Clipper2Lib::FillRule::NonZero))
-                        ia += std::fabs(Clipper2Lib::Area(q)) / 1e8;
-                    if (ia > 1e-3) {
-                        std::cerr << "[NFP_VERIFY_OVERLAP] area=" << ia << " A(order " << a << ") src=" << placed[a]->source.value_or(-1)
-                                  << " rot=" << placed[a]->Rotation << " at (" << placements[a].x << "," << placements[a].y << ")"
-                                  << "  B(order " << b << ") src=" << placed[b]->source.value_or(-1) << " rot=" << placed[b]->Rotation
-                                  << " at (" << placements[b].x << "," << placements[b].y << ")\n";
-                        auto nf = getOuterNfp(*placed[a], *placed[b], 0);
-                        if (nf) {
-                            std::cerr << "  nfp(A,B) outer:";
-                            for (auto& pt : nf->Points) std::cerr << " " << pt.x << "," << pt.y;
-                            std::cerr << "\n  children=" << nf->children.size() << "  B[0]=" << (*placed[b])[0].x << "," << (*placed[b])[0].y << "\n";
-                            for (auto& ch : nf->children) {
-                                std::cerr << "   child lobe=" << ch->forbiddenLobe << ":";
-                                for (auto& pt : ch->Points) std::cerr << " " << pt.x << "," << pt.y;
-                                std::cerr << "\n";
-                            }
-                        }
-                        std::cerr << "  A:";
-                        for (auto& pt : placed[a]->Points) std::cerr << " " << pt.x << "," << pt.y;
-                        std::cerr << "\n  B:";
-                        for (auto& pt : placed[b]->Points) std::cerr << " " << pt.x << "," << pt.y;
-                        std::cerr << "\n";
-                    }
-                }
-            }
-        }
+        if (std::getenv("NFP_VERIFY_OVERLAP") != nullptr) reportOverlaps(*this, placed, placements);
 
         // Recompute minwidth/minarea after compaction
         const bool ownFitnessWeight = !std::isnan(config.fitnessHeightWeight) && !config.faithful;
