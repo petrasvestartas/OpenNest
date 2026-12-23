@@ -1,28 +1,10 @@
 # NestOptions
 
-Sets the options of [OpenNest2](opennest2.md), [OpenNestCollision](opennest_collision.md) and
-[OpenNestConstructive](opennest_constructive.md) from the canvas.
-
-Wire its output into the **Options** input of the solver. A wired option wins over the row on the component.
-
-## Example
+Sets the options of a solver from the canvas. A wired option wins over the same option on the component.
 
 --8<-- "player_nest_options.html"
 
-- [⬇ small_nest_options.ghx](files/nest_options/small_nest_options.ghx) (Grasshopper 1), the example above
-- [⬇ small_nest_options.ghz](files/examples_gh2/nest_options/small_nest_options.ghz) (Grasshopper 2), the example above
-- [⬇ nest_options.ghx](files/nest_options/nest_options.ghx) (Grasshopper 1), the whole example
-
-## What the options change
-
---8<-- "solver_settings.html"
-
-- More **time** helps OpenNestCollision and OpenNestConstructive. OpenNest2 is close to its best after a few **Iterations**.
-- More **Rotations** often do not help.
-- A smaller **gap** saves the most.
-- **Simplify** on [Geometry](geometry.md) makes curved parts much faster: see [Outline detail](outline_detail.md).
-
-## Inputs
+## Inputs { .fold }
 
 The first input chooses the solver. The other inputs change with it.
 
@@ -33,7 +15,7 @@ The first input chooses the solver. The other inputs change with it.
 When Auto is wired to several solvers, or to none, it shows the OpenNest2 options. Changing the solver replaces the inputs
 below, and their wires are lost.
 
-**For OpenNest2**
+### OpenNest2
 
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
@@ -48,7 +30,7 @@ below, and their wires are lost.
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 | **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 
-**For OpenNestCollision**
+### OpenNestCollision
 
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
@@ -62,7 +44,7 @@ below, and their wires are lost.
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
 
-**For OpenNestConstructive**
+### OpenNestConstructive
 
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
@@ -77,15 +59,24 @@ below, and their wires are lost.
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
 | **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 
-## Outputs
+## Outputs { .fold }
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Options** | Text | One line per option, for the solver's **Options** input |
 
-## Without the component
+## What the options change { .fold }
 
-**Options** accepts plain text, so a Panel works too. Write one option per line, as `key value`:
+--8<-- "solver_settings.html"
+
+- More **time** helps OpenNestCollision and OpenNestConstructive. OpenNest2 is close to its best after a few **Iterations**.
+- More **Rotations** often do not help.
+- A smaller **gap** saves the most.
+- **Simplify** on [Geometry](geometry.md) makes curved parts much faster: see [Outline detail](outline_detail.md).
+
+## A panel instead of the component { .fold }
+
+**Options** also takes plain text, one option per line as `key value`:
 
 ```text
 num_of_rotations 8
@@ -93,7 +84,19 @@ placement_type 1
 batch 0
 ```
 
-Keys for OpenNest2: `num_of_rotations`, `placement_type`, `seed`, `mutation`, `population`, `all_rotations`,
-`element_holes`, `batch`, `font`, `input_order`. Keys for OpenNestCollision: `num_of_rotations`, `seed`, `starts`, `element_holes`,
-`poles`, `compact`, `fit`, `batch`, `font`. Keys for OpenNestConstructive: `num_of_rotations`, `extra_angles`, `layout_search`,
-`seed`, `threads`, `element_holes`, `mirror`, `batch`, `font`. The solver warns about lines it does not know.
+- **OpenNest2:** `num_of_rotations`, `placement_type`, `seed`, `mutation`, `population`, `all_rotations`,
+`element_holes`, `batch`, `font`, `input_order`.
+- **OpenNestCollision:** `num_of_rotations`, `seed`, `starts`, `element_holes`,
+`poles`, `compact`, `fit`, `batch`, `font`.
+- **OpenNestConstructive:** `num_of_rotations`, `extra_angles`, `layout_search`,
+`seed`, `threads`, `element_holes`, `mirror`, `batch`, `font`.
+
+The solver warns about lines it does not know.
+
+<div class="files" markdown>
+
+<b>Example</b> [Grasshopper 1](files/nest_options/small_nest_options.ghx){ title="small_nest_options.ghx" } [Grasshopper 2](files/examples_gh2/nest_options/small_nest_options.ghz){ title="small_nest_options.ghz" }
+
+<b>Larger example</b> [Grasshopper 1](files/nest_options/nest_options.ghx){ title="nest_options.ghx" }
+
+</div>

@@ -79,3 +79,6 @@ src/opennest_cpp/out/*
 
 out.svg
 **/out.svg
+
+# Python
+__pycache__/
