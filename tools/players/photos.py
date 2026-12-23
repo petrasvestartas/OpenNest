@@ -91,7 +91,7 @@ if __name__ == "__main__":
     only = sys.argv[2:]
     files = []
     for f in sorted(glob.glob(os.path.join(ROOT, "docs", "assets", "players", "*.json"))):
-        if f.endswith("_gh1.json"):
+        if f.endswith(("_gh1.json", "_gh2.json")):
             continue
         data = json.load(open(f))
         if "nodes" not in data or only and data["id"] not in only:

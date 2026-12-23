@@ -223,6 +223,22 @@ def cut_lines():
 
 
 @example
+def label():
+    ex = Example("label", "label/small_label.ghx", "A name on every part", whole="label/label.ghx")
+    ex.show(1, geo.nested([xy(c) for c in first(ex, "label", "0").all(1, 0, "in")]))
+
+    def names(r, places, layout):
+        lines = [[(p[0], p[1]) for p in c["c"]] for c in r.all(5)]
+        return layout | {"draw": [{"r": lines, "c": "pen"}], "msg": layout["msg"] | {5: r.node(5)["msg"]}}
+    nest(ex, "label", 2, [("Size", 0, {"names": ["Automatic", "30", "80"], "help": "Text height. A part with little room gets a smaller text."})], run=3, sheets=0, uses=(1,), gap=lambda v: 10, edge=lambda v: 5, extend=names)
+    ex.step([0, 1, 2], "A solver, here with nine parts, two of each.")
+    ex.step([5], "**Label** takes the same **Geometry** and the **Transforms** of the solver.")
+    ex.step([4], "**Names**: one per part. Without names, the parts get numbers.", main=5)
+    ex.step([3], "Set **Run** to True.", run=[0], main=2)
+    return ex
+
+
+@example
 def nest_options():
     ex = Example("nest_options", "nest_options/nest_options.ghx", "NestOptions for OpenNest2")
     r = first(ex, "nest_options")

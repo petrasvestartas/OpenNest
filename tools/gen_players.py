@@ -32,7 +32,7 @@ PAGES = {
     "OpenNest1": ("opennest1", "opennest"), "OpenNest2": ("opennest2", "opennest_2"), "OpenNestCollision": ("opennest_collision", "nest_collision"),
     "OpenNestConstructive": ("opennest_constructive", "nest_constructive"), "OpenNest3D": ("opennest3d", None), "NestOptions": ("nest_options", "nest_options"),
     "Geometry": ("geometry", "element"), "Geometry (Surfaces)": ("geometry_srf", "element_surface"), "Geometry (Rhino)": ("geometry_rhino", "element_rhino"),
-    "Sheets": ("sheets", "sheet"), "Sheets (Surfaces)": ("sheets_surfaces", "sheet_surface"), "Merge": ("merge", "merge"), "Cut Lines": ("cut_lines", "cut_lines"),
+    "Sheets": ("sheets", "sheet"), "Sheets (Surfaces)": ("sheets_surfaces", "sheet_surface"), "Merge": ("merge", "merge"), "Cut Lines": ("cut_lines", "cut_lines"), "Label": ("label", "label"),
     "Transform Object": ("transform_guid", "transform_element_rhino"), "Unroll": ("unroll", "unroll"), "Project": ("project", "project"), "Region Slits": ("region_slits", "region_slits"),
     "Rhino Objects": ("rhino_objects", None), "Text": ("text", "text"), "InscribeCircle": ("inscribe_circle", "inscribe_circle"), "Pack Objects": ("pack", "pack_objects"),
     "PCA": ("pca", "pca"), "PackingBoxes": ("bin_packing", "packing_boxes"), "BBoxEdges": ("bbox_edges", "bbox_edges"), "Simplify": ("simplify", "simplify"),
