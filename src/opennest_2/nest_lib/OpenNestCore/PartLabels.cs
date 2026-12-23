@@ -226,7 +226,7 @@ namespace OpenNestCore
 
             public Written(string text)
             {
-                _curves = Typewriter.Regular.Write(text, Point3d.Origin, Vector3d.XAxis, Vector3d.YAxis, 1, 3).ToArray();
+                _curves = Typewriter.Label.Write(text, Point3d.Origin, Vector3d.XAxis, Vector3d.YAxis, 1, 3).ToArray();
                 BoundingBox box = BoundingBox.Empty;
                 foreach (Curve c in _curves) box.Union(c.GetBoundingBox(true));
                 if (!box.IsValid) return;   // no strokes: an empty text or only spaces
