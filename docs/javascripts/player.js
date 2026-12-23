@@ -81,14 +81,14 @@
       this.node = Object.fromEntries(data.nodes.map(n => [n.id, n]));
       for (const s of data.solves) for (const c of s.controls) this.set[c.id] = c.v[c.d];
       this.controls = data.solves.flatMap(s => s.controls.map(c => ({ ...c, solve: s })));
-      this.build(); this.go(0, true);
+      this.build(); this.full(0, true);
     }
     icon(n) { const h = this.data.help[n.nm]; return h?.ic ? `${this.base}icons/${h.ic}.svg` : ''; }
 
     build() {
       const { root, data } = this; root.textContent = ''; root.dataset.on = 'yes'; root.style.minHeight = '';
       root.setAttribute('role', 'group'); root.setAttribute('aria-label', `Interactive example: ${data.title}`);
-      root.append(this.head = el('div', 'ghp-head', `<p class="ghp-count"></p><p class="ghp-say" aria-live="polite"></p><button type="button" class="ghp-ic ghp-wide" title="Large view" aria-label="Large view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>`));
+      root.append(this.head = el('div', 'ghp-head', `<p class="ghp-count"></p><p class="ghp-say" aria-live="polite"></p><div class="ghp-seg ghp-part" role="group" aria-label="Example" hidden></div><button type="button" class="ghp-ic ghp-wide" title="Large view" aria-label="Large view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>`));
       const stage = el('div', 'ghp-stage'); root.append(stage);
       stage.append(this.canvas = el('div', 'ghp-canvas'), this.view = el('div', 'ghp-view'));
       this.canvas.innerHTML = `<svg class="ghp-svg" role="group" aria-label="Grasshopper canvas"><defs><pattern id="grid-${data.id}" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30"/></pattern></defs><g class="cam"><rect class="grid" x="-3000" y="-3000" width="9000" height="9000" fill="url(#grid-${data.id})"/><g class="groups"></g><g class="wires"></g><g class="nodes"></g><path class="drag" d=""/></g></svg><div class="ghp-over"></div><p class="ghp-tag">Grasshopper</p><p class="ghp-note" role="status"></p><div class="ghp-zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Show everything"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div><div class="ghp-card" hidden></div>`;
@@ -101,36 +101,55 @@
       this.g.groups.innerHTML = data.groups.map((g, i) => `<g class="off" data-g="${i}"><rect x="${g.b[0]}" y="${g.b[1]}" width="${g.b[2]}" height="${g.b[3]}" rx="4"/>${g.t ? label(g.b[0] + 6, g.b[1] - 5, g.t, 'gt') : ''}</g>`).join('');
       this.dom = Object.fromEntries([...this.g.nodes.children].map(e => [e.dataset.n, e]));
 
-      this.bar = el('div', 'ghp-bar', `<button type="button" class="ghp-b" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button><button type="button" class="ghp-b ghp-main" data-a="next"></button><button type="button" class="ghp-b" data-a="play"></button><ol class="ghp-dots">${data.steps.map((s, i) => `<li><button type="button" data-s="${i}" aria-label="Step ${i + 1}"></button></li>`).join('')}</ol><button type="button" class="ghp-b ghp-quiet" data-a="again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2-5L5 9M5 4v5h5"/></svg><span>Start again</span></button>`);
+      this.bar = el('div', 'ghp-bar', `<button type="button" class="ghp-b" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button><button type="button" class="ghp-b ghp-main" data-a="next"></button><button type="button" class="ghp-b" data-a="play"></button><ol class="ghp-dots">${data.steps.map((s, i) => `<li><button type="button" data-s="${i}" aria-label="Step ${i + 1}"></button></li>`).join('')}</ol><button type="button" class="ghp-b ghp-quiet" data-a="whole">Show it finished</button>`);
+      this.partBox = q(this.head, '.ghp-part'); if (this.parts().length > 1) { this.partBox.hidden = false; this.partBox.innerHTML = this.parts().map((k, j) => `<button type="button" data-j="${j}">${esc(this.partName(j))}</button>`).join(''); this.partBox.addEventListener('click', e => { const t = e.target.closest('button'); if (t) { this.stop(); this.full(+t.dataset.j); } }); }
       this.laser = el('div', 'ghp-laser'); this.laser.hidden = true;
       this.tryBox = el('div', 'ghp-try');
       root.append(this.laser, this.bar, this.tryBox); this.buildTry();
       root.append(el('p', 'ghp-foot', data.foot));
 
-      this.bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { this.stop(); return this.go(+b.dataset.s); } const a = b.dataset.a; if (a !== 'play') this.stop(); if (a === 'back') this.go(Math.max(0, this.step - 1)); if (a === 'next') this.next(); if (a === 'again') this.go(0); if (a === 'play') this.playing ? this.stop() : this.play(); });
+      this.bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { this.stop(); return this.go(+b.dataset.s); } const a = b.dataset.a; if (a !== 'play') this.stop(); if (a === 'back') this.go(Math.max(this.range(this.partNo())[0], this.step - 1)); if (a === 'next') this.next(); if (a === 'whole') this.full(this.partNo()); if (a === 'play') this.playing ? this.stop() : this.play(); });
       q(this.head, '.ghp-wide').addEventListener('click', () => this.wide());
       this.canvasInput(); this.viewInput();
       root.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!this.card.hidden) return this.hideCard(true); if (this.big) this.wide(); } });
-      this.size = new ResizeObserver(() => { const w = this.canvas.clientWidth; if (w && w !== this.lastW) { this.lastW = w; this.free = false; this.aim(true); this.fitView(true); } }); this.size.observe(this.canvas); this.size.observe(this.view);
+      this.size = new ResizeObserver(() => { const w = this.canvas.clientWidth; if (w && w !== this.lastW) { this.lastW = w; this.free = false; this.tall(); this.aim(true); this.fitView(true); } }); this.size.observe(this.canvas); this.size.observe(this.view);
     }
 
     // ---- state: which components, wires and results exist at a step ----
     step_() { return this.data.steps[this.step]; }
     pending() { return this.step_().w.filter(w => !this.wires.has(w)); }
     toRun() { return (this.step_().run ?? []).filter(k => !this.run.has(k)); }
+    // One complete definition: the whole file, or one of the nests that lie side by side in it, with everything it needs.
+    parts() { return this.data.apart ?? [0]; }
+    partNo() { return Math.max(0, this.parts().findLastIndex(k => k <= this.step)); }
+    range(j) { const p = this.parts(); return [p[j], (p[j + 1] ?? this.data.steps.length) - 1]; }
+    partName(j) { const [a, z] = this.range(j); return (this.data.solves.find((s, k) => { const i = this.stepOf(k); return i >= a && i <= z; })?.name ?? `Example ${j + 1}`).replace(/^\d+\. /, ''); }
+    stepOf(k) { return this.data.solves[k].auto ?? this.data.steps.findIndex(s => (s.run ?? []).includes(k)); }
+    scope(j) {
+      if ((this.scopes ??= {})[j]) return this.scopes[j]; const { steps, wires } = this.data, [a, z] = this.range(j), mine = steps.slice(a, z + 1), set = new Set(mine.flatMap(s => s.add)); mine.forEach(s => s.w.forEach(w => [0, 2].forEach(k => set.add(wires[w][k]))));
+      for (let n = -1; n !== set.size;) { n = set.size; wires.forEach(w => set.has(w[2]) && set.add(w[0])); }
+      return this.scopes[j] = set;
+    }
+    lay(i, done) {   // components, wires and results that exist at step i
+      const { steps, wires } = this.data, j = this.partNo(), [a] = this.range(j), set = this.scope(j); this.placed.clear(); this.wires.clear(); this.run.clear();
+      steps.forEach((s, k) => { if (k > i) return; s.add.forEach(n => set.has(n) && this.placed.add(n)); if (k < i || done) { s.w.forEach(w => set.has(wires[w][0]) && set.has(wires[w][2]) && this.wires.add(w)); if (k >= a) (s.run ?? []).forEach(r => this.run.add(r)); } });
+    }
+    say_(count, text, node) { const ic = node && this.icon(node); this.count.innerHTML = `${ic ? `<img src="${ic}" alt="" width="20" height="20">` : ''}<span>${count}</span>`; this.say.innerHTML = text; }
+    full(j, first) {   // the finished definition with its result
+      this.token = {}; if (this.liveOf || this.liveJob) this.dropLive(); this.whole = true; this.focusRun = null; this.step = this.range(j)[1]; this.free = false; this.lay(this.step, true); this.hideCard(true);
+      this.say_('Finished definition', esc(this.data.title)); if (first) this.skipFly = true; this.refresh(); this.aim(true); this.fitView(first); setTimeout(() => { this.skipFly = false; });
+    }
     go(i, first) {
-      this.token = {}; if (this.liveOf || this.liveJob) this.dropLive(); this.step = i; this.free = false; this.placed.clear(); this.wires.clear(); this.run.clear();
-      this.data.steps.forEach((s, k) => { if (k <= i) s.add.forEach(n => this.placed.add(n)); if (k < i) { s.w.forEach(w => this.wires.add(w)); (s.run ?? []).forEach(r => this.run.add(r)); } });
-      this.hideCard(true); if (this.data.apart?.includes(i)) this.focusRun = null; this.say.innerHTML = this.step_().say; const n = this.node[this.step_().main]; const ic = n && this.icon(n);
-      this.count.innerHTML = `${ic ? `<img src="${ic}" alt="" width="20" height="20">` : ''}<span>Step ${i + 1} of ${this.data.steps.length}</span>`;
-      this.refresh(); this.aim(first); if (first) this.fitView(true);
+      this.token = {}; if (this.liveOf || this.liveJob) this.dropLive(); this.whole = false; this.step = i; this.free = false; this.lay(i);
+      this.hideCard(true); if (this.data.apart?.includes(i)) this.focusRun = null; const [a, z] = this.range(this.partNo());
+      this.say_(`Step ${i - a + 1} of ${z - a + 1}`, this.step_().say, this.node[this.step_().main]); this.refresh(); this.aim(first); if (first) this.fitView(true);
     }
     refresh() {
       this.data.solves.forEach((s, k) => { if (s.auto != null && this.step >= s.auto && this.placed.has(s.node) && this.ready(k)) this.run.add(k); });
-      for (const n of this.data.nodes) { const e = this.dom[n.id], on = this.placed.has(n.id); e.classList.toggle('off', !on); e.setAttribute('tabindex', on ? 0 : -1); e.classList.toggle('new', on && this.step_().add.includes(n.id)); }
+      for (const n of this.data.nodes) { const e = this.dom[n.id], on = this.placed.has(n.id); e.classList.toggle('off', !on); e.setAttribute('tabindex', on ? 0 : -1); e.classList.toggle('new', on && !this.whole && this.step_().add.includes(n.id)); }
       [...this.g.groups.children].forEach((e, i) => e.classList.toggle('off', !this.data.groups[i].m.some(m => this.placed.has(m))));
       const line = (w, cls) => { const [a, ao, b, bi] = this.data.wires[w], d = curve(outAt(this.node[a], ao), inAt(this.node[b], bi)); return `<g class="${cls}" data-h="w${w}" data-w="${w}"><path class="fat" d="${d}"/><path class="line" pathLength="1" d="${d}"/></g>`; };
-      const now = this.step_().w;
+      const now = this.whole ? [] : this.step_().w;
       this.g.wires.innerHTML = this.data.wires.map((_, w) => this.wires.has(w) ? line(w, now.includes(w) ? 'w now' : 'w') : now.includes(w) ? line(w, 'w ghost') : '').join('');
       this.values(); this.grips(); this.buttons(); this.results();
     }
@@ -148,31 +167,34 @@
       this.tryBox.querySelectorAll('button[data-c]').forEach(b => b.setAttribute('aria-checked', String(this.set[b.dataset.c]) === b.dataset.v));
     }
     buttons() {
-      const b = this.bar.querySelector('[data-a=next]'), p = this.pending().length, r = this.toRun().length, last = this.step === this.data.steps.length - 1;
-      b.textContent = p ? (p > 1 ? `Connect ${p} wires` : 'Connect') : r ? 'Run' : last ? 'Finished' : 'Next'; b.disabled = !p && !r && last; b.classList.toggle('done', b.disabled); b.classList.toggle('ready', !p && !last && !r);
-      this.bar.querySelector('[data-a=back]').disabled = !this.step;
-      const play = this.bar.querySelector('[data-a=play]'); play.innerHTML = this.playing ? '<svg viewBox="0 0 24 24"><path class="f" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg><span>Pause</span>' : '<svg viewBox="0 0 24 24"><path class="f" d="M8 5l11 7-11 7z"/></svg><span>Play</span>';
-      this.bar.querySelectorAll('[data-s]').forEach((d, i) => { d.className = i < this.step ? 'past' : i === this.step ? 'here' : ''; i === this.step ? d.setAttribute('aria-current', 'step') : d.removeAttribute('aria-current'); });
-      this.tryBox.classList.toggle('sleep', !this.run.size);
+      const b = this.bar.querySelector('[data-a=next]'), p = this.pending().length, r = this.toRun().length, [a, z] = this.range(this.partNo()), last = this.step === z, play = this.bar.querySelector('[data-a=play]');
+      this.bar.classList.toggle('whole', !!this.whole); b.hidden = this.playing; b.classList.toggle('ghp-main', !this.whole); play.classList.toggle('ghp-main', !!this.whole);
+      b.textContent = this.whole ? 'Build it yourself' : p ? (p > 1 ? `Connect ${p} wires` : 'Connect') : r ? 'Run' : last ? 'Finish' : 'Next';
+      const back = this.bar.querySelector('[data-a=back]'); back.hidden = this.whole || this.playing; back.disabled = this.step === a; this.bar.querySelector('[data-a=whole]').hidden = !!this.whole; this.bar.querySelector('.ghp-dots').hidden = !!this.whole || a === z;
+      play.innerHTML = this.playing ? '<svg viewBox="0 0 24 24"><path class="f" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg><span>Pause</span>' : '<svg viewBox="0 0 24 24"><path class="f" d="M8 5l11 7-11 7z"/></svg><span>Play</span>';
+      this.bar.querySelectorAll('[data-s]').forEach((d, i) => { d.parentNode.hidden = i < a || i > z; d.className = i < this.step ? 'past' : i === this.step ? 'here' : ''; i === this.step ? d.setAttribute('aria-current', 'step') : d.removeAttribute('aria-current'); });
+      this.partBox.querySelectorAll('button').forEach((t, j) => t.setAttribute('aria-pressed', String(j === this.partNo())));
+      this.tryBox.querySelectorAll('.ghp-set').forEach(e => { const i = this.stepOf(+e.dataset.k); e.hidden = i < a || i > z; }); this.tryBox.classList.toggle('sleep', !this.run.size); this.tryBox.hidden = !this.controls.some(c => { const i = this.stepOf(this.data.solves.indexOf(c.solve)); return i >= a && i <= z; });
     }
 
     // ---- connecting ----
     async next() {
+      if (this.whole) return this.go(this.range(this.partNo())[0]);
       const token = this.token;
       for (const w of this.pending()) { await this.connect(w, true); if (this.token !== token) return; }
       if (this.justWired) { this.justWired = false; return this.buttons(); }
       if (this.toRun().length) return this.start();
-      if (this.step < this.data.steps.length - 1) this.go(this.step + 1);
+      this.step < this.range(this.partNo())[1] ? this.go(this.step + 1) : this.full(this.partNo());
     }
-    async connect(w, show) {
+    async connect(w, show, pace) {
       if (this.wires.has(w)) return;
       this.justWired = !!show;
       if (show && !CALM.matches) {
-        const [a, ao, b, bi] = this.data.wires[w], p = outAt(this.node[a], ao), q = inAt(this.node[b], bi), token = this.token, ms = this.pending().length > 4 ? 260 : 520;
+        const [a, ao, b, bi] = this.data.wires[w], p = outAt(this.node[a], ao), q = inAt(this.node[b], bi), token = this.token, ms = pace ?? (this.pending().length > 4 ? 200 : 400);
         await this.tween(ms, t => { if (this.token === token) this.rubber(p, [lerp(p[0], q[0], t), lerp(p[1], q[1], t)]); }); this.rubber(); if (this.token !== token) return;
       }
       this.wires.add(w); this.refresh();
-      if (!this.pending().length) { this.tell(this.toRun().length ? 'Now press Run.' : 'Connected.'); this.aim(); }
+      if (!this.pending().length && !this.playing) { this.tell(this.toRun().length ? 'Now press Run.' : 'Connected.'); this.aim(); }
       if (!show) this.justWired = false;
     }
     rubber(a, b) { this.canvas.querySelector('.drag').setAttribute('d', a ? curve(a, b) : ''); }
@@ -199,12 +221,17 @@
 
     // ---- camera of the canvas ----
     look(c) { this.cam = c; this.g.cam.setAttribute('transform', `translate(${c.x} ${c.y}) scale(${c.k})`); this.put(); }
-    fit([x0, y0, x1, y1], most = 1.35, pad = 16) { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad - 18) / (y1 - y0), most); return { k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 + 9 - k * (y0 + y1) / 2 }; }
-    all() { const on = this.data.nodes.filter(n => this.placed.has(n.id)), b = [1e9, 1e9, -1e9, -1e9]; for (const n of on) { b[0] = Math.min(b[0], n.b[0] - 6); b[1] = Math.min(b[1], n.b[1] - 4); b[2] = Math.max(b[2], n.b[0] + n.b[2] + 6); b[3] = Math.max(b[3], n.b[1] + n.b[3] + 16); } return b; }
-    aim(now) {   // whole graph if it stays readable, otherwise the wires that are asked for with their names
+    fit([x0, y0, x1, y1], most = 1.35, pad = 16) { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad - 24) / (y1 - y0), most); return { k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 + 12 - k * (y0 + y1) / 2 }; }
+    graph(j) { const b = [1e9, 1e9, -1e9, -1e9]; for (const i of this.scope(j)) { const n = this.node[i].b; b[0] = Math.min(b[0], n[0] - 6); b[1] = Math.min(b[1], n[1] - 4); b[2] = Math.max(b[2], n[0] + n[2] + 6); b[3] = Math.max(b[3], n[1] + n[3] + 16); } return b; }
+    all() { return this.graph(this.partNo()); }
+    tall() {   // the canvas is as high as the definition needs at full width
+      if (this.big) { this.canvas.style.height = ''; return; } const w = this.canvas.clientWidth, small = w < 480;
+      this.canvas.style.height = clamp(Math.max(...this.parts().map((_, j) => { const b = this.graph(j); return Math.min((w - 32) / (b[2] - b[0]), 1.35) * (b[3] - b[1]) + 60; })), 260, small ? 340 : 560) + 'px';
+    }
+    aim(now) {   // the whole definition; only when a reader connects by hand and the pins would be too small, the wires that are asked for
       if (!this.canvas.clientWidth) return;
-      let to = this.fit(this.all()); const s = this.step_(), end = this.step === this.data.steps.length - 1 && !s.add.length;
-      if (to.k < .85 && !end) {
+      let to = this.fit(this.all()); const s = this.step_();
+      if (to.k < .5 && !this.whole && !this.playing) {
         const b = [1e9, 1e9, -1e9, -1e9], grow = (x, y, l, r, u = 16) => { b[0] = Math.min(b[0], x - l); b[2] = Math.max(b[2], x + r); b[1] = Math.min(b[1], y - u); b[3] = Math.max(b[3], y + u); };
         const box = n => { grow(n.b[0], n.b[1], 6, n.b[2] + 6, 4); grow(n.b[0], n.b[1] + n.b[3], 6, n.b[2] + 6, 16); };
         // first choice: everything this step is about; on a small screen only the ends of the wires with their names
@@ -312,7 +339,7 @@
     buildTry() {
       const h = this.data.solves.length > 1 && this.data.solves.filter(s => s.controls.length).length > 1; if (!this.controls.length) { this.tryBox.hidden = true; return; }
       const live = this.data.solves.some(s => s.live) && window.OpenNestLive?.supported();
-      this.tryBox.innerHTML = '<p class="ghp-tryt">Change a value</p>' + this.data.solves.map(s => s.controls.length ? `<div class="ghp-set">${h ? `<p class="sub">${esc(s.name ?? '')}</p>` : ''}${s.controls.map(c => `<div class="ghp-c"><span id="${this.data.id}-${c.id}">${esc(c.l)}</span><div role="radiogroup" aria-labelledby="${this.data.id}-${c.id}">${c.v.map((v, i) => `<button type="button" role="radio" data-c="${c.id}" data-v="${v}" aria-checked="false">${esc(c.names?.[i] ?? v)}</button>`).join('')}</div>${c.h ? `<small>${c.h}</small>` : ''}</div>`).join('')}</div>` : '').join('') + (live ? '<div class="ghp-live"><button type="button" class="ghp-b" data-live="1">Solve in the browser, new seed</button><p role="status"></p></div>' : '');
+      this.tryBox.innerHTML = '<p class="ghp-tryt">Change a value</p>' + this.data.solves.map((s, k) => s.controls.length ? `<div class="ghp-set" data-k="${k}">${h && !this.data.apart ? `<p class="sub">${esc(s.name ?? '')}</p>` : ''}${s.controls.map(c => `<div class="ghp-c"><span id="${this.data.id}-${c.id}">${esc(c.l)}</span><div role="radiogroup" aria-labelledby="${this.data.id}-${c.id}">${c.v.map((v, i) => `<button type="button" role="radio" data-c="${c.id}" data-v="${v}" aria-checked="false">${esc(c.names?.[i] ?? v)}</button>`).join('')}</div>${c.h ? `<small>${c.h}</small>` : ''}</div>`).join('')}</div>` : '').join('') + (live ? '<div class="ghp-live"><button type="button" class="ghp-b" data-live="1">Solve in the browser, new seed</button><p role="status"></p></div>' : '');
       this.tryBox.querySelector('[data-live]')?.addEventListener('click', () => this.solveLive()); this.liveNote();
       this.tryBox.addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (!b) return; const c = this.controls.find(c => c.id === b.dataset.c); this.change(c.id, c.v.find(v => String(v) === b.dataset.v)); });
       this.tryBox.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], b = e.target.closest('button[data-c]'); if (!d || !b) return; e.preventDefault(); const s = [...b.parentNode.children], n = s[(s.indexOf(b) + d + s.length) % s.length]; n.focus(); n.click(); });
@@ -333,24 +360,24 @@
     dropLive() { if (this.liveJob) { this.liveJob.stop(); this.liveJob = null; const b = this.tryBox.querySelector('[data-live]'); if (b) b.disabled = false; } this.liveOf = null; this.liveNote(); }
     change(id, v) {
       this.stop(); this.dropLive(); this.set[id] = v; const c = this.controls.find(c => c.id === id), k = this.data.solves.indexOf(c.solve);
-      if (!this.run.has(k)) { const last = c.solve.auto ?? this.data.steps.findIndex(s => (s.run ?? []).includes(k)); if (!this.ready(k) || this.step < last) this.go(last); this.data.steps.forEach((s, i) => { if (i <= last) { s.add.forEach(n => this.placed.add(n)); s.w.forEach(w => this.wires.add(w)); } }); this.run.add(k); this.focusRun = k; this.refresh(); this.aim(); }
-      else { this.focusRun = k; this.refresh(); }
+      if (!this.run.has(k)) this.full(this.parts().findLastIndex(a => a <= this.stepOf(k)));
+      this.focusRun = k; this.refresh();
     }
-    async play() {
-      this.playing = true; if (this.step === this.data.steps.length - 1 && !this.pending().length && !this.toRun().length) this.go(0); this.buttons(); const me = this.playToken = {};
-      const on = () => this.playToken === me && this.root.isConnected, read = async () => { const n = this.say.textContent.length; for (let t = 0; t < 1400 + n * 42 && on(); t += 100) await wait(100); };
+    async play() {   // builds the definition in about seven seconds; the camera stands still
+      this.playing = true; this.free = false; if (this.whole) this.go(this.range(this.partNo())[0]); this.refresh(); this.aim(); const me = this.playToken = {}, [a, z] = this.range(this.partNo());
+      const on = () => this.playToken === me && this.root.isConnected, steps = this.data.steps.slice(a, z + 1), runs = steps.filter(s => s.run?.length).length, unit = clamp((6600 - 1500 * runs) / (steps.length * 2 + steps.reduce((n, s) => n + s.w.length, 0)), 60, 480);
       while (on()) {
-        await read(); if (!on()) return; const token = this.token;
-        for (const w of this.pending()) { await this.connect(w, true); if (!on() || this.token !== token) return; await wait(250); } this.justWired = false;
-        await wait(700); if (!on()) return; if (this.toRun().length) { this.start(); await wait(3600); if (!on()) return; }
-        if (this.step === this.data.steps.length - 1) { this.stop(); return; } this.go(this.step + 1);
+        await wait(unit * 1.4); if (!on()) return; const token = this.token;
+        for (const w of this.pending()) { await this.connect(w, true, unit * .9); if (!on() || this.token !== token) return; } this.justWired = false;
+        if (this.toRun().length) { await wait(200); if (!on()) return; this.start(); await wait(1300); if (!on()) return; } else await wait(unit * .6);
+        if (!on()) return; if (this.step === z) { this.stop(); this.full(this.partNo()); return; } this.go(this.step + 1);
       }
     }
     stop() { if (!this.playing) return; this.playing = false; this.playToken = null; this.buttons(); }
 
     // Files with several nests side by side (data.apart) show one at a time.
     part() { return this.data.apart?.findLast(k => k <= this.step) ?? 0; }
-    now() { const { solves, steps, apart } = this.data; if (this.focusRun != null && this.run.has(this.focusRun)) return this.focusRun; return Math.max(-1, ...[...this.run].filter(k => !apart || (solves[k].auto ?? steps.findIndex(s => (s.run ?? []).includes(k))) >= this.part())); }
+    now() { const { solves, steps, apart } = this.data; if (this.focusRun != null && this.run.has(this.focusRun)) return this.focusRun; return Math.max(-1, ...[...this.run].filter(k => !apart || this.stepOf(k) >= this.part())); }
     seen(k) { return this.run.has(k) && (!this.data.apart || k === this.now()); }
     about() {   // with nests side by side: the inputs of the one the steps are at
       const { data } = this; if (!data.apart) return null; const part = this.part(), next = data.apart.find(k => k > part) ?? 1e9, set = new Set(data.steps.slice(part, this.step + 1).flatMap(s => s.add));
@@ -387,7 +414,7 @@
       const e = [...v.parts.children], set = (o, i, t) => { o.now = [lerp(o.from[0], o.to[0], t), lerp(o.from[1], o.to[1], t), turn(o.from[2], o.to[2], t)]; e[i].setAttribute('transform', `translate(${o.now[0].toFixed(1)} ${o.now[1].toFixed(1)}) rotate(${(o.now[2] / 1e5 * 180 / Math.PI).toFixed(3)})`); };
       const extra = () => this.extra(); v.extra.innerHTML = '';
       if (CALM.matches || !list.length || this.skipFly) { list.forEach((o, i) => set(o, i, 1)); return extra(); }
-      const fresh = list.some(o => o.fresh), n = list.length, one = fresh ? 900 : 700, spread = fresh ? Math.min(2200, 60 * n) : 0, t0 = performance.now(), job = this.flight = {};
+      const fresh = list.some(o => o.fresh), n = list.length, one = fresh && !this.playing ? 900 : 700, spread = fresh ? Math.min(this.playing ? 500 : 2200, 60 * n) : 0, t0 = performance.now(), job = this.flight = {};
       list.forEach((o, i) => set(o, i, 0));
       const tick = t => { if (this.flight !== job || !this.root.isConnected) return; const u = t - t0; list.forEach((o, i) => set(o, i, ease((u - spread * i / n) / one))); u < one + spread ? requestAnimationFrame(tick) : extra(); }; requestAnimationFrame(tick);
     }

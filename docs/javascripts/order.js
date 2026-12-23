@@ -10,7 +10,7 @@
     constructor(root, data) {
       Object.assign(this, { root, data, n: data.parts.length, mode: 'on', preset: 0, k: 0, live: null });
       this.order = data.orders[0].order.slice(); this.result = { on: data.orders[0].on, off: data.off }; this.source = 'stored';
-      data.parts.forEach(p => p.d = p.r.map(r => ring(r) + 'z').join('')); this.build(); this.show(0);
+      data.parts.forEach(p => p.d = p.r.map(r => ring(r) + 'z').join('')); this.build(); this.show(this.n);   // the finished layout first; Play shows how it comes about
     }
     part(i, cls = '') { const p = this.data.parts[i]; return `<g class="part ${cls}"><path d="${p.d}"/><text transform="translate(${p.t[0]} ${p.t[1] - p.t[2] * .36}) scale(1 -1)" font-size="${p.t[2]}">${i + 1}</text></g>`; }
     build() {
@@ -58,9 +58,9 @@
       this.k = k; const done = this.order.slice(0, k), now = done.at(-1);
       this.sheets.innerHTML = Array.from({ length: n }, (_, s) => { const on = done.filter(i => r[i][0] === s), list = on.slice(); return `<div class="gho-sheet${s >= this.count(r) ? ' free' : ''}"><p><b>Sheet ${s + 1}</b></p><svg viewBox="-6 -6 ${w + 12} ${h + 12}" data-s="${s}" role="img" aria-label="Sheet ${s + 1}: parts ${on.map(i => i + 1).join(', ') || 'none'}"><g transform="translate(0 ${h}) scale(1 -1)"><rect class="sheet" width="${w}" height="${h}"/>${on.map(i => `<g data-p="${i}" transform="translate(${r[i][1]} ${r[i][2]}) rotate(${r[i][3] / 1e5 * 180 / Math.PI})">${this.part(i, fill.has(i) ? 'fill' : '')}</g>`).join('')}</g></svg><p class="gho-list">${list.map(i => `<span class="${fill.has(i) ? 'fill' : ''}${i === now ? ' now' : ''}"${fill.has(i) ? ' title="Fills a gap on an earlier sheet"' : ''}>${i + 1}</span>`).join('') || '<em>empty</em>'}</p></div>`; }).join('');
       this.sheets.querySelectorAll('[data-p] text').forEach(t => { const a = r[t.closest('[data-p]').dataset.p][3] / 1e5 * 180 / Math.PI, p = data.parts[t.closest('[data-p]').dataset.p].t; t.setAttribute('transform', `translate(${p[0]} ${p[1]}) rotate(${-a}) scale(1 -1) translate(0 ${p[2] * .36})`); });
-      this.order.forEach((i, j) => { const t = this.tiles[i]; t.className = 'gho-tile' + (j < k ? ' done' : '') + (j === k - 1 ? ' now' : ''); t.setAttribute('aria-label', `Part ${i + 1}, place ${j + 1}${j < k ? `, on sheet ${r[i][0] + 1}` : ''}`); });
+      this.order.forEach((i, j) => { const t = this.tiles[i]; t.className = 'gho-tile' + (j < k && k < this.n ? ' done' : '') + (j === k - 1 ? ' now' : ''); t.setAttribute('aria-label', `Part ${i + 1}, place ${j + 1}${j < k ? `, on sheet ${r[i][0] + 1}` : ''}`); });
       this.say.innerHTML = this.busy ?? this.sentence(k); this.range.value = k; this.range.setAttribute('aria-valuetext', `${k} of ${this.n} parts placed`);
-      const b = this.bar.querySelector('[data-a=next]'); b.disabled = k === this.n; b.textContent = k === this.n ? 'All placed' : 'Next part'; b.classList.toggle('done', k === this.n); this.bar.querySelector('[data-a=back]').disabled = !k; this.bar.querySelector('[data-a=play]').innerHTML = this.playing ? PAUSE : PLAY;
+      const b = this.bar.querySelector('[data-a=next]'); b.disabled = k === this.n; b.hidden = k === this.n; this.bar.querySelector('[data-a=play]').classList.toggle('ghp-main', k === this.n); this.bar.querySelector('[data-a=back]').disabled = !k; this.bar.querySelector('[data-a=play]').innerHTML = this.playing ? PAUSE : PLAY;
       this.root.querySelectorAll('[data-mode]').forEach(m => m.setAttribute('aria-checked', m.dataset.mode === this.mode)); this.root.querySelectorAll('[data-preset]').forEach(m => m.setAttribute('aria-checked', +m.dataset.preset === this.preset));
       this.root.querySelector('.gho-key').hidden = !fill.size; this.hint.textContent = this.mode === 'on' ? 'Input Order on' : 'Input Order off'; this.root.querySelector('.gho-from').textContent = this.source === 'stored' ? 'On screen: stored result of the solver.' : `On screen: solved in your browser in ${this.source} s.`;
       this.price(fill); this.root.querySelectorAll('[data-col]').forEach(c => c.classList.toggle('here', c.dataset.col === this.mode));
@@ -74,7 +74,7 @@
     glide(was) { const g = [...this.sheets.querySelectorAll('[data-p]')]; g.forEach(e => e.animate?.([{ opacity: was[e.dataset.p] ? .15 : 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' })); }
 
     // ---- one part flies from the row to its sheet ----
-    async step(ms = 620) {
+    async step(ms = 420) {
       if (this.k >= this.n) return; const i = this.order[this.k], [s, x, y, a] = this.at[i], me = {}; this.show(this.k); this.tiles[i].classList.add('now'); this.flight = me;
       if (s < 0 || CALM.matches) return this.show(this.k + 1);
       this.say.innerHTML = this.sentence(this.k + 1); const o = this.stage.getBoundingClientRect(), t = this.tiles[i].querySelector('svg').getBoundingClientRect(), v = this.sheets.querySelector(`[data-s="${s}"]`).getBoundingClientRect(), p = this.data.parts[i], k0 = t.width / (Math.max(p.w, p.h) * 1.06), k1 = v.width / (this.data.sheet[0] + 12);
@@ -84,7 +84,7 @@
     }
     async play() {
       if (this.k >= this.n) this.show(0); const me = this.playing = {}; this.show(this.k);
-      while (this.playing === me && this.k < this.n && this.root.isConnected) { const k = this.k; await this.step(); if (this.playing !== me) return; if (this.k === k) break; const i = this.order[k], news = this.mode === 'on' && (this.fills(this.at).has(i) || (k && this.at[i][0] > Math.max(...this.order.slice(0, k).map(j => this.at[j][0])))); for (let t = 0; t < (news ? 3200 : 420) && this.playing === me; t += 60) await wait(60); }
+      while (this.playing === me && this.k < this.n && this.root.isConnected) { const k = this.k; await this.step(190); if (this.playing !== me) return; if (this.k === k) break; const i = this.order[k], news = this.mode === 'on' && (this.fills(this.at).has(i) || (k && this.at[i][0] > Math.max(...this.order.slice(0, k).map(j => this.at[j][0])))); for (let t = 0; t < (news ? 480 : 0) && this.playing === me; t += 60) await wait(60); }
       if (this.playing === me) this.stop();
     }
     stop() { if (!this.playing) return; this.playing = null; this.show(this.k); }

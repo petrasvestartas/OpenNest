@@ -317,6 +317,8 @@ layouts from results of Rhino, checks every layout for overlap, gap and edge dis
 `docs/assets/players/<name>.json` and `docs/_figures/player_<name>.html`. Both are committed. A page includes one with
 `--8<-- "player_<name>.html"`.
 
+- **Behaviour:** the finished definition with its result comes first; Play builds it in about seven seconds with a still camera, or the reader
+  connects the wires. `data.apart` splits a file with several nests; the reader switches between them.
 - **Steps and texts** are in `tools/players/examples.py` and `examples_rhino.py`. The help on the inputs comes from the tables of the
   component pages, so run the generator again after changing a table.
 - **Results from Rhino** (not committed): `rhino_jobs.py` lists the files and the values to try, `dump.cs` holds the C# functions that

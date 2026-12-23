@@ -38,6 +38,11 @@ with sync_playwright() as p:
                 st=[x for q in data['steps'] for x in q['w']]
                 if sorted(st)!=list(range(len(data['wires']))): err(f'wires not in steps exactly once {sorted(set(range(len(data["wires"])))-set(st))}')
             cd=c.new_cdp_session(pg) if touch else None
+            # first view: the whole definition with its result, inside the canvas; every nest of the file has one
+            for j in range(E("()=>@.parts().length")):
+                if j: R.locator(f'.ghp-part [data-j="{j}"]').click(); pg.wait_for_timeout(40)
+                v=E("j=>{const p=@,S=p.scope(j),W=p.data.wires.every((w,i)=>!(S.has(w[0])&&S.has(w[2]))||p.wires.has(i)),b=p.all(),c=p.cam;return {whole:p.whole&&p.partNo()===j,nodes:[...S].every(n=>p.placed.has(n)),wires:W,run:p.run.size,out:p.toRun().length+p.pending().length,k:+c.k.toFixed(2),fills:Math.max((b[2]-b[0])*c.k/p.canvas.clientWidth,(b[3]-b[1])*c.k/p.canvas.clientHeight,c.k/1.6),inside:b[0]*c.k+c.x>=0&&b[1]*c.k+c.y>=0&&b[2]*c.k+c.x<=p.canvas.clientWidth+1&&b[3]*c.k+c.y<=p.canvas.clientHeight+1,grips:p.over.children.length}}",j)
+                if not(v['whole'] and v['nodes'] and v['wires'] and v['run'] and not v['out'] and v['inside'] and v['fills']>.75 and not v['grips']): err(f'finished view {j}: {v}')
             E("()=>@.go(0)"); steps=E("()=>@.data.steps.length"); drags=runs=0
             for i in range(steps):
                 E("i=>{if(@.step!==i)@.go(i)}",i); pg.wait_for_timeout(60)
@@ -72,6 +77,7 @@ with sync_playwright() as p:
                 tot['steps']+=1
             # values: every button once, the shown layout must be the stored one for it
             for q in E("()=>@.controls.flatMap(c=>c.v.map(v=>[c.id,String(v)]))"):
+                E("c=>{const p=@,k=p.stepOf(p.data.solves.findIndex(s=>s.controls.some(x=>x.id===c))),j=p.parts().findLastIndex(a=>a<=k);if(p.partNo()!==j)p.full(j)}",q[0])
                 R.locator(f'button[data-c="{q[0]}"][data-v="{q[1]}"]').click(); pg.wait_for_timeout(25); tot['choices']+=1
                 if str(E("c=>@.set[c]",q[0])).lower()!=q[1].lower(): err(f'value {q}')
                 k=E("c=>{const p=@,s=p.data.solves.find(s=>s.controls.some(k=>k.id===c));return [!!s.layouts[s.controls.map(k=>k.v.indexOf(p.set[k.id])).join('-')||'x'],p.run.has(p.data.solves.indexOf(s))]}",q[0])

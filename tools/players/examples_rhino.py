@@ -1,7 +1,10 @@
 """Examples whose results come from Rhino (rhino.py): steps, sentences and values the reader can change."""
 import os
 
+import examples
 import geo
+import numpy as np
+import pack3d
 import rhino3dm
 from examples import control, example
 from gen_players import DOCS, Example
@@ -302,8 +305,16 @@ def opennest3d():
 
     def fn(v):
         r = first(ex, "opennest3d", key(cs, v))
-        frame = r.all(7, 1, "in")[0]
-        placed = r.all(7, out)
+        frame, parts = r.all(7, 1, "in")[0], [o["mesh"] for o in r.all(7, 0, "in")]
+        # solved again with the engine of this repository: the same call as the component, but parts never overlap (from 2.101)
+        e = np.array([p for q in frame["edges"] for p in (q["c"] if isinstance(q, dict) else q)], float).reshape(-1, 3)
+        low, size = e.min(0), e.max(0) - e.min(0)
+        value = [r.all(7, k, "in") for k in range(8)]
+        layout = pack3d.solve(examples.LIBS, parts, value[5], low, size, value[2][0], value[3][0], value[4][0], value[7][0])
+        solid = [pack3d.triangles(parts[k]) for k, _, _ in layout]
+        solid = [(p @ turn.T + move, t) for (p, t), (_, turn, move) in zip(solid, layout)]
+        assert pack3d.measure(solid, low, size) >= value[7][0] - 1e-6, "OpenNest3D: parts too close"
+        placed = [{"mesh": {"v": p.tolist(), "f": parts[k]["f"]}} for (p, _), (k, _, _) in zip(solid, layout)]
         return {"draw": [s.lines(frame), *s.solids(placed)], "info": f"{len(placed)} parts"}
     picture(ex, 7, fn, cs, uses=(0,))
     ex.solves[-1]["run"] = 5
