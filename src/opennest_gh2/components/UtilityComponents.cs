@@ -59,7 +59,7 @@ namespace opennest_gh2.components
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
-            outputs.AddCurve("Lines", "Lines", "Cutting lines in cutting order: what lies inside a part before its border, then the nearest next start. One branch per sheet. A part that touches nothing comes back as the original curve.", Access.Tree);
+            outputs.AddCurve("Lines", "Lines", "Cutting lines in cutting order: what lies inside a part before its border, with short moves in between. One branch per sheet. A part that touches nothing comes back as the original curve.", Access.Tree);
             outputs.AddNumber("Length", "Length", "Total length to cut.");
             outputs.AddText("Saved", "Saved", "Length saved, in model units and percent, and the number of starts before and after.");
             outputs.AddInteger("Starts", "Starts", "How often the laser starts: the number of lines.");

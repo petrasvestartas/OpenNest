@@ -102,7 +102,6 @@ NfpParams nfp_params(const on_nfp_settings& s, int attempt) {
     p.spacing = s.spacing;
     p.sheetSpacing = 0;
     p.rotationLimit = s.rotation_limit;
-    p.useHoles = s.use_holes;
     p.exploreConcave = 1;
     p.clipByHull = 0;
     p.clipByRects = 1;
@@ -236,6 +235,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     NfpOptions options{};                       // fields appended later keep their default (0)
     options.structSize = static_cast<int>(sizeof(NfpOptions));
     options.inputOrder = settings.input_order != 0;
+    options.skipHoles = settings.use_holes == 0;
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
         if (attempt > 0 && stop_requested) break;
         const NfpParams params = nfp_params(settings, attempt);
@@ -261,7 +261,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
                                ptr(in.rotations), ptr(in.hole_counts), ptr(in.hole_sizes), ptr(in.hole_xy),
                                static_cast<int>(run.sheets.size()), ptr(in.sheet_sizes), ptr(in.sheet_xy),
                                ptr(in.sheet_hole_counts), ptr(in.sheet_hole_sizes), ptr(in.sheet_hole_xy), &params,
-                               settings.input_order ? &options : nullptr, tx.data(), ty.data(), angle.data(),
+                               &options, tx.data(), ty.data(), angle.data(),
                                sheet.data(), part.data(), &sheets_used, &fit);
         }
         if (code < 0) throw std::runtime_error("The NFP engine rejected the input.");

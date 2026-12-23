@@ -170,9 +170,103 @@ def problem(polylines, lines, report, kinds=None, exact=False, left_out=False):
         if kinds[l.source] == RING:
             while want[-1] == want[0]: want.pop()
             want = closed(want)
+        if l.closed and l.points[0] in want:           # it may start at another of its points
+            k = want.index(l.points[0])
+            want = [*want[k:], *want[1:k + 1]]
         if l.points != want and (kinds[l.source] == RING or l.points != want[::-1]):
             return "an untouched part was changed"
     return ""
+
+
+def travel(lines):
+    """The empty moves, from the lowest corner of the first sheet."""
+    first = [p for l in lines if l.sheet == lines[0].sheet for p in l.points] if lines else []
+    pen, total = (min(p[0] for p in first), min(p[1] for p in first)) if lines else None, 0.0
+    for k, l in enumerate(lines):
+        if k and l.sheet != lines[k - 1].sheet:
+            on = [p for m in lines if m.sheet == l.sheet for p in m.points]
+            pen = (min(p[0] for p in on), min(p[1] for p in on))
+        total += math.dist(pen, l.points[0])
+        pen = l.points[-1]
+    return total
+
+
+def bad_order(polylines, kinds=None, sheets=None, tolerance=0.0):
+    """What the short way does wrong compared with the order of the parts, or an empty text."""
+    kinds = kinds or [RING] * len(polylines)
+    plain, before = cut(polylines, tolerance, kinds, sheets, 0)
+    lines, after = cut(polylines, tolerance, kinds, sheets, 1)
+    text = problem(polylines, lines, after, kinds)
+    if text:
+        return text
+    if len(plain) != len(lines) or abs(before.length_after - after.length_after) > 1e-9 * before.length_after + after.tolerance:
+        return f"{len(plain)} lines of {before.length_after:.9g}, with the short way {len(lines)} of {after.length_after:.9g}"
+    if [l.sheet for l in lines] != sorted(l.sheet for l in lines):
+        return "not sheet after sheet"
+    if abs(travel(lines) - after.travel) > 1e-6 * after.travel + 1e-9 or after.travel > before.travel * (1 + 1e-9) + 1e-9:
+        return f"travel {after.travel:.9g}, measured {travel(lines):.9g}, order of the parts {before.travel:.9g}"
+    up = list(range(len(lines)))                      # lines that touch belong together
+    shapes = [LineString(l.points) for l in lines]
+
+    def root(i):
+        while up[i] != i: i = up[i]
+        return i
+    for i, j in zip(*STRtree(shapes).query(shapes, predicate="dwithin", distance=after.tolerance)):
+        if lines[i].sheet == lines[j].sheet: up[root(i)] = root(j)
+    groups = collections.defaultdict(list)
+    for i in range(len(lines)): groups[root(i)].append(i)
+    for k, r in enumerate(polylines):
+        if kinds[k] != RING or len(set(r)) < 3 or not Polygon(r).is_valid: continue
+        part, edge = Polygon(r), LineString(closed(r))
+        near = STRtree(shapes).query(edge, predicate="dwithin", distance=after.tolerance)
+        border = [i for i in near if (not sheets or lines[i].sheet == sheets[k]) and shapes[i].intersection(edge.buffer(after.tolerance)).length > 3 * after.tolerance]
+        if not border: continue
+        own = root(border[0])
+        for g, of in groups.items():
+            inside = g != own and lines[of[0]].sheet == lines[own].sheet and all(part.contains(shapes[i]) for i in of)
+            if inside and max(of) > min(groups[own]):
+                return "a border is cut before something inside it"
+    return ""
+
+
+def shortest(lines):
+    """Least travel for loose lines, by trying every order, direction and start; every line after those inside it."""
+    n, shapes = len(lines), [LineString(l.points) for l in lines]
+    first = [sum(1 << j for j in range(n) if j != i and lines[i].closed and Polygon(lines[i].points).contains(shapes[j])) for i in range(n)]
+    ways = [[(p, p) for p in l.points[1:]] if l.closed else [(l.points[0], l.points[-1]), (l.points[-1], l.points[0])] for l in lines]
+    every = [p for l in lines for p in l.points]
+    best = {(0, (min(p[0] for p in every), min(p[1] for p in every))): 0.0}
+    for _ in range(n):
+        more = {}
+        for (done, pen), d in best.items():
+            for i in range(n):
+                if done >> i & 1 or first[i] & ~done: continue
+                for a, b in ways[i]:
+                    key, e = (done | 1 << i, b), d + math.dist(pen, a)
+                    if e < more.get(key, math.inf): more[key] = e
+        best = more
+    return min(best.values())
+
+
+def shortest_connected(lines):
+    """Least travel for a connected drawing: the moves pair up the odd nodes, one starts and one ends."""
+    odd = [p for l in lines for p in (l.points[0], l.points[-1])]
+    every = [p for l in lines for p in l.points]
+    corner = (min(p[0] for p in every), min(p[1] for p in every))
+    best = {0: 0.0}
+    full = (1 << len(odd)) - 1
+    for state in range(full):                         # the lowest open node goes with another one, or is the start or the end
+        if (state & full) not in best and (state | 1 << len(odd)) not in best and (state | 2 << len(odd)) not in best and (state | 3 << len(odd)) not in best: continue
+        for flags in range(4):
+            d = best.get(state | flags << len(odd))
+            if d is None: continue
+            i = next(k for k in range(len(odd)) if not state >> k & 1)
+            to = [(state | 1 << i | 1 << j | flags << len(odd), d + math.dist(odd[i], odd[j])) for j in range(i + 1, len(odd)) if not state >> j & 1]
+            if not flags & 1: to.append((state | 1 << i | (flags | 1) << len(odd), d + math.dist(corner, odd[i])))
+            if not flags & 2: to.append((state | 1 << i | (flags | 2) << len(odd), d))
+            for key, e in to:
+                if e < best.get(key, math.inf): best[key] = e
+    return best[full | 3 << len(odd)]
 
 
 def rect(x, y, w, h):
@@ -271,7 +365,9 @@ def exact_grids():
     check(not problem([*cells, rect(0, 0, 840, 400)], lines, r, [RING] * 35 + [SHEET], left_out=True) and abs(r.length_after - want) < 1e-6
           and abs(r.sheet_edge - 2480) < 1e-6 and len(lines) == 10, "a full sheet needs only the straight cuts between the parts")
     check(abs(r.common - want) < 1e-6, "the shared pieces are those cuts")
-    check(all(len(l.points) == 2 for l in lines), "and every one of them is one straight line")
+    parts = cut([*cells, rect(0, 0, 840, 400)], 0, [RING] * 35 + [SHEET], order=0)
+    check(all(len(l.points) == 2 for l in parts[0]), "and every one of them is one straight line, in the order of the parts")
+    check(len(lines) == len(parts[0]) and r.travel < 0.5 * parts[1].travel, f"the short way: travel {r.travel:.0f} instead of {parts[1].travel:.0f}")
     lines, r = cut([[(x, y) for x, y in c] for c in moved(cells, 1, 0, 0, 0.3)], 0)
     check(not problem(moved(cells, 1, 0, 0, 0.3), lines, r, exact=True) and abs(r.length_after - (6 * 840 + 8 * 400)) < 1e-6 and len(lines) == 10,
           "a turned grid gives the same")
@@ -370,6 +466,47 @@ def random_jobs(count):
     check(not any(texts), f"{count} random jobs " + next((t for t in texts if t), ""))
 
 
+def short_way(count):
+    """Travel against the least possible one on small jobs, and the rules on larger ones."""
+    rnd = random.Random(3)
+    loose, joined, texts = [], [], []
+    for k in range(count):
+        rings, kinds = [], []
+        for i in range(rnd.randint(2, 7)):            # far enough from each other
+            x, y = 100 * rnd.randint(0, 3) + 25 * i / 7, 100 * i
+            shape = moved([rect(0, 0, 50, 30)], 1, x, y)[0]
+            rings.append(shape if rnd.random() < 0.6 else [shape[0], shape[2], shape[1]])
+            kinds.append(RING if len(rings[-1]) == 4 else OPEN)
+            if kinds[-1] == RING and rnd.random() < 0.4 and len(rings) < 8:
+                rings.append(moved([rect(0, 0, 8, 8)], 1, x + 10, y + 10)[0])
+                kinds.append(RING)
+        texts.append(bad_order(rings, kinds))
+        lines, r = cut(rings, 0, kinds)
+        loose.append(r.travel / shortest(lines))
+    while len(joined) < count:
+        w = [rnd.randint(20, 90) for _ in range(4)]
+        cells = [rect(sum(w[:i]), 40 * j + (17 if i % 2 else 0), w[i], 40) for i in range(rnd.randint(2, 4)) for j in range(rnd.randint(1, 3))]
+        lines, r = cut(cells)
+        if len(lines) > 6 or lines[0].closed or len(set(l.source for l in lines)) > 1: continue
+        if least_lines(lines) != len(lines) or MultiLineString([l.points for l in lines]).buffer(1e-6).geom_type != "Polygon": continue
+        texts.append(bad_order(cells))
+        joined.append(r.travel / shortest_connected(lines))
+    for name, off in (("loose lines", loose), ("connected drawings", joined)):
+        check(min(off) > 1 - 1e-9 and max(off) < 1.02 and sum(off) / count < 1.002,
+              f"{count} small jobs, {name}: travel {100 * (sum(off) / count - 1):.3f} % above the least possible, {100 * (max(off) - 1):.2f} % at most")
+    for k in range(count):                            # frames, parts in their holes, bricks, two sheets
+        rings, sheets, x = [], [], 0.0
+        for i in range(rnd.randint(3, 30)):
+            y = 70 * rnd.randint(0, 5) + 1000 * (i % 2)
+            x = 90 * (i // 2)
+            add = [rect(x, y, 90, 70)]
+            if i % 3 == 0: add += [rect(x + 10, y + 10, 70, 50)[::-1], rect(x + 15, y + 15, 20, 20), rect(x + 35, y + 15, 20, 20), rect(x + 20, y + 20, 5, 5)]
+            rings += add
+            sheets += [i % 2] * len(add)
+        texts.append(bad_order(rings, sheets=sheets))
+    check(not any(texts), f"{3 * count} jobs keep the rules of the order " + next((t for t in texts if t), ""))
+
+
 def odd_input():
     nothing = [[], [[]], [[(1, 1)]], [[(1, 1)] * 5]]
     check(all(cut(r)[0] == [] and cut(r)[1].length_after == 0 for r in nothing), "nothing, and points, give no line")
@@ -404,7 +541,7 @@ def nests():
                 nest = solve(job_parts(name, f), 1200 * f, 800 * f)
                 rings, sheets = spread(nest, 1200 * f)
                 lines, r = cut(rings, 0, sheets=sheets)
-                text = problem(rings, lines, r)
+                text = problem(rings, lines, r) or bad_order(rings, sheets=sheets)
                 # joined corners move by less than the tolerance, so without a shared line the length may grow by that much
                 check(not text and r.length_after < r.length_before + r.tolerance, f"{engine}, {name}, {unit}: {r.length_before / f:.0f} -> {r.length_after / f:.0f} "
                       f"({100 * (1 - r.length_after / r.length_before):.1f} % saved), {r.starts_before} -> {len(lines)} starts {text}")
@@ -433,6 +570,7 @@ def main():
     contacts()
     gaps(20 if QUICK else 120)
     random_jobs(60 if QUICK else 600)
+    short_way(15 if QUICK else 100)
     odd_input()
     nests()
     speed()

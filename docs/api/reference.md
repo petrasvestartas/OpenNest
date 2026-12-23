@@ -32,7 +32,7 @@ All functions of the four native engines. The headers in the source are the full
 | Function | What it does | Example |
 | --- | --- | --- |
 | `nfp_nest` | Nest with no-fit polygons and a genetic algorithm. Returns the number of placed parts, below 0 on error. | [02](cpp/02_nfp.md) |
-| `nfp_nest_ex` | `nfp_nest` with one more argument, `NfpOptions`. Set `structSize` to the size of the struct. `inputOrder` 1 places the parts in the order you pass them. See [Input order](../components/sheets_and_clearance.md#input-order). | none |
+| `nfp_nest_ex` | `nfp_nest` with one more argument, `NfpOptions`. Set `structSize` to the size of the struct. `inputOrder` 1 places the parts in the order you pass them, `skipHoles` 1 leaves the holes of parts empty. See [Input order](../components/sheets_and_clearance.md#input-order). | none |
 | `nfp_pack` | Lay parts out in a grid, without nesting | [06](cpp/06_pack_array.md), [07](cpp/07_pack_distance.md) |
 | `nfp_offset_polygon` | Grow or shrink one polygon | [04](cpp/04_offset.md) |
 | `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](cpp/08_text.md) |
@@ -53,7 +53,6 @@ Main fields of `NfpParams`:
 | `timeBudgetSecs` | Above 0: stop after this time |
 | `maxSheets` | 0 = all sheets you pass |
 | `spacing`, `sheetSpacing` | Gap between parts, distance to the sheet edge. They are independent: with `sheetSpacing` 0 parts may touch the edge. |
-| `useHoles` | 1 = nest into holes of parts |
 | `tryAllRotations` | 1 = try every angle at each placement |
 | `exactNfp` | 1 = full resolution, slower |
 | `mode` | 0 single thread, 1 default, 2 several seeds in parallel (`numSeeds`) |
