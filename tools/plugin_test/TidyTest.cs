@@ -92,6 +92,46 @@ internal static class TidyTest
         return false;
     }
 
+    // Element Holes Off: nothing in the windows of the frames, also not after the finish.
+    public static bool HolesStayEmpty()
+    {
+        var parts = new nest_geo();
+        Polyline window = Ring(50, 40, 250, 40, 250, 160, 50, 160);
+        var kinds = new[] { (Ring(0, 0, 300, 0, 300, 200, 0, 200), 3), (Ring(0, 0, 120, 0, 0, 90), 9), (Ring(10, 10, 110, 10, 110, 40, 40, 40, 40, 130, 10, 130), 6) };
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            Polyline p = kinds[i].Item1;
+            parts.boundary_sorted.Add(new List<Tuple<int, Polyline, BoundingBox, Curve>> { Tuple.Create(i, p, p.BoundingBox, (Curve)null) });
+            if (i == 0) parts.boundary_sorted[0].Add(Tuple.Create(0, window, window.BoundingBox, (Curve)null));
+            parts.geometry_sorted.Add(new List<int> { i });
+            parts.copies.Add(kinds[i].Item2);
+            parts.rotations.Add(4);
+        }
+        var sheets = new nest_sheets(new List<List<Polyline>> { new List<Polyline> { Ring(0, 0, 600, 0, 600, 400, 0, 400) } }, new List<double> { 1 }, new List<int>(), 5);
+        var constructive = new opennest_2.NcRun();
+        constructive.SetParameters(1.0, 4, 1, 2, false, false, false, true);
+        var collision = new opennest_2.NpRun();
+        collision.SetParameters(new List<double> { 4, 1, 1 }, 1000, partHolesMode: 0);
+        foreach (opennest_2.SheetRun run in new opennest_2.SheetRun[] { constructive, collision })
+        {
+            run.Setup(sheets, parts);
+            run.Solve();
+            run.Assemble();
+            Point3d Middle(Transform t, Polyline p) { BoundingBox b = p.BoundingBox; double x = (b.Min.X + b.Max.X) / 2, y = (b.Min.Y + b.Max.Y) / 2; return new Point3d(t.M00 * x + t.M01 * y + t.M03, t.M10 * x + t.M11 * y + t.M13, 0); }
+            int inside = 0;
+            foreach (Transform frame in run.output_transforms[0])
+                for (int g = 1; g < kinds.Length; g++)
+                    foreach (Transform t in run.output_transforms[g])
+                    {
+                        Point3d a = Middle(frame, window), b = Middle(t, kinds[g].Item1);
+                        if (Math.Abs(a.X - b.X) < 60 && Math.Abs(a.Y - b.Y) < 60) inside++;
+                    }
+            Console.WriteLine(run.GetType().Name + ": " + inside + " parts in the windows, left out " + run.UnplacedCount);
+            if (inside > 0 || run.UnplacedCount > 0) return false;
+        }
+        return true;
+    }
+
     public static bool Run()
     {
         var plain = Nest(false);

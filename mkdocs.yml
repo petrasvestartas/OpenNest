@@ -143,6 +143,9 @@ nav:
           - "11 3D nesting": api/csharp/11_nest_3d.md
           - "12 Rotation limits and fixed order": api/csharp/12_rotation_and_order.md
           - "13 Zero distance and cut lines": api/csharp/13_cut_lines.md
+          - "14 All solvers with one class": api/csharp/14_all_solvers.md
+          - "15 Exact fit": api/csharp/15_exact_fit.md
+          - "16 Offcuts, rest and report": api/csharp/16_offcuts.md
       - "Python":
           - api/python/index.md
           - "01 Collision": api/python/01_collision.md

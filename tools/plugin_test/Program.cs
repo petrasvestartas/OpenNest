@@ -38,10 +38,12 @@ internal static class Program
         Test("Input Order: option lines", PartOrderTest.OptionLines);
         Test("library missing: the reason is shown", () => SolverLibraryTest.Missing());   // before the next one, which loads it
         Test("library found although loaded from memory", () => SolverLibraryTest.Found(plugin));
+        Test("every declared function is in its library", () => NativeFunctionsTest.Run(plugin));
         Test("parts left out are counted", SolverLibraryTest.LeftOut);
         Test("only sheets with parts are in the output", MixedSheetsTest.Run);
         Test("tidy finish: parts stay on their sheets and in their box", TidyTest.Run);
         Test("tidy finish: Stop ends a running finish", TidyTest.StopEndsFinish);
+        Test("Element Holes Off: the finish leaves them empty", TidyTest.HolesStayEmpty);
         Test("Input Order Strict: sheet numbers never fall", PartOrderTest.StrictSheets);
         Test("items left out are named", () =>
         {

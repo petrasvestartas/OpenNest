@@ -1,6 +1,6 @@
 # 05 · Attributes
 
-Carry a point (a part's centroid) and read it at the placed pose: attributes move with the part.
+Move a point, a text or a hole with its part.
 
 Project: [Download `05_attributes.zip`](downloads/05_attributes.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 
