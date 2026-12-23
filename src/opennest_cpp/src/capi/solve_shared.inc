@@ -1,0 +1,111 @@
+// State and types shared by the parts of nfp_nest_capi.cpp (included there, in this order: solve_shared, search,
+// the stages). One nfp_nest_ex call runs several searches within itself; what they share lives here.
+
+namespace {
+
+// ---- cross-thread state for cancel / progress / live preview ----------------
+std::atomic<bool>       g_cancel{false};
+thread_local int       g_depth = 0;            // nfp_nest_ex within nfp_nest_ex
+std::atomic<long long>  g_progress{0};
+std::atomic<double>     g_fitness{0.0};
+
+struct Snapshot {
+    std::mutex mtx;
+    int placed = 0;
+    int nSheets = 0;
+    std::vector<double> tx, ty, angle;
+    std::vector<int>    sheetId, partIndex;
+};
+Snapshot g_snap;
+
+// Research switches without an ABI field: NFP_X_<NAME> in the environment (what tools/nfp_job.py
+// --set <name>=<value> writes for keys that are not NfpParams fields). Unset = the default.
+double envNumber(const char* name, double fallback) {
+    const char* v = std::getenv(name);
+    if (!v || !*v) return fallback;
+    char* end = nullptr;
+    double d = std::strtod(v, &end);
+    return end == v ? fallback : d;
+}
+
+// ---- what one search hands to the next within a call ----
+std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
+std::vector<int> g_lastOrder;          // see readOutputs
+std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
+bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
+                                       // so the live preview keeps the layout before it
+bool g_inStage = false;                // true while simplifiedSearch runs its two solves
+bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
+
+thread_local bool g_inHoles = false;   // true while the stage for the holes of parts runs its searches
+
+// The input arrays of one nfp_nest_ex call, named as there. A view: nothing is owned.
+struct Job {
+    int part_count;
+    const int* part_vertex_counts;
+    const double* part_xy;
+    const int* part_quantities;
+    const int* part_rotations;
+    const int* part_hole_counts;
+    const int* part_hole_vertex_counts;
+    const double* part_hole_xy;
+    int sheet_count;
+    const int* sheet_vertex_counts;
+    const double* sheet_xy;
+    const int* sheet_hole_counts;
+    const int* sheet_hole_vertex_counts;
+    const double* sheet_hole_xy;
+
+    // The same sheets with other parts.
+    Job withParts(int count, const int* vertex_counts, const double* xy, const int* quantities, const int* rotations,
+                  const int* hole_counts, const int* hole_vertex_counts, const double* hole_xy) const {
+        Job j = *this;
+        j.part_count = count; j.part_vertex_counts = vertex_counts; j.part_xy = xy; j.part_quantities = quantities;
+        j.part_rotations = rotations; j.part_hole_counts = hole_counts; j.part_hole_vertex_counts = hole_vertex_counts;
+        j.part_hole_xy = hole_xy;
+        return j;
+    }
+};
+
+// The output arrays of one nfp_nest_ex call: one entry per copy, part after part.
+struct Layout {
+    double* tx;
+    double* ty;
+    double* angle;
+    int* sheet_id;
+    int* part_index;
+    int* n_sheets;
+    double* fitness;
+};
+
+// nfp_nest_ex without its bookkeeping per call: the stages call it for the searches they run within themselves.
+int solve(const Job& given, const NfpParams* params, const NfpOptions* options, const Layout& out);
+
+// True when the caller's options block is long enough to hold `field` (an older caller hands over a shorter one).
+#define NFP_HAS_OPTION(options, field) \
+    ((options) && (options)->structSize >= static_cast<int>(offsetof(NfpOptions, field) + sizeof(int)))
+
+// The caller's options as a full block: the fields it does not know are 0.
+NfpOptions fullOptions(const NfpOptions* options) {
+    NfpOptions full{};
+    std::memcpy(&full, options, std::min(sizeof(NfpOptions), static_cast<size_t>(options->structSize)));
+    return full;
+}
+
+// While it lives, the searches do not touch the layout, fitness and (if asked) progress a caller may poll: their
+// parts are not those of the caller.
+struct Quiet {
+    double fitness = g_fitness;
+    long long progress = g_progress;
+    bool was = g_quiet;
+    bool keepProgress;
+    explicit Quiet(bool keep_progress = false) : keepProgress(keep_progress) { g_quiet = true; }
+    ~Quiet() { g_quiet = was; g_fitness = fitness; if (keepProgress) g_progress = progress; }
+};
+
+// What a stage returns when it has nothing to do for this job: the caller goes on as if the option were off.
+constexpr int kStageSkipped = -2;
+
+constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
+
+} // namespace

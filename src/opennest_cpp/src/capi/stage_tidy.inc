@@ -1,0 +1,76 @@
+// NfpOptions::tidy: when the search is done, loose parts are put where they touch most (on_core::tidy_layout).
+
+namespace {
+
+// The finish on the layout in the output arrays. seconds > 0: it ends after that time.
+void tidyOutputs(const Job& job, const NfpParams* params, const Layout& out, double seconds = 0) {
+    constexpr double kRad = kRadPerDegree;
+    const double *part_at = job.part_xy, *part_hole_at = job.part_hole_xy, *sheet_at = job.sheet_xy, *sheet_hole_at = job.sheet_hole_xy;
+    const int *part_hole_size = job.part_hole_vertex_counts, *sheet_hole_size = job.sheet_hole_vertex_counts;
+    const auto ring = [](const double*& at, int n) { std::vector<double> r(at, at + 2 * n); at += 2 * n; return r; };
+    std::vector<on_core::TidyGroup> groups(job.part_count);
+    std::vector<on_core::TidyCopy> copies;
+    // A part without its own limit stands at the gene's angle or at one the engine chose, so of the general steps
+    // only half and quarter turns are sure to be meant.
+    const int general = params->rotations <= 0 ? 1 : params->rotations % 4 == 0 ? 4 : params->rotations % 2 == 0 ? 2 : 1;
+    for (int i = 0; i < job.part_count; i++) {
+        groups[i].rings.push_back(ring(part_at, job.part_vertex_counts[i]));
+        for (int h = 0; job.part_hole_counts && h < job.part_hole_counts[i]; h++) groups[i].rings.push_back(ring(part_hole_at, *part_hole_size++));
+        groups[i].rotations = job.part_rotations && job.part_rotations[i] > 0 ? job.part_rotations[i] : general;
+        for (int c = 0; c < job.part_quantities[i]; c++) {
+            const size_t k = copies.size();
+            copies.push_back({i, out.sheet_id[k], false, out.angle[k] * kRad, out.tx[k], out.ty[k]});
+        }
+    }
+    std::vector<on_core::TidySheet> sheets(job.sheet_count);
+    for (int s = 0; s < job.sheet_count; s++) {
+        sheets[s].rings.push_back(ring(sheet_at, job.sheet_vertex_counts[s]));
+        for (int h = 0; job.sheet_hole_counts && h < job.sheet_hole_counts[s]; h++) sheets[s].rings.push_back(ring(sheet_hole_at, *sheet_hole_size++));
+        // positions count from the lowest corner of the sheet's box
+        double x0 = sheets[s].rings[0][0], y0 = sheets[s].rings[0][1];
+        for (size_t k = 0; k < sheets[s].rings[0].size(); k += 2) {
+            x0 = std::min(x0, sheets[s].rings[0][k]);
+            y0 = std::min(y0, sheets[s].rings[0][k + 1]);
+        }
+        for (auto& r : sheets[s].rings)
+            for (size_t k = 0; k < r.size(); k += 2) { r[k] -= x0; r[k + 1] -= y0; }
+    }
+    on_core::TidySettings settings;
+    settings.gap = std::max(0.0, params->spacing);
+    settings.edge_gap = std::max(0.0, params->sheetSpacing);
+    settings.stopped = [] { return g_cancel.load(); };      // nfp_cancel ends the finish too
+    settings.seconds = seconds;
+    const std::vector<on_core::TidyCopy> before = copies;
+    on_core::tidy_layout(groups, sheets, copies, settings);
+    for (size_t k = 0; k < copies.size(); k++) {
+        if (copies[k].angle == before[k].angle && copies[k].tx == before[k].tx && copies[k].ty == before[k].ty) continue;
+        double degrees = std::fmod(copies[k].angle / kRad, 360.0);
+        // whole steps of the part come out as whole numbers again
+        const double step = 360.0 / groups[copies[k].group].rotations;
+        const double turned = (degrees - out.angle[k]) / step;
+        if (std::fabs(turned - std::round(turned)) < 1e-6) degrees = out.angle[k] + std::round(turned) * step;
+        degrees = std::fmod(degrees, 360.0);
+        if (degrees < 0) degrees += 360.0;
+        out.angle[k] = degrees;
+        out.tx[k] = copies[k].tx;
+        out.ty[k] = copies[k].ty;
+    }
+}
+
+// The search without the finish, then the finish on its layout.
+int tidySolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
+    NfpOptions plain = fullOptions(options);
+    plain.tidy = 0;
+    const auto started = std::chrono::steady_clock::now();
+    const int rc = solve(job, params, &plain, out);
+    // under a time limit the finish ends half a second after it at the latest
+    double seconds = 0;
+    if (params->timeBudgetSecs > 0)
+        seconds = std::min(1.0, params->timeBudgetSecs + 0.5 - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+    if (rc > 0 && !g_cancel.load() && params->mode != 0 && plain.inputOrder == 0 && job.part_quantities && out.tx && out.ty && out.angle && out.sheet_id &&
+        (params->timeBudgetSecs <= 0 || seconds > 0.05))
+        tidyOutputs(job, params, out, seconds);
+    return rc;
+}
+
+} // namespace
