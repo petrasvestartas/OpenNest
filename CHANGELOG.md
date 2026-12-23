@@ -8,6 +8,16 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNest1 and OpenNest2 place parts that fill their sheet exactly: four rounded 300 x 200 parts on a 600 x 400 sheet, parts
+  grown by Offset or held apart by Spacing, in millimetres, metres and inches. Before, such a job often left parts out. When parts
+  are left out, or more sheets are used than the area of the parts asks for, further searches follow and are taken only if they
+  place more parts or need fewer sheets; all other layouts are the ones of 2.104. For sheets with a convex outline.
+- Fixed: with **All Rotations** on, two long curved frames that fit on one sheet could get a sheet each (eight frames: 8 sheets
+  instead of 3). The layout with the plain angles is now always among those tried.
+- Fixed: with a short time limit, pairs and tidy finish could cost placed parts. The
+  usual search now runs first with all of the time; pairs and finish only use what is left, at most 0.5 s beyond the limit.
+- Outlines with fewer points keep narrow slots open that another part of the job can enter, and dovetail joints.
+- C API: `NfpOptions.exactFit`.
 - `opennest-mcp` 0.3.0: tidy layouts and pairs of equal parts (compas_nest 0.4), names or numbers on the parts (`labels`, layer `LABELS`), cut
   length and starts of every sheet.
 
