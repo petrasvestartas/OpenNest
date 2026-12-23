@@ -15,6 +15,10 @@
 
 namespace constructive {
 namespace {
+// Limits of the scan rows of a position query. The grid alone never has more than MAX_GRID_ROWS rows, whatever
+// the scale; with the rows of all vertices the query stops at MAX_SCAN_ROWS, lowest rows first.
+constexpr long long MAX_GRID_ROWS=2048;
+constexpr std::size_t MAX_SCAN_ROWS=8192;
 using namespace Clipper2Lib;
 using I = int64_t;
 constexpr double coordinate_limit = 1e12; // sums/translations remain far below Clipper's 2^61 bound
@@ -444,6 +448,11 @@ Shape transformed(const Shape& input,double angle,bool mirror) {
     apply(result.outer);for(auto& hole:result.holes)apply(hole);return result;
 }
 bool stopped(const Stop& stop) {return stop && stop();}
+// For loops whose rounds are short: asks `stop` (a clock) only every 32nd time. A stop is noticed at most 31 rounds late.
+struct PacedStop {
+    const Stop& stop;unsigned calls=0;
+    bool operator()(){return (++calls&31u)==0&&stopped(stop);}
+};
 Paths64 quarter_turns(const Paths64& paths,int turns) {
     Paths64 out=paths;
     for(auto& ring:out)for(auto& p:ring)for(int k=0;k<turns;++k){const I x=p.x;p.x=-p.y;p.y=x;}
@@ -715,12 +724,13 @@ struct Geometry::Impl {
         const auto& a=hollow?shapes.at(fixed)->hollow_pieces():shapes.at(fixed)->pieces();if(stopped(stop))return {};
         const auto& b=shapes.at(moving)->pieces();
         Paths64 sums;
+        PacedStop paced{stop};
         // The bulk outline (holes filled) is conservative for holed shapes; only the holes the moving shape
         // fits into are cut out. Every position still passes the unchanged full material validator.
         for(const auto& x:a) {
             Paths64 row;
             for(const auto& y:b) {
-                if(stopped(stop))return {};
+                if(paced())return {};
                 Path64 sum=convex_difference(x,y);if(sum.size()>=3)row.push_back(std::move(sum));
             }
             row=Union(row,FillRule::NonZero);
@@ -849,9 +859,9 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     if(stopped(stop))return {};
     Paths64 domain{{{left,bottom},{right,bottom},{right,top},{left,top}}};
     Paths64 feasible;
-    std::set<std::pair<I,I>> candidates;
-    std::vector<std::pair<I,I>> corner_points; // corners_only: unsorted proposals, duplicates allowed
-    auto add=[&](I x,I y){if(x>=left&&x<=right&&y>=bottom&&y<=top){if(corners_only)corner_points.emplace_back(x,y);else candidates.emplace(x,y);}};
+    // Proposals, unsorted and with duplicates; they are sorted and made unique once, below.
+    std::vector<std::pair<I,I>> candidates;
+    auto add=[&](I x,I y){if(x>=left&&x<=right&&y>=bottom&&y<=top)candidates.emplace_back(x,y);};
     add(left,bottom);add(right,bottom);add(left,top);add(right,top);
     if(corners_only) {
         // Corners of the free region = vertices of the forbidden region inside the domain and
@@ -869,32 +879,37 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             }
         }
     } else {
-    feasible=Difference(domain,forbidden,FillRule::NonZero);
-    // Closed-set contacts survive even when feasible polygon area is zero.
-    for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto v:ring)add(v.x,v.y);
-    std::set<I> rows{bottom,top};
-    for(const auto& ring:feasible)for(auto p:ring)if(p.y>=bottom&&p.y<=top)rows.insert(p.y);
-    for(const auto& ring:forbidden)for(auto p:ring)if(p.y>=bottom&&p.y<=top)rows.insert(p.y);
-    I step=std::max<I>(1,quantize(std::max(g.config.scan_step,1/g.config.scale),g.config.scale));
-    // Bound scan work independently of coordinate scale; critical boundary rows remain included.
-    step=std::max<I>(step,(top-bottom)/2048+1);
-    for(I y=bottom;y<top;y+=step)rows.insert(y);
-    size_t visited=0;
-    for(I y:rows) {
-        if(stopped(stop))return {};
-        if(++visited>8192)break;
-        add(left,y);add(right,y);
+        feasible=Difference(domain,forbidden,FillRule::NonZero);
+        // Closed-set contacts survive even when feasible polygon area is zero.
+        for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto v:ring)add(v.x,v.y);
+        // Scan rows: the heights of all vertices and an even grid. Each row proposes the points where it meets
+        // the boundary of the free and of the forbidden region.
+        std::vector<I> rows{bottom,top};
+        for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto p:ring)if(p.y>=bottom&&p.y<=top)rows.push_back(p.y);
+        I step=std::max<I>(1,quantize(std::max(g.config.scan_step,1/g.config.scale),g.config.scale));
+        // Bound scan work independently of coordinate scale; critical boundary rows remain included.
+        step=std::max<I>(step,(top-bottom)/MAX_GRID_ROWS+1);
+        for(I y=bottom;y<top;y+=step)rows.push_back(y);
+        std::sort(rows.begin(),rows.end());
+        rows.erase(std::unique(rows.begin(),rows.end()),rows.end());
+        if(rows.size()>MAX_SCAN_ROWS)rows.resize(MAX_SCAN_ROWS);
+        for(I y:rows){add(left,y);add(right,y);}
+        // An edge only meets the rows between its ends, so it visits those alone.
         for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths) {
             if(stopped(stop))return {};
             for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
-                auto a=ring[j],b=ring[i];
-                if(a.y==b.y) {if(y==a.y){add(a.x,y);add(b.x,y);}continue;}
-                if(y<std::min(a.y,b.y)||y>std::max(a.y,b.y))continue;
-                long double x=a.x+static_cast<long double>(y-a.y)*(b.x-a.x)/(b.y-a.y);
-                add(static_cast<I>(std::floor(x)),y);add(static_cast<I>(std::ceil(x)),y);
+                const auto a=ring[j],b=ring[i];
+                if(a.y==b.y) {
+                    if(std::binary_search(rows.begin(),rows.end(),a.y)){add(a.x,a.y);add(b.x,a.y);}
+                    continue;
+                }
+                const auto last=std::upper_bound(rows.begin(),rows.end(),std::max(a.y,b.y));
+                for(auto row=std::lower_bound(rows.begin(),rows.end(),std::min(a.y,b.y));row!=last;++row) {
+                    const long double x=a.x+static_cast<long double>(*row-a.y)*(b.x-a.x)/(b.y-a.y);
+                    add(static_cast<I>(std::floor(x)),*row);add(static_cast<I>(std::ceil(x)),*row);
+                }
             }
         }
-    }
     }
     // Include alignment with material-hole vertices for zero-width cavities that
     // boolean polygon output cannot represent. Every proposal is independently checked.
@@ -982,8 +997,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             add_task(a.x+t.offset.x-b.x,a.y+t.offset.y-b.y);
         }
     }
-    std::vector<std::pair<I,I>> ordered;
-    if(corners_only)ordered=std::move(corner_points);else ordered.assign(candidates.begin(),candidates.end());
+    std::vector<std::pair<I,I>> ordered=std::move(candidates);
     // Bit 2 selects column-major order (nearest column first); the default is row-major.
     const bool column_major=(((direction%8)+8)%8&4)!=0;
     direction=((direction%4)+4)%4;
@@ -992,7 +1006,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
             return column_major?std::make_pair(x,y):std::make_pair(y,x);};
         return key(a)<key(b);
     });
-    if(corners_only)ordered.erase(std::unique(ordered.begin(),ordered.end()),ordered.end());
+    ordered.erase(std::unique(ordered.begin(),ordered.end()),ordered.end());
     using Key=std::pair<I,I>;
     // Positions in holes first, by the rank of the hole; the order inside a rank and on open ground stays.
     auto hole_first=[&](std::vector<Key>& list) {
@@ -1070,12 +1084,13 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     };
     std::vector<Point> result;
     std::vector<Key> selected;
+    PacedStop paced{stop};
     auto accept=[&](Key p){selected.push_back(p);result.push_back({p.first/g.config.scale,p.second/g.config.scale});};
     if(corners_only) {
         // A corner that came out of a rounded intersection can overlap by a grid unit; its eight
         // grid neighbours repair that.
         for(auto p:ordered) {
-            if(stopped(stop))return result;
+            if(paced())return result;
             if(valid_candidate(p)){accept(p);return result;}
             if(cavity_candidates.count(p))continue;
             for(I dy=-1;dy<=1;++dy)for(I dx=-1;dx<=1;++dx) {
@@ -1087,7 +1102,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     }
     // The first candidate (and limit=1 behavior) remains the directional scan.
     for(auto p:ordered) {
-        if(stopped(stop))return result;
+        if(paced())return result;
         if(valid_candidate(p)){accept(p);break;}
     }
     if(result.empty()||limit==1)return result;
@@ -1127,14 +1142,14 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
         }
         bool found=false;
         for(auto p:*policy) {
-            if(stopped(stop))return result;
+            if(paced())return result;
             if(std::find(selected.begin(),selected.end(),p)!=selected.end()||distance(p)<separation*separation)continue;
             if(valid_candidate(p)){accept(p);found=true;break;}
         }
         if(!found) {
             // Spatial diversity is a preference, never a reason to lose narrow fits.
             for(auto p:*policy) {
-                if(stopped(stop))return result;
+                if(paced())return result;
                 if(std::find(selected.begin(),selected.end(),p)==selected.end()&&valid_candidate(p)){accept(p);found=true;break;}
             }
         }
