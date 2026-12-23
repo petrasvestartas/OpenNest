@@ -39,3 +39,27 @@ before the solver started, now 1 s, plus the time Rhino needs to evaluate the cu
 
 Sorting also has a small mistake that is left alone because repairing it changes the output: the last curve of a chain
 is never flipped (`for (int j = 2; j < n; j++)` should include `n`).
+
+## Outline with an offset (2026-12-23)
+
+`on_clearance_ring` replaces `on_offset_ring` for parts. Five jobs (rectangles, mixed, curved, holes, a real shop file), offsets 1, 2, 5, 10,
+rotations 4 and free, seeds 1 to 4: 160 pairs per solver. NFP 10 generations, the others the same budget. Gap = smallest gap / wanted gap.
+
+| solver | points | CPU | sheets | length | smallest gap | more / fewer sheets |
+|---|---|---|---|---|---|---|
+| NFP | 1784 to 718 | 0.35 | 2.29 to 2.21 | 1975 to 1951 | 0.9938 to 1.0000 | 0 / 13 |
+| collision | same | 0.64 | 2.55 to 2.54 | 2176 to 2183 | 0.9986 to 1.0000 | 1 / 2 |
+| constructive (time limit 2 s) | same | 1 | 2.31 to 2.35 | 2016 to 1990 | 0.9966 to 1.0000 | 15 / 8 |
+
+The constructive row is misleading: seeds hardly change its layouts, so four seeds count one job four times. With 320 different jobs instead
+(five parts lists, 32 offsets from 1 to 11.5, rotations 4 and free, one seed each, 2 s):
+
+| outline | sheets | against the old one: fewer / more | layouts with a gap more than 0.01 % too small |
+|---|---|---|---|
+| old | 2.366 | | 103 |
+| old, moved out until the gap holds | 2.400 | 5 / 16 | 0 |
+| new | 2.359 | 11 / 9 | 0 |
+
+Single jobs go either way. Shop file, offset 10: the old layouts with 2 sheets had gaps 0.15 % too small at 4 rotations; with free rotation some
+were valid and the search does not find them now. Tried without gain: a finer internal outline (`NC_PROXY_TOL`), 7 fewer and 4 more, not repeated on
+new jobs. More candidate points cannot help: the search takes the first free position in its direction, always a corner of the free region.

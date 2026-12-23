@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "box_packing.h"
+#include "clearance.h"
 #include "cut_lines.h"
 #include "inscribed_circle.h"
 #include "nest_job.h"
@@ -56,6 +57,12 @@ ON_API int on_offset_ring(int n, const double* xy, double distance, int shrink, 
                           int max_out, double* out_xy) try {
     if (n < 3 || !xy || !out_xy) return ON_ERR_INPUT;
     return emit(offset_ring({n, xy}, distance, shrink != 0, round_sagitta), 2, max_out, out_xy);
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_clearance_ring(int n, const double* xy, double distance, int shrink, double excess, int max_out,
+                             double* out_xy) try {
+    if (n < 3 || !xy || !out_xy) return ON_ERR_INPUT;
+    return emit(clearance_ring({n, xy}, distance, shrink != 0, excess), 2, max_out, out_xy);
 } catch (...) { return ON_ERR_SOLVE; }
 
 ON_API int on_rdp_ring(int n, const double* xy, double eps, const unsigned char* locked, int max_out,

@@ -45,6 +45,14 @@ ON_API int on_offset_ring(int n, const double* xy, double distance, int shrink, 
 // Chord budget for round joins at this offset: 0.4% of it, between 0.01 mm and 0.05 mm.
 ON_API double on_round_sagitta(double distance, double units_per_mm);
 
+// The outline a solver uses for a part that keeps `distance` around it; shrink = 1 for its holes. No point of it is
+// closer to the ring than `distance` (up to a millionth of it), and none further than `distance` + `excess`; excess 0
+// means 2 % of the distance.
+// Unlike on_offset_ring it has few points: a rounded corner takes a few edges that touch the arc from outside, and
+// curves take no more points than they had. Largest loop, in the input's winding; 0 when the ring is consumed.
+ON_API int on_clearance_ring(int n, const double* xy, double distance, int shrink, double excess, int max_out,
+                             double* out_xy);
+
 // Ramer-Douglas-Peucker on a ring. `locked` (may be null) marks vertices that must stay. Writes the kept
 // indices in ascending order; needs up to n slots.
 ON_API int on_rdp_ring(int n, const double* xy, double eps, const unsigned char* locked, int max_out,
