@@ -44,6 +44,7 @@ For a gap `G` and an edge distance `E`: Geometry `G / 2`, Sheets `E - G / 2`. Wi
 | **Input Order** on the solver | The order in which parts are **placed** |
 
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1)
+- [⬇ order_of_parts.ghz](files/examples_gh2/opennest2/order_of_parts.ghz) (Grasshopper 2)
 
 ??? note "Pictures from Rhino"
 

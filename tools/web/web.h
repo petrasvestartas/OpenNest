@@ -29,3 +29,5 @@ inline bool web_late() { return web_deadline > 0 && emscripten_get_now() > web_d
 extern double web_pitch;
 int web_sheet_of(const on_placement& p, double x, double y);   // x, y: a point of the part
 void web_first_point(int group, double& x, double& y);
+// The finish of the components: loose parts go where they touch most. rotations as in on_nest_tidy.
+void web_tidy(on_nest* job, int rotations);

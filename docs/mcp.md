@@ -118,6 +118,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 | "Do not turn the parts" | No rotation |
 | "Place them in the order 1, 2, 3" | Fixed order |
 | "Let them touch, cut shared edges once" | Less cutting |
+| "Write the names on the parts" | Names as single lines for engraving, on their own layer |
 | "Compare the solvers" | Table and best layout |
 | "Search for 3 minutes" | Often a tighter layout. Normal: 20 seconds |
 | "Write a DXF and a picture" | Files in your folder |
@@ -143,7 +144,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 ??? plain "Files"
     | Format | Read | Write |
     |---|---|---|
-    | DXF | Lines, arcs, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS` |
+    | DXF | Lines, arcs, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS`, `LABELS` |
     | SVG | Paths and basic shapes | Same layers |
     | `.pb` | Session file | Session file |
     | JSON | COMPAS shapes, layouts | Layout, to check or repeat it |

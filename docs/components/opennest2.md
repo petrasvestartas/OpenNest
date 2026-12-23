@@ -64,9 +64,10 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 **Files to download:**
 
 - [⬇ small_opennest2.ghx](files/opennest2/small_opennest2.ghx) (Grasshopper 1), the example above
+- [⬇ small_opennest2.ghz](files/examples_gh2/opennest2/small_opennest2.ghz) (Grasshopper 2), the example above
 - [⬇ opennest2.ghx](files/opennest2/opennest2.ghx) (Grasshopper 1), the whole example
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1), explained in [Keep Order and Input Order](sheets_and_clearance.md#keep-order-and-input-order)
-- [⬇ opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) (Grasshopper 2)
+- [⬇ opennest2.ghz](files/examples_gh2/opennest2/opennest2.ghz) (Grasshopper 2), the whole example
 
 === "Grasshopper 1"
 
@@ -84,12 +85,12 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
     <figure class="shot" markdown>
     [![Grasshopper 2 definition with Sheets, Geometry and OpenNest2](img/opennest2/gh2_opennest2_canvas.webp)](img/opennest2/gh2_opennest2_canvas.webp){ target=_blank }
-    <figcaption markdown>The same parts in Grasshopper 2. The sliders set **Copies**; the last one sets **Offset** to 10.</figcaption>
+    <figcaption markdown>The same definition in Grasshopper 2.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![Parts nested on two sheets with gaps between them](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
-    <figcaption markdown>The last few parts need a second sheet. With **Offset** 10 on Geometry, the parts are at least 20 apart.</figcaption>
+    [![Parts nested on one sheet, some inside the frame](img/opennest2/gh2_opennest2_rhino.webp)](img/opennest2/gh2_opennest2_rhino.webp){ target=_blank }
+    <figcaption markdown>The same result.</figcaption>
     </figure>
 
 !!! tip "A part longer than the sheet"

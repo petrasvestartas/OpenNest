@@ -42,7 +42,7 @@ or only the server: `claude mcp add --scope user opennest -- uvx opennest-mcp` (
 | Tool | What it does |
 |---|---|
 | `inspect_parts` | Lists parts, holes, unit and broken outlines of a drawing |
-| `nest` | Places the parts, checks the result, returns a picture, writes files if asked. Can cut shared edges of touching parts only once |
+| `nest` | Places the parts, checks the result, returns a picture, writes files if asked. Can cut shared edges of touching parts only once, and write names or numbers on the parts |
 | `compare_solvers` | Runs the same job with every solver and compares |
 | `pack_rows` | Lays parts out in rows, without nesting |
 | `validate_layout` | Checks a layout for overlaps, spacing, margin and rotation limits |

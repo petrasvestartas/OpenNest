@@ -206,19 +206,35 @@ def order_of_parts():
 @example
 def cut_lines():
     ex = Example("cut_lines", "cut_lines/small_cut_lines.ghx", "Cut Lines after a solver", whole="cut_lines/cut_lines.ghx")
-    r = first(ex, "cut_lines", "0")
-    given(ex, r, 1)
-    given(ex, r, 2)
+    ex.show(1, geo.nested([xy(c) for c in first(ex, "cut_lines", "2").all(1, 0, "in")]))
 
     def lines(r, places, layout):
         parts, sheets = [rings for rings, _, _ in ex.shapes], [moved(ex.shapes[i][0], x, y) for i, x, y in layout["sh"]]
         more, saved = examples.laser(places, parts, sheets, examples.LIBS)
-        return layout | more | {"info": f"{saved:.1f} % less to cut", "msg": layout["msg"] | {4: r.node(4)["msg"]}, "panels": {5: r.all(4, 2)[0]}}
-    nest(ex, "cut_lines", 0, [("Spacing", 0, {"help": "With a gap, no line is shared."})], run=3, uses=(1, 2), msg=fitness(), gap=lambda v: v["Spacing"], edge=lambda v: v["Spacing"], extend=lines)
-    ex.step([1, 2, 0], "A solver with **Spacing** 0: the parts touch.")
-    ex.step([4], "**Cut Lines** takes **Geo** and **Sheets**. Lines on the sheet edge need no cut.")
+        text = r.all(4, 2)[0]
+        assert f"({saved:.1f} %)" in text, (saved, text)
+        return layout | more | {"info": f"{saved:.1f} % less to cut", "msg": layout["msg"] | {4: r.node(4)["msg"]}, "panels": {5: text}}
+    nest(ex, "cut_lines", 2, [("Copies", 6, {"help": "How many of each part."})], run=3, sheets=0, uses=(1,), extend=lines)
+    ex.step([0, 1, 2], "**Offset** of Geometry is 0: the parts touch.")
+    ex.step([4], "**Cut Lines** takes **Borders** and **Sheets**. Lines on the sheet edge need no cut.")
     ex.step([5], "**Saved** shows how much shorter the cut is.", main=4)
-    ex.step([3], "Set **Run** to True, then start the laser.", run=[0], main=0)
+    ex.step([3], "Set **Run** to True, then start the laser.", run=[0], main=2)
+    return ex
+
+
+@example
+def label():
+    ex = Example("label", "label/small_label.ghx", "A name on every part", whole="label/label.ghx")
+    ex.show(1, geo.nested([xy(c) for c in first(ex, "label", "0").all(1, 0, "in")]))
+
+    def names(r, places, layout):
+        lines = [[(p[0], p[1]) for p in c["c"]] for c in r.all(5)]
+        return layout | {"draw": [{"r": lines, "c": "pen"}], "msg": layout["msg"] | {5: r.node(5)["msg"]}}
+    nest(ex, "label", 2, [("Size", 0, {"names": ["Automatic", "30", "80"], "help": "Text height. A part with little room gets a smaller text."})], run=3, sheets=0, uses=(1,), gap=lambda v: 10, edge=lambda v: 5, extend=names)
+    ex.step([0, 1, 2], "A solver, here with nine parts, two of each.")
+    ex.step([5], "**Label** takes the same **Geometry** and the **Transforms** of the solver.")
+    ex.step([4], "**Names**: one per part. Without names, the parts get numbers.", main=5)
+    ex.step([3], "Set **Run** to True.", run=[0], main=2)
     return ex
 
 

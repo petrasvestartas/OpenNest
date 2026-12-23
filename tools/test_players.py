@@ -10,6 +10,7 @@ s=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(H,directory=
 B=f"http://127.0.0.1:{s.server_port}/components/"
 sys.path[:0]=['tools/players']; import ghx
 names=sys.argv[2:] or sorted(os.path.basename(f)[7:-5] for f in glob.glob('docs/_figures/player_*.html'))
+todo=[(n,v) for n in names for v in ((1,2) if os.path.exists(f'docs/assets/players/{n}_gh2.json') else (1,))]   # Grasshopper 1 and 2
 page={}
 for f in glob.glob('docs/components/*.md'):
     for n in re.findall(r'player_(\w+)\.html',open(f).read()): page[n]=os.path.basename(f)[:-3]
@@ -19,18 +20,30 @@ with sync_playwright() as p:
     b=p.chromium.launch(channel="chrome")
     for mode,w,h,touch,dark in (("desktop light",1440,1000,0,0),("desktop dark",1440,1000,0,1),("phone light",380,800,1,0),("phone dark",380,800,1,1)):
         c=b.new_context(viewport={"width":w,"height":h},has_touch=bool(touch),is_mobile=bool(touch),reduced_motion="reduce",color_scheme="dark" if dark else "light")
-        for n in names:
+        for n,version in todo:
             pg=c.new_page(); msgs=[]; pg.on("console",lambda m:msgs.append(m.text+' '+(m.location or {}).get('url','')) if m.type in('error','warning') and not re.search('GPU stall|GL Driver Message',m.text) else None); pg.on("pageerror",lambda e:msgs.append('ERR '+str(e)))
             pg.route("**/api.github.com/**",lambda r:r.fulfill(body="{}",content_type="application/json"))
             d=page.get(n) or solver[n]; u=B+d+'/'
             if n not in page: pg.route(u,lambda r,_q,d=d,n=n:r.fulfill(body=re.sub(r'(</h1>)',lambda m:m[1]+open(f'docs/_figures/player_{n}.html').read(),open(f'{SITE}/components/{d}/index.html').read(),count=1),content_type='text/html'))
             if dark: pg.add_init_script("try{localStorage.setItem('/.__palette',JSON.stringify({index:1,color:{scheme:'slate',primary:'black',accent:'pink'}}))}catch(e){}")
+            pg.add_init_script(f"try{{localStorage.setItem('opennest-grasshopper','{version}')}}catch(e){{}}")
             pg.goto(u,wait_until="domcontentloaded")
             R=pg.locator(f'.gh-player[data-player^="{n}.json"]'); R.scroll_into_view_if_needed(); pg.wait_for_selector(f'.gh-player[data-player^="{n}.json"][data-on=yes]',timeout=20000)
+            pg.evaluate("document.fonts.ready.then(()=>1)")   # the web font moves the page once
             P=f"document.querySelector('.gh-player[data-player^=\"{n}.json\"]').player"; E=lambda s,*a:pg.evaluate(s.replace('@',P),*a)
-            def err(t): bad.append(f"{mode} {n}: {t}"); print('BAD',bad[-1],flush=True)
+            def err(t): bad.append(f"{mode} {n} Grasshopper {version}: {t}"); print('BAD',bad[-1],flush=True)
             if dark and pg.evaluate("document.body.getAttribute('data-md-color-scheme')")!='slate': err('not dark')
-            if mode=="desktop light":   # every wire of the file
+            if E("()=>@.data.gh??1")!=version: err('wrong version of Grasshopper')
+            if version==2 and mode=="desktop light":   # the switch: there and back, the values stay
+                q=E("()=>{const c=@.controls[0];return c?[c.id,String(c.v[(c.d+1)%c.v.length])]:null}")
+                if q: R.locator(f'button[data-c="{q[0]}"][data-v="{q[1]}"]').click()
+                for v in (1,2):
+                    R.locator(f'.ghp-ver [data-v="{v}"]').click(); pg.wait_for_function(f"({P}.data.gh??1)==={v}")
+                    if q and str(E("c=>@.set[c]",q[0])).lower()!=q[1].lower(): err('value lost by the switch')
+                    if pg.evaluate("localStorage.getItem('opennest-grasshopper')")!=str(v): err('version not remembered')
+                x=E("()=>{const p=@;return p.data.nodes.filter(n=>n.k==='comp').flatMap(n=>[...n.in,...n.out].filter(q=>q.y<n.b[1]||q.y>n.b[1]+n.b[3]).map(q=>n.nm+' '+q.n))}")
+                if x: err(f'pins beside their component {x}')
+            if mode=="desktop light" and version==1:   # every wire of the file
                 data=json.load(open(f'docs/assets/players/{n}.json')); N,W=ghx.read('docs/components/files/'+data['file'].split('files/')[-1]); have={x['id'] for x in data['nodes']}
                 W2={tuple(x) for x in W}; mine={tuple(x[:4]) for x in data['wires']}; lost=[x for x in W2-mine if x[0] in have and x[2] in have]; skipped=[x for x in W2-mine if x not in lost]
                 if lost: err(f'wires missing {lost}')
@@ -49,7 +62,7 @@ with sync_playwright() as p:
                 for w_ in E("()=>@.step_().w"):
                     if E("w=>@.wires.has(w)",w_): continue
                     R.locator('.ghp-canvas').evaluate("e=>e.scrollIntoView({block:'center'})")
-                    q=E("""w=>{const p=@,[a,ao]=p.data.wires[w],m=s=>{const b=p.over.querySelector(s).getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]},r=p.canvas.getBoundingClientRect();return {box:[r.x,r.y,r.width,r.height],A:m(`[data-out="${a}-${ao}"]`),C:m(`[data-wire="${w}"]`)}}""",w_)
+                    pins=lambda:E("""w=>{const p=@,[a,ao]=p.data.wires[w],m=s=>{const b=p.over.querySelector(s).getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]},r=p.canvas.getBoundingClientRect();return {box:[r.x,r.y,r.width,r.height],A:m(`[data-out="${a}-${ao}"]`),C:m(`[data-wire="${w}"]`)}}""",w_); q=pins()
                     A,C=q['A'],q['C']
                     if touch:
                         cd.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":A[0],"y":A[1]}]})
@@ -57,7 +70,7 @@ with sync_playwright() as p:
                         cd.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
                     else:
                         pg.mouse.move(*A); pg.mouse.down()
-                        for t in range(1,5): pg.mouse.move(A[0]+(C[0]-A[0])*t/4,A[1]+(C[1]-A[1])*t/4)
+                        for t in range(1,6): C=pins()['C']; pg.mouse.move(A[0]+(C[0]-A[0])*min(t,4)/4,A[1]+(C[1]-A[1])*min(t,4)/4)   # follows the pin, as a visitor does: the text above may still wrap anew
                         pg.mouse.up()
                     pg.wait_for_timeout(30)
                     if E("w=>@.wires.has(w)",w_): drags+=1

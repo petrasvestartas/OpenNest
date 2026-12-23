@@ -18,7 +18,8 @@ description: Nest parts on sheets with the OpenNest tools. Use when the user wan
    fewer copies. Say what you changed and what it brought.
 6. **Save cutting time.** Laser, straight parts, exact size not critical: offer `cut_shared_once` with `spacing` 0, `rotations` 4 and solver
    `nfp`. Say first that the kerf cannot be compensated on shared edges and that loose parts can move. Report length and starts saved.
-7. **Hand over.** Write `.dxf` for the machine and `.json` to check or repeat it, next to the input and under new names. Overwrite only
+7. **Labels.** Many similar parts, or parts that somebody has to sort: offer `labels` `names` or `numbers`. They are engraved, not cut.
+8. **Hand over.** Write `.dxf` for the machine and `.json` to check or repeat it, next to the input and under new names. Overwrite only
    after the user has agreed. Report sheets, use in percent, parts left out, and the check.
 
 Solvers: `nfp` for most jobs, touching parts and a fixed order (`input_order`); `collision` for curved parts and any angle;

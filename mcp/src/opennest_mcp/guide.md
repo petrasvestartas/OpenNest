@@ -37,6 +37,11 @@ Use it only if the user agrees with this:
 
 The `.dxf` and `.svg` have all cuts on layer `CUT_LINES`, every line once. Write a `.json` as well: it has the single parts for `validate_layout`.
 
+## Labels
+
+`labels` writes the names or numbers on the nested parts, as single lines for engraving on layer `LABELS`. `numbers` are those of the
+placements: part.copy. `no_label` names the parts without room.
+
 ## Units
 
 One unit per job: `units`, or the unit of the file. A file in another unit is converted. If a DXF names no unit or a wrong one

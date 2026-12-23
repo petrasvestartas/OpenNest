@@ -85,6 +85,17 @@ def test_part_inside_a_hole_is_a_part(tmp_path):
     assert [len(p.holes) for p in parts] == [1, 1]
 
 
+def test_part_that_touches_a_hole_is_a_part(tmp_path):
+    """A nested part sticks out of the hole around it by the rounding of the engine."""
+    doc = ezdxf.new()
+    m = doc.modelspace()
+    for x0, y0, x1, y1 in [(0, 0, 300, 300), (50, 50, 250, 250), (50 - 1e-5, 60, 150, 160)]:
+        m.add_lwpolyline([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], close=True)
+    doc.saveas(tmp_path / "frame.dxf")
+    parts = arranged(tmp_path / "frame.dxf").parts
+    assert [len(p.holes) for p in parts] == [1, 0]
+
+
 def test_sheet_layer(tmp_path):
     doc = ezdxf.new()
     m = doc.modelspace()

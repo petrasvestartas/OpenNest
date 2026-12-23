@@ -29,8 +29,8 @@
   const grip = (x, y) => `<circle class="g" cx="${x}" cy="${y}" r="3.6"/>`;
   const label = (x, y, s, cls = '', more = '') => `<text class="${cls}" x="${x}" y="${y}" ${more}>${esc(s)}</text>`;
   const short = (s, w, k = 5.4) => { s = String(s); const n = Math.floor(w / k); return s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s; };
-  const outAt = (n, k = 0) => [n.b[0] + n.b[2], n.out ? n.out[k].y : n.b[1] + n.b[3] / 2];
-  const inAt = (n, k = 0) => [n.b[0], n.in ? n.in[k].y : n.b[1] + n.b[3] / 2];
+  const outAt = (n, k = 0) => [n.b[0] + n.b[2], n.out ? n.out[k].y : n.py ?? n.b[1] + n.b[3] / 2];
+  const inAt = (n, k = 0) => [n.b[0], n.in ? n.in[k].y : n.py ?? n.b[1] + n.b[3] / 2];
   // The curve of Grasshopper itself (GH_Painter.ConnectionPath). One item: a line of 3; a list: two lines of 1.5, 4 apart; a tree: the same, dashed.
   const curve = ([x1, y1], [x2, y2], kind = 0) => {
     const d = Math.max(Math.abs(x2 - x1) * .5, Math.abs(y2 - y1) * .75); if (!kind) return `M${x1} ${y1}C${x1 + d} ${y1} ${x2 - d} ${y2} ${x2} ${y2}`;
@@ -41,12 +41,16 @@
     }
     return `M${p.join('L')}M${q.join('L')}`;
   };
+  // Grasshopper 2 (WireShapeDefault.CreateSpline): one plain curve; a list and a tree have a light line inside, drawn on top of it.
+  const curve2 = ([x1, y1], [x2, y2]) => { const d = (Math.abs(x2 - x1) + Math.abs(y2 - y1)) * .375; return `M${x1} ${y1}C${x1 + d} ${y1} ${x2 - d} ${y2} ${x2} ${y2}`; };
+  // Which Grasshopper a reader wants to see. Kept for all pages.
+  let version = 1; try { version = localStorage.getItem('opennest-grasshopper') === '2' ? 2 : 1; } catch { /* no storage: Grasshopper 1 */ }
   // A photo of the component in Grasshopper, in one of its states; ports and rows stay clickable below it.
   const photo = (n, set) => { const x = n.b[0], y = n.b[1], hit = (h, a, b, c, d) => `<rect class="hit" data-h="${h}" x="${a}" y="${b}" width="${c}" height="${d}"/>`; return `<svg class="ph" data-ph="${n.id}"><image href="${set.src}"/></svg><rect class="ring" x="${x - 1.5}" y="${y - 1.5}" width="${n.b[2] + 3}" height="${n.b[3] + 3}" rx="4"/>`
     + (n.k !== 'comp' ? '' : n.in.map((p, k) => hit(`i${n.id}-${k}`, x, p.y - p.h / 2, n.bar - 12 - x, p.h)).join('') + n.out.map((p, k) => hit(`o${n.id}-${k}`, n.bar + 12, p.y - p.h / 2, x + n.b[2] - n.bar - 12, p.h)).join('')) + `<g class="msg" data-m="${n.id}"></g>`; };
 
   function drawNode(n, icon, set) {
-    if (set?.n[n.id]) { if (n.k === 'slider') n.track = [n.b[0] + set.cut[n.id] + 9.7, n.b[0] + n.b[2] - 9.7]; return photo(n, set); }
+    if (set?.n[n.id]) { if (n.k === 'slider' && set.cut) n.track = [n.b[0] + set.cut[n.id] + 9.7, n.b[0] + n.b[2] - 9.7]; return photo(n, set); }
     const [x, y, w, h] = n.b, cy = y + h / 2, box = (cls, a = x, b = y, c = w, d = h, r = 3) => `<rect class="${cls}" x="${a}" y="${b}" width="${c}" height="${d}" rx="${r}"/>`;
     let s = '';
     if (n.k === 'comp') {
@@ -90,7 +94,7 @@
   // ---- one player ----------------------------------------------------------------------------------------------------
   class Player {
     constructor(root, data, base) {
-      Object.assign(this, { root, data, base, step: 0, placed: new Set(), wires: new Set(), run: new Set(), set: {}, shown: {}, playing: false, cam: null, eye: null });
+      Object.assign(this, { root, data, base, two: data.gh === 2, curve: data.gh === 2 ? curve2 : curve, step: 0, placed: new Set(), wires: new Set(), run: new Set(), set: {}, shown: {}, playing: false, cam: null, eye: null });
       this.node = Object.fromEntries(data.nodes.map(n => [n.id, n]));
       for (const s of data.solves) for (const c of s.controls) this.set[c.id] = c.v[c.d];
       this.controls = data.solves.flatMap(s => s.controls.map(c => ({ ...c, solve: s })));
@@ -104,9 +108,10 @@
       root.append(this.head = el('div', 'ghp-head', `<p class="ghp-count"></p><p class="ghp-say" aria-live="polite"></p><div class="ghp-seg ghp-part" role="group" aria-label="Example" hidden></div><button type="button" class="ghp-ic ghp-wide" title="Large view" aria-label="Large view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>`));
       const stage = el('div', 'ghp-stage'); root.append(stage);
       stage.append(this.canvas = el('div', 'ghp-canvas'), this.view = el('div', 'ghp-view'));
-      this.canvas.innerHTML = `<svg class="ghp-svg" role="group" aria-label="Grasshopper canvas"><g class="cam"><rect class="grid" x="-3000" y="-3000" width="9000" height="9000"/><g class="groups"></g><g class="wires"></g><g class="nodes"></g><path class="drag" d=""/></g></svg><div class="ghp-over"></div><p class="ghp-tag">Grasshopper</p><p class="ghp-note" role="status"></p><div class="ghp-zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Show everything"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div><div class="ghp-card" hidden></div>`;
+      this.canvas.innerHTML = `<svg class="ghp-svg" role="group" aria-label="Grasshopper canvas"><g class="cam"><rect class="grid" x="-3000" y="-3000" width="9000" height="9000"/><g class="groups"></g><g class="wires"></g><g class="nodes"></g><path class="drag" d=""/></g></svg><div class="ghp-over"></div>${data.gh2 ? `<div class="ghp-ver" role="group" aria-label="Version of Grasshopper">${[1, 2].map(v => `<button type="button" data-v="${v}" aria-pressed="${v === (data.gh ?? 1)}">Grasshopper ${v}</button>`).join('')}</div>` : '<p class="ghp-tag">Grasshopper</p>'}<p class="ghp-note" role="status"></p><div class="ghp-zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Show everything"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div><div class="ghp-card" hidden></div>`;
       this.view.innerHTML = `<svg class="ghp-svg" role="img"><g class="cam"><g class="sheets"></g><g class="drawn"></g><g class="parts"></g><g class="extra"></g><g class="beam"></g></g></svg><button type="button" class="ghp-dot" hidden aria-label="Laser. Drag it along the lines"></button><p class="ghp-tag">Rhino</p><p class="ghp-info" role="status"></p>`;
-      const q = (a, b) => a.querySelector(b);
+      root.classList.toggle('g2', this.two); const q = (a, b) => a.querySelector(b);
+      q(this.canvas, '.ghp-ver')?.addEventListener('click', e => { const v = +e.target.closest('button')?.dataset.v; if (v && v !== (data.gh ?? 1)) choose(v, root); });
       this.g = { cam: q(this.canvas, '.cam'), groups: q(this.canvas, '.groups'), nodes: q(this.canvas, '.nodes'), wires: q(this.canvas, '.wires') };
       this.v = { svg: q(this.view, 'svg'), cam: q(this.view, '.cam'), sheets: q(this.view, '.sheets'), drawn: q(this.view, '.drawn'), parts: q(this.view, '.parts'), extra: q(this.view, '.extra'), beam: q(this.view, '.beam') }; this.dot = q(this.view, '.ghp-dot');
       this.over = q(this.canvas, '.ghp-over'); this.card = q(this.canvas, '.ghp-card'); this.info = q(this.view, '.ghp-info'); this.say = q(this.head, '.ghp-say'); this.count = q(this.head, '.ghp-count'); this.note = q(this.canvas, '.ghp-note');
@@ -124,7 +129,7 @@
       this.bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) { this.stop(); return this.go(+b.dataset.s); } const a = b.dataset.a; if (a !== 'play') this.stop(); if (a === 'back') this.go(Math.max(this.range(this.partNo())[0], this.step - 1)); if (a === 'next') this.next(); if (a === 'whole') this.full(this.partNo()); if (a === 'play') this.playing ? this.stop() : this.play(); });
       q(this.head, '.ghp-wide').addEventListener('click', () => this.wide());
       this.canvasInput(); this.viewInput();
-      root.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!this.card.hidden) return this.hideCard(true); if (this.big) this.wide(); } });
+      root.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.gone) { if (!this.card.hidden) return this.hideCard(true); if (this.big) this.wide(); } });
       this.size = new ResizeObserver(() => { const w = this.canvas.clientWidth; if (w && w !== this.lastW) { this.lastW = w; this.free = false; this.tall(); this.aim(true); this.fitView(true); } }); this.size.observe(this.canvas); this.size.observe(this.view);
     }
 
@@ -161,7 +166,7 @@
       this.data.solves.forEach((s, k) => { if (s.auto != null && this.step >= s.auto && this.placed.has(s.node) && this.ready(k)) this.run.add(k); });
       for (const n of this.data.nodes) { const e = this.dom[n.id], on = this.placed.has(n.id); e.classList.toggle('off', !on); e.setAttribute('tabindex', on ? 0 : -1); e.classList.toggle('new', on && !this.whole && this.step_().add.includes(n.id)); }
       [...this.g.groups.children].forEach((e, i) => e.classList.toggle('off', !this.data.groups[i].m.some(m => this.placed.has(m))));
-      const line = (w, cls) => { const [a, ao, b, bi, kind] = this.data.wires[w], p = outAt(this.node[a], ao), q = inAt(this.node[b], bi), ghost = cls.includes('ghost'); return `<g class="${cls} k${kind || 0}" data-h="w${w}" data-w="${w}"><path class="fat" d="${curve(p, q)}"/><path class="line" ${ghost ? 'pathLength="1"' : ''} d="${curve(p, q, ghost ? 0 : kind)}"/></g>`; };
+      const line = (w, cls) => { const [a, ao, b, bi, kind] = this.data.wires[w], p = outAt(this.node[a], ao), q = inAt(this.node[b], bi), ghost = cls.includes('ghost'); return `<g class="${cls} k${kind || 0}" data-h="w${w}" data-w="${w}"><path class="fat" d="${this.curve(p, q)}"/><path class="line" ${ghost ? 'pathLength="1"' : ''} d="${this.curve(p, q, ghost ? 0 : kind)}"/>${this.two && kind && !ghost ? `<path class="core" d="${curve2(p, q)}"/>` : ''}</g>`; };
       const now = this.whole ? [] : this.step_().w;
       this.g.wires.innerHTML = this.data.wires.map((_, w) => this.wires.has(w) ? line(w, now.includes(w) ? 'w now' : 'w') : now.includes(w) ? line(w, 'w ghost') : '').join('');
       this.values(); this.grips(); this.buttons(); this.results();
@@ -183,7 +188,7 @@
     state(n, c) {   // which photo: the value of a slider or toggle, the text of a panel, the message of a component
       const all = this.photos.n[n.id], on = this.data.solves.findIndex(s => s.run === n.id); let v = n.k === 'comp' ? n.msg ?? '' : n.v;
       if (c) v = this.set[c.id]; if (n.k === 'toggle') v = on >= 0 ? (this.run.has(on) ? 'True' : 'False') : c ? (this.set[c.id] ? 'True' : 'False') : v;
-      for (const k of this.run) v = (n.k === 'comp' ? this.layout(k)?.msg?.[n.id] : n.k === 'panel' ? this.layout(k)?.panels?.[n.id] : null) ?? v;
+      for (const k of this.run) v = (n.k === 'comp' ? this.layout(k)?.msg?.[n.id] : n.k === 'panel' ? this.layout(k)?.panels?.[n.id] : null) ?? v; if (this.two && n.k === 'comp') v = '';
       const known = all[v] ?? all[''] ?? Object.values(all)[0], [sx, sy, w, h, dx, dy] = known, { z, s } = this.photos, e = this.dom[n.id].querySelector('.ph'), at = (o, m) => Object.entries(m).forEach(([k, x]) => o.setAttribute(k, x));
       at(e, { x: n.b[0] + dx, y: n.b[1] + dy, width: w / z, height: h / z, viewBox: `${sx} ${sy} ${w} ${h}` }); at(e.firstElementChild, { width: s[0], height: s[1] });
       if (n.k === 'slider') { const [a, b] = n.track; n.knob = lerp(a, b, clamp((v - n.lo) / (n.hi - n.lo || 1), 0, 1)); }
@@ -220,7 +225,7 @@
       if (!this.pending().length && !this.playing) { this.tell(this.toRun().length ? 'Now press Run.' : 'Connected.'); this.aim(); }
       if (!show) this.justWired = false;
     }
-    rubber(a, b) { this.canvas.querySelector('.drag').setAttribute('d', a ? curve(a, b) : ''); }
+    rubber(a, b) { this.canvas.querySelector('.drag').setAttribute('d', a ? this.curve(a, b) : ''); }
     async start(k) {
       for (const r of k === undefined ? this.toRun() : [k]) this.run.add(r);
       this.refresh(); this.tell('');
@@ -244,12 +249,12 @@
 
     // ---- camera of the canvas ----
     look(c) { this.cam = c; this.g.cam.setAttribute('transform', `translate(${c.x} ${c.y}) scale(${c.k})`); this.put(); }
-    fit([x0, y0, x1, y1], most = 1.35, pad = 16) { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad - 24) / (y1 - y0), most); return { k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 + 12 - k * (y0 + y1) / 2 }; }
+    fit([x0, y0, x1, y1], most = 1.35, pad = 16) { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, top = this.data.gh2 && w < 480 ? 34 : 24, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad - top) / (y1 - y0), most); return { k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 + top / 2 - k * (y0 + y1) / 2 }; }
     graph(j) { const b = [1e9, 1e9, -1e9, -1e9]; for (const i of this.scope(j)) { const n = this.node[i].b; b[0] = Math.min(b[0], n[0] - 6); b[1] = Math.min(b[1], n[1] - 4); b[2] = Math.max(b[2], n[0] + n[2] + 6); b[3] = Math.max(b[3], n[1] + n[3] + 16); } return b; }
     all() { return this.graph(this.partNo()); }
     tall() {   // the canvas is as high as the definition needs at full width
       if (this.big) { this.canvas.style.height = ''; return; } const w = this.canvas.clientWidth, small = w < 480;
-      this.canvas.style.height = clamp(Math.max(...this.parts().map((_, j) => { const b = this.graph(j); return Math.min((w - 32) / (b[2] - b[0]), 1.35) * (b[3] - b[1]) + 60; })), 260, small ? 340 : 560) + 'px';
+      this.canvas.style.height = clamp(Math.max(...this.parts().map((_, j) => { const b = this.graph(j); return Math.min((w - 32) / (b[2] - b[0]), 1.35) * (b[3] - b[1]) + (this.data.gh2 && small ? 70 : 60); })), 260, small ? 340 : 560) + 'px';
     }
     aim(now) { this.near = undefined;   // the whole definition; only when a reader connects by hand and the pins would be too small, the wires that are asked for
       if (!this.canvas.clientWidth) return;
@@ -310,7 +315,7 @@
       };
       box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
       box.addEventListener('pointerdown', e => {
-        if (pull || e.target.closest('.ghp-card, .ghp-zoom, .ghp-grip')) return; moved = 0;
+        if (pull || e.target.closest('.ghp-card, .ghp-zoom, .ghp-ver, .ghp-grip')) return; moved = 0;
         const n = e.target.closest('[data-n]'), nd = n && this.node[n.dataset.n]; if (nd?.k === 'slider' && this.controls.some(c => c.node === nd.id) && world(at(e))[0] > nd.track[0] - 8) { slide = nd; box.setPointerCapture(e.pointerId); this.slide(nd, world(at(e))[0]); return; }
         pts.set(e.pointerId, at(e)); if (e.pointerType === 'mouse') box.setPointerCapture(e.pointerId);
       });
@@ -324,7 +329,7 @@
       box.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || pull || slide || this.pinned) return; const h = find(e.target); h ? this.showCard(h, at(e)) : e.target.closest('.ghp-card') || this.hideCard(); });
       box.addEventListener('pointerleave', () => { if (!this.pinned) this.hideCard(); });
       box.addEventListener('click', e => {
-        if (e.target.closest('.ghp-card, .ghp-zoom, .ghp-grip') || moved > 5 || e.timeStamp - this.tapped < 700) return; const p = at(e), under = document.elementsFromPoint(e.clientX, e.clientY).find(x => find(x)), h = under && find(under), n = under?.closest('[data-n]')?.dataset.n;
+        if (e.target.closest('.ghp-card, .ghp-zoom, .ghp-ver, .ghp-grip') || moved > 5 || e.timeStamp - this.tapped < 700) return; const p = at(e), under = document.elementsFromPoint(e.clientX, e.clientY).find(x => find(x)), h = under && find(under), n = under?.closest('[data-n]')?.dataset.n;
         if (n) { const nd = this.node[n], s = this.data.solves.findIndex(s => s.run === nd.id), c = this.controls.find(c => c.node === nd.id && nd.k === 'toggle'); if (s >= 0 && this.placed.has(nd.id) && this.ready(s) && p[0] > nd.b[0] * this.cam.k + this.cam.x + nd.b[2] * this.cam.k * .55) { this.stop(); this.run.has(s) ? (this.run.delete(s), this.refresh()) : this.start(s); return; } if (c && this.run.size) return this.change(c.id, c.v[(c.v.indexOf(this.set[c.id]) + 1) % c.v.length]); if (nd.k === 'slider' && this.controls.some(c => c.node === nd.id) && world(p)[0] > nd.track[0] - 8) return; }
         // small screen: the first tap brings a component near, the next one explains it, a tap beside it goes back
         if (box.clientWidth < 480 && this.whole && this.near !== n) { this.hideCard(true); this.near = n; if (n) { const b = this.node[n].b; this.free = true; this.move(this.fit([b[0] - 8, b[1] - 6, b[0] + b[2] + 8, b[1] + b[3] + 18], 2)); } else { this.free = false; this.move(this.fit(this.all())); } return; }
@@ -343,12 +348,12 @@
     // ---- explanations, taken from the tables of the pages ----
     explain(h) {
       const m = h.match(/^(\w)(\d+)(?:-(\d+))?$/), k = +m[2], j = +m[3], H = n => this.data.help[n.nm] ?? {}, more = u => u ? `<a href="${esc(u)}">Open the page</a>` : '';
-      if (m[1] === 'w') { const [a, ao, b, bi] = this.data.wires[k], A = this.node[a], B = this.node[b], t = B.in ? H(B).in?.[B.in[bi].n] : null; return [`${A.out ? A.out[ao].n + ' of ' + A.nk : A.nk || A.nm} → ${B.in ? B.in[bi].n + ' of ' + B.nk : B.nk || B.nm}`, 'wire', this.data.why?.[k] ?? t?.[1] ?? B.in?.[bi].d ?? 'Shows the values.', '', '']; }
+      if (m[1] === 'w') { const [a, ao, b, bi] = this.data.wires[k], A = this.node[a], B = this.node[b], t = B.in ? H(B).in?.[B.in[bi].h2 ?? B.in[bi].n] : null; return [`${A.out ? A.out[ao].n + ' of ' + A.nk : A.nk || A.nm} → ${B.in ? B.in[bi].n + ' of ' + B.nk : B.nk || B.nm}`, 'wire', this.data.why?.[k] ?? t?.[1] ?? B.in?.[bi].d ?? 'Shows the values.', '', '']; }
       const n = this.node[k], x = H(n), ic = this.icon(n);
       if (m[1] === 'n') { const c = this.controls.find(c => c.node === n.id); return [n.nm, n.nk && n.nk !== n.nm ? `“${n.nk}”` : '', (this.data.about?.[k] ?? x.d ?? esc(n.d)) + (c ? '<br>Drag it to change the value.' : n.k === 'slider' ? '<br>This value is fixed in the player.' : ''), ic, more(x.u)]; }
       if (m[1] === 't') return ['Options', 'of ' + n.nk, 'Click the bar in Grasshopper to open them.', ic, more(x.u)];
       if (m[1] === 'p') { const o = n.opt[j], t = x.opt?.[o.l], v = this.dom[k].querySelector(`[data-t="opt${k}-${j}"]`).textContent; return [o.l, `option of ${n.nk} · now ${esc(v)}`, t?.[1] ?? '', ic, more(x.u)]; }
-      const p = (m[1] === 'i' ? n.in : n.out)[j], t = (m[1] === 'i' ? x.in : x.out)?.[p.n], wired = m[1] === 'i' && this.data.wires.some((w, i) => w[2] === k && w[3] === j && this.wires.has(i)), c = this.controls.find(c => c.in && c.in[0] === k && c.in[1] === j), v = c ? (c.names?.[c.v.indexOf(this.set[c.id])] ?? this.set[c.id]) : p.v;
+      const p = (m[1] === 'i' ? n.in : n.out)[j], t = (m[1] === 'i' ? x.in : x.out)?.[p.h2 ?? p.n], wired = m[1] === 'i' && this.data.wires.some((w, i) => w[2] === k && w[3] === j && this.wires.has(i)), c = this.controls.find(c => c.in && c.in[0] === k && c.in[1] === j), v = c ? (c.names?.[c.v.indexOf(this.set[c.id])] ?? this.set[c.id]) : p.v;
       return [p.n, `${m[1] === 'i' ? 'input' : 'output'} of ${n.nk}${m[1] === 'i' ? wired && !c ? ' · connected' : v != null && v !== '' ? ` · now ${esc(v)}` : ' · empty' : ''}`, t?.[1] ?? esc(p.d), ic, more(x.u)];
     }
     showCard(h, p, pin) {
@@ -435,7 +440,7 @@
     fly(want) {
       const { data, v } = this, old = this.flying ?? [], list = [];
       want.forEach((p, k) => { if (!p) return; const nth = {}; for (let i = 0; i < p.length; i += 5) { const id = `${k}:${p[i]}:${nth[p[i]] = (nth[p[i]] ?? -1) + 1}`, c = data.shapes[p[i]].c, was = old.find(o => o.id === id); list.push({ id, s: p[i], from: was ? was.now.slice() : [...c, 0], to: [p[i + 1], p[i + 2], p[i + 3]], fresh: !was, out: p[i + 4] < 0 }); } });
-      this.flying = list; v.parts.innerHTML = list.map(o => { const s = data.shapes[o.s]; return `<g class="part${o.out ? ' left' : ''}"><path d="${s.d ??= shapePath(s)}"/>${s.m ? `<path class="mark" d="${s.md ??= s.m.map(r => ring(r)).join('')}"/>` : ''}${s.t ? `<text transform="scale(1 -1)" y="${s.t[1] * .35}" font-size="${s.t[1]}">${esc(s.t[0])}</text>` : ''}</g>`; }).join('');
+      this.flying = list; v.parts.innerHTML = list.map(o => { const s = data.shapes[o.s]; return `<g class="part${o.out ? ' left' : ''}"><path d="${s.d ??= shapePath(s)}"/>${s.m ? `<path class="mark" d="${s.md ??= s.m.map(r => ring(r)).join('')}"/>` : ''}${s.t ? `<text transform="translate(${s.t[2] ?? 0} ${s.t[3] ?? 0}) scale(1 -1)" y="${s.t[1] * .35}" font-size="${s.t[1]}">${esc(s.t[0])}</text>` : ''}</g>`; }).join('');
       const e = [...v.parts.children], set = (o, i, t) => { o.now = [lerp(o.from[0], o.to[0], t), lerp(o.from[1], o.to[1], t), turn(o.from[2], o.to[2], t)]; e[i].setAttribute('transform', `translate(${o.now[0].toFixed(1)} ${o.now[1].toFixed(1)}) rotate(${(o.now[2] / 1e5 * 180 / Math.PI).toFixed(3)})`); };
       const extra = () => this.extra(); v.extra.innerHTML = '';
       if (CALM.matches || !list.length || this.skipFly) { list.forEach((o, i) => set(o, i, 1)); return extra(); }
@@ -507,12 +512,24 @@
       this.dot.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); this.beamStop(); this.beamAt(this.at + d * this.path.len / 100); } });
     }
 
+    leave() { this.stop(); this.token = this.resultJob = {}; this.liveJob?.stop(); this.beamStop(); this.size.disconnect(); this.gone = true; this.root.classList.remove('big'); document.documentElement.classList.remove('ghp-lock'); }
     wide() {
       this.big = !this.big; this.root.classList.toggle('big', this.big); document.documentElement.classList.toggle('ghp-lock', this.big); const b = this.head.querySelector('.ghp-wide'); b.setAttribute('aria-label', this.big ? 'Close the large view' : 'Large view'); b.title = b.getAttribute('aria-label'); b.focus();
       this.lastW = 0; requestAnimationFrame(() => { this.aim(true); this.fitView(true); });
     }
   }
 
-  const mount = async (root, base) => { const r = await fetch(`${base}${root.dataset.player}`); if (!r.ok) throw new Error(r.status); root.player = new Player(root, await r.json(), base); return root.player; };
+  // The definition in Grasshopper 2 replaces what differs: components, wires, photos, files. Loaded only when it is chosen.
+  const dress = async root => {
+    const { one, base } = root; let data = one;
+    if (version === 2 && one.gh2) { root.other ??= await fetch(base + one.gh2).then(r => r.ok ? r.json() : null).catch(() => null); if (root.other) data = { ...one, ...root.other }; }
+    const old = root.player, was = old && { set: old.set, part: old.partNo(), big: old.big }; if (old) { if (old.data === data) return old; old.leave(); }
+    const p = root.player = new Player(root, data, base); if (was) { for (const c of p.controls) if (c.v.includes(was.set[c.id])) p.set[c.id] = was.set[c.id]; p.full(was.part, true); if (was.big) p.wide(); } return p;
+  };
+  const choose = (v, from) => {
+    version = v; try { localStorage.setItem('opennest-grasshopper', v); } catch { /* only for this page then */ }
+    document.querySelectorAll('.gh-player[data-player][data-on="yes"]').forEach(root => root.one?.gh2 && dress(root).then(() => root === from && root.querySelector(`.ghp-ver [data-v="${v}"]`)?.focus({ preventScroll: true })));
+  };
+  const mount = async (root, base) => { const r = await fetch(`${base}${root.dataset.player}`); if (!r.ok) throw new Error(r.status); root.one = await r.json(); root.base = base; return dress(root); };
   window.OpenNestPlayer = { mount, getLayout, Player, el, num, clamp, lerp, ease, ring, PINK, CALM };
 })();
