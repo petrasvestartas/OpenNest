@@ -326,6 +326,8 @@ namespace opennest_commands
                             doc.Objects.AddTextDot(new TextDot(p.Label, solid.Geom.GetBoundingBox(false).Center),
                                                    new ObjectAttributes { LayerIndex = EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) });
 
+                // Of the copies made for every thickness only the used ones count.
+                if (batchCount > 1) sheetFrames.sheets = sheetFrames.sheets.Where(s => Holds(s, placedBoxes)).ToArray();
                 int sheetsUsed = AddSheetFrames(doc, sheetFrames, sheetLayer, placedBoxes);
                 doc.Views.Redraw();
                 RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into opennest_outlines / opennest_attributes, on {sheetsUsed} sheet(s).");
@@ -716,6 +718,14 @@ namespace opennest_commands
             return bb.IsValid ? bb.Diagonal.Length : 0;
         }
 
+        // Whether the middle of a placed part lies on the sheet.
+        private static bool Holds(Polyline[] sheet, List<BoundingBox> placedBoxes)
+        {
+            var box = BoundingBox.Empty;
+            foreach (var ring in sheet) if (ring != null) box.Union(ring.BoundingBox);
+            return box.IsValid && placedBoxes.Select(b => b.Center).Any(c => c.X >= box.Min.X && c.X <= box.Max.X && c.Y >= box.Min.Y && c.Y <= box.Max.Y);
+        }
+
         // Bake the frame of each USED sheet: one that holds the middle of a placed part. A sheet that took no part
         // is not drawn and not counted, wherever it lies; with no part placed the first sheet is drawn.
         // Returns the number of sheets drawn.
@@ -728,16 +738,7 @@ namespace opennest_commands
                 var sh = sheets.sheets[s];
                 if (sh == null) continue;
                 if (first < 0) first = s;
-                var sbb = BoundingBox.Empty;
-                foreach (var pl in sh) if (pl != null) sbb.Union(pl.BoundingBox);
-                if (!sbb.IsValid) continue;
-                bool isUsed = false;
-                foreach (var box in placedBoxes)
-                {
-                    var c = box.Center;
-                    if (c.X >= sbb.Min.X && c.X <= sbb.Max.X && c.Y >= sbb.Min.Y && c.Y <= sbb.Max.Y) { isUsed = true; break; }
-                }
-                if (!isUsed) continue;
+                if (!Holds(sh, placedBoxes)) continue;
                 used++;
                 foreach (var pl in sh) if (pl != null && pl.Count >= 2) doc.Objects.AddPolyline(pl, at);
             }

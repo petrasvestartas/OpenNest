@@ -100,7 +100,7 @@ namespace opennest_gh2.components
         protected override void AddOutputs(OutputAdder outputs)
         {
             outputs.AddCurve("Sheets", "Sheets", "Sheet outlines.", Access.Twig);
-            outputs.AddCurve("Borders", "Borders", "Placed part outline curves. With batches one branch per part: {batch; part}, here and in the next outputs.", Access.Tree);
+            outputs.AddCurve("Borders", "Borders", "Placed part outline curves. With batches one branch per part, batch after batch, in the same order in all outputs.", Access.Tree);
             outputs.AddGeneric("All Geometry", "All Geo", "All placed part geometry.", Access.Tree);
             outputs.AddTransform("Transforms", "Transforms", "Move/rotate transform placing each part.", Access.Tree);
             outputs.AddInteger("Sheet Id", "Sheet Id", "Sheet index each part landed on; -1 = did not fit.", Access.Tree);

@@ -18,18 +18,19 @@ namespace nest_rhino_lib
 
         // For the nesting outlines: a file in metres often has a tolerance of 1 to 10 mm, and outlines that far off the part
         // waste space. At most a thousandth of an inch, so files in millimetres and inches keep their own.
-        public static double sampling_tolerance()
+        public static double sampling_tolerance() => sampling_tolerance(tolerance(), millimeter());
+
+        // millimeter: its length in model units.
+        internal static double sampling_tolerance(double file, double millimeter) => System.Math.Min(file, 0.0254 * millimeter);
+
+        private static double millimeter()
         {
-            double inch = RhinoMath.UnitScale(UnitSystem.Inches, RhinoDoc.ActiveDoc?.ModelUnitSystem ?? UnitSystem.Millimeters);
-            return inch > 0 ? System.Math.Min(tolerance(), 0.001 * inch) : tolerance();
+            double mm = RhinoMath.UnitScale(UnitSystem.Millimeters, RhinoDoc.ActiveDoc?.ModelUnitSystem ?? UnitSystem.Millimeters);
+            return mm > 0 ? mm : 1;
         }
 
         // 0.01 mm in model units: points closer than this are the same point.
-        public static double near()
-        {
-            double mm = RhinoMath.UnitScale(UnitSystem.Millimeters, RhinoDoc.ActiveDoc?.ModelUnitSystem ?? UnitSystem.Millimeters);
-            return mm > 0 ? 0.01 * mm : 0.01;
-        }
+        public static double near() => 0.01 * millimeter();
 
         public static double angle_tolerance()
         {
