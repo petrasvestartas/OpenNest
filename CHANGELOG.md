@@ -20,6 +20,10 @@ GitHub Releases. Each entry describes what the release actually changed.
   sheets had to be the same rectangle.
 - OpenNestConstructive fills the holes of parts with other parts, several to a hole. Four frames with sixteen squares for their holes: one
   sheet instead of two. With the same work it needs about half the time on most of the 19 test jobs, with and without holes.
+- OpenNestConstructive uses the whole time limit on jobs with holes that parts fit into. It ended at 0.95 of the limit, because a
+  twentieth was kept for the last step, which mostly needs some milliseconds.
+- OpenNestConstructive compared with 2.99, 2.100, 2.104 and 2.107 on 37 public jobs: with the same work the layouts are the same as in
+  every one of these versions, except on jobs with fillable holes, where no job has fewer parts or more sheets. Same work in 30 % less time.
 - C#: the class [`Nesting`](docs/api/csharp/index.md) nests with all three solvers, without Rhino and Grasshopper: spacing, margin, holes,
   rotation limits, order of parts, rest of a sheet, report and cut lines. For other programs it is the small library `src/opennest_net`.
 - C#: every function, struct and option of the C API is declared and public, for example the later fields of `NfpOptions` (`exactFit`,
