@@ -194,6 +194,125 @@ public:
          const TidySettings& settings)
         : groups_(groups), sheets_in_(sheets), copies_(copies), set_(settings) {}
 
+    // pair_block of tidy_layout.h for group 0. There are no sheets and no copies.
+    PairBlock block() {
+        PairBlock out;
+        if (groups_.empty() || groups_[0].rings.empty() || groups_[0].rings[0].size() < 6) return out;
+        const std::vector<double>& r = groups_[0].rings[0];
+        double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300, reach = 0, area = 0;
+        for (size_t i = 0; i + 1 < r.size(); i += 2) {
+            const size_t j = (i + 2) % r.size();
+            x0 = std::min(x0, r[i]); x1 = std::max(x1, r[i]); y0 = std::min(y0, r[i + 1]); y1 = std::max(y1, r[i + 1]);
+            reach = std::max(reach, std::hypot(r[i], r[i + 1]));
+            area += 0.5 * (r[i] * r[j + 1] - r[j] * r[i + 1]);
+        }
+        area = std::fabs(area);
+        const double size = std::hypot(x1 - x0, y1 - y0);
+        if (!(area > 0) || !(size > 0)) return out;
+        scale_ = std::ldexp(1.0, int(std::floor(std::log2(double(1 << 28) / (3 * reach + 2 * size + set_.gap)))));
+        tol_ = std::max(2.0, std::min(std::max(1e-4 * size, 3e-5), 2e-3 * size) * scale_);
+        limit_ = 2e7;
+        const int n = groups_[0].rotations;
+        // the part as drawn, and with its longest edge along an axis where its steps allow that
+        // measured with each of its main edge directions along an axis, whether or not its steps allow it to stand so
+        std::vector<double> bases;
+        {
+            const Shape& drawn = shapes_[shape_of(0, false, 0.0)];
+            if (drawn.edges.empty() || drawn.longest < 0.04 * drawn.perimeter) return out;     // round
+            struct Way { double snap, length; };
+            std::vector<Way> ways;
+            for (const Edge& e : drawn.edges) {
+                const double phi = std::atan2(e.y1 - e.y0, e.x1 - e.x0);
+                double snap = std::round(phi / (kPi / 2)) * (kPi / 2) - phi;
+                if (std::fabs(snap) <= 1e-7) snap = 0.0;
+                auto same = std::find_if(ways.begin(), ways.end(), [&](const Way& w) { return std::fabs(w.snap - snap) <= 1e-7; });
+                if (same == ways.end()) { ways.push_back({snap, 0.0}); same = ways.end() - 1; }
+                same->length += std::hypot(e.x1 - e.x0, e.y1 - e.y0);
+            }
+            std::stable_sort(ways.begin(), ways.end(), [](const Way& a, const Way& b) { return a.length > b.length; });
+            if (ways.size() > 3) ways.resize(3);
+            for (const Way& w : ways) if (w.length >= 0.15 * drawn.perimeter) bases.push_back(w.snap);
+            if (bases.empty()) return out;
+        }
+        const double units = area * scale_ * scale_;
+        double best_mutual = 0, bx = 0, by = 0;
+        int best_a = -1, best_b = -1;
+        for (double base : bases) {
+            const int a = shape_of(0, false, base);
+            {
+                const Rect64 k = shapes_[a].keep;
+                out.single_fill = std::max(out.single_fill, units / (double(k.Width()) * double(k.Height())));
+            }
+            for (double turn : turns(0)) {
+                if (work_ >= limit_) break;
+                const int b = shape_of(0, false, base + turn);
+                const Paths64& places = nfp(a, b);
+                const Shape &A = shapes_[a], &B = shapes_[b];
+                for (const Path64& path : places) {
+                    if (Area(path) < 0) continue;        // not inside a hole of the other copy
+                    for (const Point64& p : path) {
+                        const double w = double(std::max(A.keep.right, B.keep.right + p.x) - std::min(A.keep.left, B.keep.left + p.x));
+                        const double h = double(std::max(A.keep.bottom, B.keep.bottom + p.y) - std::min(A.keep.top, B.keep.top + p.y));
+                        const double fill = 2 * units / (w * h);
+                        if (fill < out.fill - 1e-6) continue;
+                        double m = 0;
+                        for (const Edge& e : B.edges)
+                            for (const Edge& q : A.edges) m += seg_contact(e.x0 + p.x, e.y0 + p.y, e.x1 + p.x, e.y1 + p.y, q, tol_);
+                        work_ += double(A.edges.size()) * double(B.edges.size());
+                        if (m < 0.1 * A.perimeter) continue;
+                        if (fill > out.fill + 1e-6 || m > best_mutual + 2 * tol_) {
+                            out.fill = fill; best_mutual = m; bx = double(p.x); by = double(p.y); best_a = a; best_b = b;
+                            out.angle = base; out.turn = turn;
+                        }
+                    }
+                }
+            }
+        }
+        if (best_a < 0) return out;
+        const Shape A = shapes_[best_a], B = shapes_[best_b];
+        seat_on(B, bx, by, [&](double, double, double, double, auto&& found) { for (const Edge& q : A.edges) found(q); });
+        const int64_t mx = std::llround(bx), my = std::llround(by);
+        const Rect64 box(std::min(A.keep.left, B.keep.left + mx), std::min(A.keep.top, B.keep.top + my),
+                         std::max(A.keep.right, B.keep.right + mx), std::max(A.keep.bottom, B.keep.bottom + my));
+        out.fill = 2 * units / (double(box.Width()) * double(box.Height()));
+        Path64 ring;
+        {
+            Paths64 both = A.rings;
+            for (const Path64& q : B.rings) both.push_back(TranslatePath(q, mx, my));
+            // closed over the few units left between the two, then drawn in again by the distance grown onto them
+            const double grown = 0.5 * set_.gap * scale_;
+            Paths64 joined = InflatePaths(InflatePaths(Union(both, FillRule::NonZero), 4.0, JoinType::Miter, EndType::Polygon, 4.0),
+                                          -4.0 - grown, JoinType::Miter, EndType::Polygon, 4.0);
+            Paths64 outer;
+            for (Path64& q : joined) if (Area(q) > 0) outer.push_back(std::move(q));
+            if (outer.size() != 1) return out;
+            ring = TrimCollinear(outer[0]);
+            if (ring.size() < 3) return out;
+            const Rect64 around = GetBounds(ring);
+            if (Area(ring) >= 0.985 * double(around.Width()) * double(around.Height())) {
+                // it fills its box: the box, which also holds both copies
+                out.rectangle = true;
+                const Rect64 all(std::min(around.left, box.left), std::min(around.top, box.top),
+                                 std::max(around.right, box.right), std::max(around.bottom, box.bottom));
+                ring = {{all.left, all.top}, {all.right, all.top}, {all.right, all.bottom}, {all.left, all.bottom}};
+            }
+        }
+        for (const Point64& q : ring) { out.outline.push_back(double(q.x) / scale_); out.outline.push_back(double(q.y) / scale_); }
+        out.dx = bx / scale_; out.dy = by / scale_;
+        const double steps = n > 0 ? out.angle / (2 * kPi / n) : 0.0;
+        if (std::fabs(steps - std::round(steps)) >= 1e-9) {
+            // the part may not stand as measured: the block is given with the first copy as drawn
+            const double c = std::cos(-out.angle), sn = std::sin(-out.angle);
+            const auto turn_back = [&](double& x, double& y) { const double u = c * x - sn * y; y = sn * x + c * y; x = u; };
+            for (size_t k = 0; k + 1 < out.outline.size(); k += 2) turn_back(out.outline[k], out.outline[k + 1]);
+            turn_back(out.dx, out.dy);
+            out.angle = 0;
+            out.rectangle = false;
+        }
+        out.ok = true;
+        return out;
+    }
+
     TidyReport run() {
         TidyReport report;
         double far = 1e-9;
@@ -248,11 +367,14 @@ public:
             const std::vector<Item> start = items_;
             const int passes = set_.passes > 0 ? set_.passes : 3;
             straighten();
+            gather();
+            free_floor_ = free_rect();
             for (int pass = 0; pass < passes && !over(); pass++) {
                 bool any = singles();
                 if (set_.pairs && pairs(report)) any = true;
                 if (!any) break;
             }
+            gather();
             report.contact_after += shared_length();
             for (size_t k = 0; k < items_.size(); k++) {
                 const Item& it = items_[k];
@@ -392,6 +514,15 @@ private:
         sheet_edges_.clear();
         add_edges(sheet_, sheet_edges_);
         const Rect64 sb = GetBounds(sheet_);
+        sx0_ = double(sb.left); sx1_ = double(sb.right); sy0_ = double(sb.top); sy1_ = double(sb.bottom);
+        // raster for the largest free rectangle: 96 cells along the longer side
+        cell_ = std::max(sx1_ - sx0_, sy1_ - sy0_) / 96.0;
+        rx0_ = sx0_; ry0_ = sy0_;
+        cols_ = cell_ > 0 ? std::max(1, int(std::floor((sx1_ - sx0_) / cell_ + 0.5))) : 0;
+        rows_ = cell_ > 0 ? std::max(1, int(std::floor((sy1_ - sy0_) / cell_ + 0.5))) : 0;
+        sheet_cells_.assign(size_t(cols_) * rows_, 0);
+        raster(sheet_, 0, 0, sheet_cells_, 1);
+        out_.clear();
         bx0_ = by0_ = 1e300; bx1_ = by1_ = -1e300;
         for (const Item& it : items_) {
             const Rect64& b = shapes_[it.shape].keep;
@@ -493,6 +624,18 @@ private:
 
     // Corners of the region in which the shape's origin may lie: all positions that touch something.
     std::vector<Point64> corners(int shape, int skip1, int skip2, double& lox, double& hix, double& loy, double& hiy) {
+        std::vector<Point64> out;
+        for (const Path64& p : region(shape, skip1, skip2, lox, hix, loy, hiy)) out.insert(out.end(), p.begin(), p.end());
+        if (out.size() > kCorners) {
+            std::vector<Point64> few;
+            for (size_t k = 0; k < kCorners; k++) few.push_back(out[k * out.size() / kCorners]);
+            out.swap(few);
+        }
+        return out;
+    }
+
+    // The region in which the shape's origin may lie, inside the box around the parts.
+    Paths64 region(int shape, int skip1, int skip2, double& lox, double& hix, double& loy, double& hiy) {
         const Shape& B = shapes_[shape];
         lox = bx0_ - B.keep.left; hix = bx1_ - B.keep.right; loy = by0_ - B.keep.top; hiy = by1_ - B.keep.bottom;
         if (hix < lox - 2 || hiy < loy - 2) return {};
@@ -527,14 +670,133 @@ private:
         Paths64 open;
         c.Execute(ClipType::Difference, FillRule::NonZero, open);
         work_ += double(points) * 8;
-        std::vector<Point64> out;
-        for (const Path64& p : open) out.insert(out.end(), p.begin(), p.end());
-        if (out.size() > kCorners) {
-            std::vector<Point64> few;
-            for (size_t k = 0; k < kCorners; k++) few.push_back(out[k * out.size() / kCorners]);
-            out.swap(few);
+        return open;
+    }
+
+    // ---- one compact rest -----------------------------------------------------------------------------
+
+    // Marks the cells of the raster whose middle lies in the rings at (px, py), by the even-odd rule.
+    void raster(const Paths64& rings, double px, double py, std::vector<char>& cells, char value) const {
+        std::vector<double> cuts;
+        for (int row = 0; row < rows_; row++) {
+            const double y = ry0_ + (row + 0.5) * cell_ - py;
+            cuts.clear();
+            for (const Path64& r : rings)
+                for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
+                    const double y0 = double(r[j].y), y1 = double(r[i].y);
+                    if ((y0 <= y) == (y1 <= y)) continue;
+                    cuts.push_back(double(r[j].x) + (y - y0) / (y1 - y0) * double(r[i].x - r[j].x) + px);
+                }
+            std::sort(cuts.begin(), cuts.end());
+            for (size_t k = 0; k + 1 < cuts.size(); k += 2) {
+                const int from = std::max(0, int(std::ceil((cuts[k] - rx0_) / cell_ - 0.5)));
+                const int to = std::min(cols_ - 1, int(std::floor((cuts[k + 1] - rx0_) / cell_ - 0.5)));
+                for (int col = from; col <= to; col++) cells[size_t(row) * cols_ + col] = value;
+            }
         }
-        return out;
+    }
+
+    // Area of the largest upright rectangle of the sheet that no part touches, in cells of the raster.
+    double free_rect() {
+        if (cols_ <= 0 || rows_ <= 0) return 0;
+        std::vector<char> cells = sheet_cells_;
+        for (size_t k = 0; k < items_.size(); k++)
+            if (!out_.empty() && out_[k]) continue;
+            else {
+                const Paths64& rings = shapes_[items_[k].shape].slim;      // few points, never smaller than the part
+                for (const Path64& r : rings) work_ += 0.02 * double(rows_) * double(r.size());
+                raster(rings, items_[k].px, items_[k].py, cells, 0);
+            }
+        std::vector<int> height(cols_ + 1, 0), stack;
+        double best = 0;
+        for (int row = 0; row < rows_; row++) {
+            for (int col = 0; col < cols_; col++) height[col] = cells[size_t(row) * cols_ + col] ? height[col] + 1 : 0;
+            stack.clear();
+            for (int col = 0; col <= cols_; col++) {
+                while (!stack.empty() && height[stack.back()] >= height[col]) {
+                    const int h = height[stack.back()];
+                    stack.pop_back();
+                    const int left = stack.empty() ? 0 : stack.back() + 1;
+                    best = std::max(best, double(h) * double(col - left));
+                }
+                stack.push_back(col);
+            }
+        }
+        return best;
+    }
+
+    // Moves item k along one axis as far as it goes: dx, dy is -1, 0 or 1. True if it moved.
+    bool slide(int k, int dx, int dy) {
+        Item& it = items_[k];
+        double lox, hix, loy, hiy;
+        const Paths64 free = region(it.shape, k, k, lox, hix, loy, hiy);
+        if (free.empty()) return false;
+        const int64_t x = std::llround(it.px), y = std::llround(it.py);
+        const int64_t far_x = dx < 0 ? int64_t(std::floor(lox)) - 2 : dx > 0 ? int64_t(std::ceil(hix)) + 2 : x;
+        const int64_t far_y = dy < 0 ? int64_t(std::floor(loy)) - 2 : dy > 0 ? int64_t(std::ceil(hiy)) + 2 : y;
+        // a little back first: the part may stand on the very edge of the region
+        Clipper64 c;
+        c.AddOpenSubject(Paths64{Path64{{x - 6 * dx, y - 6 * dy}, {far_x, far_y}}});
+        c.AddClip(free);
+        Paths64 closed, pieces;
+        c.Execute(ClipType::Intersection, FillRule::NonZero, closed, pieces);
+        double reach = 0;
+        for (const Path64& piece : pieces) {
+            if (piece.size() < 2) continue;
+            double lo = 1e300, hi = -1e300;         // along the way, from where the part stands
+            for (const Point64& q : piece) {
+                const double t = double(q.x - x) * dx + double(q.y - y) * dy;
+                lo = std::min(lo, t); hi = std::max(hi, t);
+            }
+            if (lo <= 4 && hi > reach) reach = hi;      // the piece the part stands in
+        }
+        if (reach < 8) return false;
+        double px = double(x) + reach * dx, py = double(y) + reach * dy;
+        seat(shapes_[it.shape], px, py, k, k);
+        if (!clear(shapes_[it.shape], px, py, k, k)) return false;
+        if ((px - it.px) * dx + (py - it.py) * dy < 4) return false;
+        it.px = px; it.py = py;
+        rebuild();
+        return true;
+    }
+
+    // Pushes all parts to the side of the sheet they lie at, so that the free space comes together at the other side.
+    // Kept if the largest free rectangle grew, or stayed and the parts share no less than before.
+    void gather() {
+        const std::vector<Item> start = items_;
+        const double free_before = free_rect(), shared_before = shared_length();
+        const int dx = bx0_ - sx0_ <= sx1_ - bx1_ ? -1 : 1, dy = by0_ - sy0_ <= sy1_ - by1_ ? -1 : 1;
+        std::vector<int> order;       // round parts stay where they are
+        for (size_t k = 0; k < items_.size(); k++) if (shapes_[items_[k].shape].movable) order.push_back(int(k));
+        for (int round = 0; round < 3 && !over(); round++) {
+            bool any = false;
+            for (int axis = 0; axis < 2; axis++) {
+                // those nearest to the side first
+                std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+                    const Rect64 &p = shapes_[items_[a].shape].box, &q = shapes_[items_[b].shape].box;
+                    const double u = axis == 0 ? (dy < 0 ? p.top + items_[a].py : -(p.bottom + items_[a].py)) : (dx < 0 ? p.left + items_[a].px : -(p.right + items_[a].px));
+                    const double v = axis == 0 ? (dy < 0 ? q.top + items_[b].py : -(q.bottom + items_[b].py)) : (dx < 0 ? q.left + items_[b].px : -(q.right + items_[b].px));
+                    return u < v;
+                });
+                for (int k : order) {
+                    if (over()) break;
+                    if (axis == 0 ? slide(k, 0, dy) : slide(k, dx, 0)) any = true;
+                }
+            }
+            if (!any) break;
+        }
+        const double free_after = free_rect();
+        if (free_after > 1.01 * free_before || (free_after >= 0.99 * free_before && shared_length() >= shared_before)) return;
+        items_ = start;
+        rebuild();
+    }
+
+    // After a move: false, and the move is to be taken back, if it cost more than a little of the largest free rectangle.
+    bool rest_kept() {
+        const double now = free_rect();
+        if (now < 0.97 * free_floor_) return false;
+        free_floor_ = std::max(free_floor_, now);
+        return true;
     }
 
     struct Spot { bool ok = false; double px = 0, py = 0, contact = 0; };
@@ -647,8 +909,10 @@ private:
             if (!best.ok || best.contact <= it.contact + eps) continue;
             seat(shapes_[best_shape], best.px, best.py, k, k);
             if (!clear(shapes_[best_shape], best.px, best.py, k, k)) continue;
+            const Item was = it;
             it.shape = best_shape; it.angle = best_angle; it.px = best.px; it.py = best.py;
             rebuild();
+            if (!rest_kept()) { it = was; rebuild(); continue; }
             any = true;
         }
         return any;
@@ -759,6 +1023,7 @@ private:
         if (!best.ok || best.contact <= old + eps - (fresh ? 0.5 * best_pair->mutual : 0.0)) return false;
         seat(shapes_[best_pair->shape], best.px, best.py, ia, ib);
         if (!clear(shapes_[best_pair->shape], best.px, best.py, ia, ib)) return false;
+        const Item was_a = a, was_b = b;
         a.shape = shape_of(c.group, c.mirrored, best_angle); a.angle = best_angle; a.px = best.px; a.py = best.py;
         b.shape = shape_of(c.group, c.mirrored, best_angle + turn); b.angle = best_angle + turn;
         b.px = best.px + best_pair->dx; b.py = best.py + best_pair->dy;
@@ -768,6 +1033,7 @@ private:
             seat(shapes_[items_[k].shape], items_[k].px, items_[k].py, k, k);
         }
         rebuild();
+        if (!rest_kept()) { a = was_a; b = was_b; rebuild(); report.paired -= 2; return false; }
         return true;
     }
 
@@ -912,9 +1178,22 @@ private:
     std::vector<char> out_;        // items taken off the sheet for the moment
     EdgeGrid grid_;
     double bx0_ = 0, by0_ = 0, bx1_ = 0, by1_ = 0;   // box around the parts of the sheet
+    double sx0_ = 0, sy0_ = 0, sx1_ = 0, sy1_ = 0;   // box of the sheet
+    double cell_ = 0, rx0_ = 0, ry0_ = 0, free_floor_ = 0;
+    int cols_ = 0, rows_ = 0;
+    std::vector<char> sheet_cells_;                  // 1 = on the sheet
 };
 
 } // namespace
+
+PairBlock pair_block(const TidyGroup& group, double gap) {
+    const std::vector<TidyGroup> groups{group};
+    const std::vector<TidySheet> sheets;
+    std::vector<TidyCopy> copies;
+    TidySettings settings;
+    settings.gap = std::max(0.0, gap);
+    return Tidy(groups, sheets, copies, settings).block();
+}
 
 TidyReport tidy_layout(const std::vector<TidyGroup>& groups, const std::vector<TidySheet>& sheets,
                        std::vector<TidyCopy>& copies, const TidySettings& settings) {
