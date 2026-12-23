@@ -28,6 +28,11 @@ Writes the number or the name of every part inside the part, clear of holes and 
     <figcaption markdown>Grasshopper 2.</figcaption>
     </figure>
 
+    <figure class="shot" markdown>
+    [![The result of Grasshopper 2 in Rhino](img/label/gh2_label_rhino.webp)](img/label/gh2_label_rhino.webp){ target=_blank }
+    <figcaption markdown>The result in Rhino.</figcaption>
+    </figure>
+
 <figure class="shot" markdown>
 [![The same sheet with part and copy numbers](img/label/label_rhino.webp)](img/label/label_rhino.webp){ target=_blank }
 <figcaption markdown>Without names: number of the part, then of the copy, both from 0.</figcaption>
