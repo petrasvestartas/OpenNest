@@ -201,6 +201,8 @@ namespace nest_rhino_lib
                     GeometryBase geometry = rhinoObject.Geometry;
                     nestGeo.geometry.Add(geometry);
                     nestGeo.attributes.Add(attributes);
+                    nestGeo.geometry_attributes.Add(new GeometryBase[0]);   // one entry per object, as the solvers and Merge expect
+                    nestGeo.geometry_attribute_ports.Add(new int[0]);
                     nestGeo.indices.Add(num);
                     nestGeo.copies.Add(nums[i]);
                     nestGeo.rotations.Add(System.Math.Max(0, rots[i]));

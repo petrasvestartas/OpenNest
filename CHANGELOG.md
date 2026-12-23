@@ -19,8 +19,12 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Grasshopper 2: OpenNest1 gives the same layout as in Grasshopper 1. It simplified the outlines and used other distances before.
 - Files in metres: curved outlines were read with an accuracy of 1 mm, the usual tolerance of such a file. They are now read to 0.025 mm.
   Files in millimetres and inches give the same outlines as before.
+- Fixed: in Grasshopper 2 the solvers stopped with "Index was out of range" for parts from Geometry (Rhino). With **Merge**, attributes of a
+  second Geometry could land on the wrong parts after a Geometry (Rhino), also in Grasshopper 1.
 - C API: `on_plates_create`, `on_plates_counts`, `on_plates_solids`, `on_plates_parts`, `on_plates_destroy`, `on_nest_batch_rows`,
   `on_nest_batch_move` (core, version 8).
+
+## [2.105.0.0] - 2026-12-23
 - OpenNest1 and OpenNest2 place parts that fill their sheet exactly: four rounded 300 x 200 parts on a 600 x 400 sheet, parts
   grown by Offset or held apart by Spacing, in millimetres, metres and inches. Before, such a job often left parts out. When parts
   are left out, or more sheets are used than the area of the parts asks for, further searches follow and are taken only if they
@@ -33,6 +37,13 @@ GitHub Releases. Each entry describes what the release actually changed.
 - C API: `NfpOptions.exactFit`.
 - `opennest-mcp` 0.3.0: tidy layouts and pairs of equal parts (compas_nest 0.4), names or numbers on the parts (`labels`, layer `LABELS`), cut
   length and starts of every sheet.
+- Docs: [Nest Report](docs/components/nest_report.md) has an interactive example, the solvers in the browser are those of 2.104, and pages no longer
+  move when the font arrives.
+
+### Commits
+- Release: parts that fit exactly are placed, equal curved parts share a sheet
+- mcp 0.3.0: names or numbers on the parts, tidy layouts, cut length and starts per sheet
+- mcp: a part that touches the edge of a hole is not read as a hole
 
 ## [2.104.0.0] - 2026-12-23
 - New component [Nest Report](docs/components/nest_report.md) for Grasshopper 1 and 2: how full every sheet is, the largest empty rectangle,

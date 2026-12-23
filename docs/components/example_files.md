@@ -37,7 +37,7 @@ Every Grasshopper and Rhino example file, in one place. To get them all at once:
 | [Simplify](simplify.md) | [simplify.ghx](files/simplify/simplify.ghx) | [simplify.ghz](files/examples_gh2/simplify/simplify.ghz) |
 | [Cut Lines](cut_lines.md) | [small_cut_lines.ghx](files/cut_lines/small_cut_lines.ghx), [cut_lines.ghx](files/cut_lines/cut_lines.ghx) | [small_cut_lines.ghz](files/examples_gh2/cut_lines/small_cut_lines.ghz), [cut_lines.ghz](files/examples_gh2/cut_lines/cut_lines.ghz) |
 | [Label](label.md) | [small_label.ghx](files/label/small_label.ghx), [label.ghx](files/label/label.ghx) | [small_label.ghz](files/examples_gh2/label/small_label.ghz), [label.ghz](files/examples_gh2/label/label.ghz) |
-| [Nest Report](nest_report.md) | [nest_report.ghx](files/nest_report/nest_report.ghx) | [nest_report.ghz](files/examples_gh2/nest_report/nest_report.ghz) |
+| [Nest Report](nest_report.md) | [small_nest_report.ghx](files/nest_report/small_nest_report.ghx), [nest_report.ghx](files/nest_report/nest_report.ghx) | [small_nest_report.ghz](files/examples_gh2/nest_report/small_nest_report.ghz), [nest_report.ghz](files/examples_gh2/nest_report/nest_report.ghz) |
 
 ## Rhino command
 

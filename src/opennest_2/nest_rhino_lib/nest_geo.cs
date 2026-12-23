@@ -1373,6 +1373,12 @@ namespace nest_rhino_lib
                     combined.geometry_attribute_ports.AddRange(source.geometry_attribute_ports);
                 else
                     foreach (var ga in source.geometry_attributes) combined.geometry_attribute_ports.Add(new int[ga != null ? ga.Length : 0]);
+                // One entry per object, also for a source without attributes: otherwise those of the next source land on the wrong parts.
+                while (combined.geometry_attributes.Count < combined.geometry.Count)
+                {
+                    combined.geometry_attributes.Add(new GeometryBase[0]);
+                    combined.geometry_attribute_ports.Add(new int[0]);
+                }
                 combined.attribute_port_count = System.Math.Max(combined.attribute_port_count, source.attribute_port_count < 1 ? 1 : source.attribute_port_count);
                 combined.attributes.AddRange(source.attributes);
                 combined.disply_texts.AddRange(source.disply_texts);

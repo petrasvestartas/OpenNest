@@ -239,6 +239,22 @@ def label():
 
 
 @example
+def nest_report():
+    ex = Example("nest_report", "nest_report/small_nest_report.ghx", "The report beside the result", whole="nest_report/nest_report.ghx")
+    ex.show(1, geo.nested([xy(c) for c in first(ex, "nest_report", "0").all(1, 0, "in")]))
+
+    def report(r, places, layout):
+        free = [[(p[0], p[1]) for p in c["c"]] for c in r.all(4, 3)]
+        return layout | {"draw": [{"r": free, "c": "accent"}], "msg": layout["msg"] | {4: r.node(4)["msg"]}, "panels": {5: r.all(4)[0]}}
+    nest(ex, "nest_report", 2, [("Copies", 4, {"help": "How many of each part."})], run=3, sheets=0, uses=(1,), gap=lambda v: 10, edge=lambda v: 5, extend=report)
+    ex.step([0, 1, 2], "A solver with five parts.")
+    ex.step([4], "**Nest Report** takes **Geometry**, and **Transforms** and **Sheets** of the solver.")
+    ex.step([5], "A panel shows the **Report**. Pink: the largest **Free** rectangle of every sheet.", main=4)
+    ex.step([3], "Set **Run** to True.", run=[0], main=2)
+    return ex
+
+
+@example
 def nest_options():
     ex = Example("nest_options", "nest_options/nest_options.ghx", "NestOptions for OpenNest2")
     r = first(ex, "nest_options")

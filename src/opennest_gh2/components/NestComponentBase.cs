@@ -323,7 +323,7 @@ namespace opennest_gh2.components
                     foreach (int i in geometry.geometry_sorted[part])
                     {
                         placed.Add((branch, Moved(geometry.geometry[i], move)));
-                        for (int a = 0; a < geometry.geometry_attributes[i].Length; a++)
+                        for (int a = 0; i < geometry.geometry_attributes.Count && a < geometry.geometry_attributes[i].Length; a++)
                             attributes.Add((perPort ? path.AppendElement(geometry.geometry_attribute_ports[i][a]) : path,
                                             Moved(geometry.geometry_attributes[i][a], move)));
                     }
