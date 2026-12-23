@@ -39,3 +39,17 @@ before the solver started, now 1 s, plus the time Rhino needs to evaluate the cu
 
 Sorting also has a small mistake that is left alone because repairing it changes the output: the last curve of a chain
 is never flipped (`for (int j = 2; j < n; j++)` should include `n`).
+
+## Outline with an offset (2026-12-23)
+
+`on_clearance_ring` replaces `on_offset_ring` for parts. Five jobs (rectangles, mixed, curved, holes, a real shop file), offsets 1, 2, 5, 10,
+rotations 4 and free, seeds 1 to 4: 160 pairs per solver. NFP 10 generations, the others the same budget. Gap = smallest gap / wanted gap.
+
+| solver | points | CPU | sheets | length | smallest gap | more / fewer sheets |
+|---|---|---|---|---|---|---|
+| NFP | 1784 to 718 | 0.35 | 2.29 to 2.21 | 1975 to 1951 | 0.9938 to 1.0000 | 0 / 13 |
+| collision | same | 0.64 | 2.55 to 2.54 | 2176 to 2183 | 0.9986 to 1.0000 | 1 / 2 |
+| constructive (time limit 2 s) | same | 1 | 2.31 to 2.35 | 2016 to 1990 | 0.9966 to 1.0000 | 15 / 8 |
+
+Open: the constructive solver needs 3 sheets instead of 2 for the shop file at offsets 9.5 and 10, also with 15 s. An outline within 0.05 % of
+the true one does the same, so the 2 % are not the reason. Over 64 other jobs with one seed: 5 more, 2 fewer, length +0.6 %.
