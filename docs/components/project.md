@@ -30,7 +30,7 @@ Projects a polyline onto its best-fit plane and returns that plane.
 
     <figure class="shot" markdown>
     [![A dome of flat polygons](img/project/gh2_project_to_plane_rhino.webp)](img/project/gh2_project_to_plane_rhino.webp){ target=_blank }
-    <figcaption markdown>The flat polygons in Rhino. In Grasshopper 2 the origin of a plane can lie beside its polygon, so the planes are not drawn here.</figcaption>
+    <figcaption markdown>The flat polygons in Rhino, every plane in the middle of its polygon.</figcaption>
     </figure>
 
 ## Inputs
@@ -44,4 +44,4 @@ Projects a polyline onto its best-fit plane and returns that plane.
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Polyline** (P) | Curve | Projected polyline |
-| **Plane** (Pl) | Plane | Best-fit plane |
+| **Plane** (Pl) | Plane | Best-fit plane. Its origin is the first corner in Grasshopper 1, the middle of the polygon in Grasshopper 2. |

@@ -22,7 +22,7 @@ namespace opennest_gh2.components
         protected override void AddOutputs(OutputAdder outputs)
         {
             outputs.AddCurve("Polyline", "P", "Projected polyline.");
-            outputs.AddPlane("Plane", "Pl", "Best-fit plane.");
+            outputs.AddPlane("Plane", "Pl", "Best-fit plane, its origin in the middle of the polygon.");
         }
 
         protected override void Process(IDataAccess access)
@@ -35,6 +35,9 @@ namespace opennest_gh2.components
             }
             if (Plane.FitPlaneToPoints(poly, out Plane plane) == PlaneFitResult.Failure) { access.AddError("Plane fit failed", ""); return; }
             var proj = new Polyline(poly.Select(p => plane.ClosestPoint(p)));
+            // The fitted plane may start anywhere on itself, also beside the polygon.
+            using (var area = proj.IsClosed ? AreaMassProperties.Compute(proj.ToNurbsCurve()) : null)
+                plane.Origin = plane.ClosestPoint(area != null ? area.Centroid : proj.CenterPoint());
             access.SetItem(0, proj.ToNurbsCurve());
             access.SetItem(1, plane);
         }
