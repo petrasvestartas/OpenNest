@@ -22,7 +22,7 @@
       <chunks count="5">
         <chunk name="DocumentHeader">
           <items count="5">
-            <item name="DocumentID" type_name="gh_guid" type_code="9">6b552145-a5e1-42ed-8f5f-787e36a3d774</item>
+            <item name="DocumentID" type_name="gh_guid" type_code="9">d49d05e0-2048-4852-ad97-25bcf39ad706</item>
             <item name="Preview" type_name="gh_string" type_code="10">Shaded</item>
             <item name="PreviewMeshType" type_name="gh_int32" type_code="3">1</item>
             <item name="PreviewNormal" type_name="gh_drawing_color" type_code="36">
@@ -35,7 +35,7 @@
         </chunk>
         <chunk name="DefinitionProperties">
           <items count="4">
-            <item name="Date" type_name="gh_date" type_code="8">639336587267776216</item>
+            <item name="Date" type_name="gh_date" type_code="8">639336617135627586</item>
             <item name="Description" type_name="gh_string" type_code="10"></item>
             <item name="KeepOpen" type_name="gh_bool" type_code="1">false</item>
             <item name="Name" type_name="gh_string" type_code="10"></item>
@@ -106,7 +106,7 @@
                 <chunk name="Container">
                   <items count="6">
                     <item name="Description" type_name="gh_string" type_code="10">Contains a collection of Breps (Boundary REPresentations)</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">5fee8b7d-61f6-420a-a943-a45ec2c0c28c</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">62dccbc3-75e5-4126-82d6-f270bfbf5e40</item>
                     <item name="Name" type_name="gh_string" type_code="10">Brep</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Surfaces</item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -159,7 +159,7 @@
                             <chunk name="Item" index="2">
                               <items count="3">
                                 <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="2206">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</stream>
+                                  <stream length="2208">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</stream>
                                 </item>
                                 <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
                                 <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
@@ -183,7 +183,7 @@
                 <chunk name="Container">
                   <items count="4">
                     <item name="Description" type_name="gh_string" type_code="10">Lays a Brep, surface or mesh flat: planes, cylinders, cones and other faces that bend in one direction only. Curves, points and text on it go along.</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">6f13b082-5c0b-446b-ba78-1ce303cf543e</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">462ad00b-27d3-43f8-b8f7-438394208aa0</item>
                     <item name="Name" type_name="gh_string" type_code="10">Unroll</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Unroll</item>
                   </items>
@@ -205,11 +205,11 @@
                     <chunk name="param_input" index="0">
                       <items count="7">
                         <item name="Description" type_name="gh_string" type_code="10">Mesh or Brep to unroll.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">bf2c3ef8-9770-40b7-ab7a-84939ccdbf2c</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">bf04611a-16a2-4205-9d48-f041395d2117</item>
                         <item name="Name" type_name="gh_string" type_code="10">Mesh or Brep</item>
                         <item name="NickName" type_name="gh_string" type_code="10">M or B</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
-                        <item name="Source" index="0" type_name="gh_guid" type_code="9">5fee8b7d-61f6-420a-a943-a45ec2c0c28c</item>
+                        <item name="Source" index="0" type_name="gh_guid" type_code="9">62dccbc3-75e5-4126-82d6-f270bfbf5e40</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                       </items>
                       <chunks count="1">
@@ -233,7 +233,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Curves to unroll along with the surface</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">1bf3de5c-5726-482b-8bed-a14769e4c017</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a72f72a5-5485-42da-a99d-16f35b381a1a</item>
                         <item name="Name" type_name="gh_string" type_code="10">Curves</item>
                         <item name="NickName" type_name="gh_string" type_code="10">C</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -260,7 +260,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Points to unroll along with the surface</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">de04856e-f915-4368-869a-87b1f8f09964</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">8a92365b-5497-436f-9f2e-c55713265140</item>
                         <item name="Name" type_name="gh_string" type_code="10">Points</item>
                         <item name="NickName" type_name="gh_string" type_code="10">P</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -287,7 +287,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Text labels to unroll along with the surface</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">ff8366e9-0a41-4932-afae-4b706dded0ba</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">7499e6b7-7bb1-49f3-ac81-6de39da176cf</item>
                         <item name="Name" type_name="gh_string" type_code="10">Text</item>
                         <item name="NickName" type_name="gh_string" type_code="10">TXT</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -314,7 +314,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Anchor points for the text labels</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c31228a5-b718-4ee1-9daf-acbdd947e24d</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">668c5e90-3cd2-4a9e-ab69-1d5e3cc666ad</item>
                         <item name="Name" type_name="gh_string" type_code="10">Text point</item>
                         <item name="NickName" type_name="gh_string" type_code="10">TP</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -340,7 +340,7 @@
                     <chunk name="param_input" index="5">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Length the flat outlines may be off, in model units. A larger value gives fewer points and is faster. 0 or empty (default) = tolerance of the Rhino file, but not below a millionth of the size of the model.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">5a59d049-c6ae-4699-be49-d9b0d0d41b40</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a4439df4-4948-498b-b51c-63a47a49860e</item>
                         <item name="Name" type_name="gh_string" type_code="10">Tolerance</item>
                         <item name="NickName" type_name="gh_string" type_code="10">T</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -386,7 +386,7 @@
                     <chunk name="param_input" index="6">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">True: every face becomes a flat part of its own. False (default): joined faces stay together where they can lie flat without overlap.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">f8bf987e-e549-46ac-a4a1-83d6b1420967</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">6d9a5fbe-f578-42c7-86fd-723f37c42984</item>
                         <item name="Name" type_name="gh_string" type_code="10">Separate</item>
                         <item name="NickName" type_name="gh_string" type_code="10">S</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -432,7 +432,7 @@
                     <chunk name="param_input" index="7">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Number of straight lines of the surface drawn on every curved face, for bending. 0 or empty (default) = none.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">58546747-a820-4417-97e6-5cc3dc93c0ea</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">bc836047-f2c3-48b8-8815-42eae7545ccb</item>
                         <item name="Name" type_name="gh_string" type_code="10">Rulings</item>
                         <item name="NickName" type_name="gh_string" type_code="10">R</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
@@ -478,7 +478,7 @@
                     <chunk name="param_output" index="0">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Unrolled Brep</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">f4c6a4a1-e1da-40be-9378-f37c186ae05c</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">4d9007b7-61ff-4d12-bdd1-474f21921df3</item>
                         <item name="Name" type_name="gh_string" type_code="10">Brep</item>
                         <item name="NickName" type_name="gh_string" type_code="10">B</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -505,7 +505,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Unrolled curves</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">22c72001-9706-4cc4-9e7b-51b925d187f1</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">d7ca826e-e1c6-4789-b926-622988a08828</item>
                         <item name="Name" type_name="gh_string" type_code="10">Curves</item>
                         <item name="NickName" type_name="gh_string" type_code="10">C</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -532,7 +532,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Unrolled points</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a4a24d4e-cde2-4181-8133-be9e9513450f</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">700aa5fd-242f-4442-8218-2d18199342ee</item>
                         <item name="Name" type_name="gh_string" type_code="10">Points</item>
                         <item name="NickName" type_name="gh_string" type_code="10">P</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -559,7 +559,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Unrolled text label locations</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">e4f83882-e774-4a1b-ae2e-8eba097aa021</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a0056fe4-91ca-4a18-aee7-7085b02bbb99</item>
                         <item name="Name" type_name="gh_string" type_code="10">TextDotsLocation</item>
                         <item name="NickName" type_name="gh_string" type_code="10">TXT L</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -586,7 +586,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Unrolled text labels</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">b39216da-3e17-447e-bb9c-4f429dbbbccc</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a852801f-03af-4eec-a5fc-376907099fe6</item>
                         <item name="Name" type_name="gh_string" type_code="10">TextDots</item>
                         <item name="NickName" type_name="gh_string" type_code="10">TXT</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -613,7 +613,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Joints between faces that stayed together, as lines inside the flat parts.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">7dfda3da-b4fb-4754-86c9-193390279824</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">6081e809-5208-45d7-8172-d61c8fd474d6</item>
                         <item name="Name" type_name="gh_string" type_code="10">Creases</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Cr</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -640,7 +640,7 @@
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Straight lines of the curved faces, see input Rulings.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">1c6b52df-a977-483a-98a5-23f5ff310d64</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">49704641-5fab-49d1-9c47-b99636e7203b</item>
                         <item name="Name" type_name="gh_string" type_code="10">Rulings</item>
                         <item name="NickName" type_name="gh_string" type_code="10">R</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -666,7 +666,7 @@
                     <chunk name="param_output" index="7">
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">What was measured: largest error of length and area, and every face that could not be laid flat, with the reason.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">121915ea-3327-4b7c-8fed-3a9e794d55ab</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">779521fa-bb9c-465a-a992-124b42293a81</item>
                         <item name="Name" type_name="gh_string" type_code="10">Report</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Rep</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
@@ -702,12 +702,12 @@
                 <chunk name="Container">
                   <items count="9">
                     <item name="Description" type_name="gh_string" type_code="10">A panel for custom notes and text values</item>
-                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">240b375a-be30-45d2-a550-484f90ce3a07</item>
+                    <item name="InstanceGuid" type_name="gh_guid" type_code="9">f51668f0-8b37-4a74-a8ca-37b15905388b</item>
                     <item name="Name" type_name="gh_string" type_code="10">Panel</item>
                     <item name="NickName" type_name="gh_string" type_code="10"></item>
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                     <item name="ScrollRatio" type_name="gh_double" type_code="6">0</item>
-                    <item name="Source" index="0" type_name="gh_guid" type_code="9">121915ea-3327-4b7c-8fed-3a9e794d55ab</item>
+                    <item name="Source" index="0" type_name="gh_guid" type_code="9">779521fa-bb9c-465a-a992-124b42293a81</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">1</item>
                     <item name="UserText" type_name="gh_string" type_code="10">Double click to edit panel content…</item>
                   </items>
