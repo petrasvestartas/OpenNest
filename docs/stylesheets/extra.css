@@ -470,7 +470,6 @@ a[href*="ko-fi.com"] img:hover {
 .md-typeset .home-top h1 { font-size: clamp(2.6rem, 9vw, 4.6rem); letter-spacing: -.045em; line-height: 1; margin: 0 0 .6rem; }
 .md-typeset .home-top p { font-size: 1rem; max-width: 34rem; margin: 0 0 1rem; }
 .md-typeset .home-top .md-button { margin: 0 .4rem .4rem 0; border-radius: 0; }
-.md-typeset .home-banner { display: block; width: 100%; height: auto; margin: 1.2rem 0 2rem; }
 .md-typeset .tiles p { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; margin: 0 0 2rem; }
 .md-typeset .tiles a { display: block; color: var(--md-default-fg-color); line-height: 1.4; }
 .md-typeset .tiles a:hover strong { color: var(--md-accent-fg-color); }
@@ -498,4 +497,15 @@ a[href*="ko-fi.com"] img:hover {
   .md-typeset .home-top .md-button { padding: .5em 1em; }
   .md-typeset .stats { gap: 1rem 1.4rem; } .md-typeset .stat-num { font-size: 1.25rem; } .md-typeset .stat-label { font-size: .58rem; }
   .md-typeset .tiles a { grid-template-rows: auto 1fr; }
+}
+/* The film of the home page: its white is lifted to the white of the page. Without motion there is a still picture. */
+.md-typeset .home-film { margin: 1.2rem 0 0; }
+.md-typeset .home-film video, .md-typeset .home-film img { display: block; width: 100%; height: auto; filter: brightness(1.015); }
+.md-typeset .home-film img { display: none; }
+@media (prefers-reduced-motion: reduce) { .md-typeset .home-film video { display: none; } .md-typeset .home-film img { display: block; } }
+@media (min-width: 60em) {
+  .md-typeset .home-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 2rem; align-content: center; }
+  .md-typeset .home-top > * { grid-column: 1; }
+  .md-typeset .home-top h1 { align-self: end; }
+  .md-typeset .home-top .home-film { grid-column: 2; grid-row: 1 / 4; margin: 0; align-self: center; }
 }

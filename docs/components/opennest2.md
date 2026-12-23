@@ -68,10 +68,6 @@ The first parts take the best places, so the order matters. The solver breeds be
 
 The method comes from SVGnest and Deepnest, see [Credits](../references.md).
 
-## Run it in the browser { .fold }
-
---8<-- "solver_live_opennest2.html"
-
 <div class="files" markdown>
 
 <b>Example</b> [Grasshopper 1](files/opennest2/small_opennest2.ghx){ title="small_opennest2.ghx" } [Grasshopper 2](files/examples_gh2/opennest2/small_opennest2.ghz){ title="small_opennest2.ghz" }

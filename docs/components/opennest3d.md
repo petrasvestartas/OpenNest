@@ -2,34 +2,9 @@
 
 Packs meshes into a box, for example the build volume of a 3D printer. Grasshopper 1 only.
 
-## How it works
+--8<-- "player_opennest3d.html"
 
---8<-- "solver_voxels.html"
-
-Largest part first, each one as low as possible, then close to the others. Nothing moves afterwards.
-
-## Try it
-
---8<-- "solver_pack3d.html"
-
-**Good for**
-
-- any closed mesh, also hollow or notched
-- a low pile
-- a result in seconds
-
-**Less good for**
-
-- odd angles: parts turn by 90 degrees only
-- tight gaps: round and slanted parts can lie up to about one voxel further apart
-- the last bit of height: one pass, no search
-
-??? note "Details"
-    - One voxel is the longest side of the box divided by **Resolution**. Every voxel a part enters is kept free, so parts never overlap.
-    - All positions are checked at once with a fast Fourier transform.
-    - **From code:** [C++](../api/cpp/11_nest_3d.md), [C#](../api/csharp/11_nest_3d.md).
-
-## Inputs
+## Inputs { .fold }
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -42,7 +17,7 @@ Largest part first, each one as low as possible, then close to the others. Nothi
 | **Run** | Boolean | item | True solves. Grasshopper waits until the solve is done. _Default: false._ |
 | **Clearance** | Number | item | Smallest distance between parts and to the walls, in model units. 0 = parts may touch, but never overlap. The real gap can be up to about one voxel larger. _Default: 0._ |
 
-## Outputs
+## Outputs { .fold }
 
 One entry per copy.
 
@@ -53,14 +28,25 @@ One entry per copy.
 | **Container** | Integer | `0` if the copy was placed, `-1` if it did not fit |
 | **Part Index** | Integer | Which input mesh the copy comes from |
 
-## Example
+## Good to know { .fold }
 
---8<-- "player_opennest3d.html"
+- Works with any closed mesh, also hollow or notched. Parts turn by 90 degrees only.
+- One voxel is the longest side of the box divided by **Resolution**. Parts never overlap; round and slanted parts can lie up to about one voxel further apart.
+- Largest part first, each one as low as possible. Nothing moves afterwards.
+- **From code:** [C++](../api/cpp/11_nest_3d.md), [C#](../api/csharp/11_nest_3d.md).
 
-- [⬇ small_opennest3d.ghx](files/opennest3d/small_opennest3d.ghx) (Grasshopper 1), the example above
-- [⬇ opennest3d.ghx](files/opennest3d/opennest3d.ghx) (Grasshopper 1), the whole example
+## How it works { .fold }
 
-<figure class="shot" markdown>
-[![Blocks, cylinders and spheres packed at the bottom of a box](img/opennest3d/opennest3d_rhino.webp)](img/opennest3d/opennest3d_rhino.webp){ target=_blank }
-<figcaption markdown>The result in Rhino.</figcaption>
-</figure>
+--8<-- "solver_voxels.html"
+
+Try it with other settings:
+
+--8<-- "solver_pack3d.html"
+
+<div class="files" markdown>
+
+<b>Example</b> [Grasshopper 1](files/opennest3d/small_opennest3d.ghx){ title="small_opennest3d.ghx" }
+
+<b>Larger example</b> [Grasshopper 1](files/opennest3d/opennest3d.ghx){ title="opennest3d.ghx" }
+
+</div>

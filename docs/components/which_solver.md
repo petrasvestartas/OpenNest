@@ -1,12 +1,18 @@
 # Which solver?
 
+Start with OpenNest2. If a sheet matters, run a second one: the differences are small, and no solver wins every job.
+
+| | |
+| --- | --- |
+| [OpenNest2](opennest2.md) | Most jobs, rectangles, a [given order](fixed_order.md) |
+| [OpenNestCollision](opennest_collision.md) | Curved parts at any angle, one long strip |
+| [OpenNestConstructive](opennest_constructive.md) | Many equal rectangular sheets, a time limit |
+| [OpenNest1](opennest1.md) | Quick tests with few settings |
+| [OpenNest3D](opennest3d.md) | Meshes in a box |
+
 --8<-- "solver_live_race.html"
 
-- **Most jobs, rectangles, a [fixed order](fixed_order.md):** OpenNest2.
-- **Curved parts at any angle, one long strip:** OpenNestCollision.
-- **Many equal rectangular sheets, or a time limit:** OpenNestConstructive.
-
-If a sheet matters, run two of them.
+## Compare them { .fold }
 
 | | [OpenNest2](opennest2.md) | [OpenNestCollision](opennest_collision.md) | [OpenNestConstructive](opennest_constructive.md) |
 | --- | --- | --- | --- |
@@ -22,20 +28,17 @@ If a sheet matters, run two of them.
 | Sheets used, mean of six jobs | 1.79 | 1.80 | 1.76 |
 | Processor time, mean of six jobs | 1 s | 15 s | 20 s |
 
-The differences are small, and no solver wins every job.
+## How it was measured { .fold }
 
-??? note "How it was measured"
-    Six made-up jobs, gap 4, sheets 300 x 200, default settings, mean of five seeds, version 2.104. The last sheet counts by the part of
-    it that is used. Bold: least material.
+Six made-up jobs, gap 4, sheets 300 x 200, default settings, mean of five seeds, version 2.104. The last sheet counts by the part of
+it that is used. Bold: least material.
 
-    | Job | Parts | OpenNest2 | OpenNest2, 40 iterations | OpenNestCollision | OpenNestConstructive |
-    | --- | --- | --- | --- | --- | --- |
-    | Mixed | 32 | 1.90 | **1.89** | 1.92 | 1.98 |
-    | Rectangles | 38 | 1.94 | 1.94 | 1.96 | **1.91** |
-    | Curved | 31 | 1.63 | 1.59 | 1.60 | **1.58** |
-    | Notched | 27 | 2.13 | 2.10 | 2.11 | **2.08** |
-    | Triangles | 32 | 1.79 | 1.78 | **1.62** | 1.68 |
-    | Frames | 30 | **1.35** | **1.35** | 1.61 | **1.35** |
-    | **Mean** | | 1.79 | 1.78 | 1.80 | 1.76 |
-
-[OpenNest1](opennest1.md) is OpenNest2 with fewer settings. For meshes in a box see [OpenNest3D](opennest3d.md).
+| Job | Parts | OpenNest2 | OpenNest2, 40 iterations | OpenNestCollision | OpenNestConstructive |
+| --- | --- | --- | --- | --- | --- |
+| Mixed | 32 | 1.90 | **1.89** | 1.92 | 1.98 |
+| Rectangles | 38 | 1.94 | 1.94 | 1.96 | **1.91** |
+| Curved | 31 | 1.63 | 1.59 | 1.60 | **1.58** |
+| Notched | 27 | 2.13 | 2.10 | 2.11 | **2.08** |
+| Triangles | 32 | 1.79 | 1.78 | **1.62** | 1.68 |
+| Frames | 30 | **1.35** | **1.35** | 1.61 | **1.35** |
+| **Mean** | | 1.79 | 1.78 | 1.80 | 1.76 |
