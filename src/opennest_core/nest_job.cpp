@@ -245,6 +245,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     options.skipHoles = settings.use_holes == 0;
     options.tidy = (settings.tidy & 1) != 0;
     options.blocks = (settings.tidy & 2) != 0;
+    options.exactFit = 1;                       // parts that fill the sheet exactly are placed
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
         if (attempt > 0 && stop_requested) break;

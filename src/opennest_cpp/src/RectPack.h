@@ -365,7 +365,8 @@ inline std::vector<RectPacked> packMaxRects(
         std::vector<RectToPack> items,
         const std::vector<std::array<double, 4>>& binDims,
         const std::vector<std::vector<RectFree>>* blockedPerBin = nullptr,
-        bool inputOrder = false)   // pack strictly in the order of `items` instead of largest first
+        bool inputOrder = false,   // pack strictly in the order of `items` instead of largest first
+        bool turnedPass = false)   // items left out: try once more with every item that may turn standing on its side
 {
     using detail::RectOrder;
     const std::vector<RectOrder> orders = inputOrder
@@ -390,6 +391,26 @@ inline std::vector<RectPacked> packMaxRects(
                 (cand.placed == best.placed && cand.bins == best.bins &&
                  cand.bboxArea < best.bboxArea - 1e-6);
             if (better) { best = std::move(cand); haveBest = true; }
+        }
+    }
+    // Each pass above chooses the turn of an item by the room it leaves at that moment, so n equal items that fill
+    // the sheet only when ALL stand on their side (four 300 x 200 on 400 x 600) lose one. Only a pass that places
+    // more items is taken, so a job that was placed in full keeps its layout.
+    if (turnedPass && haveBest && best.placed < static_cast<int>(items.size())) {
+        std::vector<RectToPack> turned = items;
+        std::vector<char> swapped;
+        for (auto& it : turned) {
+            if (static_cast<int>(swapped.size()) <= it.id) swapped.resize(static_cast<size_t>(it.id) + 1, 0);
+            if (!it.canRotate) continue;
+            std::swap(it.w, it.h);
+            it.canRotate = it.canRotateMin = false;
+            swapped[it.id] = 1;
+        }
+        for (RectOrder order : orders) {
+            detail::RectPass cand = detail::packOnce(turned, binDims, blockedPerBin, order, true);
+            if (cand.placed <= best.placed) continue;
+            for (auto& p : cand.placements) if (swapped[p.id]) p.rotated = !p.rotated;
+            best = std::move(cand);
         }
     }
     return best.placements;
