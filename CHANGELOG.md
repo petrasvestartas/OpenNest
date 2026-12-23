@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.109.0.0] - 2026-12-23
 - Examples: 48 curved strips on one sheet with OpenNestCollision, in Grasshopper 1 and 2; curved surfaces laid flat with Unroll.
 - OpenNestCollision puts jobs that nearly fit on one sheet more often: when the area of the parts fits the sheet and only a little
   is missing, the search goes on from its best layout instead of opening a second sheet, within the Iterations or the time that are
@@ -33,6 +33,10 @@ GitHub Releases. Each entry describes what the release actually changed.
   layouts are the same.
 - OpenNestCollision: an internal error on one of the solver's own threads (group & fill, the search over several sheets, several
   starts side by side) can no longer end Rhino; the solve returns as failed. `np_nest_multi` no longer lets an error pass to the caller.
+
+### Commits
+- ci: the release tries an upload again and completes an unfinished version
+- OpenNest 2.109: curved surfaces laid flat in C++, 48 strips on one sheet, faster solvers
 
 ## [2.108.0.0] - 2026-12-23
 - [Website](https://petrasvestartas.github.io/OpenNest/): short pages with one figure, details in closed rows, one page to install and an
