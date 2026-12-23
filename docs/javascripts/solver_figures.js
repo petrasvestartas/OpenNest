@@ -514,8 +514,8 @@
   figures.live = function (figure) {
     var solvers = (figure.getAttribute('data-solvers') || 'OpenNest2').split(' '), race = solvers.length > 1;
     if (!window.OpenNestLive || !OpenNestLive.supported()) return Promise.reject(new Error('This browser cannot run the solver.'));
-    return data('kit').then(function (kit) {
-      var f = frame(figure), W = 300, H = 200, names = Object.keys(kit), copies = Object.assign({}, SETS[0][1]);
+    return Promise.all([data('kit'), data('live')]).then(function (both) {
+      var kit = both[0], stored = both[1], f = frame(figure), W = 300, H = 200, names = Object.keys(kit), copies = Object.assign({}, SETS[0][1]);
       var set = { spacing: solvers[0] === 'OpenNest1' ? 5 : 4, seed: 1, order: false }, running = [], panels, outputs = {};
       f.stage.classList.toggle('sf-three', race);
       panels = solvers.map(function (s) { var cap = el('p', { class: 'sf-cap' }), art = el('div'); f.stage.append(el('div', {}, [cap, art])); return { name: s, cap: cap, art: art, effort: LIVE[s].effort[4], rotations: LIVE[s].start }; });
@@ -549,6 +549,17 @@
         var n = names.reduce(function (s, k) { return s + copies[k]; }, 0);
         f.say(n + ' parts' + (race ? ', the same for all three solvers' : '') + '. Sheets are ' + W + ' x ' + H + '. Press <b>Run</b>: the real solver works on your computer.');
       }
+      function result(panel, given, q, end) {
+        var covered = given.reduce(function (s, p, i) { return s + partArea(p) * q.placements.filter(function (x) { return x.part === i && x.sheet >= 0; }).length; }, 0);
+        return q.placed + ' of ' + q.requested + ' parts on ' + q.sheets + (q.sheets === 1 ? ' sheet' : ' sheets') + ', ' + Math.round(100 * covered / Math.max(1, q.sheets) / W / H) + ' % covered, ' + f1(q.milliseconds / 1000) + ' s' + end;
+      }
+      function first_look() {   // the stored result of the settings at the start
+        panels.forEach(function (p) {
+          var s = stored[p.name], q = Object.assign({}, s, { placements: s.placements.map(function (a) { return { part: a[0], sheet: a[1], x: a[2], y: a[3], angle: a[4], mirrored: !!a[5] }; }) });
+          p.given = parts(); picture(p, q.placements); title(p, result(p, p.given, q, ''));
+        });
+        f.say('A stored result. Press <b>Run</b>: the real solver works on your computer.');
+      }
       function stopAll() { running.forEach(function (r) { r.stop(); }); }
       function run() {
         if (running.length) { stopAll(); return; }
@@ -571,9 +582,8 @@
           r.then(function (q) {
             var usable = !q.stopped || q.finished;
             if (usable || q.placements.length) picture(panel, q.placements, usable ? null : { kind: 'round', width: W, overlap: 1 });
-            var covered = given.reduce(function (s, p, i) { return s + partArea(p) * q.placements.filter(function (x) { return x.part === i && x.sheet >= 0; }).length; }, 0);
             title(panel, !usable ? 'Stopped before the parts were apart. Let it run to the end.'
-              : q.placed + ' of ' + q.requested + ' parts on ' + q.sheets + (q.sheets === 1 ? ' sheet' : ' sheets') + ', ' + Math.round(100 * covered / Math.max(1, q.sheets) / W / H) + ' % covered, ' + f1(q.milliseconds / 1000) + ' s' + (q.stopped ? ', stopped' : ''));
+              : result(panel, given, q, q.stopped ? ', stopped' : ''));
             panel.result = q;
           }, function (e) { title(panel, 'Error: ' + e.message.replace(/</g, '&lt;')); }).then(function () {
             running = running.filter(function (x) { return x !== r; });
@@ -603,7 +613,7 @@
         }));
       }
       f.bar([choice('Parts', SETS.map(function (s) { return s[0]; }), 0, function (i) { names.forEach(function (n) { copies[n] = SETS[i][1][n] || 0; }); fill(); clear(); }), tray]);
-      fill(); clear();
+      fill(); first_look();
     });
   };
 

@@ -48,7 +48,7 @@ cc -Os "$web/nfp_web.cpp"
 module nfp _web_solve_nfp,_web_regions
 
 objects=("${shared[@]}")
-cc "$fast" "$web/collision_web.cpp" -Dnest=nest_collision -I"$src/nest_physics_cpp"
+cc "$fast" "$web/collision_web.cpp" -I"$src/nest_physics_cpp"
 module collision _web_solve_collision,_web_circles
 
 objects=("${shared[@]}")

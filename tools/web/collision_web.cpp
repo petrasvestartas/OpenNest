@@ -8,7 +8,7 @@ static double web_every_ms = 40, web_last = 0;
 
 // After every round of the separation: where the parts are on the strip, how long the strip is and how much they
 // still overlap. While the parts of one sheet are packed, x runs past the sheet edge on purpose.
-namespace nest {
+namespace nest_physics {
 void web_round(const StripProblem& problem, f32 overlap) {
     const double now = emscripten_get_now();
     WebRows rows;
@@ -57,11 +57,11 @@ extern "C" int web_solve_collision(on_nest* job, const double* s) {
 // The circles that stand for a part when the overlap is measured: count, then x, y, radius in the part's coordinates.
 extern "C" const double* web_circles(int n, const double* xy) {
     static std::vector<double> out;
-    std::vector<nest::Point> ring;
-    for (int i = 0; i < n; i++) ring.push_back(nest::Point((f32)xy[2 * i], (f32)xy[2 * i + 1]));
-    nest::Point centre;
+    std::vector<nest_physics::Point> ring;
+    for (int i = 0; i < n; i++) ring.push_back(nest_physics::Point((f32)xy[2 * i], (f32)xy[2 * i + 1]));
+    nest_physics::Point centre;
     out.assign(1, 0.0);
-    if (auto part = nest::build_part(0, ring, &centre))
+    if (auto part = nest_physics::build_part(0, ring, &centre))
         for (const auto& c : part->collision_shape->surrogate_ref().poles) {
             out[0]++;
             out.insert(out.end(), {(double)c.center.x + centre.x, (double)c.center.y + centre.y, (double)c.radius});
