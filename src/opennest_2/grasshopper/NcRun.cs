@@ -88,6 +88,7 @@ namespace opennest_2
                     if (code < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Native.nc_last_error()));
                     _job.SetResult(b, batch.output, stats.sheets);
                 }
+                Finish();
             }
             finally { _clock.Stop(); }
         }
@@ -96,6 +97,7 @@ namespace opennest_2
         {
             _stop = true;
             Native.nc_cancel();
+            StopFinish();
         }
 
         public override void GetProgress(out double done, out double total)

@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <vector>
 
 // Makes a finished layout tidy: loose parts are taken out and put back where they touch other parts and the sheet
@@ -28,7 +29,11 @@ struct TidySettings {
     double tolerance = 0;    // edges this close share their length; 0 = a ten-thousandth of the middle part size
     int passes = 0;          // rounds over all parts; 0 = 3
     bool pairs = true;       // also move two equal parts as one block
-    double work = 0;         // limit of the geometry work, about the number of edge pairs looked at; per sheet; 0 = 2e7, a second or two
+    double work = 0;         // limit of the geometry work over all sheets, about the number of edge pairs looked at;
+                             // 0 = 4e6, some tenths of a second. It decides when the finish ends, so the same input
+                             // gives the same output.
+    double seconds = 0;      // emergency stop by the clock, should the work count be far off; 0 = 1 s
+    std::function<bool()> stopped;   // asked often; true ends the finish at once with the moves made so far
 };
 
 struct TidyReport {
