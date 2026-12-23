@@ -10,6 +10,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - Docs: a switch shows the interactive examples of the solvers, Geometry, Sheets, Cut Lines and Input Order in Grasshopper 1 or Grasshopper 2, on every
   page. The small definitions are files for both (`small_*.ghx`, `small_*.ghz`). [Label](docs/components/label.md) has an interactive example too.
+- Example files `opennest2.ghz` and `sheet_surface.ghz` for Grasshopper 2 without Entwine: it sometimes failed when other files had been open before, and parts were missing.
 - Example files `fixed_order.ghz` and `order_of_parts.ghz` for Grasshopper 2 with one nest, only the part numbers as labels.
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
   Four triangles or trapezoids in turn are also offered as one row when parts touch (Spacing 0). The usual search still runs in full; the layout
