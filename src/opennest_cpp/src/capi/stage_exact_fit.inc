@@ -87,7 +87,7 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
         std::sort(sheet_areas.rbegin(), sheet_areas.rend());
     }
     // Parts whose box is larger than the box of every sheet at each of their angles stay out whatever is
-    // searched: they do not count as left out and their area asks for no sheet.
+    // searched: their area asks for no sheet.
     double parts_area = 0;
     int hopeless = 0;
     {
@@ -117,8 +117,10 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
     // a few. It gets a quarter of the generations (kOverfullShare).
     const bool overfull = room < parts_area;
     const int share = overfull ? kOverfullShare : 1;
-    const auto open = [&] { return left - hopeless; };    // parts left out that a search could still place
-    if (rc < 0 || (open() <= 0 && used <= needed) || (inner.inputOrder != 0 && inner.inputOrder != 2) || g_cancel.load()) return rc;
+    // Nothing to win: every part that can be placed is placed, on no more sheets than their area asks for. With
+    // sheets to win the further searches run in full even if only parts that cannot fit are left out: they found
+    // a layout with a sheet less on a test job (strict_order_test "holes 22"), the short look did not.
+    if (rc < 0 || (left - hopeless <= 0 && used <= needed) || (inner.inputOrder != 0 && inner.inputOrder != 2) || g_cancel.load()) return rc;
     NfpParams fixed = *params;
     const bool timed = params->timeBudgetSecs > 0;       // then the further searches share what the first left of its time
     std::vector<double> xy(2 * static_cast<size_t>(points)), hxy(2 * static_cast<size_t>(hole_points));
@@ -147,7 +149,7 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
     };
     if (!timed || rest() >= 0.1 * params->timeBudgetSecs) {
         inner.exactFit = 2;
-        if (open() <= 0) fixed.generations = std::max(1, params->generations / 4);   // all placed: a short look for fewer sheets
+        if (left == 0) fixed.generations = std::max(1, params->generations / 4);   // all placed: a short look for fewer sheets
         else fixed.generations = std::max(1, params->generations / share);
         fixed.timeBudgetSecs = timed ? 0.5 * rest() : 0.0;
         int sheets = 0;
@@ -155,7 +157,7 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
         const int rc_b = solve(job, &fixed, &inner, into(trial, &sheets, &fitness));
         take(rc_b, sheets, fitness, 0);
     }
-    if (open() <= 0 || g_cancel.load()) return rc;
+    if (left == 0 || g_cancel.load()) return rc;
     inner.exactFit = 2;
     inner.blocks = 0;
     fixed.generations = std::max(1, params->generations / (8 * share));
@@ -180,7 +182,7 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
                                &fixed, &inner, into(trial, &sheets, &fitness));
         take(rc_b, sheets, fitness, 0);
     }
-    for (int quarter = 0; quarter < 4 && open() > 0 && !g_cancel.load(); quarter++) {
+    for (int quarter = 0; quarter < 4 && left > 0 && !g_cancel.load(); quarter++) {
         if (timed && rest() < 0.05 * params->timeBudgetSecs) break;
         fixed.timeBudgetSecs = timed ? std::min(params->timeBudgetSecs / 16.0, rest()) : 0.0;
         const double *at = job.part_xy, *hole_at = job.part_hole_xy;
