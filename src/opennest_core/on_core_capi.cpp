@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "box_packing.h"
+#include "cut_lines.h"
 #include "inscribed_circle.h"
 #include "nest_job.h"
 #include "oriented_box.h"
@@ -32,7 +33,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 3; }
+ON_API int on_core_version(void) { return 4; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -371,3 +372,26 @@ ON_API int on_nest_place_constructive(on_nest* job, int group, int sheet, double
         return 0;
     });
 }
+
+// ---- cutting -----------------------------------------------------------------------------------------
+
+ON_API int on_cut_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets,
+                        double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources,
+                        int max_points, int* out_points, on_cut_report* report) try {
+    if (count < 0 || (count > 0 && (!sizes || !xy)) || !report || std::isnan(tolerance)) return ON_ERR_INPUT;
+    CutReport r;
+    const auto lines = cut_lines(count, sizes, xy, kinds, sheets, tolerance, order ? CutOrder::Travel : CutOrder::Input, r);
+    const int n = static_cast<int>(lines.size());
+    int points = 0;
+    for (const CutLine& l : lines) points += static_cast<int>(l.points.size());
+    *report = {r.length_before, r.length_after, r.sheet_edge, r.travel, r.tolerance, r.starts_before, n, points, 0};
+    if (n > max_lines || points > max_points) return -n;
+    if (n > 0 && (!out_sizes || !out_sheets || !out_sources || !out_points)) return ON_ERR_INPUT;
+    for (int k = 0; k < n; k++) {
+        out_sizes[k] = static_cast<int>(lines[k].points.size());
+        out_sheets[k] = lines[k].sheet;
+        out_sources[k] = lines[k].source;
+        out_points = std::copy(lines[k].points.begin(), lines[k].points.end(), out_points);
+    }
+    return n;
+} catch (const std::invalid_argument&) { return ON_ERR_INPUT; } catch (...) { return ON_ERR_SOLVE; }
