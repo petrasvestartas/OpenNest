@@ -7,9 +7,18 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- OpenNest1 and OpenNest2 are several times faster with circles and free curves: outlines with many points are searched in a form with
+  fewer points that is never smaller than the part (holes never larger), so parts cannot overlap. Curved parts may lie apart by up to
+  0.1 % of their size, never more than **Tolerance**; straight edges and corners stay where they are. Ten jobs of curved parts: 6 times
+  faster, same sheets, used length within 0.3 %.
+- Rows of four triangles or trapezoids are also offered with a distance between parts (Spacing, Offset): the parts of a block lie at
+  exactly that distance.
+- C API: `NfpOptions.thinOutlines`.
+
 ## [2.103.0.0] - 2026-12-23
 - OpenNest2 pairs equal parts before it searches: two right triangles as a rectangle, two trapezoids as a parallelogram, two L as a block.
-  Four triangles or trapezoids in turn are also offered as one row. With a distance between parts the parts of a block lie at exactly that distance. The usual search still runs in full; the layout
+  Four triangles or trapezoids in turn are also offered as one row when parts touch (Spacing 0). The usual search still runs in full; the layout
   with fewer sheets, then the shorter one is taken. About 10 % more time. Not with **Input Order**, not for parts with holes.
 - The tidy finish pushes the parts to their side of the sheet, so that more of the free space stays in one piece.
 - C API: `NfpOptions.blocks`, `on_pair_block` (core, version 6); `on_nfp_settings.tidy` is 1 for the finish, 2 for the pairs, 3 for both.
