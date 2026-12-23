@@ -12,6 +12,7 @@ from typing import Any
 import anyio
 import anyio.abc
 
+from . import cutting
 from .job import MM_PER_UNIT
 from .job import Job
 from .job import JobError
@@ -33,7 +34,7 @@ def why_not(solver: str, job: Job, input_order: bool) -> str | None:
     if solver == "constructive":
         first = job.sheets[0]
         if not all(s.is_rectangle() for s in job.sheets) or any(s.size != first.size or s.holes != first.holes for s in job.sheets):
-            return "the constructive solver needs equal rectangular sheets"
+            return "OpenNestConstructive needs equal rectangular sheets"
     return None
 
 
@@ -55,6 +56,34 @@ async def solve(job: Job, solver: str, seconds: float, threads: int, input_order
 async def pack(job: Job, columns: int, gap: float, max_width: float | None) -> list[Placed]:
     data = {"solver": "pack", "columns": columns, "gap": gap, "max_width": max_width}
     return await _run(job, data, 30.0, 1, None)
+
+
+async def cut_lines(job: Job, placed: list[Placed], tolerance: float | None) -> cutting.CutLines:
+    """The lines to cut for parts that touch, every shared edge once."""
+    scale = MM_PER_UNIT.get(job.units, 1.0)
+    found = cutting.rings(job, placed)
+    data = {
+        "solver": "cut_lines",
+        "rings": [[[(x * scale, y * scale) for x, y in r] for r in here] for here in found.values()],
+        "tolerance": tolerance * scale if tolerance else None,
+    }
+    async with _one_at_a_time:
+        answer = await _process(json.dumps(data), 60.0, 1, None)
+    if "error" in answer:
+        raise JobError(f"No cutting lines: {answer['error']}. Nest without cut_shared_once.")
+
+    def back(lines: list[Ring]) -> list[Ring]:
+        return [[(x / scale, y / scale) for x, y in line] for line in lines]
+
+    cut = cutting.CutLines()
+    for sheet, one in zip(found, answer["sheets"], strict=True):
+        before, after, starts, used = one["report"]
+        cut.lines[sheet], cut.shared[sheet] = back(one["lines"]), back(one["shared"])
+        cut.length_before += before / scale
+        cut.length_after += after / scale
+        cut.starts_before += starts
+        cut.tolerance = max(cut.tolerance, used / scale)
+    return cut
 
 
 async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, progress: Progress | None) -> list[Placed]:

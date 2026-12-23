@@ -11,6 +11,7 @@ from shapely.geometry import MultiPoint
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 
+from .cutting import CutLines
 from .job import MM_PER_UNIT
 from .job import Job
 from .job import JobError
@@ -150,7 +151,7 @@ def _reason(job: Job, part: Part) -> str:
 # ---------------------------------------------------------------------------------------------------- layout file
 
 
-def to_json(job: Job, placed: list[Placed], solver: str) -> bytes:
+def to_json(job: Job, placed: list[Placed], solver: str, cut: CutLines | None = None) -> bytes:
     data = {
         "format": FORMAT,
         "version": 1,
@@ -164,6 +165,8 @@ def to_json(job: Job, placed: list[Placed], solver: str) -> bytes:
         "parts": [{"name": p.name, "copies": p.copies, "rotations": p.rotations, "turn": p.turn, "outline": p.outline, "holes": p.holes, "marks": p.marks} for p in job.parts],
         "placements": [{"part": p.part + 1, "copy_number": p.copy + 1, "sheet": p.sheet + 1, "x": p.x, "y": p.y, "angle": p.angle} for p in placed],
     }
+    if cut:  # in cutting order, positions as for the placements
+        data["cut_lines"] = [{"sheet": s + 1, "points": line} for s, lines in cut.lines.items() for line in lines]
     return json.dumps(data, separators=(",", ":")).encode()
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "opennest-desktop"
-version = "0.1.1"
+version = "0.2.0"
 description = "OpenNest for Claude Desktop"
 requires-python = ">=3.12"
-dependencies = ["opennest-mcp==0.1.1"]
+dependencies = ["opennest-mcp==0.2.0"]

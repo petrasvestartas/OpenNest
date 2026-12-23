@@ -7,6 +7,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- `opennest-mcp` 0.2.0: `nest` can cut edges that two parts share only once (`cut_shared_once`, spacing 0) and says how much length and how
+  many starts it saves. With compas_nest 0.3, round parts nest much faster.
+
 ## [2.99.0.0] - 2026-12-23
 - **New: Cut Lines** (Grasshopper 1 and 2, C function `on_cut_lines`). Parts nested with Offset 0 touch. Cut Lines turns them into
   cutting lines in which every shared line appears once, joined to as few polylines as possible, and reports the length saved.

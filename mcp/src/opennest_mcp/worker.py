@@ -54,6 +54,21 @@ def run(data: dict, stop: threading.Event) -> dict:
     def polyline(ring: list) -> Polyline:
         return Polyline([[x, y, 0.0] for x, y in [*ring, ring[0]]])
 
+    if data["solver"] == "cut_lines":
+        from compas_nest import cut_lines
+
+        out = []
+        for rings in data["rings"]:  # sheet by sheet, all of them start at (0, 0)
+            cut = cut_lines([polyline(r) for r in rings], tolerance=data["tolerance"])
+            out.append(
+                {
+                    "lines": [[[p.x, p.y] for p in line.points] for line in cut.polylines],
+                    "shared": [[[p.x, p.y] for p in (line.start, line.end)] for line in cut.shared],
+                    "report": [cut.length_before, cut.length_after, cut.starts_before, cut.tolerance],
+                }
+            )
+        return {"sheets": out}
+
     geo = nest_geo()
     for p in data["parts"]:
         geo.add_part(polyline(p["outline"]), holes=[polyline(h) for h in p["holes"]], copies=p["copies"], rotations=p["rotations"])

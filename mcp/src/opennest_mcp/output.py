@@ -13,6 +13,8 @@ from PIL import ImageDraw
 from PIL import ImageFont
 
 from . import layout
+from .cutting import LAYER
+from .cutting import CutLines
 from .drawing import Arranged
 from .job import MM_PER_UNIT
 from .job import Job
@@ -23,6 +25,7 @@ from .job import move
 
 WRITABLE = (".svg", ".dxf", ".pb", ".json", ".png")
 PART, SHEET, LINE, LIGHT = "#010101", "#F4F4F4", "#333333", "#FFFFFF"  # parts are black shapes with a light edge
+SHARED = "#FF4B1F"  # edges of two parts that are cut once
 MAX_PICTURED = 12
 
 # ---------------------------------------------------------------------------------------------------- picture
@@ -80,8 +83,8 @@ def _label_spot(outline: Ring, holes: list[Ring]) -> tuple[tuple[float, float], 
     return (point.x, point.y), shape.boundary.distance(point)
 
 
-def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850) -> bytes:
-    """All sheets in use, parts numbered by kind."""
+def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850, cut: CutLines | None = None) -> bytes:
+    """All sheets in use, parts numbered by kind. With cutting lines, the shared ones are orange."""
     use = layout.sheet_use(job, placed)
     shown = use[:MAX_PICTURED]
     if not shown:
@@ -109,6 +112,8 @@ def picture(job: Job, placed: list[Placed], width: int = 1100, height: int = 850
                 canvas.ring(move(hole, p, dx, dy), SHEET, SHEET, 0.8)
         for ring in [sheet.outline, *sheet.holes]:  # again, parts on the edge have covered it
             canvas.ring([(x + dx, y + dy) for x, y in ring], None)
+        for line in cut.shared.get(u.sheet - 1, []) if cut else []:
+            canvas.curve([(x + dx, y + dy) for x, y in line], SHARED, 2.4)
         for p in here:
             part = job.parts[p.part]
             for mark in part.marks:
@@ -172,8 +177,10 @@ def offsets(job: Job, placed: list[Placed]) -> dict[int, tuple[float, float]]:
     return out
 
 
-def _curves(job: Job, placed: list[Placed]) -> list[tuple[str, Ring, bool]]:
-    """(layer, points, closed). Holes before outlines, so that a machine that keeps the order cuts them first."""
+def _curves(job: Job, placed: list[Placed], cut: CutLines | None = None) -> list[tuple[str, Ring, bool]]:
+    """(layer, points, closed). Holes before outlines, so that a machine that keeps the order cuts them first.
+
+    With cutting lines, those take the place of all holes and outlines: nothing is in the drawing twice."""
     where = offsets(job, placed)
     out: list[tuple[str, Ring, bool]] = []
     for s, (dx, dy) in where.items():
@@ -183,13 +190,20 @@ def _curves(job: Job, placed: list[Placed]) -> list[tuple[str, Ring, bool]]:
         part = job.parts[p.part]
         dx, dy = where[p.sheet]
         out += [("MARKS", move(m, p, dx, dy), False) for m in part.marks]
+        if cut:
+            continue
         out += [("HOLES", move(h, p, dx, dy), True) for h in part.holes]
         out.append(("CUT", move(part.outline, p, dx, dy), True))
+    for s, lines in cut.lines.items() if cut else []:
+        dx, dy = where[s]
+        for line in lines:
+            closed = len(line) > 3 and line[0] == line[-1]
+            out.append((LAYER, [(x + dx, y + dy) for x, y in (line[:-1] if closed else line)], closed))
     return out
 
 
-def to_svg(job: Job, placed: list[Placed]) -> bytes:
-    curves = _curves(job, placed)
+def to_svg(job: Job, placed: list[Placed], cut: CutLines | None = None) -> bytes:
+    curves = _curves(job, placed, cut)
     xs, ys = [x for _, r, _ in curves for x, _ in r] or [0.0, 1.0], [y for _, r, _ in curves for _, y in r] or [0.0, 1.0]
     x0, y0, w, h = min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
     mm = MM_PER_UNIT.get(job.units)
@@ -199,7 +213,7 @@ def to_svg(job: Job, placed: list[Placed]) -> bytes:
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" {size}viewBox="0 0 {w:.9g} {h:.9g}">',
         "<title>OpenNest layout</title>",
     ]
-    for layer, color in (("SHEET", "#888888"), ("MARKS", "#0000FF"), ("HOLES", "#FF0000"), ("CUT", "#000000")):
+    for layer, color in (("SHEET", "#888888"), ("MARKS", "#0000FF"), ("HOLES", "#FF0000"), ("CUT", "#000000"), (LAYER, "#000000")):
         here = [(r, closed) for name, r, closed in curves if name == layer]
         if not here:
             continue
@@ -212,34 +226,36 @@ def to_svg(job: Job, placed: list[Placed]) -> bytes:
     return "\n".join(lines).encode()
 
 
-def to_dxf(job: Job, placed: list[Placed]) -> bytes:
+def to_dxf(job: Job, placed: list[Placed], cut: CutLines | None = None) -> bytes:
     from .drawing import _ezdxf
 
     ezdxf = _ezdxf()
     doc = ezdxf.new("R2010")
     doc.units = {"in": 1, "ft": 2, "mm": 4, "cm": 5, "m": 6}.get(job.units, 0)
-    for layer, color in (("SHEET", 8), ("MARKS", 5), ("HOLES", 1), ("CUT", 7)):
+    for layer, color in (("SHEET", 8), ("MARKS", 5), ("HOLES", 1), ("CUT", 7), (LAYER, 7)):
+        if (layer == LAYER) != (cut is not None) and layer in (LAYER, "CUT", "HOLES"):
+            continue
         doc.layers.add(layer, color=color)
     space = doc.modelspace()
-    for layer, ring, closed in _curves(job, placed):
+    for layer, ring, closed in _curves(job, placed, cut):
         space.add_lwpolyline(ring, close=closed, dxfattribs={"layer": layer})
     out = io.StringIO()
     doc.write(out)
     return out.getvalue().encode("utf-8", "surrogateescape")
 
 
-def render(kind: str, job: Job, placed: list[Placed], solver: str) -> bytes:
+def render(kind: str, job: Job, placed: list[Placed], solver: str, cut: CutLines | None = None) -> bytes:
     if kind == ".svg":
-        return to_svg(job, placed)
+        return to_svg(job, placed, cut)
     if kind == ".dxf":
-        return to_dxf(job, placed)
+        return to_dxf(job, placed, cut)
     if kind == ".png":
-        return picture(job, placed, 1800, 1400)
+        return picture(job, placed, 1800, 1400, cut)
     if kind == ".json":
-        return layout.to_json(job, placed, solver)
+        return layout.to_json(job, placed, solver, cut)
     from .session_file import layout_bytes
 
-    return layout_bytes(job, placed, offsets(job, placed), "opennest layout")
+    return layout_bytes(job, placed, offsets(job, placed), "opennest layout", cut)
 
 
 # ---------------------------------------------------------------------------------------------------- files

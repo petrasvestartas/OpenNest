@@ -52,19 +52,20 @@ uvx opennest-mcp --version
 - "Nest parts.dxf on 2500 x 1250 sheets, 3 mm apart, and write the result as DXF."
 - "The grain runs along the sheet. Parts 1 and 2 must follow it."
 - "Which solver is best for this job?"
+- "Nest these panels edge to edge and cut every shared edge only once."
 - "Is this layout safe to cut with 2 mm between the parts?"
 
 | Tool | What it does |
 |---|---|
 | `inspect_parts` | Lists parts, holes, unit and broken outlines of a drawing |
-| `nest` | Places the parts, checks the result, returns a picture, writes files if asked |
+| `nest` | Places the parts, checks the result, returns a picture, writes files if asked. Can cut shared edges only once |
 | `compare_solvers` | Runs the same job with every solver and compares |
 | `pack_rows` | Lays parts out in rows, without nesting |
 | `validate_layout` | Checks a layout for overlaps, spacing, margin and rotation limits |
 
 Every layout is checked by separate code, not by the solver. A layout that fails the check is not written to a file.
 
-## Three examples
+## Four examples
 
 The pictures come from the server. Drawing and script are in the repository:
 [shelf.dxf](assets/mcp/shelf.dxf), [make_docs_examples.py](https://github.com/petrasvestartas/OpenNest/blob/main/mcp/examples/make_docs_examples.py).
@@ -132,16 +133,51 @@ All 30 parts fit on two sheets, and most of the second one is left over. The eng
 |---|---|---|---|
 | `nfp` | 34 of 34 | 2 | yes |
 | `collision` | 34 of 34 | 1 | yes |
-| `constructive` | not run, it needs equal rectangular sheets | | |
+| `constructive` (OpenNestConstructive) | not run, it needs equal rectangular sheets | | |
 
 ![34 curved parts on one sheet with a cut corner](assets/mcp/curved.png)
+
+### Cut shared edges once
+
+> Laser, cardboard: 6 doors 400 x 300, 8 drawers 300 x 200, 12 triangles 200 x 200 and 6 strips 300 x 100 on 1500 x 1250 mm. Let the
+> parts touch and cut every shared edge only once. The exact size is not critical.
+
+```json title="nest"
+{
+  "parts": [
+    {"name": "door", "width": 400, "height": 300, "copies": 6},
+    {"name": "drawer", "width": 300, "height": 200, "copies": 8},
+    {"name": "gusset", "outline": [[0, 0], [200, 0], [0, 200]], "copies": 12},
+    {"name": "strip", "width": 300, "height": 100, "copies": 6}
+  ],
+  "sheets": [{"width": 1500, "height": 1250, "count": 2}],
+  "spacing": 0, "sheet_margin": 10, "units": "mm",
+  "solver": "nfp", "rotations": 4, "cut_shared_once": true, "time_limit": 30
+}
+```
+
+The laser cuts 17.8 m instead of 29.4 m, 39.5 % less, and starts 18 times instead of 32. Shared edges are orange.
+
+![32 parts that touch, shared edges orange](assets/mcp/cut_once.png)
+
+It needs spacing 0 and works best with the solver `nfp` and 4 rotations. Straight parts of similar size save the most. Round parts
+save almost nothing, and the number of starts can even grow.
+
+!!! warning "Before you cut"
+    - **The kerf cannot be compensated on a shared edge**, because there is a part on both sides. Each of them loses half of the cut width.
+      For exact sizes use a spacing.
+    - **Parts can move once they are cut loose**, and the neighbour is then cut wrong. Use tabs, or hold the sheet down.
+
+In DXF and SVG all cuts are on the layer `CUT_LINES`, every line once and in cutting order, holes before the outline around them. `CUT` and
+`HOLES` are not there. Such a drawing no longer has single parts, so `validate_layout` cannot check it and says so. Write a `.json` in the
+same call: it can be checked. More about it: [Cut Lines](components/cut_lines.md).
 
 ## Files
 
 | Format | Read | Write |
 |---|---|---|
-| DXF | Lines, arcs, circles, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS` |
-| SVG | Paths and basic shapes | yes |
+| DXF | Lines, arcs, circles, polylines, splines, ellipses, blocks | Layers `SHEET`, `CUT`, `HOLES`, `MARKS`. With shared edges cut once: `CUT_LINES` in place of `CUT` and `HOLES` |
+| SVG | Paths and basic shapes | Same layers |
 | Session file `.pb` | Polylines, see below | yes |
 | JSON | COMPAS polygons and polylines, layouts of this server | Layout, to check or repeat it |
 | PNG | no | Picture |
@@ -157,7 +193,8 @@ parts, a polyline inside another is its hole. Transforms are applied, z is dropp
 answer says so.
 
 A result has one group per sheet in use, `sheet 1`, `sheet 2` and so on. It holds the outline `sheet`, the areas `keep-out` and the parts,
-named `<name> #<copy>`.
+named `<name> #<copy>`. With shared edges cut once, a group `cut lines 1`, `cut lines 2` and so on for each sheet has the lines to cut. They
+lie on the parts, so this server skips the group when it reads the file. Other readers may take closed lines in it for parts.
 
 A component of the type `opennest` holds settings as JSON. The web service reads the first three; other readers ignore what they do not know.
 
