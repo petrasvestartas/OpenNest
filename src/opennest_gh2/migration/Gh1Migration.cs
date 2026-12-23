@@ -32,9 +32,9 @@ namespace opennest_gh2.migration
             new ByName("30400898-3a5a-434f-a703-864b9309d79e", old => new OpenNest1Component()),
             new ByName("55f51cca-4e86-4498-8fce-38abbe131c8c", old => WithOptions(new OpenNest2Component(), (old as component2_nest)?.Options)),
             new ByName("b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58", old => WithOptions(new OpenNestCollisionComponent(), (old as component_nest)?.Options)),
+            new ByName("7b25f695-9c08-4f48-8b9c-872a720628d1", old => WithOptions(new components.OpenNestConstructiveComponent(), (old as opennest_2.OpenNestConstructiveComponent)?.Options)),
             new ByName("9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4", old => new NestOptionsComponent(
-                old is Grasshopper.Kernel.IGH_Component c && c.Params.IndexOfInputParam("Starts") >= 0
-                    ? NestOptionsComponent.SOLVER_COLLISION : NestOptionsComponent.SOLVER_OPENNEST2)),
+                NestOptionsComponent.SolverOf(name => old is Grasshopper.Kernel.IGH_Component c && c.Params.IndexOfInputParam(name) >= 0))),
 
             // Util: the ids are the same in both Grasshoppers
             Same("3278ccf2-1258-1478-ae14-1b125e166bbd", 1, 2),   // Project to Plane

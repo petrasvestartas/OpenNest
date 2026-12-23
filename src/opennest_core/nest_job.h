@@ -49,11 +49,14 @@ public:
     int  live(int max_out, int* groups, on_placement* at);
 
     void flatten(int batch, on_flat& out);
-    std::vector<Instance> place(int batch, const double* tx, const double* ty, const double* angle, const int* sheet) const;
-    void set_result(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, int sheets_used);
+    std::vector<Instance> place(int batch, const double* tx, const double* ty, const double* angle, const int* sheet,
+                                const int* mirrored = nullptr) const;
+    void set_result(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, int sheets_used,
+                    const int* mirrored = nullptr);
     void assemble();
 
     void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);
+    void constructive_batch(int batch, const on_constructive_settings& settings, on_constructive_batch& out);
     on_placement place_constructive(int group, int sheet, double tx, double ty, double angle, bool mirrored) const;
 
     // How far the sheets of a batch are moved in x: 0 for a batch with its own set. Further batches get copies of the
@@ -76,6 +79,7 @@ private:
         int instance_count = 0;
     };
     std::vector<int> sheets_of_batch(int batch) const;
+    const char* unequal_sheets(const std::vector<int>& which) const;
     std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,
                                    const std::vector<double>& angle, const std::vector<int>& sheet,
                                    const std::vector<int>& part) const;
@@ -100,6 +104,7 @@ private:
     std::vector<EngineResult> engine_results;
     std::vector<FlatBatch> flats;
     ConstructiveArrays built;
+    std::vector<ConstructiveArrays> built_batches;
 };
 
 // Gives every branch with at least one group a batch number and every group its place within the batch.

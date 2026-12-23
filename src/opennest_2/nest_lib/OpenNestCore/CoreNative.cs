@@ -131,6 +131,17 @@ namespace OpenNestCore
             public IntPtr angles, angle_starts, angle_counts;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ConstructiveSettings { public int struct_size, rotations, mirror, use_holes, extra_angles; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ConstructiveBatch
+        {
+            public ConstructiveInput input;
+            public int copy_count, reserved;
+            public double scan_step, scale;
+        }
+
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern JobHandle on_nest_create();
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
@@ -175,11 +186,15 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_assemble(JobHandle job);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_constructive(JobHandle job, int angle_count, double[] degrees, int mirror,
-                                                      int max_sheets, out ConstructiveInput input);
+        public static extern int on_nest_constructive_batch(JobHandle job, int batch, ref ConstructiveSettings settings,
+                                                            out ConstructiveBatch arrays);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_nest_place_constructive(JobHandle job, int group, int sheet, double tx, double ty,
-                                                            double angle, int mirrored, out Placement at);
+        public static extern int on_nest_place_mirrored(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
+                                                        int[] sheet, int[] mirrored, int max_out, int[] out_group,
+                                                        [Out] Placement[] out_at);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_set_mirrored(JobHandle job, int batch, double[] tx, double[] ty, double[] angle,
+                                                      int[] sheet, int[] mirrored, int sheets_used);
 
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.

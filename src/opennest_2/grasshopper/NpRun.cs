@@ -3,18 +3,12 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using NestPhysics;
 using OpenNestCore;
-using Rhino.Geometry;
 
 namespace opennest_2
 {
-    // Drives the C++ nest_physics solver for OpenNestCollision and the OpenNest command. OpenNestCore.NestJob prepares
-    // the solver's input and turns its output into world transforms; this class calls the solver, batch by batch.
-    public class NpRun
+    // Drives the C++ nest_physics solver for OpenNestCollision and the OpenNest command.
+    public class NpRun : SheetRun
     {
-        public List<List<Polyline>> output_sheets = new List<List<Polyline>>();
-        public List<List<Transform>> output_transforms = new List<List<Transform>>();
-        public List<List<int>> output_polygon_sheet_ids = new List<List<int>>();
-        public List<Polyline> simplified_polygons = new List<Polyline>();
         public long rounds_done = 0;      // relaxation rounds actually completed (for the status label)
         public int rc = 0;
 
@@ -50,9 +44,6 @@ namespace opennest_2
         // was put on) via the outcome the user can actually see: the part sitting in the overflow row.
         // It is still read (and discarded) rather than deleted because it is the engine's tripwire for a
         // post-pass moving a part AFTER the demotion — the sheet-id renumbering did exactly that.
-
-        // Parts without a sheet, laid out in a row to the right of all sheets. Known after Assemble.
-        public int UnplacedCount { get; private set; }
 
         // Declared here rather than in NestPhysicsWrapper so this diagnostic stays self-contained: an
         // older nest_physics.dll without the export throws EntryPointNotFoundException on first call,
@@ -90,19 +81,12 @@ namespace opennest_2
             public int[] sheet;
         }
 
-        private readonly NestJob _job = new NestJob();
         private readonly List<Batch> _batches = new List<Batch>();
-        private readonly List<List<Polyline[]>> _sheetSets = new List<List<Polyline[]>>();
-        private nest_rhino_lib.nest_geo _geo;
         private NpParams _np;
-        private volatile bool _stop;
         private long _finishedRounds = 0;
 
-        public volatile int CurBatch = 0;                // which batch is solving now (for the progress label)
-        public int BatchCount { get { return Math.Max(1, _batches.Count); } }
-        public bool BatchMode { get { return _batches.Count > 1; } }
         public long TotalBudget { get { return _np.iter_budget * Math.Max(1, _np.n_starts) * BatchCount; } }
-        public bool Ready { get { return _batches.Exists(b => b.input.part_count > 0) && _batches.Exists(b => b.input.sheet_count > 0); } }
+        public override bool Ready { get { return _batches.Exists(b => b.input.part_count > 0) && _batches.Exists(b => b.input.sheet_count > 0); } }
 
         // Rounds of the finished batches plus the running one.
         public long ProgressRounds()
@@ -112,45 +96,20 @@ namespace opennest_2
             return _finishedRounds + live;
         }
 
-        // Ends the running solve soon with the best layout so far; batches that have not started stay unplaced.
-        public void Stop()
+        public override void GetProgress(out double done, out double total) { done = ProgressRounds(); total = TotalBudget; }
+        public override string ProgressText() { return ProgressRounds() + " / ~" + TotalBudget + " rounds"; }
+        public override string DoneText() { return rounds_done + " rounds"; }
+
+        public override void Stop()
         {
             _stop = true;
             NestPhysicsWrapper.np_cancel();
         }
 
-        // One nest. parameters: number of rotations, seed, starts.
-        public void Flatten(nest_rhino_lib.nest_sheets nest_sheets, nest_rhino_lib.nest_geo nest_geo,
-                            List<double> parameters, int max_iterations, int partHolesMode = 1,
-                            int poles = 0, int compact = 0, int fitMode = 0)
+        // Call it before Setup. parameters: number of rotations, seed, starts.
+        public void SetParameters(List<double> parameters, int max_iterations, int partHolesMode = 1,
+                                  int poles = 0, int compact = 0, int fitMode = 0)
         {
-            Setup(new List<nest_rhino_lib.nest_sheets> { nest_sheets }, nest_geo, null, 1, parameters, max_iterations,
-                  partHolesMode, poles, compact, fitMode);
-        }
-
-        // Batches: every batch nests its groups across its own sheets. Group g belongs to batch groupBatch[g], which
-        // nests on batchSheets[batch], or on a copy of the last set when there are fewer sets.
-        public void SetupBatches(List<nest_rhino_lib.nest_sheets> batchSheets, nest_rhino_lib.nest_geo merged,
-                                 int[] groupBatch, int batchCount, List<double> parameters, int max_iterations,
-                                 int partHolesMode, int poles, int compact, int fitMode)
-        {
-            // "One sheet" makes no sense for a batch with sheets of its own: use as few of them as possible instead.
-            Setup(batchSheets, merged, groupBatch, batchCount, parameters, max_iterations, partHolesMode, poles, compact,
-                  fitMode == 2 || fitMode == 3 ? fitMode : 0);
-        }
-
-        private void Setup(List<nest_rhino_lib.nest_sheets> sheetSets, nest_rhino_lib.nest_geo geo, int[] groupBatch,
-                           int batchCount, List<double> parameters, int max_iterations, int partHolesMode, int poles,
-                           int compact, int fitMode)
-        {
-            _geo = geo;
-            for (int s = 0; s < sheetSets.Count; s++)
-            {
-                _job.AddSheets(s, sheetSets[s]);
-                _sheetSets.Add(NestJob.Usable(sheetSets[s]));
-            }
-            _job.AddGroups(geo, groupBatch, null);
-
             Func<int, double, double> GetP = (idx, def) => idx < parameters.Count ? parameters[idx] : def;
             _np = new NpParams
             {
@@ -165,25 +124,31 @@ namespace opennest_2
                 final_compact = compact,                   // 0 off, 1 bottom-left slide, 2 multi-directional slide
                 fit_mode = fitMode                         // 0 fewest sheets, 1 one sheet, 2 global bin pack, 3 group & fill
             };
-            for (int b = 0; b < batchCount; b++)
-            {
-                var batch = new Batch { input = _job.Flatten(b), parameters = _np };
-                // The engine reads 0 as "6 sheets", so never pass that.
-                batch.parameters.max_sheets = Math.Max(1, batch.input.sheet_count);
-                int n = Math.Max(1, batch.input.part_count);
-                batch.tx = new double[n]; batch.ty = new double[n]; batch.angle = new double[n]; batch.sheet = new int[n];
-                for (int i = 0; i < n; i++) batch.sheet[i] = -1;
-                _batches.Add(batch);
-            }
-            for (int i = 0; i < geo.boundary_sorted.Count; i++)
-            {
-                output_transforms.Add(new List<Transform>());
-                output_polygon_sheet_ids.Add(new List<int>());
-            }
         }
 
-        // BACKGROUND THREAD: the blocking native solve. No RhinoCommon calls here.
-        public void Solve()
+        // The option rows of NestOptionCatalog.Collision.
+        public void SetParameters(List<NestOption> options, int max_iterations)
+        {
+            SetParameters(new List<double> { NestOptionCatalog.Number(options, "num_of_rotations"), NestOptionCatalog.Number(options, "seed"),
+                                             NestOptionCatalog.Number(options, "starts") },
+                          max_iterations, NestOptionCatalog.Token(options, "element_holes"), (int)NestOptionCatalog.Number(options, "poles"),
+                          NestOptionCatalog.Token(options, "compact"), NestOptionCatalog.Token(options, "fit"));
+        }
+
+        protected override void Prepare(int b)
+        {
+            var batch = new Batch { input = _job.Flatten(b), parameters = _np };
+            // "One sheet" makes no sense for a batch with sheets of its own: use as few of them as possible instead.
+            if (BatchMode && _np.fit_mode == 1) batch.parameters.fit_mode = 0;
+            // The engine reads 0 as "6 sheets", so never pass that.
+            batch.parameters.max_sheets = Math.Max(1, batch.input.sheet_count);
+            int n = Math.Max(1, batch.input.part_count);
+            batch.tx = new double[n]; batch.ty = new double[n]; batch.angle = new double[n]; batch.sheet = new int[n];
+            for (int i = 0; i < n; i++) batch.sheet[i] = -1;
+            _batches.Add(batch);
+        }
+
+        public override void Solve()
         {
             if (!Ready) return;
             NestPhysicsWrapper.np_cancel_reset();
@@ -216,70 +181,13 @@ namespace opennest_2
             IntPtr part_hole_xy, ref NpParams parameters, [In, Out] double[] out_tx, [In, Out] double[] out_ty,
             [In, Out] double[] out_angle, [In, Out] int[] out_sheet_id, out int out_n_sheets);
 
-        private List<PlacedCopy> _shown = new List<PlacedCopy>();
-        private List<Polyline> _shownBorders = new List<Polyline>();
-        private List<Polyline> _sheetOutlines;
-
-        // Outlines of the running best layout for the live preview: the same list as last time while the layout has
-        // not changed. Empty for batches.
-        public List<Polyline> BuildPreviewBorders()
+        protected override List<PlacedCopy> LiveLayout()
         {
-            if (BatchMode || !Ready) return _shownBorders;
             int n = _batches[0].sheet.Length, sheets_used;
             var tx = new double[n]; var ty = new double[n]; var angle = new double[n]; var sheet = new int[n];
             if (NestPhysicsWrapper.np_poll_layout(_batches[0].input.part_count, tx, ty, angle, sheet, out sheets_used) <= 0)
-                return _shownBorders;
-            List<PlacedCopy> placed = _job.Place(0, tx, ty, angle, sheet);
-            if (NestJob.SameLayout(placed, _shown)) return _shownBorders;
-            var borders = new List<Polyline>();
-            foreach (PlacedCopy copy in placed)
-                foreach (var ring in _geo.boundary_sorted[copy.group])
-                {
-                    var outline = new Polyline(ring.Item2);
-                    outline.Transform(copy.transform);
-                    borders.Add(outline);
-                }
-            _shown = placed;
-            _shownBorders = borders;
-            return borders;
-        }
-
-        // The sheets of every batch, for the preview while computing. Call it after Flatten or SetupBatches.
-        public List<Polyline> SheetOutlines()
-        {
-            if (_sheetOutlines != null) return _sheetOutlines;
-            var outlines = new List<Polyline>();
-            for (int b = 0; b < _batches.Count; b++)
-                foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
-                    foreach (Polyline ring in sheet)
-                        if (ring != null) outlines.Add(NestJob.Moved(ring, _job.BatchShift(b)));
-            _sheetOutlines = outlines;
-            return outlines;
-        }
-
-        public BoundingBox SheetsBBox()
-        {
-            BoundingBox bb = BoundingBox.Empty;
-            foreach (Polyline ring in SheetOutlines()) bb.Union(ring.BoundingBox);
-            return bb;
-        }
-
-        // UI THREAD: the final transforms and sheets (after Solve). Sheet ids count through the sheets of all batches.
-        public void Assemble()
-        {
-            UnplacedCount = _job.Assemble();
-            foreach (PlacedCopy copy in _job.Result())
-            {
-                output_transforms[copy.group].Add(copy.transform);
-                output_polygon_sheet_ids[copy.group].Add(copy.sheet);
-            }
-            foreach (ResultSheet sheet in _job.ResultSheets())
-            {
-                var rings = new List<Polyline>();
-                foreach (Polyline ring in _sheetSets[sheet.set][sheet.index]) rings.Add(NestJob.Moved(ring, sheet.shift));
-                output_sheets.Add(rings);
-            }
-            _geo.xforms = output_transforms;
+                return null;
+            return _job.Place(0, tx, ty, angle, sheet);
         }
     }
 }

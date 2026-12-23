@@ -90,6 +90,8 @@ struct Result {
     double elapsed=0;
     GeometryStats geometry;
 };
+// Called with every new best layout, one call at a time, while the search goes on. It only reads.
+using Watch = std::function<void(const std::vector<Placement>&,const Geometry&)>;
 // Fresh constructive beam search, randomized strategy portfolio and tail rebuilding.
-Result solve(const Problem&,const Config&,std::atomic<bool>& cancelled);
+Result solve(const Problem&,const Config&,std::atomic<bool>& cancelled,const Watch& new_best={});
 }
