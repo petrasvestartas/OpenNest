@@ -1,41 +1,43 @@
 # Which solver?
 
-OpenNest has three solvers for flat parts. They take the same [Sheets](sheets.md) and [Geometry](geometry.md) and give the
-same outputs, so you can swap one for another and compare. The [Rhino command](../rhino/index.md) has all three under
-**Engine**.
+--8<-- "solver_live_race.html"
+
+- **Most jobs, rectangles, a [fixed order](fixed_order.md):** OpenNest2.
+- **Curved parts at any angle, one long strip:** OpenNestCollision.
+- **Many equal rectangular sheets, or a time limit:** OpenNestConstructive.
+
+If a sheet matters, run two of them.
 
 | | [OpenNest2](opennest2.md) | [OpenNestCollision](opennest_collision.md) | [OpenNestConstructive](opennest_constructive.md) |
 | --- | --- | --- | --- |
 | **Engine** in the Rhino command | NFP | Collision | Constructive |
-| How it works | Slides parts along each other's outline and breeds better orders | Lets parts overlap, then pushes them apart | Places one part after another, then moves, swaps and re-inserts parts |
-| Sheets | Any shape, any mix | Any shape, any mix | All the same upright rectangle, with the same holes |
-| Angles | Even steps, plus angles that line up edges | Any angle | Even steps, plus angles that line up edges |
-| Turning parts over | no | no | Option **Mirror** |
+| How it works | Places part by part, tries many orders | Lets parts overlap, pushes them apart | Places part by part, then moves and swaps parts |
+| Sheets | Any shape, any mix | Any shape, any mix | One upright rectangle, all the same |
+| Angles | Even steps, and lined up edges | Any | Even steps, and lined up edges |
+| Touching parts, for [Cut Lines](cut_lines.md#which-solver) | Exactly | Small gaps stay | Exactly |
 | Input order | Option **Input Order** | no | no |
-| You limit it by | Iterations (generations) | Iterations (rounds) | Seconds |
-| Same seed, same layout | yes | yes | not always: the time decides how far it gets |
+| Turning parts over | no | no | Option **Mirror** |
+| You limit it by | **Iterations** | **Iterations** | **Seconds** |
+| Same seed, same layout | yes | with the same number of processor cores | not always |
+| Sheets used, mean of six jobs | 1.83 | 1.80 | 1.76 |
+| Processor time, mean of six jobs | 2 s | 15 s | 20 s |
+| Long strips, share covered | not measured | 82.2 % | 79.4 % |
 
-## Where to start
+??? note "How it was measured"
+    Six made-up jobs, gap 4, sheets 300 x 200, default settings, mean of five seeds, two processor cores. All parts were placed and every
+    layout was checked. The last sheet counts by the part of it that is used. Bold: least material. No solver wins every job.
 
-- **OpenNest2** for most jobs. It is the only one with a fixed input order, and it has a fast packer for rectangles.
-- **OpenNestCollision** when material is expensive and parts may turn to any angle. It packs long strips tightest.
-- **OpenNestConstructive** for several equal rectangular sheets, when you want to say how long it may take, or when parts may be
-  turned over.
+    | Job | Parts | OpenNest2 | OpenNest2, 40 iterations | OpenNestCollision | OpenNestConstructive |
+    | --- | --- | --- | --- | --- | --- |
+    | Mixed | 32 | 1.92 | **1.90** | 1.92 | 1.97 |
+    | Rectangles | 38 | 1.95 | 1.95 | 1.96 | **1.91** |
+    | Curved | 31 | 1.64 | 1.62 | 1.60 | **1.58** |
+    | Notched | 27 | 2.30 | 2.19 | 2.11 | **2.10** |
+    | Triangles | 32 | 1.84 | 1.81 | **1.62** | 1.68 |
+    | Frames | 30 | **1.35** | **1.35** | 1.61 | **1.35** |
+    | **Mean** | | 1.83 | 1.80 | 1.80 | 1.76 |
 
-For parts that touch and are cut with [Cut Lines](cut_lines.md#which-solver), start with OpenNest2 and compare OpenNestConstructive.
-OpenNestCollision leaves small gaps, so it saves less.
+    Long strips: twelve public jobs from research on strip packing, 60 seconds each. Without **Layout Search**, OpenNestConstructive
+    covers 72.7 %.
 
-No solver wins every job. If the sheet count matters, run two of them.
-
-## Numbers
-
-Twelve public test jobs from research on strip packing (clothes, a ship's parts, abstract shapes): all parts on one strip, as
-short as possible, 60 seconds each. Density is the part of the used strip that is covered.
-
-| Solver | Mean density |
-| --- | --- |
-| Collision | 82.2 % |
-| Constructive, with layout search | 79.4 % |
-| Constructive, without layout search | 72.7 % |
-
-So on strips the collision solver is still ahead.
+[OpenNest1](opennest1.md) is OpenNest2 with fewer settings. For meshes in a box see [OpenNest3D](opennest3d.md).

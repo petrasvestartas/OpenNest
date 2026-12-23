@@ -1,8 +1,65 @@
 # OpenNest2
 
-Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each part's attributes. Feed it the Sheets and Geometry components.
+Places the parts one after another, tries many orders and keeps the best layout.
+
+## How it works
+
+--8<-- "solver_nofit.html"
+
+Parts are never pushed into each other: each one goes to a place where it just touches.
+
+--8<-- "solver_steps.html"
+
+The first parts take the best places, so the order matters. The solver breeds better orders.
+
+--8<-- "solver_generations.html"
+
+## Try it
+
+--8<-- "solver_live_opennest2.html"
+
+**Good for**
+
+- parts that touch along straight edges
+- sheets of any shape and size
+- rectangles: they have their own fast packer
+
+**Less good for**
+
+- parts that need odd angles to fit
+- outlines with hundreds of points: use **Simplify** on [Geometry](geometry.md)
+- the very last percent of material: compare the [other solvers](which_solver.md)
+
+??? note "Details"
+    - **No-fit polygon:** the path of a point of the part while the part slides around another one. It is stored and used again.
+    - **Score:** Gravity counts twice the width of the layout plus its height, Box the area of the rectangle around it, Squeeze the area
+      inside a rubber band around it. If two places are almost equal, the one with the longer contact wins.
+    - **Next generation:** the best layout stays. The others are made from two good orders, with small random changes. Fewer sheets
+      always count most. The search ends early after 30 generations without a better layout.
+    - **Angles:** up to 12 per part: the angle of the current order, those that line up its longest edge or smallest rectangle, and even steps.
+      Parts with an own **Rotations** value only use even steps, up to 8 at once.
+    - **Source:** the method comes from SVGnest and Deepnest, see [Credits](../references.md).
+
+## Options
+
+In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| **Rotations** | 4 | Even steps of 360°/n (1 to 3600). More is slower and not always tighter. 1 does **not** keep a part as drawn: the solver also lines up edges. A part's own **Rotations** value wins: see [Rotation limits](geometry_srf.md#rotation-limits-per-group). |
+| **Packing** | Gravity | Box: compact block. Gravity: short layout. Squeeze: round heap. Bottom Left: left first, then low. |
+| **Seed** | 30 | Another number, another layout. Same number, same layout. |
+| **Mutation** | 10 | Chance of a change in the order or an angle, in percent. |
+| **Population** | 10 | Layouts per generation. More is slower. |
+| **All Rotations** | On | On: compares several angles at every placement. Off: takes the first that fits; faster, looser. |
+| **Element Holes** | Fill | Fill: small parts go into the holes of larger ones. |
+| **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
+| **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
+| **Input Order** | Off | On: places the parts in the order you supply them; later ones may still fill gaps on earlier sheets. Usually looser. See [Fixed order](fixed_order.md). |
 
 ## Example
+
+<!-- player:opennest2 -->
 
 **Files to download:**
 
@@ -48,39 +105,22 @@ Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each par
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Sheets** | Generic | tree | From the OpenNest tab, use a Sheets component. With **Batch** on, sheet branch 0 serves geometry branch 0, and so on; further geometry branches get copies of the last sheet branch, placed to the right. |
-| **Geometry** | Generic | tree | From the OpenNest tab, use a Geometry component. With **Batch** on, each data-tree branch is nested as its own batch. |
-| **Options** | Text | list | Optional list of "key value" option strings — wire the [NestOptions](nest_options.md) component here. Each line overrides the matching on-canvas option row below; unwired keys keep their on-canvas value. |
-| **Iterations** | Integer | item | GA generations to evolve. Each generation evaluates the whole population and keeps the best, so the result improves over generations. ~10-40 typical (a live orange preview tightens as it runs; press ESC to stop and keep the best). Pair with the 'population' option (default 10). _Default: 10._ |
-| **Run** | Boolean | item | Wire a Boolean Toggle. TRUE = solve now and re-solve when an input changes (background thread, live preview); FALSE = output nothing and clear the previous result (blank outputs + cleared preview). ESC stops a running solve but keeps the partial result while Run is held TRUE. _Default: false._ |
+| **Sheets** | Generic | tree | From a [Sheets](sheets.md) component. Batches: see [Batches](sheets_and_clearance.md#batches). |
+| **Geometry** | Generic | tree | From a [Geometry](geometry.md) component. |
+| **Options** | Text | list | Optional: from [NestOptions](nest_options.md). Wins over the same option on the component. |
+| **Iterations** | Integer | item | Generations. 10 to 40 is usual; more is tighter and slower. _Default: 10._ |
+| **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
 
 ## Outputs
 
-With **Batch** on and more than one geometry branch, the batch number is the first index of the output paths.
+With **Batch** on and several geometry branches, the first index of every path is the batch.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| **Sheets** | Curve | Polylines representing sheets. |
-| **Borders** | Curve | Placed part outline curves. |
-| **All Geo** (All Geometry) | Geometry | All placed geometry, grouped per sheet. |
-| **Transforms** | Transform | Move/rotate transform placing each part. |
-| **Sheet Id** | Integer | Index of the sheet each part landed on, counted through the **Sheets** output, `-1` if it did not fit. Such a part stays where you drew it. |
-| **Sheet Txt** | Curve | Sheet-number labels as text curves. |
-| **Attributes** | Geometry | Attribute geometry carried with each part. |
-
-## Options
-
-In Grasshopper 2 these settings are in the input panel of the component. In Grasshopper 1 they are on-canvas settings shown on the component body (zoom in on the component to reveal the widgets, or right-click). They tune *how* the genetic solver packs; the inputs above are *what* it packs. The [NestOptions](nest_options.md) component sets the same options from the canvas.
-
-| Option | Type | Default | Range / Choices | Description |
-| --- | --- | --- | --- | --- |
-| **Rotations** | Number | 4 | 1 – 3600 | Orientations each part may try (360°/n). Default 4 = faster; raise it (e.g. 8) for tighter packing. The solver also tries angles that line up a part's longest edge, so 1 does **not** keep a part as drawn; use the part's own limit for that. A part's own **Rotations** value wins: see [Rotation limits per group](geometry_srf.md#rotation-limits-per-group). |
-| **Packing** | Choice | Gravity | Box · Gravity · Squeeze · Bottom Left | How parts are pulled together. **Box**: smallest bounding rectangle. **Gravity**: compact towards one side of the sheet. **Squeeze**: smallest convex hull around all parts. **Bottom Left**: every part as far left as possible, then as low as possible. |
-| **Seed** | Number | 30 | 0 – 100000 | Random seed (same seed = same result). |
-| **Mutation** | Number | 10 | 0 – 100 | GA mutation rate. |
-| **Population** | Number | 10 | 1 – 100000 | GA population size — candidates evaluated per generation. |
-| **All Rotations** | Choice | On | Off · On | Try several orientations at every placement for tighter packing. Limited to 8 so that a large **Rotations** value cannot hang the solver. |
-| **Element Holes** | Choice | Fill | Off · Fill | Nest smaller parts **inside** larger parts' holes. |
-| **Batch** | Choice | On | Off · On | Only matters when Geometry has several data-tree branches. **On**: each branch is nested on its own sheets. **Off**: everything is nested together. See [Batches](sheets_and_clearance.md#batches). |
-| **Sheet Font** | Text | `MecSoft_Font-1 1` | — | Sheet number: font name and text size. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
-| **Input Order** | Choice | Off | Off · On | **On**: parts are placed one after another in the order you supply them; only rotation and position are optimised. Usually packs less tightly. **Off**: the solver chooses the order. See [Input order](sheets_and_clearance.md#input-order). |
+| **Sheets** | Curve | Outlines of the sheets. |
+| **Borders** | Curve | Outlines of the placed parts. |
+| **All Geo** (All Geometry) | Geometry | All placed geometry. |
+| **Transforms** | Transform | Moves and turns each part to its place. |
+| **Sheet Id** | Integer | Sheet of each part, `-1` if it did not fit; the part then stays where you drew it. |
+| **Sheet Txt** | Curve | Sheet numbers as curves. |
+| **Attributes** | Geometry | Attributes, moved with their parts. |
