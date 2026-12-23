@@ -46,23 +46,6 @@ For a gap `G` and an edge distance `E`: Geometry `G / 2`, Sheets `E - G / 2`. Wi
 - [⬇ order_of_parts.ghx](files/opennest2/order_of_parts.ghx) (Grasshopper 1)
 - [⬇ order_of_parts.ghz](files/examples_gh2/opennest2/order_of_parts.ghz) (Grasshopper 2)
 
-??? note "Pictures from Rhino"
-
-    <figure class="shot" markdown>
-    [![Grasshopper 1 definition with OpenNest1 and a toggle for Input Order](img/sheets_and_clearance/order_of_parts_canvas.webp)](img/sheets_and_clearance/order_of_parts_canvas.webp){ target=_blank }
-    <figcaption markdown>The toggle switches **Input Order** between Off and Loose.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Twelve numbered parts on two sheets](img/sheets_and_clearance/order_off_rhino.webp)](img/sheets_and_clearance/order_off_rhino.webp){ target=_blank }
-    <figcaption markdown>**Input Order** Off: the solver starts with the large parts and needs two sheets.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
-    [![Twelve numbered parts on three sheets](img/sheets_and_clearance/order_on_rhino.webp)](img/sheets_and_clearance/order_on_rhino.webp){ target=_blank }
-    <figcaption markdown>**Input Order** Loose: parts 1, 2, 3 and so on are placed one after another. Here that takes three sheets. A later part may still fill a gap on an earlier sheet.</figcaption>
-    </figure>
-
 ## Holes in parts
 
 **Element Holes** on the solver: **Off** = holes stay empty, **Fill** = small parts may go in (default), **Fill First** = holes first (OpenNestCollision only).

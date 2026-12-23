@@ -173,9 +173,9 @@ def merge():
 def order_of_parts():
     ex = Example("order_of_parts", "opennest2/order_of_parts.ghx", "Twelve parts in their order")
     given(ex, first(ex, "order_of_parts", "1"), 2)
-    nest(ex, "order_of_parts", 0, [("Input Order", True, {"names": ["Off", "On"]})], run=3, uses=(2,), msg=fitness(), gap=lambda v: 1, edge=lambda v: 1)
+    nest(ex, "order_of_parts", 0, [("Input Order", 1, {"names": ["Off", "Loose", "Strict"]})], run=3, uses=(2,), msg=fitness(), gap=lambda v: 1, edge=lambda v: 1)
     ex.step([1, 2, 0], "Twelve parts, number 1 first.")
-    ex.step([4], "**Input Order**: True places them one after another.", main=0)
+    ex.step([4], "**Input Order**: 0 = Off, 1 = Loose, 2 = Strict.", main=0)
     ex.step([3], "Set **Run** to True.", run=[0], main=0)
     return ex
 
