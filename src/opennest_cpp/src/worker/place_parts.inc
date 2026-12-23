@@ -115,6 +115,194 @@ static std::shared_ptr<NFP> turnedCopy(const NFP& drawn, float degrees, const NF
     return r;
 }
 
+namespace {
+
+// What stays the same while one individual is placed.
+struct Individual {
+    NfpWorker& worker;
+    const NestConfig& config;
+    // The parts as drawn, by instance Id (unique per individual): a candidate angle turns the part as drawn by an
+    // absolute angle, never the copy at the angle of the gene by a further step.
+    std::unordered_map<int, std::shared_ptr<NFP>> unrotatedById;
+    // source -> k: the part maps onto itself after a turn of 360/k (see skipEquivalentRotations)
+    std::unordered_map<int, int> symmetryOf;
+    std::vector<std::pair<double, double>> sheetSizes;   // width and height of every sheet of the job, for computeFitSteps
+};
+
+// The inner-fit region of a sheet in Clipper coordinates, by (source, angle) of the part.
+using ClipperSheets = std::unordered_map<uint64_t, std::vector<Clipper2Lib::Path64>>;
+
+// The sweep over the angle grid of a part: `count` angles, `step` apart, starting at the angle of the gene.
+struct GridSweep {
+    int count;            // 0: the part's own angles were tried instead
+    float step;
+    int partRotations;    // the part's own number of steps, 0 = none
+    // A limited part must stay on its own 360/N grid when the cap of 8 applies: 45 degree steps are not multiples
+    // of 360/18 or 360/36. The grid angles nearest to the even spread are taken instead.
+    bool capOnGrid;
+    float stepAfter(int k) const {
+        if (!capOnGrid) return step;
+        const auto gridIndex = [&](int m) { return (m * partRotations + count / 2) / count; };
+        return (gridIndex(k + 1) - gridIndex(k)) * (360.0f / partRotations);
+    }
+};
+
+// The angles at which one part fits one sheet while it is empty, each with the inner-fit region of the sheet.
+// Three sources in this order: the part's own angles (smart rotations), the grid from the angle of the gene, and,
+// when none of them fits, the angles at which the box of the part fits the box of the sheet.
+struct CandidateList {
+    Individual& all;
+    const std::shared_ptr<NFP>& part;                 // at the angle of its gene
+    const std::shared_ptr<NFP>& sheet;
+    std::vector<RotationCandidate>& found;
+    ClipperSheets& sheetRegions;
+    int symmetry;                                     // the part looks the same after a turn of 360 / symmetry
+
+    // Returns true when cand fits the sheet and was added as a candidate.
+    bool add(const std::shared_ptr<NFP>& cand) {
+        // The same shape as an angle already taken: nothing new to find. Of such angles the
+        // smallest is the one evaluated, whatever the order they come in, so the reported
+        // angle does not depend on the gene (a locked gene, always first, keeps its own).
+        int sameShapeAs = -1;
+        if (symmetry > 1)
+            for (size_t t = 0; t < found.size(); t++)
+                if (equivalentAngles(found[t].rotatedPart->Rotation, cand->Rotation, symmetry)) {
+                    sameShapeAs = static_cast<int>(t);
+                    break;
+                }
+        if (sameShapeAs >= 0) {
+            profCount(NfpWorker::kEquivalentSkips);
+            const bool keepTaken = (sameShapeAs == 0 && part->rotationLocked) ||
+                                   !(cand->Rotation < found[sameShapeAs].rotatedPart->Rotation);
+            if (keepTaken) return false;
+        }
+        auto innerNfp = all.worker.getInnerNfp(*sheet, *cand, 0, all.config);
+        if (innerNfp.empty()) return false;
+        if (innerNfp[0]->length() == 0) {
+            throw std::runtime_error("sheetNfp[0] has 0 points");
+        }
+        // The Clipper form of the region is kept per (source, angle): every copy of the part and every
+        // repeated angle would convert it again. Filled HERE, before the candidates are evaluated, so the
+        // threads that evaluate them only read the map.
+        uint64_t ck = makeClipKey(cand->source.value_or(-1), cand->Rotation);
+        if (!sheetRegions.count(ck)) {
+            sheetRegions[ck] = NfpWorker::innerNfpToClipperCoordinates(innerNfp, all.config);
+        }
+        if (sameShapeAs >= 0) {
+            found[sameShapeAs] = {cand, innerNfp};
+            return false;                 // no further candidate
+        }
+        found.push_back({cand, innerNfp});
+        return true;
+    }
+
+    // SMART ROTATIONS (opt-in): the grid sweep steps 360/8 from the gene angle, so a long plate that only
+    // fits within a few degrees of 0/180 is left UNPLACED whenever the gene is off-grid of that window
+    // (rotations >= 12), and tilted parts are never tried. Instead the part's OWN orientations are tried
+    // (min-area-rectangle / longest-edge alignment + quarter turns, optional tilts) ahead of grid angles
+    // nearest the gene. Parts with their own limit (rotationCount > 0) keep the grid: they must stay on it.
+    // Returns true when this path took the part.
+    bool addOwnAngles() {
+        const NestConfig& config = all.config;
+        if (!(config.smartRotations && part->rotationCount == 0 && !part->ownAngles.empty())) return false;
+        const auto drawn = all.unrotatedById.find(part->Id);
+        if (drawn == all.unrotatedById.end()) return false;
+        auto angles = NfpWorker::smartCandidateAngles(part->Rotation, part->ownAngles, config);
+        if (config.inputOrder) for (float& a : angles) a = canonicalAngle(a, 0);
+        for (size_t ai = 0; ai < angles.size(); ai++) {
+            std::shared_ptr<NFP> cand = part;   // ai == 0: the gene-rotated part
+            if (ai > 0) cand = turnedCopy(*drawn->second, angles[ai], *part, false);
+            if (add(cand) && !config.tryAllRotations) break;
+        }
+        return true;
+    }
+
+    // SAFETY CAP (tryAllRotations only): with All Rotations on EVERY orientation of EVERY part is evaluated at
+    // EVERY placement, so cost and cache grow with rotations x parts^2. A large "Rotations" value (360, 3600)
+    // then exhausts the memory. The orientations tried are capped at 8 and the step follows the capped count,
+    // so they stay evenly spread. With tryAllRotations off nothing changes: the sweep ends at the first angle
+    // that fits. A part with its own number of steps (rotationCount > 0) sweeps those, 0 = the general setting.
+    GridSweep sweep(bool ownAnglesTried) const {
+        int count = part->rotationCount > 0 ? part->rotationCount : all.config.rotations;
+        if (all.config.tryAllRotations && count > 8) count = 8;
+        if (ownAnglesTried) count = 0;
+        return {count, 360.0f / std::max(1, count), part->rotationCount, part->rotationCount > 8 && count == 8};
+    }
+
+    void addGridAngles(const GridSweep& grid) {
+        const NestConfig& config = all.config;
+        auto trialPart = part;
+        for (int j = 0; j < grid.count; j++) {
+            if (add(trialPart) && !config.tryAllRotations) break;
+
+            const float step = grid.stepAfter(j);
+            auto r = turnedCopy(*trialPart, step, *trialPart, false);
+            r->Rotation = trialPart->Rotation + step;
+            // >= so 360 normalizes to 0 — a float key of 360 is a DIFFERENT bit
+            // pattern than 0 and silently misses every rotation-keyed cache
+            // (DbCacheKey, clipCache).
+            if (r->Rotation >= 360.0f) {
+                r->Rotation = std::fmod(r->Rotation, 360.0f);
+            }
+            // From the unrotated part, not step by step: the caches shared by the threads are keyed
+            // by the angle, so the outline must depend on the angle only, not on the way to it.
+            if (config.inputOrder) r->Rotation = canonicalAngle(r->Rotation, part->rotationCount);
+            if (!config.faithful) {
+                const NFP fresh = NfpWorker::rotatePolygon(*all.unrotatedById[part->Id], r->Rotation);
+                r->Points = fresh.Points;
+                r->children = fresh.children;
+            }
+            trialPart = r;
+        }
+    }
+
+    // FIT-ANGLE RESCUE: the part fits the empty sheet at NONE of its candidate angles (a 1250x100 plate on a
+    // 1200x800 sheet only fits in a window of about 14 degrees around 27.5, which a 45 degree grid never hits).
+    // The rotation intervals in which the box of its convex hull fits the box of the sheet are computed and the
+    // centres of the widest ones tried, for THIS part only. The exact region in add() still decides (irregular
+    // sheets, sheet holes). Costs nothing for parts that fit at a grid angle. Parts with their own limit are never
+    // turned off their grid; one of which the cap tried only 8 steps gets its other fitting steps.
+    void addFittingAngles(const GridSweep& grid) {
+        const NestConfig& config = all.config;
+        auto it = all.unrotatedById.find(part->Id);
+        if (it == all.unrotatedById.end()) return;
+        std::vector<float> angles;
+        if (grid.capOnGrid) {
+            std::vector<float> tried;
+            float angle = part->Rotation;
+            for (int m = 0; m < grid.count; m++) { tried.push_back(angle); angle += grid.stepAfter(m); }
+            // strictOrder asks for this very sheet: a step that fits another one does not help
+            const auto own = GeometryUtil::getPolygonBounds(*sheet);
+            angles = NfpWorker::computeFitSteps(*it->second, grid.partRotations, tried, *sheet,
+                                                config.strictOrder ? std::vector<std::pair<double, double>>{{own.width, own.height}} : all.sheetSizes);
+        } else {
+            angles = NfpWorker::computeFitAngles(*it->second, *sheet);
+        }
+        for (float a : angles) {
+            if (config.inputOrder) a = canonicalAngle(a, part->rotationCount);
+            auto cand = turnedCopy(*it->second, a, *part, false);
+            if (add(cand) && !config.tryAllRotations) break;
+        }
+    }
+};
+
+// Phase A of a placement step. The sheet, the list and the cache of the sheet's inner-fit regions are arguments
+// because strictOrder also asks whether a later sheet can take the part.
+void collectCandidates(Individual& all, const std::shared_ptr<NFP>& part, const std::shared_ptr<NFP>& sheet,
+                       std::vector<RotationCandidate>& found, ClipperSheets& sheetRegions) {
+    int symmetry = 1;
+    if (!all.symmetryOf.empty() && part->source.has_value()) {
+        auto it = all.symmetryOf.find(*part->source);
+        if (it != all.symmetryOf.end()) symmetry = it->second;
+    }
+    CandidateList list{all, part, sheet, found, sheetRegions, symmetry};
+    const GridSweep grid = list.sweep(list.addOwnAngles());
+    list.addGridAngles(grid);
+    if (found.empty() && (part->rotationCount == 0 || grid.capOnGrid)) list.addFittingAngles(grid);
+}
+
+} // namespace
+
 SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, std::vector<std::shared_ptr<NFP>> parts, const NestConfig& config, int nestindex) {
     SheetPlacement nullResult;
     nullResult.fitness = std::nullopt;
@@ -123,14 +311,12 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     int i, j, k, m, n;
     double totalsheetarea = 0;
 
-    // Smart-rotation and fit-angle candidates rotate from the UNROTATED part by an absolute angle
-    // (keyed by instance Id, unique per GA individual), not cumulatively from the gene-rotated copy.
-    std::unordered_map<int, std::shared_ptr<NFP>> unrotatedById;
+    Individual all{*this, config, {}, {}, {}};
+    auto& unrotatedById = all.unrotatedById;
     for (auto& p : parts) unrotatedById[p->Id] = p;
     if (SymmetricNfp && !config.faithful) registerSources(parts);
 
-    // source -> k: the part maps onto itself after a turn of 360/k (see skipEquivalentRotations)
-    std::unordered_map<int, int> symmetryOf;
+    auto& symmetryOf = all.symmetryOf;
     if (config.skipEquivalentRotations && !config.faithful) {
         std::lock_guard<std::mutex> lock(*cacheMutex_);
         for (auto& p : parts) {
@@ -161,7 +347,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     }
     parts = rotated;
 
-    std::vector<std::pair<double, double>> sheetSizes;   // of the whole job, for computeFitSteps
+    auto& sheetSizes = all.sheetSizes;
     for (const auto& sh : sheets) {
         const auto b = GeometryUtil::getPolygonBounds(*sh);
         if (std::find(sheetSizes.begin(), sheetSizes.end(), std::make_pair(b.width, b.height)) == sheetSizes.end())
@@ -245,157 +431,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
             // === Phase A: Collect all valid rotation candidates ===
             std::vector<RotationCandidate> rotationCandidates;
-            // The sheet, the list and the cache of the sheet's inner-fit regions are arguments because strictOrder
-            // also asks whether a later sheet can take the part.
-            using ClipperSheets = std::unordered_map<uint64_t, std::vector<Clipper2Lib::Path64>>;
-            const auto collectCandidates = [&](const std::shared_ptr<NFP>& sheet, std::vector<RotationCandidate>& rotationCandidates,
-                                               ClipperSheets& sheetNfpClipperCache) {
-                auto trialPart = part; // don't modify part/parts[i] yet
-                int symmetry = 1;
-                if (!symmetryOf.empty() && part->source.has_value()) {
-                    auto it = symmetryOf.find(*part->source);
-                    if (it != symmetryOf.end()) symmetry = it->second;
-                }
-                // Returns true when cand fits the sheet and was added as a candidate.
-                auto tryCandidate = [&](const std::shared_ptr<NFP>& cand) -> bool {
-                    // The same shape as an angle already taken: nothing new to find. Of such angles the
-                    // smallest is the one evaluated, whatever the order they come in, so the reported
-                    // angle does not depend on the gene (a locked gene, always first, keeps its own).
-                    int sameShapeAs = -1;
-                    if (symmetry > 1)
-                        for (size_t t = 0; t < rotationCandidates.size(); t++)
-                            if (equivalentAngles(rotationCandidates[t].rotatedPart->Rotation, cand->Rotation, symmetry)) {
-                                sameShapeAs = static_cast<int>(t);
-                                break;
-                            }
-                    if (sameShapeAs >= 0) {
-                        profCount(kEquivalentSkips);
-                        const bool keepTaken = (sameShapeAs == 0 && part->rotationLocked) ||
-                                               !(cand->Rotation < rotationCandidates[sameShapeAs].rotatedPart->Rotation);
-                        if (keepTaken) return false;
-                    }
-                    auto innerNfp = getInnerNfp(*sheet, *cand, 0, config);
-                    if (innerNfp.empty()) return false;
-                    if (innerNfp[0]->length() == 0) {
-                        throw std::runtime_error("sheetNfp[0] has 0 points");
-                    }
-                    // Memoize the clipper conversion of the sheet IFP per (source,
-                    // rotation) — it is recomputed identically for every duplicate
-                    // part / repeated rotation otherwise. Populated HERE (serial
-                    // Phase A) so the candidate threads only read the map.
-                    uint64_t ck = makeClipKey(cand->source.value_or(-1), cand->Rotation);
-                    if (!sheetNfpClipperCache.count(ck)) {
-                        sheetNfpClipperCache[ck] = innerNfpToClipperCoordinates(innerNfp, config);
-                    }
-                    if (sameShapeAs >= 0) {
-                        rotationCandidates[sameShapeAs] = {cand, innerNfp};
-                        return false;                 // no further candidate
-                    }
-                    rotationCandidates.push_back({cand, innerNfp});
-                    return true;
-                };
-
-                // SMART ROTATIONS (opt-in): the fixed sweep below steps 360/8 from the gene
-                // angle, so a long plate that only fits within a few degrees of 0/180 is left
-                // UNPLACED whenever the gene is off-grid of that window (rotations >= 12) —
-                // and tilted parts are never tried. Instead try the part's OWN orientations
-                // (min-area-rectangle / longest-edge alignment + quarter turns, optional tilts)
-                // ahead of grid angles nearest the gene. Grain-constrained parts
-                // (rotationCount > 0) keep the legacy path: they must stay on their N-grid.
-                auto origIt = unrotatedById.end();
-                if (config.smartRotations && part->rotationCount == 0 && !part->ownAngles.empty())
-                    origIt = unrotatedById.find(part->Id);
-                if (origIt != unrotatedById.end()) {
-                    auto angles = smartCandidateAngles(part->Rotation, part->ownAngles, config);
-                    if (config.inputOrder) for (float& a : angles) a = canonicalAngle(a, 0);
-                    for (size_t ai = 0; ai < angles.size(); ai++) {
-                        std::shared_ptr<NFP> cand = trialPart;   // ai == 0: the gene-rotated part
-                        if (ai > 0) cand = turnedCopy(*origIt->second, angles[ai], *part, false);
-                        if (tryCandidate(cand) && !config.tryAllRotations) break;
-                    }
-                }
-
-                // SAFETY CAP (tryAllRotations only): with All-Rotations on we evaluate EVERY
-                // orientation of EVERY part at EVERY placement, so cost/cache grow ~ rotations x parts^2.
-                // A large "Rotations" value (e.g. 360/3600) then explodes the NFP cache -> OOM, which
-                // shows up as "hung then died". Cap the number of orientations actually tried to 8 and
-                // derive the angular STEP from the SAME capped count, so the 8 orientations stay evenly
-                // spread over 360 (every 45). When tryAllRotations is OFF this is a no-op: effRotations
-                // == config.rotations, the step is unchanged, and the loop still breaks at the first
-                // valid rotation -> the fast path is byte-identical.
-                // Per-part rotation override: a part with rotationCount > 0 is restricted
-                // to ITS OWN N discrete orientations (e.g. grain-constrained rectangles
-                // at 4 while freeform parts roam the global setting). 0 = global default.
-                int effRotations = part->rotationCount > 0 ? part->rotationCount : config.rotations;
-                if (config.tryAllRotations && effRotations > 8) effRotations = 8;
-                if (origIt != unrotatedById.end()) effRotations = 0;   // smart path handled it
-                const float rotStep = 360.0f / std::max(1, effRotations);
-                // A limited part must stay on its own 360/N grid when the cap applies: 45 degree steps are not
-                // multiples of 360/18 or 360/36. Take the grid angles nearest to the even spread instead.
-                const int partRotations = part->rotationCount;
-                const bool capOnGrid = partRotations > 8 && effRotations == 8;
-                auto stepAfter = [&](int k) {
-                    if (!capOnGrid) return rotStep;
-                    auto gridIndex = [&](int m) { return (m * partRotations + effRotations / 2) / effRotations; };
-                    return (gridIndex(k + 1) - gridIndex(k)) * (360.0f / partRotations);
-                };
-                for (j = 0; j < effRotations; j++) {
-                    if (tryCandidate(trialPart) && !config.tryAllRotations) break;
-
-                    // Rotate to next step
-                    const float step = stepAfter(j);
-                    auto r = turnedCopy(*trialPart, step, *trialPart, false);
-                    r->Rotation = trialPart->Rotation + step;
-                    // >= so 360 normalizes to 0 — a float key of 360 is a DIFFERENT bit
-                    // pattern than 0 and silently misses every rotation-keyed cache
-                    // (DbCacheKey, clipCache).
-                    if (r->Rotation >= 360.0f) {
-                        r->Rotation = std::fmod(r->Rotation, 360.0f);
-                    }
-                    // From the unrotated part, not step by step: the caches shared by the threads are keyed
-                    // by the angle, so the outline must depend on the angle only, not on the way to it.
-                    if (config.inputOrder) r->Rotation = canonicalAngle(r->Rotation, part->rotationCount);
-                    if (!config.faithful) {
-                        const NFP fresh = rotatePolygon(*unrotatedById[part->Id], r->Rotation);
-                        r->Points = fresh.Points;
-                        r->children = fresh.children;
-                    }
-                    trialPart = r;
-                }
-
-                // FIT-ANGLE RESCUE: the part fits the empty sheet at NONE of its discrete
-                // candidate angles (e.g. a 1250x100 plate on a 1200x800 sheet only fits in a
-                // ~14 deg window around 27.5 deg, which a 45 deg grid never hits). Compute the
-                // rotation intervals in which its convex hull's bounding box fits the sheet's
-                // bounding rectangle and try the centres of the widest ones, for THIS part only.
-                // The exact IFP in tryCandidate still decides containment (irregular sheets,
-                // sheet holes). Costs nothing for parts that fit at a grid angle. Grain-
-                // constrained parts (rotationCount > 0) are never rotated off their grid.
-                // A limited part of which the cap above tried only 8 steps gets its other fitting steps.
-                if (rotationCandidates.empty() && (part->rotationCount == 0 || capOnGrid)) {
-                    auto it = unrotatedById.find(part->Id);
-                    if (it != unrotatedById.end()) {
-                        std::vector<float> angles;
-                        if (capOnGrid) {
-                            std::vector<float> tried;
-                            float angle = part->Rotation;
-                            for (int m = 0; m < effRotations; m++) { tried.push_back(angle); angle += stepAfter(m); }
-                            // strictOrder asks for this very sheet: a step that fits another one does not help
-                            const auto own = GeometryUtil::getPolygonBounds(*sheet);
-                            angles = computeFitSteps(*it->second, partRotations, tried, *sheet,
-                                                     config.strictOrder ? std::vector<std::pair<double, double>>{{own.width, own.height}} : sheetSizes);
-                        } else {
-                            angles = computeFitAngles(*it->second, *sheet);
-                        }
-                        for (float a : angles) {
-                            if (config.inputOrder) a = canonicalAngle(a, part->rotationCount);
-                            auto cand = turnedCopy(*it->second, a, *part, false);
-                            if (tryCandidate(cand) && !config.tryAllRotations) break;
-                        }
-                    }
-                }
-            };
-            collectCandidates(sheet, rotationCandidates, sheetNfpClipperCache);
+            collectCandidates(all, part, sheet, rotationCandidates, sheetNfpClipperCache);
 
             // strictOrder: is there a later sheet that can take the part while it is empty?
             const auto fitsLaterSheet = [&]() {
@@ -406,7 +442,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     if (std::any_of(refused.begin(), refused.end(), [&](const NFP* s) { return sameShape(*s, *later); })) continue;
                     std::vector<RotationCandidate> there;
                     ClipperSheets unused;
-                    collectCandidates(later, there, unused);
+                    collectCandidates(all, part, later, there, unused);
                     if (!there.empty()) return true;
                     refused.push_back(later.get());
                 }
