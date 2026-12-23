@@ -668,7 +668,7 @@ static int blocksSolve(int part_count, const int* pvc, const double* pxy, const 
         if (pqty[i] >= 2 && holes == 0 && pvc[i] <= 64) pair = offered(outlines[i]);
         // a row of four: two such pairs as one block again, where that fills its box still better (triangles and
         // trapezoids in turn). A pair that is a rectangle already needs none.
-        if (pair.ok && !pair.rectangle && pqty[i] >= 4 && params->spacing <= 0.0) four = offered(pair.outline);
+        if (pair.ok && !pair.rectangle && pqty[i] >= 4) four = offered(pair.outline);
         const auto add = [&](const std::vector<double>& ring, int count, int with_holes) {
             vc.push_back(static_cast<int>(ring.size() / 2));
             xy.insert(xy.end(), ring.begin(), ring.end());

@@ -340,10 +340,13 @@ def solve(libs, case, solver, seed, a):
         return unblocked(SOLVERS[solver](libs, job, seed, a.gap, a)[0], stands), total
     half = copy.copy(a)
     half.secs, half.generations, half.rounds = a.secs / 2, max(1, a.generations // 2), max(1, a.rounds // 2)
+    extra = copy.copy(a)
+    extra.secs, extra.generations, extra.rounds = a.secs / 6, max(1, a.generations // 3), max(1, a.rounds // 6)
+    first, second = (a, extra) if a.blocks == 4 else (half, half)      # 4: the block job on top of the whole usual work
     if all(b is None for _, b in stands):
         return SOLVERS[solver](libs, case, seed, a.gap, a)[0], total     # nothing to pair: the whole work
-    plain = SOLVERS[solver](libs, case, seed, a.gap, half)[0]
-    both = unblocked(SOLVERS[solver](libs, job, seed, a.gap, half)[0], stands)
+    plain = SOLVERS[solver](libs, case, seed, a.gap, first)[0]
+    both = unblocked(SOLVERS[solver](libs, job, seed, a.gap, second)[0], stands)
     def rank(layout):
         if not layout:
             return (total, 0, 0.0)

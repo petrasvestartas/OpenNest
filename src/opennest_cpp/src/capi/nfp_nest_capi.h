@@ -128,7 +128,7 @@ typedef struct NfpOptions {
     int tidy;
     // bool. Pairs before the search (default: false). True: two copies of a part that fill a box together much
     // better than one alone (two right triangles as a rectangle, two L as a block) are also offered to the search
-    // as one part, and two such pairs as a row of four where that fills still better (spacing 0 only). The usual search runs with all its generations; the job with these blocks runs after it with a
+    // as one part, and two such pairs as a row of four where that fills still better. With a spacing the parts of a block lie at exactly that distance. The usual search runs with all its generations; the job with these blocks runs after it with a
     // third of them (measured: about 10 % more time), and the layout with fewer parts left out, then fewer sheets,
     // then the shorter last sheet is returned. A time budget is shared: five sixths and one sixth. The output is
     // one position per copy as always. Rotation limits hold. Parts with holes are not paired. Without such parts

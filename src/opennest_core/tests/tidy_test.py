@@ -469,10 +469,44 @@ def blocks():
     plain = nest(rows, 1, off)[1]
     check(size(placed) <= size(plain), f"blocks, rows of four: sheets and length {size(plain)[0]}, {size(plain)[1]:.0f} -> {size(placed)[0]}, {size(placed)[1]:.0f}")
 
+    # rows of four with a distance, in millimetres and in metres (through the job, which enlarges small sheets)
+    rc, placed, _, _ = nest(rows, 1, on_, spacing=5.0)
+    text = wrong(placed, 5.0)
+    near = sorted(a.distance(b) for k, (g, s, a, _) in enumerate(placed) for h, t, b, _ in placed[:k] if s == t and g == h and g < 2)
+    check(rc == 21 and not text and 4.99 < near[0] < 5.01 and sum(d < 5.01 for d in near) >= 10,
+          f"blocks, rows of four, distance 5 mm: closest {near[0]:.4f}, {sum(d < 5.01 for d in near)} pairs of equal parts at 5 {text}")
+    for unit, name in ((1.0, "mm"), (0.001, "m")):
+        scaled = lambda ring: [(x * unit, y * unit) for x, y in ring]
+        groups = [([scaled(trap)], 10, 2), ([scaled([(0, 0), (200, 0), (100, 170)])], 8, 2), ([scaled(rect(300, 200))], 3, 0)]
+        job = Job([[scaled(sheet)]] * 3, groups)
+        code = job.solve(tidy=2, seed=1, generations=6, all_rotations=1, spacing=5.0 * unit)
+        got = [p for p in job.polygons() if p[1] >= 0]
+        gaps = sorted(a[2].distance(b[2]) / unit for k, a in enumerate(got) for b in got[:k] if a[1] == b[1])
+        over = max(overlap(a[2], b[2]) for k, a in enumerate(got) for b in got[:k] if a[1] == b[1]) / unit ** 2
+        check(code == 1 and len(got) == 21 and over < 0.05 and 4.99 < gaps[0] and sum(g < 5.01 for g in gaps) >= 10,
+              f"blocks through the job in {name}, distance 5 mm: 21 placed, closest {gaps[0]:.4f} mm, {sum(g < 5.01 for g in gaps)} pairs at 5 mm")
+
     # the distance between parts holds inside a block too
     rc, placed, _, _ = nest(straight, 1, on_, spacing=5.0)
     close = min(a.distance(b) for k, (_, s, a, _) in enumerate(placed) for _, t, b, _ in placed[:k] if s == t)
     check(rc == 24 and not wrong(placed, 5.0) and close > 4.99, f"blocks, distance 5: parts keep {close:.3f}")
+
+    # the generation counter never steps back while the job with blocks runs after the usual search
+    import threading
+    many = [(r, 3 * q, t) for r, q, t in straight]
+    lib.nfp_progress.restype = C.c_longlong
+    seen, done = [], []
+    worker = threading.Thread(target=lambda: done.append(nest(many, 1, on_, generations=24)[0]))
+    worker.start()
+    while worker.is_alive():
+        seen.append(lib.nfp_progress())
+        time.sleep(0.002)
+    worker.join()
+    seen.append(lib.nfp_progress())
+    seen = seen[seen.index(0):] if 0 in seen else seen      # before the solve starts the count of the last one is still shown
+    steps_back = sum(b < a for a, b in zip(seen, seen[1:]))
+    check(done == [72] and steps_back == 0 and max(seen) <= 24 and len(set(seen)) >= 3,
+          f"blocks: the generation counter goes {sorted(set(seen))[0]} to {max(seen)} in {len(set(seen))} steps and never back ({steps_back})")
 
     # not with a fixed input order
     fixed = nest(straight, 1, NfpOptions(28, 1, 0, 0, 0, 0, 0))
