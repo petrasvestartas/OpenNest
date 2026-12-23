@@ -8,7 +8,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
-- Docs: [Claude (MCP)](docs/mcp.md) is now a guide. Installation step by step, and five recorded talks with Claude to play, with all settings
+- Docs: [AI (MCP)](docs/mcp.md) is now a guide, for Claude, Antigravity, Codex and other programs. Installation step by step, and five recorded talks with Claude to play, with all settings
   and files.
 - `opennest-mcp` 0.2.2: `inspect_parts` counts holes on their own layer and names the layer of engravings, before it gave the layer of the part. Part
   names of up to 4 characters are written on the parts in the picture. Tells Claude that sheets are filled in the order given, so a left-over
