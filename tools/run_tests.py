@@ -72,7 +72,6 @@ def tests(full, base):
     for file in sorted((ROOT / "tools" / "bench3dm").glob("test_*.py")):
         source = file.read_text(encoding="utf-8")
         needs = [m for m in ("numpy", "shapely") if m in source]
-        needs += ["scipy"] if file.stem in ("test_sheetcover", "test_sheetcover_planners", "test_sheetcover_warm") else []
         needs += ["rhino3dm"] if file.stem == "test_bench_geom" else []
         yield "bench3dm, " + file.stem[5:], [[*PY, str(file)]], \
             {"test_engines": ["nfp", "physics"], "test_multisheet": ["physics"]}.get(file.stem, []), needs

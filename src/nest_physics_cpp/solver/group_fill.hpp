@@ -1,4 +1,4 @@
-// fit_mode 3: GROUP-AND-FILL multi-sheet driver (C++ port of tools/bench3dm/groupfill_nfp.py + sheetcover.py).
+// fit_mode 3: GROUP-AND-FILL multi-sheet driver (C++ port of tools/bench3dm/groupfill_nfp.py).
 //
 // Why: on jobs where a few large parts hold most of the material, the sheet count is decided by HOW THE LARGE
 // PARTS ARE GROUPED per sheet, not by the filler packing. fit 0 (greedy strip-and-cut) and fit 2 (global
