@@ -24,6 +24,31 @@ EXAMPLES = [
     ("13", "13_cut_lines",     "Zero distance and common cut lines", "Nest parts without a gap, then turn them into cutting lines with `on_cut_lines`: a line that two parts share is cut only once, and nothing is cut on the edge of the sheet."),
 ]
 
+# C# only, and shorter texts for the C# pages: the code says the rest.
+CSHARP_ONLY = [
+    ("14", "14_all_solvers", "All solvers with one class", ""),
+    ("15", "15_exact_fit",   "Exact fit", ""),
+    ("16", "16_offcuts",     "Offcuts, rest and report", ""),
+]
+CSHARP_TEXT = {
+    "01_collision": "Nest with OpenNestCollision.",
+    "02_nfp": "Nest with the no-fit polygon solver of OpenNest1 and OpenNest2.",
+    "03_live": "Read the best layout while the solver runs on another thread, then stop it.",
+    "04_offset": "A gap between parts: grow the parts and shrink the sheet before nesting.",
+    "05_attributes": "Move a point, a text or a hole with its part.",
+    "06_pack_array": "Parts in a grid with a fixed number of columns, without nesting.",
+    "07_pack_distance": "Parts in rows of a given width, without nesting.",
+    "08_text": "Text as single lines for engraving.",
+    "09_multi_sheet": "Several sheets with OpenNestCollision: the four values of `fit_mode`, and the check for overlaps.",
+    "10_constructive": "Nest part by part on equal rectangular sheets, only with the angles you list.",
+    "11_nest_3d": "Pack meshes into a box.",
+    "12_rotation_and_order": "A rotation limit per part, and the order of the parts: off, loose or strict.",
+    "13_cut_lines": "Parts without a gap: a line that two parts share is cut once.",
+    "14_all_solvers": "The class `Nesting`: distance, holes, rotation limits and order, the same for all three solvers. No Rhino needed.",
+    "15_exact_fit": "Parts that fill a sheet exactly. `Nesting` always does this; here it is the option `exactFit` of the C function.",
+    "16_offcuts": "What is left of a sheet becomes the first sheet of the next job. With a report and cut lines.",
+}
+
 # Extra sentence under the description, for pages that need one.
 NOTES = {
     "09_multi_sheet": "`np_nest` returns the best layout it found, so your numbers can differ from ours between compilers. "
@@ -43,19 +68,22 @@ LANGS = {
 
 def page(num, slug, title, desc, src_rel, fence, code):
     # one project for every OS (CMake/.NET build natively); the zip carries both run scripts.
-    note = f"{NOTES[slug]}\n\n" if slug in NOTES else ""
+    note = f"{NOTES[slug]}\n\n" if slug in NOTES and fence != "csharp" else ""
     return (f"# {num} · {title}\n\n{desc}\n\n{note}"
             f"Project: [Download `{slug}.zip`](downloads/{slug}.zip) — Windows `run.bat`, macOS/Linux `./run.command`.\n\n"
             f"```{fence}\n{code.rstrip()}\n```\n")
 
-def index(lang_dir, lang_name, blurb):
-    text = (f"# {lang_name} Examples\n\n{blurb}\n\n"
-            "Each example below is a self-contained project — download it, run `run.bat` (Windows) or\n"
-            "`run.command` (macOS, Linux); the first build compiles the engine it uses from source. Every function and\n"
-            "parameter is listed in the [C API reference](../reference.md).\n\n")
-    rows = "\n".join(f"| {num} | [{title}]({slug}.md) — {desc.split('—')[0].strip().rstrip('.')} |"
-                     for (num, slug, title, desc) in EXAMPLES)
-    return text + "| # | Example |\n| --- | --- |\n" + rows + "\n"
+def examples(lang):
+    """The entries of one language, with its texts."""
+    if lang != "csharp":
+        return EXAMPLES
+    return [(num, slug, title, CSHARP_TEXT[slug]) for num, slug, title, _ in EXAMPLES + CSHARP_ONLY]
+
+def index_csharp(blurb):
+    rows = "\n".join(f"| {num} | [{title}]({slug}.md) | {desc} |" for num, slug, title, desc in examples("csharp"))
+    return (f"# C# Examples\n\n{blurb}\n\n| # | Example | |\n| --- | --- | --- |\n{rows}\n\n"
+            "Download an example and run `run.bat` or `./run.command`: the first run builds the solvers. "
+            "All functions: [C API reference](../reference.md).\n")
 
 def index_cpp(blurb, after):
     rows = "\n".join(f"| {num} | [{title}]({slug}.md) |" for (num, slug, title, desc) in EXAMPLES)
@@ -63,7 +91,7 @@ def index_cpp(blurb, after):
 
 def main():
     for lang, (fname, fence, lang_name) in LANGS.items():
-        for (num, slug, title, desc) in EXAMPLES:
+        for (num, slug, title, desc) in examples(lang):
             src = os.path.join(ROOT, "examples", "downloads", lang, slug, fname)
             with open(src, encoding="utf-8") as f:
                 code = f.read()
@@ -85,13 +113,22 @@ def main():
     cpp_blurb = ("Four engines with plain C functions. Every example is a small project: download it and run `run.bat` (Windows) or\n"
                  "`run.command` (macOS, Linux). [C API reference](../reference.md)")
     cpp_after = "\n## Which engine is in which example { .fold }\n\n" + engines + contract + "\n"
-    cs_blurb = ("Four native engines, called through P/Invoke.\n\n" + engines + contract +
-                "\n\nThe native libraries are found by bare name, so each `.dll`/`.dylib`/`.so` must sit next to the executable.")
+    cs_blurb = ("""```csharp
+var nest = new Nesting { Spacing = 4 };
+nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 }, copies: 4);
+nest.AddPart(new double[] { 0,0, 120,0, 0,90 }, copies: 30);
+NestingResult result = nest.Solve(Solver.Constructive);    // or NoFitPolygon, Collision
+```
+
+Add `src/opennest_net/opennest_net.csproj` to your program and put the libraries `nfp_nest`, `nest_physics` and `nest_constructive`
+next to it. In Rhino the class is in `opennest_2.gha` (namespace `OpenNestCore`). [Full example](14_all_solvers.md).
+
+01 to 13 call the C functions directly.""")
     with open(os.path.join(ROOT, "docs", "api", "cpp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(index_cpp(cpp_blurb, cpp_after))
     with open(os.path.join(ROOT, "docs", "api", "csharp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(index("csharp", "C#", cs_blurb))
-    print(f"wrote {len(LANGS) * len(EXAMPLES)} example pages + {len(LANGS)} index pages")
+        f.write(index_csharp(cs_blurb))
+    print(f"wrote {sum(len(examples(lang)) for lang in LANGS)} example pages + {len(LANGS)} index pages")
 
 if __name__ == "__main__":
     main()

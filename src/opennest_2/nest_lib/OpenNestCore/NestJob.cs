@@ -86,7 +86,7 @@ namespace OpenNestCore
             return result;
         }
 
-        internal int SolveNfp(CoreNative.NfpSettings settings)
+        public int SolveNfp(CoreNative.NfpSettings settings)
         {
             settings.struct_size = Marshal.SizeOf(typeof(CoreNative.NfpSettings));
             return Require(CoreNative.on_nest_solve_nfp(handle, ref settings));
@@ -131,7 +131,7 @@ namespace OpenNestCore
             return result;
         }
 
-        internal CoreNative.Flat Flatten(int batch)
+        public CoreNative.Flat Flatten(int batch)
         {
             CoreNative.Flat flat;
             Require(CoreNative.on_nest_flatten(handle, batch, out flat));
@@ -146,13 +146,7 @@ namespace OpenNestCore
         // inputOrder: 0 off, 1 loose, 2 strict, as the solver that ran had it; the search keeps it.
         public bool ExactFit(int batch, int rotations, int seed, bool useHoles, double seconds, int inputOrder)
         {
-            var settings = new CoreNative.NfpSettings
-            {
-                struct_size = Marshal.SizeOf(typeof(CoreNative.NfpSettings)),
-                rotations = rotations > 0 && rotations % 4 == 0 ? 4 : rotations > 0 && rotations % 2 == 0 ? 2 : 1,
-                placement = 1, seed = seed, mutation = 10, population = 10, generations = 20, attempts = 1,
-                all_rotations = 1, exact_nfp = 1, use_holes = useHoles ? 1 : 0, tidy = 2, input_order = inputOrder, curve_tolerance = 0.0, rotation_limit = 360.0
-            };
+            CoreNative.NfpSettings settings = SolverSettings.ExactFit(rotations, seed, useHoles, inputOrder);
             return Require(CoreNative.on_nest_exact_fit(handle, batch, ref settings, seconds)) == 1;
         }
 
@@ -220,7 +214,7 @@ namespace OpenNestCore
 
         // The arrays for the part-by-part solver: the next run of equal sheets and the copies that are left. copy_count is 0
         // when nothing is left. Its result goes to SetRun.
-        internal CoreNative.ConstructiveBatch NextRun(int batch, CoreNative.ConstructiveSettings settings)
+        public CoreNative.ConstructiveBatch NextRun(int batch, CoreNative.ConstructiveSettings settings)
         {
             CoreNative.ConstructiveBatch arrays;
             Require(CoreNative.on_nest_constructive_run(handle, batch, ref settings, out arrays));

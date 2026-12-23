@@ -170,8 +170,11 @@ inline std::vector<GfPlaced> gf_pack(const GfEnv& E, int slot, const std::vector
         holes[0] = S.holes;
         holes[0].insert(holes[0].end(), frozen.begin(), frozen.end());
     }
-    Sheets r = prio ? prio_fill_one(sub, *E.engine, S.W, S.H, budget, holes, seed, false, nullptr)
-                    : greedy_fill(sub, *E.engine, S.W, S.H, budget, 1, holes, seed, false, nullptr);
+    Sheets r;
+    try {      // on a thread of the portfolio: an exception would end the whole program
+        r = prio ? prio_fill_one(sub, *E.engine, S.W, S.H, budget, holes, seed, false, nullptr)
+                 : greedy_fill(sub, *E.engine, S.W, S.H, budget, 1, holes, seed, false, nullptr);
+    } catch (const std::exception&) { return {}; }     // no pack, as when nothing fits
     std::vector<GfPlaced> out;
     for (auto& pl : r.placements)
         if (pl.sheet == 0 && pl.color_id < ids.size()) out.push_back({ids[pl.color_id], pl.d_transf, pl.verts});
@@ -532,7 +535,9 @@ inline GfSheet gf_remnant(const GfEnv& E, const GfSheet& sh, uint64_t seed) {
         std::vector<Polygon> holes = S.holes;
         try { holes.push_back(Polygon::create({Point(-1.0f, h), Point(S.W + 1.0f, h), Point(S.W + 1.0f, S.H + 1.0f), Point(-1.0f, S.H + 1.0f)})); }
         catch (...) { continue; }
-        StripResult R = run_strip(sub, *E.engine, S.H, S.W, E.pack_budget(0.35), seed + 31ull * (uint64_t)k, 2, &holes, nullptr);
+        StripResult R;
+        try { R = run_strip(sub, *E.engine, S.H, S.W, E.pack_budget(0.35), seed + 31ull * (uint64_t)k, 2, &holes, nullptr); }
+        catch (const std::exception&) { break; }      // a part does not fit the band at its allowed angles
         if (!R.fits) break;   // a lower band will not fit either
         Layout live = Layout::from_snapshot(R.sol.layout_snapshot);
         compact_left(live, S.W, S.H, &holes);

@@ -34,7 +34,7 @@ internal static class Program
         public int seed;
         public double time_budget_secs;
         public long iter_budget;
-        public int iter_mode, max_sheets, n_starts, part_holes_mode, pole_max, final_compact, fit_mode;
+        public int iter_mode, max_sheets, n_starts, part_holes_mode, pole_max, final_compact, fit_mode, n_threads;
     }
 
     const string NFP = "nfp_nest";
@@ -62,8 +62,8 @@ internal static class Program
     static extern int nfp_offset_polygon(int vertex_count, double[] xy, double delta,
         double miter_limit, int max_out_vertices, double[] outXy);
 
-    [DllImport(NFP, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-    static extern int nfp_text_to_polylines(string text, double height, int font, double spacing,
+    [DllImport(NFP, CallingConvention = CallingConvention.Cdecl)]
+    static extern int nfp_text_to_polylines([MarshalAs(UnmanagedType.LPUTF8Str)] string text, double height, int font, double spacing,
         int max_strokes, int[] vcount, int max_points, double[] xy, out int total);
 
     [DllImport(NFP, CallingConvention = CallingConvention.Cdecl)] static extern long nfp_progress();

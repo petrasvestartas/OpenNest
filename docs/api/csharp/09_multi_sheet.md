@@ -1,8 +1,6 @@
 # 09 · Multi-sheet
 
-Spread more parts than one sheet holds over several sheets with the physics engine, compare the four `fit_mode` values and read the quality verdict.
-
-`np_nest` returns the best layout it found, so your numbers can differ from ours between compilers. What each mode does: [Sheets, clearance and holes](../../components/sheets_and_clearance.md#fit).
+Several sheets with OpenNestCollision: the four values of `fit_mode`, and the check for overlaps.
 
 Project: [Download `09_multi_sheet.zip`](downloads/09_multi_sheet.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 
