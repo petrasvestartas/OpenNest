@@ -282,6 +282,13 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
 !!! warning "git pull after every push to main"
     CI pushes a release commit (version bump + refreshed packages) back to `main`, so your local `main` falls behind after each push. Run `git pull --rebase` before your next push.
 
+### MCP server
+
+`mcp/` holds the Python package `opennest-mcp` ([Claude (MCP)](mcp.md)). It has its own workflow, `.github/workflows/mcp.yml`,
+which runs only for tags `mcp-v<version>`: tests, PyPI, then the MCP registry. For a new version change the number in
+`mcp/pyproject.toml`, `mcp/server.json`, `mcp/plugin/.claude-plugin/plugin.json` and `mcp/desktop/`. The solvers come from the
+released `compas_nest`.
+
 ## 8. Maintainer setup
 
 1. **Workflow permissions** — Settings → Actions → General → **Read and write permissions** (both workflows need `contents: write`).

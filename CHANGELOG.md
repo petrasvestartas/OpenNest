@@ -11,6 +11,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: a part longer than the sheet, with its own Rotations limit, is placed when one of its allowed angles fits. Rectangles were left out
   with any limit, other parts with more than 8 angles.
 - Rhino 9 packages list the Grasshopper 2 components, so that Grasshopper can find OpenNest for a file that needs it.
+- **New: OpenNest for Claude and other AI programs**, without Rhino: the MCP server `opennest-mcp` nests DXF, SVG and session files (.pb) or
+  plain sizes, compares the solvers and checks a layout. See [Claude (MCP)](https://petrasvestartas.github.io/OpenNest/mcp/).
 
 ## [2.97.0.0] - 2026-12-22
 - **New: Grasshopper 2 loads by itself in Rhino 9 for Windows.** The Package Manager is all you need; nothing has to be loaded

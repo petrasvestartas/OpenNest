@@ -86,6 +86,7 @@ nav:
           - "Box Packing": components/bin_packing.md
           - "Bounding Box Edges": components/bbox_edges.md
           - "Simplify": components/simplify.md
+  - Claude (MCP): mcp.md
   - Rhino Commands:
       - "OpenNest": rhino/index.md
   - API Reference:
