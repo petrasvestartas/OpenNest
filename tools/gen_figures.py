@@ -5,8 +5,8 @@
     python tools/gen_figures.py --libs <folder with the built engine libraries> [name ...]
 
 Layouts are real solver output on made-up parts; every one is checked with shapely (no overlap, inside the
-sheet, clearance kept) before it is written. Colours come from the page (currentColor, --md-accent-fg-color), so one file fits
-light and dark mode.
+sheet, clearance kept) before it is written. The colours are in docs/stylesheets/extra.css (.f-...): black parts
+on light sheets, --md-accent-fg-color for the one group a figure is about.
 """
 import argparse
 import ctypes as C
@@ -178,7 +178,7 @@ def path(g, sx, sy, k):
     return d
 
 
-def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group, keepouts=(), margin=0.0, per_row=2, unit=None, grain=None, fill_holes=False):
+def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group, keepouts=(), margin=0.0, per_row=2, unit=None, grain=None):
     """One panel: a caption and `count` sheets, per_row in a row."""
     k = (unit or 340 / (per_row * w + (per_row - 1) * w * 0.05))
     gap = w * k * 0.05
@@ -196,8 +196,6 @@ def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group,
         for i, (t, p, g) in enumerate(layout):
             if t == s:
                 out.append(f'<path class="{"f-part f-accent" if accent(p, i) else "f-part"}" d="{path(g, x, y, k)}"/>')
-                if fill_holes:                          # numbers cut out of the part: dark, so they can be read
-                    out.append(f'<path fill="currentColor" d="{"".join(path(Polygon(r), x, y, k) for r in g.interiors)}"/>')
                 if grain and grain(p) is not None:      # a line along the direction the part was drawn in
                     c, a = g.representative_point(), grain(p)(g)
                     dx, dy = 14 * math.cos(a), 14 * math.sin(a)
@@ -330,7 +328,7 @@ def fig_rotation_per_part():
         panels.append(sheets_svg(layout, 2500, 1250, 1, title, note, per_row=1, accent=lambda p, i: p.group == 2, unit=0.2,
                                  grain=lambda p: None if p.group == 2 else lambda g: math.radians(angle_of(p, g))))
     write("rotation_per_part", panels, "The 37 parts of the example file on one sheet, nested with OpenNest2, <strong>Rotations</strong> 12. "
-          "Grey: rectangular plates (limit 1) and corner pieces (limit 4). Pink: the free group. The line in each grey part shows the "
+          "Black: rectangular plates (limit 1) and corner pieces (limit 4). Pink: the free group. The line in each black part shows the "
           "direction it was drawn in. Real solver output.", wide=True)
 
 
@@ -364,13 +362,13 @@ def fig_outline_detail():
         assert Polygon(new).buffer(1e-6).contains(Polygon(bracket)), name
         panels.append(outline_svg(bracket, new, name, f"{len(new)} vertices"))
     for name, use in choices:
-        parts = [Part(use(bracket), 4, drawn=bracket), Part(use(slug), 4, group=1, drawn=slug)]
+        parts = [Part(use(bracket), 4, drawn=bracket), Part(use(slug), 4, drawn=slug)]
         t = time.perf_counter()
         layout, _, n = nfp(parts, w, h, 1, rotations=4, curveTolerance=0.72, clipperScale=1e5, clipByRects=1, exploreConcave=1,
                            generations=10, numSeeds=0, edgeSamples=-1, exactNfp=1, stagnationGens=30, smartRotations=1)
         print(f"  {name}: {len(layout)} of {n}, {time.perf_counter() - t:.2f} s", flush=True)
         panels.append(sheets_svg(layout, w, h, 1, name, f"{len(layout)} of {n} parts", per_row=1))
-    write("outline_detail", panels, "Top: the outline the solver works with (pink) over the real part (grey). Bottom: the same eight "
+    write("outline_detail", panels, "Top: the outline the solver works with (pink) over the real part (black). Bottom: the same eight "
           "made-up parts nested by OpenNest2 with each outline. The simplified outline still has the notch, so the small parts go "
           "in; the hull has closed it. Real solver output.", three=True)
 
@@ -382,7 +380,7 @@ def outline_svg(real, used, title, note):
     dots = "".join(f'<circle class="f-dot" cx="{(x + 4 - x0) * k:.1f}" cy="{(y1 + 4 - y) * k:.1f}" r="2.6"/>' for x, y in used)
     return f'<div class="fig-panel"><p><strong>{html.escape(title)}</strong> <span>{html.escape(note)}</span></p>' \
            f'<svg viewBox="0 0 340 {(y1 - y0 + 8) * k:.0f}" role="img" aria-label="{html.escape(title)}, {html.escape(note)}">' \
-           f'<path class="f-part" d="{at(real)}"/><path class="f-outline" d="{at(used)}"/>{dots}</svg></div>'
+           f'<rect class="f-ground" width="340" height="{(y1 - y0 + 8) * k:.0f}"/><path class="f-part" d="{at(real)}"/><path class="f-outline" d="{at(used)}"/>{dots}</svg></div>'
 
 
 def fig_constructive():
@@ -463,12 +461,13 @@ def fig_nest3d():
     x0, y0 = min(p[0] for p in xs) - 2, min(p[1] for p in xs) - 2
     W, H = max(p[0] for p in xs) - x0 + 2, max(p[1] for p in xs) - y0 + 2
     line = lambda pts, cls: f'<path class="{cls}" d="M' + "L".join("%.1f %.1f" % proj(p) for p in pts) + '"/>'
-    svg = [f'<svg viewBox="{x0:.1f} {y0:.1f} {W:.1f} {H:.1f}" role="img" aria-label="3D nesting result">']
+    svg = [f'<svg viewBox="{x0:.1f} {y0:.1f} {W:.1f} {H:.1f}" role="img" aria-label="3D nesting result">',
+           f'<rect class="f-ground" x="{x0:.1f}" y="{y0:.1f}" width="{W:.1f}" height="{H:.1f}"/>']
     svg += [line(e, "f-box") for e in ([(100, 100, 0), (0, 100, 0), (0, 0, 0)], [(0, 100, 0), (0, 100, 100)])]
     for v, pi, nrm in order:
         side = "f-top" if nrm[2] > 0 else ("f-left" if abs(nrm[1]) > abs(nrm[0]) else "f-right")
         d = "M" + "L".join("%.1f %.1f" % proj(p) for p in v) + "Z"
-        svg.append(f'<path class="f-solid" d="{d}"/><path class="f-face {side}{" f-accent" if pi == 2 else ""}" d="{d}"/>')
+        svg.append(f'<path class="f-face {side}{" f-accent" if pi == 2 else ""}" d="{d}"/>')
     svg += [line(e, "f-box") for e in ([(0, 0, 100), (100, 0, 100), (100, 100, 100), (0, 100, 100), (0, 0, 100)],
                                        [(0, 0, 0), (100, 0, 0), (100, 100, 0)], [(0, 0, 0), (0, 0, 100)], [(100, 0, 0), (100, 0, 100)], [(100, 100, 0), (100, 100, 100)])]
     svg.append("</svg>")
