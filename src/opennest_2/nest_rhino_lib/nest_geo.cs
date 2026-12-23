@@ -241,8 +241,7 @@ namespace nest_rhino_lib
             Curve[] segments = curve_explode.GetSegments(curve, true, 1);
             if (segments == null || segments.Length == 0) segments = new Curve[] { curve };
 
-            double mtol = (RhinoDoc.ActiveDoc != null) ? RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-            if (mtol <= 0) mtol = 0.001;
+            double mtol = outline_input.sampling_tolerance();
             // Simplify < 0 is an explicit request for a COARSE outline, so widen the sagitta budget there.
             // Coarse now costs only TIGHTNESS: role_allowance measures whatever the coarse chords give up and
             // offsets exactly that back, so a coarse outline can never cost clearance.
@@ -289,7 +288,7 @@ namespace nest_rhino_lib
             if (pts.Count == 0) pts.Add(curve.PointAtStart);
 
             Polyline polyline = new Polyline(pts);
-            if (polyline.Last().DistanceToSquared(polyline[0]) > 0.0001)
+            if (polyline.Last().DistanceTo(polyline[0]) > outline_input.sampling_tolerance())
             {
                 polyline.Add(polyline[0]);
             }
@@ -679,8 +678,7 @@ namespace nest_rhino_lib
             }
             if (rings.Count == 0) return rings;
 
-            double mtol = (RhinoDoc.ActiveDoc != null) ? RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-            if (mtol <= 0) mtol = 0.001;
+            double mtol = outline_input.sampling_tolerance();
 
             var keys = new double[rings.Count];
             var order = new int[rings.Count];
@@ -808,7 +806,7 @@ namespace nest_rhino_lib
             {
                 curve.DivideByCount(Math.Min(30, Math.Max(3, (int)(curve.GetLength() / Math.Abs(segment_division_length)))), true, out point3dArray);
                 polyline.AddRange(point3dArray);
-                if (polyline.Last().DistanceToSquared(polyline[0]) > 0.0001)
+                if (polyline.Last().DistanceTo(polyline[0]) > outline_input.sampling_tolerance())
                 {
                     polyline.Add(polyline[0]);
                 }
@@ -820,7 +818,7 @@ namespace nest_rhino_lib
                 polyline.Clear();
                 curve.DivideByCount(Math.Min(8, Math.Max(4, (int)(curve.GetLength() / Math.Abs(segment_division_length * 0.5)))), true, out point3dArray3);
                 polyline.AddRange(point3dArray3);
-                if (polyline.Last().DistanceToSquared(polyline[0]) > 0.0001)
+                if (polyline.Last().DistanceTo(polyline[0]) > outline_input.sampling_tolerance())
                 {
                     polyline.Add(polyline[0]);
                 }
@@ -962,8 +960,7 @@ namespace nest_rhino_lib
             // Applied to EVERY branch, curve_to_polyline_unfillet included — see apply_ring_roles.
             var group = plines_simplified.ToList();
             {
-                double mtol_roles = RhinoDoc.ActiveDoc != null ? RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-                apply_ring_roles(group, mtol_roles <= 0 ? 0.001 : mtol_roles);
+                apply_ring_roles(group, outline_input.sampling_tolerance());
             }
 
             this.geometry_sorted.Add(ids);
@@ -980,8 +977,7 @@ namespace nest_rhino_lib
             ///Identify groups in boundaries
             ////////////////////////////////////////////////////////////////////////////////////////
             int n = boundary_curves_non_sorted.Count;
-            double mtol_roles = Rhino.RhinoDoc.ActiveDoc != null ? Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance : 0.001;
-            if (mtol_roles <= 0) mtol_roles = 0.001;
+            double mtol_roles = outline_input.sampling_tolerance();
 
             var groups = new List<List<Tuple<int, Polyline, BoundingBox, Curve>>>();
             // chord-cap reference: the largest ring of the whole batch (curve_sampling.chord_fraction_of_ring_*)
@@ -1056,7 +1052,7 @@ namespace nest_rhino_lib
                     //iterate found polylines points while checking point inclusion in XY plane
                     for (int j = 0; j < plines_simplified[i].Item2.Count; j++)
                     {
-                        if (temp_curve.Contains(plines_simplified[id].Item2[j], testPlane, 0.01) == PointContainment.Inside)
+                        if (temp_curve.Contains(plines_simplified[id].Item2[j], testPlane, outline_input.sampling_tolerance()) == PointContainment.Inside)
                         {
                             visited.Add(id);
 
@@ -1167,7 +1163,7 @@ namespace nest_rhino_lib
                     if (check_point == Point3d.Unset)
                         continue;
 
-                    if (boundary_sorted[i][0].Item4.Contains(check_point, Plane.WorldXY, 0.01) == PointContainment.Inside)
+                    if (boundary_sorted[i][0].Item4.Contains(check_point, Plane.WorldXY, outline_input.sampling_tolerance()) == PointContainment.Inside)
                         group.Add(indices[id]);
                 }
 
