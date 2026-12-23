@@ -81,25 +81,20 @@ In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](
 ??? note "Pictures from Rhino"
 
     <figure class="shot" markdown>
-    [![20 rectangles, triangles and trapezoids that touch, with orange shared lines](img/cut_lines/cut_lines_rhino.webp)](img/cut_lines/cut_lines_rhino.webp){ target=_blank }
+    [![24 rectangles, triangles and trapezoids that touch, with orange shared lines](img/cut_lines/cut_lines_rhino.webp)](img/cut_lines/cut_lines_rhino.webp){ target=_blank }
     <figcaption markdown>Orange: lines that two parts share. Without Cut Lines the laser cuts them twice.</figcaption>
     </figure>
 
     <figure class="shot" markdown>
-    [![24 rectangles, triangles and trapezoids that touch, with orange shared lines](img/cut_lines/cut_lines_straight_rhino.webp)](img/cut_lines/cut_lines_straight_rhino.webp){ target=_blank }
-    <figcaption markdown>Parts with long straight edges: 40.7 % less to cut. That includes the lines on the edge of the sheet.</figcaption>
-    </figure>
-
-    <figure class="shot" markdown>
     [![The same sheet with only the cutting lines, in orange](img/cut_lines/cut_lines_result_rhino.webp)](img/cut_lines/cut_lines_result_rhino.webp){ target=_blank }
-    <figcaption markdown>The result, **Lines**: every line once, joined to 20 polylines instead of 24 outlines, and no cut on the edge of the sheet.</figcaption>
+    <figcaption markdown>The result, **Lines**: every line once, joined to 15 polylines instead of 24 outlines, and no cut on the edge of the sheet.</figcaption>
     </figure>
 
     === "Grasshopper 1"
 
         <figure class="shot" markdown>
-        [![Grasshopper 1 definition: sheet and parts, OpenNest1, Cut Lines and a panel with the length saved](img/cut_lines/cut_lines_canvas.webp)](img/cut_lines/cut_lines_canvas.webp){ target=_blank }
-        <figcaption markdown>Grasshopper 1. **Geo** and **Sheets** of the solver go into Cut Lines.</figcaption>
+        [![Grasshopper 1 definition: Sheets and Geometry, OpenNest2, Cut Lines and a panel with the length saved](img/cut_lines/cut_lines_canvas.webp)](img/cut_lines/cut_lines_canvas.webp){ target=_blank }
+        <figcaption markdown>Grasshopper 1. **Borders** and **Sheets** of the solver go into Cut Lines.</figcaption>
         </figure>
 
     === "Grasshopper 2"
@@ -110,6 +105,6 @@ In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](
         </figure>
 
         <figure class="shot" markdown>
-        [![Mixed parts nested in Grasshopper 2 with orange shared lines](img/cut_lines/gh2_cut_lines_rhino.webp)](img/cut_lines/gh2_cut_lines_rhino.webp){ target=_blank }
-        <figcaption markdown>The same parts in Grasshopper 2.</figcaption>
+        [![The same parts nested in Grasshopper 2 with orange shared lines](img/cut_lines/gh2_cut_lines_rhino.webp)](img/cut_lines/gh2_cut_lines_rhino.webp){ target=_blank }
+        <figcaption markdown>The same result in Grasshopper 2.</figcaption>
         </figure>
