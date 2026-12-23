@@ -444,12 +444,12 @@ def nfp():
     check(Job(sets, rect_groups()).solve() == 2, "but another job does")
 
     # The same job in metres gives the same layout: tolerances meant for millimetres once let parts overlap there.
-    tri = [(0, 0, 0), (61, 7, 0), (23, 48, 0), (0, 0, 0)]
+    disc = [(30 * math.cos(math.pi * k / 40), 30 * math.sin(math.pi * k / 40), 0) for k in range(80)] + [(30, 0, 0)]
     found = []
     for unit in (1.0, 0.001):
         small = lambda ring: [tuple(unit * c for c in p) for p in ring]
-        job = Job([[[small(rect(0, 0, 1000, 570))]]], [(0, [small(tri)], 9, 0, 0), (0, [small(rect(0, 0, 130, 45))], 5, 0, 1)])
-        job.solve(curve_tolerance=0.3 * unit)
+        job = Job([[[small(rect(0, 0, 1000, 570))]]], [(0, [small(disc)], 9, 0, 0), (0, [small(rect(0, 0, 130, 45))], 5, 0, 1)])
+        job.solve(curve_tolerance=1.0)   # the interfaces pass 1 in any unit
         found.append([[round(v, 3) for v in at[:4]] + [round(v / unit, 1) for v in at[4:6]] for at in job.result()[2]])
     check(found[0] == found[1] and len(found[0]) == 14, "a job in metres nests as in millimetres")
 
