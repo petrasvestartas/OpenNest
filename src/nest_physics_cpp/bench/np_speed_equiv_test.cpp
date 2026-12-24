@@ -6,7 +6,8 @@
 // Covered: point in polygon (clear-miss skip), edge against the four quadrants (shared ranges), the pole sum that
 // stops early (lower bound, and the full value when it is not stopped), the distance of the pole search (one square
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
-// stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches).
+// stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches), circle
+// sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions).
 #include "../solver/driver.hpp"
 
 #include <cstdio>
@@ -107,6 +108,28 @@ std::vector<Circle> surrogate_poles(const Polygon& shape, const std::array<std::
         if (have_limit && all_poles.size() >= active_limit) break;
     }
     return all_poles;
+}
+
+// The sum over circle pairs before it was written four circles at a time.
+f32 area_proxy(const Surrogate& a, const Surrogate& b, f32 epsilon) {
+    f32 lane[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (const Circle& p : a.poles)
+        for (usize j = 0; j < b.poles.size(); ++j) {
+            const Circle& q = b.poles[j];
+            const f32 dx = p.center.x - q.center.x, dy = p.center.y - q.center.y;
+            const f32 pd = (p.radius + q.radius) - std::sqrt(dx * dx + dy * dy);
+            const f32 decay = epsilon * epsilon / (2.0f * epsilon - (pd < epsilon ? pd : epsilon));
+            lane[j % 4] += (pd > decay ? pd : decay) * (p.radius < q.radius ? p.radius : q.radius);
+        }
+    return ((lane[0] + lane[1]) + (lane[2] + lane[3])) * PI_F;
+}
+
+// brute_overlap, one pair of edges after the other.
+bool polygons_overlap(const Polygon& a, const Polygon& b) {
+    for (usize i = 0; i < a.n_vertices(); ++i)
+        for (usize j = 0; j < b.n_vertices(); ++j)
+            if (collides(a.edge(i), b.edge(j))) return true;
+    return collides(a, b.poi.center) || collides(b, a.poi.center);
 }
 
 } // namespace plain
@@ -292,6 +315,28 @@ int main() {
         ++n_pole_sets; n_poles_total += (long long)fast.size();
     }
     std::printf("pole sets: %lld with %lld poles\n", n_pole_sets, n_poles_total);
+
+    // 7. circle sums and polygon overlap, four at a time
+    long long n_overlaps = 0, n_yes = 0;
+    for (int c = 0; c < 4000; ++c) {
+        const f32 scale = scales[c % 5], offset = offsets[(c / 5) % 3] * scale;
+        Polygon a = random_polygon(rng, scale, offset), b = random_polygon(rng, scale, offset);
+        for (int k = 0; k < 20; ++k) {
+            const f32 grid = 0.1f * scale;               // grid steps bring edges and corners exactly together
+            f32 tx = scale * (3.0f * u(rng) - 1.5f), ty = scale * (3.0f * u(rng) - 1.5f);
+            if (k % 2) { tx = grid * std::round(tx / grid); ty = grid * std::round(ty / grid); }
+            const Polygon moved = b.transform_clone(AffineTransform::from_translation(tx, ty));
+            const bool fast = brute_overlap(a, moved);
+            check(fast == plain::polygons_overlap(a, moved), "polygon overlap", n_overlaps);
+            ++n_overlaps; n_yes += fast;
+        }
+        if (c % 10) continue;
+        a.generate_surrogate(sc); b.generate_surrogate(sc);
+        const f32 eps = 0.01f * max_f(a.diameter, b.diameter);
+        const f32 fast = overlap_area_proxy(a.surrogate_ref(), b.surrogate_ref(), eps), slow = plain::area_proxy(a.surrogate_ref(), b.surrogate_ref(), eps);
+        check(std::memcmp(&fast, &slow, sizeof(f32)) == 0, "circle sum", c);
+    }
+    std::printf("polygon overlaps: %lld pairs, %lld overlap\n", n_overlaps, n_yes);
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;
