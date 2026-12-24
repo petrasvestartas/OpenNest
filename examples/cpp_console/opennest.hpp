@@ -449,7 +449,7 @@ public:
     // Snapshot the current best layout into a nest_result (placed instances so far).
     nest_result poll() const {
         std::vector<double> tx(instances_), ty(instances_), ang(instances_);
-        std::vector<int> sid(instances_), pidx(instances_); int ns = 0;
+        std::vector<int> sid(instances_, -1), pidx(instances_); int ns = 0;   // -1 = not placed yet
         detail::nfp_sym<detail::nfp_poll_fn>("nfp_poll_layout")(
             instances_, tx.data(), ty.data(), ang.data(), sid.data(), pidx.data(), &ns);
         nest_result r; r.geo = geo_; r.n_sheets = ns;
