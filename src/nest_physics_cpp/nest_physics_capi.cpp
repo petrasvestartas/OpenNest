@@ -562,6 +562,16 @@ static std::vector<int> gap_search_kinds(const std::vector<std::pair<Part, usize
     return kind;
 }
 
+// Does `cand` overlap one of `others`? The gap searches walk over a fine grid, where neighbouring positions mostly clash
+// with the same part, so the one that clashed last (`last`) is asked first.
+static bool clashes(const Polygon& cand, const std::vector<Polygon>& others, usize& last) {
+    auto hits = [&](const Polygon& o) { return bbox_overlap(cand.bbox, o.bbox) && brute_overlap(cand, o); };
+    if (last < others.size() && hits(others[last])) return true;
+    for (usize i = 0; i < others.size(); ++i)
+        if (i != last && hits(others[i])) { last = i; return true; }
+    return false;
+}
+
 static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize>>& parts,
                             const std::vector<std::vector<Polygon>>& per_sheet_holes,
                             f32 sheet_w, f32 sheet_h, const SheetDims* dims = nullptr) {
@@ -621,25 +631,18 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
                 f32 ang = sangles[r];
                 Polygon srot = sshape.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
                 if (srot.bbox.width() > tw + 1e-3f || srot.bbox.height() > th + 1e-3f) continue;
+                srot.surrogate.reset();          // the inner circles are not needed here
+                Polygon cand = srot;             // one buffer for all positions
+                usize last_part = 0, last_hole = 0;
                 f32 spanx = tw - srot.bbox.width(), spany = th - srot.bbox.height();
                 for (int iy = 0; iy <= G && !placed; ++iy)
                     for (int ix = 0; ix <= G && !placed; ++ix) {
                         f32 tx = -srot.bbox.x_min + (spanx > 0 ? spanx * (f32)ix / (f32)G : 0.0f);
                         f32 ty = -srot.bbox.y_min + (spany > 0 ? spany * (f32)iy / (f32)G : 0.0f);
-                        Polygon cand = srot.transform_clone(AffineTransform::from_translation(tx, ty));
+                        cand.transform_from(srot, AffineTransform::from_translation(tx, ty));
                         if (cand.bbox.x_min < -1e-3f || cand.bbox.y_min < -1e-3f ||
                             cand.bbox.x_max > tw + 1e-3f || cand.bbox.y_max > th + 1e-3f) continue;
-                        bool bad = false;
-                        if (holes) for (const auto& h : *holes) {
-                            if (!bbox_overlap(cand.bbox, h.bbox)) continue;
-                            if (brute_overlap(cand, h)) { bad = true; break; }
-                        }
-                        if (bad) continue;
-                        for (const auto& o : occ) {
-                            if (!bbox_overlap(cand.bbox, o.bbox)) continue;
-                            if (brute_overlap(cand, o)) { bad = true; break; }
-                        }
-                        if (bad) continue;
+                        if (clashes(cand, occ, last_part) || (holes && clashes(cand, *holes, last_hole))) continue;
                         P[si].d_transf = RigidTransform(ang, tx, ty);   // commit: pull si onto sheet ts
                         P[si].verts = cand.vertices;
                         P[si].sheet = ts;
@@ -706,20 +709,17 @@ static void place_leftovers(Sheets& res, const std::vector<std::pair<Part, usize
                 const f32 ang = sangles[r];
                 Polygon srot = sshape.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
                 if (srot.bbox.width() > tw || srot.bbox.height() > th) continue;
+                srot.surrogate.reset();          // the inner circles are not needed here
+                Polygon cand = srot;             // one buffer for all positions
+                usize last_part = 0, last_hole = 0;
                 const f32 spanx = tw - srot.bbox.width(), spany = th - srot.bbox.height();
                 for (int iy = 0; iy <= G && !placed; ++iy)
                     for (int ix = 0; ix <= G && !placed; ++ix) {
                         const f32 tx = -srot.bbox.x_min + spanx * (f32)ix / (f32)G;
                         const f32 ty = -srot.bbox.y_min + spany * (f32)iy / (f32)G;
-                        Polygon cand = srot.transform_clone(AffineTransform::from_translation(tx, ty));
+                        cand.transform_from(srot, AffineTransform::from_translation(tx, ty));
                         if (cand.bbox.x_min < 0.0f || cand.bbox.y_min < 0.0f || cand.bbox.x_max > tw || cand.bbox.y_max > th) continue;
-                        bool bad = false;
-                        if (holes) for (const auto& h : *holes)
-                            if (bbox_overlap(cand.bbox, h.bbox) && brute_overlap(cand, h)) { bad = true; break; }
-                        if (bad) continue;
-                        for (const auto& o : occ[(usize)ts])
-                            if (bbox_overlap(cand.bbox, o.bbox) && brute_overlap(cand, o)) { bad = true; break; }
-                        if (bad) continue;
+                        if (clashes(cand, occ[(usize)ts], last_part) || (holes && clashes(cand, *holes, last_hole))) continue;
                         SheetPlacement np;
                         np.verts = cand.vertices; np.color_id = sc; np.sheet = ts; np.d_transf = RigidTransform(ang, tx, ty);
                         P.push_back(std::move(np));

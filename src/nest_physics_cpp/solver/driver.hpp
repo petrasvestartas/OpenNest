@@ -135,18 +135,18 @@ inline bool edge_misses_box(const Edge& e, const Rect& r) {
            max_f(min_f(e.start.y, e.end.y), r.y_min) > min_f(max_f(e.start.y, e.end.y), r.y_max);
 }
 inline bool brute_overlap(const Polygon& a, const Polygon& b) {
-    thread_local std::vector<Edge> near_b;
-    near_b.clear();
+    thread_local EdgeList near_b;
+    near_b.clear(b.n_vertices());
+    Edge last;
     for (usize j = 0; j < b.n_vertices(); ++j) {
         const Edge e = b.edge(j);
-        if (!edge_misses_box(e, a.bbox)) near_b.push_back(e);
+        if (!edge_misses_box(e, a.bbox)) near_b.add(last = e);
     }
-    if (!near_b.empty())
+    near_b.fill_up(last);
+    if (near_b.n > 0)
         for (usize i = 0; i < a.n_vertices(); ++i) {
             const Edge e = a.edge(i);
-            if (edge_misses_box(e, b.bbox)) continue;
-            for (const Edge& f : near_b)
-                if (collides(e, f)) return true;
+            if (!edge_misses_box(e, b.bbox) && near_b.any_collides(e)) return true;
         }
     if (g_robust_contain) return collides(a, b.poi.center) || collides(b, a.poi.center);
     if (collides(a, b.vertices[0]) || collides(b, a.vertices[0])) return true;
