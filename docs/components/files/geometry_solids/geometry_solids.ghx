@@ -50,7 +50,7 @@
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
                   <X>62</X>
-                  <Y>125</Y>
+                  <Y>115</Y>
                 </item>
                 <item name="Zoom" type_name="gh_single" type_code="5">1</item>
               </items>
@@ -995,11 +995,11 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                           <X>302</X>
                           <Y>184</Y>
                           <W>141</W>
-                          <H>104</H>
+                          <H>124</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>371</X>
-                          <Y>236</Y>
+                          <Y>246</Y>
                         </item>
                       </items>
                     </chunk>
@@ -1038,7 +1038,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>331.5</X>
+                                  <X>330</X>
                                   <Y>196</Y>
                                 </item>
                               </items>
@@ -1066,7 +1066,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>331.5</X>
+                                  <X>330</X>
                                   <Y>216</Y>
                                 </item>
                               </items>
@@ -1113,7 +1113,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>331.5</X>
+                                  <X>330</X>
                                   <Y>236</Y>
                                 </item>
                               </items>
@@ -1140,7 +1140,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>331.5</X>
+                                  <X>330</X>
                                   <Y>256</Y>
                                 </item>
                               </items>
@@ -1166,7 +1166,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>331.5</X>
+                                  <X>330</X>
                                   <Y>276</Y>
                                 </item>
                               </items>
@@ -1213,7 +1213,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>331.5</X>
+                                  <X>330</X>
                                   <Y>296</Y>
                                 </item>
                               </items>
@@ -1236,11 +1236,11 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                                   <X>386</X>
                                   <Y>186</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>413.5</X>
-                                  <Y>211</Y>
+                                  <Y>216</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1261,13 +1261,13 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>386</X>
-                                  <Y>236</Y>
+                                  <Y>246</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>413.5</X>
-                                  <Y>261</Y>
+                                  <Y>276</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1855,7 +1855,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>369</X>
-                          <Y>308</Y>
+                          <Y>328</Y>
                           <W>91</W>
                           <H>22</H>
                         </item>

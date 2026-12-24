@@ -49,7 +49,7 @@
             <chunk name="Projection">
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
-                  <X>122</X>
+                  <X>120</X>
                   <Y>0</Y>
                 </item>
                 <item name="Zoom" type_name="gh_single" type_code="5">0.7855</item>
@@ -690,13 +690,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>537</X>
-                          <Y>381.269</Y>
-                          <W>67</W>
-                          <H>56</H>
+                          <Y>401.269</Y>
+                          <W>65</W>
+                          <H>60</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>569</X>
-                          <Y>409.269</Y>
+                          <X>568</X>
+                          <Y>431.538</Y>
                         </item>
                       </items>
                     </chunk>
@@ -725,13 +725,13 @@
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>539</X>
-                                  <Y>383.269</Y>
-                                  <W>15</W>
-                                  <H>26</H>
+                                  <Y>403.269</Y>
+                                  <W>14</W>
+                                  <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>548</X>
-                                  <Y>396.269</Y>
+                                  <X>546</X>
+                                  <Y>417.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -753,13 +753,13 @@
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>539</X>
-                                  <Y>409.269</Y>
-                                  <W>15</W>
-                                  <H>26</H>
+                                  <Y>431.269</Y>
+                                  <W>14</W>
+                                  <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>548</X>
-                                  <Y>422.269</Y>
+                                  <X>546</X>
+                                  <Y>445.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -778,14 +778,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>584</X>
-                                  <Y>383.269</Y>
-                                  <W>18</W>
-                                  <H>52</H>
+                                  <X>583</X>
+                                  <Y>403.269</Y>
+                                  <W>17</W>
+                                  <H>56</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>593</X>
-                                  <Y>409.269</Y>
+                                  <X>591.5</X>
+                                  <Y>431.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -817,14 +817,14 @@
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>1000</X>
-                          <Y>382.269</Y>
+                          <X>1005</X>
+                          <Y>406.269</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>1025.5555</X>
-                          <Y>392.6664</Y>
+                          <X>1030.5555</X>
+                          <Y>416.6664</Y>
                         </item>
                       </items>
                     </chunk>
@@ -5954,11 +5954,11 @@ https://ko-fi.com/petrasvestartas</item>
                           <X>537</X>
                           <Y>257.269</Y>
                           <W>141</W>
-                          <H>104</H>
+                          <H>124</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>606</X>
-                          <Y>309.269</Y>
+                          <Y>319.538</Y>
                         </item>
                       </items>
                     </chunk>
@@ -5997,7 +5997,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>566.5</X>
+                                  <X>565</X>
                                   <Y>269.269</Y>
                                 </item>
                               </items>
@@ -6024,7 +6024,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>566.5</X>
+                                  <X>565</X>
                                   <Y>289.269</Y>
                                 </item>
                               </items>
@@ -6071,7 +6071,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>566.5</X>
+                                  <X>565</X>
                                   <Y>309.269</Y>
                                 </item>
                               </items>
@@ -6097,7 +6097,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>566.5</X>
+                                  <X>565</X>
                                   <Y>329.269</Y>
                                 </item>
                               </items>
@@ -6143,7 +6143,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>566.5</X>
+                                  <X>565</X>
                                   <Y>349.269</Y>
                                 </item>
                               </items>
@@ -6184,13 +6184,13 @@ https://ko-fi.com/petrasvestartas</item>
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>610</X>
+                                  <X>539</X>
                                   <Y>359.269</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>637.5</X>
+                                  <X>565</X>
                                   <Y>369.269</Y>
                                 </item>
                               </items>
@@ -6213,11 +6213,11 @@ https://ko-fi.com/petrasvestartas</item>
                                   <X>621</X>
                                   <Y>259.269</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>648.5</X>
-                                  <Y>284.269</Y>
+                                  <Y>289.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6238,13 +6238,13 @@ https://ko-fi.com/petrasvestartas</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>621</X>
-                                  <Y>309.269</Y>
+                                  <Y>319.269</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>648.5</X>
-                                  <Y>334.269</Y>
+                                  <Y>349.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6284,13 +6284,13 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>758</X>
-                          <Y>340.269</Y>
-                          <W>162</W>
-                          <H>331</H>
+                          <Y>364.269</Y>
+                          <W>167</W>
+                          <H>371</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>830</X>
-                          <Y>412.269</Y>
+                          <X>833</X>
+                          <Y>436.538</Y>
                         </item>
                       </items>
                     </chunk>
@@ -6309,13 +6309,13 @@ https://ko-fi.com/petrasvestartas</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>760</X>
-                              <Y>342.269</Y>
-                              <W>55</W>
+                              <Y>366.269</Y>
+                              <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>789</X>
-                              <Y>356.269</Y>
+                              <Y>380.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6336,13 +6336,13 @@ https://ko-fi.com/petrasvestartas</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>760</X>
-                              <Y>370.269</Y>
-                              <W>55</W>
+                              <Y>394.269</Y>
+                              <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>789</X>
-                              <Y>384.269</Y>
+                              <Y>408.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6363,13 +6363,13 @@ https://ko-fi.com/petrasvestartas</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>760</X>
-                              <Y>398.269</Y>
-                              <W>55</W>
+                              <Y>422.269</Y>
+                              <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>789</X>
-                              <Y>412.269</Y>
+                              <Y>436.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6389,13 +6389,13 @@ https://ko-fi.com/petrasvestartas</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>760</X>
-                              <Y>426.269</Y>
-                              <W>55</W>
+                              <Y>450.269</Y>
+                              <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>789</X>
-                              <Y>440.269</Y>
+                              <Y>464.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6436,13 +6436,13 @@ https://ko-fi.com/petrasvestartas</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>760</X>
-                              <Y>454.269</Y>
-                              <W>55</W>
+                              <Y>478.269</Y>
+                              <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>789</X>
-                              <Y>468.269</Y>
+                              <Y>492.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6483,14 +6483,14 @@ https://ko-fi.com/petrasvestartas</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>845</X>
-                              <Y>342.269</Y>
-                              <W>73</W>
+                              <X>848</X>
+                              <Y>366.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>881.5</X>
-                              <Y>352.269</Y>
+                              <X>885.5</X>
+                              <Y>376.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6511,14 +6511,14 @@ https://ko-fi.com/petrasvestartas</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>845</X>
-                              <Y>362.269</Y>
-                              <W>73</W>
+                              <X>848</X>
+                              <Y>386.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>881.5</X>
-                              <Y>372.269</Y>
+                              <X>885.5</X>
+                              <Y>396.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6539,14 +6539,14 @@ https://ko-fi.com/petrasvestartas</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>845</X>
-                              <Y>382.269</Y>
-                              <W>73</W>
+                              <X>848</X>
+                              <Y>406.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>881.5</X>
-                              <Y>392.269</Y>
+                              <X>885.5</X>
+                              <Y>416.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6566,14 +6566,14 @@ https://ko-fi.com/petrasvestartas</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>845</X>
-                              <Y>402.269</Y>
-                              <W>73</W>
+                              <X>848</X>
+                              <Y>426.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>881.5</X>
-                              <Y>412.269</Y>
+                              <X>885.5</X>
+                              <Y>436.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6593,14 +6593,14 @@ https://ko-fi.com/petrasvestartas</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>845</X>
-                              <Y>422.269</Y>
-                              <W>73</W>
+                              <X>848</X>
+                              <Y>446.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>881.5</X>
-                              <Y>432.269</Y>
+                              <X>885.5</X>
+                              <Y>456.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6621,14 +6621,14 @@ https://ko-fi.com/petrasvestartas</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>845</X>
-                              <Y>442.269</Y>
-                              <W>73</W>
+                              <X>848</X>
+                              <Y>466.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>881.5</X>
-                              <Y>452.269</Y>
+                              <X>885.5</X>
+                              <Y>476.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6649,14 +6649,14 @@ https://ko-fi.com/petrasvestartas</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>845</X>
-                              <Y>462.269</Y>
-                              <W>73</W>
+                              <X>848</X>
+                              <Y>486.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>881.5</X>
-                              <Y>472.269</Y>
+                              <X>885.5</X>
+                              <Y>496.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -7629,7 +7629,7 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>574</X>
-                          <Y>457.269</Y>
+                          <Y>481.269</Y>
                           <W>104</W>
                           <H>22</H>
                         </item>

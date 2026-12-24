@@ -49,10 +49,10 @@
             <chunk name="Projection">
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
-                  <X>182</X>
+                  <X>200</X>
                   <Y>0</Y>
                 </item>
-                <item name="Zoom" type_name="gh_single" type_code="5">0.8319</item>
+                <item name="Zoom" type_name="gh_single" type_code="5">0.7875</item>
               </items>
             </chunk>
             <chunk name="Views">
@@ -5255,13 +5255,13 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>40</X>
-                          <Y>363.269</Y>
+                          <Y>383.269</Y>
                           <W>51</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>66.4373</X>
-                          <Y>373.9597</Y>
+                          <Y>393.9597</Y>
                         </item>
                       </items>
                     </chunk>
@@ -5514,13 +5514,13 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>293</X>
-                          <Y>363.269</Y>
+                          <Y>383.269</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>318.6681</X>
-                          <Y>373.851</Y>
+                          <Y>393.851</Y>
                         </item>
                       </items>
                     </chunk>
@@ -5549,11 +5549,11 @@ https://ko-fi.com/petrasvestartas</item>
                           <X>423</X>
                           <Y>257.269</Y>
                           <W>141</W>
-                          <H>104</H>
+                          <H>124</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>492</X>
-                          <Y>309.269</Y>
+                          <Y>319.538</Y>
                         </item>
                       </items>
                     </chunk>
@@ -5592,7 +5592,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>452.5</X>
+                                  <X>451</X>
                                   <Y>269.269</Y>
                                 </item>
                               </items>
@@ -5619,7 +5619,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>452.5</X>
+                                  <X>451</X>
                                   <Y>289.269</Y>
                                 </item>
                               </items>
@@ -5666,7 +5666,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>452.5</X>
+                                  <X>451</X>
                                   <Y>309.269</Y>
                                 </item>
                               </items>
@@ -5692,7 +5692,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>452.5</X>
+                                  <X>451</X>
                                   <Y>329.269</Y>
                                 </item>
                               </items>
@@ -5738,7 +5738,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>452.5</X>
+                                  <X>451</X>
                                   <Y>349.269</Y>
                                 </item>
                               </items>
@@ -5779,13 +5779,13 @@ https://ko-fi.com/petrasvestartas</item>
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>496</X>
+                                  <X>425</X>
                                   <Y>359.269</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>523.5</X>
+                                  <X>451</X>
                                   <Y>369.269</Y>
                                 </item>
                               </items>
@@ -5808,11 +5808,11 @@ https://ko-fi.com/petrasvestartas</item>
                                   <X>507</X>
                                   <Y>259.269</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>534.5</X>
-                                  <Y>284.269</Y>
+                                  <Y>289.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -5833,13 +5833,13 @@ https://ko-fi.com/petrasvestartas</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>507</X>
-                                  <Y>309.269</Y>
+                                  <Y>319.269</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>534.5</X>
-                                  <Y>334.269</Y>
+                                  <Y>349.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -5872,7 +5872,7 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>498</X>
-                          <Y>585.269</Y>
+                          <Y>605.269</Y>
                           <W>104</W>
                           <H>22</H>
                         </item>
@@ -5902,13 +5902,13 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>423</X>
-                          <Y>545.269</Y>
+                          <Y>565.269</Y>
                           <W>179</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>423.798</X>
-                          <Y>546.233</Y>
+                          <Y>566.233</Y>
                         </item>
                       </items>
                     </chunk>
@@ -5946,13 +5946,13 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>423</X>
-                          <Y>381.269</Y>
+                          <Y>401.269</Y>
                           <W>147</W>
                           <H>144</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>495</X>
-                          <Y>453.269</Y>
+                          <Y>473.269</Y>
                         </item>
                       </items>
                     </chunk>
@@ -5988,13 +5988,13 @@ https://ko-fi.com/petrasvestartas</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>425</X>
-                                  <Y>383.269</Y>
+                                  <Y>403.269</Y>
                                   <W>55</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>454</X>
-                                  <Y>393.269</Y>
+                                  <Y>413.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6018,13 +6018,13 @@ x&lt;0 max 3 points per sub-segment)</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>425</X>
-                                  <Y>403.269</Y>
+                                  <Y>423.269</Y>
                                   <W>55</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>454</X>
-                                  <Y>413.269</Y>
+                                  <Y>433.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6064,13 +6064,13 @@ x&lt;0 max 3 points per sub-segment)</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>425</X>
-                                  <Y>423.269</Y>
+                                  <Y>443.269</Y>
                                   <W>55</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>454</X>
-                                  <Y>433.269</Y>
+                                  <Y>453.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6111,13 +6111,13 @@ x&lt;0 max 3 points per sub-segment)</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>425</X>
-                                  <Y>443.269</Y>
+                                  <Y>463.269</Y>
                                   <W>55</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>454</X>
-                                  <Y>453.269</Y>
+                                  <Y>473.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6139,13 +6139,13 @@ The ORIGINAL curves are still what get placed/output.</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>425</X>
-                                  <Y>463.269</Y>
+                                  <Y>483.269</Y>
                                   <W>55</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>454</X>
-                                  <Y>473.269</Y>
+                                  <Y>493.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6190,13 +6190,13 @@ Lets rectangular parts stay at 4 orientations while freeform parts rotate freely
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>425</X>
-                                  <Y>483.269</Y>
+                                  <Y>503.269</Y>
                                   <W>55</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>454</X>
-                                  <Y>493.269</Y>
+                                  <Y>513.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6218,13 +6218,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>425</X>
-                                  <Y>503.269</Y>
+                                  <Y>523.269</Y>
                                   <W>55</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>454</X>
-                                  <Y>513.269</Y>
+                                  <Y>533.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6245,13 +6245,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>510</X>
-                                  <Y>383.269</Y>
+                                  <Y>403.269</Y>
                                   <W>58</W>
                                   <H>70</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>539</X>
-                                  <Y>418.269</Y>
+                                  <Y>438.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6272,13 +6272,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>510</X>
-                                  <Y>453.269</Y>
+                                  <Y>473.269</Y>
                                   <W>58</W>
                                   <H>70</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>539</X>
-                                  <Y>488.269</Y>
+                                  <Y>508.269</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -6318,13 +6318,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="3">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>682</X>
-                          <Y>374.269</Y>
-                          <W>162</W>
-                          <H>331</H>
+                          <Y>394.269</Y>
+                          <W>167</W>
+                          <H>353</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>754</X>
-                          <Y>446.269</Y>
+                          <X>757</X>
+                          <Y>467.538</Y>
                         </item>
                         <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                       </items>
@@ -6344,13 +6344,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>684</X>
-                              <Y>376.269</Y>
-                              <W>55</W>
+                              <Y>396.269</Y>
+                              <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>713</X>
-                              <Y>390.269</Y>
+                              <Y>410.269</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6372,13 +6372,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>684</X>
-                              <Y>404.269</Y>
-                              <W>55</W>
+                              <Y>424.269</Y>
+                              <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>713</X>
-                              <Y>418.269</Y>
+                              <Y>438.269</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6400,13 +6400,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>684</X>
-                              <Y>432.269</Y>
-                              <W>55</W>
-                              <H>28</H>
+                              <Y>452.269</Y>
+                              <W>58</W>
+                              <H>29</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>713</X>
-                              <Y>446.269</Y>
+                              <Y>466.769</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6428,13 +6428,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>684</X>
-                              <Y>460.269</Y>
-                              <W>55</W>
+                              <Y>481.269</Y>
+                              <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>713</X>
-                              <Y>474.269</Y>
+                              <Y>495.269</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6476,13 +6476,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>684</X>
-                              <Y>488.269</Y>
-                              <W>55</W>
-                              <H>28</H>
+                              <Y>509.269</Y>
+                              <W>58</W>
+                              <H>29</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>713</X>
-                              <Y>502.269</Y>
+                              <Y>523.769</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6524,14 +6524,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>769</X>
-                              <Y>376.269</Y>
-                              <W>73</W>
+                              <X>772</X>
+                              <Y>396.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>805.5</X>
-                              <Y>386.269</Y>
+                              <X>809.5</X>
+                              <Y>406.269</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6553,14 +6553,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>769</X>
-                              <Y>396.269</Y>
-                              <W>73</W>
+                              <X>772</X>
+                              <Y>416.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>805.5</X>
-                              <Y>406.269</Y>
+                              <X>809.5</X>
+                              <Y>426.269</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6582,14 +6582,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>769</X>
-                              <Y>416.269</Y>
-                              <W>73</W>
+                              <X>772</X>
+                              <Y>436.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>805.5</X>
-                              <Y>426.269</Y>
+                              <X>809.5</X>
+                              <Y>446.269</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6610,14 +6610,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>769</X>
-                              <Y>436.269</Y>
-                              <W>73</W>
-                              <H>20</H>
+                              <X>772</X>
+                              <Y>456.269</Y>
+                              <W>75</W>
+                              <H>21</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>805.5</X>
-                              <Y>446.269</Y>
+                              <X>809.5</X>
+                              <Y>466.769</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6638,14 +6638,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>769</X>
-                              <Y>456.269</Y>
-                              <W>73</W>
+                              <X>772</X>
+                              <Y>477.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>805.5</X>
-                              <Y>466.269</Y>
+                              <X>809.5</X>
+                              <Y>487.269</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6667,14 +6667,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>769</X>
-                              <Y>476.269</Y>
-                              <W>73</W>
+                              <X>772</X>
+                              <Y>497.269</Y>
+                              <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>805.5</X>
-                              <Y>486.269</Y>
+                              <X>809.5</X>
+                              <Y>507.269</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6696,14 +6696,14 @@ Use data-tree, one list of additional geometry per branch..</item>
                         <chunk name="Attributes">
                           <items count="3">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>769</X>
-                              <Y>496.269</Y>
-                              <W>73</W>
-                              <H>20</H>
+                              <X>772</X>
+                              <Y>517.269</Y>
+                              <W>75</W>
+                              <H>21</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>805.5</X>
-                              <Y>506.269</Y>
+                              <X>809.5</X>
+                              <Y>527.769</Y>
                             </item>
                             <item name="Selected" type_name="gh_bool" type_code="1">true</item>
                           </items>
@@ -6734,13 +6734,13 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>171</X>
-                          <Y>403.269</Y>
+                          <Y>423.269</Y>
                           <W>172</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>171.24</X>
-                          <Y>404.189</Y>
+                          <Y>424.189</Y>
                         </item>
                       </items>
                     </chunk>

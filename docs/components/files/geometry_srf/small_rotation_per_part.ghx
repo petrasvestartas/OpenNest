@@ -1633,13 +1633,13 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>271</X>
-                          <Y>85</Y>
+                          <Y>65</Y>
                           <W>141</W>
-                          <H>104</H>
+                          <H>124</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>340</X>
-                          <Y>137</Y>
+                          <Y>127</Y>
                         </item>
                       </items>
                     </chunk>
@@ -1672,13 +1672,13 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>273</X>
-                                  <Y>87</Y>
+                                  <Y>67</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>300.5</X>
-                                  <Y>97</Y>
+                                  <X>299</X>
+                                  <Y>77</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1724,13 +1724,13 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>273</X>
-                                  <Y>107</Y>
+                                  <Y>87</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>300.5</X>
-                                  <Y>117</Y>
+                                  <X>299</X>
+                                  <Y>97</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1771,13 +1771,13 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>273</X>
-                                  <Y>127</Y>
+                                  <Y>107</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>300.5</X>
-                                  <Y>137</Y>
+                                  <X>299</X>
+                                  <Y>117</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1797,13 +1797,13 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>273</X>
-                                  <Y>147</Y>
+                                  <Y>127</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>300.5</X>
-                                  <Y>157</Y>
+                                  <X>299</X>
+                                  <Y>137</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1843,13 +1843,13 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>273</X>
-                                  <Y>167</Y>
+                                  <Y>147</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>300.5</X>
-                                  <Y>177</Y>
+                                  <X>299</X>
+                                  <Y>157</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1889,14 +1889,14 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>344</X>
-                                  <Y>187</Y>
+                                  <X>273</X>
+                                  <Y>167</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>371.5</X>
-                                  <Y>197</Y>
+                                  <X>299</X>
+                                  <Y>177</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1916,13 +1916,13 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>355</X>
-                                  <Y>87</Y>
+                                  <Y>67</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>382.5</X>
-                                  <Y>112</Y>
+                                  <Y>97</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1943,13 +1943,13 @@ Data-tree: one branch per surface (branch i -&gt; surface i). Use the +/- on the
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>355</X>
-                                  <Y>137</Y>
+                                  <Y>127</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                                   <X>382.5</X>
-                                  <Y>162</Y>
+                                  <Y>157</Y>
                                 </item>
                               </items>
                             </chunk>
