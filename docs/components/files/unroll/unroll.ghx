@@ -21,10 +21,9 @@
       </items>
       <chunks count="5">
         <chunk name="DocumentHeader">
-          <items count="6">
+          <items count="5">
             <item name="DocumentID" type_name="gh_guid" type_code="9">28701b44-8746-4f44-aaa8-c7ed65acd720</item>
             <item name="Preview" type_name="gh_string" type_code="10">Shaded</item>
-            <item name="PreviewFilter" type_name="gh_string" type_code="10">Selection</item>
             <item name="PreviewMeshType" type_name="gh_int32" type_code="3">1</item>
             <item name="PreviewNormal" type_name="gh_drawing_color" type_code="36">
               <ARGB>100;150;0;0</ARGB>
@@ -8904,7 +8903,7 @@
                       <items count="6">
                         <item name="Description" type_name="gh_string" type_code="10">Rotates objects by t in radians until Math.Pi and takes one with min bounding box</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">76a3176f-24f6-484a-8b0a-33014789167f</item>
-                        <item name="Name" type_name="gh_string" type_code="10">tolerabce</item>
+                        <item name="Name" type_name="gh_string" type_code="10">tolerance</item>
                         <item name="NickName" type_name="gh_string" type_code="10">t</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">true</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
