@@ -89,9 +89,9 @@ OPTIONS = [
         c="NpParams.pole_max", cpp="poles=0", small="pole_max=16", cs="Poles=0", py="pole_max=16", gh="poles=48", rhino="s_colPoles=48"),
     row(P, "Compact", "Last step: 0 off, 1 down and left, 2 in several directions", "harmless", "2 in Python, MCP and the simple C++ struct.",
         c="NpParams.final_compact", cpp="compact=1", small="final_compact=2", cs="Compact=1", py="final_compact=2", gh="compact=1", rhino="s_colCompact=1"),
-    row(P, "Fit", "0 all parts on few sheets, 1 one sheet, the other parts are left out, 2 all sheets at once, 3 group and fill", "trap",
-        "The Rhino command starts with one sheet (its list begins with it; position 0 stands for 1), so parts are left out until AllParts is chosen. MCP: 0.",
-        c="NpParams.fit_mode", cpp="fit=0", small="fit_mode=0", cs="Fit=0", py="fit_mode=0", gh="fit=0", rhino="s_colFit=0"),
+    row(P, "Fit", "0 all parts on few sheets, 1 one sheet, the other parts are left out, 2 all sheets at once, 3 group and fill", "intended",
+        "The list of the Rhino command begins with OneSheet, so position 1 stands for 0. MCP: 0.",
+        c="NpParams.fit_mode", cpp="fit=0", small="fit_mode=0", cs="Fit=0", py="fit_mode=0", gh="fit=0", rhino="s_colFit=1"),
     row(P, "Simplify", "Model units, 0 = the engine decides", "intended", EXPERT, c="NpParams.simplify_tolerance", small="simplify_tolerance=0.0", py="simplify_tolerance=0.0"),
     row(P, "Threads", "For Fit 3. 0 = 4.", "intended", "Without an option 4. MCP limits all threads.", c="NpParams.n_threads", py="n_threads=0", mcp="threads=2"),
 

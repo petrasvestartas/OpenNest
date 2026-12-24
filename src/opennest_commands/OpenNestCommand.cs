@@ -26,7 +26,7 @@ namespace opennest_commands
     {
         public override string EnglishName => "OpenNest";
 
-        // ---- sticky option state (defaults as in Grasshopper, but for Rotations of NFP, 4 there, and Fit, all parts there) ----
+        // ---- sticky option state (defaults as in Grasshopper, but for Rotations of NFP, 4 there) ----
         static int s_engine = 0;        // position in Engines
         const int NFP = 0, COLLISION = 1, CONSTRUCTIVE = 2;
         // OpenNest2, OpenNestCollision, OpenNestConstructive in Grasshopper
@@ -42,7 +42,7 @@ namespace opennest_commands
         const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
         // Rhino options have no tooltip, so this is printed when InputOrder is chosen.
         const string InputOrderHelp = "InputOrder: " + opennest_2.PartOrders.Info + "\nThe parts are supplied in the order they were picked in.";
-        static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 0;   // s_colFit: position in Fits
+        static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 1;   // s_colFit: position in Fits
         static readonly string[] Fits = { "OneSheet", "AllParts", "GlobalBinPack", "GroupAndFill" };
         static readonly int[] FitModes = { 1, 0, 2, 3 };   // fit_mode of the engine
         static int s_conRot = 8, s_conSeed = 100, s_conThreads = 2, s_conHoles = 1;

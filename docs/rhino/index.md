@@ -55,7 +55,7 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 | **Poles** | 48 | Inscribed circles per part for collision tests; more = cleaner pack, slower. |
 | **ElementHoles** | Fill | Nest small parts into larger parts' holes (Off / Fill / FillFirst). |
 | **Compact** | BottomLeft | Post‑pack tightening slide (Off / BottomLeft / Multi). |
-| **Fit** | OneSheet | OneSheet = fill a single sheet (overflow placed outside); AllParts = use as many sheets as needed; GlobalBinPack and GroupAndFill: see [Fit](../components/sheets_and_clearance.md#fit). |
+| **Fit** | AllParts | AllParts = use as many sheets as needed; OneSheet = fill a single sheet (overflow placed outside); GlobalBinPack and GroupAndFill: see [Fit](../components/sheets_and_clearance.md#fit). |
 
 ### Constructive
 
