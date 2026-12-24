@@ -69,7 +69,6 @@ def main(path):
                 countries[country] += n
                 known += 1
     everybody = sum(users.values())
-    month = "January February March April May June July August September October November December".split()[int(last[5:7]) - 1]
 
     page = DOCS / "index.md"
     text = page.read_text(encoding="utf-8")
