@@ -7,16 +7,18 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [2.109.5.0] - 2026-12-24
-- OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
+## [Unreleased]
 - OpenNestCollision makes 4 instead of 12 attempts per iteration: the same density in less than half of the processor time (19 test jobs,
   5 or 6 seeds each). More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.
   The same seed gives another layout than in 2.109.
+- Tidy keeps the rotation limit of every part. In rare layouts with slightly crooked parts, a part limited to half turns got a quarter turn.
+
+## [2.109.5.0] - 2026-12-24
+- OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
 - OpenNestCollision: on long strips the final compaction could leave two parts overlapping by a few thousandths of a unit (measured:
   0.0044 on a strip 1000 high and 4700 long). The outlines it tested now stay exactly those of the positions it returns.
 - Tidy (all three solvers): beside a long part, a sharp corner of a neighbour could end up inside it (measured: 0.11 on parts 5900 long).
   Such moves are now refused.
-- Tidy keeps the rotation limit of every part. In rare layouts with slightly crooked parts, a part limited to half turns got a quarter turn.
 - Tidy ends by its amount of work, no longer after one second. On a busy computer the same seed now gives the same layout. Usually it
   takes a few tenths of a second, on large jobs up to two. OpenNest2 with a time limit still ends it by the clock.
 
