@@ -2,7 +2,6 @@
 
 import json
 import math
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -18,7 +17,7 @@ from opennest_mcp.job import Sheet
 from opennest_mcp.job import rectangle
 from opennest_mcp.proto import opennest_session_pb2 as pb
 
-SERVICE_EXAMPLE = Path(__file__).parents[2] / "src/opennest_service/examples/clearance_session.pb"
+EXAMPLE = Path(__file__).parent / "data/clearance_session.pb"
 
 
 def layout_file(tmp_path):
@@ -77,9 +76,8 @@ def test_groups_transforms_settings_and_unknown_things(tmp_path, flat):
     assert "1 x meshes" in text and "1 x breps" in text and "open curve" in text and not a.problems
 
 
-@pytest.mark.skipif(not SERVICE_EXAMPLE.exists(), reason="only in the repository")
-def test_file_written_by_the_service():
-    d = drawing.read(SERVICE_EXAMPLE)
+def test_file_written_by_another_program():
+    d = drawing.read(EXAMPLE)
     a = drawing.arrange(d)
     assert not a.problems and len(a.parts) == 23 and len(a.sheets) == 3
     assert sum(len(p.holes) for p in a.parts) == 2 and all(len(s.holes) == 1 for s in a.sheets)
@@ -122,20 +120,6 @@ def test_session_py_reads_our_file_and_we_read_its_file(tmp_path):
     assert [p.name for p in a.parts] == ["plate"] and a.sheets[0].size == pytest.approx((100, 50))
     x0, y0, _, _ = a.parts[0].polygon().bounds
     assert (x0, y0) != pytest.approx((0, 0))
-
-
-@pytest.mark.skipif("OPENNEST_SERVICE_BIN" not in os.environ, reason="set OPENNEST_SERVICE_BIN to the built opennest_service")
-def test_service_reads_our_file(tmp_path):
-    """The service takes a drawing with a group `sheets`, which is how a job looks. Our reader and theirs must agree."""
-    (tmp_path / "in.pb").write_bytes(small_session(False).SerializeToString())
-    subprocess.run([os.environ["OPENNEST_SERVICE_BIN"], "--session-to-job", tmp_path / "in.pb", tmp_path / "out.json"], check=True, capture_output=True)
-    job = json.loads((tmp_path / "out.json").read_text())
-    ours = drawing.arrange(drawing.read(tmp_path / "in.pb"))
-    assert job["spacing"] == 3 and job["margin"] == 4
-    assert [p["id"] for p in job["parts"]] == ["plate"]
-    theirs = [tuple(p) for p in job["parts"][0]["outer"]]
-    assert [v for p in theirs for v in p] == pytest.approx([v for p in ours.parts[0].outline for v in p])
-    assert len(job["parts"][0]["holes"]) == len(ours.parts[0].holes) == 1 and len(job["sheets"]) == 1
 
 
 def test_turn_is_kept(tmp_path):

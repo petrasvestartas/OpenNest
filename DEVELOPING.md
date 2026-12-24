@@ -40,8 +40,7 @@ do not change or remove existing ones.
 | `src/nest_spectral_cpp` | `nest_spectral.dll` — 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). Vendored header-only pocketfft; CPU by default, optional cuFFT backend with `-DNEST_SPECTRAL_CUDA=ON`. C++17. C ABI in `nest_spectral_capi.{h,cpp}`. |
 | `src/nest_constructive_cpp` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNestConstructive` component). C++17. C ABI in `include/nest_constructive.h`. |
 | `src/opennest_core` | The shared core described above. No library of its own: its sources are compiled into `nfp_nest`. C ABI in `on_core_capi.h`, tests in `tests/core_test.py`. |
-| `src/opennest_job` | `opennest_job` — command-line worker, JSON in and out, on top of `nest_physics`. See [Command line and web service](docs/api/web_service.md). |
-| `src/opennest_service` | Web page, HTTP API and job queue (Rust) that run `opennest_job`. |
+| `src/opennest_job` | `opennest_job` — command-line worker, JSON in and out, on top of `nest_physics`. See [Command line](docs/api/command_line.md). |
 | `src/opennest_2` | `opennest_2.gha` — the C# **Grasshopper 1** plug-in (components) + the shared nesting/`nest_geo`/`nest_sheets` logic the other managed projects reuse. |
 | `src/opennest_commands` | `opennest_commands.rhp` — the **Rhino command** plug-in (`OpenNest` command). Reuses `opennest_2` via a project reference. |
 | `src/opennest_gh2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 only). Built against the released Grasshopper 2 SDK. |
@@ -112,7 +111,7 @@ cmake --build src/nest_spectral_cpp/build --config Release
 
 ### Linux (GCC)
 
-There is no Rhino for Linux, but the engines build there. This is useful for tests, for `compas_nest` and for the web service:
+There is no Rhino for Linux, but the engines build there. This is useful for tests and for `compas_nest`:
 
 ```bash
 cmake -S src/opennest_cpp     -B build/nfp     -DCMAKE_BUILD_TYPE=Release
@@ -230,7 +229,6 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 | Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
 | Input order, strict | `python src/opennest_cpp/tests/strict_order_test.py <nfp_nest>` |
 | `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |
-| Web service (Rust) | `cargo test --manifest-path src/opennest_service/Cargo.toml` |
 | Grasshopper 2 plug-in: ids, icons, rules for opening Grasshopper 1 files | `dotnet run -c Release --project tools/gh2_test/gh2_test.csproj` |
 | Documentation | `python tools/check_docs.py`, then `mkdocs build --strict` |
 
@@ -251,9 +249,6 @@ cmake -S examples -B examples/build
 cmake --build examples/build --config Release
 cmake --build examples/build --target run_examples --config Release
 ```
-
-The web service has an end-to-end test, `src/opennest_service/tests/e2e.py`. It needs a running service: see
-[Command line and web service](docs/api/web_service.md).
 
 > **What the tests do not cover**
 >

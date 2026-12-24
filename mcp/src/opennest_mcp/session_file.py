@@ -1,6 +1,6 @@
 """Session files (.pb): the format of session_py, session_rust, laika_cpp and their viewer.
 
-The convention is that of the OpenNest web service (src/opennest_service/README.md). Closed polylines are outlines,
+Closed polylines are outlines,
 those under a tree group named `sheets` are the sheets, all others are parts, a polyline inside another one is its
 hole. Transforms are applied and z is dropped. A result has one group per sheet in use, `sheet 1`, `sheet 2`, ...,
 with the outline `sheet`, the areas `keep-out` and the parts `<name> #<copy>`, copies counted from 0.

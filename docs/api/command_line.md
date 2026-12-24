@@ -1,11 +1,6 @@
-# Command line and web service
+# Command line
 
-OpenNest without Rhino, with the collision solver. Both programs are built from source.
-
-| Program | What it is |
-| --- | --- |
-| [`opennest_job`](https://github.com/petrasvestartas/OpenNest/tree/main/src/opennest_job) | Command-line worker: one JSON job in, one JSON result out |
-| [`opennest_service`](https://github.com/petrasvestartas/OpenNest/tree/main/src/opennest_service) | Web page and HTTP API for one user, with a job queue. It runs `opennest_job` for every job. |
+OpenNest without Rhino, with the collision solver: one JSON job in, one JSON result out. Built from source.
 
 ## opennest_job
 
@@ -92,28 +87,3 @@ Unknown keys are refused, so a typing error cannot go unnoticed. The
 
 Use `-` as file name to read the job from standard input or write the result to standard output.
 Exit codes: `0` finished, `1` error, `2` wrong usage, `124` stopped early.
-
-## opennest_service
-
-A small web server (Rust) for one user with one password. You upload a drawing, set spacing, margin, strategy and time,
-and watch the layout improve in the browser. The drawing is a session file (`.pb`); the API also accepts the JSON job above.
-
-```sh
-cd src/opennest_service && cargo build --release
-OPENNEST_PASSWORD=choose-something-long \
-  OPENNEST_JOB_BIN=../../build/opennest_job/opennest_job ./target/release/opennest_service
-```
-
-Then open `http://localhost:8080`. Send a JSON job from a script like this:
-
-```sh
-curl -X POST http://localhost:8080/api/jobs \
-  -H "Authorization: Bearer choose-something-long" -H "Content-Type: application/json" \
-  --data @../opennest_job/examples/small.json
-```
-
-The answer contains the job id. `GET /api/jobs/{id}` gives the status and `GET /api/jobs/{id}/result` the result JSON.
-Anyone who has a job id can read that job, so share it only with people who may see the drawing.
-
-All settings, the session file format, the full API and how to run it on a server are in the
-[README](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_service/README.md).

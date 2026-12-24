@@ -1,8 +1,7 @@
 # opennest_job
 
-Headless OpenNest worker: one JSON job in, one JSON result out. It is the compute half of the planned
-OpenNest web service: an API queues jobs, and a worker runs `opennest_job` once per job (in a container),
-streams its progress events to the browser and returns the result.
+Headless OpenNest worker: one JSON job in, one JSON result out. It runs on its own from the command line
+or a script and can write progress events.
 
 It links the `nest_physics` solver directly (`../nest_physics_cpp/nest_physics_capi.cpp` is compiled into
 the executable): the same C ABI the Grasshopper components call, standard library and threads only, so the

@@ -7,6 +7,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- The web service for uploading jobs in a browser is removed. The command-line tool `opennest_job` stays.
+
 ## [2.109.3.0] - 2026-12-24
 - C++ helper `opennest.hpp`: `add_part(outline, copies)` for parts without holes; `opennest_nfp` tries 4 directions per part unless set
   otherwise, as in C#.

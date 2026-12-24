@@ -89,7 +89,6 @@ Grasshopper, UI, drawing, web).
 ## 6. Outside C#
 
 - `opennest_job`: C++ already.
-- `opennest_service`: Rust web service that starts `opennest_job`; web page in JavaScript. Serving, stays.
 - `tools/bench3dm`: offline research and validation. Anything promoted to the product must be
   rewritten in C++.
   `rhino_sampling.py` mirrors `curve_sampling.cs` (660 lines) and can call the C ABI once ported.

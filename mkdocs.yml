@@ -158,7 +158,7 @@ nav:
           - "08 Text": api/python/08_text.md
           - "09 Multi-sheet": api/python/09_multi_sheet.md
       - "C API reference": api/reference.md
-      - "Command line and web service": api/web_service.md
+      - "Command line": api/command_line.md
       - "Build from source": developing.md
       - "Credits": references.md
 
