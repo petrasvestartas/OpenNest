@@ -37,6 +37,11 @@ static void geometry() {
     CHECK(close_narrow_concavities(spike, ShapeModifyMode::Inflate, {1.0f, 0.1f}).area >= spike.area);
     // (jagua-rs) edges that collapse under rounding are removed; a dense run is thinned, not deleted
     CHECK(remove_short_edges({{0, 0}, {100, 0}, {100, 100}, {50.00001f, 100}, {50, 100}, {0, 100}, {0, 1e-6f}}).size() == 5);
+    // a sliver that loses its inside with its short edge stays as it was: "no pole found" ended the whole nest
+    SourceShape sliver;
+    sliver.shape = poly({{0, 0}, {1000, 0}, {1000, 0.0009f}, {500, 0.00001f}});
+    CHECK(remove_short_edges(sliver.shape.vertices).size() == 3);
+    CHECK(sliver.convert_to_internal().n_vertices() == 4);
 }
 
 static void parts() {
