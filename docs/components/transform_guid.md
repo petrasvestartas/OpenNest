@@ -1,6 +1,6 @@
 # Transform Object
 
-Moves or turns the Rhino object itself. It keeps its layer, name and colour.
+Adds a moved copy of the Rhino object, with its layer, name and colour. The original stays.
 
 --8<-- "player_transform_object.html"
 
@@ -10,7 +10,7 @@ Moves or turns the Rhino object itself. It keeps its layer, name and colour.
 | --- | --- | --- | --- |
 | **Guid** | Generic | item | The Rhino object |
 | **Transform** | Transform | item | What to do with it, for example from a solver or Move |
-| **Run** | Boolean | item | True = apply it at **every** solution. Use a Button, not a Toggle. |
+| **Run** | Boolean | item | True = add the copy. Grasshopper 1 adds one at **every** solution: use a Button, not a Toggle. |
 
 <div class="files" markdown>
 
