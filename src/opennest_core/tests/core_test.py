@@ -244,6 +244,62 @@ def clearance():
     check(lib.on_clearance_ring(4, square, D(6), 1, D(0), 100, out) == 0, "a hole smaller than the clearance is gone")
 
 
+class SheetSource(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("offcuts", "sheets", "count", "as_drawn")] + [("gap_x", D), ("gap_y", D), ("row_count_count", C.c_int), ("reserved", C.c_int)]
+
+
+def sheet_supply():
+    """The number of sheets was left empty: enough of them, and none on another one."""
+    def supply(sheets, parts, copies, strict=0):
+        about = C.c_int()
+        n = lib.on_sheet_supply(len(sheets), dbl([v for s in sheets for v in s]), dbl([1.0] * len(sheets)), len(parts),
+                                dbl([v for p in parts for v in p]), ints(copies), strict, 100, C.byref(about))
+        return n, about.value
+    check(supply([(100, 100)], [(40, 40)], [20])[0] == 100, "sheet supply: 100 while the parts need clearly less")
+    check(supply([(100, 100)], [(60, 60)], [300])[0] >= 300, "sheet supply: a sheet for every part that needs one")
+    check(supply([(100, 100), (50, 50)], [(60, 60)], [300])[0] >= 600, "sheet supply: rounds of sheets of which only one is large enough")
+
+    def places(kept, sources):
+        rings, info, rows = [box for box in kept], [], []
+        for offcuts, sheets, count, drawn, gap, row in sources:
+            rings += offcuts + sheets
+            rows += row
+            info.append(SheetSource(len(offcuts), len(sheets), count, drawn, gap, gap, len(row), 0))
+        xy = [c for x, y, w, h in rings for c in (x, y, x + w, y, x + w, y + h, x, y + h)]
+        need = sum(s.offcuts + max(s.sheets, s.count) for s in info)
+        out = dbl([0.0] * 2 * need)
+        call = lambda room: lib.on_sheet_places(len(kept), len(info), (SheetSource * len(info))(*info), ints(rows), ints([4] * len(rings)), dbl(xy), room, out)
+        assert call(need - 1) == -need and call(need) == need
+        boxes, at = list(kept), 0
+        for offcuts, sheets, count, *_ in sources:
+            for i in range(len(offcuts) + max(len(sheets), count)):
+                x, y, w, h = offcuts[i] if i < len(offcuts) else sheets[(i - len(offcuts)) % len(sheets)]
+                boxes.append((x + out[2 * at], y + out[2 * at + 1], w, h))
+                at += 1
+        return boxes
+
+    def apart(boxes):
+        return all(a[0] + a[2] <= b[0] + 1e-6 or b[0] + b[2] <= a[0] + 1e-6 or a[1] + a[3] <= b[1] + 1e-6 or b[1] + b[3] <= a[1] + 1e-6
+                   for i, a in enumerate(boxes) for b in boxes[:i])
+    one = places([], [([], [(10, 20, 100, 50)], 4, 0, 5, [])])
+    check([b[:2] for b in one] == [(10, 20), (115, 20), (220, 20), (325, 20)], "sheet places: one sheet is repeated to the right")
+    drawn = places([], [([], [(500, 0, 100, 100), (0, 40, 80, 80)], 4, 1, 5, [])])
+    check([b[0] for b in drawn] == [500, 0, 605, 710], "sheet places: sheets stay as drawn, copies right of all of them")
+    rnd, wrong = random.Random(8), 0
+    for _ in range(300):
+        box = lambda: (rnd.choice((0, 0, 105, rnd.uniform(-900, 900))), rnd.choice((0, -200, rnd.uniform(-400, 400))), rnd.uniform(20, 200), rnd.uniform(20, 200))
+        clear = lambda n: next(b for b in ([box() for _ in range(n)] for _ in iter(int, 1)) if apart(b))
+        sources = []
+        for _ in range(rnd.randint(1, 3)):
+            sheets = clear(rnd.randint(1, 3))
+            if len(sheets) == 1:
+                sources.append(([], sheets, rnd.randint(1, 12), 0, rnd.choice((0, 5)), rnd.choice(([], [1], [2, 3]))))
+            else:
+                sources.append((sheets[:1], sheets[1:], rnd.randint(1, 12), 1, rnd.choice((0, 5)), rnd.choice(([], [2]))))
+        wrong += not apart(places(clear(rnd.randint(0, 2)), sources))
+    check(wrong == 0, f"sheet places: 300 random sets of sheets, none on another one ({wrong} wrong)")
+
+
 def layouts():
     rnd, got = random.Random(6), {}
     dx, dy = dbl([0.0] * 9), dbl([0.0] * 9)
@@ -627,6 +683,7 @@ def same(a, b):
 
 
 def stored_values():
+    sheet_supply()
     got = {**rings_and_curves(), **layouts(), **jobs()}
     if "--update" in sys.argv:
         EXPECTED.write_text("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in got.items()) + "\n}\n")

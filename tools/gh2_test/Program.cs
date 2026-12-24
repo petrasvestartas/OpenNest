@@ -81,6 +81,11 @@ internal static class Program
                 .Concat(Late(code, "access\\.Set\\w+(?:<[^>]*>)?|access\\.AccessOut", saved.Outputs, "OutputCount")).Select(p => saved.Class + ": " + p);
         }).Concat(new[] { "Tree", "Items" }.Where(name => !Regex.IsMatch(source["NestGh2Util"], " " + name + "<T>\\(IDataAccess[^)]*\\)\\s*\\{[^}]*?!Has\\(access, input\\)")).Select(name => "NestGh2Util." + name + " does not ask whether the input exists")));
 
+        // An empty number of sheets means as many as the parts need. A preset would be saved in the file as if it were typed.
+        Check("the number of sheets has no preset, and the solvers make the sheets", new[] { "SheetsComponent", "InputComponents" }
+            .Where(f => Regex.IsMatch(source[f], "AddInteger\\(\"Copies\", \"C\", \"Total[^;]*\\.Set\\(")).Select(f => f + ": Copies has a preset")
+            .Concat(source["NestComponentBase"].Contains("nest_sheets.for_nest(") ? new string[0] : new[] { "NestComponentBase does not call nest_sheets.for_nest" }));
+
         // Geometry referenced from Rhino has its id as meta data, so a plain Guid of an input misses it.
         Check("ids of Rhino objects are read from the meta data too", source.SelectMany(f => Regex.Matches(f.Value, "(?:access\\.Get\\w+|NestGh2Util\\.(?:Tree|Items|All|First))(?:<Guid>)?\\([^;\\n]*?(?:out (?:Tree<|Pear<)?Guid\\b)|(?:All|Items|First)<Guid>")
             .Select(m => f.Key + ": " + m.Value)));

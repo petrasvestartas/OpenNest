@@ -45,11 +45,13 @@ namespace OpenNestCore
         // Batch b nests on sheet set b. Further batches get copies of the last set, see BatchMove.
         public void AddSheets(int set, nest_sheets sheets)
         {
-            foreach (Polyline[] sheet in Usable(sheets))
+            List<Polyline[]> usable = Usable(sheets);
+            for (int s = 0; s < usable.Count; s++)
             {
                 int[] sizes;
-                double[] xyz = Rings(sheet, out sizes);
-                Require(CoreNative.on_nest_add_sheet(handle, set, sizes.Length, sizes, xyz));
+                double[] xyz = Rings(usable[s], out sizes);
+                Require(sheets.is_spare(s) ? CoreNative.on_nest_add_spare_sheet(handle, set, sizes.Length, sizes, xyz)
+                                           : CoreNative.on_nest_add_sheet(handle, set, sizes.Length, sizes, xyz));
             }
         }
 

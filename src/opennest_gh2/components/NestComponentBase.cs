@@ -195,7 +195,7 @@ namespace opennest_gh2.components
             var inputs = new Inputs { Geometry = parts.Count == 1 ? parts[0] : nest_geo.Merge(parts) };
             if (Choice(options, "batch") != 0) inputs.Batches = OpenNestCore.NestJob.BatchRanges(parts, out inputs.Batch, out inputs.Local);
             if (inputs.Batches < 2) { inputs.Batches = 0; inputs.Batch = inputs.Local = null; }
-            inputs.Sheets = inputs.Batches > 0 ? sheets.Select(nest_sheets.Merge).ToList() : new List<nest_sheets> { nest_sheets.Merge(sheets.SelectMany(b => b)) };
+            inputs.Sheets = nest_sheets.for_nest(sheets, parts, inputs.Batches, NestOptionCatalog.Strict(options));
             string note = nest_lib.NestMessages.Branches(inputs.Batches, sheets.Count, inputs.Geometry.by_thickness);
             if (note != null) access.AddWarning("Branches", note);
             note = nest_lib.NestMessages.OffcutsTwice(inputs.Batches, sheets.Count, inputs.Sheets.LastOrDefault()?.offcuts ?? 0);
@@ -337,7 +337,7 @@ namespace opennest_gh2.components
                 Transforms = NestGh2Util.ByPath(moves),
                 SheetIds = NestGh2Util.ByPath(ids),
                 Attributes = NestGh2Util.ByPath(attributes),
-                LeftOut = nest_lib.NestMessages.LeftOut(sheetIds)
+                LeftOut = nest_lib.NestMessages.LeftOut(sheetIds, inputs.Sheets.Any(s => s.counted))
             };
         }
 

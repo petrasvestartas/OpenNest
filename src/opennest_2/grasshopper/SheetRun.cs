@@ -21,7 +21,11 @@ namespace opennest_2
         protected readonly NestJob _job = new NestJob();
         protected volatile bool _stop;
         private readonly List<List<Polyline[]>> _sheetSets = new List<List<Polyline[]>>();
+        private List<nest_rhino_lib.nest_sheets> _given;
         private nest_rhino_lib.nest_geo _geo;
+
+        // The user gave the number of sheets, so parts can be left out for want of them.
+        public bool SheetsCounted { get { return _given.Any(s => s.counted); } }
 
         public volatile int CurBatch = 0;                // which batch is solving now (for the progress label)
         public int BatchCount { get; private set; }
@@ -65,6 +69,7 @@ namespace opennest_2
                           IList<int> input_ranks = null)
         {
             _geo = geo;
+            _given = sheetSets;
             BatchCount = Math.Max(1, batchCount);
             for (int s = 0; s < sheetSets.Count; s++)
             {
@@ -111,9 +116,14 @@ namespace opennest_2
             if (_sheetOutlines != null) return _sheetOutlines;
             var outlines = new List<Polyline>();
             for (int b = 0; b < BatchCount; b++)
-                foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
-                    foreach (Polyline ring in sheet)
-                        if (ring != null) outlines.Add(NestJob.Moved(ring, _job.BatchMove(b)));
+            {
+                int set = Math.Min(b, _sheetSets.Count - 1);
+                Vector3d move = _job.BatchMove(b);
+                for (int s = 0; s < _sheetSets[set].Count; s++)
+                    if (!_given[set].is_unlikely(s))
+                        foreach (Polyline ring in _sheetSets[set][s])
+                            if (ring != null) outlines.Add(NestJob.Moved(ring, move));
+            }
             _sheetOutlines = outlines;
             return outlines;
         }

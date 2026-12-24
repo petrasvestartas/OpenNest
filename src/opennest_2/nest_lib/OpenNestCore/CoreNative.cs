@@ -84,6 +84,20 @@ namespace OpenNestCore
                                                int row_count_count, int[] row_counts, int count, double[] out_dx,
                                                double[] out_dy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_grid_clear(int source_count, double[] widths, double[] heights, double gap_x,
+                                                     int row_count_count, int[] row_counts, int count, double[] out_dx,
+                                                     double[] out_dy);
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SheetSource
+        {
+            public int offcuts, sheets, count, as_drawn;
+            public double gap_x, gap_y;
+            public int row_count_count, reserved;
+        }
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_places(int kept, int source_count, SheetSource[] sources, int[] row_counts,
+                                                 int[] ring_sizes, double[] xy, int max_out, double[] out_moves);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_oriented_box(int n, double[] xyz, double[] plane, int plane_ok, double[] out_xyz);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_pack_boxes(double[] bin, int n, double[] boxes, int tilt, int shuffles, int max_bins,
@@ -91,6 +105,9 @@ namespace OpenNestCore
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_sheet_copies(double part_area, double sheet_area);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_supply(int sheet_count, double[] sheet_boxes, double[] sheet_fill, int part_count,
+                                                 double[] part_boxes, int[] copies, int strict, int at_least, out int out_expected);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_overflow_row(double[] sheets_box, int count, double[] part_boxes, double[] out_moves);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
@@ -277,6 +294,8 @@ namespace OpenNestCore
         public static extern int on_batch_ranges(int branch_count, int[] groups_per_branch, int[] out_batch, int[] out_local);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_add_sheet(JobHandle job, int set, int ring_count, int[] ring_sizes, double[] xyz);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_add_spare_sheet(JobHandle job, int set, int ring_count, int[] ring_sizes, double[] xyz);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_add_group(JobHandle job, int batch, int ring_count, int[] ring_sizes,
                                                    double[] xyz, int copies, int rotations, int rank);

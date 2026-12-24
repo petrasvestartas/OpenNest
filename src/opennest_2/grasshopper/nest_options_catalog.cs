@@ -70,6 +70,8 @@ namespace opennest_2
 
         // Value of a number row, and the number a choice row stands for.
         public static double Number(List<NestOption> options, string key) => options.Find(o => o.Key == key).Value;
+        // Input Order is Strict; OpenNestCollision has no such option.
+        public static bool Strict(List<NestOption> options) => options.Exists(o => o.Key == "input_order") && Token(options, "input_order") == (int)PartOrder.Strict;
         public static int Token(List<NestOption> options, string key)
         {
             NestOption option = options.Find(o => o.Key == key);
