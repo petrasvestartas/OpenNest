@@ -8,6 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNestCollision: with sheets of a curved outline and more parts than fit, the solver could stop with an error and place nothing.
+  It now places what fits.
+- C++ helper `opennest.hpp`: `poll()` before the first layout no longer counts all parts as placed.
 - Examples: the Grasshopper 2 files show their result in Rhino as soon as they are solved; they were stored with the preview off. Two new
   zips with the key examples for Grasshopper 1 and 2.
 
