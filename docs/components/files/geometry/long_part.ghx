@@ -117,13 +117,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>122</X>
-                          <Y>86</Y>
+                          <Y>42</Y>
                           <W>100</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>172</X>
-                          <Y>96</Y>
+                          <Y>52</Y>
                         </item>
                       </items>
                     </chunk>
@@ -176,7 +176,7 @@
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>55</X>
-                          <Y>126</Y>
+                          <Y>82</Y>
                           <W>167</W>
                           <H>20</H>
                         </item>
@@ -1438,7 +1438,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>40</X>
-                          <Y>206</Y>
+                          <Y>492</Y>
                           <W>182</W>
                           <H>20</H>
                         </item>
@@ -3181,7 +3181,7 @@ The part does not fit and stays outside.</item>
                       <items count="4">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>789</X>
-                          <Y>303.5</Y>
+                          <Y>389</Y>
                           <W>270</W>
                           <H>90</H>
                         </item>

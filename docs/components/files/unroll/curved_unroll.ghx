@@ -50,7 +50,7 @@
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
                   <X>180</X>
-                  <Y>185</Y>
+                  <Y>172</Y>
                 </item>
                 <item name="Zoom" type_name="gh_single" type_code="5">1</item>
               </items>
@@ -718,7 +718,7 @@
                       <items count="4">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>371</X>
-                          <Y>120</Y>
+                          <Y>147</Y>
                           <W>330</W>
                           <H>90</H>
                         </item>

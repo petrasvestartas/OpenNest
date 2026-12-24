@@ -5454,13 +5454,13 @@ https://ko-fi.com/petrasvestartas</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>293</X>
-                          <Y>323.269</Y>
+                          <Y>259.269</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>318.3282</X>
-                          <Y>333.3804</Y>
+                          <Y>269.3804</Y>
                         </item>
                       </items>
                     </chunk>

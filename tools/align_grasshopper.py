@@ -284,7 +284,7 @@ def covered(spot, lines, nodes):
         ends, high, low = (ma or a, mb or b), min(p[1], q[1]) - CLEAR, max(p[1], q[1]) + CLEAR
         between = [t for t in solid if t[0] not in ends and t[1] < q[0] and t[1] + t[0].box[2] > p[0] and t[2] < low and t[2] + t[0].box[3] > high]
         if between:
-            way = curve(p, q)
+            way = curve(p, q, 16 + int(abs(q[1] - p[1]) / 5))
             out += [(w, n) for n, x, y in between
                     if any(x - 4 < u < x + n.box[2] + 4 and y - CLEAR < v < y + n.box[3] + CLEAR for u, v in way)]
     return out
@@ -311,7 +311,58 @@ def place(nodes, lines):
         if not best:
             break
         value, spot, column = best
-    return spot
+    for _ in range(2):
+        for c in column:
+            now = level_with_ports(c, spot, lines)
+            if len(covered(now, lines, nodes)) <= len(covered(spot, lines, nodes)):
+                spot = now
+    low = min(y for _, y in spot.values())
+    return {n: (x, y - low) for n, (x, y) in spot.items()}
+
+
+def level_with_ports(c, spot, lines):
+    """Moves the inputs and results of a column level with the port of their wire where there is room. Those of one component stay
+    together with equal gaps; components stay where they are."""
+    goal = {n: [spot[b][1] + yb - ya for a, ya, b, yb, _ in lines if a is n] + [spot[a][1] + ya - yb for a, ya, b, yb, _ in lines if b is n] for n in c}
+    other = {n: {b for a, _, b, _, _ in lines if a is n} | {a for a, _, b, _, _ in lines if b is n} for n in c}
+    stacks = []         # [components, wished heights of the first one, height]
+    for n in c:
+        if stacks and not n.component and not stacks[-1][0][-1].component and other[n] == other[stacks[-1][0][-1]]:
+            s = stacks[-1]
+            s[1] += [g - s[2] for g in goal[n]]
+        else:
+            stacks.append([[], list(goal[n]) if not n.component else [spot[n][1]] * 1000, 0])
+            s = stacks[-1]
+        s[0].append(n)
+        s[2] += n.box[3] + n.gap
+    # heights without what stands above must not fall: the best such row, over all wished heights
+    above, wish = 0, []
+    for _, goals, h in stacks:
+        wish.append([g - above for g in goals])
+        above += h
+    values = sorted({v for w in wish for v in w})
+    table, back = [0] * len(values), []
+    for w in wish:
+        best, row, new = 0, [], []
+        for i, v in enumerate(values):
+            if table[i] < table[best] - 1e-9:
+                best = i
+            row.append(best)
+            new.append(table[best] + sum(abs(v - g) for g in w))
+        back.append(row)
+        table = new
+    i, chosen = min(range(len(values)), key=lambda i: table[i]), []
+    for row in reversed(back):
+        chosen.append(values[i])
+        i = row[i]
+    out, above = dict(spot), 0
+    for (some, _, h), v in zip(stacks, reversed(chosen)):
+        y = above + v
+        for n in some:
+            out[n] = (spot[n][0], round(y, 2))
+            y += n.box[3] + n.gap
+        above += h
+    return out
 
 
 def heights(column, lines, nodes):
@@ -380,7 +431,9 @@ def layout(nodes, groups):
         taken |= {n.id for n in mine}
     single = [n for n in nodes if n.id not in taken]
     texts = [n for n in single if n.note and "ko-fi" not in n.label and not n.name.startswith("Sketch")]
-    if len(texts) > 1 and len(bands([n for n in nodes if not n.note], wires(nodes))) == 1:      # several titles in one definition: each goes above the component it stood at
+    both = {n for n in nodes if not n.component and len({b for a, _, b, _, _ in wires(nodes) if a is n}) > 1}       # inputs of two definitions
+    rest = [n for n in nodes if not n.note and n not in both]
+    if len(texts) > 1 and len(bands(rest, wires(rest))) == 1:      # several titles in one definition: each goes above the component it stood at
         for t in texts:
             under = [n for n in single if n.component and away(n, t) < 200 and n.box[0] < t.box[0] + t.box[2] and t.box[0] < n.box[0] + n.box[2]]
             if under:
@@ -407,7 +460,9 @@ def layout(nodes, groups):
     lines = [w for w in lines if w[0] not in shared]
     definitions = bands(parts, lines)
     loose = [b[0] for b in definitions if len(b) == 1 and b[0].name != "Block"]
-    if len(loose) > 1:
+    if len(loose) < 2 and len(loose) == len(definitions):
+        loose = []
+    if loose:
         definitions = [b for b in definitions if b[0] not in loose]
     above = {}
     for n in texts:         # a text stands above the definition that it stood above; support line and logo at the top
@@ -436,8 +491,8 @@ def layout(nodes, groups):
             else:
                 out[n] = (nx, y + ny)
             right = max(right, nx + n.box[2])
-        y += max(ny + n.box[3] for n, (_, ny) in spot.items()) + (BAND if k + 1 < len(definitions) or loose and len(loose) > 1 else ROW)
-    if len(loose) > 1:
+        y += max(ny + n.box[3] for n, (_, ny) in spot.items()) + (BAND if k + 1 < len(definitions) or loose else ROW)
+    if loose:
         stack(loose)
     for n in shared:        # beside the components it goes to, in the room between the groups
         x = min(spot_of[b][0] + e[1][1] for a, _, b, _, e in all_lines if a is n) - COLUMN - n.box[2]

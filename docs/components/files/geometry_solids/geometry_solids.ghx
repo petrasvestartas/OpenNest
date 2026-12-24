@@ -117,13 +117,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>172</X>
-                          <Y>46</Y>
+                          <Y>42</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>197</X>
-                          <Y>56</Y>
+                          <Y>52</Y>
                         </item>
                       </items>
                     </chunk>
@@ -912,7 +912,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>57</X>
-                          <Y>86</Y>
+                          <Y>82</Y>
                           <W>165</W>
                           <H>20</H>
                         </item>
@@ -953,7 +953,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>40</X>
-                          <Y>126</Y>
+                          <Y>122</Y>
                           <W>182</W>
                           <H>20</H>
                         </item>
