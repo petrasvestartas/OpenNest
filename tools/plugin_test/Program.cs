@@ -84,6 +84,13 @@ internal static class Program
             && nest_lib.NestMessages.OffcutsTwice(3, 2, 1).Contains("2 batches"));
         Test("Offcuts: one of each, first and to the left, the other sheets stay", OffcutsTest.Order);
         Test("Offcuts: filled before the full sheets, part by part", OffcutsTest.Constructive);
+        Test("Copies empty: a job for more than 100 sheets loses no part", AutoSheetsTest.MoreThanHundred);
+        Test("Copies empty: every sheet shown once, the nest as with 100 sheets", AutoSheetsTest.SameAsHundred);
+        Test("Copies given: a limit, and the message says how to get more", AutoSheetsTest.TypedLimit);
+        Test("Copies empty: offcuts once and first", AutoSheetsTest.OffcutsFirst);
+        Test("Copies empty: no sheet on another one, parts on their sheets, copies one gap apart", AutoSheetsTest.Places);
+        Test("Copies empty: strict order", AutoSheetsTest.Strict);
+        Test("Copies empty: a change of Copies, Gap or Rows is seen", AutoSheetsTest.Watched);
         Test("Keep Order: parts in the order of the input, their geometry with them", () =>
         {
             var geo = new nest_rhino_lib.nest_geo();

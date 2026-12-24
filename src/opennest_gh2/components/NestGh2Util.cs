@@ -62,6 +62,10 @@ namespace opennest_gh2.components
         public static T First<T>(IDataAccess access, int input, T fallback)
             => Tree(access, input, out Tree<T> tree) && tree.LeafCount > 0 ? tree.AllItems.First() : fallback;
 
+        // Null when the input is empty.
+        public static int? Number(IDataAccess access, int input)
+            => Tree(access, input, out Tree<int> tree) && tree.LeafCount > 0 ? tree.AllItems.First() : (int?)null;
+
         public static List<T> All<T>(IDataAccess access, int input)
             => Tree(access, input, out Tree<T> tree) ? tree.AllItems.ToList() : new List<T>();
 

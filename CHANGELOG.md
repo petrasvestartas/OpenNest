@@ -7,6 +7,16 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- The number of sheets can stay empty in Sheets (Copies) and Sheets (Surfaces) (Count), in Grasshopper 1 and 2: the solver takes as many
+  sheets as the parts need, also more than 100, and puts the copies to the right. The component itself shows every sheet once, not 100
+  times. A number stays a limit, for the material you have. In Sheets (Surfaces) of Grasshopper 1 empty meant one sheet: type 1 to keep it.
+  Grasshopper 2 files saved before hold the number 100: clear it.
+- New copies never lie on another sheet: not with a negative Gap, sheets of different heights in rows, or several Sheets components.
+- OpenNest1 no longer stops at 40 rounds of sheets.
+- When a number of sheets is too small, the message says that an empty input gives as many as needed.
+- With batches, OpenNestCollision and OpenNestConstructive give out only the sheets they used when the number is empty, not all 100.
+
 ## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration: the same density in less than half of the processor time (19 test jobs,
   5 or 6 seeds each). More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.

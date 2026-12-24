@@ -513,9 +513,11 @@ void NestJob::assemble() {
         const std::vector<int> own = sheets_of_batch(b);
         const int available = static_cast<int>(own.size());
         const EngineResult& r = engine_results[b];
-        // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies in use.
+        // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies and the
+        // spare sheets in use.
         const bool copied = b >= sheet_sets || (rows && count > 1);
         std::vector<char> shown(available, !copied);
+        if (count > 1) for (int s = 0; s < available; s++) if (sheets[own[s]].spare) shown[s] = 0;
         int last = std::max(1, r.sheets_used) - 1;
         for (const Instance& i : r.parts) {
             if (i.sheet < 0) continue;
@@ -527,7 +529,7 @@ void NestJob::assemble() {
         const Point3 move = batch_move(b);
         for (int s = 0; s < available; s++) {
             const Box box = box_of(sheets[own[s]].rings[0]);
-            if (!copied || shown[s]) {
+            if (shown[s] || !(copied || sheets[own[s]].spare)) {
                 all_sheets.add({box.lo.x + move.x, box.lo.y + move.y, box.lo.z});
                 all_sheets.add({box.hi.x + move.x, box.hi.y + move.y, box.hi.z});
                 any_sheet = true;

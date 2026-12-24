@@ -19,7 +19,7 @@ struct Rings {
     std::vector<std::vector<Point3>> rings;   // as given; the last point may repeat the first one
 };
 
-struct SheetEntry : Rings { int set; };
+struct SheetEntry : Rings { int set; bool spare = false; };   // spare: only in the result when it holds parts
 struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 
 struct Instance { int group, sheet; on_placement at; };
