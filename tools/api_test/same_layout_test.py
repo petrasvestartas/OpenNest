@@ -38,7 +38,7 @@ def jobs():
     parts = [(PLATE, 3, 2), (TRIANGLE, 9, 0), (ELL, 6, 0), (STRIP, 4, 1)]
     parts = [{"rings": r, "copies": c, "rotations": t} for r, c, t in parts]
     kinds = [("rectangles", [RECTANGLE], {"spacing": 4, "margin": 6}), ("offcut and sheet hole", [OFFCUT, HOLED], {"spacing": 2}),
-             ("any angle", [RECTANGLE], {"rotations": 0, "seed": 3}), ("empty holes", [RECTANGLE], {"use_holes": 0}),
+             ("any angle", [RECTANGLE], {"rotations": 0, "seed": 3}), ("default angles", [RECTANGLE], {"rotations": -1}), ("empty holes", [RECTANGLE], {"use_holes": 0}),
              ("loose", [RECTANGLE], {"order": 1}), ("strict", [RECTANGLE], {"order": 2}), ("mirror", [RECTANGLE], {"mirror": 1})]
     for solver in range(3):
         for name, sheets, changed in kinds:

@@ -12,6 +12,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   directions of a part's own edges were tried even then. Old files with 1 can give another layout, and a part that only fits turned stays out.
 - Changed: `Fit` of Collision in the Rhino command is `AllParts`: as many sheets as needed. Before, one sheet was filled and the other parts
   were left out; choose `OneSheet` for that.
+- Changed: `Collision` of the C# class `Nesting` turns parts to any angle unless `Rotations` is set. Before, the default was quarter turns
+  there too; `Rotations = 4` gives them. The default is now -1: 4 steps for the other two solvers, as before.
 - C++: the class `nesting` in `opennest.hpp` nests with all three solvers, with the options, defaults and layouts of the C# class `Nesting`.
   `opennest_nfp` also takes the strict order (`input_order = 2`), `add_part` a limit for the rotations of a part, and the result has `overlaps`.
 - C# class `Nesting`: `Placement`, `Mutation`, `Population`, `AllRotations`, `Starts`, `Poles`, `Compact`, `Fit`, `LayoutSearch`, `ExactFit`

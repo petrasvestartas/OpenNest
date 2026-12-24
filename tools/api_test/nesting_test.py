@@ -32,7 +32,7 @@ def check(layout):
     for p in layout["parts"]:
         expect(p["copy"] == count[p["part"]], "copies are not numbered in order")
         count[p["part"]] += 1
-        limit = LIMITS[p["part"]] or layout["rotations"]
+        limit = LIMITS[p["part"]] or (layout["rotations"] if layout["rotations"] >= 0 else 0 if layout["solver"] == "Collision" else 4)
         turns = p["angle"] * limit / 360
         expect(not limit or abs(turns - round(turns)) < 1e-6, f"part {p['part']} is turned by {p['angle']:.4f} degrees, limit {limit}")
         expect(not p["mirrored"] or layout["name"] == "mirror", "a part is mirrored")

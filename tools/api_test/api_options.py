@@ -36,9 +36,9 @@ GRASSHOPPER = "The Grasshopper components always do this; there is no input for 
 OPTIONS = [
     # ---- NFP: OpenNest1 and OpenNest2 ----
     row(N, "Rotations", "Steps of a full turn, 1 to 3600, 1 = not turned. Python: exactly these angles. Elsewhere, above 1, the directions of a part's own edges are tried as well; "
-        "`nesting`, `Nesting` and MCP then hold the number as a limit for every part. 0 (C++ `nesting`, C#) or None (MCP) = the solver decides.",
+        "`nesting`, `Nesting` and MCP then hold the number as a limit for every part. -1 in C++ and C# is 4 for NFP and Constructive, any angle for Collision. 0 or None (MCP) = the solver decides.",
         "harmless", "4 or 8 steps.",
-        c="NfpParams.rotations", cpp="rotations=4", small="rotations=4", cs="Rotations=4", py="rotations=8", gh="num_of_rotations=4", gh1="Rotations=4", rhino="s_nfpRot=8", mcp="rotations=None"),
+        c="NfpParams.rotations", cpp="rotations=-1", small="rotations=4", cs="Rotations=-1", py="rotations=8", gh="num_of_rotations=4", gh1="Rotations=4", rhino="s_nfpRot=8", mcp="rotations=None"),
     row(N, "Placement", "0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left", "intended", "MCP and the simple C++ struct use 1.",
         c="NfpParams.placementType", cpp="placement=1", cs="Placement=1", py="placement_type=1", gh="placement_type=1", gh1="Placement=1", rhino="s_nfpPlace=1"),
     row(N, "Generations", "Rounds of the search, at least 1. The same number and seed give the same layout.", "harmless",
@@ -74,9 +74,9 @@ OPTIONS = [
     row(N, "Rotation limit", "No effect", "harmless", "Kept so that old scripts run.", c="NfpParams.rotationLimit", py="rotation_limit=360"),
 
     # ---- Collision ----
-    row(P, "Start angles", "Number of start angles, 1 to 3600; parts end at any angle. 1 = not turned. C# and C++ `nesting`: a limit for every part, 0 = any angle.",
-        "trap", "With C# and C++ `nesting` parts turn in quarters only, elsewhere to any angle: set 0 there for the same.",
-        c="NpParams.num_rotations", cpp="rotations=4", small="num_rotations=64", cs="Rotations=4", py="num_rotations=3600", gh="num_of_rotations=3600", rhino="s_colRot=3600", mcp="rotations=None"),
+    row(P, "Start angles", "Number of start angles, 1 to 3600; parts end at any angle. 1 = not turned. C# and C++ `nesting`: -1 and 0 = any angle, another number is a limit for every part.",
+        "harmless", "Any angle everywhere. The simple C++ struct has 64 start angles.",
+        c="NpParams.num_rotations", cpp="rotations=-1", small="num_rotations=64", cs="Rotations=-1", py="num_rotations=3600", gh="num_of_rotations=3600", rhino="s_colRot=3600", mcp="rotations=None"),
     row(P, "Rounds", "Rounds of pushing parts apart, at least 1. Below 500 = a quick look. Each round makes 4 attempts, 12 with Fit 1 to 3. The number of "
         "attempts is not an option; the environment variable NP_WORKERS changes it, and the layout.",
         "harmless", "The simple C++ struct stops earlier. MCP limits the time instead, and makes as many attempts as it has threads.",
@@ -96,8 +96,8 @@ OPTIONS = [
     row(P, "Threads", "For Fit 3. 0 = 4.", "intended", "Without an option 4. MCP limits all threads.", c="NpParams.n_threads", py="n_threads=0", mcp="threads=2"),
 
     # ---- Constructive ----
-    row(K, "Rotations", "Steps of a full turn, 1 to 360, 1 = not turned. C++ and C#: 0 = 8 steps and the extra angles.", "harmless", "4 or 8 steps. MCP: None = 8.",
-        c="NcParams.rotations", cpp="rotations=4", cs="Rotations=4", py="rotations=8", gh="num_of_rotations=8", rhino="s_conRot=8", mcp="rotations=None"),
+    row(K, "Rotations", "Steps of a full turn, 1 to 360, 1 = not turned. C++ and C#: -1 = 4, 0 = 8 steps and the extra angles.", "harmless", "4 or 8 steps. MCP: None = 8.",
+        c="NcParams.rotations", cpp="rotations=-1", cs="Rotations=-1", py="rotations=8", gh="num_of_rotations=8", rhino="s_conRot=8", mcp="rotations=None"),
     row(K, "Angles", "A list of angles in degrees instead of steps", "intended", "Python only.", py="angles=None"),
     row(K, "Extra angles", "Parts drawn at an angle also stand upright; Grasshopper, Rhino: a part that fits in no other way is tilted", "trap",
         "Off in Python and MCP. C++ and C#: on when Rotations is 0.", c="on_constructive_settings.extra_angles", cpp="~rotations = 0", cs="~Rotations = 0", py="align_rotations=False", gh="extra_angles=1", rhino="s_conExtraAngles=true"),

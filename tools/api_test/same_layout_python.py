@@ -12,9 +12,15 @@ def polyline(ring):
     return Polyline([[x, y, 0.0] for x, y in [*ring, ring[0]]])
 
 
+def steps(job):
+    """-1 = 4 steps, and any angle with Collision."""
+    turns = job["set"]["rotations"]
+    return turns if turns >= 0 else 0 if job["solver"] == 1 else 4
+
+
 def solver(job):
     from compas_nest import opennest, opennest_collision, opennest_constructive
-    s, turns, order = job["set"], job["set"]["rotations"], ("off", "loose", "strict")[job["set"]["order"]]
+    s, turns, order = job["set"], steps(job), ("off", "loose", "strict")[job["set"]["order"]]
     common = {"spacing": s["spacing"], "sheet_spacing": max(s["margin"], s["spacing"] / 2), "seed": s["seed"],
               "tidy": bool(s["tidy"]), "exact_fit": bool(s["exact_fit"]), "verbose": False}
     if job["solver"] == 0:
@@ -36,7 +42,7 @@ def solve(job):
             sheets.add_sheet(polyline(sheet["rings"][0]), holes=[polyline(r) for r in sheet["rings"][1:]])
     for part in job["parts"]:
         geo.add_part(polyline(part["rings"][0]), holes=[polyline(r) for r in part["rings"][1:]], copies=part["copies"],
-                     rotations=part["rotations"] or job["set"]["rotations"])
+                     rotations=part["rotations"] or steps(job))
     result, rows, copies = solver(job).solve(geo, sheets), [], {}
     for p in result.placements:
         copy = copies[p["part_index"]] = copies.get(p["part_index"], -1) + 1

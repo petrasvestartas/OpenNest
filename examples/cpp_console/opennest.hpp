@@ -623,8 +623,8 @@ class nesting {
 public:
     double spacing = 0, margin = 0;     // between parts, and to the sheet edge; there never less than half of the spacing
     // Steps of a full turn a part may take: 4 = quarter turns, 1 = not turned. 0 = the solver decides, and with collision
-    // parts end at any angle. add_part can set another number for a part.
-    int    rotations = 4;
+    // parts end at any angle. -1 = 4 steps, and 0 with collision. add_part can set another number for a part.
+    int    rotations = -1;
     // loose: the parts in the order they were added, gaps on earlier sheets may still be filled. strict: no part goes back
     // to an earlier sheet. Not with collision.
     part_order order = part_order::off;
@@ -666,7 +666,8 @@ public:
         if (engine == solver::collision && order != part_order::off) throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
         if (nfp_sym<int (*)()>("on_core_version")() < 10) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
-        fill(job);
+        const int turns = rotations >= 0 ? rotations : engine == solver::collision ? 0 : 4;
+        fill(job, turns);
         int overlaps = 0;
         std::atomic<bool> finishing{engine == solver::nfp};
         watch stopper([&] {     // the engines clear a stop when they start, so it is repeated until the solve has ended
@@ -676,16 +677,16 @@ public:
             if (finishing) job.stop();
         });
         if (engine == solver::nfp) {
-            on_nfp_settings s = search(rotations > 0 ? rotations : 4, tidy && order == part_order::off ? 3 : 0);
+            on_nfp_settings s = search(turns > 0 ? turns : 4, tidy && order == part_order::off ? 3 : 0);
             s.placement = placement; s.mutation = mutation; s.population = population;
             s.generations = std::max(1, generations); s.all_rotations = all_rotations;
             job.call("on_nest_solve_nfp", (const on_nfp_settings*)&s);
         } else {
             const auto started = std::chrono::steady_clock::now();
-            if (engine == solver::collision) overlaps = run_collision(job); else run_constructive(job);
+            if (engine == solver::collision) overlaps = run_collision(job); else run_constructive(job, turns);
             const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
             finishing = true;
-            const int steps = rotations > 0 ? rotations : engine == solver::collision ? 0 : 8;
+            const int steps = turns > 0 ? turns : engine == solver::collision ? 0 : 8;
             if (exact_fit && !stop_ && !(engine == solver::collision && fit == 1)) {
                 on_nfp_settings s = search(steps % 4 == 0 ? 4 : steps % 2 == 0 ? 2 : 1, 2);
                 s.generations = 20;
@@ -724,7 +725,7 @@ private:
         return s;
     }
 
-    void fill(const detail::core_job& job) const {
+    void fill(const detail::core_job& job, int turns) const {
         const double half = 0.5 * std::max(0.0, spacing), edge = std::max(0.0, margin - half);
         std::vector<int> sizes; std::vector<double> xyz;
         for (const auto& sheet : sheets_) {
@@ -742,7 +743,7 @@ private:
                 if (!r.empty()) all.push_back(std::move(r));          // a hole that closes is material
             }
             closed(all, sizes, xyz);
-            const int limit = parts_[p].limit > 0 ? parts_[p].limit : std::max(0, rotations);
+            const int limit = parts_[p].limit > 0 ? parts_[p].limit : turns;
             job.call("on_nest_add_group", 0, (int)sizes.size(), (const int*)sizes.data(), (const double*)xyz.data(), parts_[p].copies, limit, (int)p);
         }
     }
@@ -769,11 +770,11 @@ private:
         return overlaps;
     }
 
-    void run_constructive(const detail::core_job& job) const {
+    void run_constructive(const detail::core_job& job, int turns) const {
         using namespace detail;
         on_constructive_settings s{};
-        s.struct_size = (int)sizeof s; s.rotations = rotations > 0 ? rotations : 8; s.mirror = mirror; s.use_holes = use_holes;
-        s.extra_angles = rotations <= 0; s.input_order = (int)order;
+        s.struct_size = (int)sizeof s; s.rotations = turns > 0 ? turns : 8; s.mirror = mirror; s.use_holes = use_holes;
+        s.extra_angles = turns == 0; s.input_order = (int)order;
         const auto nc_solve = constructive_sym<nc_solve_fn>("nc_solve");
         const double limit = restarts > 0 ? 0.0 : std::max(1.0, seconds);
         double left = limit;            // for all runs; one that ends early leaves its time to the others

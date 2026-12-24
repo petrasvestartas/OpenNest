@@ -37,8 +37,8 @@ namespace OpenNestCore
         // Distance between parts, and to the sheet edge. The edge distance is never less than half of the spacing.
         public double Spacing, Margin;
         // Steps of a full turn a part may take: 4 = quarter turns, 1 = not turned. 0 = the solver decides, and with Collision
-        // parts end at any angle. AddPart can set another number for a part.
-        public int Rotations = 4;
+        // parts end at any angle. -1 = 4 steps, and 0 with Collision. AddPart can set another number for a part.
+        public int Rotations = -1;
         // Loose: the parts in the order they were added, gaps on earlier sheets may still be filled. Strict: no part goes back
         // to an earlier sheet. Not with Collision.
         public PartOrder Order = PartOrder.Off;
@@ -121,15 +121,15 @@ namespace OpenNestCore
                     }, null, 20, 20);
                     try
                     {
-                        Fill(job);
+                        Fill(job, Steps(solver));
                         int overlaps = 0;
                         if (solver == Solver.NoFitPolygon) RunNfp(job);
                         else
                         {
                             var clock = Stopwatch.StartNew();
-                            if (solver == Solver.Collision) overlaps = RunCollision(job); else RunConstructive(job);
+                            if (solver == Solver.Collision) overlaps = RunCollision(job); else RunConstructive(job, Steps(solver));
                             Volatile.Write(ref finishing, true);
-                            int steps = Rotations > 0 ? Rotations : solver == Solver.Collision ? 0 : 8;
+                            int steps = Steps(solver) > 0 ? Steps(solver) : solver == Solver.Collision ? 0 : 8;
                             // parts left out, or more sheets than their area asks for: the search of NoFitPolygon is tried as well
                             var fit = SolverSettings.ExactFit(steps == 0 ? 4 : steps, Seed, UseHoles, (int)Order);
                             if (ExactFit && !_stop && !(solver == Solver.Collision && Fit == 1) && Require(job, CoreNative.on_nest_exact_fit(job, 0, ref fit, SolverSettings.ExactFitSeconds(clock.Elapsed.TotalSeconds))) == 1)
@@ -151,7 +151,9 @@ namespace OpenNestCore
             finally { gate.Release(); }
         }
 
-        private void Fill(CoreNative.JobHandle job)
+        private int Steps(Solver solver) { return Rotations >= 0 ? Rotations : solver == Solver.Collision ? 0 : 4; }
+
+        private void Fill(CoreNative.JobHandle job, int turns)
         {
             double half = 0.5 * Math.Max(0, Spacing), edge = Math.Max(0, Margin - half);
             foreach (double[][] sheet in _sheets)
@@ -167,7 +169,7 @@ namespace OpenNestCore
                 double[][] rings = part.Rings.Select((ring, i) => Offset(ring, half, i > 0, true)).ToArray();
                 if (rings[0] == null) throw new InvalidOperationException("Part " + p + " has no usable outline.");
                 double[] xyz = Closed(rings.Where(r => r != null).ToArray(), out int[] sizes);    // a hole that closes is material
-                Require(job, CoreNative.on_nest_add_group(job, 0, sizes.Length, sizes, xyz, part.Copies, part.Rotations > 0 ? part.Rotations : Math.Max(0, Rotations), p));
+                Require(job, CoreNative.on_nest_add_group(job, 0, sizes.Length, sizes, xyz, part.Copies, part.Rotations > 0 ? part.Rotations : turns, p));
             }
         }
 
@@ -176,7 +178,7 @@ namespace OpenNestCore
             var settings = new CoreNative.NfpSettings
             {
                 struct_size = Marshal.SizeOf(typeof(CoreNative.NfpSettings)),
-                rotations = Rotations > 0 ? Rotations : 4, placement = Placement, seed = Seed, mutation = Mutation, population = Population,
+                rotations = Steps(Solver.NoFitPolygon) > 0 ? Steps(Solver.NoFitPolygon) : 4, placement = Placement, seed = Seed, mutation = Mutation, population = Population,
                 generations = Math.Max(1, Generations), attempts = 1, all_rotations = AllRotations ? 1 : 0, exact_nfp = 1, use_holes = UseHoles ? 1 : 0,
                 input_order = (int)Order, tidy = Tidy && Order == PartOrder.Off ? 3 : 0, rotation_limit = 360
             };
@@ -205,9 +207,9 @@ namespace OpenNestCore
             return overlaps;
         }
 
-        private void RunConstructive(CoreNative.JobHandle job)
+        private void RunConstructive(CoreNative.JobHandle job, int turns)
         {
-            CoreNative.ConstructiveSettings settings = SolverSettings.Constructive(Rotations > 0 ? Rotations : 8, UseHoles, Mirror, Rotations <= 0, (int)Order);
+            CoreNative.ConstructiveSettings settings = SolverSettings.Constructive(turns > 0 ? turns : 8, UseHoles, Mirror, turns == 0, (int)Order);
             Native.Parameters parameters = SolverSettings.Constructive(settings, Seconds, Seed, Threads, LayoutSearch);
             if (Restarts > 0) { parameters.restarts = Restarts; parameters.time_limit = 0; }
             double left = parameters.time_limit;
