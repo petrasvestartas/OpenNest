@@ -6,9 +6,11 @@ A finished layout must keep its sheets and the box around its parts, stay valid,
 """
 import ctypes as C
 import math
-import time
+import os
 import random
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 from shapely import affinity
 from shapely.geometry import Polygon, box
@@ -864,6 +866,26 @@ def long_parts():
         check(code >= 0 and before == 0 and now == 0, f"{name} long parts: no corner in a neighbour, area {before:.4f} -> {now:.4f}")
 
 
+def busy_computer():
+    """The work ends the finish, not the clock: many at once on one core give the layout of one alone."""
+    r = random.Random(4)
+    star = lambda n: [(rad * math.cos(2 * math.pi * i / n), rad * math.sin(2 * math.pi * i / n))
+                      for i in range(n) for rad in [60 * r.uniform(0.6, 1.0)]]
+    groups, sheets = [[star(24)] for _ in range(12)], [[rect(1200, 1200)]]
+    copies = [(k % 12, 0, 0, 0.0, 75 + 150.0 * (k % 8), 75 + 150.0 * (k // 8)) for k in range(64)]
+    alone = tidy(groups, sheets, copies)
+    cores = os.sched_getaffinity(0) if hasattr(os, "sched_getaffinity") else None
+    if cores:
+        os.sched_setaffinity(0, {min(cores)})
+    start = time.time()
+    with ThreadPoolExecutor(12) as pool:
+        many = list(pool.map(lambda _: tidy(groups, sheets, copies)[1], range(12)))
+    seconds = time.time() - start
+    if cores:
+        os.sched_setaffinity(0, cores)
+    check(alone[0] > 0 and all(m == alone[1] for m in many), f"12 at once on one core, {seconds:.1f} s: the layout of one alone")
+
+
 def round_parts():
     """Outlines with very many points: the finish ends in time, leaves round parts alone and still tidies the others."""
     for points in (500, 2000):
@@ -1273,6 +1295,7 @@ def main():
     jobs()
     sheet_holes(engines)
     long_parts()
+    busy_computer()
     round_parts()
     blocks()
     part_holes()

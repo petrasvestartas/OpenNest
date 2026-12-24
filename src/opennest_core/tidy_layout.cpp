@@ -29,6 +29,7 @@ using namespace Clipper2Lib;
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kReach = 8.0;       // grid units a part may be moved when it is seated
 constexpr size_t kCorners = 3000;    // corners rated per orientation
+constexpr double kWork = 4e6;        // usual limit of the work, see TidySettings
 
 struct Edge { double x0, y0, x1, y1; };
 
@@ -346,9 +347,10 @@ public:
         const double size = sizes[sizes.size() / 2];
         const double tol = set_.tolerance > 0 ? set_.tolerance : std::min(std::max(1e-4 * size, 3e-5), 2e-3 * size);
         tol_ = std::max(2.0, tol * scale_);
-        const double total = set_.work > 0 ? set_.work : 4e6;
-        deadline_ = std::chrono::steady_clock::now() +
-                    std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(set_.seconds > 0 ? set_.seconds : 1.0));
+        const double total = set_.work > 0 ? set_.work : kWork;
+        // The work decides when it ends. A busy computer must not reach the clock before, or the result changes.
+        const double seconds = set_.seconds > 0 ? set_.seconds : set_.work > kWork ? 1.0 : 60.0;
+        deadline_ = std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds));
         // sheets that hold something to move share the work
         std::vector<int> busy(sheets_in_.size(), 0);
         int left = 0;

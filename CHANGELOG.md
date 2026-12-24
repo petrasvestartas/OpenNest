@@ -16,6 +16,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   0.0044 on a strip 1000 high and 4700 long). The outlines it tested now stay exactly those of the positions it returns.
 - Tidy (all three solvers): beside a long part, a sharp corner of a neighbour could end up inside it (measured: 0.11 on parts 5900 long).
   Such moves are now refused.
+- Tidy ends by its amount of work, no longer after one second. On a busy computer the same seed now gives the same layout. Usually it
+  takes a few tenths of a second, on large jobs up to two. OpenNest2 with a time limit still ends it by the clock.
 
 ## [2.109.3.0] - 2026-12-24
 - C++ helper `opennest.hpp`: `add_part(outline, copies)` for parts without holes; `opennest_nfp` tries 4 directions per part unless set

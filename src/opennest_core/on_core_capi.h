@@ -511,7 +511,8 @@ typedef struct on_tidy_report {
 // Makes a finished layout of any solver tidy: loose copies are taken out and put back where they share the greatest
 // length with other parts and the sheet edge, alone or two equal ones as a block (two right triangles as a rectangle).
 // No copy leaves the box around the parts of its sheet, so sheets and used length stay. The same input gives the same
-// output. It ends by a count of its work, after a second at the latest. Round parts and fine curves stay as they are.
+// output. It ends by a count of its work, not by the clock; with settings->work above the default, after a second at the
+// latest. Round parts and fine curves stay as they are.
 //   groups   parts as drawn: rings per group (outer first, then holes), points per ring, all points x,y.
 //            group_rotations: N > 0 = a copy may only turn by steps of 360 / N degrees, 0 = any angle. Null: all 0
 //   sheets   rings per sheet (outer first, then holes), in the coordinates the copies are placed in
