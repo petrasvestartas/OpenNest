@@ -68,7 +68,7 @@ def preflight():
     faults = []
     run("git", "fetch", "-q", "origin", "main")
     commits = run("git", "log", "origin/main..HEAD", "--format=%h%x09%an%x09%s").splitlines()
-    owner = run("git", "log", "-1", "--format=%an", "origin/main").strip()
+    owner = next(n for n in run("git", "log", "-50", "--format=%an", "origin/main").splitlines() if not n.endswith("[bot]"))
     faults += [f"author is not {owner}: {c}" for c in commits if c.split("\t")[1] != owner]
     if re.search(r"^co-authored-by|generated with", run("git", "log", "origin/main..HEAD", "--format=%B"), re.I | re.M):
         faults.append("a commit message names a co-author or a tool")
