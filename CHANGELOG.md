@@ -11,6 +11,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
 - OpenNestCollision: on long strips the final compaction could leave two parts overlapping by a few thousandths of a unit (measured:
   0.0044 on a strip 1000 high and 4700 long). The outlines it tested now stay exactly those of the positions it returns.
+- Tidy (all three solvers): beside a long part, a sharp corner of a neighbour could end up inside it (measured: 0.11 on parts 5900 long).
+  Such moves are now refused.
+- Tidy ends by its amount of work, no longer after one second. On a busy computer the same seed now gives the same layout. Usually it
+  takes a few tenths of a second, on large jobs up to two. OpenNest2 with a time limit still ends it by the clock.
 
 ## [2.109.4.0] - 2026-12-24
 - Cut Lines cuts every part all around, also where it lies on the edge of the sheet. Before, wiring **Sheets** left those lines out. Sheets

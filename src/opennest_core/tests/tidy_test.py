@@ -6,9 +6,11 @@ A finished layout must keep its sheets and the box around its parts, stay valid,
 """
 import ctypes as C
 import math
-import time
+import os
 import random
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 from shapely import affinity
 from shapely.geometry import Polygon, box
@@ -847,6 +849,43 @@ def other_solvers(engines):
     check(exact(job) == 0, "on_nest_exact_fit after on_nest_stop: does not start")
 
 
+def long_parts():
+    """Long parts, a little crooked, on top of each other: a corner that pokes into a long neighbour has a small area, but
+    it is an overlap. The finish must not make one."""
+    jobs = {"three": ([[(6000, 385), (100, 400), (0, 0), (5950, -15)], [(6000, 670), (100, 700), (0, 0), (6000, -30)],
+                       [(6000, 695), (100, 700), (0, 0), (6000, -5)]], rect(6004, 1825),
+                      [(0.001, 3.0, 9.051), (0.001, 3.0, 424.05), (0.0, 3.0, 1124.233)]),
+            "two": ([[(6000, 395), (20, 400), (0, 0), (5988, -5)], [(0, 15), (6000, 0), (6000, 400), (0, 415)]], rect(6001, 821),
+                    [(-0.001, 0.0, 10.989), (-0.001, -0.015, 405.99)])}
+    for name, (outlines, sheet, places) in jobs.items():
+        groups, copies = [[o] for o in outlines], [(g, 0, 0, *at) for g, at in enumerate(places)]
+        code, after, _ = tidy(groups, [[sheet]], copies)
+        deep = lambda layout: max(a.buffer(-0.002).intersection(b.buffer(-0.002)).area
+                                  for i, a in enumerate(layout) for b in layout[:i])
+        before, now = deep(shapes(groups, copies)), deep(shapes(groups, after))
+        check(code >= 0 and before == 0 and now == 0, f"{name} long parts: no corner in a neighbour, area {before:.4f} -> {now:.4f}")
+
+
+def busy_computer():
+    """The work ends the finish, not the clock: many at once on one core give the layout of one alone."""
+    r = random.Random(4)
+    star = lambda n: [(rad * math.cos(2 * math.pi * i / n), rad * math.sin(2 * math.pi * i / n))
+                      for i in range(n) for rad in [60 * r.uniform(0.6, 1.0)]]
+    groups, sheets = [[star(24)] for _ in range(12)], [[rect(1200, 1200)]]
+    copies = [(k % 12, 0, 0, 0.0, 75 + 150.0 * (k % 8), 75 + 150.0 * (k // 8)) for k in range(64)]
+    alone = tidy(groups, sheets, copies)
+    cores = os.sched_getaffinity(0) if hasattr(os, "sched_getaffinity") else None
+    if cores:
+        os.sched_setaffinity(0, {min(cores)})
+    start = time.time()
+    with ThreadPoolExecutor(12) as pool:
+        many = list(pool.map(lambda _: tidy(groups, sheets, copies)[1], range(12)))
+    seconds = time.time() - start
+    if cores:
+        os.sched_setaffinity(0, cores)
+    check(alone[0] > 0 and all(m == alone[1] for m in many), f"12 at once on one core, {seconds:.1f} s: the layout of one alone")
+
+
 def round_parts():
     """Outlines with very many points: the finish ends in time, leaves round parts alone and still tidies the others."""
     for points in (500, 2000):
@@ -1255,6 +1294,8 @@ def main():
     direct()
     jobs()
     sheet_holes(engines)
+    long_parts()
+    busy_computer()
     round_parts()
     blocks()
     part_holes()
