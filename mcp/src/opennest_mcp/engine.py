@@ -53,7 +53,16 @@ def why_not(solver: str, job: Job, input_order: str = "off") -> str | None:
     return None
 
 
-async def solve(job: Job, solver: str, seconds: float, threads: int, input_order: str = "off", progress: Progress | None = None) -> list[Placed]:
+async def solve(
+    job: Job,
+    solver: str,
+    seconds: float,
+    threads: int,
+    input_order: str = "off",
+    progress: Progress | None = None,
+    seed: int | None = None,
+    use_holes: bool = True,
+) -> list[Placed]:
     """Nest with one engine. Copies without a place are not in the result."""
     # the spacing holds for the real curves, not only for the polylines the engine sees
     extra = job.curve_tolerance
@@ -64,6 +73,8 @@ async def solve(job: Job, solver: str, seconds: float, threads: int, input_order
         "seconds": seconds,
         "threads": threads,
         "input_order": input_order,
+        "seed": seed,
+        "use_holes": use_holes,
         "tidy": solver != "nfp" or len(job.parts) <= TIDY_KINDS_PER_SECOND * seconds,  # nfp takes time from its search for it
     }
     return await _run(job, data, seconds, threads, progress)

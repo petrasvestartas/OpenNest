@@ -16,6 +16,7 @@ internal static class Program
     private static void Main(string[] files)
     {
         if (files[0] == "nest") { Console.WriteLine(JsonSerializer.Serialize(NestingRuns.Run())); return; }
+        if (files[0] == "same") { SameLayout.Run(); return; }
         var result = new Dictionary<string, object>();
         foreach (string file in files)
         {

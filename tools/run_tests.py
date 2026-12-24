@@ -83,8 +83,10 @@ def tests(full, base):
                                  str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
     constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))
     api = ["nfp", "physics", "constructive"]
+    yield "API in step", [[*PY, "tools/api_test/consistency_test.py"]], [], []
     # one command after the other: they share build folders
     yield "C# API", [[*PY, "tools/api_test/api_test.py"], [*PY, "tools/api_test/nesting_test.py", nfp, physics, constructive],
+                     [*PY, "tools/api_test/same_layout_test.py", nfp, physics, constructive],
                      *([[*PY, "tools/api_test/examples_test.py", nfp, physics, constructive, spectral]] if full else [])], \
         api + (["spectral"] if full else []), [".NET SDK", "shapely"]
     validation = ROOT / "tools" / "validation"

@@ -123,6 +123,18 @@ async def test_input_order_and_reasons():
             assert (await call(client, "nest", job | {"input_order": order})).structured_content["placed"] > 2
 
 
+@pytest.mark.parametrize("solver", ["nfp", "collision", "constructive"])
+async def test_empty_holes_and_seed(solver):
+    """The frame fills the sheet, so the small part fits only into its hole."""
+    frame = {"width": 200, "height": 200, "holes": [[[20, 20], [180, 20], [180, 180], [20, 180]]]}
+    job = {"parts": [frame, {"width": 90, "height": 60}], "sheets": [{"width": 210, "height": 210}], "time_limit": 2, "solver": solver, "seed": 7, "picture": False}
+    async with connect() as client:
+        for holes, placed in ((True, 2), (False, 1)):
+            data = (await call(client, "nest", job | {"use_holes": holes})).structured_content
+            assert data["placed"] == placed and data["check"]["ok"]
+        assert "greater than or equal to 0" in await error(client, "nest", job | {"seed": -1})
+
+
 @pytest.mark.parametrize("solver", ["nfp", "constructive"])
 async def test_three_orders(solver):
     sizes = [(560, 130), (340, 340), (480, 300), (560, 400), (300, 240), (100, 100), (420, 170), (480, 300), (230, 160)]

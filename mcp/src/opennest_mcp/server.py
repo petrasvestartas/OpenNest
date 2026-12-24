@@ -104,6 +104,8 @@ InputOrder = Annotated[
         description="Order of the parts. off (default, false): the solver chooses. loose (true): parts are placed in the order given, a later part may still fill a gap on an earlier sheet. strict: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back; usually needs the most sheets. Solvers nfp and constructive."
     ),
 ]
+UseHoles = Annotated[bool, Field(description="Small parts may be placed in the holes of larger ones (default). false = the holes stay empty.")]
+Seed = Annotated[int | None, Field(ge=0, le=1_000_000, description="Random seed: another number gives another layout. Default: 30 for nfp, 100 for the others.")]
 JobUnits = Annotated[Units | None, Field(description="Unit of all lengths in this call and in the result. Default: unit of the file. A file in another unit is converted.")]
 Threads = Annotated[int, Field(ge=1, le=MAX_THREADS, description="Processor threads.")]
 Overwrite = Annotated[bool, Field(description="Replace output files that exist. Only after the user has agreed.")]
@@ -392,10 +394,12 @@ async def nest(
     sheet_margin: Margin = None,
     rotations: Rotations = None,
     input_order: InputOrder = "off",
+    use_holes: UseHoles = True,
     cut_shared_once: CutOnce = False,
     cut_tolerance: CutTolerance = None,
     labels: Labels = "none",
     time_limit: Annotated[float, Field(ge=1, le=MAX_SECONDS, description="Seconds to search. The solver may end earlier. Use 60 or more for a tight final layout.")] = 20,
+    seed: Seed = None,
     units: JobUnits = None,
     file_options: Options = None,
     output_files: Outputs = None,
@@ -427,17 +431,17 @@ async def nest(
     notes = list(job.notes)
     if solver == "auto":
         first = time_limit if order != "off" or cut_shared_once else max(1.0, 0.6 * time_limit)
-        used, placed = "nfp", await engine.solve(job, "nfp", first, threads, order, progress)
+        used, placed = "nfp", await engine.solve(job, "nfp", first, threads, order, progress, seed, use_holes)
         rest = time_limit - (time.monotonic() - started)
         tight = len(placed) < job.copies or len({p.sheet for p in placed}) > 1
         if tight and rest >= 1 and order == "off" and not cut_shared_once:
             done = time_limit - rest
-            other = await engine.solve(job, "collision", rest, threads, progress=progress)
+            other = await engine.solve(job, "collision", rest, threads, progress=progress, seed=seed, use_holes=use_holes)
             if layout.check(job, other).ok and layout.score(job, other) > layout.score(job, placed):
                 used, placed = "collision", other
             notes.append(f"auto tried nfp and collision, {used} was better.")
     else:
-        used, placed = solver, await engine.solve(job, solver, time_limit, threads, order, progress)
+        used, placed = solver, await engine.solve(job, solver, time_limit, threads, order, progress, seed, use_holes)
     if order == "strict" and not engine.sheets_follow_order(placed):
         raise JobError(engine.STRICT_NEEDS_UPDATE)
 

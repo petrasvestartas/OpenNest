@@ -51,6 +51,27 @@ namespace OpenNestCore
         public int Threads = 2;
         // Constructive only: parts may be turned over.
         public bool Mirror;
+        // When parts are left out, or more sheets are used than their area asks for, Collision and Constructive also try the
+        // search of NoFitPolygon. That one always looks for parts that fill a sheet exactly.
+        public bool ExactFit = true;
+
+        // The other options of the Grasshopper components, with the same meaning.
+        // NoFitPolygon: 0 smallest bounding rectangle, 1 compact towards one side, 2 smallest convex hull, 3 bottom left.
+        public int Placement = 1;
+        // NoFitPolygon: mutation rate in percent, layouts per generation, several angles compared at every placement.
+        public int Mutation = 10, Population = 10;
+        public bool AllRotations = true;
+        // Collision: runs with different seeds, the densest is kept; inscribed circles per part, 0 = 48; last step that moves parts
+        // together: 0 off, 1 down and left, 2 in several directions.
+        public int Starts = 1, Poles = 0, Compact = 1;
+        // Collision: 0 all parts on as few sheets as possible, 1 one sheet, the other parts are left out, 2 all sheets at once (equal
+        // sheets), 3 first decide which large parts share a sheet.
+        public int Fit = 0;
+        // Constructive: most of the time goes into improving whole layouts.
+        public bool LayoutSearch = true;
+        // Constructive: 0 = until Seconds are over. Above 0 = so many constructions per thread and no time limit: with one thread
+        // the same Seed then gives the same layout.
+        public int Restarts = 0;
 
         internal sealed class Shape { public double[][] Rings; public int Copies, Rotations; }
         private readonly List<Shape> _parts = new List<Shape>();
@@ -111,7 +132,7 @@ namespace OpenNestCore
                             int steps = Rotations > 0 ? Rotations : solver == Solver.Collision ? 0 : 8;
                             // parts left out, or more sheets than their area asks for: the search of NoFitPolygon is tried as well
                             var fit = SolverSettings.ExactFit(steps == 0 ? 4 : steps, Seed, UseHoles, (int)Order);
-                            if (!_stop && Require(job, CoreNative.on_nest_exact_fit(job, 0, ref fit, SolverSettings.ExactFitSeconds(clock.Elapsed.TotalSeconds))) == 1)
+                            if (ExactFit && !_stop && !(solver == Solver.Collision && Fit == 1) && Require(job, CoreNative.on_nest_exact_fit(job, 0, ref fit, SolverSettings.ExactFitSeconds(clock.Elapsed.TotalSeconds))) == 1)
                                 overlaps = 0;
                             Require(job, CoreNative.on_nest_assemble(job));
                             var tidy = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1 };
@@ -155,8 +176,8 @@ namespace OpenNestCore
             var settings = new CoreNative.NfpSettings
             {
                 struct_size = Marshal.SizeOf(typeof(CoreNative.NfpSettings)),
-                rotations = Rotations > 0 ? Rotations : 4, placement = 1, seed = Seed, mutation = 10, population = 10,
-                generations = Math.Max(1, Generations), attempts = 1, all_rotations = 1, exact_nfp = 1, use_holes = UseHoles ? 1 : 0,
+                rotations = Rotations > 0 ? Rotations : 4, placement = Placement, seed = Seed, mutation = Mutation, population = Population,
+                generations = Math.Max(1, Generations), attempts = 1, all_rotations = AllRotations ? 1 : 0, exact_nfp = 1, use_holes = UseHoles ? 1 : 0,
                 input_order = (int)Order, tidy = Tidy && Order == PartOrder.Off ? 3 : 0, rotation_limit = 360
             };
             Require(job, CoreNative.on_nest_solve_nfp(job, ref settings));
@@ -168,8 +189,9 @@ namespace OpenNestCore
             Require(job, CoreNative.on_nest_flatten(job, 0, out CoreNative.Flat f));
             var settings = new NpParams
             {
-                num_rotations = Rotations > 0 ? Rotations : 3600, seed = Seed, n_starts = 1, iter_mode = 1, iter_budget = Math.Max(1, Rounds),
-                max_sheets = f.sheet_count, part_holes_mode = UseHoles ? 1 : 0, final_compact = 1
+                num_rotations = Rotations > 0 ? Rotations : 3600, seed = Seed, n_starts = Math.Max(1, Starts), iter_mode = 1, iter_budget = Math.Max(1, Rounds),
+                max_sheets = f.sheet_count, part_holes_mode = UseHoles ? 1 : 0, pole_max = Math.Max(0, Poles),
+                final_compact = Compact, fit_mode = Fit
             };
             int n = f.part_count;
             double[] tx = new double[n], ty = new double[n], angle = new double[n];
@@ -186,7 +208,8 @@ namespace OpenNestCore
         private void RunConstructive(CoreNative.JobHandle job)
         {
             CoreNative.ConstructiveSettings settings = SolverSettings.Constructive(Rotations > 0 ? Rotations : 8, UseHoles, Mirror, Rotations <= 0, (int)Order);
-            Native.Parameters parameters = SolverSettings.Constructive(settings, Seconds, Seed, Threads, true);
+            Native.Parameters parameters = SolverSettings.Constructive(settings, Seconds, Seed, Threads, LayoutSearch);
+            if (Restarts > 0) { parameters.restarts = Restarts; parameters.time_limit = 0; }
             double left = parameters.time_limit;
             do
             {

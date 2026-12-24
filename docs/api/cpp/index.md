@@ -17,6 +17,17 @@ int main() {
 }
 ```
 
+`nesting` has all three solvers, with the options and defaults of the C# class [`Nesting`](../csharp/14_all_solvers.md):
+
+```cpp
+nesting nest;
+nest.spacing = 1;
+nest.add_sheet({{0,0}, {42,0}, {42,29}, {0,29}}, {}, 2);
+nest.add_part({{0,0}, {8,0}, {0,6}}, {}, 12);
+nesting_result r = nest.solve(solver::constructive);   // or solver::nfp, solver::collision
+std::cout << r.placed() << " parts on " << r.sheets_used() << " sheets\n";
+```
+
 One header: [`opennest.hpp`](https://github.com/petrasvestartas/OpenNest/blob/main/examples/cpp_console/opennest.hpp). The engine libraries lie next to the program.
 
 ## Examples with the plain C functions

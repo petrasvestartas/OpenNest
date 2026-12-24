@@ -7,6 +7,16 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- C++: the class `nesting` in `opennest.hpp` nests with all three solvers, with the options, defaults and layouts of the C# class `Nesting`.
+  `opennest_nfp` also takes the strict order (`input_order = 2`), `add_part` a limit for the rotations of a part, and the result has `overlaps`.
+- C# class `Nesting`: `Placement`, `Mutation`, `Population`, `AllRotations`, `Starts`, `Poles`, `Compact`, `Fit`, `LayoutSearch`, `ExactFit`
+  and `Restarts`. The defaults give the layouts of before.
+- Rhino command: Collision has `Spacing`, and `Fit` also offers GlobalBinPack and GroupAndFill. The spacing is the same value for all engines:
+  one set for NFP now holds for Collision too.
+- MCP server: `use_holes` false keeps the holes of parts empty, `seed` gives another layout.
+- A new test keeps the options, defaults and C functions of all interfaces in step (`research/API_CONSISTENCY.md`).
+
 ## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration: the same density in less than half of the processor time (19 test jobs,
   5 or 6 seeds each). More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.
