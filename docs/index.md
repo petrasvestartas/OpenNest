@@ -5,22 +5,26 @@ hide:
   - path
 ---
 
+<video class="film" id="film" autoplay muted loop playsinline controls preload="auto" poster="assets/opennest_film.jpg" width="1920" height="1080" aria-label="Film: OpenNest"><source src="assets/opennest_film.mp4" type="video/mp4"></video>
+
 <div class="home-top" markdown>
+
+<div markdown>
 
 # OpenNest
 
-Packs parts onto sheets with little waste. One engine in C++, for Rhino, Grasshopper, Python, .NET and AI assistants.
-
-[Install](install.md){ .md-button .md-button--primary } [First nest](components/opennest2.md){ .md-button } [Which solver?](components/which_solver.md){ .md-button }
-
-<div class="home-film">
-<video autoplay muted loop playsinline poster="assets/home/shell_to_sheet.webp" width="1200" height="676" aria-label="A shell of hexagon panels comes apart and becomes a nested sheet"><source src="assets/shell_to_sheet.mp4" type="video/mp4"></video>
-<img src="assets/home/shell_to_sheet.webp" alt="Hexagon panels of a shell, nested on a sheet" loading="lazy">
-</div>
+Packs parts onto sheets with little waste.
 
 </div>
 
-<video class="film" id="film" controls playsinline preload="none" poster="assets/opennest_film.jpg" width="1920" height="1080" aria-label="Film: OpenNest"><source src="assets/opennest_film.mp4" type="video/mp4"></video>
+| | |
+| --- | --- |
+| **Rhino 8 and 9** | `PackageManager`, search **OpenNest** |
+| **Python** | `pip install compas_nest` |
+| **AI assistants** | `uvx opennest-mcp` |
+| **Help** | [Install](install.md), [first nest](components/opennest2.md), [MCP](mcp.md) |
+
+</div>
 
 <div class="tiles home-gap" markdown>
 
@@ -30,24 +34,13 @@ Packs parts onto sheets with little waste. One engine in C++, for Rhino, Grassho
 
 </div>
 
-<div class="home-gap" markdown>
-
-| | |
-| --- | --- |
-| **Rhino 8 and 9** | `_PackageManager`, search **OpenNest**, Install, restart Rhino. [More](install.md) |
-| **Python** | `pip install compas_nest` |
-| **AI assistants** | `uvx opennest-mcp` [More](mcp.md) |
-
-</div>
-
 <div class="stats">
   <div class="stat"><span class="stat-num">224'822</span><span class="stat-label">downloads</span></div>
   <div class="stat"><span class="stat-num">54'234</span><span class="stat-label">users</span></div>
   <div class="stat"><span class="stat-num">100+</span><span class="stat-label">countries</span></div>
 </div>
 
-## Downloads per year and country { .fold }
-
+<div class="home-charts">
 <figure class="dlchart-fig">
 <svg viewBox="0 0 760 340" class="dlchart" role="img" aria-label="OpenNest downloads and users by year" xmlns="http://www.w3.org/2000/svg">
 <line x1="48" y1="294" x2="744" y2="294" stroke="currentColor" stroke-opacity="0.25"/>
@@ -101,10 +94,11 @@ Packs parts onto sheets with little waste. One engine in C++, for Rhino, Grassho
 <rect x="198" y="14" width="11" height="11" rx="2" fill="#d81b60" fill-opacity="0.40"/>
 <text x="214" y="23" font-size="12" fill="currentColor" fill-opacity="0.75">users</text>
 </svg>
-<figcaption>food4Rhino, November 2018 to December 2026. Every user counts in the year of the last download.</figcaption>
+<figcaption>food4Rhino, 2018 to 2026. Users by year of their last download.</figcaption>
 </figure>
 
 <figure class="dlchart-fig worldmap-fig">
 <img src="assets/world_downloads.svg" alt="OpenNest downloads by country" class="worldmap-img" loading="lazy">
-<figcaption>From the country part of the e-mail address, known for 29 % of the users.</figcaption>
+<figcaption>By country, known for 29 % of the users.</figcaption>
 </figure>
+</div>

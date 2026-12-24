@@ -405,19 +405,24 @@ a[href*="ko-fi.com"] img:hover {
   .md-typeset .stats { gap: 1rem 1.4rem; } .md-typeset .stat-num { font-size: 1.25rem; } .md-typeset .stat-label { font-size: .58rem; }
   .md-typeset .tiles a { grid-template-rows: auto 1fr; }
 }
-.md-typeset .film { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #fff; }
-/* The film of the home page: its white is lifted to the white of the page. Without motion there is a still picture. */
-.md-typeset .home-film { margin: 1.2rem 0 0; }
-.md-typeset .home-film video, .md-typeset .home-film img { display: block; width: 100%; height: auto; filter: brightness(1.015); }
-.md-typeset .home-film img { display: none; }
-@media (prefers-reduced-motion: reduce) { .md-typeset .home-film video { display: none; } .md-typeset .home-film img { display: block; } }
-@media (min-width: 60em) {
-  .md-typeset .home-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 2rem; align-content: center; }
-  .md-typeset .home-top > * { grid-column: 1; }
-  .md-typeset .home-top h1 { align-self: end; }
-  .md-typeset .home-top .home-film { grid-column: 2; grid-row: 1 / 4; margin: 0; align-self: center; }
-}
 
-/* first page: blocks without headings */
-.md-typeset .home-gap { margin-top: 2.4rem; }
-.md-typeset .film { scroll-margin-top: 4rem; }
+/* First page. The film fills the window below the header; its own grey fills what is left at the sides. */
+.md-typeset .film {
+  display: block; width: 100vw; max-width: none; margin: 0 0 0 calc(50% - 50vw); height: min(56.25vw, calc(100vh - 2.4rem));
+  object-fit: contain; background: #e7e7e7;
+}
+.md-main:has(.film) { overflow-x: clip; }
+.md-main__inner:has(.film) { margin-top: 0; }
+.md-content__inner:has(.film) { padding-top: 0; }
+.md-content__inner:has(.film)::before { display: none; }
+.md-typeset .home-top { margin: 3.2rem 0; }
+.md-typeset .home-top h1 { margin: 0 0 .6rem; }
+.md-typeset .home-top p { margin: 0; }
+.md-typeset .home-gap { margin: 3.2rem 0; }
+.md-typeset .home-charts { margin: 2rem 0 3.2rem; }
+@media (min-width: 60em) {
+  .md-typeset .home-top, .md-typeset .home-charts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.4rem; align-items: center; }
+  .md-typeset .home-charts { align-items: end; }
+}
+.md-typeset .home-charts > figure, .md-typeset .home-charts > .worldmap-fig { width: 100%; max-width: none; margin: 0 0 1.6rem; position: static; transform: none; left: auto; }
+.md-typeset .home-charts figcaption { margin: .6rem 0 0; max-width: none; font-size: .62rem; font-style: normal; text-align: left; }

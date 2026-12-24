@@ -77,9 +77,9 @@ def main(path):
     text = replace_once(text, r"(?<=stat-num\">)[\d']+(?=</span><span class=\"stat-label\">users)", number(everybody))
     text = replace_once(text, r'<svg viewBox="0 0 760 340" class="dlchart".*?</svg>', chart(downloads, users))
     text = replace_once(text, r"<figcaption>food4Rhino.*?</figcaption>",
-                        f"<figcaption>food4Rhino, November 2018 to {month} {last[:4]}. Every user counts in the year of the last download.</figcaption>")
-    text = replace_once(text, r"<figcaption>From the country part.*?</figcaption>",
-                        f"<figcaption>From the country part of the e-mail address, known for {100 * known / everybody:.0f} % of the users.</figcaption>")
+                        f"<figcaption>food4Rhino, 2018 to {last[:4]}. Users by year of their last download.</figcaption>")
+    text = replace_once(text, r"<figcaption>By country.*?</figcaption>",
+                        f"<figcaption>By country, known for {100 * known / everybody:.0f} % of the users.</figcaption>")
     page.write_text(text, encoding="utf-8")
 
     world = DOCS / "assets" / "world_downloads.svg"
