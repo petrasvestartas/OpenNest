@@ -18,6 +18,20 @@ One engine in **C++**, used from:
 | **AI assistants (MCP)** | `uvx opennest-mcp`, [guide](https://petrasvestartas.github.io/OpenNest/mcp/) |
 | **C++** | [C++ API](https://petrasvestartas.github.io/OpenNest/api/cpp/) |
 
+### Install for AI assistants
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
+2. Download the solvers once (about 330 MB): `uvx opennest-mcp --version`
+3. Add the server:
+
+| | |
+|---|---|
+| **Claude Code** | `claude mcp add opennest -- uvx opennest-mcp` |
+| **Codex** | `codex mcp add opennest -- uvx opennest-mcp` |
+| **Antigravity** | `agy mcp add opennest uvx opennest-mcp` |
+
+Without step 2 the first start takes too long and the assistant gives up. Windows, Mac and Linux; not on Windows or Linux with ARM processors.
+
 Sheets can have any shape:
 
 ![The 256 blocks of a shell, nested inside the outline of a rhino head](docs/assets/shell_to_rhino.png)

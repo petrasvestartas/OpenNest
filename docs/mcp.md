@@ -8,11 +8,19 @@ A drawing goes in, a layout comes out: [parts.svg](assets/mcp/drawing/parts.svg)
 
 ## Install
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this once. It downloads the solvers:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this once. It downloads the solvers (about 330 MB); without it the assistant gives up at the first start:
 
 ```sh
 uvx opennest-mcp --version
 ```
+
+=== "Claude Code"
+
+    ```sh
+    claude mcp add opennest -- uvx opennest-mcp
+    ```
+
+    **Check it:** `claude mcp list` shows `opennest` as connected.
 
 === "Antigravity"
 
@@ -56,7 +64,7 @@ uvx opennest-mcp --version
     ??? plain "It is not in the list, or it finds no drawing"
         - Write the full path in place of `uvx`. `which uvx` shows it, on Windows `where uvx`. Windows paths need `\\` for each `\`.
         - Give the full path of a drawing. A file dropped into the chat cannot be read.
-        - Tested with Codex and the terminal version of Antigravity, on Linux.
+        - Nesting tested with Codex and the terminal version of Antigravity, on Linux; Claude Code connects.
 
 ## What you can say { .fold }
 
