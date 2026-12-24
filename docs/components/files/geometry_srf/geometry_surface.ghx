@@ -5709,7 +5709,7 @@ https://ko-fi.com/petrasvestartas</item>
                                   <chunks count="1">
                                     <chunk name="Item" index="0">
                                       <items count="1">
-                                        <item name="number" type_name="gh_double" type_code="6">4</item>
+                                        <item name="number" type_name="gh_double" type_code="6">3</item>
                                       </items>
                                     </chunk>
                                   </chunks>

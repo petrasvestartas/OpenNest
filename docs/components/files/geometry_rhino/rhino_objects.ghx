@@ -5360,7 +5360,7 @@ segment divisions (0 takes only ends, x&gt;0 divides by distance,
                                   <chunks count="2">
                                     <chunk name="Item" index="0">
                                       <items count="1">
-                                        <item name="number" type_name="gh_double" type_code="6">100</item>
+                                        <item name="number" type_name="gh_double" type_code="6">0</item>
                                       </items>
                                     </chunk>
                                     <chunk name="Item" index="1">
@@ -5685,7 +5685,7 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                     <item name="ScrollRatio" type_name="gh_double" type_code="6">0</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                    <item name="UserText" type_name="gh_string" type_code="10">Default</item>
+                    <item name="UserText" type_name="gh_string" type_code="10">Outline</item>
                   </items>
                   <chunks count="2">
                     <chunk name="Attributes">
@@ -5737,7 +5737,7 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                     <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                     <item name="ScrollRatio" type_name="gh_double" type_code="6">0</item>
                     <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                    <item name="UserText" type_name="gh_string" type_code="10">1</item>
+                    <item name="UserText" type_name="gh_string" type_code="10">2</item>
                   </items>
                   <chunks count="2">
                     <chunk name="Attributes">
@@ -5886,13 +5886,213 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                       <chunks count="1">
                         <chunk name="Branch" index="0">
                           <items count="2">
-                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                            <item name="Count" type_name="gh_int32" type_code="3">41</item>
                             <item name="Path" type_name="gh_string" type_code="10">{0}</item>
                           </items>
-                          <chunks count="1">
+                          <chunks count="41">
                             <chunk name="Item" index="0">
                               <items count="1">
-                                <item name="id" type_name="gh_guid" type_code="9">c4aa7526-518e-4730-acbc-944462bc5303</item>
+                                <item name="id" type_name="gh_guid" type_code="9">4ad760a8-a394-595d-a13a-d68e7699aff1</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="1">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">82b30663-55d8-521b-95d1-76c4b053beb7</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="2">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">b62af6c9-7762-55f6-8a32-e63b2d7e73ff</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="3">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">9a95ef6e-4df8-57a8-9c8f-c3cd60d86f98</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="4">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">8b7a064f-500c-5970-a00c-4f38fa8c2253</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="5">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">6b45eb37-7d71-5ae6-962c-20fb928b2aad</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="6">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">d08f6d9e-b440-522e-93df-3d7bf8713b31</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="7">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">098d66c7-9fd6-52a8-8bb5-b16822c4662d</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="8">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">f3800cd8-964e-5042-bb37-4d4da03d06fc</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="9">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">a3786a2d-face-56e9-8130-31db10beef6b</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="10">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">bd5eb494-ee81-59bb-b464-2d12ec24fc60</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="11">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">47d47be0-017f-5dcd-9fca-48e0f283ca3e</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="12">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">5fe89219-734a-58cd-9c27-b9bf82ccd71f</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="13">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">e70ddf68-5be9-5613-8b18-7152ae136c90</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="14">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">9a17fa48-ac83-5993-943d-2397f368741d</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="15">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">748a1542-4102-5178-b9c6-992ded99b6ed</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="16">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">a9be16b9-d73f-5d9e-a0a4-d9f9b9f5cfa7</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="17">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">bb32411c-90bc-5ceb-a214-461ef666738f</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="18">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">eafda681-fe06-5a8b-a038-bd53220ad054</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="19">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">bed2d346-3c0d-54db-812d-e8c62c16d42e</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="20">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">b3490450-2783-51f5-aaf6-039de921d4a8</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="21">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">f404883d-f048-5d8f-9de3-ce49e9314b6d</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="22">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">8807f375-09e8-5080-8e80-3c9edea0a3a2</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="23">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">477ab0b4-608f-5c3f-bf76-8c984857b295</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="24">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">1e9992fe-1394-5733-a98e-b1752a8e7a45</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="25">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">1120e71b-43d3-540f-b986-e3dcdd9c90c5</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="26">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">812d3265-6e61-5b24-a8cc-5222e9f91e8b</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="27">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">4534969a-e6e2-5b3c-80db-f3d0a0e566fe</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="28">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">993ec755-f864-5b89-9265-ebae40ebabc3</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="29">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">ffba2b5d-6668-5d7b-ba7e-501617d06938</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="30">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">4b936902-4534-5163-9612-e723faea46f2</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="31">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">72f2b460-51ba-5cd9-8d70-720a29dd0124</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="32">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">9a6e55a7-dd08-54b5-944f-5d51195fd02a</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="33">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">841eb130-93bd-5a55-9063-e152163b424d</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="34">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">646077cf-8b2e-5c5e-b59e-91bfa79e72a4</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="35">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">6a402b60-3f6f-5938-ba3e-a2e1c378c680</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="36">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">b48717fb-f8b7-5a00-a7f1-0df0adf8c9ff</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="37">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">6cad3eaf-2240-55a3-8592-79cc3af26afb</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="38">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">cae9f66d-cc4c-52c7-b23d-cb6583ad39bf</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="39">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">48b607e4-60f9-5720-acbe-414df6bf4c02</item>
+                              </items>
+                            </chunk>
+                            <chunk name="Item" index="40">
+                              <items count="1">
+                                <item name="id" type_name="gh_guid" type_code="9">0a2995c4-2982-52ab-ae57-54f2795b88f1</item>
                               </items>
                             </chunk>
                           </chunks>
