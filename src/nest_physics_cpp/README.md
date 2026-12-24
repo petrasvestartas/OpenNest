@@ -28,7 +28,8 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
               (solver/sampler.hpp, evaluator.hpp), the best copy of the round wins, pair weights grow where
               overlaps stay (OverlapTracker, solver/overlap.hpp)
  5 collide    CollisionEngine (geometry/collision_engine.hpp): quadtree of outline edges (quadtree.hpp) for
-              "does this pose hit anything", pole sums for "how much" (overlap.hpp)
+              "does this pose hit anything", pole sums for "how much" (overlap.hpp). Neighbours
+              (solver/neighbours.hpp) answers most poses before that, with the same result
  6 passes     compact_left, fill_cavities, fill_sheet_gaps, place_leftovers, drop_invalid_placements,
               verify_layout (nest_physics_capi.cpp, exact tests on the outlines: brute_overlap, contact_skin.hpp)
  7 report     one rigid transform per part in the frame of its sheet; np_last_quality, np_last_prio
@@ -43,7 +44,9 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 | `geometry/` | `scene`, `strip_packing` | parts, layout, snapshot, the strip problem (place, remove, change width, save, restore) |
 | `geometry/` | `counters` | operation counters, only in builds with `-DNP_COUNTERS` |
 | `solver/` | `constants`, `config`, `rng`, `util` | tuning constants with their reasons, configuration tree, random numbers, stop tests and globals of a solve |
+| `geometry/` | `simd4` | four floats at a time: SSE2, NEON or plain code |
 | `solver/` | `overlap`, `evaluator`, `sampler` | the loss of a pair, scoring of a tried pose, where poses are tried |
+| `solver/` | `neighbours` | decides most tried poses from flat arrays, before the quadtree is asked |
 | `solver/` | `optimizer` | first placement, worker pool, Relaxer, exploration and compression |
 | `solver/` | `driver`, `bin_driver`, `group_fill`, `multi_sheet` | one driver per Fit mode (see data flow) |
 | `solver/` | `contact_skin` | touching or overlapping: the tolerance of the final check |

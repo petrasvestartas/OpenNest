@@ -11,6 +11,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Cut Lines cuts every part all around, also where it lies on the edge of the sheet. Before, wiring **Sheets** left those lines out. Sheets
   now only sorts the lines, one branch per sheet. The same for `Nesting.CutLines` in C#.
 - The web service for uploading jobs in a browser is removed. The command-line tool `opennest_job` stays.
+- OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
 - OpenNestCollision: on long strips the final compaction could leave two parts overlapping by a few thousandths of a unit (measured:
   0.0044 on a strip 1000 high and 4700 long). The outlines it tested now stay exactly those of the positions it returns.
 
