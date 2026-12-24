@@ -20,7 +20,7 @@ The new editor of Rhino 9. The components work as in Grasshopper 1, with these d
 - Sheets (Surfaces): **Copies** is 100 by default, and there is no **Rows** input.
 - The order of some inputs differs. In OpenNest2 and OpenNestCollision, **Iterations** comes before **Options**; in OpenNestConstructive, **Seconds** does.
 - Region Slits has no Topology output.
-- Transform Object moves an object once each time **Run** turns true. One Undo takes it back.
+- Transform Object adds a moved copy once each time **Run** turns true. One Undo takes it back.
 
 ## Open Grasshopper 1 files { .fold }
 
