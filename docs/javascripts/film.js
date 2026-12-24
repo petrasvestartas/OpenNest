@@ -5,7 +5,7 @@
   const turn = () => {
     const film = document.getElementById('film');
     if (!film) return;
-    if (!waits) { at = film.currentTime; runs = !film.paused; }   // turned again before the last film was there: keep the first moment
+    if (!waits) { at = film.currentTime; runs = !film.paused || (film.autoplay && !film.played.length); }   // turned again before the last film was there: keep the first moment; a film that has not started yet is to start
     waits = true;
     film.addEventListener('loadedmetadata', () => { waits = false; film.currentTime = at; if (runs) film.play().catch(() => {}); else film.pause(); }, { once: true });
     film.autoplay = runs;
