@@ -285,6 +285,19 @@ def sheet_supply():
     check([b[:2] for b in one] == [(10, 20), (115, 20), (220, 20), (325, 20)], "sheet places: one sheet is repeated to the right")
     drawn = places([], [([], [(500, 0, 100, 100), (0, 40, 80, 80)], 4, 1, 5, [])])
     check([b[0] for b in drawn] == [500, 0, 605, 710], "sheet places: sheets stay as drawn, copies right of all of them")
+    def needed(sheets, open_, parts, copies):
+        out, moves = ints([0] * 999), dbl([0.0] * 1998)
+        xy = [c for x, y, w, h in sheets for c in (x, y, x + w, y, x + w, y + h, x, y + h)]
+        n = lib.on_sheets_as_needed(len(sheets), ints([1] * len(sheets)), ints([4] * len(sheets)), dbl(xy), ints(open_), None, C.c_double(1), len(parts),
+                                    dbl([v for p in parts for v in p]), ints(copies), 0, 999, out, moves)
+        return [(out[i], sheets[out[i]][0] + moves[2 * i], sheets[out[i]][1] + moves[2 * i + 1]) for i in range(n)]
+    stock = [(0, 0, 100, 50), (0, 0, 100, 50), (300, 0, 50, 80)]
+    got = needed(stock, [0, 1, 1], [(20, 20)], [30])
+    check(len(got) == 3 + 2 * 29 and got[0] == (0, 0, 0) and apart([(x, y, *stock[s][2:]) for s, x, y in got]) and [g[0] for g in got[1:7]] == [1, 2] * 3,
+          "sheets as needed: the given ones, then copies in turn, none on another one")
+    check(needed(stock[:1], [0], [(20, 20)], [30]) == [(0, 0, 0)] and len(needed(stock[:1], [1], [(20, 20)], [200])) == 100 and
+          len(needed(stock[:1], [1], [(60, 30)], [900])) == 900, "sheets as needed: a number is a limit, no number is enough for all parts")
+
     rnd, wrong = random.Random(8), 0
     for _ in range(300):
         box = lambda: (rnd.choice((0, 0, 105, rnd.uniform(-900, 900))), rnd.choice((0, -200, rnd.uniform(-400, 400))), rnd.uniform(20, 200), rnd.uniform(20, 200))

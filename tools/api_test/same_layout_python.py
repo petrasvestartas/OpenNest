@@ -38,8 +38,7 @@ def solve(job):
     from compas_nest import nest_geo, nest_sheets
     geo, sheets = nest_geo(), nest_sheets()
     for sheet in job["sheets"]:
-        for _ in range(sheet["copies"]):
-            sheets.add_sheet(polyline(sheet["rings"][0]), holes=[polyline(r) for r in sheet["rings"][1:]])
+        sheets.add_sheet(polyline(sheet["rings"][0]), holes=[polyline(r) for r in sheet["rings"][1:]], count=sheet["copies"])
     for part in job["parts"]:
         geo.add_part(polyline(part["rings"][0]), holes=[polyline(r) for r in part["rings"][1:]], copies=part["copies"],
                      rotations=part["rotations"] or steps(job))

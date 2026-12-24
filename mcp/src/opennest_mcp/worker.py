@@ -84,7 +84,7 @@ def run(data: dict, stop: threading.Event) -> dict:
     else:
         sheets = nest_sheets()
         for s in data["sheets"]:
-            sheets.add_sheet(polyline(s["outline"]), holes=[polyline(h) for h in s["holes"]])
+            sheets.add_sheet(polyline(s["outline"]), holes=[polyline(h) for h in s["holes"]], count=s["count"])
         handle = _solver(data).start(geo, sheets)
         while handle.is_running():
             if stop.is_set():

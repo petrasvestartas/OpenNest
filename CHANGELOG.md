@@ -16,6 +16,10 @@ GitHub Releases. Each entry describes what the release actually changed.
   there too; `Rotations = 4` gives them. The default is now -1: 4 steps for the other two solvers, as before.
 - Changed: with only `Spacing` set, the C# class `Nesting` keeps the whole spacing from the sheet edge, as Python and OpenNest1 do. Before, it
   was half of it; `Margin = 0` gives that. The default of `Margin` is now -1: the same as `Spacing`.
+- Changed: `AddSheet` of the C# class `Nesting` without `copies`, and `sheets` of the MCP server without `count`, now mean as many sheets as
+  the parts need. Before, it was one sheet and the other parts were left out. Write 1 for a sheet that exists once, such as an offcut.
+  `NestingResult.Sheets` has all sheets; the copies lie to the right of the given ones.
+- The Rhino command never runs out of sheets either: before, it stopped at 40 copies.
 - Changed: the C++ structs `opennest_nfp` and `opennest_collision` keep their `spacing`, also from the sheet edge. `opennest_collision` now
   follows sheets of any outline, and uses all sheets when `max_sheets` is 0, not 6. The class `nesting` supersedes both.
 - C++: the class `nesting` in `opennest.hpp` nests with all three solvers, with the options, defaults and layouts of the C# class `Nesting`.

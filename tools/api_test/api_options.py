@@ -137,9 +137,9 @@ OPTIONS = [
         c="~NfpParams.timeBudgetSecs, NpParams.time_budget_secs", py="time_budget_secs=0.0", mcp="time_limit=20"),
     row("all", "Sheets to use", "At most this many, 0 = all that are given", "intended", "Elsewhere the sheets that are given are the limit. The C function np_nest takes 0 for 6 sheets.",
         c="~maxSheets, max_sheets", small="max_sheets=0", py="max_sheets=0"),
-    row("all", "Number of sheets, none given", "No sheet at all: C++, C#, Python and MCP refuse the job, the simple C++ structs place nothing.", "trap",
-        "One sheet in C++, C#, Python and MCP: parts that do not fit are left out. Grasshopper: 100. OpenNest1 and the Rhino command add sheets.",
-        cpp="~add_sheet(copies) = 1", small="~from_size(count) = 1", cs="~AddSheet(copies) = 1", py="~from_size(count) = 1", gh="~Copies of Sheets = 100", gh1="~as many as needed", rhino="~as many as needed", mcp="~sheets[].count = 1"),
+    row("all", "Number of sheets, none given", "0, None or no number = as many as the parts need; a number is a limit. The copies stand to the right and are numbered after the sheets that were given.", "intended",
+        "`add_sheet` of Python adds one sheet, with count=None as many as needed. The simple C++ structs: one. Offcuts exist once: give 1.",
+        c="~on_sheets_as_needed, on_sheet_supply", cpp="~add_sheet(copies) = 0", small="~from_size(count) = 1", cs="~AddSheet(copies) = 0", py="~from_size(count) = None, add_sheet(count) = 1", gh="~Copies of Sheets, empty", gh1="~as many as needed", rhino="~as many as needed", mcp="~sheets[].count = None"),
 ]
 
 # Results, by the name in the code. Remarks begin with ~ as above.

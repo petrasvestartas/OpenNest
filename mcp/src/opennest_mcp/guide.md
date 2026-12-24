@@ -27,7 +27,8 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 - `use_holes`: false keeps the holes of parts empty.
 - `seed`: another number gives another layout, for one more try with the same settings.
 - `time_limit`: 10 to 20 seconds for a first look, 60 to 300 for material that matters. Many parts with many points need more.
-- Sheets: give as many as are in stock. The solver uses as few as it can and fills them in the order given. Put a leftover first to use it up.
+- Sheets: leave out `count` for as many as the parts need, or give the number in stock. The solver uses as few as it can and fills them in the
+  order given. Put a leftover first, with `count` 1, to use it up.
 
 ## Cut shared edges once
 
@@ -58,7 +59,7 @@ One unit per job: `units`, or the unit of the file. A file in another unit is co
 
 ## When parts are left out
 
-`not_placed` says why. Too large: larger sheet, smaller margin, more rotations. No room: more sheets. Little time for many parts: raise `time_limit`.
+`not_placed` says why. Too large: larger sheet, smaller margin, more rotations. No room: leave out `count`. Little time for many parts: raise `time_limit`.
 
 ## Before cutting
 

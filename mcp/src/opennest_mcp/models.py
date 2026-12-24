@@ -51,7 +51,9 @@ class SheetIn(Input):
     height: Size | None = None
     outline: Outline | None = Field(None, description="Points [x, y] around a sheet that is not a rectangle, for example a leftover.")
     holes: list[Outline] = Field(default_factory=list, description="Areas of the sheet that stay empty, such as defects or clamps.")
-    count: int = Field(1, ge=1, le=200, description="How many of these sheets are available. The solver uses as few as it can.")
+    count: int | None = Field(
+        None, ge=0, le=200, description="How many of these sheets are available. Default: as many as the parts need. Always give the number for a leftover: 1 if there is one."
+    )
 
 
 class PartSetting(Input):

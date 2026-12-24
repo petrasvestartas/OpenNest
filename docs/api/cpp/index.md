@@ -8,7 +8,7 @@ using namespace opennest;
 int main() {
     nesting nest;
     nest.spacing = 1;
-    nest.add_sheet({{0,0}, {42,0}, {42,29}, {0,29}}, {}, 2);
+    nest.add_sheet({{0,0}, {42,0}, {42,29}, {0,29}});            // as many as needed; a number is a limit
     nest.add_part({{0,0}, {9,0}, {9,3}, {3,3}, {3,9}, {0,9}}, {}, 9);
     nest.add_part({{0,0}, {8,0}, {0,6}}, {}, 12);
     nesting_result r = nest.solve(solver::constructive);   // or solver::nfp, solver::collision

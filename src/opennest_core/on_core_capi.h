@@ -167,6 +167,16 @@ typedef struct on_sheet_source {
 ON_API int on_sheet_places(int kept, int source_count, const on_sheet_source* sources, const int* row_counts,
                            const int* ring_sizes, const double* xy, int max_out, double* out_moves);
 
+// The sheets for one nest when the number of some was left empty (since version 12), with on_sheet_supply and on_sheet_places:
+// the sheets as given, then copies of the open ones in turn, enough for all parts. ring_counts: outline and holes of every
+// sheet; open: 1 = as many as needed; margin: still to come off at every edge; part_boxes: width, height, copies: of each part.
+// A copy lies right of everything, gaps[sheet] from what is there; below 0, or gaps null, a tenth of its width. An open sheet drawn on another sheet is moved
+// too. out_sheets: the sheet it is a copy of; out_moves: dx, dy from there. Returns the number of sheets, or minus the number
+// needed.
+ON_API int on_sheets_as_needed(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, const int* open,
+                               const double* gaps, double margin, int part_count, const double* part_boxes, const int* copies, int strict, int max_out,
+                               int* out_sheets, double* out_moves);
+
 // Moves that line unplaced parts up in a row to the right of the sheets. sheets_box holds min x,y,z,
 // max x,y,z of all sheets, or is null without sheets; part_boxes holds min x,y, max x,y per part;
 // out_moves receives dx,dy per part. Returns `count`.

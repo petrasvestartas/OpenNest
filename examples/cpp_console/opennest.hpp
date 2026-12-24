@@ -24,7 +24,7 @@
 //
 //   nesting nest;
 //   nest.spacing = 2;
-//   nest.add_sheet({{0,0},{1000,0},{1000,500},{0,500}});
+//   nest.add_sheet({{0,0},{1000,0},{1000,500},{0,500}});       // as many as needed; a number is a limit
 //   nest.add_part({{0,0},{90,0},{0,60}}, {}, 20);
 //   nesting_result r = nest.solve(solver::constructive);         // or solver::nfp, solver::collision
 //
@@ -649,6 +649,8 @@ struct nested_part {
 struct nesting_result {
     std::vector<nested_part> parts;   // one per copy, part after part
     int overlaps = 0;                 // pairs of parts that still overlap. Only collision can leave some
+    // Outline and holes of every sheet: those that were added, then the copies in use of the ones without a number.
+    std::vector<std::vector<Ring>> sheets;
     int placed() const { return (int)std::count_if(parts.begin(), parts.end(), [](const nested_part& p) { return p.sheet >= 0; }); }
     int sheets_used() const {
         std::vector<int> on;
@@ -687,9 +689,13 @@ public:
     int    restarts = 0;                // constructive: 0 = until the seconds are over; N = so many constructions, no time limit
 
     // Holes stay empty. Returns the number of the first copy.
-    int add_sheet(const Ring& outline, const std::vector<Ring>& holes = {}, int copies = 1) {
-        for (int i = 0; i < copies; ++i) sheets_.push_back(rings(outline, holes));
-        return (int)sheets_.size() - copies;
+    // copies: as many as you have, all in the same place. 0 = as many as the parts need: the first where it is drawn, the others
+    // to the right of everything. They are numbered after all sheets that were added, see nesting_result::sheets.
+    int add_sheet(const Ring& outline, const std::vector<Ring>& holes = {}, int copies = 0) {
+        if (copies < 0) throw std::invalid_argument("copies must not be negative");
+        const int first = (int)sheets_.size();
+        for (int i = 0; i < std::max(1, copies); ++i) { sheets_.push_back(rings(outline, holes)); open_.push_back(copies == 0); }
+        return first;
     }
     // rotations: 0 = as `rotations` above. Returns the number of the part.
     int add_part(const Ring& outline, const std::vector<Ring>& holes = {}, int copies = 1, int limit = 0) {
@@ -705,7 +711,7 @@ public:
         stop_ = false;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
         if (engine == solver::collision && order != part_order::off) throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 10) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 12) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
         const int turns = rotations >= 0 ? rotations : engine == solver::collision ? 0 : 4;
         fill(job, turns);
@@ -744,7 +750,8 @@ public:
 private:
     struct shape { std::vector<Ring> rings; int copies, limit; };
     std::vector<shape> parts_;
-    std::vector<std::vector<Ring>> sheets_;
+    std::vector<std::vector<Ring>> sheets_, all_;     // all_: the sheets of the running solve
+    std::vector<int> open_;                           // 1 = as many of this sheet as needed
     std::atomic<bool> stop_{false};
 
     // Calls `look` every 20 ms until it goes out of scope.
@@ -766,10 +773,42 @@ private:
         return s;
     }
 
-    void fill(const detail::core_job& job, int turns) const {
+    // The sheets as given, then copies of those without a number.
+    std::vector<std::vector<Ring>> all_sheets(double half, double edge) const {
+        if (std::find(open_.begin(), open_.end(), 1) == open_.end()) return sheets_;
+        std::vector<int> counts, sizes, copies, from;
+        std::vector<double> xy, boxes, moves;
+        for (const auto& sheet : sheets_) {
+            counts.push_back((int)sheet.size());
+            for (const Ring& r : sheet) detail::push_ring(sizes, xy, r);
+        }
+        for (const shape& p : parts_) {
+            const auto [x0, x1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point& a, const Point& b) { return a.x < b.x; });
+            const auto [y0, y1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point& a, const Point& b) { return a.y < b.y; });
+            boxes.insert(boxes.end(), {x1->x - x0->x + 2 * half, y1->y - y0->y + 2 * half});
+            copies.push_back(p.copies);
+        }
+        int n = -(int)sheets_.size() - 100;
+        while (n < 0 && n > -2000000000) {                // minus the room it needs
+            from.resize(-n); moves.resize(2 * from.size());
+            n = detail::nfp_sym<int (*)(int, const int*, const int*, const double*, const int*, const double*, double, int, const double*, const int*, int, int, int*, double*)>("on_sheets_as_needed")(
+                (int)counts.size(), counts.data(), sizes.data(), xy.data(), open_.data(), nullptr, edge, (int)copies.size(), boxes.data(), copies.data(),
+                order == part_order::strict, (int)from.size(), from.data(), moves.data());
+        }
+        if (n < 0) throw std::runtime_error("OpenNest core: unusable sheets");
+        std::vector<std::vector<Ring>> all;
+        for (int i = 0; i < n; ++i) {
+            all.push_back(sheets_[from[i]]);
+            for (Ring& r : all.back()) for (Point& p : r) { p.x += moves[2 * i]; p.y += moves[2 * i + 1]; }
+        }
+        return all;
+    }
+
+    void fill(const detail::core_job& job, int turns) {
         const double half = 0.5 * std::max(0.0, spacing), edge = std::max(0.0, (margin >= 0 ? margin : spacing) - half);
         std::vector<int> sizes; std::vector<double> xyz;
-        for (const auto& sheet : sheets_) {
+        all_ = all_sheets(half, edge);
+        for (const auto& sheet : all_) {
             std::vector<Ring> all;
             for (size_t i = 0; i < sheet.size(); ++i) all.push_back(offset(sheet[i], edge, i == 0, false));
             if (all[0].empty()) throw std::runtime_error("A sheet has no room left inside the margin.");
@@ -848,10 +887,10 @@ private:
     nesting_result read(const detail::core_job& job, int overlaps) const {
         int count = 0;
         for (const shape& p : parts_) count += p.copies;
-        std::vector<int> part(count), sheet(count), sheets(2 * sheets_.size()), copies(parts_.size());
+        std::vector<int> part(count), sheet(count), sheets(2 * all_.size()), copies(parts_.size());
         std::vector<detail::on_placement> at(count);
         job.call("on_nest_result", count, part.data(), sheet.data(), at.data());
-        job.call("on_nest_result_sheets", (int)sheets_.size(), sheets.data());       // pairs: sheet set, position in the set
+        job.call("on_nest_result_sheets", (int)all_.size(), sheets.data());       // pairs: sheet set, position in the set
         nesting_result out; out.overlaps = overlaps;
         for (int i = 0; i < count; ++i) {
             nested_part p;
@@ -859,6 +898,9 @@ private:
             p.m00 = at[i].m00; p.m01 = at[i].m01; p.m10 = at[i].m10; p.m11 = at[i].m11; p.x = at[i].tx; p.y = at[i].ty;
             out.parts.push_back(p);
         }
+        size_t shown = sheets_.size();
+        for (const nested_part& p : out.parts) shown = std::max(shown, (size_t)(p.sheet + 1));
+        out.sheets.assign(all_.begin(), all_.begin() + shown);
         return out;
     }
 

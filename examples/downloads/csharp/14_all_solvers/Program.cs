@@ -7,7 +7,7 @@ using opennest_2;
 double[] frame = { 0,0, 300,0, 300,200, 0,200 }, window = { 50,40, 250,40, 250,160, 50,160 }, triangle = { 0,0, 120,0, 0,90 };
 
 var nest = new Nesting { Spacing = 4, Rotations = 4, Seconds = 3 };       // 4 = quarter turns, Seconds is for Constructive
-nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 }, copies: 6);
+nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 });              // as many as needed; copies: 6 is a limit
 nest.AddPart(frame, new[] { window }, copies: 3, rotations: 2);           // this part: half turns only
 nest.AddPart(triangle, copies: 16);
 nest.AddPart(new double[] { 0,0, 500,0, 500,150, 0,150 }, copies: 2);     // plates

@@ -15,7 +15,6 @@ from api_test import HERE, build, dotnet, output
 
 OFFCUT = Polygon([(100, 50), (500, 50), (500, 250), (250, 250), (250, 450), (100, 450)])
 SHEET = Polygon([(1000, 0), (1600, 0), (1600, 400), (1000, 400)], [[(1500, 300), (1560, 300), (1560, 360), (1500, 360)]])
-SHEETS = [OFFCUT] + [SHEET] * 5
 COPIES, LIMITS = [3, 9, 6, 4], [2, 0, 0, 1]     # as in NestingRuns.cs
 TOL = 2e-2                                       # the solvers work on a grid
 
@@ -27,6 +26,12 @@ def ring(xy):
 def check(layout):
     faults = []
     expect = lambda ok, text: ok or faults.append(text)
+    sheets = [Polygon(ring(s[0]), [ring(h) for h in s[1:]]) for s in layout["sheets"]]
+    if layout["counted"]:
+        expect(sheets == [OFFCUT] + [SHEET] * 5, "sheets")
+    else:
+        expect(sheets[:2] == [OFFCUT, SHEET] and all(a.intersection(b).area == 0 for a, b in combinations(sheets, 2)), "a sheet lies on another one")
+        expect(all(s.bounds[0] >= 1600 for s in sheets[2:]) and len(sheets) == max(3, 1 + max(p["sheet"] for p in layout["parts"])), "copies of the sheets")
     on = {}
     count = [0] * len(COPIES)
     for p in layout["parts"]:
@@ -45,7 +50,7 @@ def check(layout):
     expect(layout["used"] == len(on) and layout["overlaps"] == 0, "sheets used or overlaps")
     margin = max(layout["margin"], layout["spacing"] / 2) if layout["margin"] >= 0 else layout["spacing"]
     for s, placed in on.items():
-        room = SHEETS[s]
+        room = sheets[s]
         for p, shape in placed:
             expect(shape.difference(room.buffer(TOL)).area == 0, f"part {p['part']} leaves sheet {s}")
             expect(shape.distance(room.boundary) > margin - TOL, f"part {p['part']} is {shape.distance(room.boundary):.4f} from the edge, margin {margin}")
@@ -67,7 +72,7 @@ def check(layout):
             expect(open_part.length < 0.5, f"{open_part.length:.2f} of part {p['part']} is not cut")
         expect(sum(x.length for x in lines) < cut.length + 0.5, f"lines of sheet {s} are cut twice")
     expect(all(not rest for s, rest in enumerate(layout["rests"]) if s not in on), "a rest of an unused sheet")
-    expect(layout["on_sheet"] == [len(on.get(s, [])) for s in range(len(SHEETS))], "parts per sheet in the report")
+    expect(layout["on_sheet"] == [len(on.get(s, [])) for s in range(len(sheets))], "parts per sheet in the report")
     expect(abs(layout["part_area"] - sum(x.area for v in on.values() for _, x in v)) < 1, "area in the report")
     expect("Plätte" in layout["csv"], "names in the report")
     if layout["order"] == 2:

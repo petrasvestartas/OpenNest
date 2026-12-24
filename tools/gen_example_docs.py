@@ -115,7 +115,7 @@ def main():
     cpp_after = "\n## Which engine is in which example\n\n" + engines + contract + "\n"
     cs_blurb = ("""```csharp
 var nest = new Nesting { Spacing = 4 };
-nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 }, copies: 4);
+nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 });    // as many as needed; copies: 4 is a limit
 nest.AddPart(new double[] { 0,0, 120,0, 0,90 }, copies: 30);
 NestingResult result = nest.Solve(Solver.Constructive);    // or NoFitPolygon, Collision
 ```

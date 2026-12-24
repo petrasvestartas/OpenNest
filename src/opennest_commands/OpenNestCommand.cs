@@ -157,15 +157,19 @@ namespace opennest_commands
             double gap = diag * 0.03;
 
             // AUTO-OVERFLOW: duplicate the selected sheet set to the RIGHT so parts that don't fit spill onto
-            // copies. Make plenty of copies up front (sized to the part area, capped) — only the USED sheets
+            // copies. Make enough copies up front that the parts never run out of them — only the USED sheets
             // get their frame baked at the end, so empty trailing copies don't clutter the document.
             var setBB = BoundingBox.Empty;
             foreach (var s in plinesList) foreach (var pl in s) setBB.Union(pl.BoundingBox);
             double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + gap;
-            double partAreaSum = parts.Sum(p => (p.Solids?.Count ?? 1) * BBoxArea(p.Outer.GetBoundingBox(false)));
-            double sheetAreaSum = plinesList.Skip(offcuts).Sum(s => s.Count > 0 ? BBoxArea(s[0].BoundingBox) : 0);
-            int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
+            var partBoxes = parts.SelectMany(p =>
+            {
+                var box = p.Outer.GetBoundingBox(false);
+                box.Inflate(s_spacing);        // the part grows and the sheet shrinks by half of the spacing
+                return Enumerable.Repeat(box, p.Solids?.Count ?? 1);
+            }).ToList();
             var baseSheets = plinesList.Skip(offcuts).ToList();
+            int sheetCopies = baseSheets.Count == 0 ? 1 : OpenNestCore.CoreGeometry.sheet_rounds(baseSheets, partBoxes, s_engine != COLLISION && s_order == (int)opennest_2.PartOrder.Strict, out _);
             for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                 foreach (var s in baseSheets)
                     plinesList.Add(s.Select(pl => { var q = new Polyline(pl); q.Transform(Transform.Translation(copy * setW, 0, 0)); return q; }).ToList());
@@ -262,7 +266,7 @@ namespace opennest_commands
             }
             if (run != null) run.Assemble();
             var sheetIds = nfp != null ? nfp.output_polygon_sheet_ids : run.output_polygon_sheet_ids;
-            string leftOut = nest_lib.NestMessages.LeftOut(sheetIds);
+            string leftOut = nest_lib.NestMessages.LeftOut(sheetIds, s_engine == COLLISION && FitModes[s_colFit] == 1 ? (bool?)null : baseSheets.Count == 0);
             if (stopped)
             {
                 // Parts can be missing because the solver had no time for them, not because they do not fit.

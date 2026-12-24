@@ -109,6 +109,10 @@ namespace OpenNestCore
         public static extern int on_sheet_supply(int sheet_count, double[] sheet_boxes, double[] sheet_fill, int part_count,
                                                  double[] part_boxes, int[] copies, int strict, int at_least, out int out_expected);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheets_as_needed(int sheet_count, int[] ring_counts, int[] ring_sizes, double[] xy, int[] open, double[] gaps, double margin,
+                                                     int part_count, double[] part_boxes, int[] copies, int strict, int max_out,
+                                                     int[] out_sheets, double[] out_moves);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_overflow_row(double[] sheets_box, int count, double[] part_boxes, double[] out_moves);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_slit_cuts(double p0, double p1, double q0, double q1, out int cut_p, out int cut_q);

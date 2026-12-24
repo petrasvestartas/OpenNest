@@ -42,6 +42,15 @@ struct SheetSource {
 // there too. Two numbers per offcut and wanted sheet, source after source: the move from the given sheet.
 std::vector<double> sheet_places(const std::vector<std::vector<double>>& rings, int kept, const std::vector<SheetSource>& sources);
 
+// The sheets for one nest when the number of some was left empty: the sheets as given, then copies of the open ones in turn,
+// enough for all parts. sheets: outline and holes as x, y; open: per sheet, 1 = as many as needed; margin: still to come off
+// at every edge; part_boxes: width, height. A copy lies right of everything, gaps[sheet] from what is there, below 0 = a tenth of
+// its width.
+struct SheetCopy { int sheet; double dx, dy; };
+std::vector<SheetCopy> sheets_as_needed(const std::vector<std::vector<std::vector<double>>>& sheets, const std::vector<char>& open,
+                                        const std::vector<double>& gaps, double margin,
+                                        int part_count, const double* part_boxes, const int* copies, bool strict);
+
 // Moves that line unplaced parts up in a row to the right of the sheets, bottoms on the lowest sheet edge.
 // sheets_box is min x,y,z, max x,y,z of all sheets or null; part_boxes and moves hold 4 and 2 numbers a part.
 void overflow_row(const double* sheets_box, int count, const double* part_boxes, double* moves);

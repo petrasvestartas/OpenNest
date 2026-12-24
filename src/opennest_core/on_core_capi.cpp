@@ -213,6 +213,27 @@ ON_API int on_sheet_places(int kept, int source_count, const on_sheet_source* so
     return emit(sheet_places(rings, kept, all), 2, max_out, out_moves);
 } catch (...) { return ON_ERR_SOLVE; }
 
+ON_API int on_sheets_as_needed(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, const int* open,
+                               const double* gaps, double margin, int part_count, const double* part_boxes, const int* copies, int strict, int max_out,
+                               int* out_sheets, double* out_moves) try {
+    if (sheet_count < 1 || !ring_counts || !ring_sizes || !xy || !open || !(margin >= 0) || part_count < 1 || !part_boxes || !copies ||
+        !out_sheets || !out_moves) return ON_ERR_INPUT;
+    std::vector<std::vector<std::vector<double>>> sheets(sheet_count);
+    for (int s = 0; s < sheet_count; s++) {
+        if (ring_counts[s] < 1) return ON_ERR_INPUT;
+        for (int r = 0; r < ring_counts[s]; r++, xy += 2 * *ring_sizes++) {
+            if (*ring_sizes < 3) return ON_ERR_INPUT;
+            sheets[s].emplace_back(xy, xy + 2 * *ring_sizes);
+        }
+    }
+    const auto all = sheets_as_needed(sheets, std::vector<char>(open, open + sheet_count),
+                                      gaps ? std::vector<double>(gaps, gaps + sheet_count) : std::vector<double>(sheet_count, -1.0), margin, part_count, part_boxes, copies, strict != 0);
+    const int count = static_cast<int>(all.size());
+    if (count > max_out) return -count;
+    for (const SheetCopy& c : all) { *out_sheets++ = c.sheet; *out_moves++ = c.dx; *out_moves++ = c.dy; }
+    return count;
+} catch (...) { return ON_ERR_SOLVE; }
+
 ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz) try {
     if (n < 1 || !xyz || !plane || !out_xyz) return ON_ERR_INPUT;
     const auto axis = [&](int i) { return Vec3{plane[3 * i], plane[3 * i + 1], plane[3 * i + 2]}; };
