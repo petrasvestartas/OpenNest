@@ -81,6 +81,6 @@ out.svg
 # Python
 __pycache__/
 
-# Large files, kept in the GitHub releases: built packages, film of the website
+# Large files, kept in the GitHub releases: built packages, films of the website
 *.yak
-docs/assets/opennest_film.mp4
+*.mp4

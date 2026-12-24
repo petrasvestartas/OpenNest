@@ -24,8 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      # The film is not in the repository (23 MB for each version). New one: gh release upload docs-media opennest_film.mp4 --clobber
-      - run: gh release download docs-media --pattern opennest_film.mp4 --dir docs/assets
+      # Films are not in the repository. New version: gh release upload docs-media opennest_film.mp4 --clobber
+      - run: gh release download docs-media --pattern '*.mp4' --dir docs/assets
         env:
           GH_TOKEN: ${{ github.token }}
       - run: pip install mkdocs-material

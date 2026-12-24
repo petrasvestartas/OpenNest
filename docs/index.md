@@ -14,7 +14,7 @@ Packs parts onto sheets with little waste. One engine in C++, for Rhino, Grassho
 [Install](install.md){ .md-button .md-button--primary } [First nest](components/opennest2.md){ .md-button } [Which solver?](components/which_solver.md){ .md-button }
 
 <div class="home-film">
-<video autoplay muted loop playsinline poster="assets/home/shell_to_sheet.webp" width="1200" height="676" aria-label="A shell of hexagon panels comes apart and becomes a nested sheet"><source src="assets/home/shell_to_sheet.mp4" type="video/mp4"></video>
+<video autoplay muted loop playsinline poster="assets/home/shell_to_sheet.webp" width="1200" height="676" aria-label="A shell of hexagon panels comes apart and becomes a nested sheet"><source src="assets/shell_to_sheet.mp4" type="video/mp4"></video>
 <img src="assets/home/shell_to_sheet.webp" alt="Hexagon panels of a shell, nested on a sheet" loading="lazy">
 </div>
 
