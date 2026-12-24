@@ -80,7 +80,10 @@ struct SourceShape {
         Polygon internal = shape.transform_clone(pre_transform.compose());
         if (g_geom_fixes) {   // centering rounds the vertices: rebuild if that left (nearly) coincident ones
             std::vector<Point> kept = remove_short_edges(internal.vertices);
-            if (kept.size() != internal.vertices.size()) internal = Polygon::create(std::move(kept));
+            if (kept.size() != internal.vertices.size()) {
+                // A sliver, for example between a curved sheet and its frame, can lose its whole inside: keep it as it was.
+                try { internal = Polygon::create(std::move(kept)); } catch (const std::runtime_error&) {}
+            }
         }
         if (modify_config.offset && *modify_config.offset != 0.0f)
             internal = offset_shape(internal, modify_mode, *modify_config.offset);
