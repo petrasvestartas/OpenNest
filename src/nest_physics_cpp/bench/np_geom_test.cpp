@@ -3,6 +3,8 @@
 #include "../solver/driver.hpp"
 #include "../solver/group_fill.hpp"
 #include "../solver/contact_skin.hpp"
+#include <thread>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 
@@ -236,6 +238,7 @@ static void threads() {
             gf_parallel(n_threads, 200, [&](usize i) {
                 ++ran;
                 if (i == 5) throw std::runtime_error("a part does not fit");
+                if (i > 5) std::this_thread::sleep_for(std::chrono::milliseconds(1));   // empty jobs could all be done before a busy computer notices the stop
             });
         } catch (const std::runtime_error&) { arrived = true; }
         CHECK(arrived);
