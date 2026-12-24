@@ -4,6 +4,7 @@
 - every relative link and image in docs/**/*.md exists
 - every example file under docs/ is linked from a page
 - the two zips with all Grasshopper examples equal the single files
+- every Grasshopper 2 file opens with the preview on and carries no pictures or private paths
 - every OpenNest component in a .ghx exists in the source, with the inputs the file stores
 - docs/api/*/downloads/*.zip equal the sources under examples/downloads
 """
@@ -42,6 +43,21 @@ for page in walk(DOCS, ".md"):
 for f in walk(DOCS, ".ghx", ".ghz", ".3dm", ".zip"):
     if f not in linked:
         errors.append(f"{rel(f)}: no page links to it")
+
+# Grasshopper 2 opens a file without display settings with the preview off, and Rhino stays empty. "Save small" keeps them.
+for f in walk(DOCS, ".ghz"):
+    with zipfile.ZipFile(f) as z:
+        extra = [n for n in z.namelist() if n not in ("version", "Document.root", "Requirements.root")]
+        document = z.read("Document.root")
+    preview = re.search(rb"\x07Display\xff{4}.{0,80}?\x07Enabled\xff{4}\x01\x00\x00\x00(.)", document[:2000], re.S)
+    if not preview:
+        errors.append(f"{rel(f)}: no display settings, Rhino would stay empty. Save it in Grasshopper 2 with 'Save small'")
+    elif preview.group(1) != b"\x01":
+        errors.append(f"{rel(f)}: the preview is off, switch it on (the eye) and save again")
+    if extra:
+        errors.append(f"{rel(f)}: pictures or undo data inside ({', '.join(extra)}), save it with 'Save small'")
+    if re.search(rb"(?i)[a-z]:\\+users\\|/home/", document):
+        errors.append(f"{rel(f)}: a private path inside")
 
 files = os.path.join(DOCS, "components", "files")
 for gh in (1, 2):

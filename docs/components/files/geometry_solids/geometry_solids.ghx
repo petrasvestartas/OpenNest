@@ -1324,7 +1324,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                               <items count="4">
                                 <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
                                 <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="306">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLJMFm67mn5uemlhRV6vmVFiUVO5cWlaWyMDAwsJdBLONKLErOyCxLNU7J5cwvSM3LA6liSUksSQQp4uDgYAK5U0CdgcGIgYGhcq4wDyczAwMDP4iwZGRgYPpVz8SgC/XU7/9MDCJQ/0kKro8L5L4iuP8fg0Azo9IHL6lK8T//mRi+QuUFQCaAAMh8VigbAT7YYwhBxPeji+DR6wChOKC0gAOmWjTQsRiqFod4x2Qc8jjEkcBShpi3/+uZGmB8bgAAAAD//wMA</stream>
+                                  <stream length="310">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLJMFm67mn5uemlhRV6vmVFiUVO5cWlaWyMDAwsJdBLONKLErOyCxLNU7J5cwvSM3LA6liSUksSQQp4uDgYAK5U0CdgcGIgYGhcq4wDyczAwMDP4iwZGRgYPpVz8SgC/XU7/9MDCJQ/0kKro8L5L4iuP8fg0Azo9IHL6lK8T//mRi+QuUFQCaAAMh8VigbAT7YYwhBxPeji+DR6wChOKC0gANc7ZSNUDE0ELEbv3jHZFR5mDm4xJHAHa2Sf//rmRpgfG4AAAAA//8DAA==</stream>
                                 </item>
                                 <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
                                 <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>

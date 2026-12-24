@@ -6689,7 +6689,7 @@ https://ko-fi.com/petrasvestartas</item>
                             <item name="Optional" type_name="gh_bool" type_code="1">true</item>
                             <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                           </items>
-                          <chunks count="1">
+                          <chunks count="2">
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
@@ -6703,6 +6703,26 @@ https://ko-fi.com/petrasvestartas</item>
                                   <Y>85</Y>
                                 </item>
                               </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_double" type_code="6">2</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
                             </chunk>
                           </chunks>
                         </chunk>
@@ -7304,7 +7324,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                     <item name="opt_font" type_name="gh_string" type_code="10">MecSoft_Font-1 1</item>
                     <item name="opt_num_of_rotations" type_name="gh_double" type_code="6">3600</item>
                     <item name="opt_poles" type_name="gh_double" type_code="6">16</item>
-                    <item name="opt_seed" type_name="gh_double" type_code="6">6</item>
+                    <item name="opt_seed" type_name="gh_double" type_code="6">2024</item>
                     <item name="opt_starts" type_name="gh_double" type_code="6">3</item>
                     <item name="options_expanded" type_name="gh_bool" type_code="1">false</item>
                   </items>

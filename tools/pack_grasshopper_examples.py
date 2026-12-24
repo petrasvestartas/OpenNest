@@ -8,15 +8,15 @@ import os
 import zipfile
 
 FILES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "components", "files")
-VERSION = "2.109"
-DATE = (2026, 12, 23, 0, 0, 0)
+VERSION = "2.109.1"
+DATE = (2026, 12, 24, 0, 0, 0)
 
 # name in the zip, Grasshopper 1 file (.ghx), Grasshopper 2 file (.ghz in examples_gh2), Rhino model, one line for the README.
 # None = there is no such file, "=" = same name as in Grasshopper 1. Only the key examples: at most 20 files in a zip.
 EXAMPLES = [
     ("01_first_nest", "opennest2/small_opennest2", "=", None, "Start here: sheet, parts, OpenNest2."),
-    ("02_opennest_collision", "opennest_collision/opennestcollision", "opennest_collision/opennest_collsions", None,
-     "48 curved strips on one sheet. Can take a few minutes."),
+    ("02_opennest_collision", "opennest_collision/opennestcollision", "opennest_collision/opennest_collision", None,
+     "48 curved strips on one sheet. Takes a few minutes, ESC stops."),
     ("03_opennest_constructive", "opennest_constructive/small_opennestconstructive", "=", None, "Part by part, within a time limit."),
     ("04_nest_options", "nest_options/small_nest_options", "=", None, "Solver settings from the canvas."),
     ("05_sheets_from_surfaces", "sheets_surfaces/small_sheet_surface", "=", None, "Surfaces as sheets, holes stay free."),
