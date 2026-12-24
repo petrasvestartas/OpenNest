@@ -20,6 +20,8 @@ import uuid
 import xml.etree.ElementTree as ET
 import zlib
 
+import ghx_version
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = os.path.join(ROOT, "docs", "components", "files")
 LIB = "69663e7d-f412-4b90-ba83-520c906eaeec"      # opennest_2 assembly id
@@ -129,6 +131,10 @@ class Definition:
         out = os.path.join(FILES, rel)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         self.tree.write(out, encoding="utf-8", xml_declaration=True)
+        with open(out, "rb") as f:
+            data = ghx_version.stamp(f.read())
+        with open(out, "wb") as f:
+            f.write(data)
         print("wrote", os.path.relpath(out, ROOT))
 
 

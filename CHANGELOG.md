@@ -10,6 +10,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - Cut Lines cuts every part all around, also where it lies on the edge of the sheet. Before, wiring **Sheets** left those lines out. Sheets
   now only sorts the lines, one branch per sheet. The same for `Nesting.CutLines` in C#.
+- All Grasshopper 1 examples open without a question in Rhino 8 and Rhino 9. Files saved in Rhino 9 made Rhino 8 ask
+  "IO generated 4 messages, would you like to see them?".
 - The web service for uploading jobs in a browser is removed. The command-line tool `opennest_job` stays.
 
 ## [2.109.3.0] - 2026-12-24

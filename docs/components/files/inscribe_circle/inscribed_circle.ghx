@@ -16,7 +16,7 @@
         <item name="plugin_version" type_name="gh_version" type_code="80">
           <Major>1</Major>
           <Minor>0</Minor>
-          <Revision>9</Revision>
+          <Revision>8</Revision>
         </item>
       </items>
       <chunks count="5">
