@@ -12,7 +12,7 @@ Use it in place of [Geometry](geometry.md), with any solver for sheets. 4.1 is p
 [![Grasshopper: solids go to Geometry (Solids), then with Sheets to OpenNest2, and to Label](img/geometry_solids/solids_canvas.webp)](img/geometry_solids/solids_canvas.webp){ target=_blank }
 </figure>
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ Use it in place of [Geometry](geometry.md), with any solver for sheets. 4.1 is p
 | **Rotations** | Integer | item | 0 = as set in the solver, 1 = no rotation, 2 = along the grain, 4 = steps of 90 degrees. The long side lies along X. _Default: 0._ |
 | **Attributes** | Geometry | tree | Engravings or drill marks at their place in the model, one branch per solid. |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Use it in place of [Geometry](geometry.md), with any solver for sheets. 4.1 is p
 | **Left Out** | Geometry | Solids that are no flat plates. The message says why. |
 | **Numbers** | Text dot | Only Grasshopper 2: the numbers on the plates in the model. Grasshopper 1 shows them in the preview. |
 
-## Good to know { .fold }
+## Good to know
 
 - **A flat plate** is a closed solid with two parallel faces and holes that go through. Slanted edges are allowed, the larger outline is cut.
 - Bent plates, pockets, holes in the edge, open solids and meshes are left out with a message.

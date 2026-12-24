@@ -11,7 +11,7 @@ The new editor of Rhino 9. The components work as in Grasshopper 1, with these d
 - **Rotations** on Geometry: 0 = no limit. In Grasshopper 1 you leave the input empty; 0 works too.
 - There is no Bounding Box Edges and no OpenNest3D.
 
-## More differences { .fold }
+## More differences
 
 - **Sheet Txt** stays empty.
 - OpenNest1 takes curves only, and its **Run** is true by default. Every curve is its own part, so parts cannot have holes.
@@ -22,7 +22,7 @@ The new editor of Rhino 9. The components work as in Grasshopper 1, with these d
 - Region Slits has no Topology output.
 - Transform Object adds a moved copy once each time **Run** turns true. One Undo takes it back.
 
-## Open Grasshopper 1 files { .fold }
+## Open Grasshopper 1 files
 
 Grasshopper 2 can open `.gh` and `.ghx` files. The OpenNest components are replaced by their Grasshopper 2 versions, and the
 wires stay connected. Check these points afterwards:

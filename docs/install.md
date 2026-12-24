@@ -12,7 +12,7 @@ One package for Grasshopper and the Rhino command, on Rhino 8 and 9, Windows and
 | **Grasshopper 2** (Rhino 9) | Tab **OpenNest** |
 | **Rhino** | Command `OpenNest` |
 
-## Grasshopper 2 on a Mac { .fold }
+## Grasshopper 2 on a Mac
 
 Load the plug-in once by hand:
 
@@ -22,17 +22,17 @@ Load the plug-in once by hand:
 
 Do not load the file with the Plug-in Manager of Rhino. Releases up to 2.96 need these steps on Windows too.
 
-## Python { .fold }
+## Python
 
 `pip install compas_nest`, for Python 3.12 or newer.
 
 In the Script Editor of Rhino 8 write `# r: compas_nest==0.1.0` at the top of the script: the last version for its Python 3.9. All three solvers in Rhino 8: the OpenNest plug-in. [More](api/python/index.md)
 
-## AI assistants { .fold }
+## AI assistants
 
 `uvx opennest-mcp` [Step by step](mcp.md)
 
-## Versions { .fold }
+## Versions
 
 - Rhino 6 and 7 are not supported.
 - Grasshopper 2 needs Rhino 9.

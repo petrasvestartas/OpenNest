@@ -16,7 +16,7 @@ Joined surfaces stay together where they can lie flat without overlap; the joint
 
 --8<-- "player_unroll.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Joined surfaces stay together where they can lie flat without overlap; the joint
 | **Separate** (S) | Boolean | item | True: every face becomes a flat part of its own. _Default: False._ |
 | **Rulings** (R) | Integer | item | Number of straight lines of the surface drawn on every curved face, for bending. 0 or empty = none. _Default: 0._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Joined surfaces stay together where they can lie flat without overlap; the joint
 | **Rulings** (R) | Curve | Straight lines of the curved faces |
 | **Report** (Rep) | Text | Number of parts, how far length and area are off, and every face that is not exactly developable or could not be laid flat |
 
-## How it works { .fold }
+## How it works
 
 The flat pattern is computed from the surface itself, not from a mesh of strips: lengths and areas agree with the model to the tolerance, and straight edges stay two points. A solid is unrolled face by face, like any joined surfaces. Files saved with an older version open as before; the new inputs and outputs are at the end.
 

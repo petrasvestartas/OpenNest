@@ -1,7 +1,5 @@
 """Hooks of the website (mkdocs.yml, hooks). No packages needed.
 
-- A heading with { .fold } becomes a closed row; everything down to the next heading or the downloads is inside.
-- Pages with such rows need no table of contents.
 - Scripts and style sheets get a mark of their contents (?1a2b3c4d), so that no browser keeps an old one.
 - REDIRECTS: pages that were joined with another one keep their address.
 """
@@ -14,7 +12,6 @@ REDIRECTS = {
     "components/example_files": "components/",
 }
 MARK = {}
-FOLD = re.compile(r'(<h2 [^>]*class="[^"]*\bfold\b[^"]*"[^>]*>.*?</h2>)(.*?)(?=<h2|<div class="files|\Z)', re.S)
 
 
 def on_config(config, **_):
@@ -26,14 +23,8 @@ def on_post_page(output, **_):
     return re.sub(r'((?:src|href)="[^":?]*(?:javascripts|stylesheets)/[\w.-]+\.(?:js|css))"', rf'\1?{MARK["mark"]}"', output)
 
 
-def on_page_markdown(markdown, page, **_):
-    if re.search(r"^## .*\{ [^}]*\.fold \}$", markdown, re.M):
-        page.meta.setdefault("hide", []).append("toc")
-
-
 def on_page_content(html, **_):
-    html = re.sub(r"<table>(?=\s*<thead>\s*<tr>\s*<th>(?:Parameter|Option)</th>)", '<table class="io">', html)   # on a phone these stack
-    return FOLD.sub(r'<details class="fold"><summary>\1</summary>\2</details>', html)
+    return re.sub(r"<table>(?=\s*<thead>\s*<tr>\s*<th>(?:Parameter|Option)</th>)", '<table class="io">', html)   # on a phone these stack
 
 
 def on_post_build(config, **_):

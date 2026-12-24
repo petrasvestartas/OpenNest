@@ -6,14 +6,14 @@ Removes vertices from an outline. The original always stays inside, so nested pa
 
 Only for outer outlines: a hole would become too large. To get your original curve back after nesting, use **Simplify** on [Geometry](geometry.md) instead.
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Curves** | Curve | list | Closed curves |
 | **Simplify** | Number | item | Largest distance of a removed vertex from the new line (model units). Larger = fewer vertices. 0 = only clean. _Default: 0.5._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

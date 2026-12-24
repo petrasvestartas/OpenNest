@@ -4,7 +4,7 @@ Makes the sheets from closed curves. A curve inside another one is a hole and st
 
 --8<-- "player_sheets.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Makes the sheets from closed curves. A curve inside another one is a hole and st
 | **Offset** | Number | item | Distance the parts keep from the sheet edge and from its holes (model units). 0 = none. _Default: 0._ |
 | **Offcuts** | Curve | tree | Rests of earlier jobs. Each is used once and before the other sheets. Empty = none. See [Offcuts first](offcuts.md). |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

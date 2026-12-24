@@ -2,7 +2,7 @@
 
 What users ask about most.
 
-## The solver gives no result { .fold }
+## The solver gives no result
 
 1. **Is Run on?** With Run off, the output is empty.
 2. **Is OpenNest loaded from memory?** Type `GrasshopperDeveloperSettings` in Rhino, untick *Memory load \*.GHA assemblies using COFF byte arrays* and restart Rhino.
@@ -10,7 +10,7 @@ What users ask about most.
 
 Since release 2.97 the reason is shown as an error on the component, before only in the Rhino command line.
 
-## Parts stay outside the sheets { .fold }
+## Parts stay outside the sheets
 
 A part with **Sheet Id** `-1` did not fit. Since release 2.97 the solvers also warn how many there are.
 
@@ -26,7 +26,7 @@ A part with **Sheet Id** `-1` did not fit. Since release 2.97 the solvers also w
 
 **Too many sheets?** **Copies** on Sheets is 100 when nothing is connected. Connect the number of sheets you have.
 
-## Attributes, holes or labels go to the wrong part { .fold }
+## Attributes, holes or labels go to the wrong part
 
 The parts are not in the order you expect. With a **flat list** of outlines, Geometry looks for holes and sorts the
 outlines, so part 0 may not be your curve 0.
@@ -37,11 +37,11 @@ outlines, so part 0 may not be your curve 0.
 - To move your own geometry, use the **Transforms** output with the same branches. Copies of one part have one
   transform each.
 
-## It is slow { .fold }
+## It is slow
 
 See [Make it faster](outline_detail.md). Parts with thousands of vertices are the usual reason.
 
-## Errors of releases up to 2.96 { .fold }
+## Errors of releases up to 2.96
 
 - **Object reference not set to an instance of an object:** an empty, invalid or open curve stopped Sheets or Geometry. Remove such items (*Clean Tree*, *Closed*), or update.
 - **GetDataTree() can only be called on a parameter with access set to GH_ParamAccess.tree:** Geometry (Surfaces) of an older file. Place a new component and connect it again, or update.

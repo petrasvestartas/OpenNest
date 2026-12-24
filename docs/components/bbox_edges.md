@@ -4,14 +4,14 @@ Gives the two base edges of the bounding box, for example for dimensions. Grassh
 
 --8<-- "player_bounding_box_edges.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **G** (Geo) | Geometry | item | Any object |
 | **P** (Plane) | Plane | item | Direction of the box. Empty = world axes. |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

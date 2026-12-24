@@ -4,7 +4,7 @@ Makes the sheets from planar surfaces. Their holes stay empty.
 
 --8<-- "player_sheets_surfaces.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Makes the sheets from planar surfaces. Their holes stay empty.
 | **Count** | Number | list | **Total** number of sheets, not copies of each; only the first value counts. _Default when unwired: 1._ |
 | **Offset** | Number | item | Distance the parts keep from the sheet edge and from its holes (model units). 0 = none. _Default: 0._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

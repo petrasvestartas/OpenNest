@@ -4,7 +4,7 @@ Curves with many points make a nest slow. Set **Simplify** on [Geometry](geometr
 
 --8<-- "outline_detail.html"
 
-## Simplify { .fold }
+## Simplify
 
 | Value | Effect | Speed |
 | --- | --- | --- |
@@ -14,11 +14,11 @@ Curves with many points make a nest slow. Set **Simplify** on [Geometry](geometr
 
 The simpler outline always contains the part: no overlap, but slightly larger gaps. A large value closes narrow notches.
 
-## Hull { .fold }
+## Hull
 
 The convex hull closes **every** notch; holes stay. Good for discs and rounded plates, not for frames, brackets or parts that interlock.
 
-## Which one to use { .fold }
+## Which one to use
 
 | Your parts | Setting |
 | --- | --- |
@@ -28,7 +28,7 @@ The convex hull closes **every** notch; holes stay. Good for discs and rounded p
 | Very tight fits | Simplify 0, slow |
 | Scans, long polylines | Simplify above 0 |
 
-## OpenNest1 { .fold }
+## OpenNest1
 
 It has **Tolerance** instead: above 0, vertices almost on a straight line are dropped. It saves less time than Simplify.
 

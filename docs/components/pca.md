@@ -4,13 +4,13 @@ Finds the smallest box around points. It follows the edges, also of cubes and sq
 
 --8<-- "player_principal_component_analysis.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Points** (P) | Point | list | Points in a plane or in space |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

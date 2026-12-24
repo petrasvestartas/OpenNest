@@ -18,7 +18,7 @@ sheet with a hole) and
 [clearance.json](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_job/examples/clearance.json) (spacing
 and margin).
 
-## A job { .fold }
+## A job
 
 ```json
 {
@@ -53,7 +53,7 @@ and margin).
 Unknown keys are refused, so a typing error cannot go unnoticed. The
 [README](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_job/README.md) lists every parameter.
 
-## The result { .fold }
+## The result
 
 ```json
 {
@@ -74,7 +74,7 @@ Unknown keys are refused, so a typing error cannot go unnoticed. The
 - With `fit_mode` 2 or 3 the worker first makes a quick *sheet by sheet* layout, in at most 40 % of the time limit, and
   then tries to improve it. You get the better of the two; `strategy_used` says which.
 
-## Options { .fold }
+## Options
 
 | Option | Meaning |
 | --- | --- |

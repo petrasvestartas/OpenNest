@@ -4,7 +4,7 @@ Makes parts from Rhino objects. One layer holds the outlines, everything else mo
 
 --8<-- "player_geometry_rhino.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ Makes parts from Rhino objects. One layer holds the outlines, everything else mo
 | **Rotations** | Integer | list | [Rotation limit](geometry_srf.md#rotation-limits-per-group): one value, or one per part. Empty or 0 = no limit, 1 = as drawn, 2 = half turns, 4 = quarter turns, N = steps of 360/N degrees. |
 | **Guid** | Generic | tree | The Rhino objects, one branch per part. |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

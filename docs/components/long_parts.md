@@ -4,7 +4,7 @@ A long part can fit at an angle. Leave **Rotations** on Geometry empty (Grasshop
 
 --8<-- "player_long_part.html"
 
-## It still stays outside { .fold }
+## It still stays outside
 
 - At its angle the part must fit in both directions: 1250 x 100 fits on 1200 x 800, not on 1200 x 600.
 - **Offset** makes parts larger and sheets smaller. Lower it to test.

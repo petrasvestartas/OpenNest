@@ -4,14 +4,14 @@ Joins parts with different settings for one solver. Zoom in and press + for more
 
 --8<-- "player_merge.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Geometry** (G) | Generic | list | Parts from a Geometry component. |
 | **Geometry** (G) | Generic | list | More parts. |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

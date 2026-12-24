@@ -84,7 +84,7 @@ uvx opennest-mcp --version
         - Give the full path of a drawing. A file dropped into the chat cannot be read.
         - Nesting tested with Codex and the terminal version of Antigravity, on Linux; Claude Code connects.
 
-## What you can say { .fold }
+## What you can say
 
 | Say this | Get that |
 |---|---|
@@ -106,9 +106,7 @@ uvx opennest-mcp --version
 | "Only lay the parts out in rows" | Overview without nesting |
 | "Is layout.dxf safe to cut?" | Check for overlaps and distances |
 
-## Recorded chats { .fold }
-
-Open the line with the tool name to see the settings.
+## Recorded chats
 
 ### Free shapes
 
@@ -134,7 +132,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 
 --8<-- "mcp_doors.html"
 
-## Problems { .fold }
+## Problems
 
 | Problem | Solution |
 |---|---|
@@ -149,7 +147,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 | File exists | Say "replace it", or give a new name |
 | Remove it | `codex mcp remove opennest`, or delete the entry in the MCP settings |
 
-## Files { .fold }
+## Files
 
 | Format | Read | Write |
 |---|---|---|
@@ -176,7 +174,7 @@ A component of the type `opennest` holds settings as JSON:
 | `parts` | `guid` or `name`, `copies`, `rotations` (0 = free), `turn` in degrees |
 | `placements` | Result: `guid`, `part`, `copy`, `sheet`, `x`, `y`, `angle`. Counted from 0, from the lower left corner of the sheet |
 
-## Limits { .fold }
+## Limits
 
 - Works on your computer, without network. The assistant does see the results and names of parts: [Privacy](mcp_privacy.md).
 - 600 seconds, 16 threads, 20 MB for a file, 1000 different parts, 3000 copies, 200 sheets.

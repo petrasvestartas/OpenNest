@@ -4,7 +4,7 @@ Prepares curves as parts: outlines, holes and what is drawn on them.
 
 --8<-- "player_geometry.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -17,18 +17,18 @@ Prepares curves as parts: outlines, holes and what is drawn on them.
 | **Keep Order** | Boolean | item | For flat lists. True = the parts come out in your order, False = largest first. A tree always keeps its order. For the order of **placing** see [Input order](sheets_and_clearance.md#input-order). _Default: false._ |
 | **Attributes** | Geometry | tree | Drawings, points or text that move with a part: branch i belongs to part i. With a flat list of outlines every attribute goes to every part. |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Geometry** | Generic | Parts for a solver |
 | **Borders** | Curve | Outlines of each part |
 
-## One value per part { .fold }
+## One value per part
 
 In a flat list, **Copies** and **Rotations** follow the order of your outlines, and holes are not counted: for a plate, its hole and a disc, `4, 1` means 4 plates and 1 disc.
 
-## Good to know { .fold }
+## Good to know
 
 - **Offset** is round. The gap is never smaller than asked for, and at most 2 % larger.
 - All branches make **one** Geometry object. For [batches](sheets_and_clearance.md#batches) use one Geometry per batch.

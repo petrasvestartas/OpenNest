@@ -4,13 +4,13 @@ Makes a polyline flat and gives its plane.
 
 --8<-- "player_project_to_plane.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Polyline** (P) | Curve | item | A polyline that is not quite flat |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

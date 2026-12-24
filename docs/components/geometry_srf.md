@@ -4,7 +4,7 @@ Prepares planar surfaces as parts. Holes come from the surface.
 
 --8<-- "player_geometry_surface.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -16,14 +16,14 @@ Prepares planar surfaces as parts. Holes come from the surface.
 | **Rotations** | Integer | list | [Rotation limit](#rotation-limits-per-group): one value, or one per part. Empty or 0 = no limit, 1 = as drawn, 2 = half turns, 4 = quarter turns, N = steps of 360/N degrees. |
 | **Attributes** | Geometry | tree | Drawings, points or text that move with a part: branch i belongs to surface i. Use + for more inputs. |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Geometry** | Generic | Parts for a solver |
 | **Borders** | Curve | Outlines of each part |
 
-## Rotation limits per group { .fold }
+## Rotation limits per group
 
 One component per group, each with its own **Rotations**, joined by [Merge](merge.md). A limit wins over the **Rotations** option of the solver.
 

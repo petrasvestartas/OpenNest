@@ -4,7 +4,7 @@ Cuts slits where plates cross, so that they slide together.
 
 --8<-- "player_region_slits.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Cuts slits where plates cross, so that they slide together.
 | **Width** (W) | Number | item | Width of the slits: the thickness of your plates. _Default: 0._ |
 | **Gap** (G) | Number | item | Extra length where two slits meet. _Default: 0._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

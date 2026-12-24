@@ -20,7 +20,7 @@ How full the sheets are, where every part lies, what is left out, and how much t
 
 For a file, give **File** a path and connect a Button to **Write**. The [Rhino command](../rhino/index.md) prints a short report when it is done.
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ For a file, give **File** a path and connect a Button to **Write**. The [Rhino c
 | **Smallest Rest** | Number | item | A narrower rest is waste. In model units, 0 = a tenth of the short side of the sheet. _Default: 0._ |
 | **Rest Gap** | Number | item | Distance from the last part to the cut, in model units. _Default: 0._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

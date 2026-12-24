@@ -20,7 +20,7 @@ Places part after part, then takes some out and puts them back better, until the
 
 **Good for** many equal sheets, small parts in the holes of large ones, and a time limit.
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Places part after part, then takes some out and puts them back better, until the
 | **Seconds** | Number | item | Time to use, for every batch. It uses all of it. More = fewer sheets. 0 or less counts as 1. _Default: 10._ |
 | **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
 
-## Outputs { .fold }
+## Outputs
 
 With **Batch** on and several geometry branches, the first index of every path is the batch.
 
@@ -44,7 +44,7 @@ With **Batch** on and several geometry branches, the first index of every path i
 | **Sheet Txt** | Curve | Sheet numbers as curves. |
 | **Attributes** | Geometry | Attributes, moved with their parts. |
 
-## Options { .fold }
+## Options
 
 In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
@@ -61,7 +61,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 | **Input Order** | Off | Off, Loose or Strict: whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 
-## Good to know { .fold }
+## Good to know
 
 - The time decides how far it gets, so the same seed can give another layout.
 - Different sheets are filled one kind after the other and share the time.
@@ -85,7 +85,7 @@ Sheets used in eight public test jobs, the last one counted by its used length; 
 | dagli | 30 | 3 | 2.39 | 2.39 | 2.54 |
 | **Mean** | | | **3.00** | **2.97** | **3.07** |
 
-## How it works { .fold }
+## How it works
 
 --8<-- "solver_greedy.html"
 

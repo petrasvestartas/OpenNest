@@ -20,7 +20,7 @@ Cuts a line that two parts share only once. Nest with **Offset** 0.
 
 **Not for exact sizes:** both parts lose half a kerf on a shared line. **Parts can move** after the first cut: use tabs or a vacuum table.
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ Cuts a line that two parts share only once. Nest with **Offset** 0.
 | **Tolerance** | Number | item | Lines closer than this count as one (model units). 0 = automatic, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision: try 0.5 mm. _Default: 0._ |
 | **Sheets** | Curve | tree | **Sheets** of the solver: lines on the sheet edge are left out, one branch per sheet. Empty = cut every part all around. |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Cuts a line that two parts share only once. Nest with **Offset** 0.
 | **Starts** | Integer | How often the laser starts |
 | **Shared** | Curve | The shared lines, for display. They are already in Lines. |
 
-## Which solver { .fold }
+## Which solver
 
 OpenNest2 or OpenNestConstructive: their parts touch exactly. Length saved, mean of ten seeds, smallest and largest in brackets:
 

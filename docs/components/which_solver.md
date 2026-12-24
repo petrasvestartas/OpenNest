@@ -12,7 +12,7 @@ Start with OpenNest2. If a sheet matters, run a second one: the differences are 
 
 --8<-- "solver_live_race.html"
 
-## Compare them { .fold }
+## Compare them
 
 | | [OpenNest2](opennest2.md) | [OpenNestCollision](opennest_collision.md) | [OpenNestConstructive](opennest_constructive.md) |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ Start with OpenNest2. If a sheet matters, run a second one: the differences are 
 | Sheets used, mean of six jobs | 1.79 | 1.80 | 1.76 |
 | Processor time, mean of six jobs | 1 s | 15 s | 20 s |
 
-## How it was measured { .fold }
+## How it was measured
 
 Six made-up jobs, gap 4, sheets 300 x 200, default settings, mean of five seeds, version 2.104. The last sheet counts by the part of
 it that is used. Bold: least material.

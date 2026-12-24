@@ -16,7 +16,7 @@ Ten test jobs needed 5 % more sheets with Loose and 14 % more with Strict than w
 
 --8<-- "order_page.html"
 
-## Where to choose it { .fold }
+## Where to choose it
 
 | Interface | Setting |
 | --- | --- |
@@ -28,7 +28,7 @@ Ten test jobs needed 5 % more sheets with Loose and 14 % more with Strict than w
 
 OpenNestCollision has no Input Order. False and True of older files mean Off and Loose.
 
-## Good to know { .fold }
+## Good to know
 
 - Copies of one part follow each other.
 - Inside one sheet the parts may lie anywhere.
@@ -36,7 +36,7 @@ OpenNestCollision has no Input Order. False and True of older files mean Off and
 - A part that fits on none of the remaining sheets, even an empty one, is left out. The parts after it are still placed.
 - With **Batch** on, the order holds within each batch.
 
-## Keep Order and Input Order { .fold }
+## Keep Order and Input Order
 
 | Setting | What it fixes |
 | --- | --- |
@@ -59,7 +59,7 @@ OpenNestCollision has no Input Order. False and True of older files mean Off and
     [![Screenshot of Rhino: the result, baked as black hatches](img/fixed_order/capture_gh2_rhino.webp)](img/fixed_order/capture_gh2_rhino.webp){ target=_blank }
     </figure>
 
-## Code for compas_nest and the MCP server { .fold }
+## Code for compas_nest and the MCP server
 
 === "compas_nest"
 

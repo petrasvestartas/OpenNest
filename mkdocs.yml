@@ -46,7 +46,7 @@ theme:
     # clean right-hand table of contents, and the left menu is just the page tree.
 
 hooks:
-  - tools/docs_hooks.py             # closed rows for headings with { .fold }, addresses of joined pages
+  - tools/docs_hooks.py             # addresses of joined pages
 
 # Not pages: figure fragments that pages include with --8<-- (tools/gen_figures.py).
 exclude_docs: |

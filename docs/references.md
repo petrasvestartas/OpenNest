@@ -17,7 +17,7 @@ OpenNest by **Petras Vestartas**: the Grasshopper plug-in, the C++ engines and a
 
 Both libraries: [Boost Software License 1.0](https://github.com/petrasvestartas/OpenNest/blob/main/LICENSE_BSL-1.0.txt). If you pass OpenNest on, include it.
 
-## What OpenNest adds { #enhancements .fold }
+## What OpenNest adds { #enhancements }
 
 - **C++:** all engines are written in C++ and build from one repository.
 - **Speed:** every no-fit polygon is computed once and reused, the first ones in parallel; fast search for overlaps.

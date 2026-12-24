@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      # Films are not in the repository. New version: gh release upload docs-media opennest_film.mp4 --clobber
+      # Films are not in the repository. New version: gh release upload docs-media *.mp4 --clobber
       - run: gh release download docs-media --pattern '*.mp4' --dir docs/assets
         env:
           GH_TOKEN: ${{ github.token }}

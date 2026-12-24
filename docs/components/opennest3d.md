@@ -4,7 +4,7 @@ Packs meshes into a box, for example the build volume of a 3D printer. Grasshopp
 
 --8<-- "player_opennest3d.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Packs meshes into a box, for example the build volume of a 3D printer. Grasshopp
 | **Run** | Boolean | item | True solves. Grasshopper waits until the solve is done. _Default: false._ |
 | **Clearance** | Number | item | Smallest distance between parts and to the walls, in model units. 0 = parts may touch, but never overlap. The real gap can be up to about one voxel larger. _Default: 0._ |
 
-## Outputs { .fold }
+## Outputs
 
 One entry per copy.
 
@@ -28,14 +28,14 @@ One entry per copy.
 | **Container** | Integer | `0` if the copy was placed, `-1` if it did not fit |
 | **Part Index** | Integer | Which input mesh the copy comes from |
 
-## Good to know { .fold }
+## Good to know
 
 - Works with any closed mesh, also hollow or notched. Parts turn by 90 degrees only.
 - One voxel is the longest side of the box divided by **Resolution**. Parts never overlap; round and slanted parts can lie up to about one voxel further apart.
 - Largest part first, each one as low as possible. Nothing moves afterwards.
 - **From code:** [C++](../api/cpp/11_nest_3d.md), [C#](../api/csharp/11_nest_3d.md).
 
-## How it works { .fold }
+## How it works
 
 --8<-- "solver_voxels.html"
 

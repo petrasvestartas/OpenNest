@@ -4,14 +4,14 @@ Finds planar parts among Rhino objects, and what lies on each.
 
 --8<-- "player_rhino_objects.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Geometry as guid** (G) | Generic | tree | Rhino objects: curves, texts, points, meshes, Breps. Grasshopper 2 also takes them as referenced geometry |
 | **T** | Number | item | How far an object may lie from the plane of a part (model units). _Default: 0.01._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

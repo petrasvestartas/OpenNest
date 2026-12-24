@@ -6,21 +6,21 @@ Packs boxes into containers, one container after the other.
 
 Boxes stay upright and turn only by 90 degrees. What fits nowhere stays where it is, with a warning.
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
 | **Con** (C) | Geometry | list | Containers, taken as bounding boxes |
 | **Geo** (G) | Geometry | list | Objects, taken as bounding boxes in world X, Y, Z |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Geo** (G) | Geometry | The packed **boxes**, not your objects |
 | **Tra** (T) | Transform | One per object: apply it to your own geometry with Transform |
 
-## Flat parts { .fold }
+## Flat parts
 
 --8<-- "player_box_packing_2d.html"
 

@@ -4,7 +4,7 @@ Lays objects flat in rows, one row per branch.
 
 --8<-- "player_pack_objects.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Lays objects flat in rows, one row per branch.
 | **Y** | Number | item | Distance from row to row, start to start: larger than your tallest object. _Default: 1._ |
 | **tolerance** (t) | Number | item | 0 = keep the direction. Above 0 = turn in steps of t radians (0.0175 is 1 degree, at least 0.01) to the smallest rectangle. _Default: 0._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

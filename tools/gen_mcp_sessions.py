@@ -76,18 +76,6 @@ def settings_table(s):
     return '<div class="talk-table"><table class="talk-t"><thead><tr><th>Setting</th><th>Value</th><th>Meaning</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table></div>"
 
 
-def compact_json(s):
-    """JSON with one line for each part, sheet or setting."""
-    lines = []
-    for key, value in s.items():
-        if isinstance(value, list) and value and isinstance(value[0], dict):
-            inner = ",\n".join("    " + json.dumps(v) for v in value)
-            lines.append(f'  "{key}": [\n{inner}\n  ]')
-        else:
-            lines.append(f'  "{key}": {json.dumps(value)}')
-    return "{\n" + ",\n".join(lines) + "\n}"
-
-
 # ---- the drawing -----------------------------------------------------------------------------------
 
 
@@ -189,11 +177,9 @@ def fragment(s):
             items.append(step("you", "You", f"<p>{esc(x['text'])}</p>", " data-copy"))
         elif x["who"] == "assistant":
             body = md(x["text"])
-            if x.get("full"):
-                body += f'<details class="talk-more"><summary>The whole answer</summary>{md(x["full"])}</details>'
             items.append(step("assistant", "Assistant", body))
         else:
-            tool = f'<details class="talk-call"><summary><code>{esc(x["tool"])}</code> <span>{esc(x["label"])}</span></summary>{settings_table(x["settings"])}<pre><code>{esc(compact_json(x["settings"]))}</code></pre></details>'
+            tool = f'<div class="talk-call"><p><code>{esc(x["tool"])}</code> <span>{esc(x["label"])}</span></p>{settings_table(x["settings"])}</div>'
             items.append(step("tool", "The assistant calls OpenNest", tool))
             body = f'<p class="talk-fact">{esc(x["answer"])}</p>'
             if x.get("table"):
@@ -211,7 +197,7 @@ def fragment(s):
     foot = f'<p class="talk-foot">{inputs}<span>{esc(s["note"])} <a href="../assets/mcp/sessions/{s["id"]}.json" download>Recording</a></span></p>'
     fold = s.get("fold")
     if fold:
-        foot = f'<details class="talk-more talk-fold"><summary>{esc(fold["title"])}</summary><ol class="talk-steps">{"".join(items[fold["from"]:])}</ol></details>' + foot
+        foot = f'<div class="talk-fold"><p class="talk-who">{esc(fold["title"])}</p><ol class="talk-steps">{"".join(items[fold["from"]:])}</ol></div>' + foot
         items = items[: fold["from"]]
     if beside:
         items = [x.replace("<li ", f'<li style="--col:{i // beside + 1};--row:{i % beside + 1}" ', 1) for i, x in enumerate(items)]

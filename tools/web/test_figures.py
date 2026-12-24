@@ -97,7 +97,6 @@ with sync_playwright() as p:
             page.on("request", lambda r: r.url.startswith(("http:", "https:")) and not r.url.startswith(root) and "fonts.g" not in r.url and "api.github" not in r.url and bad.append("request to " + r.url))
             for name in args.page or PAGES:
                 page.goto(root + "components/" + name + "/")
-                page.evaluate("document.querySelectorAll('details.fold').forEach(d => d.open = true)")   # the figures of "How it works" are in closed rows
                 if scheme == "dark": page.evaluate("document.body.setAttribute('data-md-color-scheme', 'slate')")
                 figures = page.locator(".sf[data-sf]")
                 for i in range(figures.count()):

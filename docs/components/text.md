@@ -4,7 +4,7 @@ Makes text as curves to cut or engrave.
 
 --8<-- "player_text.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Makes text as curves to cut or engrave.
 | **Size** (S) | Number | item | Height in model units. _Default: 1._ |
 | **Font** (F) | Text | item | Name of the font, then bold and italic: `Arial True False`. Empty = a simple built-in line font. |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |

@@ -20,7 +20,7 @@ Lets the parts overlap, then pushes them apart while the sheet gets narrower.
 
 **Good for** curved parts at any angle, one full sheet or a long strip. For rectangles use [OpenNest2](opennest2.md).
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Lets the parts overlap, then pushes them apart while the sheet gets narrower.
 | **Iterations** | Integer | item | Rounds. 500 for a rough look, 4000 for a tight layout. _Default: 4000._ |
 | **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
 
-## Outputs { .fold }
+## Outputs
 
 With **Batch** on and several geometry branches, the first index of every path is the batch.
 
@@ -44,7 +44,7 @@ With **Batch** on and several geometry branches, the first index of every path i
 | **Sheet Txt** | Curve | Sheet numbers as curves. |
 | **Attributes** | Geometry | Attributes, moved with their parts. |
 
-## Options { .fold }
+## Options
 
 In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
@@ -60,7 +60,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 
-## Good to know { .fold }
+## Good to know
 
 - **Error, pairs of parts overlap:** do not cut this layout. Let it finish, raise **Iterations**, or use [OpenNest2](opennest2.md).
 - **Warning, parts did not fit:** they lie to the right of the sheets with **Sheet Id** `-1`. Add sheets.
@@ -68,7 +68,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 - It cannot keep a [given order](fixed_order.md).
 - **All parts almost fit one sheet:** set **Iterations** to 10000, **Poles** to 16 and **Starts** to 3, as in the larger example. It stops at the first single sheet.
 
-## How it works { .fold }
+## How it works
 
 --8<-- "solver_circles.html"
 

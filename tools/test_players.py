@@ -28,7 +28,7 @@ with sync_playwright() as p:
             if n not in page: pg.route(u,lambda r,_q,d=d,n=n:r.fulfill(body=re.sub(r'(</h1>)',lambda m:m[1]+open(f'docs/_figures/player_{n}.html').read(),open(f'{SITE}/components/{d}/index.html').read(),count=1),content_type='text/html'))
             if dark: pg.add_init_script("try{localStorage.setItem('/.__palette',JSON.stringify({index:1,color:{scheme:'slate',primary:'black',accent:'pink'}}))}catch(e){}")
             pg.add_init_script(f"try{{localStorage.setItem('opennest-grasshopper','{version}')}}catch(e){{}}")
-            pg.goto(u,wait_until="domcontentloaded"); pg.evaluate("document.querySelectorAll('details.fold').forEach(d => d.open = true)")   # some examples are in closed rows
+            pg.goto(u,wait_until="domcontentloaded");
             R=pg.locator(f'.gh-player[data-player^="{n}.json"]'); R.scroll_into_view_if_needed(); pg.wait_for_selector(f'.gh-player[data-player^="{n}.json"][data-on=yes]',timeout=20000)
             pg.evaluate("document.fonts.ready.then(()=>1)")   # the web font moves the page once
             P=f"document.querySelector('.gh-player[data-player^=\"{n}.json\"]').player"; E=lambda s,*a:pg.evaluate(s.replace('@',P),*a)

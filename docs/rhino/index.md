@@ -13,7 +13,7 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter, pick the parts with ever
 - ESC stops and keeps the best layout so far. One Undo removes the whole nest.
 - The command line shows how full every sheet is, as in [Nest Report](../components/nest_report.md).
 
-## What you can pick { .fold }
+## What you can pick
 
 | You pick | You get |
 | --- | --- |
@@ -24,7 +24,7 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter, pick the parts with ever
 
 Sheets are picked first. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right; with Collision only when **Fit** is AllParts.
 
-## Options { .fold }
+## Options
 
 **Labels** and **Rest** work with every engine. The values stay for the Rhino session.
 
@@ -71,7 +71,7 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 | **ElementHoles** | Fill | Nest smaller parts into larger parts' holes (Off / Fill). |
 | **Mirror** | No | Yes: parts may also be turned over. Only for material with two equal sides. |
 
-## Layers of the result { .fold }
+## Layers of the result
 
 | Layer | Contents |
 | --- | --- |
@@ -83,7 +83,7 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 
 Outlines and attributes get a sublayer for every layer of yours, with its name and colour. Every placed part is a group.
 
-## Good to know { .fold }
+## Good to know
 
 - Every vertex is kept and curved edges are divided finely, so placed parts do not overlap their neighbours.
 - **Rotations** has no limit per part. For a fixed grain direction use [Geometry](../components/geometry.md) in Grasshopper.

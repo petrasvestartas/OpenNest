@@ -18,7 +18,7 @@ Writes the number or the name of every part inside the part, clear of holes and 
     [![Screenshot of Rhino: the result, baked as black hatches](img/label/capture_gh2_rhino.webp)](img/label/capture_gh2_rhino.webp){ target=_blank }
     </figure>
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Writes the number or the name of every part inside the part, clear of holes and 
 | **Smallest** | Number | item | Smallest text height in model units. Parts without room for it get no label. 0 = a quarter of Size. _Default: 0._ |
 | **Beside** | Boolean | item | For parts that are too small. False = no label, and a remark names them. True = the label in the free space next to the part; look whether it is still on the sheet. _Default: False._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Writes the number or the name of every part inside the part, clear of holes and 
 | **Planes** | Plane | Middle and reading direction of every text, for another font. |
 | **Heights** | Number | Height of every text, in model units. |
 
-## Good to know { .fold }
+## Good to know
 
 - Without **Names** a label is the number of the part, then of the copy, both from 0.
 - The [Rhino command](../rhino/index.md) has the option **Labels**.

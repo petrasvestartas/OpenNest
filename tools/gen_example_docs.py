@@ -112,7 +112,7 @@ def main():
                 "sheet id `-1` means the part did not fit.")
     cpp_blurb = ("Four engines with plain C functions. Every example is a small project: download it and run `run.bat` (Windows) or\n"
                  "`run.command` (macOS, Linux). [C API reference](../reference.md)")
-    cpp_after = "\n## Which engine is in which example { .fold }\n\n" + engines + contract + "\n"
+    cpp_after = "\n## Which engine is in which example\n\n" + engines + contract + "\n"
     cs_blurb = ("""```csharp
 var nest = new Nesting { Spacing = 4 };
 nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 }, copies: 4);

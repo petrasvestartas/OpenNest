@@ -5,7 +5,7 @@ hide:
   - path
 ---
 
-<video class="film" id="film" autoplay muted loop playsinline controls preload="auto" poster="assets/opennest_film.jpg" width="1920" height="1080" aria-label="Film: OpenNest"><source src="assets/opennest_film.mp4" type="video/mp4"></video>
+<video class="film" id="film" autoplay muted loop playsinline preload="auto" aria-label="Film: OpenNest" onclick="this.paused ? this.play() : this.pause()"><source src="assets/opennest_film.mp4" type="video/mp4" media="(orientation: landscape)"><source src="assets/opennest_film_upright.mp4" type="video/mp4"></video>
 
 <div class="home-top" markdown>
 

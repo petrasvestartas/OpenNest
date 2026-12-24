@@ -35,7 +35,7 @@ Write `# r: compas_nest==0.1.0` at the top of the script: the last version for t
 | [Text (font)](08_text.md) | Text as single lines |
 | [Multi-sheet](09_multi_sheet.md) | More parts than one sheet holds |
 
-## Limits of version 0.1 { .fold }
+## Limits of version 0.1
 
 - It needs the Python 3 of Rhino 8, not IronPython.
 - Draw with a COMPAS `Scene`. `compas_nest.viewer.animate()` opens its own window, not the Rhino viewport.
@@ -43,7 +43,7 @@ Write `# r: compas_nest==0.1.0` at the top of the script: the last version for t
 - `opennest_collision` fills one sheet. For more, set `fit_mode=0` and `max_sheets`.
 - Later versions: see [Migration from 0.1](https://petrasvestartas.github.io/compas_nest/migration/).
 
-## If the first run does not install it { .fold }
+## If the first run does not install it
 
 - **Windows:** `%USERPROFILE%\.rhinocode\py39-rh8\python.exe -m pip install compas_nest==0.1.0`
 - **macOS:** `~/.rhinocode/py39-rh8/python3.9 -m pip install compas_nest==0.1.0`

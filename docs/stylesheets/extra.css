@@ -317,30 +317,18 @@ a[href*="ko-fi.com"] img:hover {
   [data-md-toggle="search"]:checked ~ .md-header .md-search .md-search__inner { width: 24rem; }
 }
 
-/* ---- Calm pages: closed rows with thin lines, no coloured boxes, one row of downloads ---- */
+/* ---- Calm pages: no coloured boxes, one row of downloads ---- */
 .md-typeset { font-size: .82rem; }
 .md-typeset h1 { font-size: clamp(1.4rem, 7.9vw, 2.2rem); letter-spacing: -.03em; line-height: 1.1; margin: .4rem 0 .9rem; }
 .md-typeset h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 2.2rem 0 .6rem; }
 .md-typeset h3 { font-size: .95rem; margin: 1.4rem 0 .4rem; }
 .md-typeset h1 + p { font-size: .95rem; max-width: 42rem; }
 
-.md-typeset details.fold { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--md-default-fg-color--lightest); border-radius: 0; box-shadow: none; font-size: inherit; background: none; }
-.md-typeset details.fold:last-of-type { border-bottom: 1px solid var(--md-default-fg-color--lightest); }
-.md-typeset :not(details) + details.fold { margin-top: 1.6rem; }
-.md-typeset details.fold > summary { margin: 0; padding: .75rem 2rem .75rem 0; background: none; border: 0; border-radius: 0; min-height: 0; }
-.md-typeset details.fold > summary::before { display: none; }
-.md-typeset details.fold > summary::after { top: 50%; right: .3rem; margin-top: -.5rem; width: 1rem; height: 1rem; background: var(--md-default-fg-color); transform: rotate(90deg); }
-.md-typeset details.fold[open] > summary::after { transform: rotate(-90deg); }
-.md-typeset details.fold > summary h2 { display: inline; margin: 0; font-size: .95rem; letter-spacing: -.01em; }
-.md-typeset details.fold > summary:hover h2 { color: var(--md-accent-fg-color); }
-.md-typeset details.fold > :last-child:not(summary) { margin-bottom: 1.4rem; }
-.md-typeset details.fold > summary + * { margin-top: .2rem; }
-
 /* Other boxes: a thin line, no colour and no icon. */
-.md-typeset .admonition, .md-typeset details:not(.fold) { border: 1px solid var(--md-default-fg-color--lightest); border-radius: 0; box-shadow: none; font-size: .74rem; }
-.md-typeset .admonition-title, .md-typeset details:not(.fold) > summary { background: none; padding-left: .8rem; }
-.md-typeset .admonition-title::before, .md-typeset details:not(.fold) > summary::before { display: none; }
-.md-typeset details:not(.fold) > summary::after { background: var(--md-default-fg-color); }
+.md-typeset .admonition, .md-typeset details { border: 1px solid var(--md-default-fg-color--lightest); border-radius: 0; box-shadow: none; font-size: .74rem; }
+.md-typeset .admonition-title, .md-typeset details > summary { background: none; padding-left: .8rem; }
+.md-typeset .admonition-title::before, .md-typeset details > summary::before { display: none; }
+.md-typeset details > summary::after { background: var(--md-default-fg-color); }
 .md-typeset .admonition:focus-within, .md-typeset details:focus-within { box-shadow: none; }
 
 /* Tables: horizontal lines only; type and access step back. */
@@ -350,12 +338,12 @@ a[href*="ko-fi.com"] img:hover {
 .md-typeset table:is(:not([class]), .io) tbody tr:first-child td { border-top: 0; }
 .md-typeset table:is(:not([class]), .io) tr:hover { background: none; box-shadow: none; }
 @media (max-width: 40em) {   /* phone: name, type and access in one line, the text below it */
-  .md-typeset details.fold table.io, .md-typeset details.fold table.io tbody { display: block; width: 100%; }
-  .md-typeset details.fold table.io thead { display: none; }
-  .md-typeset details.fold table.io tr { display: flex; flex-wrap: wrap; gap: 0 .7em; padding: .7em 0; border-top: 1px solid var(--md-default-fg-color--lightest); }
-  .md-typeset details.fold table.io td { padding: 0; border: 0; color: var(--md-default-fg-color--light); }
-  .md-typeset details.fold table.io td:first-child, .md-typeset details.fold table.io td:last-child { color: inherit; }
-  .md-typeset details.fold table.io td:last-child { flex: 1 0 100%; }
+  .md-typeset table.io, .md-typeset table.io tbody { display: block; width: 100%; }
+  .md-typeset table.io thead { display: none; }
+  .md-typeset table.io tr { display: flex; flex-wrap: wrap; gap: 0 .7em; padding: .7em 0; border-top: 1px solid var(--md-default-fg-color--lightest); }
+  .md-typeset table.io td { padding: 0; border: 0; color: var(--md-default-fg-color--light); }
+  .md-typeset table.io td:first-child, .md-typeset table.io td:last-child { color: inherit; }
+  .md-typeset table.io td:last-child { flex: 1 0 100%; }
 }
 
 /* Downloads */
@@ -406,11 +394,13 @@ a[href*="ko-fi.com"] img:hover {
   .md-typeset .tiles a { grid-template-rows: auto 1fr; }
 }
 
-/* First page. The film fills the window below the header; its own grey fills what is left at the sides. */
+/* First page. The film is one full screen below the header; upright screens get the upright film. Until it plays, and without
+   a connection, its first picture stands there. */
 .md-typeset .film {
-  display: block; width: 100vw; max-width: none; margin: 0 0 0 calc(50% - 50vw); height: min(56.25vw, calc(100vh - 2.4rem));
-  object-fit: contain; background: #e7e7e7;
+  display: block; width: 100vw; max-width: none; height: calc(100vh - 2.4rem); height: calc(100svh - 2.4rem); margin: 0 0 0 calc(50% - 50vw);
+  object-fit: contain; background: #e7e7e7 url(../assets/opennest_film.webp) center / contain no-repeat;
 }
+@media (orientation: portrait) { .md-typeset .film { background-image: url(../assets/opennest_film_upright.webp); } }
 .md-main:has(.film) { overflow-x: clip; }
 .md-main__inner:has(.film) { margin-top: 0; }
 .md-content__inner:has(.film) { padding-top: 0; }

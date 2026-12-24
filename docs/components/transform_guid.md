@@ -4,7 +4,7 @@ Adds a moved copy of the Rhino object, with its layer, name and colour. The orig
 
 --8<-- "player_transform_object.html"
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |

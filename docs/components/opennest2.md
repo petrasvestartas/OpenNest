@@ -20,7 +20,7 @@ Places the parts one after another, tries many orders and keeps the best layout.
 
 **Good for** most jobs, rectangles and a [fixed order](fixed_order.md). For parts that need odd angles compare the [other solvers](which_solver.md).
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Places the parts one after another, tries many orders and keeps the best layout.
 | **Iterations** | Integer | item | Generations. 10 to 40 is usual; more is tighter and slower. _Default: 10._ |
 | **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
 
-## Outputs { .fold }
+## Outputs
 
 With **Batch** on and several geometry branches, the first index of every path is the batch.
 
@@ -44,7 +44,7 @@ With **Batch** on and several geometry branches, the first index of every path i
 | **Sheet Txt** | Curve | Sheet numbers as curves. |
 | **Attributes** | Geometry | Attributes, moved with their parts. |
 
-## Options { .fold }
+## Options
 
 In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
@@ -61,14 +61,14 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 | **Input Order** | Off | Off, Loose or Strict: whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 
-## Good to know { .fold }
+## Good to know
 
 - **Outlines with hundreds of points** are slow: use **Simplify** on [Geometry](geometry.md).
 - **A part longer than the sheet** needs empty **Rotations** on Geometry, or 0 in Grasshopper 2: see [Parts longer than the sheet](long_parts.md).
 - **Angles:** up to 12 per part. Parts with an own **Rotations** value only use even steps, up to 8 at once.
 - The search ends early after 30 generations without a better layout.
 
-## How it works { .fold }
+## How it works
 
 --8<-- "solver_nofit.html"
 

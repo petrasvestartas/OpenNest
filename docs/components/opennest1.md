@@ -20,7 +20,7 @@ The short way: curves or surfaces go straight in, no [Sheets](sheets.md) or [Geo
 
 **Good for** quick tests, with one number for the gap. For copies, batches, attributes and rotation limits use [OpenNest2](opennest2.md).
 
-## Inputs { .fold }
+## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ The short way: curves or surfaces go straight in, no [Sheets](sheets.md) or [Geo
 | **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. _Default: false._ |
 | **Input Order** | Integer | item | 0 Off, 1 Loose, 2 Strict, or the word; False and True mean Off and Loose. See [Nest in a given order](fixed_order.md). _Default: 0._ |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ The short way: curves or surfaces go straight in, no [Sheets](sheets.md) or [Geo
 | **Transform** | Transform | Moves and turns each part to its place. |
 | **IDS** | Integer | Sheet id number, `-1` if the part did not fit. Such a part stays where you drew it. |
 
-## Good to know { .fold }
+## Good to know
 
 - **Spacing** `S` equals **Offset** `S / 2` on both Geometry and Sheets in front of OpenNest2. The real gap is `S` or a little more.
 - If an outline cannot be offset, those parts get **no** gap and the component shows a warning.
@@ -54,7 +54,7 @@ The short way: curves or surfaces go straight in, no [Sheets](sheets.md) or [Geo
 - In [Grasshopper 2](grasshopper2.md) it takes outlines without holes.
 - A [part longer than the sheet](long_parts.md) is turned to the angle at which it fits.
 
-## How Spacing works { .fold }
+## How Spacing works
 
 --8<-- "solver_spacing.html"
 

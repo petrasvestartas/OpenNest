@@ -27,7 +27,7 @@ The functions of the four engines. The headers in the source have every detail.
 | `nc_solve` | radians | quantity array |
 | `nest_spectral` | 3 x 3 matrix | quantity array |
 
-## nfp_nest { .fold }
+## nfp_nest
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Main fields of `NfpParams`:
 | `exactNfp` | 1 = full resolution, slower |
 | `mode` | 0 single thread, 1 default, 2 several seeds in parallel (`numSeeds`) |
 
-## nest_physics { .fold }
+## nest_physics
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ Main fields of `NpParams`:
 | `final_compact` | 0 off, 1 slide down and left, 2 slide in several directions |
 | `n_threads` | Threads for `fit_mode` 3, 0 = 4 |
 
-## nest_constructive { .fold }
+## nest_constructive
 
 | Function | What it does | Example |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ Main fields of `NpParams`:
 Set `struct_size` in `NcParams` and `NcStats` to the size of the struct. All other fields of `NcParams` need a valid
 value too; example 10 shows a working set.
 
-## nest_spectral { .fold }
+## nest_spectral
 
 | Function | What it does | Example |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ Sets the options of a solver from the canvas. A wired option wins over the same 
 
 --8<-- "player_nest_options.html"
 
-## Inputs { .fold }
+## Inputs
 
 The first input chooses the solver. The other inputs change with it.
 
@@ -59,13 +59,13 @@ below, and their wires are lost.
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
 | **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 
-## Outputs { .fold }
+## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Options** | Text | One line per option, for the solver's **Options** input |
 
-## What the options change { .fold }
+## What the options change
 
 --8<-- "solver_settings.html"
 
@@ -74,7 +74,7 @@ below, and their wires are lost.
 - A smaller **gap** saves the most.
 - **Simplify** on [Geometry](geometry.md) makes curved parts much faster: see [Make it faster](outline_detail.md).
 
-## A panel instead of the component { .fold }
+## A panel instead of the component
 
 **Options** also takes plain text, one option per line as `key value`:
 
