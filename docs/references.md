@@ -5,7 +5,7 @@ OpenNest by **Petras Vestartas**: the Grasshopper plug-in, the C++ engines and a
 | Method | By |
 | --- | --- |
 | [SVGnest](https://github.com/Jack000/SVGnest), [Deepnest](https://github.com/Jack000/Deepnest) | Jack Qiao. No-fit polygons and a genetic algorithm, the method of `nfp_nest` |
-| [DeepNestPort](https://github.com/Dragnalith/DeepnestPort), [DeepNestSharp](https://github.com/Wedg/DeepNestSharp) | C# versions that helped with the translation |
+| [DeepNestPort](https://github.com/fel88/DeepNestPort), [DeepNestSharp](https://github.com/9swampy/DeepNestSharp) | fel88 and 9swampy. Deepnest in C#, consulted for the translation to C++ |
 | [jagua-rs](https://github.com/JeroenGar/jagua-rs) | Jeroen Gardeyn. Collision detection for irregular cutting and packing |
 | [sparrow](https://github.com/JeroenGar/sparrow) | Jeroen Gardeyn, Greet Vanden Berghe and Tony Wauters (KU Leuven), *A fast and reliable heuristic for 2D irregular strip packing*, 2025. The method of `nest_physics` |
 | [Shadoks](https://cgshop.ibr.cs.tu-bs.de/competition/cg-shop-2024/) | Solvers of the CG:SHOP 2024 competition, studied for packing strategies |
@@ -15,7 +15,7 @@ OpenNest by **Petras Vestartas**: the Grasshopper plug-in, the C++ engines and a
 | [Clipper2](https://github.com/AngusJohnson/Clipper2) | Angus Johnson. Polygon clipping and offsets |
 | [Boost.Polygon](https://www.boost.org/) | No-fit polygons in `nfp_nest` |
 
-Each library keeps its own licence. If you pass OpenNest on, include the licences of the libraries you bundle.
+Both libraries: [Boost Software License 1.0](https://github.com/petrasvestartas/OpenNest/blob/main/LICENSE_BSL-1.0.txt). If you pass OpenNest on, include it.
 
 ## What OpenNest adds { #enhancements .fold }
 
