@@ -26,7 +26,7 @@ int main(void) {
                           &p, tx, ty, ang, sid, pidx, &n_sheets, &fitness);
     printf("placed %d/%d\n", placed, N);
 
-    // the placed outlines, and the sheet: lines on its edge need no cut
+    // the placed outlines, and the sheet: it only tells which lines belong together
     std::vector<int> sizes, kinds; std::vector<double> xy;
     int start[] = { 0, 4, 7 };                           // first vertex of every part
     for (int i = 0; i < N; i++) {
@@ -38,7 +38,7 @@ int main(void) {
         }
         sizes.push_back(pvc[pidx[i]]); kinds.push_back(0);   // 0 = closed outline
     }
-    xy.insert(xy.end(), sheet, sheet + 8); sizes.push_back(4); kinds.push_back(2);   // 2 = sheet
+    xy.insert(xy.end(), sheet, sheet + 8); sizes.push_back(4); kinds.push_back(3);   // 3 = sheet
 
     // first call: how much room the result needs. tolerance 0 = automatic, order 1 = short way between the lines
     on_cut_report r; int count = (int)sizes.size();
@@ -48,8 +48,7 @@ int main(void) {
     on_cut_lines(count, sizes.data(), xy.data(), kinds.data(), NULL, 0, 1,
                  r.lines, n.data(), on_sheet.data(), source.data(), r.points, at.data(), r.shared, shared.data(), &r);
 
-    printf("length %.1f instead of %.1f (%.1f on the sheet edge), %d starts instead of %d\n",
-           r.length_after, r.length_before, r.sheet_edge, r.lines, r.starts_before);
+    printf("length %.1f instead of %.1f, %d starts instead of %d\n", r.length_after, r.length_before, r.lines, r.starts_before);
     for (int k = 0, i = 0; k < r.lines; k++) {
         printf("  line %d:", k);
         for (int e = i + n[k]; i < e; i++) printf(" (%.1f, %.1f)", xy[2 * at[i]], xy[2 * at[i] + 1]);

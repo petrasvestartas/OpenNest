@@ -8,6 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Cut Lines cuts every part all around, also where it lies on the edge of the sheet. Before, wiring **Sheets** left those lines out. Sheets
+  now only sorts the lines, one branch per sheet. The same for `Nesting.CutLines` in C#.
 - The web service for uploading jobs in a browser is removed. The command-line tool `opennest_job` stays.
 
 ## [2.109.3.0] - 2026-12-24

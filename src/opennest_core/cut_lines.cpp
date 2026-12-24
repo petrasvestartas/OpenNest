@@ -492,7 +492,7 @@ double cut_tolerance(const std::vector<Pt>& pts, const std::vector<Poly>& polys)
     for (const Poly& p : polys) {
         Box b;
         for (const int i : p.at) { b.add(pts[i]); far = std::max({far, std::fabs(pts[i].x), std::fabs(pts[i].y)}); }
-        if (p.kind != CutKind::SheetEdge) sizes.push_back(b.diagonal());
+        if (p.kind != CutKind::SheetEdge && p.kind != CutKind::SheetArea) sizes.push_back(b.diagonal());
     }
     if (sizes.empty()) return 0;
     std::nth_element(sizes.begin(), sizes.begin() + sizes.size() / 2, sizes.end());
@@ -509,7 +509,7 @@ std::vector<CutLine> cut_lines(int count, const int* sizes, const double* xy, co
     std::vector<Poly> polys;
     for (int p = 0, i = 0; p < count; p++) {
         const int kind = kinds ? kinds[p] : 0;
-        if (sizes[p] < 0 || kind < 0 || kind > 2) throw std::invalid_argument("polyline");
+        if (sizes[p] < 0 || kind < 0 || kind > 3) throw std::invalid_argument("polyline");
         Poly poly{{}, static_cast<CutKind>(kind), p};
         for (int k = 0; k < sizes[p]; k++, i++) {
             pts.push_back({xy[2 * i], xy[2 * i + 1]});
@@ -526,15 +526,17 @@ std::vector<CutLine> cut_lines(int count, const int* sizes, const double* xy, co
     // sheet of every polyline
     std::vector<Box> box(polys.size());
     for (size_t p = 0; p < polys.size(); p++) for (const int i : polys[p].at) box[p].add(pts[i]);
+    const auto is_sheet = [&](size_t p) { return polys[p].kind == CutKind::SheetEdge || polys[p].kind == CutKind::SheetArea; };
     std::vector<int> outer;                                                          // sheet outlines that lie in no other
     for (size_t p = 0; p < polys.size() && !sheets; p++) {
         bool inner = false;
-        for (size_t q = 0; q < polys.size() && !inner && polys[p].kind == CutKind::SheetEdge; q++)
-            inner = q != p && polys[q].kind == CutKind::SheetEdge && box[q].holds(box[p]) && (box[q].area() > box[p].area() || q < p);
-        if (polys[p].kind == CutKind::SheetEdge && !inner) outer.push_back(static_cast<int>(p));
+        for (size_t q = 0; q < polys.size() && !inner && is_sheet(p); q++)
+            inner = q != p && is_sheet(q) && box[q].holds(box[p]) && (box[q].area() > box[p].area() || q < p);
+        if (is_sheet(p) && !inner) outer.push_back(static_cast<int>(p));
     }
     std::map<int, std::vector<Poly>> by_sheet;
     for (size_t p = 0; p < polys.size(); p++) {
+        if (polys[p].kind == CutKind::SheetArea) continue;
         int s = sheets ? sheets[polys[p].id] : -1;
         const Pt middle{(box[p].x0 + box[p].x1) / 2, (box[p].y0 + box[p].y1) / 2};
         for (size_t k = 0; k < outer.size() && s < 0; k++) if (box[outer[k]].holds(middle)) s = static_cast<int>(k);

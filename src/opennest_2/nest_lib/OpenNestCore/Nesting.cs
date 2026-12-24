@@ -345,7 +345,7 @@ namespace OpenNestCore
             return Encoding.UTF8.GetString(result);
         }
 
-        // Per sheet the lines to cut, in cutting order: a line that two parts share comes once, and none on the sheet edge.
+        // Per sheet the lines to cut, in cutting order: a line that two parts share comes once. Every part is cut all around, also on the sheet edge.
         // A closed line ends with its first point. tolerance: edges this close are one line, 0 = automatic.
         public List<double[]>[] CutLines(double tolerance = 0)
         {
@@ -355,7 +355,7 @@ namespace OpenNestCore
             for (int i = 0, at = 0; i < _sizes.Length; at += 2 * _sizes[i++])
                 if (ring[i] >= 0) { xy.AddRange(_xy.Skip(at).Take(2 * _sizes[i])); sizes.Add(_sizes[i]); kinds.Add(0); on.Add(ring[i]); }
             for (int s = 0; s < _sheets.Length; s++)
-                foreach (double[] r in _sheets[s]) { xy.AddRange(r); sizes.Add(r.Length / 2); kinds.Add(2); on.Add(s); }
+                foreach (double[] r in _sheets[s]) { xy.AddRange(r); sizes.Add(r.Length / 2); kinds.Add(3); on.Add(s); }
 
             double[] points = xy.ToArray();
             int[] size = sizes.ToArray(), kind = kinds.ToArray(), sheet = on.ToArray();

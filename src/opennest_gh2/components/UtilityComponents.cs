@@ -55,7 +55,7 @@ namespace opennest_gh2.components
         {
             inputs.AddCurve("Borders", "Borders", "Outlines and holes of the placed parts: the Borders output of a solver, or any curves in the XY plane.", Access.Tree);
             inputs.AddNumber("Tolerance", "Tolerance", "Lines closer than this count as one line, in model units. No line moves further than this. 0 = automatic (default): 1/10000 of the middle part size, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision leaves larger gaps: try 0.5 mm.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
-            inputs.AddCurve("Sheets", "Sheets", "Optional: the Sheets output of the solver. Lines on the edge of a sheet or of its holes are left out, because they need no cut, and the result has one branch per sheet. Empty (default) = every line is kept.", Access.Tree, Requirement.MayBeMissing);
+            inputs.AddCurve("Sheets", "Sheets", "Optional: the Sheets output of the solver. Only sorts the lines: one branch per sheet. Every part is cut all around, also where it lies on the edge of a sheet. Empty (default) = one branch.", Access.Tree, Requirement.MayBeMissing);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {

@@ -51,7 +51,7 @@ static class Program {
                               new int[1], null, null, ref p, tx, ty, ang, sid, pidx, out _, out _);
         Console.WriteLine($"placed {placed}/{N}");
 
-        // the placed outlines, and the sheet: lines on its edge need no cut
+        // the placed outlines, and the sheet: it only tells which lines belong together
         var sizes = new List<int>(); var kinds = new List<int>(); var xy = new List<double>();
         int[] start = { 0, 4, 7 };                                  // first vertex of every part
         for (int i = 0; i < N; i++) {
@@ -63,7 +63,7 @@ static class Program {
             }
             sizes.Add(pvc[pidx[i]]); kinds.Add(0);                  // 0 = closed outline
         }
-        xy.AddRange(sheet); sizes.Add(4); kinds.Add(2);             // 2 = sheet
+        xy.AddRange(sheet); sizes.Add(4); kinds.Add(3);             // 3 = sheet
 
         // first call: how much room the result needs. tolerance 0 = automatic, order 1 = short way between the lines
         int[] size = sizes.ToArray(), kind = kinds.ToArray(); double[] points = xy.ToArray();
@@ -71,7 +71,7 @@ static class Program {
         int[] n = new int[r.lines], onSheet = new int[r.lines], source = new int[r.lines], at = new int[r.points], shared = new int[2 * r.shared];
         on_cut_lines(size.Length, size, points, kind, null, 0, 1, r.lines, n, onSheet, source, r.points, at, r.shared, shared, out r);
 
-        Console.WriteLine($"length {r.lengthAfter:F1} instead of {r.lengthBefore:F1} ({r.sheetEdge:F1} on the sheet edge), {r.lines} starts instead of {r.startsBefore}");
+        Console.WriteLine($"length {r.lengthAfter:F1} instead of {r.lengthBefore:F1}, {r.lines} starts instead of {r.startsBefore}");
         for (int k = 0, i = 0; k < r.lines; i += n[k++])
             Console.WriteLine($"  line {k}: " + string.Join(" ", at.Skip(i).Take(n[k]).Select(j => $"({points[2 * j]:F1}, {points[2 * j + 1]:F1})")));
     }

@@ -12,6 +12,7 @@ namespace OpenNestCore
     public sealed class CutLines
     {
         // Lines per sheet, in cutting order. Without sheets there is one list. Parts on no sheet come last.
+        // Every part is cut all around, also where it lies on the edge of the sheet.
         public readonly List<List<Curve>> Lines = new List<List<Curve>>();
         // The pieces that parts have in common, in the same lists.
         public readonly List<Curve> Shared = new List<Curve>();
@@ -32,7 +33,7 @@ namespace OpenNestCore
         // tolerance 0 = automatic. curve_tolerance: how far the chords of an arc may be from it, usually the document's.
         public static CutLines Run(IEnumerable<Curve> borders, IEnumerable<Curve> sheets, double tolerance, double curve_tolerance)
         {
-            const int RING = 0, OPEN = 1, SHEET = 2;
+            const int RING = 0, OPEN = 1, SHEET = 3;   // sheets only sort the lines: every part is cut all around
             var curves = new List<Curve>();
             var kinds = new List<int>();
             foreach (Curve c in borders) if (c != null) { curves.Add(c); kinds.Add(c.IsClosed ? RING : OPEN); }

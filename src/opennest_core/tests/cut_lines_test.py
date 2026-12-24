@@ -19,7 +19,7 @@ from shapely.geometry import LineString, MultiLineString, Point, Polygon
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 QUICK = "--quick" in sys.argv
-RING, OPEN, SHEET = 0, 1, 2
+RING, OPEN, SHEET, AREA = 0, 1, 2, 3
 bad = 0
 
 
@@ -413,6 +413,9 @@ def contacts():
     two = [a, rect(10, 0, 10, 10), rect(0, 0, 10, 20), rect(10, 0, 10, 20)]
     lines, r = cut(two, 0, [RING, RING, SHEET, SHEET])
     check([l.sheet for l in lines] == [0, 1] and [length(l.points) for l in lines] == [10, 10], "the sheet of a part is found from its place")
+    lines, r = cut(two, 0, [RING, RING, AREA, AREA])
+    check([l.sheet for l in lines] == [0, 1] and [length(l.points) for l in lines] == [40, 40] and r.sheet_edge == 0,
+          "a sheet that only sorts takes no line away")
     lines, r = cut([rect(2, 2, 10, 10), rect(0, 0, 40, 40), rect(12, 2, 10, 10)], 0, [RING, SHEET, SHEET])
     check(len(lines) == 1 and r.length_after == 30, "the edge of a hole in the sheet needs no cut either")
 
@@ -522,7 +525,7 @@ def odd_input():
     r = Report()
     call = lambda sizes, xy, kinds=None: lib.on_cut_lines(1, ints(sizes), dbls(xy), kinds, None, C.c_double(0), 0, 0, None, None, None, 0, None, 0, None, C.byref(r))
     check(all(call(*c) == -2000000000 for c in (([-1], [0]), ([3], [0, 0, math.nan, 1, 2, 2]), ([3], [0, 0, math.inf, 1, 2, 2]),
-                                               ([3], [0, 0, 1, 1, 2, 0], ints([3])))), "unusable input is refused")
+                                               ([3], [0, 0, 1, 1, 2, 0], ints([4])))), "unusable input is refused")
     rnd = random.Random(1)
     rings = [[(rnd.gauss(0, 10 ** rnd.randint(-6, 6)), rnd.gauss(0, 10 ** rnd.randint(-6, 6))) for _ in range(rnd.randint(0, 9))] for _ in range(400)]
     for tol in (0.0, 1e-9, 1.0, 1e4):

@@ -3,7 +3,7 @@
 default settings of the Grasshopper components.
 
     python tools/web/compare.py
-    python tools/web/compare.py --cut      # for cut_lines.md: parts that touch, length that Cut Lines saves
+    python tools/web/compare.py --cut [job]    # for cut_lines.md: parts that touch, length that Cut Lines saves
 
 Every layout is checked with shapely. Seconds are processor
 time of all threads. OpenNestConstructive works against the clock: 10 s with two threads, longer if other programs took its processor time. Sheets: the last sheet counts by the used part of its width or height, the smaller one.
@@ -31,10 +31,11 @@ def fair(native, job):
 
 
 def cut(native):
-    """Length saved by Cut Lines with its default tolerance, lines on the sheet edge left out: mean, smallest, largest of ten seeds."""
+    """Length saved by Cut Lines with its default tolerance: mean, smallest, largest of ten seeds."""
     sys.path.insert(0, str(ROOT / "tools/players"))
     from cut import cut_lines
     for name, parts in JOBS.items():
+        if sys.argv[2:] and name not in sys.argv[2:]: continue
         for solver in ("OpenNest2", "OpenNestConstructive", "OpenNestCollision"):
             saved, starts = [], []
             for seed in range(1, 11):

@@ -189,7 +189,7 @@ def cut_lines():
         return layout | more | {"info": f"{saved:.1f} % less to cut", "msg": layout["msg"] | {4: r.node(4)["msg"]}, "panels": {5: text}}
     nest(ex, "cut_lines", 2, [("Copies", 6, {"help": "How many of each part."})], run=3, sheets=0, uses=(1,), extend=lines)
     ex.step([0, 1, 2], "**Offset** of Geometry is 0: the parts touch.")
-    ex.step([4], "**Cut Lines** takes **Borders** and **Sheets**. Lines on the sheet edge need no cut.")
+    ex.step([4], "**Cut Lines** takes **Borders**. **Sheets** gives one branch per sheet.")
     ex.step([5], "**Saved** shows how much shorter the cut is.", main=4)
     ex.step([3], "Set **Run** to True, then start the laser.", run=[0], main=2)
     return ex

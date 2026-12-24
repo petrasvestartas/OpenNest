@@ -351,10 +351,10 @@ typedef struct on_cut_report {
 // further than that. A tolerance of 0 or less means 1/10000 of the middle part size (bounding-box diagonal), at least
 // 0.00003 units, at most 1/500 of that size.
 //   sizes, xy   points per polyline, and all points one after the other
-//   kinds       0 closed part outline or hole, 1 open line, 2 sheet outline: only used to leave out what lies on it.
-//               Null: all 0
+//   kinds       0 closed part outline or hole, 1 open line, 2 sheet outline: only used to leave out what lies on it,
+//               3 sheet outline: only tells which sheet a part is on, every part is cut all around. Null: all 0
 //   sheets      sheet number per polyline, 0 or more; lines of different sheets are never joined. Null: a polyline
-//               belongs to the sheet outline (kind 2, counted without those inside another) around its middle
+//               belongs to the sheet outline (kind 2 or 3, counted without those inside another) around its middle
 //   order       1: short moves between the lines. 0: as the parts were given. In both cases sheet
 //               after sheet, and everything inside a closed part before its border
 // Line k has out_sizes[k] points. out_points holds their positions in the input, so that the caller finds the exact

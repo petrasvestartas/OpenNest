@@ -14,7 +14,7 @@ def cut_lines(folder, rings, sheets):
     at = [p for r in given for p in r]
     ints = lambda v: (C.c_int * max(1, len(v)))(*v)
     xy = (C.c_double * (2 * len(at)))(*[c for p in at for c in p])
-    sizes, kinds, report = ints([len(r) for r in given]), ints([0] * len(rings) + [2] * len(sheets)), Report()
+    sizes, kinds, report = ints([len(r) for r in given]), ints([0] * len(rings) + [3] * len(sheets)), Report()
 
     def call(n, m, s, size=None, sheet=None, source=None, points=None, shared=None):
         return lib.on_cut_lines(len(given), sizes, xy, kinds, None, C.c_double(0), 1, n, size, sheet, source, m, points, s, shared, C.byref(report))

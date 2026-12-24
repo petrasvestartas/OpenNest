@@ -26,7 +26,7 @@ Cuts a line that two parts share only once. Nest with **Offset** 0.
 | --- | --- | --- | --- |
 | **Borders** | Curve | tree | Outlines of the placed parts: **Borders** of a solver, or any curves in the XY plane. |
 | **Tolerance** | Number | item | Lines closer than this count as one (model units). 0 = automatic, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision: try 0.5 mm. _Default: 0._ |
-| **Sheets** | Curve | tree | **Sheets** of the solver: lines on the sheet edge are left out, one branch per sheet. Empty = cut every part all around. |
+| **Sheets** | Curve | tree | **Sheets** of the solver: one branch per sheet. Every part is cut all around, also on the sheet edge. |
 
 ## Outputs
 
@@ -51,7 +51,7 @@ OpenNest2 or OpenNestConstructive: their parts touch exactly. Length saved, mean
 | Triangles | 31.0 % (25.0 to 39.3) | 30.0 % (26.0 to 34.0) | 12.1 % (5.5 to 20.5) |
 | Curved | 0.5 % (0.3 to 0.8) | 0.5 % (0.2 to 0.8) | 0.1 % (0.0 to 0.2) |
 
-Gap 0, lines on the sheet edge left out. Curved parts share almost nothing. For the jobs see [Which solver?](which_solver.md)
+Gap 0. Curved parts share almost nothing. For the jobs see [Which solver?](which_solver.md)
 
 In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](../api/cpp/13_cut_lines.md) and [C#](../api/csharp/13_cut_lines.md).
 

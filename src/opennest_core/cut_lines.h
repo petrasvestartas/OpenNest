@@ -4,7 +4,7 @@
 // Cutting lines for parts that touch: every piece of line once, joined to as few polylines as possible.
 namespace on_core {
 
-enum class CutKind { Ring = 0, Open = 1, SheetEdge = 2 };
+enum class CutKind { Ring = 0, Open = 1, SheetEdge = 2, SheetArea = 3 };   // SheetEdge: what lies on it is not cut. SheetArea: only tells which sheet a line is on
 enum class CutOrder { Input = 0, Travel = 1 };
 
 struct CutLine {

@@ -31,7 +31,7 @@ namespace opennest_2
         {
             pManager.AddCurveParameter("Borders", "Borders", "Outlines and holes of the placed parts: the Borders output of a solver, or any curves in the XY plane.", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Tolerance", "Tolerance", "Lines closer than this count as one line, in model units. No line moves further than this. 0 = automatic (default): 1/10000 of the middle part size, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision leaves larger gaps: try 0.5 mm.", GH_ParamAccess.item, 0.0);
-            pManager.AddCurveParameter("Sheets", "Sheets", "Optional: the Sheets output of the solver. Lines on the edge of a sheet or of its holes are left out, because they need no cut, and the result has one branch per sheet. Empty (default) = every line is kept.", GH_ParamAccess.tree);
+            pManager.AddCurveParameter("Sheets", "Sheets", "Optional: the Sheets output of the solver. Only sorts the lines: one branch per sheet. Every part is cut all around, also where it lies on the edge of a sheet. Empty (default) = one branch.", GH_ParamAccess.tree);
             pManager[2].Optional = true;
         }
 
