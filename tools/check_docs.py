@@ -5,6 +5,7 @@
 - every example file under docs/ is linked from a page
 - the two zips with all Grasshopper examples equal the single files
 - every Grasshopper 2 file opens with the preview on and carries no pictures or private paths
+- every Grasshopper definition lies inside the page, no component on another or on a wire
 - every OpenNest component in a .ghx exists in the source, with the inputs the file stores
 - docs/api/*/downloads/*.zip equal the sources under examples/downloads
 """
@@ -14,6 +15,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+import align_grasshopper
 import pack_grasshopper_examples
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,6 +60,10 @@ for f in walk(DOCS, ".ghz"):
         errors.append(f"{rel(f)}: pictures or undo data inside ({', '.join(extra)}), save it with 'Save small'")
     if re.search(rb"(?i)[a-z]:\\+users\\|/home/", document):
         errors.append(f"{rel(f)}: a private path inside")
+
+# Every definition lies inside the page, no component on another or on a wire (tools/align_grasshopper.py puts them in columns).
+for f in walk(DOCS, ".ghx", ".ghz"):
+    errors += [f"{rel(f)}: {fault}, run tools/align_grasshopper.py" for fault in align_grasshopper.faults(align_grasshopper.read(f))]
 
 files = os.path.join(DOCS, "components", "files")
 for gh in (1, 2):
