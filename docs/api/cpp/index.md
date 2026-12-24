@@ -1,5 +1,26 @@
 # C++
 
+```cpp
+#include "opennest.hpp"
+#include <cstdio>
+using namespace opennest;
+
+int main() {
+    nest_geo parts;
+    parts.add_part({{0,0}, {9,0}, {9,3}, {3,3}, {3,9}, {0,9}}, 9);
+    parts.add_part({{0,0}, {8,0}, {0,6}}, 12);
+    parts.add_part({{0,0}, {6,0}, {6,3}, {0,3}}, 9);
+    auto sheets = nest_sheets::from_size(42, 29);
+
+    auto result = opennest_nfp().solve(parts, sheets);
+    printf("%zu parts\n", result.placed().size());
+}
+```
+
+One header: [`opennest.hpp`](https://github.com/petrasvestartas/OpenNest/blob/main/examples/cpp_console/opennest.hpp). The engine libraries lie next to the program.
+
+## Examples with the plain C functions
+
 Four engines with plain C functions. Every example is a small project: download it and run `run.bat` (Windows) or
 `run.command` (macOS, Linux). You need CMake 3.20, git and a C++20 compiler. [C API reference](../reference.md)
 

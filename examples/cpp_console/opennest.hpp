@@ -8,8 +8,8 @@
 //   using namespace opennest;
 //
 //   nest_geo geo;
-//   geo.add_part({{0,0},{30,0},{30,12},{0,12}}, /*holes*/{}, /*copies*/4);
-//   geo.add_part({{0,0},{20,0},{20,20},{0,20}}, {{{6,6},{14,6},{14,14},{6,14}}}, 3);
+//   geo.add_part({{0,0},{30,0},{30,12},{0,12}}, 4);                                  // 4 copies
+//   geo.add_part({{0,0},{20,0},{20,20},{0,20}}, {{{6,6},{14,6},{14,14},{6,14}}}, 3);  // with a hole
 //
 //   nest_sheets sheets;
 //   sheets.add_sheet({{0,0},{120,0},{120,120},{0,120}}, {{{50,50},{65,50},{65,65},{50,65}}});
@@ -33,6 +33,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 #if defined(_WIN32)
@@ -59,6 +60,9 @@ public:
         quantities.push_back(copies < 1 ? 1 : copies);
         attrs.push_back(attributes);
     }
+    // A part without holes: add_part(outline, copies). Only for whole numbers, so add_part(outline, {}) keeps its meaning.
+    template <class Count, class = std::enable_if_t<std::is_integral<Count>::value>>
+    void add_part(const Ring& outline, Count copies) { add_part(outline, {}, (int)copies); }
     std::vector<Polygon>           parts;
     std::vector<int>               quantities;
     std::vector<std::vector<Ring>> attrs;       // per-part carried geometry (index-aligned with parts)
@@ -304,7 +308,7 @@ struct opennest_collision {
 // NFP + genetic-algorithm engine (Python: opennest). Expands copies internally; returns degrees.
 struct opennest_nfp {
     int    generations   = 10;
-    int    rotations     = 8;
+    int    rotations     = 4;       // directions tried per part, as in C# (class Nesting)
     int    seed          = 30;
     double spacing       = 0.0;
     bool   use_holes     = true;

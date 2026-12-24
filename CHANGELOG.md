@@ -7,6 +7,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- C++ helper `opennest.hpp`: `add_part(outline, copies)` for parts without holes; `opennest_nfp` tries 4 directions per part unless set
+  otherwise, as in C#.
+
 ## [2.109.2.0] - 2026-12-24
 - OpenNestCollision: with sheets of a curved outline and more parts than fit, the solver could stop with an error and place nothing.
   It now places what fits.
