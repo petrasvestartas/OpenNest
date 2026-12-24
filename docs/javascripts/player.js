@@ -248,12 +248,12 @@
 
     // ---- camera of the canvas ----
     look(c) { this.cam = c; this.g.cam.setAttribute('transform', `translate(${c.x} ${c.y}) scale(${c.k})`); this.put(); }
-    fit([x0, y0, x1, y1], most = 1.35, pad = 16) { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, top = this.data.gh2 && w < 480 ? 34 : 24, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad - top) / (y1 - y0), most); return { k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 + top / 2 - k * (y0 + y1) / 2 }; }
+    fit([x0, y0, x1, y1], most = 1.35, pad = 16) { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, top = this.data.gh2 ? 40 : 28, k = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad - top) / (y1 - y0), most); return { k, x: w / 2 - k * (x0 + x1) / 2, y: h / 2 + top / 2 - k * (y0 + y1) / 2 }; }
     graph(j) { const b = [1e9, 1e9, -1e9, -1e9]; for (const i of this.scope(j)) { const n = this.node[i].b; b[0] = Math.min(b[0], n[0] - 6); b[1] = Math.min(b[1], n[1] - 4); b[2] = Math.max(b[2], n[0] + n[2] + 6); b[3] = Math.max(b[3], n[1] + n[3] + 16); } return b; }
     all() { return this.graph(this.partNo()); }
     tall() {   // the canvas is as high as the definition needs at full width
       if (this.big) { this.canvas.style.height = ''; return; } const w = this.canvas.clientWidth, small = w < 480;
-      this.canvas.style.height = clamp(Math.max(...this.parts().map((_, j) => { const b = this.graph(j); return Math.min((w - 32) / (b[2] - b[0]), 1.35) * (b[3] - b[1]) + (this.data.gh2 && small ? 70 : 60); })), 260, small ? 340 : 560) + 'px';
+      this.canvas.style.height = clamp(Math.max(...this.parts().map((_, j) => { const b = this.graph(j); return Math.min((w - 32) / (b[2] - b[0]), 1.35) * (b[3] - b[1]) + (this.data.gh2 ? 72 : 60); })), 260, small ? 350 : 576) + 'px';
     }
     aim(now) { this.near = undefined;   // the whole definition; only when a reader connects by hand and the pins would be too small, the wires that are asked for
       if (!this.canvas.clientWidth) return;

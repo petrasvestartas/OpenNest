@@ -16,6 +16,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import align  # noqa: E402
 import examples  # noqa: E402
 import examples_rhino  # noqa: E402, F401
 import ghx  # noqa: E402
@@ -225,6 +226,7 @@ def make(name, folder, dumps):
     def kind(a, k, was):
         return was if place[a]["k"] != "comp" else int(sum(len(b["items"]) for b in two[ids[a]]["out"][k]["data"]) > 1)
     wires = [[a, port(a, "out", ao), b, port(b, "in", bi), kind(a, port(a, "out", ao), k)] for a, ao, b, bi, k in one["wires"]]
+    align.align(nodes, wires)
     file = os.path.join("examples_gh2", rhino_jobs.JOBS[name][0][:-4] + ".ghz")
     assert os.path.exists(os.path.join(FILES, file)), file
     big = os.path.join("examples_gh2", MORE.get(name, rhino_jobs.JOBS[name][0].replace("small_", "", 1)[:-4] + ".ghz"))

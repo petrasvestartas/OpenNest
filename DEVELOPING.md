@@ -349,6 +349,7 @@ layouts from results of Rhino, checks every layout for overlap, gap and edge dis
 - **Not screenshots:** the page draws the wires, grips and marks. A picture called a screenshot is a capture of the running program, only cropped or
   scaled. Allowed: a white canvas set in the program and results baked as black hatches. One repair for Grasshopper 1 under Wine: the picture tool paints
   the S-shaped wires (Wine draws them straight) and the left edge of the components (Wine leaves it out). No other change, no texts of our own.
+- **Places:** `tools/players/align.py` puts the components in columns: inputs, sheets and parts, options, solver, results. The places in the example file do not matter.
 - **Pins:** `python tools/check_players.py` compares the inputs and outputs of every example with the C# source. After a new pin: new photos.
 - **Test:** `mkdocs build --strict -d site`, then `python tools/test_players.py site`. It drags every wire, presses every Run and
   every value, with mouse and touch, light and dark.
