@@ -4,8 +4,8 @@ name: Build & Publish (Windows + macOS -> Yak)
 # OpenNest Yak distributions at the same version (…-any-win / …-any-mac): Grasshopper 1 + the OpenNest Rhino
 # command auto-install on Rhino 8/9/later. The Grasshopper 2 plug-in needs Rhino 9: on Windows it is in the root of the
 # Rhino 9 package and loads by itself; on macOS it is in the grasshopper2/ subfolder and is loaded by hand, until
-# somebody has tried the root on a Mac. Refreshes the committed grasshopper_plugin/ packages,
-# tags, and creates a GitHub Release.
+# somebody has tried the root on a Mac. Tags and creates a GitHub Release with the
+# packages attached; they are not committed.
 # A plugin with platform-specific native binaries (.dll on Windows, .dylib on macOS) MUST ship as separate
 # per-OS Yak packages — `yak build --platform win|mac` sets the platform tag (see the Yak CLI reference).
 # Add a repo secret YAK_TOKEN (from `yak login --ci`) to enable the push step.
@@ -577,15 +577,6 @@ jobs:
           }
           $global:LASTEXITCODE = 0
 
-      # ---- 9) Refresh the committed installable packages in grasshopper_plugin/ (rh8 + rh9 per OS) ----
-      - name: Refresh grasshopper_plugin packages
-        shell: pwsh
-        run: |
-          Remove-Item grasshopper_plugin/opennest_win/*.yak -Force -ErrorAction SilentlyContinue
-          Remove-Item grasshopper_plugin/opennest_mac/*.yak -Force -ErrorAction SilentlyContinue
-          Copy-Item yak_win_rh8/*.yak, yak_win_rh9/*.yak grasshopper_plugin/opennest_win/ -Force
-          Copy-Item yak_mac_rh8/*.yak, yak_mac_rh9/*.yak grasshopper_plugin/opennest_mac/ -Force
-
       # ---- 9b) Auto-maintain CHANGELOG.md: prepend this version's changes (commits since the previous tag,
       #          excluding the Release/[skip ci] noise) so every release is connected to what changed. ----
       - name: Update CHANGELOG
@@ -617,13 +608,13 @@ jobs:
           }
           Write-Host "CHANGELOG updated for $ver`:"; Write-Host ($changes -join "`n")
 
-      # ---- 10) Commit the version bump + refreshed packages + changelog, tag, push ----
+      # ---- 10) Commit the version bump + changelog, tag, push ----
       - name: Commit + tag
         shell: pwsh
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A grasshopper_plugin CHANGELOG.md
+          git add grasshopper_plugin/opennest_win/manifest.yml grasshopper_plugin/opennest_mac/manifest.yml CHANGELOG.md
           git commit -m "Release v${{ steps.ver.outputs.version }} [skip ci]"
           # A concurrent push (e.g. a docs edit) may have moved main; rebase the release commit on top so
           # the push fast-forwards. Tag AFTER the rebase so the tag points at the final commit.

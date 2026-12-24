@@ -41,7 +41,7 @@ for page in walk(DOCS, ".md"):
             continue
         path = os.path.normpath(os.path.join(os.path.dirname(page), target))
         linked.add(path)
-        if not os.path.exists(path):
+        if not os.path.exists(path) and os.path.basename(path) != "opennest_film.mp4":  # added by docs.yml
             errors.append(f"{rel(page)}: broken link {target}")
 
 for f in walk(DOCS, ".ghx", ".ghz", ".3dm", ".zip"):

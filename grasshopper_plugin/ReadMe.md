@@ -1,12 +1,12 @@
 # grasshopper_plugin/
 
-Committed release artefacts. **CI writes this folder** — the "Build & Publish" workflow
-(`.github/workflows/publish.yml`) regenerates the `.yak` files on every push to `main` and commits them
-with the version bump. Nothing here is built by hand.
+The manifests of the Yak packages. The "Build & Publish" workflow (`.github/workflows/publish.yml`) builds the `.yak` files,
+pushes them to Yak and attaches them to the [GitHub release](https://github.com/petrasvestartas/OpenNest/releases). They are not
+committed: 23 MB for each release.
 
 ```text
-opennest_win/   manifest.yml + icon.png + the two Windows .yak files (rh8_0, rh9_0)
-opennest_mac/   manifest.yml + icon.png + the two macOS .yak files   (rh8_0, rh9_0)
+opennest_win/   manifest.yml + icon.png
+opennest_mac/   manifest.yml + icon.png
 ```
 
 `opennest_win/manifest.yml` is the **canonical** version: the workflow reads it, takes the higher of that and
@@ -44,7 +44,7 @@ The macOS packages and the Rhino-9 Windows package are flat: `manifest.yml`, `ic
 with its managed dependencies, the three native engines, `opennest_commands.rhp`. The
 Rhino 9 packages also have the `grasshopper2/` subfolder with the Grasshopper 2 files, which are loaded by hand.
 
-From the **next** release onwards the **Rhino-8 Windows** package is .NET **multi-targeted** instead, because
+The **Rhino-8 Windows** package is .NET **multi-targeted** instead, because
 Rhino 8 on Windows runs on either .NET Core or .NET Framework 4.8 (`_SetDotNetRuntime`) and a .NET Core
 `.gha` cannot load under .NET Framework:
 
@@ -55,12 +55,6 @@ opennest-<next version>-rh8_0-win.yak
 ├── net48/           <- complete .NET Framework 4.8 payload
 └── net7.0/          <- complete .NET Core payload
 ```
-
-> **Note** — that layout does **not** describe the `.yak` files committed next to this ReadMe. Unzip
-> `opennest-2.93.0-rh8_0-win.yak` and it is still **flat**: `manifest.yml`, `icon.png`, `LICENSE`,
-> `README.md`, `opennest_2.gha` + its `.deps.json`/`.runtimeconfig.json`/`.pdb`, the three engine DLLs,
-> `opennest_commands.rhp` + its two JSON files, and `grasshopper2/` — no `net48/`, no `net7.0/`.
-> The multi-targeted staging lives in `.github/workflows/publish.yml` and first ships in the next release.
 
 Rhino loads the folder matching the runtime it is on, so one install serves both — no runtime switch.
 Yak supports this from Rhino 8.2 onwards; see McNeel's
@@ -90,7 +84,7 @@ Only needed when reproducing what CI does. Stage the layout above in a folder, t
 **Filename**: `yak build` names the file itself — `<name>-<version>-<distribution>-<platform>.yak` with the
 package name **lowercased** and the version's trailing component dropped. The manifest carries a 4-part
 `version: 2.93.0.0`, so the artefact is `opennest-2.93.0-…`, not `OpenNest-2.93.0.0-…`. Substitute whatever
-version the manifest holds; the committed `.yak` files next to this ReadMe show the exact current names.
+version the manifest holds; the GitHub release shows the exact names.
 
 `yak login` once first (`yak login --ci` for the token stored as the `YAK_TOKEN` repo secret). Yak derives the
 distribution tag by inspecting the payload; the workflow forces the intended tag by renaming the output.

@@ -49,7 +49,7 @@ do not change or remove existing ones.
 | `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `gen_players.py` (interactive examples), `test_players.py` (clicks through them), `derive_ghx.py` (the script-made Grasshopper examples), `check_docs.py` (links and example files). |
 | `examples/downloads/{cpp,csharp,python}` | Self-contained, runnable example projects (one per API example) that are zipped into `docs/api/*/downloads/`. |
 | `docs/` | MkDocs Material source. `overrides/` holds the header template override (inline section tabs). |
-| `grasshopper_plugin/` | Committed Yak manifests + `.yak` binaries per platform (`opennest_win/`, `opennest_mac/`). |
+| `grasshopper_plugin/` | Yak manifests per platform (`opennest_win/`, `opennest_mac/`). |
 | `.github/` | CI workflows (`publish.yml`, `docs.yml`), PR/issue templates. |
 
 > **The Python package uses the same C++**
@@ -268,7 +268,7 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
 - **Version auto-bump:** the canonical version is `grasshopper_plugin/opennest_win/manifest.yml`; the base is the **max** of that and the live Yak version, bumped to a 4-part `X.Y.Z.0` string in both manifests.
 - **Build matrix:** the `mac` job builds the engines as **universal** (`x86_64;arm64`) dylibs; the `windows` job (`needs: mac`) builds the Windows x64 DLLs + all three plug-ins, then assembles **four Yak distributions of one package** on the Windows runner.
 - **Four distributions, one package:** the same `OpenNest` version ships as `rh8_0-win`, `rh8_0-mac` and `rh9_0-win`, `rh9_0-mac`. The Package Manager installs the one matching the running Rhino — so GH1 + the command auto-install on **Rhino 8 and 9, Windows and macOS**.
-- **`rh8_0-win` becomes .NET multi-targeted in the next release:** it is the only configuration where two runtimes exist, so that package uses Yak's per-framework folders (supported since Rhino 8.2, [RH-76604](https://mcneel.myjetbrains.com/youtrack/issue/RH-76604)) instead of a flat root:
+- **`rh8_0-win` is .NET multi-targeted:** it is the only configuration where two runtimes exist, so that package uses Yak's per-framework folders (supported since Rhino 8.2, [RH-76604](https://mcneel.myjetbrains.com/youtrack/issue/RH-76604)) instead of a flat root:
 
     ```text
     opennest-<next version>-rh8_0-win.yak   # yak lowercases the package name and drops the manifest's
@@ -279,24 +279,18 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
     └── net7.0/               # .NET Core payload           — .gha + deps.json/runtimeconfig + 3 engines + .rhp
     ```
 
-    !!! note "The committed 2.93.0 packages are still flat"
-        This tree describes what the workflow stages **from the next release onwards**. Unzip the
-        `opennest-2.93.0-rh8_0-win.yak` committed under `grasshopper_plugin/opennest_win/` and it is flat —
-        `manifest.yml`, `icon.png`, `LICENSE`, `README.md`, `opennest_2.gha` + its `.deps.json`/`.runtimeconfig.json`/`.pdb`,
-        the three engine DLLs, `opennest_commands.rhp` + its two JSON files, and `grasshopper2/`. No `net48/`, no `net7.0/`.
-
     Rhino picks the folder matching the running runtime. **The package root must contain no `.rhp`/`.gha`** — a single loadable file there switches Rhino back to root-only probing and the `net48/` build is ignored again. The workflow asserts this after staging. `net7.0` is the folder name from McNeel's own guide and rolls forward to newer .NET (the payload is the `net7.0-windows` build).
 - **The other three stay flat, on purpose:** Rhino 9 on Windows and both Mac versions run on .NET Core only, so one payload is enough.
 - **Only Grasshopper 2 is built for Rhino 9.** Grasshopper 1 and the Rhino command are the same Rhino 8 builds in all four packages.
 - **Grasshopper 2 only in the Rhino 9 packages:** `rh9_0-win` has `opennest_gh2.rhp` in the root, `rh9_0-mac` in the subfolder `grasshopper2/`, where the user loads it by hand. There is no separate package for Grasshopper 2. Why the two differ: see [§5](#5-run-it-locally).
 - **The guid keywords are hand-written:** `yak build` does not find the ids of `opennest_2.gha` in every layout. Grasshopper's [Package Restore](https://developer.rhino3d.com/guides/yak/package-restore-in-grasshopper/) matches a missing component by plug-in name and then plug-in ID, and our name (`opennest_2`) never matches the package name (`OpenNest`), so those ids are the only restore path. They are declared by hand in both `grasshopper_plugin/*/manifest.yml`, and the **Verify Yak package contents** step re-reads them out of each built `.yak` and fails the release if either is gone.
 - **Every shipped package is re-opened and checked before it is pushed.** Releases up to and including 2.93.0.0 shipped an `rh8_0-win` package with a *single* .NET Core payload in a flat root — `opennest_2.gha` and `opennest_commands.rhp` both carrying `TargetFrameworkAttribute .NETCoreApp,Version=v7.0`, and no `net48/` anywhere — which is why Rhino 8 Windows users left on the .NET Framework runtime saw the package install but no components, and had to run `_SetDotNetRuntime`. Nothing in the release failed while producing it. So **Verify Yak package contents** now unzips each `.yak` and, for every framework payload the workflow staged, asserts: the `.gha`, the `.rhp` and all three native engines are present; the assembly's own `TargetFrameworkAttribute` matches the folder it sits in (a `net48/` folder holding a .NET Core build is rejected, as is a `net48/` folder containing a `runtimeconfig.json`); the `net48/` payload carries the six BCL assemblies .NET Framework 4.8 does not provide (`System.Buffers`, `System.Memory`, `System.Numerics.Vectors`, `System.Runtime.CompilerServices.Unsafe`, `System.Drawing.Common`, `System.Resources.Extensions`) — without them the `.gha` throws `FileNotFoundException` on load, which fails exactly as visibly as shipping no `net48/` at all; and that every file the build emitted for that TFM survived into the zip. A hard-coded policy list additionally requires `rh8_0-win` to be multi-targeted, so *deleting* the framework-folder arguments from its `Build-Pkg` call fails the release instead of quietly reintroducing the bug.
-- **Release + tag:** the run prepends this version's entry to `CHANGELOG.md` (the commit subjects since the previous tag — so don't hand-maintain that file, just write clear commit subjects), commits the bumped manifests + refreshed `.yak` binaries + the changelog, tags `v<version>`, and creates a GitHub Release with the `.yak` files attached. The Yak **push** is skipped when `YAK_TOKEN` is absent; everything else still runs.
+- **Release + tag:** the run prepends this version's entry to `CHANGELOG.md` (the commit subjects since the previous tag — so don't hand-maintain that file, just write clear commit subjects), commits the bumped manifests + the changelog, tags `v<version>`, and creates a GitHub Release with the `.yak` files attached. The Yak **push** is skipped when `YAK_TOKEN` is absent; everything else still runs.
 - **`[skip ci]` guard:** the bot's release commit ends with `[skip ci]`, so its own commit to `main` doesn't re-trigger the run.
 
 > **git pull after every push to main**
 >
-> CI pushes a release commit (version bump + refreshed packages) back to `main`, so your local `main` falls behind after each push. Run `git pull --rebase` before your next push.
+> CI pushes a release commit (version bump + changelog) back to `main`, so your local `main` falls behind after each push. Run `git pull --rebase` before your next push.
 
 ### MCP server
 
