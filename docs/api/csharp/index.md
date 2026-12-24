@@ -1,10 +1,15 @@
 # C# Examples
 
 ```csharp
+// engines: nfp_nest nest_constructive
+using System;
+using OpenNestCore;
+
 var nest = new Nesting { Spacing = 4 };
 nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 }, copies: 4);
 nest.AddPart(new double[] { 0,0, 120,0, 0,90 }, copies: 30);
 NestingResult result = nest.Solve(Solver.Constructive);    // or NoFitPolygon, Collision
+Console.WriteLine($"{result.Placed} parts on {result.SheetsUsed} sheet(s)");
 ```
 
 Add `src/opennest_net/opennest_net.csproj` to your program and put the libraries `nfp_nest`, `nest_physics` and `nest_constructive`
@@ -31,4 +36,4 @@ next to it. In Rhino the class is in `opennest_2.gha` (namespace `OpenNestCore`)
 | 15 | [Exact fit](15_exact_fit.md) | Parts that fill a sheet exactly. `Nesting` always does this; here it is the option `exactFit` of the C function. |
 | 16 | [Offcuts, rest and report](16_offcuts.md) | What is left of a sheet becomes the first sheet of the next job. With a report and cut lines. |
 
-Download an example and run `run.bat` or `./run.command`: the first run builds the solvers. All functions: [C API reference](../reference.md).
+Download an example and run `run.bat` or `./run.command`: the first run builds the solvers. You need the .NET 8 SDK, CMake 3.20, git and a C++20 compiler. All functions: [C API reference](../reference.md).
