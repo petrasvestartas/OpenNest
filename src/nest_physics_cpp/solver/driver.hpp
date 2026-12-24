@@ -558,11 +558,18 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
     // otherwise compaction would silently undo the relaxer's keep-out. nullptr/empty => no-op, so a
     // run with no sheet holes is byte-identical to before.
     const std::vector<Polygon>* SH = (g_compact_hole_guard && sheet_holes && !sheet_holes->empty()) ? sheet_holes : nullptr;
-    struct PP { PartKey key; Polygon poly; RigidTransform dt; };
+    // Every tried outline is the outline at the start (`first`, which belongs to the pose `first_dt`) moved ONCE, by the
+    // difference of the two poses. Moving the outline on from slide to slide rounded its vertices at every slide, while the
+    // pose was rounded on its own: after some dozen slides they were up to 0.005 apart at x = 4000, and parts that did not
+    // overlap here overlapped by that much in the pose that is returned.
+    struct PP { PartKey key; Polygon poly, first; RigidTransform dt, first_dt; };
     std::vector<PP> ps;
-    live.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) { ps.push_back({k, *pi.shape, pi.d_transf}); });
+    live.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) { ps.push_back({k, *pi.shape, *pi.shape, pi.d_transf, pi.d_transf}); });
     int N = (int)ps.size();
     if (N < 2) return;
+    auto move_to = [](const PP& p, const RigidTransform& dt, Polygon& out) {
+        out.transform_from(p.first, AffineTransform::from_translation(dt.tx - p.first_dt.tx, dt.ty - p.first_dt.ty));
+    };
     const f32 TOL = 1e-3f;
     const int BISECT = 18;
 
@@ -573,9 +580,10 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
         auto slide = [&](int i, bool xaxis) -> f32 {
             f32 maxd = xaxis ? ps[i].poly.bbox.x_min : ps[i].poly.bbox.y_min;  // can't cross the 0 wall
             if (maxd <= TOL) return 0.0f;
+            Polygon t = ps[i].poly;
+            auto pose_at = [&](f32 d) { RigidTransform dt = ps[i].dt; (xaxis ? dt.tx : dt.ty) -= d; return dt; };
             auto feasible = [&](f32 d) -> bool {
-                Polygon t = ps[i].poly;
-                t.transform(AffineTransform::from_translation(xaxis ? -d : 0.0f, xaxis ? 0.0f : -d));
+                move_to(ps[i], pose_at(d), t);
                 if ((xaxis ? t.bbox.x_min : t.bbox.y_min) < -TOL) return false;
                 for (int j = 0; j < N; ++j) {
                     if (j == i) continue;
@@ -595,8 +603,8 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
                 if (feasible(mid)) { best = mid; lo = mid; } else { hi = mid; }
             }
             if (best > TOL) {
-                ps[i].poly.transform(AffineTransform::from_translation(xaxis ? -best : 0.0f, xaxis ? 0.0f : -best));
-                if (xaxis) ps[i].dt.tx -= best; else ps[i].dt.ty -= best;
+                ps[i].dt = pose_at(best);
+                move_to(ps[i], ps[i].dt, ps[i].poly);
                 return best;
             }
             return 0.0f;
@@ -622,9 +630,10 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
         const f32 INF = std::numeric_limits<f32>::max();
         // Slide part i along unit dir (ux,uy), up to maxd; width_cap forbids pushing x_max past it. Returns dist.
         auto slide_dir = [&](int i, f32 ux, f32 uy, f32 maxd, f32 width_cap) -> f32 {
+            Polygon t = ps[i].poly;
+            auto pose_at = [&](f32 d) { RigidTransform dt = ps[i].dt; dt.tx += ux * d; dt.ty += uy * d; return dt; };
             auto feasible = [&](f32 d) -> bool {
-                Polygon t = ps[i].poly;
-                t.transform(AffineTransform::from_translation(ux * d, uy * d));
+                move_to(ps[i], pose_at(d), t);
                 if (t.bbox.x_min < -TOL || t.bbox.y_min < -TOL) return false;   // 0 walls
                 if (t.bbox.y_max > sheet_h + TOL) return false;                 // strip-height wall
                 if (t.bbox.x_max > width_cap + TOL) return false;               // never widen the strip
@@ -646,8 +655,8 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
                 if (feasible(mid)) { best = mid; lo = mid; } else { hi = mid; }
             }
             if (best > TOL) {
-                ps[i].poly.transform(AffineTransform::from_translation(ux * best, uy * best));
-                ps[i].dt.tx += ux * best; ps[i].dt.ty += uy * best;
+                ps[i].dt = pose_at(best);
+                move_to(ps[i], ps[i].dt, ps[i].poly);
                 return best;
             }
             return 0.0f;
