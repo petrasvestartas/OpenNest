@@ -10,4 +10,4 @@
 
 Questions: [GitHub issues](https://github.com/petrasvestartas/OpenNest/issues). They are public: attach no private drawings.
 
-As of 24 December 2026, version 0.5.0. [Back to the guide](mcp.md)
+As of 24 December 2026, version 0.5.1. [Back to the guide](mcp.md)
