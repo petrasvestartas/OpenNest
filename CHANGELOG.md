@@ -12,6 +12,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   now only sorts the lines, one branch per sheet. The same for `Nesting.CutLines` in C#.
 - The web service for uploading jobs in a browser is removed. The command-line tool `opennest_job` stays.
 - OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
+- OpenNestCollision makes 4 instead of 12 attempts per iteration: the same density in less than half of the processor time (19 test jobs,
+  5 or 6 seeds each). More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.
+  The same seed gives another layout than in 2.109.
 - OpenNestCollision: on long strips the final compaction could leave two parts overlapping by a few thousandths of a unit (measured:
   0.0044 on a strip 1000 high and 4700 long). The outlines it tested now stay exactly those of the positions it returns.
 - Tidy (all three solvers): beside a long part, a sharp corner of a neighbour could end up inside it (measured: 0.11 on parts 5900 long).
