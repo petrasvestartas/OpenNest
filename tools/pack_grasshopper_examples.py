@@ -8,7 +8,7 @@ import os
 import zipfile
 
 FILES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "components", "files")
-VERSION = "2.109.1"
+VERSION = "2.109.2"
 DATE = (2026, 12, 24, 0, 0, 0)
 
 # name in the zip, Grasshopper 1 file (.ghx), Grasshopper 2 file (.ghz in examples_gh2), Rhino model, one line for the README.

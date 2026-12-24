@@ -25,7 +25,7 @@ Four engines with plain C functions. Every example is a small project: download 
 | --- | --- | --- |
 | `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08, 12, 13 |
 | `nest_physics` | 2D, collision / overlap relaxation | 01, 05, 09 |
-| `nest_constructive` | 2D, constructive search on identical rectangular sheets | 10 |
+| `nest_constructive` | 2D, constructive search. `nc_solve` alone takes identical rectangular sheets | 10 |
 | `nest_spectral` | 3D, triangle meshes into a box | 11 |
 
 06 and 07 are plain grid layouts and call no solver.

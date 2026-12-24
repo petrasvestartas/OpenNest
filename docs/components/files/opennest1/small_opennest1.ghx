@@ -49,8 +49,8 @@
             <chunk name="Projection">
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
-                  <X>10</X>
-                  <Y>10</Y>
+                  <X>342</X>
+                  <Y>158</Y>
                 </item>
                 <item name="Zoom" type_name="gh_single" type_code="5">1</item>
               </items>
@@ -115,14 +115,14 @@
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>190</X>
-                          <Y>18</Y>
+                          <X>211</X>
+                          <Y>40</Y>
                           <W>165</W>
                           <H>224</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>275</X>
-                          <Y>130</Y>
+                          <X>296</X>
+                          <Y>152</Y>
                         </item>
                       </items>
                     </chunk>
@@ -141,14 +141,14 @@
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>20</Y>
+                              <X>213</X>
+                              <Y>42</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>30</Y>
+                              <X>248.5</X>
+                              <Y>52</Y>
                             </item>
                           </items>
                         </chunk>
@@ -169,14 +169,14 @@
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>40</Y>
+                              <X>213</X>
+                              <Y>62</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>50</Y>
+                              <X>248.5</X>
+                              <Y>72</Y>
                             </item>
                           </items>
                         </chunk>
@@ -196,14 +196,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>60</Y>
+                              <X>213</X>
+                              <Y>82</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>70</Y>
+                              <X>248.5</X>
+                              <Y>92</Y>
                             </item>
                           </items>
                         </chunk>
@@ -242,14 +242,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>80</Y>
+                              <X>213</X>
+                              <Y>102</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>90</Y>
+                              <X>248.5</X>
+                              <Y>112</Y>
                             </item>
                           </items>
                         </chunk>
@@ -288,14 +288,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>100</Y>
+                              <X>213</X>
+                              <Y>122</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>110</Y>
+                              <X>248.5</X>
+                              <Y>132</Y>
                             </item>
                           </items>
                         </chunk>
@@ -334,14 +334,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>120</Y>
+                              <X>213</X>
+                              <Y>142</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>130</Y>
+                              <X>248.5</X>
+                              <Y>152</Y>
                             </item>
                           </items>
                         </chunk>
@@ -380,14 +380,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>140</Y>
+                              <X>213</X>
+                              <Y>162</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>150</Y>
+                              <X>248.5</X>
+                              <Y>172</Y>
                             </item>
                           </items>
                         </chunk>
@@ -426,14 +426,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>160</Y>
+                              <X>213</X>
+                              <Y>182</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>170</Y>
+                              <X>248.5</X>
+                              <Y>192</Y>
                             </item>
                           </items>
                         </chunk>
@@ -472,14 +472,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>180</Y>
+                              <X>213</X>
+                              <Y>202</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>190</Y>
+                              <X>248.5</X>
+                              <Y>212</Y>
                             </item>
                           </items>
                         </chunk>
@@ -519,14 +519,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>200</Y>
+                              <X>213</X>
+                              <Y>222</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>210</Y>
+                              <X>248.5</X>
+                              <Y>232</Y>
                             </item>
                           </items>
                         </chunk>
@@ -565,14 +565,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>192</X>
-                              <Y>220</Y>
+                              <X>213</X>
+                              <Y>242</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>227.5</X>
-                              <Y>230</Y>
+                              <X>248.5</X>
+                              <Y>252</Y>
                             </item>
                           </items>
                         </chunk>
@@ -612,14 +612,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>20</Y>
+                              <X>311</X>
+                              <Y>42</Y>
                               <W>63</W>
                               <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>42</Y>
+                              <X>342.5</X>
+                              <Y>64</Y>
                             </item>
                           </items>
                         </chunk>
@@ -641,14 +641,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>64</Y>
+                              <X>311</X>
+                              <Y>86</Y>
                               <W>63</W>
                               <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>86</Y>
+                              <X>342.5</X>
+                              <Y>108</Y>
                             </item>
                           </items>
                         </chunk>
@@ -668,14 +668,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>108</Y>
+                              <X>311</X>
+                              <Y>130</Y>
                               <W>63</W>
                               <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>130</Y>
+                              <X>342.5</X>
+                              <Y>152</Y>
                             </item>
                           </items>
                         </chunk>
@@ -695,14 +695,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>152</Y>
+                              <X>311</X>
+                              <Y>174</Y>
                               <W>63</W>
                               <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>174</Y>
+                              <X>342.5</X>
+                              <Y>196</Y>
                             </item>
                           </items>
                         </chunk>
@@ -722,14 +722,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>290</X>
-                              <Y>196</Y>
+                              <X>311</X>
+                              <Y>218</Y>
                               <W>63</W>
                               <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>321.5</X>
-                              <Y>218</Y>
+                              <X>342.5</X>
+                              <Y>240</Y>
                             </item>
                           </items>
                         </chunk>
@@ -758,14 +758,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>70</X>
-                          <Y>6</Y>
+                          <X>81</X>
+                          <Y>42</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>95</X>
-                          <Y>16</Y>
+                          <X>106</X>
+                          <Y>52</Y>
                         </item>
                       </items>
                     </chunk>
@@ -817,14 +817,14 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>70</X>
-                          <Y>52</Y>
+                          <X>81</X>
+                          <Y>82</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>95</X>
-                          <Y>62</Y>
+                          <X>106</X>
+                          <Y>92</Y>
                         </item>
                       </items>
                     </chunk>
@@ -1101,8 +1101,8 @@ If a part or sheet outline cannot be offset (degenerate ring, or an inset that c
                     <chunk name="Attributes">
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>29</X>
-                          <Y>209</Y>
+                          <X>40</X>
+                          <Y>122</Y>
                           <W>91</W>
                           <H>22</H>
                         </item>

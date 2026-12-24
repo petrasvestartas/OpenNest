@@ -92,7 +92,7 @@ Main fields of `NpParams`:
 
 | Function | What it does | Example |
 | --- | --- | --- |
-| `nc_solve` | Nest on identical rectangular sheets. Returns 0 complete, 1 partial, below 0 error. | [10](cpp/10_constructive.md) |
+| `nc_solve` | Nest on identical rectangular sheets, with keep-outs. Returns 0 complete, 1 partial, below 0 error. | [10](cpp/10_constructive.md) |
 | `nc_poll` | From another thread: the best layout of the running solve | |
 | `nc_last_error` | Text of the last error on this thread | [10](cpp/10_constructive.md) |
 | `nc_version` | Name and version | [10](cpp/10_constructive.md) |

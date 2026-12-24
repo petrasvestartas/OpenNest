@@ -72,6 +72,22 @@ def knob(im):
 def split(out):
     """Borders and All Geometry of Grasshopper 2 are flat lists: outline, its holes, next outline. One branch per part, like Grasshopper 1."""
     borders, whole = ([i for b in out[k] for i in b["items"]] for k in (1, 2))
+    if any(map(rhino.is_line, whole)):   # marks between the outline and its holes
+        rings, lines = [], {}
+        for o in whole:
+            if rhino.is_line(o):
+                lines.setdefault(len(rings) - 1, []).append(o)
+            else:
+                rings.append(o)
+        assert len(rings) == len(borders), "every outline and hole is there once"
+        out[2] = [{"path": "{0}", "items": rings}]
+        split(out)
+        at = 0
+        for a, b in zip(out[1], out[2]):
+            n = len(a["items"])
+            b["items"] += [o for i in range(at, at + n) for o in lines.get(i, [])]
+            at += n
+        return
     if len(whole) > len(borders):   # as many objects on every part, no holes
         n, rest = divmod(len(whole), len(borders))
         assert not rest and len(borders) == sum(len(b["items"]) for b in out[3]), "every part has the same number of objects"
@@ -107,7 +123,7 @@ def results(name, ids, folder, one):
                     have = two[i].get(key2, [])
                     at = pair([ghx.item(p, "Name") for p in ports], [p["name"] for p in have]) if ports else [0]
                     o[key2] = [[{"path": b["path"], "items": b["items"]} for b in have[k]["data"]] if k is not None and k < len(have) else [] for k in at]
-                if nodes[n].name == "Geometry (Rhino)" and o["out"][1]:   # one branch per part, like Grasshopper 1
+                if nodes[n].name == "Geometry (Rhino)" and o["out"][1] and not any(rhino.is_line(i) for b in o["out"][4] for i in b["items"]):   # one branch per part, like Grasshopper 1
                     lines, whole = ([i for b in o["out"][k] for i in b["items"]] for k in (1, 4))
                     m = len(whole) // len(lines)
                     assert len(whole) == m * len(lines), "every part has the same number of objects"

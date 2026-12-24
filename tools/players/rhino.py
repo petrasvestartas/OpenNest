@@ -54,6 +54,11 @@ def flat(o):
     return [xy({"c": r, "closed": True}) for f in o["faces"] for r in f["loops"]]
 
 
+def is_line(o):
+    """An open curve: never an outline or a hole."""
+    return "c" in o and not o["closed"] and math.dist(o["c"][0], o["c"][-1]) > 1e-3
+
+
 def pose(t):
     t = t["t"]
     assert abs(t[0] * t[5] - t[1] * t[4] - 1) < 1e-6 and abs(t[10] - 1) < 1e-6, "not a turn in the plane"
@@ -121,7 +126,7 @@ def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0),
             for copies, objects, attributes in zip(part.values(), r.tree(node, 2), r.tree(node, 6) or [[]] * len(part), strict=True):
                 n = len(copies)
                 for c, border in enumerate(copies):
-                    mine = objects[c::n]
+                    mine = sorted(objects[c::n], key=is_line)   # marks may stand between the outline and its holes
                     whole.append(mine[:len(border)])
                     extra.append(mine[len(border):] + attributes[c::n])
             borders = whole

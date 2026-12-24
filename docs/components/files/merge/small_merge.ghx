@@ -49,10 +49,10 @@
             <chunk name="Projection">
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
-                  <X>175</X>
-                  <Y>24</Y>
+                  <X>202</X>
+                  <Y>112</Y>
                 </item>
-                <item name="Zoom" type_name="gh_single" type_code="5">1.0625001</item>
+                <item name="Zoom" type_name="gh_single" type_code="5">1</item>
               </items>
             </chunk>
             <chunk name="Views">
@@ -115,14 +115,14 @@
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>355</X>
-                          <Y>182</Y>
+                          <X>269</X>
+                          <Y>184</Y>
                           <W>65</W>
                           <H>60</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>386</X>
-                          <Y>212</Y>
+                          <X>300</X>
+                          <Y>214</Y>
                         </item>
                       </items>
                     </chunk>
@@ -150,14 +150,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>357</X>
-                                  <Y>184</Y>
+                                  <X>271</X>
+                                  <Y>186</Y>
                                   <W>14</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>365.5</X>
-                                  <Y>198</Y>
+                                  <X>279.5</X>
+                                  <Y>200</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -178,14 +178,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>357</X>
-                                  <Y>212</Y>
+                                  <X>271</X>
+                                  <Y>214</Y>
                                   <W>14</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>365.5</X>
-                                  <Y>226</Y>
+                                  <X>279.5</X>
+                                  <Y>228</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -204,14 +204,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>401</X>
-                                  <Y>184</Y>
+                                  <X>315</X>
+                                  <Y>186</Y>
                                   <W>17</W>
                                   <H>56</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>409.5</X>
-                                  <Y>212</Y>
+                                  <X>323.5</X>
+                                  <Y>214</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -241,14 +241,14 @@
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>279</X>
-                          <Y>60</Y>
+                          <X>269</X>
+                          <Y>40</Y>
                           <W>141</W>
-                          <H>104</H>
+                          <H>124</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>348</X>
-                          <Y>112</Y>
+                          <X>338</X>
+                          <Y>102</Y>
                         </item>
                       </items>
                     </chunk>
@@ -280,14 +280,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>281</X>
-                                  <Y>62</Y>
+                                  <X>271</X>
+                                  <Y>42</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>308.5</X>
-                                  <Y>72</Y>
+                                  <X>297</X>
+                                  <Y>52</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -332,14 +332,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>281</X>
-                                  <Y>82</Y>
+                                  <X>271</X>
+                                  <Y>62</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>308.5</X>
-                                  <Y>92</Y>
+                                  <X>297</X>
+                                  <Y>72</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -379,14 +379,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>281</X>
-                                  <Y>102</Y>
+                                  <X>271</X>
+                                  <Y>82</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>308.5</X>
-                                  <Y>112</Y>
+                                  <X>297</X>
+                                  <Y>92</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -405,14 +405,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>281</X>
-                                  <Y>122</Y>
+                                  <X>271</X>
+                                  <Y>102</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>308.5</X>
-                                  <Y>132</Y>
+                                  <X>297</X>
+                                  <Y>112</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -451,14 +451,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>281</X>
-                                  <Y>142</Y>
+                                  <X>271</X>
+                                  <Y>122</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>308.5</X>
-                                  <Y>152</Y>
+                                  <X>297</X>
+                                  <Y>132</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -498,14 +498,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>263</X>
-                                  <Y>110</Y>
+                                  <X>271</X>
+                                  <Y>142</Y>
                                   <W>52</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>290.5</X>
-                                  <Y>120</Y>
+                                  <X>297</X>
+                                  <Y>152</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -524,14 +524,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>363</X>
-                                  <Y>62</Y>
+                                  <X>353</X>
+                                  <Y>42</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>390.5</X>
-                                  <Y>87</Y>
+                                  <X>380.5</X>
+                                  <Y>72</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -551,14 +551,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>363</X>
-                                  <Y>112</Y>
+                                  <X>353</X>
+                                  <Y>102</Y>
                                   <W>55</W>
-                                  <H>50</H>
+                                  <H>60</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>390.5</X>
-                                  <Y>137</Y>
+                                  <X>380.5</X>
+                                  <Y>132</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -600,13 +600,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>490</X>
-                          <Y>100</Y>
+                          <Y>147</Y>
                           <W>167</W>
                           <H>168</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>565</X>
-                          <Y>172</Y>
+                          <Y>219</Y>
                         </item>
                       </items>
                     </chunk>
@@ -626,13 +626,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>492</X>
-                              <Y>102</Y>
+                              <Y>149</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>522.5</X>
-                              <Y>116</Y>
+                              <Y>163</Y>
                             </item>
                           </items>
                         </chunk>
@@ -654,13 +654,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>492</X>
-                              <Y>130</Y>
+                              <Y>177</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>522.5</X>
-                              <Y>144</Y>
+                              <Y>191</Y>
                             </item>
                           </items>
                         </chunk>
@@ -681,13 +681,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>492</X>
-                              <Y>158</Y>
+                              <Y>205</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>522.5</X>
-                              <Y>172</Y>
+                              <Y>219</Y>
                             </item>
                           </items>
                         </chunk>
@@ -707,13 +707,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>492</X>
-                              <Y>186</Y>
+                              <Y>233</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>522.5</X>
-                              <Y>200</Y>
+                              <Y>247</Y>
                             </item>
                           </items>
                         </chunk>
@@ -754,13 +754,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>492</X>
-                              <Y>214</Y>
+                              <Y>261</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>522.5</X>
-                              <Y>228</Y>
+                              <Y>275</Y>
                             </item>
                           </items>
                         </chunk>
@@ -802,13 +802,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>580</X>
-                              <Y>102</Y>
+                              <Y>149</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>617.5</X>
-                              <Y>112</Y>
+                              <Y>159</Y>
                             </item>
                           </items>
                         </chunk>
@@ -830,13 +830,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>580</X>
-                              <Y>122</Y>
+                              <Y>169</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>617.5</X>
-                              <Y>132</Y>
+                              <Y>179</Y>
                             </item>
                           </items>
                         </chunk>
@@ -858,13 +858,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>580</X>
-                              <Y>142</Y>
+                              <Y>189</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>617.5</X>
-                              <Y>152</Y>
+                              <Y>199</Y>
                             </item>
                           </items>
                         </chunk>
@@ -885,13 +885,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>580</X>
-                              <Y>162</Y>
+                              <Y>209</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>617.5</X>
-                              <Y>172</Y>
+                              <Y>219</Y>
                             </item>
                           </items>
                         </chunk>
@@ -912,13 +912,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>580</X>
-                              <Y>182</Y>
+                              <Y>229</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>617.5</X>
-                              <Y>192</Y>
+                              <Y>239</Y>
                             </item>
                           </items>
                         </chunk>
@@ -940,13 +940,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>580</X>
-                              <Y>202</Y>
+                              <Y>249</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>617.5</X>
-                              <Y>212</Y>
+                              <Y>259</Y>
                             </item>
                           </items>
                         </chunk>
@@ -968,13 +968,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>580</X>
-                              <Y>222</Y>
+                              <Y>269</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>617.5</X>
-                              <Y>232</Y>
+                              <Y>279</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1002,14 +1002,14 @@
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>60</X>
-                          <Y>115</Y>
+                          <X>40</X>
+                          <Y>48</Y>
                           <W>149</W>
                           <H>144</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>133</X>
-                          <Y>187</Y>
+                          <X>113</X>
+                          <Y>120</Y>
                         </item>
                       </items>
                     </chunk>
@@ -1044,14 +1044,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>117</Y>
+                                  <X>42</X>
+                                  <Y>50</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>127</Y>
+                                  <X>71.5</X>
+                                  <Y>60</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1092,14 +1092,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>137</Y>
+                                  <X>42</X>
+                                  <Y>70</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>147</Y>
+                                  <X>71.5</X>
+                                  <Y>80</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1141,14 +1141,14 @@ hull (2nd value, 0/1): replace each part with its convex hull. One value is fine
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>157</Y>
+                                  <X>42</X>
+                                  <Y>90</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>167</Y>
+                                  <X>71.5</X>
+                                  <Y>100</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1192,14 +1192,14 @@ hull (2nd value, 0/1): replace each part with its convex hull. One value is fine
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>177</Y>
+                                  <X>42</X>
+                                  <Y>110</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>187</Y>
+                                  <X>71.5</X>
+                                  <Y>120</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1240,14 +1240,14 @@ The ORIGINAL curves are still what get placed/output.</item>
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>197</Y>
+                                  <X>42</X>
+                                  <Y>130</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>207</Y>
+                                  <X>71.5</X>
+                                  <Y>140</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1290,14 +1290,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>217</Y>
+                                  <X>42</X>
+                                  <Y>150</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>227</Y>
+                                  <X>71.5</X>
+                                  <Y>160</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1317,14 +1317,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>237</Y>
+                                  <X>42</X>
+                                  <Y>170</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>247</Y>
+                                  <X>71.5</X>
+                                  <Y>180</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1379,14 +1379,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>117</Y>
+                                  <X>128</X>
+                                  <Y>50</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>131</Y>
+                                  <X>157.5</X>
+                                  <Y>64</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1406,14 +1406,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>145</Y>
+                                  <X>128</X>
+                                  <Y>78</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>159</Y>
+                                  <X>157.5</X>
+                                  <Y>92</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1434,14 +1434,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>173</Y>
+                                  <X>128</X>
+                                  <Y>106</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>187</Y>
+                                  <X>157.5</X>
+                                  <Y>120</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1461,14 +1461,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>201</Y>
+                                  <X>128</X>
+                                  <Y>134</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>215</Y>
+                                  <X>157.5</X>
+                                  <Y>148</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1488,14 +1488,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>229</Y>
+                                  <X>128</X>
+                                  <Y>162</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>243</Y>
+                                  <X>157.5</X>
+                                  <Y>176</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1525,14 +1525,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>60</X>
-                          <Y>277</Y>
+                          <X>40</X>
+                          <Y>212</Y>
                           <W>149</W>
                           <H>144</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>133</X>
-                          <Y>349</Y>
+                          <X>113</X>
+                          <Y>284</Y>
                         </item>
                       </items>
                     </chunk>
@@ -1567,14 +1567,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>279</Y>
+                                  <X>42</X>
+                                  <Y>214</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>289</Y>
+                                  <X>71.5</X>
+                                  <Y>224</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1615,14 +1615,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>299</Y>
+                                  <X>42</X>
+                                  <Y>234</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>309</Y>
+                                  <X>71.5</X>
+                                  <Y>244</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1664,14 +1664,14 @@ hull (2nd value, 0/1): replace each part with its convex hull. One value is fine
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>319</Y>
+                                  <X>42</X>
+                                  <Y>254</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>329</Y>
+                                  <X>71.5</X>
+                                  <Y>264</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1715,14 +1715,14 @@ hull (2nd value, 0/1): replace each part with its convex hull. One value is fine
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>339</Y>
+                                  <X>42</X>
+                                  <Y>274</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>349</Y>
+                                  <X>71.5</X>
+                                  <Y>284</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1763,14 +1763,14 @@ The ORIGINAL curves are still what get placed/output.</item>
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>359</Y>
+                                  <X>42</X>
+                                  <Y>294</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>369</Y>
+                                  <X>71.5</X>
+                                  <Y>304</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1813,14 +1813,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>379</Y>
+                                  <X>42</X>
+                                  <Y>314</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>389</Y>
+                                  <X>71.5</X>
+                                  <Y>324</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1840,14 +1840,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>62</X>
-                                  <Y>399</Y>
+                                  <X>42</X>
+                                  <Y>334</Y>
                                   <W>56</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>91.5</X>
-                                  <Y>409</Y>
+                                  <X>71.5</X>
+                                  <Y>344</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1922,14 +1922,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>279</Y>
+                                  <X>128</X>
+                                  <Y>214</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>293</Y>
+                                  <X>157.5</X>
+                                  <Y>228</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1949,14 +1949,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>307</Y>
+                                  <X>128</X>
+                                  <Y>242</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>321</Y>
+                                  <X>157.5</X>
+                                  <Y>256</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -1977,14 +1977,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>335</Y>
+                                  <X>128</X>
+                                  <Y>270</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>349</Y>
+                                  <X>157.5</X>
+                                  <Y>284</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -2004,14 +2004,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>363</Y>
+                                  <X>128</X>
+                                  <Y>298</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>377</Y>
+                                  <X>157.5</X>
+                                  <Y>312</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -2031,14 +2031,14 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>148</X>
-                                  <Y>391</Y>
+                                  <X>128</X>
+                                  <Y>326</Y>
                                   <W>59</W>
                                   <H>28</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>177.5</X>
-                                  <Y>405</Y>
+                                  <X>157.5</X>
+                                  <Y>340</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -2070,8 +2070,8 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                     <chunk name="Attributes">
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>329</X>
-                          <Y>260</Y>
+                          <X>319</X>
+                          <Y>264</Y>
                           <W>91</W>
                           <H>22</H>
                         </item>

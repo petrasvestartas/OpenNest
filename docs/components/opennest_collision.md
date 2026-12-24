@@ -37,7 +37,7 @@ With **Batch** on and several geometry branches, the first index of every path i
 | Parameter | Type | Description |
 | --- | --- | --- |
 | **Sheets** | Curve | Outlines of the sheets. |
-| **Borders** | Curve | Outlines of the placed parts. |
+| **Borders** | Curve | Outlines of the placed parts; in Grasshopper 1 enlarged by the **Offset** of Geometry. |
 | **All Geo** (All Geometry) | Geometry | All placed geometry. |
 | **Transforms** | Transform | Moves and turns each part to its place. |
 | **Sheet Id** | Integer | Sheet of each part, `-1` if it did not fit. |

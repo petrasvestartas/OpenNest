@@ -319,7 +319,7 @@ a[href*="ko-fi.com"] img:hover {
 
 /* ---- Calm pages: closed rows with thin lines, no coloured boxes, one row of downloads ---- */
 .md-typeset { font-size: .82rem; }
-.md-typeset h1 { font-size: 2.2rem; letter-spacing: -.03em; line-height: 1.1; margin: .4rem 0 .9rem; }
+.md-typeset h1 { font-size: clamp(1.4rem, 7.9vw, 2.2rem); letter-spacing: -.03em; line-height: 1.1; margin: .4rem 0 .9rem; }
 .md-typeset h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 2.2rem 0 .6rem; }
 .md-typeset h3 { font-size: .95rem; margin: 1.4rem 0 .4rem; }
 .md-typeset h1 + p { font-size: .95rem; max-width: 42rem; }

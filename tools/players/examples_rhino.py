@@ -332,13 +332,15 @@ def opennest3d():
 # ---- tools ---------------------------------------------------------------------------------------------------------
 @example
 def geometry_rhino():
-    ex = Example("geometry_rhino", "geometry_rhino/small_geometry_rhino.ghx", "Geometry from Rhino objects", whole="geometry_rhino/rhino_objects.ghx")
+    ex = Example("geometry_rhino", "geometry_rhino/small_geometry_rhino.ghx", "Parts from Rhino objects", whole="geometry_rhino/rhino_objects.ghx")
     r = first(ex, "geometry_rhino")
     ex.inputs.append({"n": 3, "s": [ex.shape([q]) for o in r.all(0, 4) for q in outlines(o, [(0, 0)])], "role": "line"})
-    picture(ex, 0, lambda v: {"draw": [closed(p) for p in geo.nested([xy(o) for o in r.all(0, 2)])], "info": f"{len(r.tree(0, 2))} part"}, uses=(3,))
+    nest(ex, "geometry_rhino", 5, run=6, sheets=4, uses=(3,))
     ex.step([3], "Objects picked in Rhino.")
-    ex.step([0, 1], "**Layer** names the layer of the outlines. Other objects become attributes.", main=0)
-    ex.step([2], "**Copies** as in Geometry.", main=0)
+    ex.step([0, 1], "**Layer** names the layer of the outlines. Holes and marks move along.", main=0)
+    ex.step([2], "**Copies**: two of each.", main=0)
+    ex.step([4, 5], "Sheets and a solver.", main=5)
+    ex.step([6], "Set **Run** to True.", run=[0], main=5)
     return ex
 
 
@@ -392,14 +394,14 @@ def transform_object():
 
 @example
 def unroll():
-    ex = Example("unroll", "unroll/small_unroll.ghx", "Unroll", whole="unroll/unroll.ghx")
+    ex = Example("unroll", "unroll/curved_unroll.ghx", "Unroll", whole="unroll/unroll.ghx")
     r = first(ex, "unroll")
-    b = Scene((-1, -.4, .5))
-    seen(ex, 2, b.solids(r.all(2)))
-    picture(ex, 1, lambda v: {"draw": [closed(p) for o in r.all(1) for p in outline_of(o)], "info": f"{len(r.all(1))} plates, flat"}, uses=(2,))
-    ex.step([2], "96 folded plates.")
-    ex.step([0], "**Unroll** makes each one flat.")
-    ex.step([3, 1], "**Pack Objects** lays them in rows.")
+    seen(ex, 0, Scene((-1, -1.6, .9)).solids(r.all(0)))
+    ex.panels = {2: "\n".join(r.all(1, 7))}
+    picture(ex, 1, lambda v: {"draw": [closed(p) for o in r.all(1) for p in outline_of(o)], "info": f"{len(r.all(1))} flat parts"}, uses=(0,))
+    ex.step([0], "Three curved timber shells.")
+    ex.step([1], "**Unroll** lays each one flat.")
+    ex.step([2], "**Report** says how exact they are.", main=1)
     return ex
 
 

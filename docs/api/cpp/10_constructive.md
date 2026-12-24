@@ -1,6 +1,6 @@
 # 10 · Constructive
 
-Nest onto identical rectangular sheets with the constructive engine: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit.
+`nc_solve` nests onto identical rectangular sheets: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit.
 
 The engine of the component [OpenNestConstructive](../../components/opennest_constructive.md).
 

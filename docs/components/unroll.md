@@ -2,11 +2,17 @@
 
 Lays surfaces flat: planes, cylinders, cones and any other surface that bends in one direction only. Curves, points and text on them go along.
 
-[![Drawing: three curved timber shells, each beside its flat pattern. The folded plate becomes one rectangle](img/unroll/curved_unroll_drawing.webp)](img/unroll/curved_unroll_drawing.webp){ target=_blank }
+[![Screenshot of Rhino: three curved timber shells, their flat parts in front as black surfaces](img/unroll/curved_unroll_rhino.webp)](img/unroll/curved_unroll_rhino.webp){ target=_blank }
 
 Joined surfaces stay together where they can lie flat without overlap; the joints come out as **Creases**. A surface that bends in two directions, like a sphere, is refused; one that is up to 1 % off is laid flat with a warning that says how far.
 
-[![Grasshopper 1 definition: three joined surfaces go into Unroll, a panel shows the report](img/unroll/curved_unroll_canvas.webp)](img/unroll/curved_unroll_canvas.webp){ target=_blank }
+=== "Grasshopper 1"
+
+    [![Grasshopper 1 definition: three joined surfaces go into Unroll, a panel shows the report](img/unroll/curved_unroll_canvas.webp)](img/unroll/curved_unroll_canvas.webp){ target=_blank }
+
+=== "Grasshopper 2"
+
+    [![Grasshopper 2 definition: three joined surfaces go into Unroll, a panel shows the report](img/unroll/gh2_curved_unroll_canvas.webp)](img/unroll/gh2_curved_unroll_canvas.webp){ target=_blank }
 
 --8<-- "player_unroll.html"
 
