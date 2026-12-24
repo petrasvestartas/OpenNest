@@ -10,7 +10,7 @@
 
 ```python
 #! python3
-# r: compas_nest
+# r: compas_nest==0.1.0
 
 from compas.colors import Color
 from compas.geometry import Polyline

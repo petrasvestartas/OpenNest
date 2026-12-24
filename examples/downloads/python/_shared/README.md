@@ -2,8 +2,8 @@
 
 Uses **compas_nest** — the OpenNest nesting engines (NFP + collision) published on PyPI.
 
-- **Windows:** double-click `run.bat` (needs Python 3.9+).
-- **macOS / Linux:** `./run.command` (needs Python 3.9+).
+- **Windows:** double-click `run.bat` (needs Python 3.12+).
+- **macOS / Linux:** `./run.command` (needs Python 3.12+).
 
 The first run `pip install`s `compas_nest` + `compas_viewer`, then runs `main.py`.
-The same script also runs in the Rhino 8 Script Editor (the `# r: compas_nest` line installs the package there).
+A script that starts with `# r: compas_nest==0.1.0` also runs in the Script Editor of Rhino 8.

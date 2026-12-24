@@ -1,6 +1,6 @@
 # Python
 
-[compas_nest](https://petrasvestartas.github.io/compas_nest/) has the three solvers for COMPAS, with its own pages and examples.
+[compas_nest](https://petrasvestartas.github.io/compas_nest/) has the three solvers and `unroll` for COMPAS, with its own pages and examples.
 
 ```sh
 pip install compas_nest
@@ -16,7 +16,7 @@ It needs Python 3.12 and COMPAS 3.
 
 ## In Rhino 8
 
-Rhino 8 has Python 3.9 and gets the older version 0.1, with `opennest` and `opennest_collision`. Paste an example into the Script Editor; the line `# r: compas_nest` installs it on the first run.
+Write `# r: compas_nest==0.1.0` at the top of the script: the last version for the Python 3.9 of Rhino 8, with `opennest` and `opennest_collision`. All three solvers in Rhino 8: the [OpenNest plug-in](../../install.md).
 
 | | |
 | --- | --- |
@@ -25,6 +25,11 @@ Rhino 8 has Python 3.9 and gets the older version 0.1, with `opennest` and `open
 | [Live animation](03_live.md) | See the layout while it runs |
 | [Clearance offset](04_offset.md) | A gap between the parts |
 | [Attributes](05_attributes.md) | Points that move with a part |
+
+## With Python 3.12 { #python-312 }
+
+| | |
+| --- | --- |
 | [Pack (array)](06_pack_array.md) | Rows with a fixed number of parts |
 | [Pack (distance)](07_pack_distance.md) | Rows up to a width |
 | [Text (font)](08_text.md) | Text as single lines |
@@ -40,5 +45,5 @@ Rhino 8 has Python 3.9 and gets the older version 0.1, with `opennest` and `open
 
 ## If the first run does not install it { .fold }
 
-- **Windows:** `%USERPROFILE%\.rhinocode\py39-rh8\python.exe -m pip install compas_nest`
-- **macOS:** `~/.rhinocode/py39-rh8/python3.9 -m pip install compas_nest`
+- **Windows:** `%USERPROFILE%\.rhinocode\py39-rh8\python.exe -m pip install compas_nest==0.1.0`
+- **macOS:** `~/.rhinocode/py39-rh8/python3.9 -m pip install compas_nest==0.1.0`
