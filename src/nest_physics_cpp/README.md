@@ -341,8 +341,8 @@ Dev env knobs (read per solve):
   reverted, tracker rebuilt from scratch). Mode 1 then releases the walls so the squeezed-out right-end
   bands become free space (eviction, if on, samples them first); mode 2 keeps the walls. Compression
   starts with one sweep over all columns (walls kept). Off by default: on the synthetic sets it cuts the
-  total used width (30 C-parts: -6 %) but moves sheet counts both ways (+1 / -1 over 9 runs); on the
-  58-part job (20000 rounds) it left the 6th sheet at 72 % of W instead of stalling at 94 %.
+  total used width (30 C-parts: -6 %) but moves sheet counts both ways (+1 / -1 over 9 runs); on
+  a large job (20000 rounds) it left the 6th sheet at 72 % of W instead of stalling at 94 %.
 - `NP_BIN_BFD=1` balanced start: instead of the left-to-right LBF, best-fit-decreasing over k_lb+1
   pre-created columns. Parts in LBF order (convex-hull area x diameter, descending); each tries the
   columns with the most free area first and is placed by the LBF evaluator sampled inside that column

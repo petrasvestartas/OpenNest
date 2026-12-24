@@ -1,7 +1,7 @@
 # C++
 
 Four engines with plain C functions. Every example is a small project: download it and run `run.bat` (Windows) or
-`run.command` (macOS, Linux). [C API reference](../reference.md)
+`run.command` (macOS, Linux). You need CMake 3.20, git and a C++20 compiler. [C API reference](../reference.md)
 
 | # | Example |
 | --- | --- |

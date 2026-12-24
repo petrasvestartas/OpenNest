@@ -31,7 +31,7 @@ JOBS = {
     "sheets": ("sheets/small_sheets.ghx", None, 60, [(0, 4, [0, 10, 30])]),
     "sheets_surfaces": ("sheets_surfaces/small_sheet_surface.ghx", None, 200, [(1, None, [1, 100])]),
     "simplify": ("simplify/simplify.ghx", None, 30, [(2, None, [1, 5, 12.26, 30])]),
-    "text": ("text/small_text.ghx", None, 30, [(1, None, [0.5, 1, 2])]),
+    "text": ("text/small_text.ghx", None, 30, [(1, None, [0.5, 1])]),
     "transform_object": ("transform_guid/transform_object.ghx", "transform_guid/transform_object.3dm", 30, [(3, None, [2, 5, 10])]),
     "unroll": ("unroll/small_unroll.ghx", None, 60, []),
     "bounding_box_edges": ("bbox_edges/bounding_box_edges.ghx", None, 30, []),

@@ -405,6 +405,7 @@ a[href*="ko-fi.com"] img:hover {
   .md-typeset .stats { gap: 1rem 1.4rem; } .md-typeset .stat-num { font-size: 1.25rem; } .md-typeset .stat-label { font-size: .58rem; }
   .md-typeset .tiles a { grid-template-rows: auto 1fr; }
 }
+.md-typeset .film { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #fff; }
 /* The film of the home page: its white is lifted to the white of the page. Without motion there is a still picture. */
 .md-typeset .home-film { margin: 1.2rem 0 0; }
 .md-typeset .home-film video, .md-typeset .home-film img { display: block; width: 100%; height: auto; filter: brightness(1.015); }

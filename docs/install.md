@@ -26,7 +26,7 @@ Do not load the file with the Plug-in Manager of Rhino. Releases up to 2.96 need
 
 `pip install compas_nest`, for Python 3.12 or newer.
 
-In the Script Editor of Rhino 8 write `# r: compas_nest` at the top of the script. This gives the older version 0.1. [More](api/python/index.md)
+In the Script Editor of Rhino 8 write `# r: compas_nest==0.1.0` at the top of the script: the last version for its Python 3.9. All three solvers in Rhino 8: the OpenNest plug-in. [More](api/python/index.md)
 
 ## AI assistants { .fold }
 

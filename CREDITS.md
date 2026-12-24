@@ -11,8 +11,8 @@ original authors for the underlying techniques.
 - **SVGnest** — Jack Qiao. No‑fit‑polygon + genetic‑algorithm method behind the NFP engine; our `nfp_nest`
   is a C++ re‑implementation. <https://github.com/Jack000/SVGnest>
 - **Deepnest** — Jack Qiao. Desktop evolution of SVGnest. <https://github.com/Jack000/Deepnest>
-- **DeepNestPort / DeepNestSharp** — C# ports that informed the translation.
-  <https://github.com/Dragnalith/DeepnestPort> · <https://github.com/Wedg/DeepNestSharp>
+- **DeepNestPort** (fel88) and **DeepNestSharp** (9swampy, based on DeepNestPort) — Deepnest in C#, consulted for the
+  translation. <https://github.com/fel88/DeepNestPort> · <https://github.com/9swampy/DeepNestSharp>
 
 ## Physics / strip‑packing (method behind `nest_physics`)
 
@@ -39,5 +39,6 @@ Original **OpenNest** Grasshopper plugin, the C++ translation, and all enhanceme
 
 ---
 
+Clipper2 and Boost are under the Boost Software License 1.0, full text in [LICENSE_BSL-1.0.txt](LICENSE_BSL-1.0.txt).
 Each dependency keeps its own license; the OpenNest engines are independent implementations of the *methods*
 above. If you redistribute OpenNest, include the upstream licenses for the components you bundle (Clipper2, Boost.Polygon).

@@ -16,10 +16,10 @@
     build() {
       const { root, data } = this, [w, h] = data.sheet; root.textContent = ''; root.dataset.on = 'yes'; root.style.minHeight = ''; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'Interactive example: nesting in a given order');
       const seg = (name, list, on) => `<div class="ghp-seg" role="radiogroup" aria-label="${name}">${list.map(([v, t], i) => `<button type="button" role="radio" data-${on}="${v}" aria-checked="${!i}">${t}</button>`).join('')}</div>`;
-      root.innerHTML = `<div class="gho-top"><span class="gho-l">Order</span>${seg('Order', [['on', 'As given'], ['off', 'Free']], 'mode')}<span class="gho-hint"></span></div>
+      root.innerHTML = `<div class="gho-top"><span class="gho-l">Input Order</span>${seg('Input Order', [['on', 'Loose'], ['off', 'Off']], 'mode')}<span class="gho-hint"></span></div>
         <div class="ghp-bar"><button type="button" class="ghp-b" data-a="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button><button type="button" class="ghp-b ghp-main" data-a="next">Next part</button><button type="button" class="ghp-b" data-a="play"></button><input type="range" min="0" max="${this.n}" step="1" value="0" aria-label="Parts placed"><button type="button" class="ghp-b ghp-quiet" data-a="again"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2-5L5 9M5 4v5h5"/></svg><span>Start again</span></button></div>
         <div class="gho-stage"><p class="gho-l">Parts in input order</p><ol class="gho-row"></ol><p class="ghp-say" aria-live="polite"></p><div class="gho-sheets"></div><p class="gho-l gho-key"><span></span> fills a gap on an earlier sheet</p><svg class="gho-air" aria-hidden="true"></svg></div>
-        <table class="gho-price"><thead><tr><th></th><th data-col="on">As given</th><th data-col="off">Free</th></tr></thead><tbody></tbody></table>
+        <table class="gho-price"><thead><tr><th></th><th data-col="on">Loose</th><th data-col="off">Off</th></tr></thead><tbody></tbody></table>
         <div class="ghp-try"><p class="ghp-tryt">Change the order</p>${seg('Stored orders', data.orders.map((o, i) => [i, o.name]), 'preset')}<p class="gho-help">Or drag a part in the row. Keyboard: Shift and an arrow key.</p></div>
         <p class="ghp-foot"><b class="gho-from" role="status"></b> ${data.foot}</p>`;
       const q = s => root.querySelector(s); this.row = q('.gho-row'); this.say = q('.ghp-say'); this.sheets = q('.gho-sheets'); this.air = q('.gho-air'); this.bar = q('.ghp-bar'); this.range = q('input'); this.stage = q('.gho-stage'); this.hint = q('.gho-hint');
@@ -62,7 +62,7 @@
       this.say.innerHTML = this.busy ?? this.sentence(k); this.range.value = k; this.range.setAttribute('aria-valuetext', `${k} of ${this.n} parts placed`);
       const b = this.bar.querySelector('[data-a=next]'); b.disabled = k === this.n; b.hidden = k === this.n; this.bar.querySelector('[data-a=play]').classList.toggle('ghp-main', k === this.n); this.bar.querySelector('[data-a=back]').disabled = !k; this.bar.querySelector('[data-a=play]').innerHTML = this.playing ? PAUSE : PLAY;
       this.root.querySelectorAll('[data-mode]').forEach(m => m.setAttribute('aria-checked', m.dataset.mode === this.mode)); this.root.querySelectorAll('[data-preset]').forEach(m => m.setAttribute('aria-checked', +m.dataset.preset === this.preset));
-      this.root.querySelector('.gho-key').hidden = !fill.size; this.hint.textContent = this.mode === 'on' ? 'Input Order on' : 'Input Order off'; this.root.querySelector('.gho-from').textContent = this.source === 'stored' ? 'On screen: stored result of the solver.' : `On screen: solved in your browser in ${this.source} s.`;
+      this.root.querySelector('.gho-key').hidden = !fill.size; this.hint.textContent = this.mode === 'on' ? 'Your order, gaps may be filled' : 'The solver chooses the order'; this.root.querySelector('.gho-from').textContent = this.source === 'stored' ? 'On screen: stored result of the solver.' : `On screen: solved in your browser in ${this.source} s.`;
       this.price(fill); this.root.querySelectorAll('[data-col]').forEach(c => c.classList.toggle('here', c.dataset.col === this.mode));
       const poses = {}; if (move && !CALM.matches) this.glide(was); done.forEach(i => poses[i] = r[i]); this.poses = poses;
     }

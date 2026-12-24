@@ -26,7 +26,7 @@
 (function () {
   'use strict';
   if (window.OpenNestLive) return;
-  var base = new URL('.', document.currentScript.src).href, idle = [];
+  var base = new URL('.', document.currentScript.src).href, mark = new URL(document.currentScript.src).search, idle = [];
 
   function supported() { return typeof Worker === 'function' && typeof WebAssembly === 'object'; }
 
@@ -35,7 +35,7 @@
     var worker = null, finished = false, last = null, stop;
     var promise = new Promise(function (resolve, reject) {
       if (!supported()) { reject(new Error('This browser cannot run the solver.')); return; }
-      worker = idle.pop() || new Worker(base + 'opennest_worker.js');
+      worker = idle.pop() || new Worker(base + 'opennest_worker.js' + mark);
       var end = function (keep) { finished = true; worker.onmessage = worker.onerror = null; if (keep && idle.length < 3) idle.push(worker); else worker.terminate(); };
       stop = function () {
         if (finished) return;

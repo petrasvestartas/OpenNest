@@ -72,7 +72,7 @@ below, and their wires are lost.
 - More **time** helps OpenNestCollision and OpenNestConstructive. OpenNest2 is close to its best after a few **Iterations**.
 - More **Rotations** often do not help.
 - A smaller **gap** saves the most.
-- **Simplify** on [Geometry](geometry.md) makes curved parts much faster: see [Outline detail](outline_detail.md).
+- **Simplify** on [Geometry](geometry.md) makes curved parts much faster: see [Make it faster](outline_detail.md).
 
 ## A panel instead of the component { .fold }
 
@@ -89,7 +89,7 @@ batch 0
 - **OpenNestCollision:** `num_of_rotations`, `seed`, `starts`, `element_holes`,
 `poles`, `compact`, `fit`, `batch`, `font`.
 - **OpenNestConstructive:** `num_of_rotations`, `extra_angles`, `layout_search`,
-`seed`, `threads`, `element_holes`, `mirror`, `batch`, `font`.
+`seed`, `threads`, `element_holes`, `mirror`, `batch`, `font`, `input_order`.
 
 The solver warns about lines it does not know.
 

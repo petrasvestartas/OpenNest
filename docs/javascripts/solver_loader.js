@@ -1,10 +1,10 @@
 /* Loads the figures of the solver pages on the pages that have some. */
 (function () {
   'use strict';
-  var base = new URL('.', document.currentScript.src).href, loaded = {};
+  var base = new URL('.', document.currentScript.src).href, mark = new URL(document.currentScript.src).search, loaded = {};
   function load(name) {
     return loaded[name] = loaded[name] || new Promise(function (resolve, reject) {
-      var s = document.createElement('script'); s.src = base + name; s.onload = resolve; s.onerror = reject; document.head.append(s);
+      var s = document.createElement('script'); s.src = base + name + mark; s.onload = resolve; s.onerror = reject; document.head.append(s);
     });
   }
   function scan() {

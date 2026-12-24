@@ -22,7 +22,7 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter, pick the parts with ever
 | Closed curve | A part without holes |
 | Anything inside a part: curves, text, hatches, points | Moves with the part |
 
-Sheets are picked first. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right.
+Sheets are picked first. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right; with Collision only when **Fit** is AllParts.
 
 ## Options { .fold }
 
@@ -39,7 +39,7 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 | **Iterations** | 10 | GA generations to evolve — the result tightens each generation. |
 | **Mutation** | 10 | GA mutation rate. |
 | **Population** | 10 | GA population size. |
-| **AllRotations** | Yes | Try every orientation per placement for the tightest pack (capped at 8). |
+| **AllRotations** | Yes | Try every orientation per placement for the tightest pack (up to 12 angles). |
 | **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
 | **ElementHoles** | Fill | Nest smaller parts **into** larger parts' holes (Off / Fill). |
 

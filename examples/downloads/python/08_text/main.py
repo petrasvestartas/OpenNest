@@ -1,6 +1,3 @@
-#! python3
-# r: compas_nest
-
 from compas.colors import Color
 from compas.geometry import Frame
 from compas.scene import Scene

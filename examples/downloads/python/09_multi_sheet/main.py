@@ -1,6 +1,3 @@
-#! python3
-# r: compas_nest
-
 from compas.colors import Color
 from compas.geometry import Polyline
 from compas.scene import Scene
@@ -29,7 +26,7 @@ result = opennest_collision(iterations=1000, num_rotations=360, seed=1, pole_max
                             fit_mode=0, max_sheets=5, verbose=False).solve(geo, sheets)
 print("sheets used:", result.n_sheets, " placed:", len(result.placed), " not placed:", len(result.unplaced))
 
-# 4) DRAW the sheets (black) + placed parts (blue) into the Rhino document
+# 4) DRAW the sheets (black) + placed parts (blue)
 scene = Scene()
 scene.clear()
 for sheet in sheets.sheets:

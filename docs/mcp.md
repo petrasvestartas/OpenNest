@@ -4,7 +4,7 @@ Tell Antigravity, Codex or another assistant which parts and sheets you have. It
 
 [![In the terminal the request to nest parts.svg, beside it the drawing with 35 loose parts and the finished sheet](assets/mcp/drawing/drawing_to_nest.webp)](assets/mcp/drawing/drawing_to_nest.webp){ target=_blank }
 
-A drawing goes in, a layout comes out: [parts.svg](assets/mcp/drawing/parts.svg){ download } · [nest.pb](assets/mcp/drawing/nest.pb){ download } · [nest.svg](assets/mcp/drawing/nest.svg){ download } · real talk with Antigravity
+A drawing goes in, a layout comes out: [parts.svg](assets/mcp/drawing/parts.svg){ download } · [nest.pb](assets/mcp/drawing/nest.pb){ download } · [nest.svg](assets/mcp/drawing/nest.svg){ download } · recorded with Antigravity
 
 ## Install
 
@@ -80,7 +80,7 @@ uvx opennest-mcp --version
 | "Only lay the parts out in rows" | Overview without nesting |
 | "Is layout.dxf safe to cut?" | Check for overlaps and distances |
 
-## Real talks { .fold }
+## Recorded chats { .fold }
 
 Open the line with the tool name to see the settings.
 
@@ -136,11 +136,9 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 - A closed curve inside a part is a hole. Open curves inside, such as engraving, move with it to `MARKS`.
 - With shared edges cut once, all cuts are on `CUT_LINES`. Check such a layout with the `.json`.
 
-
-
 ### Session files (.pb)
 
-The format of `session_py`, `session_rust` and `laika_cpp`, with the rules of the [web service](api/web_service.md). Closed polylines in a
+The same format as for the [web service](api/web_service.md). Closed polylines in a
 group `sheets` are sheets, all others are parts. A result has a group for each sheet, and `cut lines 1`, `cut lines 2` with shared edges. Black faces
 below the outlines are only for viewing.
 

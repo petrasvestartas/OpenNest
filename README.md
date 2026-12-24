@@ -6,6 +6,8 @@
 
 ![Hexagon panels of a shell, nested on a sheet](docs/assets/home/shell_to_sheet.webp)
 
+[Film](https://petrasvestartas.github.io/OpenNest/#film)
+
 One engine in **C++**, used from:
 
 | | |

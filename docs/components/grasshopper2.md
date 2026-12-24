@@ -8,7 +8,7 @@ The new editor of Rhino 9. The components work as in Grasshopper 1, with these d
 
 - **Options** are in the input panel of the solver. A line from **Nest Options** wins over the same option there.
 - **Run:** switch it off and on after a change. Off clears the result, ESC keeps the best layout so far.
-- **Rotations** on Geometry: 0 = no limit. In Grasshopper 1 you leave the input empty.
+- **Rotations** on Geometry: 0 = no limit. In Grasshopper 1 you leave the input empty; 0 works too.
 - There is no Bounding Box Edges and no OpenNest3D.
 
 ## More differences { .fold }

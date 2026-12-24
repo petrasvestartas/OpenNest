@@ -47,7 +47,7 @@ An option of [OpenNestCollision](opennest_collision.md).
 | --- | --- |
 | [OpenNest2](opennest2.md) | stay where you drew them, **Sheet Id** `-1` |
 | [OpenNestCollision](opennest_collision.md), [OpenNestConstructive](opennest_constructive.md) | lie to the right of the sheets, **Sheet Id** `-1` |
-| [OpenNest1](opennest1.md), [Rhino command](../rhino/index.md) | get more sheets |
+| [OpenNest1](opennest1.md), [Rhino command](../rhino/index.md) | get more sheets; in the command with Collision only when **Fit** is AllParts |
 
 ## Sheet numbers
 

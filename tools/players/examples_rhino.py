@@ -396,11 +396,20 @@ def unroll():
     r = first(ex, "unroll")
     b = Scene((-1, -.4, .5))
     seen(ex, 2, b.solids(r.all(2)))
-    picture(ex, 1, lambda v: {"draw": [closed(p) for o in r.all(1) for p in faces_of(o)], "info": f"{len(r.all(1))} plates, flat"}, uses=(2,))
+    picture(ex, 1, lambda v: {"draw": [closed(p) for o in r.all(1) for p in outline_of(o)], "info": f"{len(r.all(1))} plates, flat"}, uses=(2,))
     ex.step([2], "96 folded plates.")
     ex.step([0], "**Unroll** makes each one flat.")
     ex.step([3, 1], "**Pack Objects** lays them in rows.")
     return ex
+
+
+def outline_of(o):
+    """An unrolled thing as one flat surface: only its boundary, no joints inside."""
+    from shapely.ops import unary_union
+    faces = [geo.Polygon(f[0], f[1:]) for f in faces_of(o)]
+    touch = 1e-4 * max(f.length for f in faces)
+    whole = unary_union([f.buffer(touch, join_style="mitre") for f in faces]).buffer(-touch, join_style="mitre")
+    return [[list(q.coords)[:-1] for q in (p.exterior, *p.interiors)] for p in getattr(whole, "geoms", [whole])]
 
 
 def faces_of(o):

@@ -22,6 +22,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "tools", "players"), os.path.join(ROOT, "tools")]
+import align  # noqa: E402
 import geo  # noqa: E402
 import ghx  # noqa: E402
 
@@ -242,6 +243,8 @@ class Example:
                 out["box"] = [u(min(p[0] for p in pts)), u(min(p[1] for p in pts)), u(max(p[0] for p in pts)), u(max(p[1] for p in pts))]
             return out
         nodes, groups = graph(self, self.nodes, self.wires)
+        assert not groups, f"{self.name}: align.py does not move groups"
+        align.align(nodes, self.wires)
         names = {n.name for n in shown if n.name in PAGES}
         data = {"id": self.name, "title": self.title, "file": self.file, "q": q, "foot": self.foot, "nodes": nodes, "wires": self.wires, "groups": groups, "help": {n: page_help(n) for n in sorted(names)},
                 "why": self.why, "about": self.about, "steps": [{k: v for k, v in s.items() if v is not None} for s in self.steps], "shapes": shapes, "inputs": self.inputs,

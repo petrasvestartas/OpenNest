@@ -8,7 +8,8 @@ ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SITE=os.path.a
 H=type("Q",(http.server.SimpleHTTPRequestHandler,),{"log_message":lambda *a:None,"extensions_map":{**http.server.SimpleHTTPRequestHandler.extensions_map,".wasm":"application/wasm"}})
 s=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(H,directory=SITE));threading.Thread(target=s.serve_forever,daemon=True).start()
 B=f"http://127.0.0.1:{s.server_port}/components/"
-sys.path[:0]=['tools/players']; import ghx
+sys.path[:0]=['tools/players','tools']; import ghx
+import check_players; bad_pins=check_players.main()   # components as in the present source
 names=sys.argv[2:] or sorted(os.path.basename(f)[7:-5] for f in glob.glob('docs/_figures/player_*.html'))
 todo=[(n,v) for n in names for v in ((1,2) if os.path.exists(f'docs/assets/players/{n}_gh2.json') else (1,))]   # Grasshopper 1 and 2
 page={}
@@ -123,4 +124,4 @@ with sync_playwright() as p:
     if msgs: bad.append(f'page changes: {msgs[:2]}'); print('BAD',bad[-1])
     print('page changes',len(tour),flush=True); c.close()
     b.close()
-print('faults',len(bad)); sys.exit(bool(bad))
+print('faults',len(bad)+bad_pins); sys.exit(bool(bad or bad_pins))

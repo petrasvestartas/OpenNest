@@ -2,8 +2,10 @@
 
 - A heading with { .fold } becomes a closed row; everything down to the next heading or the downloads is inside.
 - Pages with such rows need no table of contents.
+- Scripts and style sheets get a mark of their contents (?1a2b3c4d), so that no browser keeps an old one.
 - REDIRECTS: pages that were joined with another one keep their address.
 """
+import hashlib
 import os
 import re
 
@@ -11,7 +13,17 @@ REDIRECTS = {
     "components/grasshopper1": "install/",
     "components/example_files": "components/",
 }
+MARK = {}
 FOLD = re.compile(r'(<h2 [^>]*class="[^"]*\bfold\b[^"]*"[^>]*>.*?</h2>)(.*?)(?=<h2|<div class="files|\Z)', re.S)
+
+
+def on_config(config, **_):
+    files = [os.path.join(d, f) for name in ("javascripts", "stylesheets") for d, _, fs in os.walk(os.path.join(config["docs_dir"], name)) for f in fs]
+    MARK["mark"] = hashlib.sha1(b"".join(open(f, "rb").read() for f in sorted(files))).hexdigest()[:8]
+
+
+def on_post_page(output, **_):
+    return re.sub(r'((?:src|href)="[^":?]*(?:javascripts|stylesheets)/[\w.-]+\.(?:js|css))"', rf'\1?{MARK["mark"]}"', output)
 
 
 def on_page_markdown(markdown, page, **_):
