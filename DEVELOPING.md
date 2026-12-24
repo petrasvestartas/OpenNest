@@ -322,6 +322,8 @@ The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this sit
 - **One pattern for every page:** title, one sentence, one figure, then closed rows (`## Inputs { .fold }`) and the example files. `tools/docs_hooks.py`
   makes the rows and keeps the addresses of joined pages. `python tools/gen_home_pictures.py` draws the three pictures of the home page.
 - **Figures of the solver pages:** `docs/javascripts/solver_figures*.js` draw them. `node tools/web/figures.mjs` and `python tools/web/compare.py` make the stored results, `node tools/web/stills.mjs` writes the snippets `docs/_figures/solver_*.html`. `python tools/web/test_figures.py --site site --live` uses every figure in headless Chrome.
+- **Grasshopper 1 examples saved in Rhino 9:** run `python tools/ghx_version.py`. It writes the version 1.0.0008 into every `.ghx`; Rhino 8 asks a question
+  about each file of a newer version. `pack_grasshopper_examples.py`, `align_grasshopper.py` and `derive_ghx.py` do the same.
 - **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`. For a preview in the browser run `mkdocs serve` (`pip install mkdocs-material` first).
 
 The published site is at <https://petrasvestartas.github.io/OpenNest/>.

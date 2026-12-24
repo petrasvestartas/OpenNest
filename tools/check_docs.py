@@ -6,6 +6,7 @@
 - the two zips with all Grasshopper examples equal the single files
 - every Grasshopper 2 file opens with the preview on and carries no pictures or private paths
 - every Grasshopper definition lies inside the page, no component on another or on a wire
+- every Grasshopper 1 file has the version that Rhino 8 and Rhino 9 open without a message (ghx_version.py)
 - every OpenNest component in a .ghx exists in the source, with the inputs the file stores
 - every component in the interactive examples has the inputs and outputs of the source (check_players.py)
 - docs/api/*/downloads/*.zip equal the sources under examples/downloads
@@ -18,6 +19,7 @@ import zipfile
 
 import align_grasshopper
 import check_players
+import ghx_version
 import pack_grasshopper_examples
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +68,8 @@ for f in walk(DOCS, ".ghz"):
 # Every definition lies inside the page, no component on another or on a wire (tools/align_grasshopper.py puts them in columns).
 for f in walk(DOCS, ".ghx", ".ghz"):
     errors += [f"{rel(f)}: {fault}, run tools/align_grasshopper.py" for fault in align_grasshopper.faults(align_grasshopper.read(f))]
+
+errors += ghx_version.faults()
 
 files = os.path.join(DOCS, "components", "files")
 for gh in (1, 2):

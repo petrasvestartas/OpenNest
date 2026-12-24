@@ -1598,7 +1598,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                     <chunk name="param_input" index="2">
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Optional: the Sheets output of the solver. Lines on the edge of a sheet or of its holes are left out, because they need no cut, and the result has one branch per sheet. Empty (default) = every line is kept.</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Optional: the Sheets output of the solver. Only sorts the lines: one branch per sheet. Every part is cut all around, also where it lies on the edge of a sheet. Empty (default) = one branch.</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">c812c50a-5f7d-5cfe-94c3-d045dd77c4d9</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
@@ -3327,7 +3327,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                     <chunk name="param_input" index="2">
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Optional: the Sheets output of the solver. Lines on the edge of a sheet or of its holes are left out, because they need no cut, and the result has one branch per sheet. Empty (default) = every line is kept.</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Optional: the Sheets output of the solver. Only sorts the lines: one branch per sheet. Every part is cut all around, also where it lies on the edge of a sheet. Empty (default) = one branch.</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">84bcb15d-0827-5a7c-8ea8-468ed73edf84</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
