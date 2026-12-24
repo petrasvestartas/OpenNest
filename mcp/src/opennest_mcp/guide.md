@@ -9,7 +9,7 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 | `auto` | `nfp` first. If parts are left over or a second sheet is needed, `collision` gets the rest of the time and the better layout is kept | When in doubt |
 | `nfp` | No-fit polygons and a genetic search. Parts never overlap | Most jobs, fixed angles, input order, parts that touch |
 | `collision` | Lets parts overlap, then pushes them apart. Turns free parts to any angle | Curved or odd parts, tight single sheets, parts in holes |
-| `constructive` | OpenNestConstructive. Places part after part, tries many orders | Equal rectangular sheets, a few fixed angles |
+| `constructive` | OpenNestConstructive. Places part after part, tries many orders | A few fixed angles, order of parts |
 
 `compare_solvers` runs all of them on the same job and shows a table.
 

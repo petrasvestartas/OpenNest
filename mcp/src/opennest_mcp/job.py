@@ -58,10 +58,6 @@ class Sheet:
     def polygon(self) -> Polygon:
         return Polygon(self.outline, self.holes)
 
-    def is_rectangle(self) -> bool:
-        w, h = self.size
-        return math.isclose(Polygon(self.outline).area, w * h, rel_tol=1e-9)
-
 
 @dataclass
 class Job:

@@ -385,7 +385,7 @@ async def nest(
     solver: Annotated[
         Solver,
         Field(
-            description="auto = nfp, then collision if that may save material. nfp = most jobs. collision = any angle, curved parts. constructive = OpenNestConstructive, for equal rectangular sheets."
+            description="auto = nfp, then collision if that may save material. nfp = most jobs. collision = any angle, curved parts. constructive = OpenNestConstructive, part by part, a few fixed angles."
         ),
     ] = "auto",
     spacing: Spacing = None,

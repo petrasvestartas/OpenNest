@@ -50,10 +50,6 @@ def why_not(solver: str, job: Job, input_order: str = "off") -> str | None:
     """Why a solver cannot take this job, or None."""
     if solver == "collision" and input_order != "off":
         return "the collision solver does not keep the input order"
-    if solver == "constructive":
-        first = job.sheets[0]
-        if not all(s.is_rectangle() for s in job.sheets) or any(s.size != first.size or s.holes != first.holes for s in job.sheets):
-            return "OpenNestConstructive needs equal rectangular sheets"
     return None
 
 
