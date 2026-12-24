@@ -1004,18 +1004,19 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                       </items>
                     </chunk>
                     <chunk name="ParameterData">
-                      <items count="9">
-                        <item name="InputCount" type_name="gh_int32" type_code="3">5</item>
+                      <items count="10">
+                        <item name="InputCount" type_name="gh_int32" type_code="3">6</item>
                         <item name="InputId" index="0" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
                         <item name="InputId" index="1" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
                         <item name="InputId" index="2" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
                         <item name="InputId" index="3" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
                         <item name="InputId" index="4" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
+                        <item name="InputId" index="5" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
                         <item name="OutputCount" type_name="gh_int32" type_code="3">2</item>
                         <item name="OutputId" index="0" type_name="gh_guid" type_code="9">8ec86459-bf01-4409-baee-174d0d2b13d0</item>
                         <item name="OutputId" index="1" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
                       </items>
-                      <chunks count="7">
+                      <chunks count="8">
                         <chunk name="InputParam" index="0">
                           <items count="8">
                             <item name="Access" type_name="gh_int32" type_code="3">2</item>
@@ -1192,6 +1193,33 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                             </chunk>
                           </chunks>
                         </chunk>
+                        <chunk name="InputParam" index="5">
+                          <items count="7">
+                            <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                            <item name="Description" type_name="gh_string" type_code="10">Optional: rests of earlier jobs, for example the Rest output of Nest Report. Each is used once and before the other sheets. A curve inside another one is a hole. Empty (default) = none.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">2098481a-afca-5e6a-9eee-f56aca39debd</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Offcuts</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Offcuts</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>263</X>
+                                  <Y>110</Y>
+                                  <W>52</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>290.5</X>
+                                  <Y>120</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
                         <chunk name="OutputParam" index="0">
                           <items count="6">
                             <item name="Description" type_name="gh_string" type_code="10">OpenNest nest_sheets data type.</item>
@@ -1296,7 +1324,7 @@ One branch per solid, or a list with one item per solid. A plate with Attributes
                               <items count="4">
                                 <item name="EdgeIndex" type_name="gh_int32" type_code="3">-1</item>
                                 <item name="ON_Data" type_name="gh_bytearray" type_code="20">
-                                  <stream length="306">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLJMFm67mn5uemlhRV6vmVFiUVO5cWlaWyMDAwsJdBLONKLErOyCxLNU7J5cwvSM3LA6liSUksSQQp4uDgYAK5U0CdgcGIgYGhcq4wDyczAwMDP4iwZGRgYPpVz8SgC/XU7/9MDCJQ/0kKro8L5L4iuP8fg0Azo9IHL6lK8T//mRi+QuUFQCaAAMh8VigbAT7YYwhBxPeji+DR6wChOKC0gAOmWjTQsRiqFod4x2Qc8jjEkcBShpi3/+uZGmB8bgAAAAD//wMA</stream>
+                                  <stream length="310">YmBkYGD4////fxANAjxMDAwMYUEZmXn5zvm5ufl5OgphqUXFmfl5tpZ6RnpGZsYmRnqGxgYGhjoKzqU5JaVFqbZ5qaUlRYk5OgoBpUk5mcneqZUh+dmpebampkZGFoaplubJ5qampsYGrCBLJMFm67mn5uemlhRV6vmVFiUVO5cWlaWyMDAwsJdBLONKLErOyCxLNU7J5cwvSM3LA6liSUksSQQp4uDgYAK5U0CdgcGIgYGhcq4wDyczAwMDP4iwZGRgYPpVz8SgC/XU7/9MDCJQ/0kKro8L5L4iuP8fg0Azo9IHL6lK8T//mRi+QuUFQCaAAMh8VigbAT7YYwhBxPeji+DR6wChOKC0gANc7ZSNUDE0ELEbv3jHZFR5mDm4xJHAHa2Sf//rmRpgfG4AAAAA//8DAA==</stream>
                                 </item>
                                 <item name="ON_Version" type_name="gh_int32" type_code="3">5</item>
                                 <item name="RefID" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>

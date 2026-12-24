@@ -38,7 +38,7 @@
             <item name="Date" type_name="gh_date" type_code="8">639162675949008481</item>
             <item name="Description" type_name="gh_string" type_code="10"></item>
             <item name="KeepOpen" type_name="gh_bool" type_code="1">false</item>
-            <item name="Name" type_name="gh_string" type_code="10">rhino_objects__rhino_objects.ghx</item>
+            <item name="Name" type_name="gh_string" type_code="10">rhino_objects.ghx</item>
           </items>
           <chunks count="3">
             <chunk name="Revisions">

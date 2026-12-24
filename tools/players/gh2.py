@@ -28,7 +28,7 @@ Z = 2.5   # pixels per unit of the canvas
 NAMES = {"Outlines": "Parts"}   # ports with another name in Grasshopper 2
 OUTPUTS = {"All Geo": "All Geometry"}
 # whole example where it is not the file of the same name without small_
-MORE = {"opennest1": "opennest1/opennest1.ghz", "opennest2": "opennest2/opennest2.ghz", "opennest_collision": "opennest_collision/opennest_collsions.ghz",
+MORE = {"opennest1": "opennest1/opennest1.ghz", "opennest2": "opennest2/opennest2.ghz", "opennest_collision": "opennest_collision/opennest_collision.ghz",
         "opennest_constructive": "opennest_constructive/opennestconstructive.ghz", "cut_lines": "cut_lines/cut_lines.ghz"}
 
 
