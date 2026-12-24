@@ -218,27 +218,31 @@ class Runner:
                     f.write(json.dumps(row) + "\n")
 
     def work_for(self, engine, instance, cpu):
-        """Generations or rounds that take about `cpu` seconds of processor time, from at most two short runs."""
+        """Generations or rounds that take about `cpu` seconds of processor time, from up to six trial runs (within 15 %)."""
         with self.lock:
             trial = self.trials.setdefault((engine.key, instance, cpu), Lock())
         with trial:
             return self.calibrated(engine, instance, cpu)
 
     def calibrated(self, engine, instance, cpu):
-        w, last = START[engine.solver] if cpu >= 5 else SMALLEST[engine.solver], None
-        for _ in range(2):
-            r = self.solve(engine, instance, 9999, f"trial {w}", w, 0.0)
-            c = max(r["cpu"], 0.01)
-            if last and w > last[0] and c > last[1]:                # a line through both trials
-                rate = (c - last[1]) / (w - last[0])
-                guess = w + (cpu - c) / rate
-            else:
-                guess = w * cpu / c
-            guess = max(SMALLEST[engine.solver], min(200000, round(guess)))
-            if last or 0.3 < cpu / c < 3:
+        smallest, tried = SMALLEST[engine.solver], []
+        w = START[engine.solver] if cpu >= 5 else smallest
+        for _ in range(6):
+            c = max(self.solve(engine, instance, 9999, f"trial {w}", w, 0.0)["cpu"], 0.01)
+            tried.append((w, c))
+            if abs(c / cpu - 1) < 0.15 or (w == smallest and c > cpu):
                 break
-            last, w = (w, c), max(SMALLEST[engine.solver], round(w + (guess - w) * 0.4))
-        return guess
+            below, above = [t for t in tried if t[1] <= cpu], [t for t in tried if t[1] > cpu]
+            lo, hi = max(below, default=None), min(above, default=None)
+            if lo and hi and lo[0] < hi[0]:                          # between the two nearest trials
+                w = lo[0] + (hi[0] - lo[0]) * (cpu - lo[1]) / (hi[1] - lo[1])
+            else:
+                w = w * min(cpu / c, 4.0)                            # in steps: the cost of a round is not constant
+            w = max(smallest, round(w))
+            ends = len(below) > 1 and max(below)[0] >= 2 * sorted(below)[-2][0] and max(below)[1] < 1.1 * sorted(below)[-2][1]
+            if ends or w in [t[0] for t in tried]:                   # the solver stops by itself before the budget
+                break
+        return min(tried, key=lambda t: (abs(math.log(t[1] / cpu)), -t[0]))[0]
 
     def budgeted(self, engine, instance, seed, work, cpu):
         """One run with fixed work, or with `cpu` seconds of processor time."""
@@ -303,7 +307,7 @@ def compare(runner, a, b, instances, work, cpu, max_seeds, first_seed, shift, qu
             rows["b"].append(rb)
             pairs[n].append(rb["filled"] - ra["filled"])
             if ra["valid"] and not rb["valid"]:
-                lost.append(f"{n} seed {rb['seed']} is not valid with B ({', '.join(rb['violations'])})")
+                lost.append(f"{n} seed {rb['seed']} is not valid with B ({', '.join(rb['violations'])}, short by {rb.get('shortfall', 0):.2g})")
             elif rb["valid"] and ra["complete"] and not rb["complete"]:
                 lost.append(f"{n} seed {rb['seed']}: parts left out with B only")
         invalid = [r for r in rows["b"] if not r["valid"]]
