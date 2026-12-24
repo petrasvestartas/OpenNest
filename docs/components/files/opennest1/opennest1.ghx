@@ -49,7 +49,7 @@
             <chunk name="Projection">
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
-                  <X>197</X>
+                  <X>190</X>
                   <Y>27</Y>
                 </item>
                 <item name="Zoom" type_name="gh_single" type_code="5">1</item>
@@ -177,13 +177,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>56</X>
-                          <Y>353.269</Y>
+                          <Y>348.269</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>81.4494</X>
-                          <Y>363.7552</Y>
+                          <Y>358.7552</Y>
                         </item>
                       </items>
                     </chunk>
@@ -836,13 +836,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>186</X>
-                          <Y>333.269</Y>
+                          <Y>328.269</Y>
                           <W>66</W>
                           <H>60</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>216</X>
-                          <Y>363.269</Y>
+                          <Y>358.269</Y>
                         </item>
                       </items>
                     </chunk>
@@ -861,13 +861,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>188</X>
-                              <Y>335.269</Y>
+                              <Y>330.269</Y>
                               <W>13</W>
                               <H>56</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>196</X>
-                              <Y>363.269</Y>
+                              <Y>358.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -887,13 +887,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>231</X>
-                              <Y>335.269</Y>
+                              <Y>330.269</Y>
                               <W>19</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>240.5</X>
-                              <Y>349.269</Y>
+                              <Y>344.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -913,13 +913,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>231</X>
-                              <Y>363.269</Y>
+                              <Y>358.269</Y>
                               <W>19</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>240.5</X>
-                              <Y>377.269</Y>
+                              <Y>372.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6418,23 +6418,23 @@ https://ko-fi.com/petrasvestartas</item>
               <chunks count="1">
                 <chunk name="Container">
                   <items count="4">
-                    <item name="Description" type_name="gh_string" type_code="10">Nests RAW curves/surfaces onto sheets with the no-fit-polygon solver (no Geometry component, no attributes). Runs on a background thread with a live preview, so Rhino stays responsive. Run = TRUE solves and re-solves on input change; Reset clears. Supports multi-start Tries.</item>
+                    <item name="Description" type_name="gh_string" type_code="10">Nests RAW curves/surfaces onto sheets with the no-fit-polygon solver (no Geometry component, no attributes). Runs on a background thread with a live preview, so Rhino stays responsive. Run = TRUE solves and re-solves on input change; Reset clears.</item>
                     <item name="InstanceGuid" type_name="gh_guid" type_code="9">32001953-1bbc-4f6a-ab84-c17fc7912387</item>
                     <item name="Name" type_name="gh_string" type_code="10">OpenNest1</item>
                     <item name="NickName" type_name="gh_string" type_code="10">OpenNest1</item>
                   </items>
-                  <chunks count="16">
+                  <chunks count="17">
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>516</X>
-                          <Y>305.269</Y>
-                          <W>150</W>
-                          <H>204</H>
+                          <Y>300.269</Y>
+                          <W>165</W>
+                          <H>224</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>590</X>
-                          <Y>407.269</Y>
+                          <X>601</X>
+                          <Y>412.269</Y>
                         </item>
                       </items>
                     </chunk>
@@ -6454,13 +6454,13 @@ https://ko-fi.com/petrasvestartas</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>307.269</Y>
-                              <W>57</W>
+                              <Y>302.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>317.269</Y>
+                              <X>553.5</X>
+                              <Y>312.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6469,7 +6469,7 @@ https://ko-fi.com/petrasvestartas</item>
                     <chunk name="param_input" index="1">
                       <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Parts to nest — closed curves or planar surfaces.</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Parts to nest — closed curves or planar surfaces. Multiple data-tree branches are combined into one nest (for one nest per branch use OpenNest2 or OpenNestCollision, which have a Batch option).</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">0aefd906-b2a3-4faf-8264-f5ce3e1309ec</item>
                         <item name="Name" type_name="gh_string" type_code="10">Geo</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Geo</item>
@@ -6482,13 +6482,13 @@ https://ko-fi.com/petrasvestartas</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>327.269</Y>
-                              <W>57</W>
+                              <Y>322.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>337.269</Y>
+                              <X>553.5</X>
+                              <Y>332.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6509,13 +6509,13 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>347.269</Y>
-                              <W>57</W>
+                              <Y>342.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>357.269</Y>
+                              <X>553.5</X>
+                              <Y>352.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6543,7 +6543,7 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                     </chunk>
                     <chunk name="param_input" index="3">
                       <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Placement strategy index (0 Box, 1 Gravity, 2 Squeeze, 3 Bottom-Left).</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Placement strategy index (0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left: every part as far left as possible, then as low as possible).</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">9701e16e-e8d2-4d90-af0e-32a3b27ac0f5</item>
                         <item name="Name" type_name="gh_string" type_code="10">Placement</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Placement</item>
@@ -6555,13 +6555,13 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>367.269</Y>
-                              <W>57</W>
+                              <Y>362.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>377.269</Y>
+                              <X>553.5</X>
+                              <Y>372.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6589,7 +6589,7 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                     </chunk>
                     <chunk name="param_input" index="4">
                       <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">Curve simplification tolerance.</item>
+                        <item name="Description" type_name="gh_string" type_code="10">0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay.</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">8a717f6e-796c-4631-bd28-6f0d5d8b998b</item>
                         <item name="Name" type_name="gh_string" type_code="10">Tolerance</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Tolerance</item>
@@ -6601,13 +6601,13 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>387.269</Y>
-                              <W>57</W>
+                              <Y>382.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>397.269</Y>
+                              <X>553.5</X>
+                              <Y>392.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6647,13 +6647,13 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>407.269</Y>
-                              <W>57</W>
+                              <Y>402.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>417.269</Y>
+                              <X>553.5</X>
+                              <Y>412.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6693,13 +6693,13 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>427.269</Y>
-                              <W>57</W>
+                              <Y>422.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>437.269</Y>
+                              <X>553.5</X>
+                              <Y>432.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6739,13 +6739,13 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>447.269</Y>
-                              <W>57</W>
+                              <Y>442.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>457.269</Y>
+                              <X>553.5</X>
+                              <Y>452.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6786,13 +6786,13 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>467.269</Y>
-                              <W>57</W>
+                              <Y>462.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>477.269</Y>
+                              <X>553.5</X>
+                              <Y>472.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6820,7 +6820,7 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                     </chunk>
                     <chunk name="param_input" index="9">
                       <items count="7">
-                        <item name="Description" type_name="gh_string" type_code="10">Wire a Boolean Toggle. TRUE = solve now and re-solve automatically when an input changes (background thread, Rhino stays responsive, live preview). FALSE = hold the last result. Use Reset to clear.</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Wire a Boolean Toggle. TRUE = solve now and re-solve automatically when an input changes (background thread, Rhino stays responsive, live preview). FALSE = output nothing and clear the previous result (blank outputs + cleared preview).</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">51e995bd-bc28-4580-ac22-fb610a5031bd</item>
                         <item name="Name" type_name="gh_string" type_code="10">Run</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Run</item>
@@ -6833,13 +6833,59 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>518</X>
-                              <Y>487.269</Y>
-                              <W>57</W>
+                              <Y>482.269</Y>
+                              <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>548</X>
-                              <Y>497.269</Y>
+                              <X>553.5</X>
+                              <Y>492.269</Y>
+                            </item>
+                          </items>
+                        </chunk>
+                        <chunk name="PersistentData">
+                          <items count="1">
+                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Branch" index="0">
+                              <items count="2">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Item" index="0">
+                                  <items count="1">
+                                    <item name="boolean" type_name="gh_bool" type_code="1">false</item>
+                                  </items>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                      </chunks>
+                    </chunk>
+                    <chunk name="param_input" index="10">
+                      <items count="6">
+                        <item name="Description" type_name="gh_string" type_code="10">Keep input order (default: false). True: parts are placed one after another in the order they are supplied, copies of one part together; only rotation and position are optimised. A later part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">ca4cf728-8541-4283-810f-e6ccbbdeabcb</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Input Order</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Input Order</item>
+                        <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                      </items>
+                      <chunks count="2">
+                        <chunk name="Attributes">
+                          <items count="2">
+                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                              <X>518</X>
+                              <Y>502.269</Y>
+                              <W>68</W>
+                              <H>20</H>
+                            </item>
+                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                              <X>553.5</X>
+                              <Y>512.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6868,7 +6914,7 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                     <chunk name="param_output" index="0">
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Sheet outlines used for nesting.</item>
+                        <item name="Description" type_name="gh_string" type_code="10">The sheets that got used, as supplied — Spacing insets the nesting container internally but never the reported outline.</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">17a922d1-4d41-4147-b99f-72e4b89de3c9</item>
                         <item name="Name" type_name="gh_string" type_code="10">Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Sheets</item>
@@ -6879,14 +6925,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>605</X>
-                              <Y>307.269</Y>
-                              <W>59</W>
-                              <H>40</H>
+                              <X>616</X>
+                              <Y>302.269</Y>
+                              <W>63</W>
+                              <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>634.5</X>
-                              <Y>327.269</Y>
+                              <X>647.5</X>
+                              <Y>324.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6895,7 +6941,9 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                     <chunk name="param_output" index="1">
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Nested parts placed on the sheets.</item>
+                        <item name="Description" type_name="gh_string" type_code="10">The ORIGINAL parts moved onto the sheets (same curves in, same curves out — only the position changes). Spacing is applied to a SEPARATE nesting outline, so it shows up as the gap BETWEEN parts and never as a fatter curve.
+Curved boundaries are nested through a polygon that circumscribes them, so the real gap is Spacing or a little more — never less.
+If a part or sheet outline cannot be offset (degenerate ring, or an inset that consumes it) the component raises a WARNING naming how many: those get NO gap.</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">b5347314-5fb9-4a80-8fc0-68c74a801642</item>
                         <item name="Name" type_name="gh_string" type_code="10">Geo</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Geo</item>
@@ -6906,14 +6954,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>605</X>
-                              <Y>347.269</Y>
-                              <W>59</W>
-                              <H>40</H>
+                              <X>616</X>
+                              <Y>346.269</Y>
+                              <W>63</W>
+                              <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>634.5</X>
-                              <Y>367.269</Y>
+                              <X>647.5</X>
+                              <Y>368.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6933,14 +6981,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>605</X>
-                              <Y>387.269</Y>
-                              <W>59</W>
-                              <H>40</H>
+                              <X>616</X>
+                              <Y>390.269</Y>
+                              <W>63</W>
+                              <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>634.5</X>
-                              <Y>407.269</Y>
+                              <X>647.5</X>
+                              <Y>412.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6960,14 +7008,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>605</X>
-                              <Y>427.269</Y>
-                              <W>59</W>
-                              <H>40</H>
+                              <X>616</X>
+                              <Y>434.269</Y>
+                              <W>63</W>
+                              <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>634.5</X>
-                              <Y>447.269</Y>
+                              <X>647.5</X>
+                              <Y>456.269</Y>
                             </item>
                           </items>
                         </chunk>
@@ -6987,14 +7035,14 @@ Applied as a nesting offset directly to the parts and sheets (this component tak
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>605</X>
-                              <Y>467.269</Y>
-                              <W>59</W>
-                              <H>40</H>
+                              <X>616</X>
+                              <Y>478.269</Y>
+                              <W>63</W>
+                              <H>44</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>634.5</X>
-                              <Y>487.269</Y>
+                              <X>647.5</X>
+                              <Y>500.269</Y>
                             </item>
                           </items>
                         </chunk>
