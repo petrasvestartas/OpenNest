@@ -1,8 +1,8 @@
 # C++
 
 ```cpp
+#include <iostream>
 #include "opennest.hpp"
-#include <cstdio>
 using namespace opennest;
 
 int main() {
@@ -13,7 +13,7 @@ int main() {
     auto sheets = nest_sheets::from_size(42, 29);
 
     auto result = opennest_nfp().solve(parts, sheets);
-    printf("%zu parts\n", result.placed().size());
+    std::cout << result.placed().size() << " parts\n";
 }
 ```
 
