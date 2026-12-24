@@ -432,13 +432,14 @@
       // moving parts
       const want = data.solves.map((_, k) => this.seen(k) ? now[k].p : null), key = want.map((p, k) => p ? k + JSON.stringify(this.set) + (this.liveOf?.k === k ? 'live' + this.seed : '') : '').join('|');
       if (key !== this.poseKey) { this.poseKey = key; this.fly(want); }
-      const text = data.solves.map((_, k) => this.seen(k) && now[k].info).filter(Boolean); this.info.innerHTML = this.focusRun != null && this.run.has(this.focusRun) ? now[this.focusRun].info : text.at(-1) ?? '';
+      const text = data.solves.map((_, k) => this.seen(k) && now[k].info).filter(Boolean); this.info.innerHTML = this.focusRun != null && this.run.has(this.focusRun) ? now[this.focusRun].info ?? '' : text.at(-1) ?? '';
       this.v.svg.setAttribute('aria-label', text.length ? `Result: ${plain(text.join('. '))}` : 'Rhino: the geometry of the placed components');
       this.fitView(!this.eye); this.laserUI();
     }
+    noneFits(p) { for (let i = 4; i < p.length; i += 5) if (p[i] >= 0) return false; return true; }   // parts that did not fit are only drawn if nothing else is
     fly(want) {
       const { data, v } = this, old = this.flying ?? [], list = [];
-      want.forEach((p, k) => { if (!p) return; const nth = {}; for (let i = 0; i < p.length; i += 5) { const id = `${k}:${p[i]}:${nth[p[i]] = (nth[p[i]] ?? -1) + 1}`, c = data.shapes[p[i]].c, was = old.find(o => o.id === id); list.push({ id, s: p[i], from: was ? was.now.slice() : [...c, 0], to: [p[i + 1], p[i + 2], p[i + 3]], fresh: !was, out: p[i + 4] < 0 }); } });
+      want.forEach((p, k) => { if (!p) return; const nth = {}, all = this.noneFits(p); for (let i = 0; i < p.length; i += 5) { if (!all && p[i + 4] < 0) continue; const id = `${k}:${p[i]}:${nth[p[i]] = (nth[p[i]] ?? -1) + 1}`, c = data.shapes[p[i]].c, was = old.find(o => o.id === id); list.push({ id, s: p[i], from: was ? was.now.slice() : [...c, 0], to: [p[i + 1], p[i + 2], p[i + 3]], fresh: !was, out: p[i + 4] < 0 }); } });
       this.flying = list; v.parts.innerHTML = list.map(o => { const s = data.shapes[o.s]; return `<g class="part${o.out ? ' left' : ''}"><path d="${s.d ??= shapePath(s)}"/>${s.m ? `<path class="mark" d="${s.md ??= s.m.map(r => ring(r)).join('')}"/>` : ''}${s.t ? `<text transform="translate(${s.t[2] ?? 0} ${s.t[3] ?? 0}) scale(1 -1)" y="${s.t[1] * .35}" font-size="${s.t[1]}">${esc(s.t[0])}</text>` : ''}</g>`; }).join('');
       const e = [...v.parts.children], set = (o, i, t) => { o.now = [lerp(o.from[0], o.to[0], t), lerp(o.from[1], o.to[1], t), turn(o.from[2], o.to[2], t)]; e[i].setAttribute('transform', `translate(${o.now[0].toFixed(1)} ${o.now[1].toFixed(1)}) rotate(${(o.now[2] / 1e5 * 180 / Math.PI).toFixed(3)})`); };
       const extra = () => this.extra(); v.extra.innerHTML = '';
@@ -453,7 +454,7 @@
     bounds() {
       const { data } = this, b = [1e12, 1e12, -1e12, -1e12], add = (s, x, y, a = 0) => { const w = s.w / 2, h = s.h / 2, c = Math.abs(Math.cos(a)), t = Math.abs(Math.sin(a)), X = w * c + h * t, Y = w * t + h * c; b[0] = Math.min(b[0], x - X); b[1] = Math.min(b[1], y - Y); b[2] = Math.max(b[2], x + X); b[3] = Math.max(b[3], y + Y); };
       const pick = [...this.run].filter(k => this.seen(k));
-      for (const k of pick) { const l = this.shown[k]; if (!l) continue; if (l.box) { b[0] = Math.min(b[0], l.box[0]); b[1] = Math.min(b[1], l.box[1]); b[2] = Math.max(b[2], l.box[2]); b[3] = Math.max(b[3], l.box[3]); } l.sh.forEach(([i, x, y]) => add(data.shapes[i], x, y)); for (let i = 0; i < l.p.length; i += 5) add(data.shapes[l.p[i]], l.p[i + 1], l.p[i + 2], l.p[i + 3] / 1e5); }
+      for (const k of pick) { const l = this.shown[k]; if (!l) continue; if (l.box) { b[0] = Math.min(b[0], l.box[0]); b[1] = Math.min(b[1], l.box[1]); b[2] = Math.max(b[2], l.box[2]); b[3] = Math.max(b[3], l.box[3]); } l.sh.forEach(([i, x, y]) => add(data.shapes[i], x, y)); const all = this.noneFits(l.p); for (let i = 0; i < l.p.length; i += 5) if (all || l.p[i + 4] >= 0) add(data.shapes[l.p[i]], l.p[i + 1], l.p[i + 2], l.p[i + 3] / 1e5); }
       if (!pick.length) data.solves.forEach((_, k) => { if (this.sheetOn?.[k]) this.shown[k].sh.forEach(([i, x, y]) => add(data.shapes[i], x, y)); });
       if (!pick.length || data.keep) { const here = this.about(), list = data.inputs.filter(d => this.placed.has(d.n) && (!here || here.has(d.n))); for (const d of list) for (const i of d.s) add(data.shapes[i], ...data.shapes[i].c); }
       return b[0] > b[2] ? null : b;
