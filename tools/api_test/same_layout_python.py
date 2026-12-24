@@ -21,7 +21,7 @@ def steps(job):
 def solver(job):
     from compas_nest import opennest, opennest_collision, opennest_constructive
     s, turns, order = job["set"], steps(job), ("off", "loose", "strict")[job["set"]["order"]]
-    common = {"spacing": s["spacing"], "sheet_spacing": max(s["margin"], s["spacing"] / 2), "seed": s["seed"],
+    common = {"spacing": s["spacing"], "sheet_spacing": max(s["margin"], s["spacing"] / 2) if s["margin"] >= 0 else None, "seed": s["seed"],
               "tidy": bool(s["tidy"]), "exact_fit": bool(s["exact_fit"]), "verbose": False}
     if job["solver"] == 0:
         return opennest(generations=s["generations"], rotations=turns or 4, use_holes=bool(s["use_holes"]), smart_rotations=True,

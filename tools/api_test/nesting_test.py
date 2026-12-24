@@ -43,7 +43,7 @@ def check(layout):
     expect(count == COPIES, f"copies {count}")
     expect(layout["placed"] == sum(map(len, on.values())) == sum(COPIES), f"{layout['placed']} of {sum(COPIES)} placed")
     expect(layout["used"] == len(on) and layout["overlaps"] == 0, "sheets used or overlaps")
-    margin = max(layout["margin"], layout["spacing"] / 2)
+    margin = max(layout["margin"], layout["spacing"] / 2) if layout["margin"] >= 0 else layout["spacing"]
     for s, placed in on.items():
         room = SHEETS[s]
         for p, shape in placed:

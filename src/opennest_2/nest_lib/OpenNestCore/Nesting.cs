@@ -34,8 +34,10 @@ namespace OpenNestCore
     {
         private const int CORE_VERSION = 10;       // the first on_core_version with everything used here
 
-        // Distance between parts, and to the sheet edge. The edge distance is never less than half of the spacing.
-        public double Spacing, Margin;
+        // Distance between parts.
+        public double Spacing;
+        // Distance to the edge and the holes of the sheet, never less than half of the spacing. -1 = as Spacing.
+        public double Margin = -1;
         // Steps of a full turn a part may take: 4 = quarter turns, 1 = not turned. 0 = the solver decides, and with Collision
         // parts end at any angle. -1 = 4 steps, and 0 with Collision. AddPart can set another number for a part.
         public int Rotations = -1;
@@ -155,7 +157,7 @@ namespace OpenNestCore
 
         private void Fill(CoreNative.JobHandle job, int turns)
         {
-            double half = 0.5 * Math.Max(0, Spacing), edge = Math.Max(0, Margin - half);
+            double half = 0.5 * Math.Max(0, Spacing), edge = Math.Max(0, (Margin >= 0 ? Margin : Spacing) - half);
             foreach (double[][] sheet in _sheets)
             {
                 double[][] rings = sheet.Select((ring, i) => Offset(ring, edge, i == 0, false)).ToArray();

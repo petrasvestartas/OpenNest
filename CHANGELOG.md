@@ -14,6 +14,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   were left out; choose `OneSheet` for that.
 - Changed: `Collision` of the C# class `Nesting` turns parts to any angle unless `Rotations` is set. Before, the default was quarter turns
   there too; `Rotations = 4` gives them. The default is now -1: 4 steps for the other two solvers, as before.
+- Changed: with only `Spacing` set, the C# class `Nesting` keeps the whole spacing from the sheet edge, as Python and OpenNest1 do. Before, it
+  was half of it; `Margin = 0` gives that. The default of `Margin` is now -1: the same as `Spacing`.
 - C++: the class `nesting` in `opennest.hpp` nests with all three solvers, with the options, defaults and layouts of the C# class `Nesting`.
   `opennest_nfp` also takes the strict order (`input_order = 2`), `add_part` a limit for the rotations of a part, and the result has `overlaps`.
 - C# class `Nesting`: `Placement`, `Mutation`, `Population`, `AllRotations`, `Starts`, `Poles`, `Compact`, `Fit`, `LayoutSearch`, `ExactFit`

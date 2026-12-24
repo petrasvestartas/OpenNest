@@ -621,7 +621,8 @@ struct nesting_result {
 // solve() blocks; stop() may come from another thread. Every solver runs one nest at a time in a process.
 class nesting {
 public:
-    double spacing = 0, margin = 0;     // between parts, and to the sheet edge; there never less than half of the spacing
+    double spacing = 0;                 // between parts
+    double margin = -1;                 // to the edge and the holes of a sheet, never less than half of the spacing. -1 = as spacing
     // Steps of a full turn a part may take: 4 = quarter turns, 1 = not turned. 0 = the solver decides, and with collision
     // parts end at any angle. -1 = 4 steps, and 0 with collision. add_part can set another number for a part.
     int    rotations = -1;
@@ -726,7 +727,7 @@ private:
     }
 
     void fill(const detail::core_job& job, int turns) const {
-        const double half = 0.5 * std::max(0.0, spacing), edge = std::max(0.0, margin - half);
+        const double half = 0.5 * std::max(0.0, spacing), edge = std::max(0.0, (margin >= 0 ? margin : spacing) - half);
         std::vector<int> sizes; std::vector<double> xyz;
         for (const auto& sheet : sheets_) {
             std::vector<Ring> all;
