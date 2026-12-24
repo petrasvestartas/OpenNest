@@ -3,6 +3,7 @@
 //   separation evaluator, and the specialized early-terminating collision pipeline.
 #pragma once
 #include "overlap.hpp"
+#include "neighbours.hpp"
 #include "../geometry/scene.hpp"
 #include "../geometry/collision_engine.hpp"
 #include <optional>
@@ -86,6 +87,8 @@ struct SpecializedHazardCollector {
     uint32_t epoch = 1;
     std::pair<usize, f32> loss_cache{0, 0.0f};
     f32 loss_bound = std::numeric_limits<f32>::infinity();
+    std::vector<uint32_t> known_stamp;    // per obstacle slot: the epoch in which known_loss was computed
+    std::vector<f32> known_loss;          // complete weighted loss of this pose against that obstacle
 
     SpecializedHazardCollector(const Layout& l, const OverlapTracker& ct_, PartKey current_pk_)
         : layout(&l), ct(&ct_), current_pk(current_pk_) {
@@ -94,7 +97,11 @@ struct SpecializedHazardCollector {
 
     void reload(f32 lb) {
         detected.clear();
-        if (++epoch == 0) { std::fill(stamp.begin(), stamp.end(), 0u); epoch = 1; }   // wrapped: forget old stamps
+        if (++epoch == 0) {   // wrapped: forget old stamps
+            std::fill(stamp.begin(), stamp.end(), 0u);
+            std::fill(known_stamp.begin(), known_stamp.end(), 0u);
+            epoch = 1;
+        }
         loss_cache = {0, 0.0f};
         loss_bound = lb;
     }
@@ -111,10 +118,25 @@ struct SpecializedHazardCollector {
     }
     bool is_empty() const { return detected.empty(); }
 
+    // calc_weighted_loss for Neighbours, which asks before the quadtree does: a complete loss is kept for loss().
+    template <class TooMuch>
+    f32 loss_ahead(ObstacleKey okey, const ObstacleRef& entity, const Polygon& shape, TooMuch too_much) {
+        bool stopped = false;
+        const f32 l = calc_weighted_loss(Detected{okey, entity.kind, entity.pk}, shape,
+                                         [&](f32 weighted) { return stopped = too_much(weighted); });
+        if (!stopped) {
+            if (okey.idx >= known_stamp.size()) { known_stamp.resize(okey.idx + 1, 0u); known_loss.resize(okey.idx + 1, 0.0f); }
+            known_stamp[okey.idx] = epoch;
+            known_loss[okey.idx] = l;
+        }
+        return l;
+    }
+
     // Weighted loss against one obstacle. `too_much(weighted)` is asked with lower bounds of it while the pole sum
     // is still running; after a yes the lower bound is returned (see pairwise_overlap_loss_capped).
     template <class TooMuch>
     f32 calc_weighted_loss(const Detected& obs, const Polygon& shape, TooMuch too_much) const {
+        if (obs.okey.idx < known_stamp.size() && known_stamp[obs.okey.idx] == epoch) return known_loss[obs.okey.idx];
         if (obs.kind == ObstacleKind::PlacedPart) {
             const Polygon& other_shape = *layout->placed_parts[obs.pk].shape;
             f32 weight = ct->get_pair_weight(current_pk, obs.pk);
@@ -163,14 +185,9 @@ struct SpecializedHazardCollector {
 
 // `edge_order` = bit_reversal_order(number of vertices): edges far apart on the outline are tried first, which finds
 // the obstacles around a shape sooner than walking the outline. The caller computes it once per part, not per pose.
-inline void collect_poly_collisions_in_detector_custom(const CollisionEngine& engine, const RigidTransform& dt,
-                                                       Polygon& shape_buffer, const Polygon& reference_shape,
+inline void collect_poly_collisions_in_detector_custom(const CollisionEngine& engine, const Polygon& shape,
                                                        SpecializedHazardCollector& collector,
                                                        const std::vector<usize>& edge_order) {
-    AffineTransform t = dt.compose();
-    shape_buffer.transform_from(reference_shape, t);
-    Polygon& shape = shape_buffer;
-
     {
         // pole pre-check up to 50% area coverage to fail fast
         f32 area_threshold = shape.area * 0.5f / PI_F;
@@ -232,13 +249,17 @@ struct RelaxEvaluator : SampleEvaluator {
     const Layout* layout;
     const Part* part;
     SpecializedHazardCollector collector;
+    Neighbours& neighbours;               // memory of the caller, reused from part to part
     Polygon shape_buff;
     std::vector<usize> edge_order;
     usize n_evals_ = 0;
 
-    RelaxEvaluator(const Layout& l, const Part& it, PartKey current_pk, const OverlapTracker& ct)
-        : layout(&l), part(&it), collector(l, ct, current_pk), shape_buff(*it.collision_shape),
-          edge_order(bit_reversal_order(it.collision_shape->n_vertices())) {}
+    RelaxEvaluator(const Layout& l, const Part& it, PartKey current_pk, const OverlapTracker& ct, Neighbours& nb)
+        : layout(&l), part(&it), collector(l, ct, current_pk),
+          neighbours(nb), shape_buff(*it.collision_shape),
+          edge_order(bit_reversal_order(it.collision_shape->n_vertices())) {
+        neighbours.begin(l, ct, current_pk, collector.current_obstacle_key);
+    }
 
     SampleEval evaluate_sample(RigidTransform dt, std::optional<SampleEval> upper_bound) override {
         ++n_evals_;
@@ -249,9 +270,24 @@ struct RelaxEvaluator : SampleEvaluator {
         else loss_bound = std::numeric_limits<f32>::infinity();
 
         collector.reload(loss_bound);
-        collect_poly_collisions_in_detector_custom(engine, dt, shape_buff, *part->collision_shape, collector, edge_order);
-
+        shape_buff.transform_from(*part->collision_shape, dt.compose());
         NP_COUNT(evals);
+
+        f32 loss = 0.0f;
+        usize n_collisions = 0;
+        const auto answer = neighbours.evaluate(shape_buff, edge_order, loss_bound,
+            [&](ObstacleKey okey, const ObstacleRef& entity, auto too_much) { return collector.loss_ahead(okey, entity, shape_buff, too_much); },
+            loss, n_collisions);
+        if (answer == Neighbours::Answer::TooBad || (answer == Neighbours::Answer::Loss && loss > loss_bound)) {
+            NP_COUNT(evals_cut);
+            return SampleEval::invalid();
+        }
+        if (answer == Neighbours::Answer::Loss) {
+            if (n_collisions == 0) { NP_COUNT(evals_clear); return SampleEval::clear(0.0f); }
+            return SampleEval::collision(loss);
+        }
+
+        collect_poly_collisions_in_detector_custom(engine, shape_buff, collector, edge_order);
         if (collector.early_terminate(shape_buff)) { NP_COUNT(evals_cut); return SampleEval::invalid(); }
         if (collector.is_empty()) { NP_COUNT(evals_clear); return SampleEval::clear(0.0f); }
         return SampleEval::collision(collector.loss(shape_buff));

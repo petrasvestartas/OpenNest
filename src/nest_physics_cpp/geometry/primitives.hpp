@@ -6,6 +6,7 @@
 #pragma once
 #include "common.hpp"
 #include "transform.hpp"
+#include "simd4.hpp"
 
 namespace nest_physics {
 
@@ -144,6 +145,43 @@ inline std::optional<Point> Edge::collides_at(const Edge& other) const {
 
 // Edge collisions / distances
 inline bool collides(const Edge& a, const Edge& b) { Point p; return edge_intersection(a, b, false, p); }
+
+// Many edges against one: the same arithmetic as edge_intersection, four edges at a time, so the same answers.
+struct EdgeList {
+    std::vector<f32> x1, y1, x2, y2;   // only ever grow, so that the memory is reused
+    usize n = 0;                       // edges in the list; the last group of four is filled up with the last one
+
+    void clear(usize max_edges) {
+        n = 0;
+        if (x1.size() < max_edges + 3) for (auto* v : {&x1, &y1, &x2, &y2}) v->resize(max_edges + 3);
+    }
+    void add(const Edge& e) { set(n++, e); }
+    void set(usize i, const Edge& e) { x1[i] = e.start.x; y1[i] = e.start.y; x2[i] = e.end.x; y2[i] = e.end.y; }
+    void fill_up(const Edge& last) { for (usize i = n; i % 4 != 0; ++i) set(i, last); }
+    // collides(e, f) for any edge f of the list
+    bool any_collides(const Edge& e) const {
+        if constexpr (!F4_IS_SCALAR_EXACT) {
+            for (usize i = 0; i < n; ++i)
+                if (collides(e, Edge(Point(x1[i], y1[i]), Point(x2[i], y2[i])))) return true;
+            return false;
+        }
+        const F4 ex1 = F4::of(e.start.x), ey1 = F4::of(e.start.y), ex2 = F4::of(e.end.x), ey2 = F4::of(e.end.y);
+        const F4 e_x_min = F4::of(e.x_min()), e_x_max = F4::of(e.x_max()), e_y_min = F4::of(e.y_min()), e_y_max = F4::of(e.y_max());
+        const F4 dx = ex2 - ex1, dy = ey2 - ey1, zero = F4::of(0.0f), one = F4::of(1.0f);
+        for (usize i = 0; i < n; i += 4) {
+            const F4 x3 = F4::load(&x1[i]), y3 = F4::load(&y1[i]), x4 = F4::load(&x2[i]), y4 = F4::load(&y2[i]);
+            const Mask4 near = (max(e_x_min, min(x3, x4)) <= min(e_x_max, max(x3, x4))) &
+                               (max(e_y_min, min(y3, y4)) <= min(e_y_max, max(y3, y4)));
+            if (!near.any()) continue;
+            const F4 fx = x4 - x3, fy = y4 - y3, gx = ex2 - x4, gy = ey2 - y4;
+            const F4 t_nom = gx * fy - gy * fx, denom = dx * fy - dy * fx, u_nom = gx * dy - gy * dx;
+            const F4 t = t_nom / denom, u = u_nom / denom;
+            const Mask4 hit = near & ((denom < zero) | (zero < denom)) & (zero <= t) & (t <= one) & (zero <= u) & (u <= one);
+            if (hit.any()) return true;
+        }
+        return false;
+    }
+};
 inline f32 sq_distance_to(const Edge& e, const Point& point) {
     Point cp = e.closest_point_on_edge(point);
     return sq(point.x - cp.x) + sq(point.y - cp.y);

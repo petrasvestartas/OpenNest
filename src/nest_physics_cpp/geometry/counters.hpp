@@ -12,6 +12,8 @@
     X(moves)             /* parts re-placed by the separation loop                                              */ \
     X(evals)             /* sample evaluations of the separation loop                                           */ \
     X(evals_cut)         /* of those, stopped early because the pose was already worse than the bound           */ \
+    X(evals_ahead)       /* of those cut, by the lower bound of the largest circles (solver/neighbours.hpp)     */ \
+    X(evals_tree)        /* evaluations that asked the quadtree                                                 */ \
     X(evals_clear)       /* of those, poses without any collision                                               */ \
     X(lbf_evals)         /* sample evaluations of the initial placement                                         */ \
     X(pair_loss)         /* pole-based overlap measures of two shapes                                           */ \

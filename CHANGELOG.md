@@ -13,6 +13,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 - All Grasshopper 1 examples open without a question in Rhino 8 (tested in 8.34) and Rhino 9. Files saved in Rhino 9 made Rhino 8 ask
   "IO generated 4 messages, would you like to see them?".
 - The web service for uploading jobs in a browser is removed. The command-line tool `opennest_job` stays.
+- OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
+- OpenNestCollision: on long strips the final compaction could leave two parts overlapping by a few thousandths of a unit (measured:
+  0.0044 on a strip 1000 high and 4700 long). The outlines it tested now stay exactly those of the positions it returns.
 
 ### Commits
 - Maintenance release (no functional changes).

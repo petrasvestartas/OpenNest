@@ -98,6 +98,31 @@ static int compaction_overlaps() {
     return n;
 }
 
+// The compaction moves a part many times. The outline it tests must stay the outline of the pose it returns: once each
+// slide rounded the outline and the pose on their own, and far from the origin the two drifted apart. Here a part goes
+// down a narrow diagonal channel, left and down in turns. Returns the distance between its outline and its pose.
+static f32 compaction_drift(bool multidir) {
+    std::vector<std::pair<Part, usize>> two;
+    std::vector<Point> round;
+    for (int k = 0; k < 9; ++k) round.push_back({40.0f * std::cos(0.7f * (f32)k), 40.0f * std::sin(0.7f * (f32)k)});
+    two.emplace_back(*build_part(0, round), 1);
+    two.emplace_back(*build_part(1, rect(0, 0, 20, 20)), 1);
+    StripProblem prob(StripInstance(two, Strip(1000, default_solver_config().collision_config, part_modify(), 6000)));
+    const PartKey sliding = prob.place_item(Placement{0, RigidTransform(0.3f, 4140.123f, 640.0f)});
+    prob.place_item(Placement{1, RigidTransform(0, 5800, 500)});
+    const std::vector<Polygon> walls{poly({{0, 0}, {3440, 0}, {4440, 1000}, {0, 1000}}), poly({{3560, 0}, {5600, 0}, {5600, 1000}, {4560, 1000}})};
+    const bool compact = g_final_compact, directions = g_compact_multidir;
+    g_final_compact = true; g_compact_multidir = multidir;
+    compact_left(prob.layout, 6000, 1000, &walls);
+    g_final_compact = compact; g_compact_multidir = directions;
+    const PlacedPart& p = prob.layout.placed_parts[sliding];
+    const Polygon there = two[0].first.collision_shape->transform_clone(p.d_transf.compose());
+    f32 drift = 0.0f;
+    for (usize k = 0; k < there.n_vertices(); ++k) drift = max_f(drift, there.vertices[k].distance_to(p.shape->vertices[k]));
+    if (g_verbose_test) std::printf("compaction: at %.3f %.3f, outline and pose %.6f apart\n", p.d_transf.tx, p.d_transf.ty, drift);
+    return drift;
+}
+
 static bool engine_collides(const Polygon& placed, const Polygon& candidate) {
     std::vector<Obstacle> st;
     st.emplace_back(ObstacleRef::exterior(), std::make_shared<Polygon>(poly(rect(-1, -1, 60, 60))), false);
@@ -122,6 +147,8 @@ static void containment() {
     CHECK(brute_missed == 0);   // --old: the vertex-0 probe misses the squares within a rounding error of the edge
     CHECK(!brute_overlap(host(0), poly(rect(0, 3, 1, 1))) && !brute_overlap(poly(rect(6, 0, 2, 2)), host(0)));
     CHECK(compaction_overlaps() == 0);
+    CHECK(compaction_drift(false) < 5e-4f);   // the distance of neighbouring numbers near 4100
+    CHECK(compaction_drift(true) < 5e-4f);
     CHECK(engine_collides(poly(rect(10, 10, 3, 3)), poly(rect(10, 10, 3, 3))));   // coincident twins
     CHECK(!engine_collides(poly(rect(10, 10, 3, 3)), poly(rect(13.001f, 10, 3, 3))));
     CHECK(!engine_collides(host(0), poly(rect(0, 3, 1, 1))));                     // in the bbox, outside the part
