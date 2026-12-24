@@ -6,6 +6,7 @@
 - the two zips with all Grasshopper examples equal the single files
 - every Grasshopper 2 file opens with the preview on and carries no pictures or private paths
 - every OpenNest component in a .ghx exists in the source, with the inputs the file stores
+- every component in the interactive examples has the inputs and outputs of the source (check_players.py)
 - docs/api/*/downloads/*.zip equal the sources under examples/downloads
 """
 import os
@@ -14,6 +15,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+import check_players
 import pack_grasshopper_examples
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -111,5 +113,6 @@ for system in ("win", "mac"):
         keywords = re.findall(r"^- (.*)$", f.read().split("\nkeywords:")[1], re.M)
     errors += [f"{rel(path)}: keyword '{k}' may only have letters, numbers, - and _" for k in keywords if not re.fullmatch(r"(guid:)?[\w-]+", k, re.A)]
 
+errors += check_players.check()[0]
 print("\n".join("ERROR  " + e for e in errors) or "docs check passed")
 sys.exit(bool(errors))
