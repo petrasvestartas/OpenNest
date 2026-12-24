@@ -7,11 +7,15 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration: the same density in less than half of the processor time (19 test jobs,
   5 or 6 seeds each). More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.
   The same seed gives another layout than in 2.109.
 - Tidy keeps the rotation limit of every part. In rare layouts with slightly crooked parts, a part limited to half turns got a quarter turn.
+
+### Commits
+- Collision: 4 instead of 12 attempts per round in strip runs
+- Tidy keeps the rotation limits when it lays crooked parts again
 
 ## [2.109.5.0] - 2026-12-24
 - OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
