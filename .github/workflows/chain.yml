@@ -1,0 +1,24 @@
+name: MCP up to date
+
+# Every day: have the newest engines reached compas_nest, the MCP server, the registry and the store plugins? Red when a step
+# is more than two days behind. Publishes nothing. By hand: gh workflow run chain.yml
+on:
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - run: python3 tools/check_chain.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

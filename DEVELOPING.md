@@ -299,6 +299,15 @@ which runs only for tags `mcp-v<version>`: tests, PyPI, then the MCP registry. F
 `mcp/pyproject.toml`, `mcp/server.json` and `mcp/desktop/`. The solvers come from the
 released `compas_nest`.
 
+After a release with new engines, by hand:
+
+1. compas_nest: move `external/nest` to the release, test, tag, push. PyPI follows.
+2. Only when the first or second number of compas_nest rises: raise its range in `mcp/pyproject.toml` and release the server.
+3. Only when `mcp/` has changed: new version, tag `mcp-v<version>`. PyPI and the registry follow.
+
+The [store plugins](https://github.com/petrasvestartas/opennest-mcp-plugin) follow by themselves within a day. `chain.yml` looks every day and is
+red when a step is more than two days behind: `python tools/check_chain.py`.
+
 ## 8. Maintainer setup
 
 1. **Workflow permissions** — Settings → Actions → General → **Read and write permissions** (both workflows need `contents: write`).
