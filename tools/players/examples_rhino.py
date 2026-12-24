@@ -397,8 +397,8 @@ def unroll():
     ex = Example("unroll", "unroll/curved_unroll.ghx", "Unroll", whole="unroll/unroll.ghx")
     r = first(ex, "unroll")
     seen(ex, 0, Scene((-1, -1.6, .9)).solids(r.all(0)))
-    text = "\n".join(r.all(1, 7))
-    picture(ex, 1, lambda v: {"draw": [closed(p) for o in r.all(1) for p in outline_of(o)], "info": f"{len(r.all(1))} flat parts", "panels": {2: text}}, uses=(0,))
+    ex.panels = {2: "\n".join(r.all(1, 7))}
+    picture(ex, 1, lambda v: {"draw": [closed(p) for o in r.all(1) for p in outline_of(o)], "info": f"{len(r.all(1))} flat parts"}, uses=(0,))
     ex.step([0], "Three curved timber shells.")
     ex.step([1], "**Unroll** lays each one flat.")
     ex.step([2], "**Report** says how exact they are.", main=1)

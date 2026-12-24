@@ -1143,7 +1143,7 @@ N &gt; 0 = THIS part may only use N orientations (360/N degree steps).
                                   <chunks count="1">
                                     <chunk name="Item" index="0">
                                       <items count="1">
-                                        <item name="number" type_name="gh_double" type_code="6">2</item>
+                                        <item name="number" type_name="gh_double" type_code="6">3</item>
                                       </items>
                                     </chunk>
                                   </chunks>
