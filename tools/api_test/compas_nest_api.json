@@ -52,7 +52,7 @@
    "exact_fit": "True"
   },
   "opennest_constructive": {
-   "time_budget_secs": "60.0",
+   "time_budget_secs": "10.0",
    "rotations": "8",
    "angles": "None",
    "mirror": "False",
@@ -60,9 +60,9 @@
    "sheet_spacing": "None",
    "max_sheets": "0",
    "seed": "100",
-   "restarts": "4",
+   "restarts": "0",
    "workers": "1",
-   "layout_search": "False",
+   "layout_search": "True",
    "strip": "None",
    "align_rotations": "False",
    "verbose": "True",

@@ -167,7 +167,8 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
     from compas_nest import opennest_constructive
 
     # as in Grasshopper; the first layout, with every part that fits, is there after a fraction of a second
-    return opennest_constructive(workers=data["threads"], layout_search=True, input_order=data["input_order"], use_holes=holes, **common)
+    # restarts: with an order there is no layout search, and a small job shall not take the whole time
+    return opennest_constructive(workers=data["threads"], layout_search=True, restarts=4, input_order=data["input_order"], use_holes=holes, **common)
 
 
 if __name__ == "__main__":
