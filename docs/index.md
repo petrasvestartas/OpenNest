@@ -20,6 +20,10 @@ Packs parts onto sheets with little waste. One engine in C++, for Rhino, Grassho
 
 </div>
 
+## Film
+
+<video class="film" controls playsinline preload="none" poster="assets/opennest_film.jpg" width="1920" height="1080" aria-label="Film: OpenNest"><source src="assets/opennest_film.mp4" type="video/mp4"></video>
+
 ## Three solvers
 
 <div class="tiles" markdown>
