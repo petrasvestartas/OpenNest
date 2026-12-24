@@ -3,7 +3,7 @@
     python np_prof_instance.py --sparrow <dir>/swim.json --out swim.txt [--free] [--copies 2]
     python np_prof_instance.py --synthetic rect|ell|gear|mix --n 60 --out job.txt [--sheet 3000x1500]
 
---sparrow: the sheet is one strip, 3 x the part area long (as tools/bench3dm/strip_bench.py), unless --sheet is given.
+--sparrow: the sheet is one strip, 3 x the part area long (as tools/bench3dm/bench.py), unless --sheet is given.
 --synthetic: seeded shapes in millimetres: rect (rectangles), ell (L shapes), gear (curved outlines, 120 points),
 mix (all three). Nothing here reads customer geometry.
 """
