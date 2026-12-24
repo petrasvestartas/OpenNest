@@ -103,7 +103,7 @@ struct SourceShape {
             // size (a 4.7 m^2 plate simplified at 1e-3 sits up to 9 mm proud of its true outline). Tighten
             // the tolerance 10x at a time until the modified outline stays within g_simpl_maxdev (model
             // units) of the exact one; below 1e-7 use the exact outline unmodified. Off => untouched.
-            if (g_simpl_maxdev > 0.0f) {
+            if (g_simpl_maxdev > 0.0f && internal.vertices != exact.vertices) {   // unchanged: no deviation to measure
                 while (outline_deviation_capped(internal, exact, g_simpl_maxdev) > g_simpl_maxdev) {
                     tol *= 0.1f;
                     if (tol < 1e-7f) { internal = exact; break; }

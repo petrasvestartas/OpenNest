@@ -8,7 +8,7 @@
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
 // stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches), circle
 // sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
-// by Neighbours against the quadtree alone.
+// by Neighbours against the quadtree alone, repeated outlines.
 #include "../solver/driver.hpp"
 
 #include <cstdio>
@@ -398,6 +398,19 @@ int main() {
         }
     }
     std::printf("poses: %lld, %lld clear, %lld colliding, %lld given up; %lld decided without the quadtree\n", n_poses, n_kind[0], n_kind[1], n_kind[2], n_from_boxes);
+
+    // 9. repeated outlines: Polygon::create against the full construction
+    std::vector<std::vector<Point>> outlines;
+    for (int i = 0; i < 12; ++i) outlines.push_back(random_polygon(rng, 10.0f, 0.0f).vertices);
+    outlines.push_back(outlines[0]); outlines.back()[1].x = std::nextafter(outlines.back()[1].x, 1e9f);   // differs in one bit
+    for (int c = 0; c < 4000; ++c) {
+        const auto& points = outlines[(usize)((f32)outlines.size() * 0.999f * u(rng) * (c % 2 ? 1.0f : 0.3f))];
+        const Polygon fast = Polygon::create(points), slow = Polygon::create_new(points);
+        const f32 a[] = {fast.area, fast.diameter, fast.poi.radius, fast.poi.center.x, fast.poi.center.y, fast.bbox.x_min, fast.bbox.y_max};
+        const f32 b[] = {slow.area, slow.diameter, slow.poi.radius, slow.poi.center.x, slow.poi.center.y, slow.bbox.x_min, slow.bbox.y_max};
+        check(std::memcmp(a, b, sizeof a) == 0 && fast.vertices == slow.vertices, "repeated outline", c);
+    }
+    std::printf("repeated outlines: 4000\n");
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;
