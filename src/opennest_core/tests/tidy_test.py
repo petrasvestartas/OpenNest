@@ -866,6 +866,19 @@ def long_parts():
         check(code >= 0 and before == 0 and now == 0, f"{name} long parts: no corner in a neighbour, area {before:.4f} -> {now:.4f}")
 
 
+def rotation_limits():
+    """Crooked rectangles beside ones that may only be turned over: when the finish lays all again, none gets a quarter turn."""
+    groups, sheet, steps = [[rect(*size)] for size in [(140, 80), (140, 70), (110, 50), (80, 90)]], rect(614, 180), [0, 0, 2, 2]
+    copies = [(3, 0, 0, 0.0, 2.0, 2.0), (1, 0, 0, 0.049155, 86.439, 2.0), (3, 0, 0, 0.0, 227.27, 2.0),
+              (3, 0, 0, 0.0, 308.27, 2.0), (2, 0, 0, 0.0, 389.27, 2.0), (2, 0, 0, 0.0, 500.27, 2.0),
+              (0, 0, 0, -0.001775, 2.0, 93.248), (2, 0, 0, 0.0, 143.142, 93.0), (0, 0, 0, 0.023507, 256.022, 93.0),
+              (0, 0, 0, 0.008765, 397.685, 93.0)]
+    code, after, _ = tidy(groups, [[sheet]], copies, rotations=steps)
+    turned = [k for k, c in enumerate(after) if steps[c[0]] and abs(c[3] * steps[c[0]] / (2 * math.pi) - round(c[3] * steps[c[0]] / (2 * math.pi))) > 1e-6]
+    text = problem(groups, [[sheet]], copies, after)
+    check(code >= 0 and not text and not turned, f"rotation limits: copies at an angle they may not take {turned} {text}")
+
+
 def busy_computer():
     """The work ends the finish, not the clock: many at once on one core give the layout of one alone."""
     r = random.Random(4)
@@ -1295,6 +1308,7 @@ def main():
     jobs()
     sheet_holes(engines)
     long_parts()
+    rotation_limits()
     busy_computer()
     round_parts()
     blocks()

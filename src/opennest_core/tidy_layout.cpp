@@ -1183,7 +1183,9 @@ private:
             // first of all its old place, if that is still free
             bool placed = clear(shapes_[start[k].shape], start[k].px, start[k].py, k, k);
             if (placed) { items_[k] = start[k]; out_[k] = 0; rebuild(); }
-            for (int turn = 1; turn < 4 && !placed; turn++) placed = lay(k, start[k].angle + snap[k] + turn * kPi / 2);
+            const int n = groups_[copies_[start[k].copy].group].rotations;
+            for (int turn = 1; turn < 4 && !placed; turn++)
+                if (n <= 0 || turn * n % 4 == 0) placed = lay(k, start[k].angle + snap[k] + turn * kPi / 2);      // its steps allow it
             ok = ok && placed;
         }
         out_.assign(items_.size(), 0);
