@@ -59,6 +59,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Mirror** | Off | On: parts may be turned over. Only for material with two equal sides. |
 | **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
+| **Input Order** | Off | Off, Loose or Strict: whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 
 ## Good to know { .fold }
 

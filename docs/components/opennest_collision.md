@@ -82,6 +82,6 @@ In the end every pair is checked with its exact outlines. The method comes from 
 
 <b>Example</b> [Grasshopper 1](files/opennest_collision/small_opennestcollision.ghx){ title="small_opennestcollision.ghx" } [Grasshopper 2](files/examples_gh2/opennest_collision/small_opennestcollision.ghz){ title="small_opennestcollision.ghz" }
 
-<b>Larger example</b> [Grasshopper 1](files/opennest_collision/opennestcollision.ghx){ title="opennestcollision.ghx" } [Grasshopper 2](files/examples_gh2/opennest_collision/opennest_collsions.ghz){ title="opennest_collsions.ghz" }
+<b>Larger example</b> [Grasshopper 1](files/opennest_collision/opennestcollision.ghx){ title="opennestcollision.ghx" } [Grasshopper 2](files/examples_gh2/opennest_collision/opennest_collision.ghz){ title="opennest_collision.ghz" }
 
 </div>

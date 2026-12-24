@@ -76,7 +76,7 @@ OpenNestCollision has no Input Order. False and True of older files mean Off and
 
     sheets = nest_sheets.from_size(1000, 570, count=5)
 
-    solver = opennest(rotations=4, spacing=4, input_order=True, verbose=False)
+    solver = opennest(rotations=4, spacing=4, input_order="loose", verbose=False)
     result = solver.solve(parts, sheets)
 
     for p in result.placements:

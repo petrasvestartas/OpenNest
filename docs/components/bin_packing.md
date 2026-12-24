@@ -20,8 +20,6 @@ Boxes stay upright and turn only by 90 degrees. What fits nowhere stays where it
 | **Geo** (G) | Geometry | The packed **boxes**, not your objects |
 | **Tra** (T) | Transform | One per object: apply it to your own geometry with Transform |
 
-Boxes stay upright and turn only by 90 degrees. What fits nowhere stays where it is, with a warning.
-
 ## Flat parts { .fold }
 
 --8<-- "player_box_packing_2d.html"

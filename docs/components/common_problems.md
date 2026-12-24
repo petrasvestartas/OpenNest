@@ -39,7 +39,7 @@ outlines, so part 0 may not be your curve 0.
 
 ## It is slow { .fold }
 
-See [Speed and outline detail](outline_detail.md). Parts with thousands of vertices are the usual reason.
+See [Make it faster](outline_detail.md). Parts with thousands of vertices are the usual reason.
 
 ## Errors of releases up to 2.96 { .fold }
 
