@@ -289,23 +289,56 @@ inline const double* dp(const std::vector<double>& v) { return v.empty() ? nullp
 
 // ---- engines -------------------------------------------------------------------------------------
 
+inline nest_geo    offset_geo(const nest_geo& geo, double clearance);
+inline nest_sheets offset_sheets(const nest_sheets& sheets, double clearance);
+namespace detail {
+inline Point corner(const Ring& r) {
+    Point c = r.at(0);
+    for (const Point& p : r) c = {std::min(c.x, p.x), std::min(c.y, p.y)};
+    return c;
+}
+// np_nest fills the bounding box of a sheet: what the outline leaves free of it becomes holes.
+inline Polygon boxed(Polygon sheet) {
+    const Ring& r = sheet.outer;
+    if (r.size() == 4 && ((r[0].x == r[1].x && r[1].y == r[2].y && r[2].x == r[3].x && r[3].y == r[0].y) ||
+                          (r[0].y == r[1].y && r[1].x == r[2].x && r[2].y == r[3].y && r[3].x == r[0].x))) return sheet;
+    std::vector<double> xy, out;
+    std::vector<int> counts;
+    for (const Point& p : sheet.outer) { xy.push_back(p.x); xy.push_back(p.y); }
+    int n = -4 * (int)sheet.outer.size();
+    while (n < 0 && n > -2000000000) {                      // minus the room it needs
+        counts.resize(-n); out.resize(-8 * (std::ptrdiff_t)n);
+        n = nfp_sym<int (*)(int, const double*, int, int*, double*)>("on_frame_keepouts")((int)sheet.outer.size(), xy.data(), (int)counts.size(), counts.data(), out.data());
+    }
+    for (int i = 0; i < n; ++i) {
+        Ring hole;
+        for (int k = 0; k < counts[i]; ++k) hole.push_back({out[8 * i + 2 * k], out[8 * i + 2 * k + 1]});
+        sheet.holes.push_back(std::move(hole));
+    }
+    return sheet;
+}
+} // namespace detail
+
+// SUPERSEDED by the class nesting below, which has the options, defaults and layouts of the other interfaces.
 // Physics / overlap-relaxation engine (Python: opennest_collision). Honors part copies by expanding them.
-// It fills the bounding box of a sheet: for sheets that are not upright rectangles use the class nesting.
 struct opennest_collision {
     int    iterations    = 2000;   // relaxation rounds (deterministic)
     int    num_rotations = 64;     // number of start angles; 1 = parts are not turned
     int    seed          = 100;
-    double spacing       = 0.0;     // NO EFFECT, the engine ignores it. Use offset_geo and offset_sheets, or the class nesting
+    double spacing       = 0.0;     // between parts and to the sheet edge
     int    n_starts      = 1;       // multi-start: keep the densest of N seeds
     int    pole_max      = 16;      // circles per part for the collision tests, 0 = 48
     int    final_compact = 2;       // 0 = off; 1 = down and left; 2 = in several directions
     int    fit_mode      = 0;       // 0 = fewest sheets; 1 = one sheet, max fill; 2 = all sheets at once; 3 = group and fill
     int    part_holes_mode = 0;     // 0 = leave them empty; 1 = fill them after the nest; 2 = before it
-    int    max_sheets    = 0;       // use at most this many sheets. 0 = 6, also when there are more sheets
+    int    max_sheets    = 0;       // use at most this many sheets. 0 = all sheets
     double simplify_tolerance = 0.0;
 
-    nest_result solve(const nest_geo& geo, const nest_sheets& sheets) const {
+    nest_result solve(const nest_geo& given, const nest_sheets& stock) const {
         using namespace detail;
+        // the engine ignores its spacing: the parts grow and the sheets shrink by half of it
+        const nest_geo geo = spacing > 0 ? offset_geo(given, spacing / 2) : given;
+        const nest_sheets sheets = spacing > 0 ? offset_sheets(stock, spacing / 2) : stock;
         // np_nest has no quantity concept -> expand each part `copies` times, remember the source index.
         FlatPolys parts;
         std::vector<int> src, limits;
@@ -314,11 +347,14 @@ struct opennest_collision {
         const int part_count = (int)src.size();
 
         FlatPolys sh;
-        for (const auto& s : sheets.items) push_poly(sh, s);
+        for (const auto& s : sheets.items) {
+            if (s.outer.size() < 3) throw std::runtime_error("A sheet has no room left inside the spacing.");
+            push_poly(sh, boxed(s));
+        }
         const int sheet_count = (int)sheets.items.size();
 
-        NpParams q{}; q.num_rotations = num_rotations; q.spacing = spacing; q.simplify_tolerance = simplify_tolerance;
-        q.seed = seed; q.iter_mode = 1; q.iter_budget = iterations; q.max_sheets = max_sheets; q.n_starts = n_starts;
+        NpParams q{}; q.num_rotations = num_rotations; q.simplify_tolerance = simplify_tolerance;
+        q.seed = seed; q.iter_mode = 1; q.iter_budget = iterations; q.max_sheets = max_sheets > 0 ? max_sheets : sheet_count; q.n_starts = n_starts;
         q.part_holes_mode = part_holes_mode; q.pole_max = pole_max; q.final_compact = final_compact; q.fit_mode = fit_mode;
 
         std::vector<double> tx(part_count), ty(part_count), ang(part_count);
@@ -328,20 +364,24 @@ struct opennest_collision {
                   ip(parts.hole_count), ip(parts.hole_vcount), dp(parts.hole_xy),
                   &q, tx.data(), ty.data(), ang.data(), sid.data(), &n_sheets);
 
-        nest_result r; r.geo = &geo; r.n_sheets = n_sheets;
+        nest_result r; r.geo = &given; r.n_sheets = n_sheets;
         physics_sym<np_quality_fn>("np_last_quality")(&r.overlaps, nullptr, nullptr, nullptr, nullptr);
-        for (int i = 0; i < part_count; ++i)
-            r.placements.push_back({src[i], sid[i], tx[i], ty[i], ang[i]});   // np angle is radians
+        for (int i = 0; i < part_count; ++i) {
+            Point moved;                                                      // from the corner of the sheet as given
+            if (sid[i] >= 0) { const Point a = corner(sheets.items[sid[i]].outer), b = corner(stock.items[sid[i]].outer); moved = {a.x - b.x, a.y - b.y}; }
+            r.placements.push_back({src[i], sid[i], tx[i] + moved.x, ty[i] + moved.y, ang[i]});   // np angle is radians
+        }
         return r;
     }
 };
 
+// SUPERSEDED by the class nesting below. Only this one can be watched while it runs, see start().
 // NFP + genetic-algorithm engine (Python: opennest). Expands copies internally; returns degrees.
 struct opennest_nfp {
     int    generations   = 10;
     int    rotations     = 4;       // directions tried per part, as in C# (class Nesting)
     int    seed          = 30;
-    double spacing       = 0.0;     // between parts only: they may touch the sheet edge. The class nesting keeps it there too
+    double spacing       = 0.0;     // between parts and to the sheet edge
     bool   use_holes     = true;
     bool   try_all_rotations = false;
     bool   exact_nfp     = false;
@@ -370,7 +410,7 @@ struct opennest_nfp {
         int instances = 0; for (int q : qty) instances += q;
 
         NfpParams p{}; p.placementType = 1; p.rotations = rotations; p.mutationRate = 10; p.populationSize = 10;
-        p.seed = seed; p.curveTolerance = curve_tolerance; p.clipperScale = clipper_scale; p.spacing = spacing;
+        p.seed = seed; p.curveTolerance = curve_tolerance; p.clipperScale = clipper_scale; p.spacing = p.sheetSpacing = spacing;
         p.rotationLimit = 360.0; p.useHoles = use_holes ? 1 : 0; p.mode = mode; p.generations = generations;
         p.numSeeds = 4; p.useParallel = 1; p.tryAllRotations = try_all_rotations ? 1 : 0; p.exactNfp = exact_nfp ? 1 : 0;
 
@@ -428,7 +468,7 @@ inline nest_geo offset_geo(const nest_geo& geo, double clearance) {
     nest_geo g;
     for (size_t i = 0; i < geo.parts.size(); ++i) {
         std::vector<Ring> holes;
-        for (auto& h : geo.parts[i].holes) holes.push_back(offset_polygon(h, -clearance));
+        for (auto& h : geo.parts[i].holes) if (Ring r = offset_polygon(h, -clearance); !r.empty()) holes.push_back(std::move(r));
         g.add_part(offset_polygon(geo.parts[i].outer, clearance), holes, geo.quantities[i],
                    i < geo.attrs.size() ? geo.attrs[i] : std::vector<Ring>{}, geo.limit(i));
     }
@@ -514,7 +554,7 @@ inline std::unique_ptr<live_handle> opennest_nfp::start(const nest_geo& geo, con
 
     auto p = std::make_shared<NfpParams>();
     *p = NfpParams{}; p->placementType = 1; p->rotations = rotations; p->mutationRate = 10; p->populationSize = 10;
-    p->seed = seed; p->curveTolerance = curve_tolerance; p->clipperScale = clipper_scale; p->spacing = spacing;
+    p->seed = seed; p->curveTolerance = curve_tolerance; p->clipperScale = clipper_scale; p->spacing = p->sheetSpacing = spacing;
     p->rotationLimit = 360.0; p->useHoles = use_holes ? 1 : 0; p->mode = mode; p->generations = generations;
     p->numSeeds = 4; p->useParallel = 1; p->tryAllRotations = try_all_rotations ? 1 : 0; p->exactNfp = exact_nfp ? 1 : 0;
 

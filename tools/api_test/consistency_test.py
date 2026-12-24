@@ -333,7 +333,7 @@ def table():
              "- `name = default`. – = the interface does not have it. C fields have no default.",
              "- Same: nothing differs. Intended: a reason stands in the row. Harmless: another start value. **Trap**: a user can be misled.",
              "- Lengths are in model units, the MCP server takes its `units`. Grasshopper stands for Grasshopper 1, Grasshopper 2 and Nest Options, which share one list.",
-             "- C++ has the class `nesting` with the options of the C# class `Nesting`, and the older structs `opennest_nfp` and `opennest_collision` with their own defaults.", ""]
+             "- C++ has the class `nesting` with the options of the C# class `Nesting`, and the older structs `opennest_nfp` and `opennest_collision` with their own defaults, superseded by it.", ""]
 
     def part(title, rows, heads):
         out = [f"## {title}", "", "| " + " | ".join(["Name", "Meaning", *(INTERFACES[h] for h in heads), "Difference"]) + " |", "|" + " --- |" * (len(heads) + 3)]

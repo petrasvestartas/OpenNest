@@ -7,7 +7,7 @@ does not have the option, and then `why` must say why, as it must when two defau
 
     c       field of the engine's C struct
     cpp     class nesting in examples/cpp_console/opennest.hpp
-    small   struct opennest_nfp or opennest_collision there, the older and simpler one
+    small   struct opennest_nfp or opennest_collision there, the older and simpler ones, superseded by nesting
     cs      class Nesting in C#
     py      opennest, opennest_collision, opennest_constructive of compas_nest
     gh      key in NestOptionCatalog: Grasshopper 1, Grasshopper 2 and Nest Options share it. `Name=` with a capital: an input
@@ -122,11 +122,11 @@ OPTIONS = [
         c="~NfpOptions.skipHoles, NpParams.part_holes_mode, on_constructive_settings.use_holes", cpp="use_holes=true", small="~use_holes = true, part_holes_mode = 0", cs="UseHoles=true",
         py="~use_holes = True, part_holes_mode = 1", gh="element_holes=1", rhino="~s_nfpHoles, s_colHoles, s_conHoles = 1", mcp="use_holes=True"),
     row("all", "Spacing", "Whole gap between two parts, model units, at least this. Grasshopper: Offset of Geometry is HALF the gap.", "trap",
-        "Grasshopper has Offset because the component grows the outline. The simple `opennest_collision` ignores its spacing. OpenNest1 starts with 1.",
+        "Grasshopper has Offset because the component grows the outline. OpenNest1 starts with 1.",
         c="~the caller grows the outlines", cpp="spacing=0", small="spacing=0.0", cs="Spacing=0", py="spacing=0.0", gh="~Offset of Geometry = 0", gh1="Spacing=1", rhino="s_spacing=0", mcp="spacing=None"),
     row("all", "Edge distance", "From the parts to the sheet edge and its holes. -1 (C++, C#) and None = the spacing. C++ and C#: never less than half of the spacing.", "intended",
         "If only the spacing is given, all of it everywhere. Grasshopper: Offset of Sheets, plus Offset of Geometry.",
-        c="~the caller shrinks the sheets", cpp="margin=-1", cs="Margin=-1", py="sheet_spacing=None", gh="~Offset of Sheets = 0", gh1="~= Spacing", rhino="~= Spacing", mcp="sheet_margin=None"),
+        c="~the caller shrinks the sheets", cpp="margin=-1", cs="Margin=-1", py="sheet_spacing=None", small="~= spacing", gh="~Offset of Sheets = 0", gh1="~= Spacing", rhino="~= Spacing", mcp="sheet_margin=None"),
     row("all", "Rotations of one part", "0 = the setting of the solver, 1 = not turned, 2 = half turns, N = steps of 360 / N", "intended", "The Rhino command and OpenNest1 have no list of parts.",
         c="~part_rotations", cpp="~add_part(limit) = 0", small="~add_part(rotations) = 0", cs="~AddPart(rotations) = 0", py="~add_part(rotations) = 0", gh="~Rotations of Geometry", mcp="~parts[].rotations"),
     row("all", "Tidy", "Loose parts are put where they touch most, equal parts in pairs", "intended", GRASSHOPPER + " MCP leaves it out for very many kinds of parts. Not in the simple C++ structs.",
@@ -135,7 +135,7 @@ OPTIONS = [
         c="~NfpOptions.exactFit, on_nest_exact_fit", cpp="exact_fit=true", cs="ExactFit=true", py="exact_fit=True"),
     row(N + ", " + P, "Time limit", "Seconds, 0 = none", "intended", "The rounds are the limit, so that a seed gives the same layout; every interface can stop a solve. MCP must answer in time.",
         c="~NfpParams.timeBudgetSecs, NpParams.time_budget_secs", py="time_budget_secs=0.0", mcp="time_limit=20"),
-    row("all", "Sheets to use", "At most this many, 0 = all that are given", "trap", "The simple `opennest_collision` takes 0 for 6 sheets, as the engine does. Elsewhere the sheets that are given are the limit.",
+    row("all", "Sheets to use", "At most this many, 0 = all that are given", "intended", "Elsewhere the sheets that are given are the limit. The C function np_nest takes 0 for 6 sheets.",
         c="~maxSheets, max_sheets", small="max_sheets=0", py="max_sheets=0"),
     row("all", "Number of sheets, none given", "No sheet at all: C++, C#, Python and MCP refuse the job, the simple C++ structs place nothing.", "trap",
         "One sheet in C++, C#, Python and MCP: parts that do not fit are left out. Grasshopper: 100. OpenNest1 and the Rhino command add sheets.",
