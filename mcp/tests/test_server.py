@@ -147,7 +147,7 @@ def test_strict_order_is_checked():
     assert not engine.sheets_follow_order(layout_of((0, 0), (1, 1), (2, 0)))
 
 
-@pytest.mark.parametrize("solver", ["nfp", "collision"])
+@pytest.mark.parametrize("solver", ["nfp", "collision", "constructive"])
 async def test_sheets_fill_in_the_order_given(solver):
     """A leftover given first is used up, given last it is only used if needed. The description of `sheets` says so."""
     small, large = {"width": 300, "height": 220}, {"width": 1000, "height": 500}
@@ -223,7 +223,7 @@ async def test_compare_and_pack(tmp_path):
         assert len(pictures(result)) == 1
         other = JOB | {"time_limit": 6, "sheets": [{"outline": [[0, 0], [900, 0], [900, 400], [450, 600], [0, 400]], "count": 2}]}
         table = {r["solver"]: r for r in (await call(client, "compare_solvers", other)).structured_content["table"]}
-        assert "rectangular" in table["constructive"]["note"]
+        assert set(table) == {"nfp", "collision", "constructive"} and all(r["valid"] and r["placed"] == 18 for r in table.values())
 
         path = str(tmp_path / "rows.svg")
         rows = (await call(client, "pack_rows", {"parts": PARTS, "columns": 6, "gap": 10, "output_files": [path]})).structured_content
@@ -272,7 +272,6 @@ async def test_errors_say_what_to_change(tmp_path):
             ({"parts": [{"width": 9, "height": 9, "holes": [[[5, 5], [20, 5], [20, 8]]]}], "sheets": sheets}, "holes of part 1"),
             ({"parts": [{"width": 9, "height": 9, "copies": 2000}] * 2, "sheets": sheets}, "limit is 3000"),
             ({"parts": PARTS, "sheets": sheets, "sheet_margin": 60}, "leaves no room"),
-            ({"parts": PARTS, "sheets": [*sheets, {"width": 50, "height": 80}], "solver": "constructive"}, "equal rectangular"),
             ({"file": "open.svg", "sheets": sheets}, "not an absolute path"),
             ({"file": str(tmp_path / "none.dxf"), "sheets": sheets}, "There is no file"),
             ({"file": str(broken), "sheets": sheets}, "Open outline"),
