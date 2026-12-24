@@ -62,6 +62,7 @@ extra_javascript:
   - javascripts/opennest_live.js
   - javascripts/solver_loader.js
   - javascripts/player_loader.js
+  - javascripts/film.js
 
 nav:
   - Home: index.md
