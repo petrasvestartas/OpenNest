@@ -69,7 +69,6 @@ namespace nest_rhino_lib
                 //DA.SetDataList(0, curves);
             }
 
-            //FontWriter.Save(@"C:\Users\Thomas\Desktop\Test.xml", new[] { Typewriter.Regular, Typewriter.Bold });
             return new Curve[0];
         }
 

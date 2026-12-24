@@ -106,8 +106,6 @@ namespace opennest_2
                 DA.SetDataList(0, curves);
             }
 
-            //FontWriter.Save(@"C:\Users\Thomas\Desktop\Test.xml", new[] { Typewriter.Regular, Typewriter.Bold });
-
         }
 
 
