@@ -20,13 +20,9 @@ Packs parts onto sheets with little waste. One engine in C++, for Rhino, Grassho
 
 </div>
 
-## Film
+<video class="film" id="film" controls playsinline preload="none" poster="assets/opennest_film.jpg" width="1920" height="1080" aria-label="Film: OpenNest"><source src="assets/opennest_film.mp4" type="video/mp4"></video>
 
-<video class="film" controls playsinline preload="none" poster="assets/opennest_film.jpg" width="1920" height="1080" aria-label="Film: OpenNest"><source src="assets/opennest_film.mp4" type="video/mp4"></video>
-
-## Three solvers
-
-<div class="tiles" markdown>
+<div class="tiles home-gap" markdown>
 
 [![](assets/home/opennest2.svg)**OpenNest2** <span>Most jobs, rectangles, a fixed order</span>](components/opennest2.md)
 [![](assets/home/opennest_collision.svg)**OpenNestCollision** <span>Curved parts at any angle</span>](components/opennest_collision.md)
@@ -34,13 +30,15 @@ Packs parts onto sheets with little waste. One engine in C++, for Rhino, Grassho
 
 </div>
 
-## Install
+<div class="home-gap" markdown>
 
 | | |
 | --- | --- |
 | **Rhino 8 and 9** | `_PackageManager`, search **OpenNest**, Install, restart Rhino. [More](install.md) |
 | **Python** | `pip install compas_nest` |
 | **AI assistants** | `uvx opennest-mcp` [More](mcp.md) |
+
+</div>
 
 <div class="stats">
   <div class="stat"><span class="stat-num">224'822</span><span class="stat-label">downloads</span></div>

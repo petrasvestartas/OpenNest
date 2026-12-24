@@ -417,3 +417,7 @@ a[href*="ko-fi.com"] img:hover {
   .md-typeset .home-top h1 { align-self: end; }
   .md-typeset .home-top .home-film { grid-column: 2; grid-row: 1 / 4; margin: 0; align-self: center; }
 }
+
+/* first page: blocks without headings */
+.md-typeset .home-gap { margin-top: 2.4rem; }
+.md-typeset .film { scroll-margin-top: 4rem; }
