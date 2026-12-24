@@ -847,6 +847,23 @@ def other_solvers(engines):
     check(exact(job) == 0, "on_nest_exact_fit after on_nest_stop: does not start")
 
 
+def long_parts():
+    """Long parts, a little crooked, on top of each other: a corner that pokes into a long neighbour has a small area, but
+    it is an overlap. The finish must not make one."""
+    jobs = {"three": ([[(6000, 385), (100, 400), (0, 0), (5950, -15)], [(6000, 670), (100, 700), (0, 0), (6000, -30)],
+                       [(6000, 695), (100, 700), (0, 0), (6000, -5)]], rect(6004, 1825),
+                      [(0.001, 3.0, 9.051), (0.001, 3.0, 424.05), (0.0, 3.0, 1124.233)]),
+            "two": ([[(6000, 395), (20, 400), (0, 0), (5988, -5)], [(0, 15), (6000, 0), (6000, 400), (0, 415)]], rect(6001, 821),
+                    [(-0.001, 0.0, 10.989), (-0.001, -0.015, 405.99)])}
+    for name, (outlines, sheet, places) in jobs.items():
+        groups, copies = [[o] for o in outlines], [(g, 0, 0, *at) for g, at in enumerate(places)]
+        code, after, _ = tidy(groups, [[sheet]], copies)
+        deep = lambda layout: max(a.buffer(-0.002).intersection(b.buffer(-0.002)).area
+                                  for i, a in enumerate(layout) for b in layout[:i])
+        before, now = deep(shapes(groups, copies)), deep(shapes(groups, after))
+        check(code >= 0 and before == 0 and now == 0, f"{name} long parts: no corner in a neighbour, area {before:.4f} -> {now:.4f}")
+
+
 def round_parts():
     """Outlines with very many points: the finish ends in time, leaves round parts alone and still tidies the others."""
     for points in (500, 2000):
@@ -1255,6 +1272,7 @@ def main():
     direct()
     jobs()
     sheet_holes(engines)
+    long_parts()
     round_parts()
     blocks()
     part_holes()

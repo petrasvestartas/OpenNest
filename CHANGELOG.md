@@ -14,6 +14,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
 - OpenNestCollision: on long strips the final compaction could leave two parts overlapping by a few thousandths of a unit (measured:
   0.0044 on a strip 1000 high and 4700 long). The outlines it tested now stay exactly those of the positions it returns.
+- Tidy (all three solvers): beside a long part, a sharp corner of a neighbour could end up inside it (measured: 0.11 on parts 5900 long).
+  Such moves are now refused.
 
 ## [2.109.3.0] - 2026-12-24
 - C++ helper `opennest.hpp`: `add_part(outline, copies)` for parts without holes; `opennest_nfp` tries 4 directions per part unless set

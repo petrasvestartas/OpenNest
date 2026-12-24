@@ -482,18 +482,21 @@ private:
     // with the part grown by the edge distance against the sheet as drawn.
     bool own_edge() const { return (set_.edge_gap - 0.5 * set_.gap) * scale_ <= -1.0; }
 
+    // Is `over`, what lies where it must not, no more than rounding? An area alone lets the tip of a sharp corner through,
+    // on a long outline far into its neighbour: it must also be thinner than `width` units everywhere.
+    static bool only_rounding(const Paths64& over, double slack, double width) {
+        return over.empty() || (Area(over) <= slack && InflatePaths(over, -0.5 * width, JoinType::Miter, EndType::Polygon, 2.0).empty());
+    }
+
     bool clear(const Shape& b, double px, double py, int skip1, int skip2) {
         const Paths64 at = TranslatePaths(b.rings, std::llround(px), std::llround(py));
         const double slack = 8.0 * b.perimeter;
         work_ += 20.0 * double(b.rings[0].size());
-        if (Area(Difference(at, sheet_, FillRule::NonZero)) > slack) return false;
+        if (!only_rounding(Difference(at, sheet_, FillRule::NonZero), slack, 2 * kReach)) return false;
         if (!b.edge.empty()) {
             work_ += 20.0 * double(b.edge[0].size());
-            // An area alone lets the tip of a sharp corner through: what lies off the sheet must also be thinner than
-            // four units everywhere, as only the rounding of the two outlines is.
-            const Paths64 off = Difference(TranslatePaths(b.edge, std::llround(px), std::llround(py)), sheet_drawn_, FillRule::NonZero);
-            if (!off.empty() && (Area(off) > slack || !InflatePaths(off, -2.0, JoinType::Miter, EndType::Polygon, 2.0).empty()))
-                return false;
+            const Paths64 edge = TranslatePaths(b.edge, std::llround(px), std::llround(py));
+            if (!only_rounding(Difference(edge, sheet_drawn_, FillRule::NonZero), slack, 4)) return false;
         }
         for (size_t k = 0; k < items_.size(); k++) {
             if (int(k) == skip1 || int(k) == skip2 || out_[k]) continue;
@@ -503,7 +506,7 @@ private:
                 qb.top + q.py > b.box.bottom + py || qb.bottom + q.py < b.box.top + py) continue;
             const Paths64 other = TranslatePaths(shapes_[q.shape].rings, std::llround(q.px), std::llround(q.py));
             work_ += 20.0 * double(b.rings[0].size() + other[0].size());
-            if (Area(Intersect(at, other, FillRule::NonZero)) > slack) return false;
+            if (!only_rounding(Intersect(at, other, FillRule::NonZero), slack, 2 * kReach)) return false;
         }
         return true;
     }
