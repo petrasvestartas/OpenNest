@@ -301,9 +301,10 @@ inline int evict_last_column(Relaxer& relaxer, const ColumnGeom& cg, int k, Samp
         regions.emplace_back(Rect(0.0f, 0.0f, thr, cg.H), n_total);
     }
     int moved = 0;
+    Neighbours neighbours;
     for (PartKey pk : pks) {
         const Part& part = relaxer.instance.part(relaxer.prob.layout.placed_parts[pk].part_id);
-        RelaxEvaluator ev(relaxer.prob.layout, part, pk, relaxer.ct);
+        RelaxEvaluator ev(relaxer.prob.layout, part, pk, relaxer.ct, neighbours);
         auto best = search_placement_in(relaxer.prob.layout, part, ev, sc, relaxer.rng, regions);
         if (!best) continue;
         relaxer.relocate_part(pk, best->first);

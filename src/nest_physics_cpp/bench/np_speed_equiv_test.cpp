@@ -7,7 +7,8 @@
 // stops early (lower bound, and the full value when it is not stopped), the distance of the pole search (one square
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
 // stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches), circle
-// sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions).
+// sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
+// by Neighbours against the quadtree alone.
 #include "../solver/driver.hpp"
 
 #include <cstdio>
@@ -130,6 +131,14 @@ bool polygons_overlap(const Polygon& a, const Polygon& b) {
         for (usize j = 0; j < b.n_vertices(); ++j)
             if (collides(a.edge(i), b.edge(j))) return true;
     return collides(a, b.poi.center) || collides(b, a.poi.center);
+}
+
+// RelaxEvaluator::evaluate_sample without Neighbours: the quadtree answers for every pose.
+SampleEval evaluate_pose(const Layout& l, const Polygon& shape, SpecializedHazardCollector& collector, const std::vector<usize>& edge_order, f32 bound) {
+    collector.reload(bound);
+    collect_poly_collisions_in_detector_custom(l.engine_ref(), shape, collector, edge_order);
+    if (collector.early_terminate(shape)) return SampleEval::invalid();
+    return collector.is_empty() ? SampleEval::clear(0.0f) : SampleEval::collision(collector.loss(shape));
 }
 
 } // namespace plain
@@ -337,6 +346,58 @@ int main() {
         check(std::memcmp(&fast, &slow, sizeof(f32)) == 0, "circle sum", c);
     }
     std::printf("polygon overlaps: %lld pairs, %lld overlap\n", n_overlaps, n_yes);
+
+    // 8. poses of the separation search: Neighbours against the quadtree alone. Layouts with overlaps, keep-outs and
+    // uneven weights; free poses, poses on a grid (exact contacts, also with the sheet edge) and poses partly outside.
+    long long n_poses = 0, n_kind[3] = {0, 0, 0}, n_from_boxes = 0;
+    Neighbours neighbours;
+    for (int c = 0; c < 240; ++c) {
+        const f32 unit = c % 3 == 0 ? 1.0f : (c % 3 == 1 ? 25.0f : 400.0f);
+        CollisionConfig cfg; cfg.quadtree_depth = 4; cfg.cd_threshold = 16; cfg.part_surrogate_config = sc;
+        Strip strip(60.0f * unit, cfg, ShapeModifyConfig{}, 160.0f * unit);
+        if (c % 4 == 0) strip.set_holes({Polygon::from_rect(Rect(40 * unit, 20 * unit, 50 * unit, 30 * unit)), Polygon::from_rect(Rect(90 * unit, 0, 95 * unit, 40 * unit))});
+        std::vector<Part> parts;
+        for (int i = 0; i < 6; ++i) {
+            Polygon s = random_polygon(rng, 12.0f * unit, 0.0f);
+            if (i % 3 == 0) s = Polygon::from_rect(Rect(0, 0, unit * std::round(4.0f + 20.0f * u(rng)), unit * std::round(3.0f + 8.0f * u(rng))));
+            if (auto p = build_part((usize)i, s.vertices)) parts.push_back(*p);
+        }
+        if (parts.empty()) continue;
+        const bool snap = c % 2 == 0;
+        auto pose = [&]() {
+            RigidTransform dt(snap ? 0.5f * PI_F * (f32)(int)(4.0f * u(rng)) : 6.28f * u(rng), unit * (170.0f * u(rng) - 5.0f), unit * (70.0f * u(rng) - 5.0f));
+            if (snap) { dt.tx = unit * std::round(dt.tx); dt.ty = unit * std::round(dt.ty); }
+            return dt;
+        };
+        Layout layout(strip.to_container());
+        std::vector<PartKey> keys;
+        for (int i = 0; i < 16; ++i) keys.push_back(layout.place_item(parts[(usize)i % parts.size()], pose()));
+        OverlapTracker tracker(layout);
+        for (int i = c % 12; i > 0; --i) tracker.update_gls_weights();
+        for (usize m = 0; m < keys.size(); ++m) {
+            const Part& part = parts[m % parts.size()];
+            RelaxEvaluator evaluator(layout, part, keys[m], tracker, neighbours);
+            SpecializedHazardCollector collector(layout, tracker, keys[m]);
+            const std::vector<usize> order = bit_reversal_order(part.collision_shape->n_vertices());
+            f32 bound = std::numeric_limits<f32>::infinity(), last = 1.0f;
+            for (int k = 0; k < 250; ++k) {
+                const RigidTransform dt = pose();
+                const Polygon shape = part.collision_shape->transform_clone(dt.compose());
+                if (k % 5 == 1) bound = last * (0.2f + 1.5f * u(rng));
+                if (k % 5 == 3) bound = last;                    // equal to a loss that occurs
+                if (k % 5 == 4) bound = 0.0f;
+                if (k % 5 == 0) bound = std::numeric_limits<f32>::infinity();
+                const SampleEval limit = bound == 0.0f ? SampleEval::clear(0.0f) : bound <= F32_MAX ? SampleEval::collision(bound) : SampleEval::invalid();
+                const SampleEval slow = plain::evaluate_pose(layout, shape, collector, order, bound);
+                const SampleEval fast = evaluator.evaluate_sample(dt, limit);
+                check(fast.kind == slow.kind && std::memcmp(&fast.loss, &slow.loss, sizeof(f32)) == 0, "pose with neighbours", n_poses);
+                if (slow.kind == SampleKind::Collision) last = slow.loss;
+                ++n_poses; ++n_kind[rank_of(slow.kind)];
+                n_from_boxes += evaluator.collector.detected.empty();
+            }
+        }
+    }
+    std::printf("poses: %lld, %lld clear, %lld colliding, %lld given up; %lld decided without the quadtree\n", n_poses, n_kind[0], n_kind[1], n_kind[2], n_from_boxes);
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;

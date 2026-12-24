@@ -117,6 +117,7 @@ struct RelaxWorker {
     OverlapTracker ct;
     Rng rng;
     SampleConfig sample_config;
+    Neighbours neighbours{};     // only memory that is used again for every part
 
     void load(const StripSolution& sol, const OverlapTracker& ct_) {
         prob.restore(sol);
@@ -137,7 +138,7 @@ struct RelaxWorker {
             if (ct.has_loss(pk)) {
                 usize part_id = prob.layout.placed_parts[pk].part_id;
                 const Part& part = instance.part(part_id);
-                RelaxEvaluator evaluator(prob.layout, part, pk, ct);
+                RelaxEvaluator evaluator(prob.layout, part, pk, ct, neighbours);
                 auto [best, n_evals] = search_placement(prob.layout, part, std::optional<PartKey>(pk),
                                                          evaluator, sample_config, rng);
                 RigidTransform new_dt = best->first; // search always returns a sample
