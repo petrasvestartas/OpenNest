@@ -610,9 +610,10 @@
                       </chunks>
                     </chunk>
                     <chunk name="param_output" index="5">
-                      <items count="7">
+                      <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Joints between faces that stayed together, as lines inside the flat parts.</item>
+                        <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">6081e809-5208-45d7-8172-d61c8fd474d6</item>
                         <item name="Name" type_name="gh_string" type_code="10">Creases</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Cr</item>
@@ -637,9 +638,10 @@
                       </chunks>
                     </chunk>
                     <chunk name="param_output" index="6">
-                      <items count="7">
+                      <items count="8">
                         <item name="Access" type_name="gh_int32" type_code="3">1</item>
                         <item name="Description" type_name="gh_string" type_code="10">Straight lines of the curved faces, see input Rulings.</item>
+                        <item name="Hidden" type_name="gh_bool" type_code="1">true</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">49704641-5fab-49d1-9c47-b99636e7203b</item>
                         <item name="Name" type_name="gh_string" type_code="10">Rulings</item>
                         <item name="NickName" type_name="gh_string" type_code="10">R</item>
