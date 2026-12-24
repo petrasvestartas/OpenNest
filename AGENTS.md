@@ -30,3 +30,8 @@ Keep reference-only paths out of portable production code and user interfaces.
 
 Prioritize the native C++ solver and the complete five-sheet benchmark before
 Grasshopper and UI work. Preserve unrelated local changes.
+
+# Release
+
+Publishing OpenNest, compas_nest, the MCP server, the plugins and the websites, and keeping the API the same in all languages:
+follow `.agents/skills/release/SKILL.md`. State of all packages: `python tools/release.py status`.
