@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="52" viewBox="0 0 300 52" role="img" aria-label="Support OpenNest on Ko-fi">
+<rect width="300" height="52" rx="26" fill="#d81b60"/>
+<g transform="translate(24 13)"><path d="M0 2h24v13a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8z" fill="#fff"/><path d="M24 5h2a5 5 0 0 1 0 10h-2" fill="none" stroke="#fff" stroke-width="3"/><path d="M12 17.500l-5.300-5.200a3.200 3.200 0 0 1 5.300-3.500a3.200 3.200 0 0 1 5.300 3.500z" fill="#d81b60"/></g>
+<text x="68" y="32.500" font-family="Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#fff" textLength="204" lengthAdjust="spacingAndGlyphs">Support me on Ko-fi</text>
+</svg>

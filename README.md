@@ -1,62 +1,39 @@
 # OpenNest
 
-[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/petrasvestartas)
+**Packs parts onto sheets with little waste**, for laser, CNC and water jet cutting. For Rhino, Grasshopper, Python, .NET, C++ and AI assistants.
 
-**Packs parts onto sheets with little waste.** Parts and sheets may have holes, and parts can lie inside the holes of others.
+[![Support me on Ko-fi](docs/assets/support.svg)](https://ko-fi.com/petrasvestartas)
 
-![Hexagon panels of a shell, nested on a sheet](docs/assets/home/shell_to_sheet.webp)
+![Blocks of a shell, nested inside the outline of a rhino head](docs/assets/shell_to_rhino.png)
 
-[Film](https://petrasvestartas.github.io/OpenNest/#film)
+**[Documentation and examples](https://petrasvestartas.github.io/OpenNest/)**
 
-One engine in **C++**, used from:
+## Install
 
-| | |
+| For | How |
 |---|---|
-| **Rhino, Grasshopper 1 and 2** | [Install](https://petrasvestartas.github.io/OpenNest/install/) with the Package Manager |
-| **Python** | `pip install compas_nest`, [documentation](https://petrasvestartas.github.io/compas_nest/) |
-| **.NET** | [C# API](https://petrasvestartas.github.io/OpenNest/api/csharp/) |
-| **AI assistants (MCP)** | `uvx opennest-mcp`, [guide](https://petrasvestartas.github.io/OpenNest/mcp/) |
-| **C++** | [C++ API](https://petrasvestartas.github.io/OpenNest/api/cpp/) |
+| **Rhino 8 and 9** | Command `PackageManager`, search **OpenNest** |
+| **Python** | `pip install compas_nest` |
+| **AI assistants** | See below |
+| **.NET, C++** | [C# API](https://petrasvestartas.github.io/OpenNest/api/csharp/), [C++ API](https://petrasvestartas.github.io/OpenNest/api/cpp/) |
 
-### Install for AI assistants
+### AI assistants (MCP)
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal:
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and open a new terminal.
 
-    **Windows** (PowerShell)
-    ```powershell
-    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-    ```
-    **Mac and Linux**
-    ```sh
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    ```
+    Windows: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`<br>
+    Mac, Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
 
-2. Download the solvers once (about 330 MB), the same on every system: `uvx opennest-mcp --version`
-3. Add the server, the same on every system. Then restart the program:
+2. Download the solvers once (330 MB): `uvx opennest-mcp --version`
 
-| | |
-|---|---|
-| **Claude Code** | `claude mcp add opennest -- uvx opennest-mcp` |
-| **Codex** | `codex mcp add opennest -- uvx opennest-mcp` |
-| **Antigravity** | `agy mcp add opennest uvx opennest-mcp` |
+3. Add the server:
 
-Without step 2 the first start takes too long and the assistant gives up. Claude Code adds it for the present folder; for all folders write
-`claude mcp add -s user opennest -- uvx opennest-mcp`. Windows, Mac and Linux; not on Windows or Linux with ARM processors.
+    Claude Code: `claude mcp add opennest -- uvx opennest-mcp`<br>
+    Codex: `codex mcp add opennest -- uvx opennest-mcp`<br>
+    Antigravity: `agy mcp add opennest uvx opennest-mcp`
 
-**Privacy:** the server works on your computer and sends nothing. [More](https://petrasvestartas.github.io/OpenNest/mcp_privacy/)
-
-Sheets can have any shape:
-
-![The 256 blocks of a shell, nested inside the outline of a rhino head](docs/assets/shell_to_rhino.png)
-
-Documentation: **https://petrasvestartas.github.io/OpenNest/**
+[Guide for AI assistants](https://petrasvestartas.github.io/OpenNest/mcp/)
 
 ## License
 
-OpenNest is released under the **MIT License** — see [LICENSE](LICENSE).
-
-## Credits
-
-Developed by Petras Vestartas.
-
-Builds on published nesting methods — see **[CREDITS.md](CREDITS.md)**. 
+[MIT](LICENSE), by Petras Vestartas. Built on published nesting methods: [CREDITS.md](CREDITS.md).
