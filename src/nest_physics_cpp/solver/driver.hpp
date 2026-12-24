@@ -25,13 +25,14 @@ namespace nest_physics {
 // seed gives the same layout with any number of cores (it was 75 % of them); the threads that share the attempts are
 // counted separately (worker_threads). A time budget never repeats exactly: there one attempt per thread, so that a
 // small computer still gets through its rounds.
-//   ROUND_ATTEMPTS       the general number
+//   STRIP_ATTEMPTS       strip runs of the normal mode: 12 gave no denser layouts with the same rounds, for twice the work
+//   ROUND_ATTEMPTS       all others
 //   ONE_SHEET_ATTEMPTS   where they decide about a sheet: all parts could be on one, and the first pass has not put
 //                        them there (run_strip); the global bin pack (Fit 2)
 #ifdef OPENNEST_WEB
-inline constexpr unsigned ROUND_ATTEMPTS = 1, ONE_SHEET_ATTEMPTS = 1;   // figures of the documentation: no threads
+inline constexpr unsigned STRIP_ATTEMPTS = 1, ROUND_ATTEMPTS = 1, ONE_SHEET_ATTEMPTS = 1;   // figures of the documentation
 #else
-inline constexpr unsigned ROUND_ATTEMPTS = 12, ONE_SHEET_ATTEMPTS = 24;
+inline constexpr unsigned STRIP_ATTEMPTS = 4, ROUND_ATTEMPTS = 12, ONE_SHEET_ATTEMPTS = 24;
 #endif
 inline unsigned resolve_n_workers(unsigned attempts = ROUND_ATTEMPTS) {
     if (g_n_workers_tl > 0) return g_n_workers_tl;   // fit_mode 3 portfolio thread (0 elsewhere)
@@ -337,7 +338,8 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
         // NP_EXPL_STRIKES / NP_EXPL_NOIMPR: cheaper failed widths in the strip exploration (0 = keep 3 / 200).
         if (g_expl_strikes) cfg.expl_cfg.separator_config.strike_limit = g_expl_strikes;
         if (g_expl_noimpr) cfg.expl_cfg.separator_config.iter_no_imprv_limit = g_expl_noimpr;
-        const unsigned nw = resolve_n_workers(one_sheet && (pass > 0 || stop_at_fit) ? ONE_SHEET_ATTEMPTS : ROUND_ATTEMPTS);
+        const unsigned nw = resolve_n_workers(one_sheet && (pass > 0 || stop_at_fit) ? ONE_SHEET_ATTEMPTS
+                                              : rank_cut_w > 0.0f ? ROUND_ATTEMPTS : STRIP_ATTEMPTS);
         cfg.expl_cfg.separator_config.n_workers = nw;
         cfg.cmpr_cfg.separator_config.n_workers = nw;
         Rng rng(seed + (uint64_t)pass);
