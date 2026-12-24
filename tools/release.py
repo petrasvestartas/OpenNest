@@ -29,9 +29,9 @@ def run(*args, check=True):
     return subprocess.run(args, cwd=ROOT, check=check, capture_output=True, text=True).stdout
 
 
-def get(url):
+def get(url, accept="application/json"):
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "opennest-release"}), timeout=60) as answer:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "opennest-release", "Accept": accept}), timeout=60) as answer:
             return json.loads(answer.read())
     except urllib.error.HTTPError:
         return {}
@@ -123,6 +123,8 @@ def main(args):
             print(f"Yak has all {len(PACKAGES)} packages of {version}")
         case ["pypi", name, version]:
             wait(lambda: get(f"https://pypi.org/pypi/{name}/{version}/json").get("urls"))
+            # The list that pip and uv read is a few minutes behind.
+            wait(lambda: version in get(f"https://pypi.org/simple/{name}/", "application/vnd.pypi.simple.v1+json").get("versions", []))
             print(f"PyPI has {name} {version}: {len(get(f'https://pypi.org/pypi/{name}/{version}/json')['urls'])} files")
         case ["mcp-version", version, compas]:
             mcp_version(version, compas)

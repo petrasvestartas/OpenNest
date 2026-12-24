@@ -72,7 +72,7 @@ The engines are C++ with a C interface that only grows. All others only pass val
 
 ## 3 opennest-mcp
 
-1. Wait about 10 minutes after step 2, GitHub sees new packages late.
+1. The last command of step 2 must have ended: the list that pip and uv read is up to 10 minutes behind the upload.
 2. `python tools/release.py mcp-version X.Y.Z A.B.C` with the new server version and the compas_nest of step 2 as the oldest one it takes.
 3. New options go into the tools and `guide.md` of the server. `cd mcp && uv run --group dev pytest -q`.
 4. Commit with `[skip ci]`, push, then:
