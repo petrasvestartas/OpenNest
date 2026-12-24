@@ -42,7 +42,20 @@ Also a guide (`opennest://guide`) and a prompt (`nest_this_file`).
 
 Reads DXF, SVG, session files (`.pb`) and COMPAS JSON. Writes DXF, SVG, `.pb`, JSON and PNG.
 
-Local files only, no network, no usage data. Files are overwritten only when asked. Python 3.12 or newer.
+Files are overwritten only when asked. Python 3.12 or newer.
+
+## Try it
+
+Sample drawing with 35 parts: [parts.svg](https://petrasvestartas.github.io/OpenNest/assets/mcp/drawing/parts.svg). Give its full path.
+
+- "What is in /path/to/parts.svg? Are all outlines closed?"
+- "Nest the parts of /path/to/parts.svg on sheets of 1000 x 1000 mm, 3 mm apart, and write nest.dxf beside it."
+- "Place 10 rectangles of 200 x 100 mm and 8 discs of 60 mm on a sheet of 1000 x 500 mm, 2 mm apart, and compare the solvers."
+
+## Privacy
+
+Works on your computer: no network, no usage data, your files stay where they are. The assistant sees the results.
+[Privacy](https://petrasvestartas.github.io/OpenNest/mcp_privacy/)
 
 ## Develop
 

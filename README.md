@@ -32,6 +32,8 @@ One engine in **C++**, used from:
 
 Without step 2 the first start takes too long and the assistant gives up. Windows, Mac and Linux; not on Windows or Linux with ARM processors.
 
+**Privacy:** the server works on your computer and sends nothing. [More](https://petrasvestartas.github.io/OpenNest/mcp_privacy/)
+
 Sheets can have any shape:
 
 ![The 256 blocks of a shell, nested inside the outline of a rhino head](docs/assets/shell_to_rhino.png)

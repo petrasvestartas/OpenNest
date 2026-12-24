@@ -87,7 +87,7 @@ async def test_tools_resource_prompt():
         for name, tool in tools.items():
             writes = name in ("nest", "pack_rows")
             assert tool.annotations.read_only_hint is not writes and tool.annotations.open_world_hint is False
-            assert not writes or tool.annotations.destructive_hint is True
+            assert tool.annotations.destructive_hint is writes
             assert tool.title and tool.output_schema
             assert ("output_files" in tool.input_schema["properties"]) is writes
             assert all("description" in p for p in tool.input_schema["properties"].values())
