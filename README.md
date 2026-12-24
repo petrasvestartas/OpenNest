@@ -20,9 +20,19 @@ One engine in **C++**, used from:
 
 ### Install for AI assistants
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
-2. Download the solvers once (about 330 MB): `uvx opennest-mcp --version`
-3. Add the server:
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal:
+
+    **Windows** (PowerShell)
+    ```powershell
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    ```
+    **Mac and Linux**
+    ```sh
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    ```
+
+2. Download the solvers once (about 330 MB), the same on every system: `uvx opennest-mcp --version`
+3. Add the server, the same on every system. Then restart the program:
 
 | | |
 |---|---|
@@ -30,7 +40,8 @@ One engine in **C++**, used from:
 | **Codex** | `codex mcp add opennest -- uvx opennest-mcp` |
 | **Antigravity** | `agy mcp add opennest uvx opennest-mcp` |
 
-Without step 2 the first start takes too long and the assistant gives up. Windows, Mac and Linux; not on Windows or Linux with ARM processors.
+Without step 2 the first start takes too long and the assistant gives up. Claude Code adds it for the present folder; for all folders write
+`claude mcp add -s user opennest -- uvx opennest-mcp`. Windows, Mac and Linux; not on Windows or Linux with ARM processors.
 
 **Privacy:** the server works on your computer and sends nothing. [More](https://petrasvestartas.github.io/OpenNest/mcp_privacy/)
 

@@ -8,17 +8,35 @@ A drawing goes in, a layout comes out: [parts.svg](assets/mcp/drawing/parts.svg)
 
 ## Install
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this once. It downloads the solvers (about 330 MB); without it the assistant gives up at the first start:
+**1.** Install [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
+=== "Windows"
+
+    ```powershell
+    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    ```
+
+=== "Mac and Linux"
+
+    ```sh
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    ```
+
+**2.** Open a new terminal and download the solvers once (about 330 MB). Without it the assistant gives up at the first start:
 
 ```sh
 uvx opennest-mcp --version
 ```
+
+**3.** Add the server. The commands are the same on Windows, Mac and Linux:
 
 === "Claude Code"
 
     ```sh
     claude mcp add opennest -- uvx opennest-mcp
     ```
+
+    For all folders, not only the present one: `claude mcp add -s user opennest -- uvx opennest-mcp`
 
     **Check it:** `claude mcp list` shows `opennest` as connected.
 
