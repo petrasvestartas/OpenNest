@@ -1,12 +1,9 @@
 ﻿using System;
-using System.CodeDom.Compiler;
 using System.Collections.Generic;
 using Grasshopper;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
 using Grasshopper.Kernel.Types;
-using Grasshopper.Kernel.Types.Transforms;
-using Rhino.Geometry;
 
 namespace opennest_2
 {
@@ -33,134 +30,6 @@ namespace opennest_2
             pManager.AddParameter(geometryAsGuid, "Geometry as guid", "G", "Referenced geometry as guid (can be mesh, brep, curves in one list)", GH_ParamAccess.tree);
         }
 
-        public Tuple<Brep[], Dictionary<int, List<Guid>>> SortGuidsByPlanarCurves(List<Guid> guids, double tol)
-        {
-            var TxtInput = new Dictionary<int, Tuple<Point3d, string>>();
-            var crvsInput = new Dictionary<int, Curve>();
-            var ptsInput = new Dictionary<int, Point3d>();
-            var meshesInput = new Dictionary<int, Mesh>();
-            var brepsInput = new Dictionary<int, Brep>();
-
-            //Identify object types
-            int id = 0;
-            foreach (var g in guids)
-            {
-                GeometryBase rhino_obj = Rhino.RhinoDoc.ActiveDoc?.Objects.Find(g)?.Geometry;
-                if (rhino_obj == null)
-                {
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Object " + id + " is not in the Rhino document and was left out.");
-                    id++;
-                    continue;
-                }
-                string objectType = rhino_obj.ObjectType.ToString();
-
-                //Rhino.RhinoApp.WriteLine("Uknown type: " + objectType.ToString());
-
-                switch (objectType)
-                {
-                    case ("Annotation"):
-                        TextEntity textObj = rhino_obj as TextEntity;
-                        if (textObj != null) TxtInput.Add(id, new Tuple<Point3d, string>(textObj.Plane.Origin, textObj.Text));
-                        break;
-
-                    case ("TextDot"):
-                        TextDot textDotObj = rhino_obj as TextDot;
-                        TxtInput.Add(id, new Tuple<Point3d, string>(textDotObj.Point, textDotObj.Text));
-
-                        break;
-
-                    case ("Curve"):
-                        Curve curve = rhino_obj as Curve;
-                        //if (curve.IsPolyline()) {
-                        crvsInput.Add(id, curve);
-                        //}
-                        break;
-
-                    case ("Point"):
-                        Rhino.Geometry.Point p = rhino_obj as Rhino.Geometry.Point;
-                        ptsInput.Add(id, p.Location);
-                        break;
-
-                    case ("Mesh"):
-                        Mesh m = rhino_obj as Mesh;
-                        meshesInput.Add(id, m);
-                        break;
-
-                    case ("Brep"):
-                        Brep b = rhino_obj as Brep;
-                        brepsInput.Add(id, b);
-                        break;
-
-                    case ("Extrusion"):
-                        Extrusion e = rhino_obj as Extrusion;
-                        brepsInput.Add(id, e.ToBrep());
-                        break;
-
-                    default:
-                        Rhino.RhinoApp.WriteLine("Uknown type: " + objectType.ToString());
-                        break;
-                }
-
-                id++;
-            }
-
-            //Joints Curves
-            var crvClosed = new List<Curve>();
-
-            foreach (var c in crvsInput)
-            {
-                c.Value.Domain = new Interval(0, 1);
-                if (c.Value.IsClosed)
-                {
-                    if (c.Value.IsPolyline())
-                    {
-                        crvClosed.Add(c.Value);
-                    }
-                }
-            }
-
-            //Create planar breps
-            // Curved outlines are used only when there are no straight-sided ones: beside those, a circle is a marking.
-            if (crvClosed.Count == 0)
-                foreach (var c in crvsInput)
-                    if (c.Value.IsClosed) crvClosed.Add(c.Value);
-            Brep[] breps = crvClosed.Count == 0 ? null : Brep.CreatePlanarBreps(crvClosed, nest_rhino_lib.outline_input.tolerance());
-            if (breps == null)
-            {
-                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No closed planar outline among the objects.");
-                breps = new Brep[0];
-            }
-
-            var guidsTree = new Dictionary<int, List<Guid>>();
-            for (int i = 0; i < breps.Length; i++) guidsTree.Add(i, new List<Guid>());
-
-            // Every object goes to the first outline it lies on: curves, then texts, points, meshes and breps.
-            var lookup = new nest_rhino_lib.brep_lookup(breps, tol);
-            Action<int, Point3d> assign = (key, point) =>
-            {
-                int brep = lookup.first_at(point);
-                if (brep >= 0) guidsTree[brep].Add(guids[key]);
-            };
-            foreach (var c in crvsInput) assign(c.Key, c.Value.PointAt(0.5));
-            foreach (var c in TxtInput) assign(c.Key, c.Value.Item1);
-            foreach (var c in ptsInput) assign(c.Key, c.Value);
-            foreach (var c in meshesInput) assign(c.Key, c.Value.Vertices[0]);
-            foreach (var c in brepsInput) assign(c.Key, c.Value.GetBoundingBox(true).PointAt(0.5, 0.5, 0));
-
-            return new Tuple<Brep[], Dictionary<int, List<Guid>>>(breps, guidsTree);
-        }
-
-        public DataTree<T> DictioryToTree<T>(Dictionary<int, List<T>> list, int iteration = 0)
-        {
-            DataTree<T> tree = new DataTree<T>();
-
-            foreach (var a in list)
-            {
-                tree.AddRange(a.Value, new GH_Path(a.Key));
-            }
-            return tree;
-        }
-
         protected override void SolveInstance(IGH_DataAccess DA) {
             try {
                 // Input
@@ -173,13 +42,20 @@ namespace opennest_2
                 List<Guid> guids = new List<Guid>();
                 foreach (GH_Guid goo in tree.AllData(true))
                     guids.Add(goo.Value);
+                var geometry = guids.ConvertAll(g => Rhino.RhinoDoc.ActiveDoc?.Objects.Find(g)?.Geometry);
+                for (int i = 0; i < guids.Count; i++)
+                    if (geometry[i] == null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Object " + i + " is not in the Rhino document and was left out.");
 
-                var data = SortGuidsByPlanarCurves(guids, tol);
+                var parts = new nest_rhino_lib.objects_by_part(geometry, tol);
+                foreach (int i in parts.unknown)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Object " + i + " is a " + geometry[i].ObjectType + " and was left out.");
+                if (parts.breps.Length == 0)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No closed planar outline among the objects.");
 
-                //B = breps;
-                //G = guidsTree;
-                DA.SetDataList(0, data.Item1);
-                DA.SetDataTree(1, DictioryToTree(data.Item2));
+                var ids = new DataTree<Guid>();
+                for (int i = 0; i < parts.breps.Length; i++) ids.AddRange(parts.objects[i].ConvertAll(k => guids[k]), new GH_Path(i));
+                DA.SetDataList(0, parts.breps);
+                DA.SetDataTree(1, ids);
             } catch (Exception e) {
                 Rhino.RhinoApp.WriteLine(e.ToString());
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, e.Message);

@@ -33,7 +33,7 @@ namespace opennest_gh2.components
                 "N > 0 = THIS part may only use N orientations (360/N degree steps).\n" +
                 "1 = fixed, no rotation (e.g. grain direction).",
                 Access.Tree, Requirement.MayBeMissing).Set(0);
-            inputs.AddGeneric("Guid", "G", "Referenced geometry as guid (mesh, brep, curves); one branch per part.", Access.Tree);
+            inputs.AddGeneric("Guid", "G", "Objects of the Rhino document, referenced as geometry or as ids; one branch per part.", Access.Tree);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
@@ -46,12 +46,13 @@ namespace opennest_gh2.components
 
         protected override void Process(IDataAccess access)
         {
-            if (!NestGh2Util.Tree(access, 6, out Tree<Guid> tree) || tree.LeafCount == 0) { access.AddWarning("No guids", "Connect referenced object ids."); return; }
+            if (!NestGh2Util.Ids(access, 6, out Tree<Guid> tree)) { access.AddWarning("No guids", "Connect objects that are referenced from Rhino, or their ids."); return; }
             tree.ToArrays(out Guid[][] parts);
 
             var found = nest_rhino_lib.nest_geo_util.guid_to_nest_geo(parts.ToList(), NestGh2Util.First(access, 0, "") ?? "",
                 NestGh2Util.All<int>(access, 1).Select(c => Math.Max(1, c)).ToList(), NestGh2Util.All<double>(access, 2), NestGh2Util.All<int>(access, 5));
-            if (found.missing_objects > 0) access.AddWarning("Objects left out", found.missing_objects + " object(s) are not in the Rhino document (deleted, or from another file) and were left out.");
+            int noId = tree.AllItems.Count(id => id == Guid.Empty);
+            NestGh2Util.WarnMissing(access, noId, found.missing_objects - noId);
             access.Solution.Token.ThrowIfCancellationRequested();
 
             var geometry = found.duplicate();   // the geometry itself belongs to the Rhino document

@@ -81,6 +81,10 @@ internal static class Program
                 .Concat(Late(code, "access\\.Set\\w+(?:<[^>]*>)?|access\\.AccessOut", saved.Outputs, "OutputCount")).Select(p => saved.Class + ": " + p);
         }).Concat(new[] { "Tree", "Items" }.Where(name => !Regex.IsMatch(source["NestGh2Util"], " " + name + "<T>\\(IDataAccess[^)]*\\)\\s*\\{[^}]*?!Has\\(access, input\\)")).Select(name => "NestGh2Util." + name + " does not ask whether the input exists")));
 
+        // Geometry referenced from Rhino has its id as meta data, so a plain Guid of an input misses it.
+        Check("ids of Rhino objects are read from the meta data too", source.SelectMany(f => Regex.Matches(f.Value, "(?:access\\.Get\\w+|NestGh2Util\\.(?:Tree|Items|All|First))(?:<Guid>)?\\([^;\\n]*?(?:out (?:Tree<|Pear<)?Guid\\b)|(?:All|Items|First)<Guid>")
+            .Select(m => f.Key + ": " + m.Value)));
+
         // ---- opening .gh files ----
         var oldIds = oldSource.Where(f => f.Value.Contains("ComponentGuid"))
             .ToDictionary(f => f.Key, f => Regex.Match(f.Value.Substring(f.Value.IndexOf("ComponentGuid")), Guid).Value.ToLowerInvariant());

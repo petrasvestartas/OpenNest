@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Grasshopper2.Components;
 using Grasshopper2.Data;
+using Grasshopper2.Data.Meta;
 using Grasshopper2.Parameters;
 using Rhino.Geometry;
 
@@ -27,6 +29,34 @@ namespace opennest_gh2.components
             if (access.AccessIn(input) == Access.Tree) return access.GetTree(input, out tree) && tree != null;
             tree = access.GetPears(input, out Pear<T>[] pears) && pears != null && pears.Length > 0 ? Garden.TreeFromPears(pears) : null;
             return tree != null;
+        }
+
+        // The ids of Rhino objects. Geometry referenced in Grasshopper 2 carries its id as meta data: Id where the reference is
+        // stored, IdOrigin in all data that reach a component. A Guid is taken as it is. An item with neither gives Guid.Empty.
+        public static bool Ids(IDataAccess access, int input, out Tree<Guid> ids)
+        {
+            ids = null;
+            if (!Has(access, input)) return false;
+            ITree tree;
+            if (access.AccessIn(input) == Access.Tree) { if (!access.GetITree(input, out tree)) return false; }
+            else tree = access.GetIPears(input, out IPear[] pears) && pears.Length > 0 ? Garden.ITreeFromIPears(pears) : null;
+            if (tree == null || tree.LeafCount == 0) return false;
+            ids = tree.ConvertPears(pear => Garden.Pear(Id(pear), null), Garden.Pear(Guid.Empty, null), access.Solution.Token);
+            return true;
+        }
+
+        private static Guid Id(IPear pear)
+        {
+            if (pear.Item is Guid id) return id;
+            if (pear.Item is string text && Guid.TryParse(text, out id)) return id;
+            if (pear.Meta == null) return Guid.Empty;
+            return pear.Meta.HasReferenceId(out id) || pear.Meta.Get(StandardNames.Rhino.IdOrigin, out id) ? id : Guid.Empty;
+        }
+
+        public static void WarnMissing(IDataAccess access, int withoutId, int notInDocument)
+        {
+            if (withoutId > 0) access.AddWarning("Objects without id", withoutId + " object(s) are not referenced from Rhino and were left out.");
+            if (notInDocument > 0) access.AddWarning("Objects left out", notInDocument + " object(s) are not in the Rhino document (deleted, or from another file) and were left out.");
         }
 
         public static T First<T>(IDataAccess access, int input, T fallback)

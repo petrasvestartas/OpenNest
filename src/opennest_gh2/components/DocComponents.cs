@@ -90,7 +90,9 @@ namespace opennest_gh2.components
         {
             access.GetItem(2, out bool run);
             if (!run) return;
-            if (!access.GetItem(0, out Guid id) || id == Guid.Empty) { access.AddWarning("No guid", "Connect a referenced object id."); return; }
+            Guid id = NestGh2Util.Ids(access, 0, out Tree<Guid> tree) ? tree.AllItems.First() : Guid.Empty;
+            if (id == Guid.Empty) { access.AddWarning("No guid", "Connect an object that is referenced from Rhino, or its id."); return; }
+            if (RhinoDoc.ActiveDoc?.Objects.Find(id) == null) { access.AddWarning("Object missing", "The object is not in the Rhino document (deleted, or from another file)."); return; }
             if (access.GetItem(1, out Transform move)) access.CustomData.Add((id, move));
         }
 
@@ -122,37 +124,30 @@ namespace opennest_gh2.components
 
         protected override void AddInputs(InputAdder inputs)
         {
-            inputs.AddGeneric("Geometry as guid", "G", "Referenced geometry as guid (mesh, brep, curves).", Access.Tree);
+            inputs.AddGeneric("Geometry as guid", "G", "Objects of the Rhino document, referenced as geometry or as ids: curves, texts, points, meshes, Breps.", Access.Tree);
             inputs.AddNumber("Tolerance", "T", "Tolerance for deciding whether an object lies in the plane of a part (model units).", Access.Item, Requirement.MayBeMissing).Set(0.01);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
             outputs.AddGeneric("Breps", "B", "Planar Breps.", Access.Twig);
-            outputs.AddGeneric("Geometry as guid", "G", "Referenced ids grouped per brep.", Access.Twig);
+            outputs.AddGeneric("Geometry as guid", "G", "Ids of the objects on each Brep, one branch per Brep.", Access.Tree);
         }
 
         protected override void Process(IDataAccess access)
         {
-            if (!NestGh2Util.Tree(access, 0, out Tree<Guid> tree) || tree.LeafCount == 0) return;
+            if (!NestGh2Util.Ids(access, 0, out Tree<Guid> tree)) return;
             access.GetItem(1, out double tolerance);
             if (tolerance <= 0) tolerance = 0.01;
 
-            var curves = new List<(Guid Id, Curve Curve)>();
-            foreach (var id in tree.NonNullItems)
-                if (RhinoDoc.ActiveDoc?.Objects.Find(id)?.Geometry is Curve curve) curves.Add((id, curve.DuplicateCurve()));
+            Guid[] ids = tree.AllItems.ToArray();
+            var geometry = ids.Select(id => RhinoDoc.ActiveDoc?.Objects.Find(id)?.Geometry).ToArray();
+            NestGh2Util.WarnMissing(access, ids.Count(id => id == Guid.Empty), geometry.Where((g, i) => g == null && ids[i] != Guid.Empty).Count());
 
-            var outlines = curves.Select(c => c.Curve).Where(c => c.IsClosed && c.IsPolyline()).ToList();
-            var breps = (outlines.Count == 0 ? null : Brep.CreatePlanarBreps(outlines, tolerance)) ?? new Brep[0];
-            var ids = new List<Guid>();
-            foreach (var brep in breps)
-            {
-                access.Solution.Token.ThrowIfCancellationRequested();
-                var inside = curves.Where(c => { var p = c.Curve.PointAt(c.Curve.Domain.Mid); return brep.ClosestPoint(p).DistanceTo(p) < tolerance; }).ToList();
-                ids.AddRange(inside.Select(c => c.Id));
-                curves = curves.Except(inside).ToList();   // each object belongs to one brep
-            }
-            access.SetTwig(0, breps);
-            access.SetTwig(1, ids.ToArray());
+            var parts = new nest_rhino_lib.objects_by_part(geometry, tolerance);
+            if (parts.unknown.Count > 0) access.AddWarning("Objects left out", parts.unknown.Count + " object(s) are not curves, texts, points, meshes or Breps and were left out.");
+            if (parts.breps.Length == 0) { access.AddError("No outline", "No closed planar outline among the objects."); return; }
+            access.SetTwig(0, parts.breps);
+            NestGh2Util.SetTree(access, 1, Garden.TreeFromUnchecked(parts.breps.Select((b, i) => new Grasshopper2.Data.Path(i)), parts.objects.Select(o => Garden.TwigFromList(o.Select(i => ids[i])))));
         }
     }
 

@@ -7,6 +7,12 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- Rhino Objects in Grasshopper 2 gives the same as in Grasshopper 1: also texts, dots, points, meshes, Breps and extrusions, one branch
+  of ids per part. Before, it gave only the curves, in one list; files saved with an older version keep the list, now with all objects.
+- Rhino Objects, Geometry (Rhino) and Transform Object in Grasshopper 2 take geometry that is referenced from Rhino, not only ids.
+  Objects without an id, or no longer in the Rhino document, are named in a warning.
+
 ## [2.109.2.0] - 2026-12-24
 - OpenNestCollision: with sheets of a curved outline and more parts than fit, the solver could stop with an error and place nothing.
   It now places what fits.
