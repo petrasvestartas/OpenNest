@@ -1,0 +1,2 @@
+# C++ parts of a source file; GitHub takes .inc for another language
+*.inc linguist-language=C++
