@@ -32,7 +32,7 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. The solver also tries angles that line up a part's longest edge, so 1 does not keep parts as drawn. The command has no limit per part; for a fixed grain direction use the Grasshopper component [Geometry](../components/geometry.md). |
+| **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. The solver also tries angles that line up a part's longest edge, but with 1 parts are not turned. The command has no limit per part; for a fixed grain direction use the Grasshopper component [Geometry](../components/geometry.md). |
 | **Placement** | Gravity | How parts are pulled together. Box: smallest bounding rectangle. Gravity: compact towards one side. Squeeze: smallest convex hull. BottomLeft: every part as far left as possible, then as low as possible. |
 | **Spacing** | 0 | Gap kept between placed parts and from the sheet edge (model units). |
 | **Seed** | 30 | Random seed (same seed = same result). |

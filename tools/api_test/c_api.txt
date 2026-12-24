@@ -29,6 +29,9 @@ nfp_nest: int on_inscribed_circle(int outline_count, const int* point_counts, co
 nfp_nest: int on_frame_keepouts(int n, const double* xy, int max_out, int* out_counts, double* out_xy)
 nfp_nest: int on_sheet_grid(int source_count, const double* widths, const double* heights, double gap_x, int row_count_count, const int* row_counts, int count, double* out_dx, double* out_dy)
 nfp_nest: int on_sheet_copies(double part_area, double sheet_area)
+nfp_nest: int on_sheet_supply(int sheet_count, const double* sheet_boxes, const double* sheet_fill, int part_count, const double* part_boxes, const int* copies, int strict, int at_least, int* out_expected)
+nfp_nest: int on_sheet_grid_clear(int source_count, const double* widths, const double* heights, double gap_x, int row_count_count, const int* row_counts, int count, double* out_dx, double* out_dy)
+nfp_nest: int on_sheet_places(int kept, int source_count, const on_sheet_source* sources, const int* row_counts, const int* ring_sizes, const double* xy, int max_out, double* out_moves)
 nfp_nest: int on_overflow_row(const double* sheets_box, int count, const double* part_boxes, double* out_moves)
 nfp_nest: int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut_p, int* out_cut_q)
 nfp_nest: int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz)
@@ -38,6 +41,7 @@ nfp_nest: void on_nest_destroy(on_nest* job)
 nfp_nest: const char* on_nest_error(on_nest* job)
 nfp_nest: int on_batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local)
 nfp_nest: int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz)
+nfp_nest: int on_nest_add_spare_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz)
 nfp_nest: int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies, int rotations, int rank)
 nfp_nest: int on_nest_solve_nfp(on_nest* job, const on_nfp_settings* settings)
 nfp_nest: void on_nest_stop(on_nest* job)
@@ -148,6 +152,14 @@ struct on_sampling: int max_divisions
 struct on_sampling: int sagitta_probes
 struct on_sampling: int escape_probes_per_chord
 struct on_sampling: int escape_seed_intervals
+struct on_sheet_source: int offcuts
+struct on_sheet_source: int sheets
+struct on_sheet_source: int count
+struct on_sheet_source: int as_drawn
+struct on_sheet_source: double gap_x
+struct on_sheet_source: double gap_y
+struct on_sheet_source: int row_count_count
+struct on_sheet_source: int reserved
 struct on_placement: double m00
 struct on_placement: double m01
 struct on_placement: double m10

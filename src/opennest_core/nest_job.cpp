@@ -220,7 +220,8 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
         const Point3& first = group.rings[0][0];
         in.part_sizes.push_back(append_open(group.rings[0], first, in.part_xy));
         in.quantities.push_back(group.copies);
-        in.rotations.push_back(std::max(0, group.rotations));
+        // One step means not turned, not even to the directions of a part's own edges (smartRotations).
+        in.rotations.push_back(group.rotations > 0 ? group.rotations : settings.rotations == 1 ? 1 : 0);
         in.hole_counts.push_back(static_cast<int>(group.rings.size()) - 1);
         for (size_t h = 1; h < group.rings.size(); h++)
             in.hole_sizes.push_back(append_open(group.rings[h], first, in.hole_xy));

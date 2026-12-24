@@ -615,6 +615,18 @@ def nfp():
         job.solve(rotations=8)
         check(job.result()[1] == [-1], f"length {length}, rotation limit {limit}: stays unplaced")
 
+    # Rotations 1: no part is turned, also not one drawn tilted, a pair of triangles or a part that fits in no other way.
+    def turned(points, angle):
+        c, s = math.cos(angle), math.sin(angle)
+        return [(c * x - s * y, s * x + c * y, 0) for x, y in points]
+    shapes = [turned(((0, 0), (95, 0), (95, 40), (0, 40), (0, 0)), 0.5), turned(((0, 0), (80, 0), (0, 60), (0, 0)), 0.2), turned(((0, 0), (70, 0), (70, 20), (20, 20), (20, 60), (0, 60), (0, 0)), 1.1)]
+    for rotations in (1, 4):
+        job = Job([[[rect(0, 0, 300, 200)]] * 4], [(0, [s], 5, 0, i) for i, s in enumerate(shapes)] + [(0, [turned(((0, 0), (290, 0), (290, 95), (0, 95), (0, 0)), 0.5)], 1, 0, 3)])
+        job.solve(rotations=rotations, tidy=3)
+        _, sheet, at = job.result()
+        kept = all(abs(a[0] - 1) < 1e-9 and abs(a[2]) < 1e-9 for a in at)
+        check(kept is (rotations == 1) and (sheet[-1] < 0) is (rotations == 1) and min(sheet[:-1]) >= 0, f"rotations {rotations}: parts drawn tilted are {'not ' if kept else ''}turned")
+
     # Packing 3 is Bottom Left, no longer the same as 2 (Squeeze).
     layouts = {}
     for placement in (2, 3):

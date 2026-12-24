@@ -35,9 +35,9 @@ GRASSHOPPER = "The Grasshopper components always do this; there is no input for 
 
 OPTIONS = [
     # ---- NFP: OpenNest1 and OpenNest2 ----
-    row(N, "Rotations", "Steps of a full turn, 1 to 3600. Python: exactly these angles. Elsewhere the directions of a part's own edges are tried as well; "
+    row(N, "Rotations", "Steps of a full turn, 1 to 3600, 1 = not turned. Python: exactly these angles. Elsewhere, above 1, the directions of a part's own edges are tried as well; "
         "`nesting`, `Nesting` and MCP then hold the number as a limit for every part. 0 (C++ `nesting`, C#) or None (MCP) = the solver decides.",
-        "trap", "4 or 8 steps. In Grasshopper and the Rhino command 1 does not keep a part as drawn, in C#, Python and MCP it does.",
+        "harmless", "4 or 8 steps.",
         c="NfpParams.rotations", cpp="rotations=4", small="rotations=4", cs="Rotations=4", py="rotations=8", gh="num_of_rotations=4", gh1="Rotations=4", rhino="s_nfpRot=8", mcp="rotations=None"),
     row(N, "Placement", "0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left", "intended", "MCP and the simple C++ struct use 1.",
         c="NfpParams.placementType", cpp="placement=1", cs="Placement=1", py="placement_type=1", gh="placement_type=1", gh1="Placement=1", rhino="s_nfpPlace=1"),
@@ -59,7 +59,7 @@ OPTIONS = [
         c="NfpParams.curveTolerance", small="curve_tolerance=0.3", py="curve_tolerance=0.3", gh1="Tolerance=0.1"),
     row(N, "Thin outlines", "Circles and free curves are searched with fewer points", "intended", GRASSHOPPER + " On in C# and C++ `nesting`. Off in Python so that layouts stay as they were.",
         c="NfpOptions.thinOutlines", py="thin_outlines=False"),
-    row(N, "Angles of the own edges", "The directions of the edges of a part are tried as well", "harmless", "On everywhere but in Python and the simple C++ struct, there without an option.",
+    row(N, "Angles of the own edges", "The directions of the edges of a part are tried as well", "harmless", "On everywhere but in Python and the simple C++ struct, there without an option. Never with Rotations 1.",
         c="NfpParams.smartRotations", py="smart_rotations=False"),
     row(N, "Threads", "Mode 0: one thread, mode 1: several", "intended", "MCP sets the number of threads. The number does not change the layout.",
         c="NfpParams.useParallel", py="use_parallel=True", mcp="threads=2"),

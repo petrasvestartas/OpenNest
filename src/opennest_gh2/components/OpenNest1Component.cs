@@ -27,7 +27,7 @@ namespace opennest_gh2.components
             inputs.AddNumber("Spacing", "Spacing", "Gap to keep between placed parts AND from the sheet edge.\nApplied as a nesting offset directly to the parts and sheets (this component takes raw curves, not nest_geo/nest_sheets), so it stands in for the Geometry/Sheets Offset inputs. The ORIGINAL geometry is still what gets output.", Access.Item, Requirement.MayBeMissing).Set(1.0);
             inputs.AddInteger("Placement", "Placement", "0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left: every part as far left as possible, then as low as possible.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddNumber("Tolerance", "Tolerance", "0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay.", Access.Item, Requirement.MayBeMissing).Set(0.1);
-            inputs.AddInteger("Rotations", "Rotations", "Orientation angles per part.", Access.Item, Requirement.MayBeMissing).Set(4);
+            inputs.AddInteger("Rotations", "Rotations", "Orientation angles per part. 1 = parts are not turned.", Access.Item, Requirement.MayBeMissing).Set(4);
             inputs.AddInteger("Iterations", "Iterations", "GA generations to evolve.", Access.Item, Requirement.MayBeMissing).Set(6);
             inputs.AddInteger("Seed", "Seed", "Random seed.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddBoolean("Reset", "Reset", "Set true to clear the outputs.", Access.Item, Requirement.MayBeMissing).Set(false);
