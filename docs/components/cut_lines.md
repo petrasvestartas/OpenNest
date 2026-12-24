@@ -44,14 +44,14 @@ OpenNest2 or OpenNestConstructive: their parts touch exactly. Length saved, mean
 
 | Parts | OpenNest2 | OpenNestConstructive | OpenNestCollision |
 | --- | --- | --- | --- |
-| Rectangles | 50.1 % (50.1 to 50.1) | 52.8 % (51.5 to 53.9) | 43.4 % (35.5 to 47.2) |
-| Notched | 36.0 % (35.0 to 36.9) | 34.2 % (32.6 to 36.2) | 18.7 % (14.6 to 28.6) |
-| Frames | 32.4 % (32.1 to 32.4) | 30.7 % (28.2 to 31.6) | 16.9 % (9.6 to 27.5) |
-| Mixed | 31.2 % (29.4 to 32.6) | 26.8 % (24.3 to 29.6) | 13.1 % (2.3 to 19.8) |
-| Triangles | 31.0 % (25.0 to 39.3) | 30.0 % (26.0 to 34.0) | 12.1 % (5.5 to 20.5) |
-| Curved | 0.5 % (0.3 to 0.8) | 0.5 % (0.2 to 0.8) | 0.1 % (0.0 to 0.2) |
+| Rectangles | 35.2 % (35.2 to 35.2) | 34.8 % (33.0 to 36.8) | 31.3 % (23.1 to 35.8) |
+| Notched | 25.0 % (24.0 to 25.6) | 21.5 % (20.0 to 22.7) | 10.2 % (4.5 to 17.1) |
+| Frames | 23.4 % (23.3 to 23.4) | 21.2 % (18.6 to 23.9) | 11.0 % (6.3 to 19.0) |
+| Mixed | 18.7 % (16.5 to 20.3) | 16.3 % (15.1 to 17.4) | 6.7 % (0.7 to 11.3) |
+| Triangles | 21.8 % (17.6 to 33.0) | 20.0 % (14.1 to 22.9) | 4.4 % (0.7 to 13.8) |
+| Curved | 0.1 % (0.1 to 0.4) | 0.2 % (0.0 to 0.6) | 0.0 % (0.0 to 0.1) |
 
-Gap 0. Curved parts share almost nothing. For the jobs see [Which solver?](which_solver.md)
+Gap 0. Two parts share an edge, so half of the length is the most that can be saved. Curved parts share almost nothing. For the jobs see [Which solver?](which_solver.md)
 
 In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](../api/cpp/13_cut_lines.md) and [C#](../api/csharp/13_cut_lines.md).
 
