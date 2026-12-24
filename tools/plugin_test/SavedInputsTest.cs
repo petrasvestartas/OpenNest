@@ -46,10 +46,10 @@ internal static class SavedInputsTest
     }
 
     // Inputs and outputs that came later: Grasshopper would tell the user about missing chunks.
-    public static bool NestReport(string root)
+    public static bool NestReport(string root, string older_files)
     {
         int older = 0, wrong = 0;
-        foreach (string path in Directory.GetFiles(root, "*.ghx", SearchOption.AllDirectories))
+        foreach (string path in Directory.GetFiles(root, "*.ghx", SearchOption.AllDirectories).Concat(Directory.GetFiles(older_files, "*.ghx")))
         {
             var archive = new GH_Archive();
             if (!archive.Deserialize_Xml(WithoutBitmaps(path))) throw new Exception("cannot read " + path);
