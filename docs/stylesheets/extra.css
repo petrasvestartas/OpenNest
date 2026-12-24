@@ -394,13 +394,16 @@ a[href*="ko-fi.com"] img:hover {
   .md-typeset .tiles a { grid-template-rows: auto 1fr; }
 }
 
-/* First page. The film is one full screen below the header; upright screens get the upright film. Until it plays, and without
-   a connection, its first picture stands there. */
+/* First page. The film runs from edge to edge and fills the screen below the header; upright screens get the upright film. In a
+   low window its empty margin is cut a little above and below, never a text. Its first picture stands there until it plays. */
 .md-typeset .film {
-  display: block; width: 100vw; max-width: none; height: calc(100vh - 2.4rem); height: calc(100svh - 2.4rem); margin: 0 0 0 calc(50% - 50vw);
-  object-fit: contain; background: #e7e7e7 url(../assets/opennest_film.webp) center / contain no-repeat;
+  --high: calc(100vh - 2.4rem); --least: 51.6vw;
+  display: block; width: 100vw; max-width: none; height: max(var(--high), var(--least)); margin: 0 0 0 calc(50% - 50vw);
+  object-fit: cover; background: #e6e6e6 url(../assets/opennest_film.webp) center / cover no-repeat;
 }
-@media (orientation: portrait) { .md-typeset .film { background-image: url(../assets/opennest_film_upright.webp); } }
+@supports (height: 100svh) { .md-typeset .film { --high: calc(100svh - 2.4rem); } }
+@media (orientation: portrait) { .md-typeset .film { --least: 140vw; background-image: url(../assets/opennest_film_upright.webp); } }
+@media (orientation: landscape) and (max-aspect-ratio: 5/3), (max-aspect-ratio: 1/2) { .md-typeset .film { object-fit: contain; background-size: contain; } }
 .md-main:has(.film) { overflow-x: clip; }
 .md-main__inner:has(.film) { margin-top: 0; }
 .md-content__inner:has(.film) { padding-top: 0; }
