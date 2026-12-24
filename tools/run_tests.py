@@ -97,7 +97,7 @@ def tests(full, base):
         needs = [m for m in ("numpy", "shapely") if m in source]
         needs += ["rhino3dm"] if file.stem == "test_bench_geom" else []
         yield "bench3dm, " + file.stem[5:], [[*PY, str(file)]], \
-            {"test_engines": ["nfp", "physics"], "test_multisheet": ["physics"], "test_np_failures": ["physics"]}.get(file.stem, []), needs
+            {"test_engines": ["nfp", "physics"], "test_bench": ["nfp", "physics", "constructive"], "test_multisheet": ["physics"], "test_np_failures": ["physics"]}.get(file.stem, []), needs
     if base:
         yield "nfp layouts as in the base", [[*order, "--only", "off", "--base", str(built("nfp", "nfp_nest" + LIB, True))]], \
             ["nfp"], []
