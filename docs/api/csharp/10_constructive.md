@@ -1,6 +1,6 @@
 # 10 · Constructive
 
-Nest part by part on equal rectangular sheets, only with the angles you list.
+`nc_solve` nests part by part on equal rectangular sheets, only with the angles you list. Sheets of any shape: [`Nesting`](14_all_solvers.md).
 
 Project: [Download `10_constructive.zip`](downloads/10_constructive.zip) — Windows `run.bat`, macOS/Linux `./run.command`.
 

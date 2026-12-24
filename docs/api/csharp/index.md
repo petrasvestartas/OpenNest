@@ -28,7 +28,7 @@ next to it. In Rhino the class is in `opennest_2.gha` (namespace `OpenNestCore`)
 | 07 | [Pack (distance)](07_pack_distance.md) | Parts in rows of a given width, without nesting. |
 | 08 | [Text (font)](08_text.md) | Text as single lines for engraving. |
 | 09 | [Multi-sheet](09_multi_sheet.md) | Several sheets with OpenNestCollision: the four values of `fit_mode`, and the check for overlaps. |
-| 10 | [Constructive](10_constructive.md) | Nest part by part on equal rectangular sheets, only with the angles you list. |
+| 10 | [Constructive](10_constructive.md) | `nc_solve`: equal rectangular sheets, only the angles you list. |
 | 11 | [3D nesting](11_nest_3d.md) | Pack meshes into a box. |
 | 12 | [Rotation limits and fixed order](12_rotation_and_order.md) | A rotation limit per part, and the order of the parts: off, loose or strict. |
 | 13 | [Zero distance and common cut lines](13_cut_lines.md) | Parts without a gap: a line that two parts share is cut once. |
