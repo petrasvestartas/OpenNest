@@ -3,7 +3,7 @@
 align_grasshopper.py [--check] [--draw FOLDER] [file ...]       without files: all .ghx and .ghz under docs/components/files
 
 Inputs | Sheets, Geometry, options, Run | solver | results. Every definition of a file is one band; its texts stand above it, on the
-left edge of the page. Only positions change (and the opening view of a .ghx): components, wires, values and ids stay as they are.
+left edge of the page. Only positions and the opening view change: components, wires, values and ids stay as they are.
 --check   changes nothing, names what lies outside the page or on something else
 --draw    a simple picture of every file, to look at the columns without Rhino
 """
@@ -19,7 +19,7 @@ import gh2_file  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = os.path.join(ROOT, "docs", "components", "files")
 MARGIN, COLUMN, ROW, BAND, CLEAR = 40, 80, 20, 60, 8    # page margin, gap between columns, in a column, between definitions and groups, beside a wire
-VIEW = (1100, 620)                              # canvas for which the opening view of a .ghx is set
+VIEW = (1100, 620)                              # canvas for which the opening view is set
 NOTES = ("Scribble", "Sketch", "ScribbleObject", "SketchObject")
 
 
@@ -91,15 +91,18 @@ class One:
             out += [self.text[at:s], plain(float(self.text[s:e]) + d)]
             at = e
         text = "".join(out) + self.text[at:]
-        shown = [n for n in self.nodes if not n.group]
-        w = max(n.box[0] + n.move[0] + n.box[2] for n in shown) + MARGIN
-        h = max(n.box[1] + n.move[1] + n.box[3] for n in shown) + MARGIN
-        zoom = min(1, VIEW[0] / w, VIEW[1] / h)
+        w, h, zoom = page(self.nodes)
         view = [round((VIEW[0] - w * zoom) / 2), round((VIEW[1] - h * zoom) / 2)]
         text = re.sub(r'(<chunk name="Projection">.*?<X>)[^<]*(</X>\s*<Y>)[^<]*(</Y>.*?name="Zoom"[^>]*>)[^<]*',
                       lambda m: f"{m[1]}{view[0]}{m[2]}{view[1]}{m[3]}{plain(zoom)}", text, count=1, flags=re.S)
         with open(self.path, "w", encoding="utf-8", newline="") as f:
             f.write(text)
+
+
+def page(nodes):
+    """Width and height of the page, and the zoom of the opening view"""
+    w, h = (max(n.box[k] + n.move[k] + n.box[k + 2] for n in nodes if not n.group) + MARGIN for k in (0, 1))
+    return w, h, min(1, VIEW[0] / w, VIEW[1] / h)
 
 
 def plain(v):
@@ -141,6 +144,9 @@ class Two:
                         v[0] += n.move[0]
                         v[1] += n.move[1]
                         place[0].set("Val", gh2_file.struct.pack(f"<{len(v)}f", *v), place[1])
+        w, h, zoom = page(self.nodes)
+        view = [["ProjectionPoint", -1, -0x200, gh2_file.struct.pack("<2f", w / 2, h / 2)], ["ProjectionZoom", -1, 0x200, gh2_file.struct.pack("<f", max(zoom, 0.85))]]     # further out the names of the inputs disappear
+        self.root.items = view + [i for i in self.root.items if not i[0].startswith("Projection")]
         gh2_file.save(self.path, self.root)
 
 
@@ -584,8 +590,7 @@ def main():
             align(file)
         found = faults(file)
         bad += bool(found)
-        shown = [n for n in file.nodes if not n.group]
-        size = [max(n.box[k] + n.move[k] + n.box[k + 2] for n in shown) + MARGIN for k in (0, 1)]
+        size = page(file.nodes)
         print(f"{os.path.relpath(path, FILES)}: {len(file.nodes)} objects, {size[0]:.0f} x {size[1]:.0f}")
         for f in found:
             print("    " + f)
