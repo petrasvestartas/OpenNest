@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the
   directions of a part's own edges were tried even then. Old files with 1 can give another layout, and a part that only fits turned stays out.
 - Changed: `Fit` of Collision in the Rhino command is `AllParts`: as many sheets as needed. Before, one sheet was filled and the other parts
@@ -54,6 +54,21 @@ GitHub Releases. Each entry describes what the release actually changed.
   - An outline without area, such as a line drawn there and back, still never grows when it is offset inwards.
   - Rare outlines on which the old version used up all memory or crashed now run through.
 - Grasshopper 2: when two solutions of the document overlapped, a solver could start twice, and its result came twice, empty or as an error.
+
+### Commits
+- Grasshopper 2: passes of a solver component run one after the other
+- Clipper2 2.0.1 with its later repairs instead of 1.4.0
+- Collision with Rotations 1 no longer turns tilted parts straight when it tidies the layout
+- Same layout test: sheets as needed
+- MCP: tests for sheets without a number, and a bound for the sheets named in placements
+- No number of sheets means as many as the parts need: C++ nesting, C#, MCP and the Rhino command
+- The C++ structs opennest_nfp and opennest_collision keep the spacing and the sheet outline, and are marked as superseded by nesting
+- C# keeps the whole spacing from the sheet edge when no margin is given
+- Python Constructive: the table has its new defaults; the MCP server ends jobs with an order as early as before
+- C# Collision turns parts to any angle by default
+- Rhino command: Collision takes as many sheets as needed by default
+- Rotations 1 of the NFP solver means not turned in Grasshopper and the Rhino command
+- Options of all interfaces compared, missing ones added, a test keeps them in step
 
 ## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration in its normal mode (Fit 0): the same density in less than half of the
