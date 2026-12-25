@@ -1,10 +1,12 @@
 {
- "note": "24 development and 16 held-out instances. Held-out ones are only for the last check of a change, never for choosing or tuning. The two of the set slow take a solver minutes or never end, whatever the budget: for work on speed, not in any verdict. Nothing is copied into this repository: bench.py fetch loads the files at the commits named here.",
+ "note": "24 development and 16 held-out instances. Held-out ones are only for the last check of a change, never for choosing or tuning. The two of the set slow take a solver minutes or never end, whatever the budget: for work on speed, not in any verdict. few (9) and few_held (5): sheets that hold only 4 to 12 parts; best = smallest number of sheets known to suffice, from the layout the job was made from or found by a solver. Nothing is copied into this repository: bench.py fetch loads the files at the commits named here.",
  "sources": {
   "sparrow": {"repo": "https://github.com/JeroenGar/sparrow", "commit": "07f8bf53dc4d517f2b7c18a07047365e80a2c0d9", "folder": "data/input", "licence": "MIT (the repository); the classic strips also at ESICUP, CC0-1.0"},
   "packingsolver": {"repo": "https://github.com/fontanf/packingsolver", "commit": "837b4018f3f90af3064007b506d7ffc0ef23a907", "folder": "data/irregular", "licence": "MIT (the repository); for user-supplied jobs an assumption"},
   "jagua-rs": {"repo": "https://github.com/JeroenGar/jagua-rs", "commit": "783a1f27171c3ee64c0ac7282d961ff210bb97ee", "folder": "assets", "licence": "MPL-2.0 (the repository); origin of the hides not stated, so never copied into this repository"},
-  "esicup": {"repo": "https://github.com/ESICUP/datasets", "commit": "154a8f006a8e72f65d734f2d1e36777f678f31f8", "folder": "2d_irregular/terashima2", "licence": "CC0-1.0"}
+  "esicup": {"repo": "https://github.com/ESICUP/datasets", "commit": "154a8f006a8e72f65d734f2d1e36777f678f31f8", "folder": "2d_irregular/terashima2", "licence": "CC0-1.0"},
+  "wood": {"note": "flat plates of the VDA models of the project wood, kept on the computer of the project, not public"},
+  "generated": {"note": "made by few_jobs.py from the seed"}
  },
  "instances": [
   {"name": "swim", "set": "dev", "kind": "strip", "source": "sparrow", "file": "swim.json", "sha256": "e425ceb1c919398f610a5216c513a624e7acbf2a84772c9cdbe0daba15036694"},
@@ -48,6 +50,20 @@
   {"name": "jp2_TH001C6", "set": "held", "kind": "jp2", "source": "esicup", "file": "TH001C6.txt", "sha256": "c68d1d94cd8b33f9ce71a8ad29a8198cd6d3bdc9d0f51b3b461dfd53264f41d3"},
   {"name": "jp2_TZ001C20", "set": "held", "kind": "jp2", "source": "esicup", "file": "TZ001C20.txt", "sha256": "8fe586c5f9cc8e189048bc79c7a2a63f61f3fdce4ffd4ca0ef92485c7cbd7c1f"},
   {"name": "sofa_structure_r180", "set": "slow", "kind": "sheets", "source": "packingsolver", "file": "opencutlist/sofa_structure_r180.json", "sha256": "30909cfa9154213f4b33ca9c919d712ccba31900814afa2c5f29f5394f9c305e"},
-  {"name": "hides4", "set": "slow", "kind": "hides", "version": 2, "source": "jagua-rs", "file": "baldacci4.json", "sha256": "167a0f4828b30b971cc74f47d5e7918345e840a035b4ca277c4662256d52d5b5"}
+  {"name": "hides4", "set": "slow", "kind": "hides", "version": 2, "source": "jagua-rs", "file": "baldacci4.json", "sha256": "167a0f4828b30b971cc74f47d5e7918345e840a035b4ca277c4662256d52d5b5"},
+  {"name": "few_vda_shell", "set": "few", "kind": "plates", "source": "wood", "file": "vda_plates.json", "sha256": "79815c5fe50d74612d5398326f7896137b9069b7ac28f643692e3d730a847cc9", "model": "cross_vda_shell", "take": [20, 56], "spacing": 2.0, "best": 11},
+  {"name": "few_vda_floor", "set": "few", "kind": "plates", "source": "wood", "file": "vda_plates.json", "sha256": "79815c5fe50d74612d5398326f7896137b9069b7ac28f643692e3d730a847cc9", "model": "vda_floor_2", "take": [0, 12], "copies": 2, "spacing": 5.0, "best": 3},
+  {"name": "few_strips_straight", "set": "few", "kind": "strips", "source": "generated", "file": "few_jobs.py", "shape": "straight", "seed": 1, "sheets": 5, "best": 5},
+  {"name": "few_strips_curved", "set": "few", "kind": "strips", "source": "generated", "file": "few_jobs.py", "shape": "curved", "seed": 2, "sheets": 5, "best": 5},
+  {"name": "few_cut_0", "set": "few", "kind": "cut", "source": "generated", "file": "few_jobs.py", "seed": 3, "sheets": 5, "room": 0.0, "best": 5},
+  {"name": "few_cut_5", "set": "few", "kind": "cut", "source": "generated", "file": "few_jobs.py", "seed": 4, "sheets": 6, "room": 0.05, "best": 6},
+  {"name": "few_cut_10", "set": "few", "kind": "cut", "source": "generated", "file": "few_jobs.py", "seed": 5, "sheets": 6, "room": 0.1, "best": 6},
+  {"name": "few_cut_10_holes", "set": "few", "kind": "cut", "source": "generated", "file": "few_jobs.py", "seed": 6, "sheets": 6, "room": 0.1, "holes": true, "spacing": 4.0, "best": 6},
+  {"name": "few_marques", "set": "few", "kind": "bins", "source": "sparrow", "file": "marques.json", "bin": 1.2, "best": 4, "sha256": "bead96cdb36f6637eb5e21aa5df5f78781bd1cddd913b5ff7b0457205c8e3b2d"},
+  {"name": "few_vda_arch", "set": "few_held", "kind": "plates", "source": "wood", "file": "vda_plates.json", "sha256": "79815c5fe50d74612d5398326f7896137b9069b7ac28f643692e3d730a847cc9", "model": "cross_vda_single_arch", "take": [0, 14], "copies": 2, "spacing": 5.0, "best": 10},
+  {"name": "few_vda_floor_large", "set": "few_held", "kind": "plates", "source": "wood", "file": "vda_plates.json", "sha256": "79815c5fe50d74612d5398326f7896137b9069b7ac28f643692e3d730a847cc9", "model": "vda_floor_0", "take": [0, 24], "spacing": 3.0, "best": 5},
+  {"name": "few_strips_both", "set": "few_held", "kind": "strips", "source": "generated", "file": "few_jobs.py", "shape": "both", "seed": 7, "sheets": 6, "spacing": 3.0, "best": 6},
+  {"name": "few_cut_10_grain", "set": "few_held", "kind": "cut", "source": "generated", "file": "few_jobs.py", "seed": 8, "sheets": 8, "room": 0.1, "turns": 4, "best": 8},
+  {"name": "few_albano", "set": "few_held", "kind": "bins", "source": "sparrow", "file": "albano.json", "bin": 1.2, "best": 5, "sha256": "a4b5dbe638dc0d5d52b0949e3fe5671ce81a9e6ea60a50fdc4a5b77546be51d5"}
  ]
 }

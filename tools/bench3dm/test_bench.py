@@ -14,6 +14,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench  # noqa: E402
 import bench_jobs  # noqa: E402
+import few_jobs  # noqa: E402
 
 BUILD = Path(sys.argv.pop(1)) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else bench.ROOT / "build" / "tests"
 SILENT = lambda *a, **k: None
@@ -98,8 +99,33 @@ class Layouts(unittest.TestCase):
 
 class Sets(unittest.TestCase):
     def test_sizes(self):
-        self.assertEqual([len(bench_jobs.select(s)) for s in ("dev", "strips", "sheets", "held", "quick", "slow")], [24, 10, 14, 16, 6, 2])
+        self.assertEqual([len(bench_jobs.select(s)) for s in ("dev", "strips", "sheets", "held", "quick", "slow", "few", "few_held")], [24, 10, 14, 16, 6, 2, 9, 5])
         self.assertFalse({i["name"] for i in bench_jobs.select("dev")} & {i["name"] for i in bench_jobs.select("held")})
+
+
+class FewParts(unittest.TestCase):
+    def test_the_layout_a_job_was_made_from_is_valid(self):
+        for i in bench_jobs.select("few,few_held"):
+            if i["source"] == "generated":
+                job, layout = bench_jobs.build("", i), few_jobs.make(i)[3]
+                m = bench.measure(job, layout)
+                self.assertTrue(m["valid"] and m["complete"], (i["name"], m["violations"]))
+                self.assertEqual(m["sheets"], i["best"])
+                if i["kind"] == "cut":                               # the area alone proves that fewer sheets cannot do
+                    self.assertEqual(job["bound"], i["best"])
+                self.assertEqual(job, bench_jobs.build("", i))       # the same job every time
+
+    def test_other_jobs_are_as_before(self):
+        for i in bench_jobs.select("dev,held,slow"):
+            if bench_jobs.file_of(bench.DATA, i).exists():
+                self.assertFalse({"bound", "best"} & set(bench_jobs.build(bench.DATA, i)))
+
+    def test_table(self):
+        row = {"instance": "x", "label": "A", "budget": "5 s", "bound": 4, "best": 5, "valid": True, "complete": True, "sheets": 5}
+        lines = []
+        bench.few_table([row, row | {"sheets": 6}, row | {"complete": False, "sheets": 4}, {"instance": "y", "sheets": 1}], lines.append)
+        self.assertEqual(len(lines), 2)
+        self.assertRegex(lines[1], r"5\.50 +4 +\+1\.50 +5 +1/3  1 not valid or incomplete")
 
 
 class Fake:
