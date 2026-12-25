@@ -8,7 +8,7 @@ namespace OpenNestConsole
 {
     // Standalone, Rhino-free demonstration of BOTH OpenNest engines on the 48-element example:
     //   * OpenNestCollision  -> nest_physics.dll / np_nest   (penetration-depth overlap relaxation)
-    //   * OpenNest2          -> nfp_nest.dll   / nfp_nest    (Boost.Polygon NFP + genetic algorithm)
+    //   * OpenNest2          -> nfp_nest.dll   / nfp_nest    (no-fit polygons + genetic algorithm)
     // It parses sample_polygons.svg into plain polygon rings, flattens them into the C-ABI arrays, runs
     // each solver, and writes a result SVG per engine. No RhinoCommon / no nest_geo / no Grasshopper.
     internal static class Program

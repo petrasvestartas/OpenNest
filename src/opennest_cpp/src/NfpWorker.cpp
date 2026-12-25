@@ -97,7 +97,6 @@ void NfpWorker::profPrint() {
                  n(kPairLookups), n(kPairTransforms), n(kPairComputed), n(kInnerComputed));
 }
 bool NfpWorker::SymmetricNfp = false;
-bool NfpWorker::LegacyNfp = false;
 bool NfpWorker::ConvexNfp = true;
 bool NfpWorker::SweepFill = true;
 bool NfpWorker::EnableCaches = true;
@@ -214,28 +213,6 @@ std::shared_ptr<NFP> NfpWorker::getHull(const NFP& polygon) {
 }
 
 #include "worker/rotation_candidates.inc"
-
-NFP NfpWorker::getFrame(const NFP& A) {
-    auto bounds = GeometryUtil::getPolygonBounds(A);
-
-    bounds.width *= 1.1;
-    bounds.height *= 1.1;
-    bounds.x -= 0.5 * (bounds.width - (bounds.width / 1.1));
-    bounds.y -= 0.5 * (bounds.height - (bounds.height / 1.1));
-
-    NFP frame;
-    frame.push(Point(bounds.x, bounds.y));
-    frame.push(Point(bounds.x + bounds.width, bounds.y));
-    frame.push(Point(bounds.x + bounds.width, bounds.y + bounds.height));
-    frame.push(Point(bounds.x, bounds.y + bounds.height));
-
-    // C# does: frame.children = new List<NFP>() { (NFP)A };
-    frame.children.push_back(std::make_shared<NFP>(A));
-    frame.source = A.source;
-    frame.Rotation = 0;
-
-    return frame;
-}
 
 // =============================================================================
 // Coordinate conversion

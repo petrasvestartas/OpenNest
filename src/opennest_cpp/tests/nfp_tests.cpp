@@ -115,11 +115,9 @@ static void test_nfp_deep_overlap_fused_with_outer() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// A ring (disc with a round hole) against a small disc: the Boost.Polygon convolution with holes
-// crashed (SIGSEGV in polygon_arbitrary_formation) for 16 of 960 angle pairs of the synthetic
-// "holes" job, taking the whole host process down, and for other pairs returned an NFP without
-// the pocket of the hole (NFP_TEST_LEGACY=1 runs this test on that path: it fails). Outside faithful mode the pair NFP of a part
-// with holes is now the Clipper outline sum plus the inner-fit polygon of every hole.
+// A ring (disc with a round hole) against a small disc: an earlier convolution crashed for 16 of 960 angle pairs of the
+// synthetic "holes" job and lost the pocket of the hole for others. The pair NFP of a part with holes is the outline sum
+// plus the inner-fit polygon of every hole.
 static Ring regular(int n, double r, double cx = 0, double cy = 0) {
     Ring out;
     for (int k = 0; k < n; k++) out.push_back({cx + r * std::cos(2 * M_PI * k / n), cy + r * std::sin(2 * M_PI * k / n)});
@@ -127,8 +125,6 @@ static Ring regular(int n, double r, double cx = 0, double cy = 0) {
 }
 
 static void test_ring_and_disc_nfp_does_not_crash() {
-    const bool legacy = std::getenv("NFP_TEST_LEGACY") != nullptr;   // =1 reproduces the crash
-    NfpWorker::LegacyNfp = legacy;
     // drawn like the job that crashed: each part in its own frame, bounding box corner at the origin
     const double rc = 142.03, dc = 40.03;
     auto ring = poly(regular(128, 142.03, rc, rc), 0);
@@ -137,7 +133,7 @@ static void test_ring_and_disc_nfp_does_not_crash() {
     ring->children.push_back(poly(holeR, 0));
     auto disc = poly(regular(64, 40.03, dc, dc), 1);
     for (bool symmetric : {false, true}) {
-        NfpWorker::SymmetricNfp = symmetric && !legacy;
+        NfpWorker::SymmetricNfp = symmetric;
         NfpWorker w;
         w.registerSources({ring, disc});
         for (float ra : {0.f, 90.f, 180.f, 270.f}) {
@@ -167,7 +163,6 @@ static void test_ring_and_disc_nfp_does_not_crash() {
         }
     }
     NfpWorker::SymmetricNfp = false;
-    NfpWorker::LegacyNfp = false;
 }
 
 // ---------------------------------------------------------------------------------------------

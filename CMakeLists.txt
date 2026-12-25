@@ -1,10 +1,10 @@
 # OpenNest — one-shot build of the FOUR native engines the Grasshopper plugin loads.
 #
 #   nfp_nest.dll      (src/opennest_cpp)       NFP / SVGnest GA + rectangle fast path — self-contained
-#                                              (vendored Clipper2 + boost_min)
+#                                              (vendored Clipper2)
 #   nest_physics.dll  (src/nest_physics_cpp)   physics / overlap-relaxation solver — self-contained (header-only)
-#   nest_constructive.dll (src/nest_constructive_cpp)  part-by-part solver — self-contained (uses the Clipper2 and
-#                                              Boost files of src/opennest_cpp)
+#   nest_constructive.dll (src/nest_constructive_cpp)  part-by-part solver — self-contained (uses the Clipper2
+#                                              files of src/opennest_cpp)
 #   nest_spectral.dll (src/nest_spectral_cpp)  3D mesh packing (spectral/FFT) — self-contained (vendored
 #                                              header-only pocketfft; the optional cuFFT backend is OFF here)
 #
@@ -15,7 +15,7 @@
 # Each engine builds into its own src/<engine>/build/Release/ folder (where the .gha's PostBuild and the CI
 # expect the DLLs). Sub-projects build via ExternalProject, so their existing standalone CMakeLists are used
 # unchanged — you can still build any one of them on its own. All four engines are fully self-contained: no
-# external dependencies (Clipper2, a minimal Boost.Polygon subset and pocketfft are vendored in-repo).
+# external dependencies (Clipper2 and pocketfft are vendored in-repo).
 #
 # All four are built here on purpose: src/opennest_2/opennest_2.csproj emits
 # "nest_spectral engine not built - OpenNest3D will fail at runtime" when

@@ -69,7 +69,7 @@
          and NOTHING built from src/nest_physics_cpp/ ever reached a user - publish.yml's "Build
          nest_physics.dll" step produced an artefact no one consumed. -->
     <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../nest_physics_cpp/build/Release/nest_physics.dll') " SourceFiles="../nest_physics_cpp/build/Release/nest_physics.dll" DestinationFolder="$(TargetDir)" />
-    <!-- Copy the nfp_nest NFP/SvgNest solver DLL (Boost.Polygon GA) next to the .gha for component_nest2 -->
+    <!-- Copy the nfp_nest NFP/SvgNest solver DLL next to the .gha for component_nest2 -->
     <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../opennest_cpp/build/Release/nfp_nest.dll') " SourceFiles="../opennest_cpp/build/Release/nfp_nest.dll" DestinationFolder="$(TargetDir)" />
     <!-- Copy the nest_spectral 3D FFT solver DLL next to the .gha for OpenNest3DComponent -->
     <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../nest_spectral_cpp/build/Release/nest_spectral.dll') " SourceFiles="../nest_spectral_cpp/build/Release/nest_spectral.dll" DestinationFolder="$(TargetDir)" />

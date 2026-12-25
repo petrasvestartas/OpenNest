@@ -273,33 +273,34 @@ def skipped_sheet(old, new):
     return all(s >= 1 for s in new["sheet"]) and (old["rc"] == 0 or (old["rc"] == new["rc"] and f(new["fitness"]) <= f(old["fitness"])))
 
 
-def filled_holes(old, new, overs):
+def filled_holes(old, new):
     """A job whose parts have holes: parts are put into the holes as blocks since, so a layout may differ from a base
-    from before. Then no part fewer and no sheet more; the faithful mode (0) stays as it was."""
+    from before. Then no part fewer and no sheet more."""
     used = lambda r: len({s for s in r["sheet"] if s >= 0})
     same = lambda a, b: a == b or close(a, b)
-    return all(same(a, b) or (o["mode"] != 0 and (b["rc"] > a["rc"] or (b["rc"] == a["rc"] and used(b) <= used(a))))
-               for a, b, o in zip(old, new, overs))
+    return all(same(a, b) or b["rc"] > a["rc"] or (b["rc"] == a["rc"] and used(b) <= used(a))
+               for a, b in zip(old, new))
 
 
 def test_off(lib, base):
+    """Without mode 0: its no-fit polygons are built in another way since 2.110."""
     total = 0
     for name, case in cases().items():
-        overs = [dict(seed=s, mode=m, numSeeds=2, generations=5, **x) for m in (0, 1, 2) for s in SEEDS
+        overs = [dict(seed=s, mode=m, numSeeds=2, generations=5, **x) for m in (1, 2) for s in SEEDS
                  for x in ({}, dict(compactionPasses=-1, exactNfp=0, spacing=2.0, placementType=2),
                            dict(tryAllRotations=0, smartRotations=0, rotations=8, sheetSpacing=3.0, placementType=0))]
         old, _ = run(base, [(case, None, o) for o in overs], serial=True)
         for how in (None, "null", 0):
             new, _ = run(lib, [(case, how, o) for o in overs], serial=True)
             holes = any(p.get("holes") for p in case["parts"])
-            check(new == old or (name == "small_sheet_first" and all(map(skipped_sheet, old, new))) or (holes and filled_holes(old, new, overs)),
+            check(new == old or (name == "small_sheet_first" and all(map(skipped_sheet, old, new))) or (holes and filled_holes(old, new)),
                   f"off {name}: {len(overs)} runs identical to base" + (f", or with parts in holes not worse ({sum(a != b for a, b in zip(old, new))} differ)" if holes else "") + " via "
                               + {None: "nfp_nest", "null": "nfp_nest_ex(NULL)", 0: "nfp_nest_ex(0)"}[how])
             total += len(overs)
         old, _ = run(base, [(case, None, o) for o in overs])
         new, _ = run(lib, [(case, None, o) for o in overs])
         check(all(map(close, old, new)) or (name == "small_sheet_first" and all(map(skipped_sheet, old, new)))
-              or (any(p.get("holes") for p in case["parts"]) and filled_holes(old, new, overs)),
+              or (any(p.get("holes") for p in case["parts"]) and filled_holes(old, new)),
               f"off {name}: {len(overs)} threaded runs equal to 1e-9")
         total += len(overs)
     print(f"      {total} solves compared")

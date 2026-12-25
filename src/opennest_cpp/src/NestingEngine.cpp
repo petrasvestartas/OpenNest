@@ -642,8 +642,8 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
     NfpWorker::UseParallel = savedParallel;
     if (prof) {
         double ms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ptp).count();
-        std::fprintf(stderr, "  [gen] place(%zu cands parallel)=%.0fms  cacheKeys=%zu\n",
-                     datas.size(), ms, background.cacheProcess.size());
+        std::fprintf(stderr, "  [gen] place(%zu cands parallel)=%.0fms\n",
+                     datas.size(), ms);
     }
 
     // ---- Apply results serially (ResponseProcessor mutates ga->population + nests) ----
