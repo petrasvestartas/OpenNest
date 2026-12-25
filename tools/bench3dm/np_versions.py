@@ -61,7 +61,7 @@ def write_jobs(OUT, SP):
 
     def area(r): return abs(sum(r[i][0] * r[(i + 1) % len(r)][1] - r[(i + 1) % len(r)][0] * r[i][1] for i in range(len(r)))) / 2
 
-    # 1. public strip packing, as tools/bench3dm/strip_bench.py runs it: one wide sheet, fit mode 1
+    # 1. public strip packing, as tools/bench3dm/bench.py builds it: one wide sheet, fit mode 1
     for inst in ["fu", "jakobs1", "albano", "dagli", "mao", "marques", "trousers", "swim", "shirts"]:
         parts, h = sparrow(inst)
         a = sum(area(p["outer"]) for p in parts)
