@@ -62,7 +62,7 @@ def mcp(job, repeat):
     s = job["set"]
     data = {"solver": "nfp", "spacing": s["spacing"], "margin": s["margin"], "seconds": 600, "threads": 2, "input_order": "off", "seed": s["seed"],
             "use_holes": bool(s["use_holes"]), "tidy": True,
-            "sheets": [{"outline": x["rings"][0], "holes": x["rings"][1:]} for x in job["sheets"] for _ in range(x["copies"])],
+            "sheets": [{"outline": x["rings"][0], "holes": x["rings"][1:], "count": 1} for x in job["sheets"] for _ in range(x["copies"])],
             "parts": [{"outline": x["rings"][0], "holes": x["rings"][1:], "copies": x["copies"], "rotations": x["rotations"]} for x in job["parts"]]}
     if repeat:
         return worker.run(data, Event())["placements"]

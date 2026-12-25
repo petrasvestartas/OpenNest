@@ -9,6 +9,8 @@ built from the same sources. OpenNestConstructive runs without a time limit and 
 What cannot be the same, and is not compared:
 - compas_nest with a spacing. It moves the grown outlines to another origin than the C# side; the coordinates differ in the last
   digits, and a search takes another path. Both layouts are valid. Here only the number of placed parts must agree.
+- compas_nest, Collision with sheets as needed. The copies lie far to the right, compas_nest counts from the corner of every sheet,
+  and Collision has single precision. Again the number of placed parts must agree.
 - compas_nest, Collision and Constructive with the tidy step: it works on the drawn outlines and the spacing, C# on the grown
   outlines, and compas_nest leaves it out when the parts have an order.
 - The MCP server with Collision and Constructive: it gives them a time, not a number of rounds, so the clock decides.
@@ -123,7 +125,7 @@ def main():
         placed = sum(r[2] >= 0 for r in first)
         faults, note = [], ""
         for name, all_ in layouts.items():
-            if name == "compas_nest" and job["set"]["spacing"]:
+            if name == "compas_nest" and (job["set"]["spacing"] or job["solver"] == 1 and any(s["copies"] == 0 for s in job["sheets"])):
                 note += ", compas_nest places as many"
                 if (n := sum(r[2] >= 0 for r in all_[i])) != placed:
                     faults.append(f"compas_nest places {n}")
