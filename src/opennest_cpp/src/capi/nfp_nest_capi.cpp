@@ -259,6 +259,7 @@ NFP_API int nfp_offset_polygon(
                           static_cast<int64_t>(std::llround(xy[2 * i + 1] * SCALE)));
     }
     if (ring.size() < 3) return -1;
+    if (delta < 0 && Clipper2Lib::TrimCollinear(ring).size() < 3) return 0;   // Clipper2 2.0.1 would grow a line
 
     Clipper2Lib::Paths64 result = Clipper2Lib::InflatePaths(
         Clipper2Lib::Paths64{ring}, delta * SCALE,

@@ -320,6 +320,12 @@ def small_rounds():
         ring = flat([(9 * math.cos(2 * math.pi * k / n), 9 * math.sin(2 * math.pi * k / n)) for k in range(n)])
         left += [(n, d) for d in (9.05, 9.2, 10, 15, 30) for sagitta in (0.0, 0.01) if lib.on_offset_ring(n, ring, D(d), 1, D(sagitta), 2000, out) > 0]
     check(not left, f"a round ring smaller than the distance vanishes {left[:3]}")
+    out, left = dbl([0.0] * 64), []
+    for line in ([0, 0, 10, 0, 20, 0], [0, 0, 7, 3, 14, 6, 21, 9], [0, 0, 5, 5, 0, 0]):
+        for distance in (-30, -2, -0.5):
+            if (n := lib.nfp_offset_polygon(len(line) // 2, dbl(line), C.c_double(distance), C.c_double(2), 32, out)) > 0:
+                left.append((line, distance, n))
+    check(not left, f"a line vanishes when it is offset inwards {left[:3]}")
 
 
 def layouts():
