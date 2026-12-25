@@ -57,6 +57,16 @@ internal static class SheetMarginTest
         return sheets.Count == 2 && told.left == 2 && told.text("sheet", "Offset", 0) == null && Inset(sheets[1][0], 100, 100) || Fail("no margin");
     }
 
+    // Below 0 the sheet grows and its holes shrink. The offset of Rhino has no sign: it must be told the direction.
+    public static bool BelowZero()
+    {
+        bool positive = true;
+        nest_sheets.offset_ring = (ring, distance, inwards) => { positive &= distance > 0; return CoreOffset(ring, distance, inwards); };
+        List<List<Polyline>> sheets = All(Large().Concat(new[] { Box(100, 100, 50, 50) }).ToList());
+        nest_sheets.less_margin(sheets, -5);
+        return positive && Inset(sheets[0][0], 410, 310) && Inset(sheets[0][1], 40, 40) || Fail("sheet or hole");
+    }
+
     // Grasshopper 2 Sheets, OpenNest1 and the Rhino command: the finished list, with offcuts and with sheets that were not counted.
     public static bool FinishedList()
     {

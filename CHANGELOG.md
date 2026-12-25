@@ -13,6 +13,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Changed: a sheet that is smaller than the `Offset` of Sheets or Sheets (Surfaces), or than half the `Spacing` of OpenNest1 and the Rhino
   command, is no longer nested at its full size. It is left out and a warning says so, also for a sheet with a hole that cannot be grown by
   the distance; the other sheets and offcuts are used. With no sheet left there is an error, also when `Copies` is empty.
+- Fixed: a negative `Offset` of Sheets made the sheet smaller instead of larger, so an edge distance below half of the gap between parts was not kept.
 - Rhino command: press Enter without picking a sheet to type its width and height. New option `Margin`: the distance to the sheet edge, -1 = the same as `Spacing`.
 - Rhino command: with the new option `LaserLayers` the result lies on two layers, `opennest_cut` and `opennest_engrave`. Curves in a part on the layer of its outline are cut, everything else is engraved.
 - Rhino command: the new option `ReplaceLast` removes the last result when the new one is drawn; one Undo brings it back. For this, every object
