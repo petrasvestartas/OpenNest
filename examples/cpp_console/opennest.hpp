@@ -294,7 +294,7 @@ inline nest_sheets offset_sheets(const nest_sheets& sheets, double clearance);
 namespace detail {
 inline Point corner(const Ring& r) {
     Point c = r.at(0);
-    for (const Point& p : r) c = {std::min(c.x, p.x), std::min(c.y, p.y)};
+    for (const Point& p : r) c = {(std::min)(c.x, p.x), (std::min)(c.y, p.y)};
     return c;
 }
 // np_nest fills the bounding box of a sheet: what the outline leaves free of it becomes holes.
@@ -694,7 +694,7 @@ public:
     int add_sheet(const Ring& outline, const std::vector<Ring>& holes = {}, int copies = 0) {
         if (copies < 0) throw std::invalid_argument("copies must not be negative");
         const int first = (int)sheets_.size();
-        for (int i = 0; i < std::max(1, copies); ++i) { sheets_.push_back(rings(outline, holes)); open_.push_back(copies == 0); }
+        for (int i = 0; i < (std::max)(1, copies); ++i) { sheets_.push_back(rings(outline, holes)); open_.push_back(copies == 0); }
         return first;
     }
     // rotations: 0 = as `rotations` above. Returns the number of the part.
@@ -726,7 +726,7 @@ public:
         if (engine == solver::nfp) {
             on_nfp_settings s = search(turns > 0 ? turns : 4, tidy && order == part_order::off ? 3 : 0);
             s.placement = placement; s.mutation = mutation; s.population = population;
-            s.generations = std::max(1, generations); s.all_rotations = all_rotations;
+            s.generations = (std::max)(1, generations); s.all_rotations = all_rotations;
             job.call("on_nest_solve_nfp", (const on_nfp_settings*)&s);
         } else {
             const auto started = std::chrono::steady_clock::now();
@@ -737,7 +737,7 @@ public:
             if (exact_fit && !stop_ && !(engine == solver::collision && fit == 1)) {
                 on_nfp_settings s = search(steps % 4 == 0 ? 4 : steps % 2 == 0 ? 2 : 1, 2);
                 s.generations = 20;
-                if (job.call("on_nest_exact_fit", 0, (const on_nfp_settings*)&s, std::max(0.25, std::min(3.0, 0.1 * took))) == 1) overlaps = 0;
+                if (job.call("on_nest_exact_fit", 0, (const on_nfp_settings*)&s, (std::max)(0.25, (std::min)(3.0, 0.1 * took))) == 1) overlaps = 0;
             }
             job.call("on_nest_assemble");
             on_tidy_settings t{}; t.struct_size = (int)sizeof t; t.pairs = 1;
@@ -805,7 +805,7 @@ private:
     }
 
     void fill(const detail::core_job& job, int turns) {
-        const double half = 0.5 * std::max(0.0, spacing), edge = std::max(0.0, (margin >= 0 ? margin : spacing) - half);
+        const double half = 0.5 * (std::max)(0.0, spacing), edge = (std::max)(0.0, (margin >= 0 ? margin : spacing) - half);
         std::vector<int> sizes; std::vector<double> xyz;
         all_ = all_sheets(half, edge);
         for (const auto& sheet : all_) {
@@ -834,9 +834,9 @@ private:
         on_flat f{};
         job.call("on_nest_flatten", 0, &f);
         NpParams q{};
-        q.num_rotations = rotations > 0 ? rotations : 3600; q.seed = seed; q.n_starts = std::max(1, starts); q.iter_mode = 1;
-        q.iter_budget = std::max(1, rounds); q.max_sheets = f.sheet_count; q.part_holes_mode = use_holes;
-        q.pole_max = std::max(0, poles); q.final_compact = compact; q.fit_mode = fit;
+        q.num_rotations = rotations > 0 ? rotations : 3600; q.seed = seed; q.n_starts = (std::max)(1, starts); q.iter_mode = 1;
+        q.iter_budget = (std::max)(1, rounds); q.max_sheets = f.sheet_count; q.part_holes_mode = use_holes;
+        q.pole_max = (std::max)(0, poles); q.final_compact = compact; q.fit_mode = fit;
         const int n = f.part_count;
         std::vector<double> tx(n), ty(n), angle(n);
         std::vector<int> sheet(n);
@@ -856,7 +856,7 @@ private:
         s.struct_size = (int)sizeof s; s.rotations = turns > 0 ? turns : 8; s.mirror = mirror; s.use_holes = use_holes;
         s.extra_angles = turns == 0; s.input_order = (int)order;
         const auto nc_solve = constructive_sym<nc_solve_fn>("nc_solve");
-        const double limit = restarts > 0 ? 0.0 : std::max(1.0, seconds);
+        const double limit = restarts > 0 ? 0.0 : (std::max)(1.0, seconds);
         double left = limit;            // for all runs; one that ends early leaves its time to the others
         do {
             on_constructive_batch run{};
@@ -865,11 +865,11 @@ private:
             const on_constructive_input& in = run.input;
             NcParams p{};
             p.struct_size = (int)sizeof p; p.max_sheets = in.sheet_limit; p.beam_width = 8; p.branch_parts = 4; p.position_limit = 32;
-            p.restarts = restarts > 0 ? restarts : 1000000; p.workers = std::max(1, threads); p.seed = std::max(0, seed); p.rotations = s.rotations;
+            p.restarts = restarts > 0 ? restarts : 1000000; p.workers = (std::max)(1, threads); p.seed = (std::max)(0, seed); p.rotations = s.rotations;
             p.flags = 32768 | (layout_search ? 8192 : 0) | (s.extra_angles ? 16384 : 0)     // see NcParams in nest_constructive.h
                     | (order == part_order::loose ? 131072 : order == part_order::strict ? 262144 : 0)
                     | (run.reserved > 1 && order == part_order::off ? 512 : 0);
-            p.time_limit = limit > 0 ? std::max(std::min(1.0, left), left / std::max(1, run.reserved)) : 0.0;
+            p.time_limit = limit > 0 ? (std::max)((std::min)(1.0, left), left / (std::max)(1, run.reserved)) : 0.0;
             p.scan_step = run.scan_step; p.scale = run.scale;
             std::vector<NcPlacement> at(run.copy_count);
             NcStats stats{}; stats.struct_size = (int)sizeof stats;
@@ -877,7 +877,7 @@ private:
                          in.mirrors, in.group_count, in.angles, in.angle_starts, in.angle_counts, in.angle_count, in.width, in.height,
                          &p, at.data(), run.copy_count, &stats) < 0)
                 throw std::runtime_error(constructive_sym<const char* (*)()>("nc_last_error")());
-            left = std::max(0.1, left - stats.elapsed);
+            left = (std::max)(0.1, left - stats.elapsed);
             std::vector<double> tx, ty, angle; std::vector<int> sheet, mirrored;
             for (const NcPlacement& a : at) { tx.push_back(a.tx); ty.push_back(a.ty); angle.push_back(a.angle); sheet.push_back(a.sheet); mirrored.push_back(a.mirrored); }
             job.call("on_nest_set_run", 0, (const double*)tx.data(), (const double*)ty.data(), (const double*)angle.data(), (const int*)sheet.data(), (const int*)mirrored.data());
@@ -899,7 +899,7 @@ private:
             out.parts.push_back(p);
         }
         size_t shown = sheets_.size();
-        for (const nested_part& p : out.parts) shown = std::max(shown, (size_t)(p.sheet + 1));
+        for (const nested_part& p : out.parts) shown = (std::max)(shown, (size_t)(p.sheet + 1));
         out.sheets.assign(all_.begin(), all_.begin() + shown);
         return out;
     }
