@@ -546,7 +546,8 @@ typedef struct on_tidy_settings {
     int pairs;               // bool: also move two equal parts as one block
     int reserved;            // sum of: 1 = holes of parts are not used, no copy is put into a hole of another part;
                              // on_nest_tidy only, which free places are filled at the end: 0 none, 2 parts stay on their
-                             // sheet (strict order), 4 parts go to earlier sheets (loose order), 6 to any sheet
+                             // sheet (strict order), 4 parts go to earlier sheets (loose order), 6 to any sheet;
+                             // 8 = parts left out may also go to sheets nothing lies on
     double gap;              // distance the parts keep from each other
     double edge_gap;         // distance to the sheet edge and to sheet holes
     double tolerance;        // edges this close share their length; 0 = as on_cut_lines

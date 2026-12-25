@@ -30,8 +30,9 @@ int tidyOutputs(const Job& job, const NfpParams* params, const Layout& out, doub
             copies.push_back({i, out.sheet_id[k], false, out.angle[k] * kRad, out.tx[k], out.ty[k]});
         }
     }
-    std::vector<on_core::TidySheet> sheets(job.sheet_count);
-    for (int s = 0; s < job.sheet_count; s++) {
+    const int sheet_count = params->maxSheets > 0 ? std::min(params->maxSheets, job.sheet_count) : job.sheet_count;
+    std::vector<on_core::TidySheet> sheets(sheet_count);
+    for (int s = 0; s < sheet_count; s++) {
         sheets[s].rings.push_back(ring(sheet_at, job.sheet_vertex_counts[s]));
         for (int h = 0; job.sheet_hole_counts && h < job.sheet_hole_counts[s]; h++) sheets[s].rings.push_back(ring(sheet_hole_at, *sheet_hole_size++));
         // positions count from the lowest corner of the sheet's box

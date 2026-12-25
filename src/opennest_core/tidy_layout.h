@@ -43,6 +43,7 @@ struct TidySettings {
     bool pairs = true;       // also move two equal parts as one block
     bool solid_parts = false;   // parts count as filled: no copy is put into a hole of another part
     TidyFill fill = TidyFill::none;
+    bool free_sheets = false;   // NestJob::tidy only: parts left out may also go to sheets nothing lies on
     double work = 0;         // limit of the geometry work over all sheets, about the number of edge pairs looked at;
                              // 0 = 4e6, some tenths of a second. It decides when the finish ends, so the same input
                              // gives the same output.

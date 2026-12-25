@@ -956,6 +956,10 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         }
         shapes[g].rotations = groups[g].rotations > 0 ? groups[g].rotations : std::max(0, rotations);
     }
+    // parts left out may also go to sheets that are still free; those stay hidden if they remain empty
+    const bool one = batches <= 1 && settings.free_sheets && std::any_of(instances.begin(), instances.end(), [](const Instance& i) { return i.sheet < 0; });
+    for (int s = 0; one && s < static_cast<int>(sheets_of_batch(0).size()); s++)
+        if (std::none_of(used.begin(), used.end(), [&](const SheetRef& u) { return u.index == s; })) used.push_back({0, s, 0});
     // the sheets of the result, each from its lowest corner
     std::vector<TidySheet> on(used.size());
     std::vector<Point3> corner(used.size());
@@ -1000,9 +1004,9 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         i.at = turn_about_first(first, c.angle, c.mirrored, c.tx + corner[c.sheet].x, c.ty + corner[c.sheet].y, z);
         i.sheet = c.sheet;
     }
-    // last sheets that gave all their parts away are not used any more
+    // last sheets that stayed empty or gave all their parts away are not used any more
     const auto in_use = [&](int u) { return std::any_of(instances.begin(), instances.end(), [&](const Instance& i) { return i.sheet == u; }); };
-    const auto was_used = [&](int u) { return std::any_of(before.begin(), before.end(), [&](const TidyCopy& c) { return c.sheet == u; }); };
+    const auto was_used = [&](int u) { return one || std::any_of(before.begin(), before.end(), [&](const TidyCopy& c) { return c.sheet == u; }); };
     for (int u = static_cast<int>(used.size()) - 1; u > 0; u--) {
         const bool last = u + 1 == static_cast<int>(used.size()) || used[u + 1].batch != used[u].batch;
         if (!last || in_use(u) || !was_used(u)) continue;

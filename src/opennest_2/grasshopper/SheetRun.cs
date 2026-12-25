@@ -38,6 +38,8 @@ namespace opennest_2
         protected abstract int TidyRotations { get; }
         // Order of the parts the solve keeps: 0 off, 1 loose, 2 strict.
         protected virtual int InputOrder { get { return 0; } }
+        // One sheet is to be filled: parts left out stay out.
+        protected virtual bool OneSheet { get { return false; } }
         // False when the holes of parts stay empty.
         protected abstract bool FillHoles { get; }
         // on_nest_tidy knows no "leave holes empty" and would put loose parts into them.
@@ -153,7 +155,7 @@ namespace opennest_2
             {
                 if (MayTidy)
                 {
-                    TidyMoved = _job.Tidy(TidyRotations, InputOrder);
+                    TidyMoved = _job.Tidy(TidyRotations, InputOrder, !OneSheet);
                     UnplacedCount = _job.Result().Count(c => c.sheet < 0);
                 }
             }

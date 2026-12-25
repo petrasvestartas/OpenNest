@@ -145,7 +145,7 @@ namespace OpenNestCore
                             if (ExactFit && !_stop && !(solver == Solver.Collision && Fit == 1) && Require(job, CoreNative.on_nest_exact_fit(job, 0, ref fit, SolverSettings.ExactFitSeconds(clock.Elapsed.TotalSeconds))) == 1)
                                 overlaps = 0;
                             Require(job, CoreNative.on_nest_assemble(job));
-                            var tidy = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1, reserved = CoreNative.TidySettings.Fill((int)Order) };
+                            var tidy = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1, reserved = CoreNative.TidySettings.Fill((int)Order, !(solver == Solver.Collision && Fit == 1)) };
                             // on_nest_tidy knows no "leave holes empty"
                             if (Tidy && !_stop && (UseHoles || _parts.All(p => p.Rings.Length == 1))) Require(job, CoreNative.on_nest_tidy(job, ref tidy, steps, IntPtr.Zero));
                         }

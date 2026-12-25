@@ -878,6 +878,7 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
         s.passes = settings->passes; s.pairs = settings->pairs != 0; s.work = settings->work;
         s.solid_parts = (settings->reserved & 1) != 0;
         s.fill = static_cast<TidyFill>((settings->reserved >> 1) & 3);
+        s.free_sheets = (settings->reserved & 8) != 0;
         const TidyReport r = job->tidy(s, rotations);
         if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
         return r.moved;

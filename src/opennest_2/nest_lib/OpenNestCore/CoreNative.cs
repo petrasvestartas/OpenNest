@@ -372,7 +372,8 @@ namespace OpenNestCore
             public int struct_size, passes, pairs, reserved;
             public double gap, edge_gap, tolerance, work;
             // `reserved` for the free places on_nest_tidy may fill with an order of the parts: 0 off, 1 loose, 2 strict.
-            public static int Fill(int inputOrder) { return inputOrder == 0 ? 6 : inputOrder == 1 ? 4 : 2; }
+            // freeSheets: parts left out may also go to sheets nothing lies on (not when one sheet is to be filled).
+            public static int Fill(int inputOrder, bool freeSheets) { return inputOrder == 0 ? (freeSheets ? 14 : 6) : inputOrder == 1 ? 4 : 2; }
         }
 
         [StructLayout(LayoutKind.Sequential)]
