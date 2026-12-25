@@ -114,16 +114,20 @@ namespace opennest_commands
                 if (owner != null) owner.Attrs.Add(bc.Key);
                 else parts.Add(new Part { Rings = bc.Value.ToArray(), Outer = outer, Attr = bc.Key.Attr, PickIndex = picks.IndexOf(bc.Key) });
             }
-            if (parts.Count + solids.Count == 0) { RhinoApp.WriteLine("OpenNest: no part boundaries (planar surfaces / closed curves) in the selection."); return Result.Failure; }
+            if (parts.Count + solids.Count == 0)
+            {
+                RhinoApp.WriteLine("OpenNest: no part boundaries (planar surfaces / closed curves) in the selection.");
+                ShowMissed(doc, otherCands);
+                return Result.Failure;
+            }
 
             // 4) Remaining markup (open curves, text, points, hatches) -> the part that contains it.
-            int skipped = 0;
+            var missed = new List<Pick>();
             foreach (var a in otherCands)
             {
                 var owner = FindOwnerPart(parts, a.Geom);
-                if (owner != null) owner.Attrs.Add(a); else skipped++;
+                if (owner != null) owner.Attrs.Add(a); else missed.Add(a);
             }
-            if (skipped > 0) RhinoApp.WriteLine($"OpenNest: {skipped} markup object(s) were inside no part and were skipped.");
 
             // 5) Build nest_geo (boundaries only; identify_groups pairs holes by containment). Track ring counter
             //    -> part index so we can map a solved part back to its source object + attributes after sorting.
@@ -385,7 +389,19 @@ namespace opennest_commands
                 catch (Exception ex) { RhinoApp.WriteLine("OpenNest: no report, " + ex.Message); }
             }
             finally { doc.EndUndoRecord(undo); }
+            ShowMissed(doc, missed);
             return Result.Success;
+        }
+
+        // Counts and selects the picked objects that lie in no part.
+        private static void ShowMissed(RhinoDoc doc, List<Pick> missed)
+        {
+            int curves = missed.Count(p => p.Geom is Curve), texts = missed.Count(p => p.Geom is AnnotationBase || p.Geom is TextDot), points = missed.Count(p => p.Geom is Rhino.Geometry.Point || p.Geom is PointCloud);
+            string told = command_result.in_no_part(curves, texts, points, missed.Count - curves - texts - points);
+            if (told == null) return;
+            foreach (var p in missed) doc.Objects.Select(p.Id);
+            doc.Views.Redraw();
+            RhinoApp.WriteLine("OpenNest: " + told);
         }
 
         private static bool IsSolid(GeometryBase g) => g is Brep b ? b.IsSolid : g is Extrusion e ? e.IsSolid : g is SubD s && s.IsSolid;

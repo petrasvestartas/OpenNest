@@ -26,5 +26,14 @@ namespace nest_rhino_lib
                              .GroupBy(o => long.Parse(o.words[0])).OrderByDescending(g => g.Key).FirstOrDefault();
             return new HashSet<Guid>(own == null ? new Guid[0] : own.Select(o => o.id));
         }
+
+        // What to say about picked objects that lie in no part, null when there are none.
+        public static string in_no_part(int open_curves, int texts, int points, int others)
+        {
+            var counts = new[] { Tuple.Create(open_curves, "open curve(s)"), Tuple.Create(texts, "text(s)"), Tuple.Create(points, "point(s)"), Tuple.Create(others, "other object(s)") };
+            string told = string.Join(", ", counts.Where(c => c.Item1 > 0).Select(c => c.Item1 + " " + c.Item2));
+            if (told == "") return null;
+            return told + " in no part: left out and now selected." + (open_curves > 0 ? " An outline must be closed to be a part." : "");
+        }
     }
 }

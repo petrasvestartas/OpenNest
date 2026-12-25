@@ -110,6 +110,7 @@ Objects take the colour of these layers. The sheets stay on `opennest_sheets`.
 - Every vertex is kept and curved edges are divided finely, so placed parts do not overlap their neighbours.
 - **Rotations** has no limit per part. For a fixed grain direction use [Geometry](../components/geometry.md) in Grasshopper.
 - Sheets on the layer `opennest_rest` are used once and before the others, also with **Fit** OneSheet.
+- Open curves, text and points that lie in no part are counted in the command line and stay selected.
 - Parts without room for a label are listed in the command line.
 
 <div class="files" markdown>
