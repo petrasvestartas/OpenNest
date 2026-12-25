@@ -41,7 +41,7 @@ The values stay for the Rhino session. These options work with every engine:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. The solver also tries angles that line up a part's longest edge, but with 1 parts are not turned. The command has no limit per part; for a fixed grain direction use the Grasshopper component [Geometry](../components/geometry.md). |
+| **Rotations** | 0 | 0 = any angle the solver finds. n = every part only turns by steps of 360/n degrees: 1 = not turned, 2 = along the grain, 4 = quarter turns. For a limit per part use the Grasshopper component [Geometry](../components/geometry.md). |
 | **Placement** | Gravity | How parts are pulled together. Box: smallest bounding rectangle. Gravity: compact towards one side. Squeeze: smallest convex hull. BottomLeft: every part as far left as possible, then as low as possible. |
 | **Spacing** | 0 | Gap kept between placed parts (model units). |
 | **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. |
@@ -49,7 +49,7 @@ The values stay for the Rhino session. These options work with every engine:
 | **Iterations** | 10 | GA generations to evolve — the result tightens each generation. |
 | **Mutation** | 10 | GA mutation rate. |
 | **Population** | 10 | GA population size. |
-| **AllRotations** | Yes | Try every orientation per placement for the tightest pack (up to 12 angles). |
+| **AllRotations** | Yes | Compare up to 12 angles at every placement; with **Rotations** n only those n. |
 | **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
 | **ElementHoles** | Fill | Nest smaller parts **into** larger parts' holes (Off / Fill). |
 
@@ -57,7 +57,7 @@ The values stay for the Rhino session. These options work with every engine:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 3600 | Number of start angles; parts end at any angle. 1 = parts are not turned. |
+| **Rotations** | 0 | 0 = any angle. n = every part only turns by steps of 360/n degrees, 1 = not turned. |
 | **Spacing** | 0 | Gap kept between placed parts (model units). The same value as for NFP. |
 | **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. The same value as for NFP. |
 | **Seed** | 100 | Random seed; change it if a run spills to a second sheet. |
@@ -72,8 +72,8 @@ The values stay for the Rhino session. These options work with every engine:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 8 | Even steps of 360/n degrees each part may turn. 1 = parts are not turned. |
-| **ExtraAngles** | Yes | Also line up parts drawn tilted, and tilt a part that fits the sheet in no other way. |
+| **Rotations** | 0 | 0 = steps of 45 degrees and **ExtraAngles**. n = every part only turns by steps of 360/n degrees, 1 = not turned. |
+| **ExtraAngles** | Yes | Also line up parts drawn tilted, and tilt a part that fits the sheet in no other way. Only with **Rotations** 0. |
 | **Spacing** | 0 | Gap kept between placed parts (model units). The same value as for NFP. |
 | **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. The same value as for NFP. |
 | **Seed** | 100 | Another number gives another layout. |
@@ -110,7 +110,7 @@ Objects take the colour of these layers. The sheets stay on `opennest_sheets`, l
 ## Good to know
 
 - Every vertex is kept and curved edges are divided finely, so placed parts do not overlap their neighbours.
-- **Rotations** has no limit per part. For a fixed grain direction use [Geometry](../components/geometry.md) in Grasshopper.
+- **Rotations** is one limit for all parts. For different limits use [Geometry](../components/geometry.md) in Grasshopper.
 - Sheets on the layer `opennest_rest` are used once and before the others, also with **Fit** OneSheet.
 - Open curves, text and points that lie in no part are counted in the command line and stay selected.
 - Parts without room for a label are listed in the command line.

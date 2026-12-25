@@ -571,6 +571,24 @@ void NestJob::assemble() {
                                            moves[2 * k + 1], 0.0);
 }
 
+// The engines count angles in single precision. A part with a limit gets the multiple of its step that is meant.
+std::vector<Instance> NestJob::exact_result() const {
+    std::vector<Instance> all = instances;
+    for (Instance& i : all) {
+        const int n = groups[i.group].rotations;
+        if (n < 1 || i.sheet < 0) continue;
+        const on_placement& m = i.at;
+        const Point3& first = groups[i.group].rings[0][0];
+        const bool mirrored = m.m00 * m.m11 - m.m01 * m.m10 < 0.0;
+        const double angle = mirrored ? std::atan2(-m.m10, -m.m00) : std::atan2(m.m10, m.m00);
+        const double meant = std::round(angle * n / (2.0 * PI)) * 2.0 * PI / n, off = std::fabs(meant - angle);
+        if (off > 1e-13 && off < 1e-5)
+            i.at = turn_about_first(first, meant, mirrored, m.m00 * first.x + m.m01 * first.y + m.tx,
+                                    m.m10 * first.x + m.m11 * first.y + m.ty, first.z + m.tz);
+    }
+    return all;
+}
+
 // ---- constructive engine -----------------------------------------------------------------------------
 
 // The engine knows one sheet size: null when all these sheets are the same axis-aligned rectangle with the same holes.

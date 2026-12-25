@@ -26,12 +26,12 @@ namespace opennest_commands
     {
         public override string EnglishName => "OpenNest";
 
-        // ---- sticky option state (defaults as in Grasshopper, but for Rotations of NFP, 4 there) ----
+        // ---- sticky option state (defaults as in Grasshopper, but for Rotations: a number is a limit here, 0 = none) ----
         static int s_engine = 0;        // position in Engines
         const int NFP = 0, COLLISION = 1, CONSTRUCTIVE = 2;
         // OpenNest2, OpenNestCollision, OpenNestConstructive in Grasshopper
         static readonly string[] Engines = { "NFP", "Collision", "Constructive" };
-        static int s_nfpRot = 8, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
+        static int s_nfpRot = 0, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
         static double s_spacing = 0;       // all engines
         static double s_margin = -1;       // to the sheet edge, all engines; below 0 = the same as Spacing
         static double s_width = 0, s_height = 0;   // of a sheet by size; 0 = not asked yet
@@ -47,12 +47,13 @@ namespace opennest_commands
         static int s_unroll = 0;           // position in Unrolls
         static readonly string[] Unrolls = { "Off", "NotPlates", "All" };
         const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
+        const string RotationsHelp = "Every part only turns by steps of 360 / n degrees: 1 = not turned, 0 = any angle the solver finds";
         // Rhino options have no tooltip, so this is printed when InputOrder is chosen.
         const string InputOrderHelp = "InputOrder: " + opennest_2.PartOrders.Info + "\nThe parts are supplied in the order they were picked in.";
-        static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 1;   // s_colFit: position in Fits
+        static int s_colRot = 0, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 1;   // s_colFit: position in Fits
         static readonly string[] Fits = { "OneSheet", "AllParts", "GlobalBinPack", "GroupAndFill" };
         static readonly int[] FitModes = { 1, 0, 2, 3 };   // fit_mode of the engine
-        static int s_conRot = 8, s_conSeed = 100, s_conThreads = 2, s_conHoles = 1;
+        static int s_conRot = 0, s_conSeed = 100, s_conThreads = 2, s_conHoles = 1;
         static double s_conSeconds = opennest_2.OpenNestConstructiveComponent.DefaultSeconds;
         static bool s_conMirror = false, s_conExtraAngles = true, s_conLayoutSearch = true;
 
@@ -168,6 +169,9 @@ namespace opennest_commands
             if (geoLocal.boundary_sorted == null || geoLocal.boundary_sorted.Count == 0)
             { RhinoApp.WriteLine("OpenNest: no closed part boundaries detected."); return Result.Failure; }
 
+            // Rotations is a limit for every part, as with the input Rotations of Geometry in Grasshopper.
+            int turns = command_result.limit_rotations(geoLocal, s_engine == NFP ? s_nfpRot : s_engine == COLLISION ? s_colRot : s_conRot, s_engine == COLLISION ? 3600 : 8, out bool limited);
+
             var helper = new nest_geo();
             // 0 + keep_all = exact sheet outline. sheet_to_polylines (not curve_to_polyline per loop) because a
             // SHEET is a container: its outer ring has to be INSCRIBED in the real sheet and its voids have to
@@ -230,7 +234,7 @@ namespace opennest_commands
             var ranks = geoLocal.boundary_sorted.Select(g => parts[counterToPart[g[0].Item1]].PickIndex).ToList();
             if (s_engine == NFP)
             {
-                var p = new List<double> { s_nfpRot, 0, s_nfpPlace, 0, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
+                var p = new List<double> { turns, 0, s_nfpPlace, 0, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
                 nfp = new nest_lib.rhino_example(new List<nest_sheets> { sheetsLocal }, geoLocal, groupBatch, p, s_nfpIter, ranks);
                 nfp.TryAllRotations = s_nfpAllRot ? 1 : 0; nfp.UseHoles = s_nfpHoles; nfp.ExactNfp = 1;
                 nfp.InputOrder = s_order;
@@ -241,14 +245,14 @@ namespace opennest_commands
                 {
                     var col = new opennest_2.NpRun();
                     // An offcut is only the beginning: with offcuts the parts always go on to the next sheet.
-                    col.SetParameters(new List<double> { s_colRot, s_colSeed, s_colStarts }, s_colIter, partHolesMode: s_colHoles,
+                    col.SetParameters(new List<double> { turns, s_colSeed, s_colStarts }, s_colIter, partHolesMode: s_colHoles,
                                       poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 && offcuts > 0 ? 0 : FitModes[s_colFit]);
                     run = col;
                 }
                 else
                 {
                     var con = new opennest_2.NcRun();
-                    con.SetParameters(s_conSeconds, s_conRot, s_conSeed, s_conThreads, s_conHoles != 0, s_conMirror, s_conExtraAngles, s_conLayoutSearch,
+                    con.SetParameters(s_conSeconds, turns, s_conSeed, s_conThreads, s_conHoles != 0, s_conMirror, s_conExtraAngles && !limited, s_conLayoutSearch,
                                       (opennest_2.PartOrder)s_order);
                     run = con;
                 }
@@ -706,7 +710,7 @@ namespace opennest_commands
                 go.ClearCommandOptions();
                 int oEngine = go.AddOptionList("Engine", Engines, s_engine);
 
-                var oiRot = new OptionInteger(eng == NFP ? s_nfpRot : eng == COLLISION ? s_colRot : s_conRot, 1, eng == CONSTRUCTIVE ? 360 : 3600);
+                var oiRot = new OptionInteger(eng == NFP ? s_nfpRot : eng == COLLISION ? s_colRot : s_conRot, 0, eng == CONSTRUCTIVE ? 360 : 3600);
                 var oiSeed = new OptionInteger(eng == NFP ? s_nfpSeed : eng == COLLISION ? s_colSeed : s_conSeed, 0, 1000000);
                 var oiIter = new OptionInteger(eng == NFP ? s_nfpIter : s_colIter, 1, 1000000);
                 var odSpacing = new OptionDouble(s_spacing, 0, 1e9);
@@ -729,7 +733,7 @@ namespace opennest_commands
                 int oPlace = -1, oOrder = -1, oHoles = -1, oCompact = -1, oFit = -1;
                 if (eng == NFP)
                 {
-                    go.AddOptionInteger("Rotations", ref oiRot);
+                    go.AddOptionInteger("Rotations", ref oiRot, RotationsHelp);
                     oPlace = go.AddOptionList("Placement", new[] { "Box", "Gravity", "Squeeze", "BottomLeft" }, s_nfpPlace);
                     go.AddOptionDouble("Spacing", ref odSpacing);
                     go.AddOptionDouble("Margin", ref odMargin, "Distance to the sheet edge, -1 = the same as Spacing");
@@ -743,7 +747,7 @@ namespace opennest_commands
                 }
                 else if (eng == CONSTRUCTIVE)
                 {
-                    go.AddOptionInteger("Rotations", ref oiRot);
+                    go.AddOptionInteger("Rotations", ref oiRot, RotationsHelp);
                     go.AddOptionToggle("ExtraAngles", ref otExtraAngles);
                     go.AddOptionDouble("Spacing", ref odSpacing);
                     go.AddOptionDouble("Margin", ref odMargin, "Distance to the sheet edge, -1 = the same as Spacing");
@@ -757,7 +761,7 @@ namespace opennest_commands
                 }
                 else
                 {
-                    go.AddOptionInteger("Rotations", ref oiRot);
+                    go.AddOptionInteger("Rotations", ref oiRot, RotationsHelp);
                     go.AddOptionDouble("Spacing", ref odSpacing);
                     go.AddOptionDouble("Margin", ref odMargin, "Distance to the sheet edge, -1 = the same as Spacing");
                     go.AddOptionInteger("Seed", ref oiSeed);

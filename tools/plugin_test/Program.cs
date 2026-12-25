@@ -87,6 +87,7 @@ internal static class Program
         Test("Offset larger than a sheet: the sheet is not used, the others are", SheetMarginTest.BeforeCopies);
         Test("Rhino command: the rule for cut and engraved", CommandResultTest.CutRule);
         Test("Rhino command: only the marked objects of the last result are replaced", CommandResultTest.LastRun);
+        Test("Rhino command: Rotations is a limit for all three engines, 0 = none", CommandResultTest.Rotations);
         Test("Rhino command: objects in no part are counted by kind", CommandResultTest.NoPart);
         Test("Offset below 0: the sheet grows, its holes shrink", SheetMarginTest.BelowZero);
         Test("Offset larger than a sheet: counted sheets, offcuts, Copies empty", SheetMarginTest.FinishedList);

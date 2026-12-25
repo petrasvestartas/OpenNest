@@ -27,6 +27,15 @@ namespace nest_rhino_lib
             return new HashSet<Guid>(own == null ? new Guid[0] : own.Select(o => o.id));
         }
 
+        // The option Rotations: n = every part only turns by steps of 360 / n degrees, 0 = no limit. Returns the steps for the
+        // solver, free_steps without a limit.
+        public static int limit_rotations(nest_geo parts, int rotations, int free_steps, out bool limited)
+        {
+            limited = rotations > 0;
+            parts.rotations = parts.copies.Select(c => Math.Max(0, rotations)).ToList();
+            return limited ? rotations : free_steps;
+        }
+
         // What to say about picked objects that lie in no part, null when there are none.
         public static string in_no_part(int open_curves, int texts, int points, int others)
         {

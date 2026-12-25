@@ -386,7 +386,7 @@ ON_API int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement*
 }
 
 ON_API int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at) {
-    return guarded(job, [&] { return emit_instances(job->result(), max_out, out_group, out_sheet, out_at); });
+    return guarded(job, [&] { return emit_instances(job->exact_result(), max_out, out_group, out_sheet, out_at); });
 }
 
 ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch) {
