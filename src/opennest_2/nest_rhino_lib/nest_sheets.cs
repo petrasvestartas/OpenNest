@@ -374,36 +374,91 @@ namespace nest_rhino_lib
             //this.array_y = 100;
         }
 
-        // Inward MARGIN on the NESTING container: each sheet's OUTER boundary shrinks by `margin` (parts keep a
-        // setback from the edge), each sheet HOLE grows by `margin` (keep-out regions get clearance). Reuses the
-        // same orientation-agnostic offset_closed_polyline as parts, but with its default SHARP/mitre corners
-        // (parts use round joins — see nest_geo.offset_nesting_boundary). On failure the original is kept.
-        // Rings the LAST offset_sheet_boundary call could NOT offset (left at their original size, so those
-        // sheets give parts no setback from the edge) and the number it attempted. Same reason as
-        // nest_geo.last_offset_failures: a failed offset here is a SILENT zero-gap, so callers warn on it.
-        public int last_offset_failures;
-        public int last_offset_rings;
+        // ---- a sheet less its margin: decided here for Grasshopper 1, Grasshopper 2 and the Rhino command ----
+        // The outline moves inwards by the margin and the holes grow by it, with sharp corners (parts get round ones, see
+        // nest_geo.offset_nesting_boundary). A sheet of which nothing is left, or with a hole that cannot be grown, is not
+        // used: at its full size parts would lie nearer to its edge than asked for.
+        public class margin_report
+        {
+            public int gone, holes, left;                       // sheets with nothing left, with such a hole, sheets that stay
+            public List<int> removed = new List<int>();         // their places in the list as it was
+            // What to tell the user, null when all sheets stay. With left == 0 it is an error.
+            public string text(string sheet, string margin, double distance)
+            {
+                if (removed.Count == 0) return null;
+                string told = gone == 0 ? "" : gone + " " + sheet + "(s) are too small for the " + margin + " of " + distance + ": nothing is left of them. ";
+                if (holes > 0) told += holes + " " + sheet + "(s) have a hole that could not be grown by the " + margin + " of " + distance + ". ";
+                return told + (left == 0 ? "No " + sheet + " is left to nest on." : "They are not used.");
+            }
+        }
+
+        // How one ring is moved: ring, distance, inwards. A test without Rhino puts the offset of the core here.
+        public static Func<Polyline, double, bool, Polyline> offset_ring = (ring, distance, inwards) =>
+            nest_geo.offset_closed_polyline(ring, distance, inwards, outline_input.tolerance());
+
+        // The rings of one sheet with the margin, null when the sheet cannot be used. The outline is the largest ring.
+        private static Polyline[] less_margin(IList<Polyline> rings, double margin, margin_report report)
+        {
+            int outer = 0;
+            for (int k = 1; k < rings.Count; k++)
+                if (rings[k] != null && (rings[outer] == null || rings[k].BoundingBox.Diagonal.Length > rings[outer].BoundingBox.Diagonal.Length)) outer = k;
+            var made = new Polyline[rings.Count];
+            bool hole = false;
+            for (int k = 0; k < rings.Count; k++)
+            {
+                Polyline off = rings[k] == null || rings[k].Count < 4 ? null : offset_ring(rings[k], margin, k == outer);
+                if (off != null && off.Count >= 4) made[k] = off;
+                else if (margin < 0) made[k] = rings[k];        // not made larger: parts get less room, never more
+                else if (k == outer) { report.gone++; return null; }
+                else hole = true;
+            }
+            if (hole) report.holes++;
+            return hole ? null : made;
+        }
+
+        // Before the copies are made (Sheets and Sheets (Surfaces) of Grasshopper 1): the sheets that cannot be used leave the list.
+        public static margin_report less_margin(List<List<Polyline>> sheets, double margin)
+        {
+            var report = new margin_report();
+            for (int s = 0, place = 0; Math.Abs(margin) >= 1e-9 && s < sheets.Count; place++)
+            {
+                Polyline[] made = less_margin(sheets[s], margin, report);
+                if (made == null) { report.removed.Add(place); sheets.RemoveAt(s); }
+                else sheets[s++] = made.ToList();
+            }
+            report.left = sheets.Count;
+            return report;
+        }
+
+        // What the last offset_sheet_boundary left out.
+        public margin_report last_margin = new margin_report();
 
         public void offset_sheet_boundary(double margin)
         {
-            this.last_offset_failures = 0;
-            this.last_offset_rings = 0;
+            last_margin = new margin_report { left = sheets.Length };
             if (System.Math.Abs(margin) < 1e-9) return;
             if (automatic) pattern.margin += margin;
-            double tol = outline_input.tolerance();
             for (int s = 0; s < this.sheets.Length; s++)
             {
                 if (this.sheets[s] == null) continue;
-                for (int j = 0; j < this.sheets[s].Length; j++)
-                {
-                    this.last_offset_rings++;
-                    if (this.sheets[s][j] == null || this.sheets[s][j].Count < 4) { this.last_offset_failures++; continue; }
-                    // sheet OUTER (j==0) shrinks (isHole=true); sheet HOLES (j>0) grow (isHole=false)
-                    Polyline off = nest_geo.offset_closed_polyline(this.sheets[s][j], margin, j == 0, tol);
-                    if (off != null && off.Count >= 4) this.sheets[s][j] = off;
-                    else this.last_offset_failures++;
-                }
+                Polyline[] made = less_margin(this.sheets[s], margin, last_margin);
+                if (made == null) last_margin.removed.Add(s); else this.sheets[s] = made;
             }
+            without(last_margin.removed);
+            last_margin.left = sheets.Length;
+        }
+
+        // Takes these sheets out of the list. A caller that keeps the sheets as drawn beside the list does the same there.
+        public void without(ICollection<int> gone)
+        {
+            if (gone.Count == 0) return;
+            List<int> keep = Enumerable.Range(0, sheets.Length).Where(i => !gone.Contains(i)).ToList();
+            if (automatic) pattern.standing = keep.Where(i => i < pattern.standing.Count).Select(i => pattern.standing[i]).ToList();
+            sheets = keep.Select(i => sheets[i]).ToArray();
+            if (spare != null) spare = keep.Select(i => spare[i]).ToArray();
+            if (unlikely != null) unlikely = keep.Select(i => unlikely[i]).ToArray();
+            offcuts = keep.Count(i => i < offcuts);
+            if (automatic && pattern.standing.Count <= offcuts) pattern = new Pattern();        // no sheet to repeat
         }
 
     //    public nest_sheets(double width = 2000, double height = 100, double gap_x = 300, double gap_y = 300, int array_x = 2, int array_y = 10, string template = "")

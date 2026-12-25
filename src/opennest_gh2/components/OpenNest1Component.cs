@@ -83,8 +83,10 @@ namespace opennest_gh2.components
             {
                 sheets.offset_sheet_boundary(spacing * 0.5);
                 geometry.offset_nesting_boundary(spacing * 0.5);
-                if (sheets.last_offset_failures > 0)
-                    access.AddWarning("Spacing", sheets.last_offset_failures + " of " + sheets.last_offset_rings + " sheet outline(s) are too small for this Spacing: parts can touch their edge.");
+                foreach (int gone in Enumerable.Reverse(sheets.last_margin.removed)) sheetsAsDrawn.RemoveAt(gone);
+                string told = sheets.last_margin.text("sheet", "Spacing", spacing);
+                if (sheets.last_margin.left == 0) { access.AddError("No sheet left", told); return; }
+                if (told != null) access.AddWarning("Sheets not used", told);
                 if (geometry.last_offset_failures > 0)
                     access.AddWarning("Spacing", geometry.last_offset_failures + " of " + geometry.last_offset_rings + " part outline(s) could not be grown by the Spacing: these parts get no gap.");
             }

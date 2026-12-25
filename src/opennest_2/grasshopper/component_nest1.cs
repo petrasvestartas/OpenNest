@@ -690,16 +690,14 @@ namespace opennest_2
 
             // Spacing also insets the sheet boundary by spacing/2 (outer shrinks, holes grow) so parts keep the
             // same clearance from the sheet edge as from each other — mirrors the Sheets component's offset.
-            // A ring the offset cannot handle keeps its ORIGINAL size, i.e. that sheet silently contributes no
-            // setback at all, so say so out loud instead of shipping a zero gap (McNeel 221208).
+            // A sheet that is too small for it is not used (nest_sheets.less_margin), and the user is told (McNeel 221208).
             if (this.spacing > 0)
             {
                 ns.offset_sheet_boundary(this.spacing * 0.5);
-                if (ns.last_offset_failures > 0)
-                    NoteOffsetFailure(ns.last_offset_failures + " of " + ns.last_offset_rings +
-                        " sheet outline(s) could not be inset by Spacing/2 — those sheets give parts NO setback from the edge. " +
-                        "Usually a degenerate ring, or an inset that consumes it; try a smaller Spacing or a cleaner sheet. " +
-                        "(The sheet set is auto-copied for overflow, so one bad sheet is counted once per copy.)");
+                foreach (int gone in Enumerable.Reverse(ns.last_margin.removed)) this.sheets_unoffset.RemoveAt(gone);
+                string told = ns.last_margin.text("sheet", "Spacing", this.spacing);
+                if (ns.last_margin.left == 0) { AddRuntimeMessage(GH_RuntimeMessageLevel.Error, told); return null; }
+                if (told != null) NoteOffsetFailure(told);
             }
             return ns;
         }

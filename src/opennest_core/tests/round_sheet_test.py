@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
 core, constructive, physics = (C.CDLL(p) for p in sys.argv[1:4])
@@ -222,10 +222,18 @@ def test_keepouts():
         for piece in pieces:
             height = max(p[1] for p in piece) - min(p[1] for p in piece)
             assert height > 0.99e-6 * size, f"{name}: a keep-out {height} high on a sheet of {size}"
-        rest = Polygon([(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))]).difference(Polygon(outline))
+        box = Polygon([(min(xs), min(ys)), (max(xs), min(ys)), (max(xs), max(ys)), (min(xs), max(ys))])
         covered = unary_union([Polygon(p) for p in pieces])
         assert sum(Polygon(p).area for p in pieces) - covered.area < 1e-6 * size * size, f"{name}: keep-outs overlap"
-        assert covered.symmetric_difference(rest).area < 4e-6 * size * size, f"{name}: {covered.symmetric_difference(rest).area}"
+        assert covered.symmetric_difference(box.difference(Polygon(outline))).area < 1e-5 * size * size, name
+        # The safe side: where a piece borders the sheet, it never lies outside the outline as given. Then no part comes
+        # nearer to that outline than the pieces of the exact outline would let it. (The outlines here are convex, or have
+        # no heights to merge.)
+        inside = Polygon(outline).buffer(1e-9 * size)
+        left, right = min(p[0] for q in pieces for p in q), max(p[0] for q in pieces for p in q)
+        for piece in pieces:
+            for x, y in piece:
+                assert x in (left, right) or inside.contains(Point(x, y)), f"{name}: a keep-out ends {inside.exterior.distance(Point(x, y))} outside the sheet"
 
 
 def test_turned_circles():

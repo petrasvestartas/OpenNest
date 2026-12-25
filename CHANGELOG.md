@@ -10,6 +10,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - Fixed: on a round or curved sheet with an Offset or a Spacing, OpenNestConstructive stopped with "degenerate integer polygon outer ring"
   and OpenNestCollision did not start its first round for minutes. A sheet hole far smaller than a hair no longer stops Constructive either.
+- Changed: a sheet that is smaller than the `Offset` of Sheets or Sheets (Surfaces), or than half the `Spacing` of OpenNest1 and the Rhino
+  command, is no longer nested at its full size. It is left out and a warning says so, also for a sheet with a hole that cannot be grown by
+  the distance; the other sheets and offcuts are used. With no sheet left there is an error, also when `Copies` is empty.
 
 ## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the

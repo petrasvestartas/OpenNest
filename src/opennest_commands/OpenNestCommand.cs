@@ -184,8 +184,12 @@ namespace opennest_commands
                 sheetsLocal = sheetsLocal.duplicate();
                 geoLocal.offset_nesting_boundary(s_spacing * 0.5);
                 sheetsLocal.offset_sheet_boundary(s_spacing * 0.5);
-                int noGap = geoLocal.last_offset_failures + sheetsLocal.last_offset_failures;
-                if (noGap > 0) RhinoApp.WriteLine($"OpenNest: Spacing could not be applied to {noGap} outline(s) of parts or sheets. They get a smaller gap or none; try a smaller Spacing.");
+                sheetFrames.without(sheetsLocal.last_margin.removed);
+                string told = sheetsLocal.last_margin.text("sheet", "Spacing", s_spacing);
+                if (told != null) RhinoApp.WriteLine("OpenNest: " + told);
+                if (sheetsLocal.last_margin.left == 0) return Result.Failure;
+                int noGap = geoLocal.last_offset_failures;
+                if (noGap > 0) RhinoApp.WriteLine($"OpenNest: Spacing could not be applied to {noGap} outline(s) of parts. They get a smaller gap or none; try a smaller Spacing.");
             }
 
             if (batchCount > 1 && offcuts > 0) RhinoApp.WriteLine("OpenNest: every thickness uses all offcuts, although each exists once. Nest one thickness at a time.");
