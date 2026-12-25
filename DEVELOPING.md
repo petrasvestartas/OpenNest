@@ -223,6 +223,7 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 | Shared core, for example box packing and inscribed circles | `python src/opennest_core/tests/core_test.py <nfp_nest>` |
 | Cut lines | `python src/opennest_core/tests/cut_lines_test.py <nfp_nest> [<nest_physics>]` |
 | Labels | `python src/opennest_core/tests/labels_test.py <nfp_nest>` |
+| Plug-in without Rhino, older callers and files | `python tools/plugin_test/plugin_test.py <nfp_nest> <nest_physics> <nest_constructive>` |
 | Flat plates | `python src/opennest_core/tests/plates_test.py <nfp_nest>` |
 | Nest report | `python src/opennest_core/tests/report_test.py <nfp_nest>` |
 | Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |

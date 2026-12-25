@@ -90,6 +90,8 @@ def tests(full, base):
                      [*PY, "tools/api_test/same_layout_test.py", nfp, physics, constructive],
                      *([[*PY, "tools/api_test/examples_test.py", nfp, physics, constructive, spectral]] if full else [])], \
         api + (["spectral"] if full else []), [".NET SDK", "shapely"]
+    yield "plug-in, older callers and files", [[*PY, "tools/plugin_test/plugin_test.py", nfp, physics, constructive, *quick]], \
+        api, [".NET SDK", "cc"]
     validation = ROOT / "tools" / "validation"
     if validation.exists():
         yield "layout validator", [[*PY, str(validation / "test_layout_validator.py")]], [], ["numpy"]
@@ -113,6 +115,8 @@ def tests(full, base):
 def missing(need):
     if need == ".NET SDK":      # also found by its folder alone
         return not shutil.which("dotnet") and not Path(os.environ.get("DOTNET_ROOT") or "-", "dotnet" + EXE).exists()
+    if need == "cc":            # not on Windows: the test puts a small library in the place of Rhino's
+        return os.name == "nt" or not shutil.which(os.environ.get("CC") or "cc")
     return importlib.util.find_spec(need) is None
 
 
