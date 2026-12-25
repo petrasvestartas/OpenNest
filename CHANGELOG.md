@@ -15,6 +15,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   the distance; the other sheets and offcuts are used. With no sheet left there is an error, also when `Copies` is empty.
 - Rhino command: press Enter without picking a sheet to type its width and height. New option `Margin`: the distance to the sheet edge, -1 = the same as `Spacing`.
 - Rhino command: with the new option `LaserLayers` the result lies on two layers, `opennest_cut` and `opennest_engrave`. Curves in a part on the layer of its outline are cut, everything else is engraved.
+- Rhino command: the new option `ReplaceLast` removes the last result when the new one is drawn; one Undo brings it back. For this, every object
+  of a result now carries the user text `opennest_result`. Results of older versions have no mark and stay.
 
 ## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the

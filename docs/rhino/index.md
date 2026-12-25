@@ -33,6 +33,7 @@ The values stay for the Rhino session. These options work with every engine:
 | **Labels** | Off | On: the name or number of the part on every part. |
 | **Rest** | Off | On: what is left of every sheet is drawn, for the next job. |
 | **LaserLayers** | Off | On: the result lies on two layers, one to cut and one to engrave. See [Layers for a laser](#layers-for-a-laser). |
+| **ReplaceLast** | Off | On: the objects of the last result are removed when the new one is drawn. Your own objects, copies you made, `opennest_rest` and what you picked for this run stay. |
 
 ### NFP, the engine of OpenNest2
 
