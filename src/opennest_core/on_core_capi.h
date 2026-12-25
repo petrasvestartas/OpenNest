@@ -177,6 +177,11 @@ ON_API int on_sheets_as_needed(int sheet_count, const int* ring_counts, const in
                                const double* gaps, double margin, int part_count, const double* part_boxes, const int* copies, int strict, int max_out,
                                int* out_sheets, double* out_moves);
 
+// Which sheets can be used with a margin (since version 14). ring_counts: outline and holes of every sheet. out_problem per
+// sheet: 0 = none, 1 = nothing is left of the outline, 2 = a hole cannot be grown. Leave sheets with 1 or 2 out of the job, tell
+// the user, and stop when there are no others; on_offset_ring gives the rings of the rest. Returns the number that can be used.
+ON_API int on_usable_sheets(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, double margin, int* out_problem);
+
 // Moves that line unplaced parts up in a row to the right of the sheets. sheets_box holds min x,y,z,
 // max x,y,z of all sheets, or is null without sheets; part_boxes holds min x,y, max x,y per part;
 // out_moves receives dx,dy per part. Returns `count`.

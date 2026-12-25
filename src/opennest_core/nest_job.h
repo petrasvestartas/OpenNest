@@ -80,6 +80,7 @@ public:
 
     int batch_count() const { return batches; }
     const std::vector<Instance>& result() const { return instances; }
+    std::vector<Instance> exact_result() const;
     const std::vector<SheetRef>& used_sheets() const { return used; }
     int solved_batches() const { return solved; }
     double fitness() const { return best_fitness; }

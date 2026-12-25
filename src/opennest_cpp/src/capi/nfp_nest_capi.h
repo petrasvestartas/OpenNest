@@ -122,6 +122,7 @@ typedef struct NfpOptions {
     // bool. Wider search (default: false = the classic search). True: every part also carries its own
     // placement rule (compact, or shortest layout), layouts are ranked by used length, an individual is
     // never evaluated twice and whole-part moves are added to the mutation. Same number of evaluations.
+    // Measured better with placementType 1 (gravity), not with 0 and 2.
     int extendedSearch;
     // bool. Leave the holes of parts empty (default: false = small parts may be placed in them).
     int skipHoles;

@@ -55,6 +55,14 @@ int main() {
         for(int k=0;k<2;++k)CHECK(seen[k].part==0&&seen[k].copy==k&&seen[k].sheet==0);
         CHECK(nc_poll(seen,2,&now)==0);
         p.flags=0;p.time_limit=0;
+        // A stock keep-out smaller than the grid (1e-5 here) is left out; one that has area keeps the second part off the sheet.
+        for(double side:{1e-7,4.0}) {
+            double all[16]={-3,-5,7,-5,7,5,-3,5, 15,4,15+side,4,15+side,4+side,15,4+side};
+            int starts[]={0,4},sizes[]={4,4},owners[]={0,-1},holes[]={0,0};
+            stats.struct_size=sizeof(stats);
+            CHECK(nc_solve(all,8,starts,sizes,owners,holes,2,&qty,&mirror,1,nullptr,nullptr,nullptr,0,20,10,&p,output,2,&stats)==0);
+            CHECK(stats.placed==2&&stats.sheets==(side<1?1:2));
+        }
         qty=0;CHECK(call()==0);CHECK(stats.placed==0&&stats.requested==0);
         CHECK(std::string(nc_version()).find("Constructive")!=std::string::npos);
         std::cout<<"C API validation, quantity, deterministic solve and ABI checks passed\n";

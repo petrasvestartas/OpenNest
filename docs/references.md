@@ -15,7 +15,7 @@ OpenNest by **Petras Vestartas**: the Grasshopper plug-in, the C++ engines and a
 | --- | --- |
 | [Clipper2](https://github.com/AngusJohnson/Clipper2) | Angus Johnson. Polygon clipping and offsets, version 2.0.1 with later repairs (commit 46f63917) |
 
-License of Clipper2: [Boost Software License 1.0](https://github.com/petrasvestartas/OpenNest/blob/main/LICENSE_BSL-1.0.txt). If you pass OpenNest on, include it.
+License of Clipper2: [Boost Software License 1.0](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_cpp/src/clipper2/LICENSE). If you pass OpenNest on, include it.
 
 ## What OpenNest adds { #enhancements }
 

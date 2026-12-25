@@ -13,6 +13,8 @@ namespace OpenNestCore
         public List<Brep> Breps { get; } = new List<Brep>();            // one flat surface per part, in a row along x on the world XY plane
         public List<Curve> Curves { get; } = new List<Curve>();          // the curves, flat, in the order given; more than one for a curve over faces that parted
         public List<Point3d> Points { get; } = new List<Point3d>();
+        public List<int> CurveOf { get; } = new List<int>();             // per item of Curves and of Points: its place in the input
+        public List<int> PointOf { get; } = new List<int>();
         public List<Point3d> TextPoints { get; } = new List<Point3d>();
         public List<string> Texts { get; } = new List<string>();
         public List<Curve> Creases { get; } = new List<Curve>();         // joints inside the flat parts
@@ -61,6 +63,10 @@ namespace OpenNestCore
             public double StartX;           // where the row of parts begins; see NextX
         }
 
+        // The signature of version 2.109, for plug-ins compiled against it.
+        public static UnrollRhino Run(GeometryBase geometry, IEnumerable<Curve> curves, IEnumerable<Point3d> points, IList<string> texts, IList<Point3d> textPoints, Options options)
+            => Run(geometry, curves, points, texts, textPoints, options, null);
+
         // texts and textPoints belong together one by one. A label, point or curve goes with the face nearest to it; one that lies
         // nearer to another geometry of `all` is left to that one. mine: the place of `geometry` in `all`; the first of equals takes it.
         public static UnrollRhino Run(GeometryBase geometry, IEnumerable<Curve> curves, IEnumerable<Point3d> points, IList<string> texts,
@@ -96,10 +102,11 @@ namespace OpenNestCore
             UnrollDrawn.Drawn[] flatCurves = curveNumbers.Select((_, k) => drawn.Curve(k, flat)).ToArray();
             UnrollDrawn.Drawn[] flatPoints = pointNumbers.Concat(labelNumbers).Select((_, k) => drawn.Point(k, flat)).ToArray();
             result.Curves.AddRange(flatCurves.SelectMany(c => c.Curves));
+            result.CurveOf.AddRange(flatCurves.SelectMany((c, k) => c.Curves.Select(_ => curveNumbers[k])));
             for (int k = 0; k < flatPoints.Length; k++)
             {
                 if (flatPoints[k].Lost) continue;
-                if (k < pointNumbers.Length) { result.Points.Add(flatPoints[k].Point); continue; }
+                if (k < pointNumbers.Length) { result.Points.Add(flatPoints[k].Point); result.PointOf.Add(pointNumbers[k]); continue; }
                 result.TextPoints.Add(flatPoints[k].Point);
                 result.Texts.Add(texts[labelNumbers[k - pointNumbers.Length]]);
             }

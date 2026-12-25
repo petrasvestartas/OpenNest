@@ -63,7 +63,7 @@ namespace opennest_2
             List<double> count = new List<double>();
             DA.GetDataList(3, count);
             double sheet_margin = 0;
-            DA.GetData(4, ref sheet_margin);
+            SavedInputs.Get(this, DA, "Offset", ref sheet_margin);
 
             var plines_list = new List<List<Polyline>>();
 
@@ -103,22 +103,11 @@ namespace opennest_2
                 return;
             }
 
-            // Offset each sheet's outline ONCE (margin: outer shrinks, holes grow) BEFORE the copies are made,
-            // so the copies just follow the offset base (fast — no per-copy offsetting).
-            if (sheet_margin != 0)
-            {
-                double mtol = nest_rhino_lib.outline_input.tolerance();
-                foreach (var sheet in plines_list)
-                {
-                    int outerIdx = 0; double maxd = -1;
-                    for (int k = 0; k < sheet.Count; k++) { double dd = sheet[k].BoundingBox.Diagonal.Length; if (dd > maxd) { maxd = dd; outerIdx = k; } }
-                    for (int k = 0; k < sheet.Count; k++)
-                    {
-                        var off = nest_rhino_lib.nest_geo.offset_closed_polyline(sheet[k], sheet_margin, k == outerIdx, mtol);
-                        if (off != null && off.Count >= 4) sheet[k] = off;
-                    }
-                }
-            }
+            // The margin once, before the copies are made. Which sheets it leaves is decided in nest_sheets.
+            var unused = nest_rhino_lib.nest_sheets.less_margin(plines_list, sheet_margin);
+            string told = unused.text("sheet", "Offset", sheet_margin);
+            if (told != null) AddRuntimeMessage(unused.left == 0 ? GH_RuntimeMessageLevel.Error : GH_RuntimeMessageLevel.Warning, told);
+            if (unused.left == 0) return;
 
             // Create nest_sheet class
             nest_rhino_lib.nest_sheets nest_sheets = count.Count > 0

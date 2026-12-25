@@ -27,6 +27,7 @@ internal static class NestingRuns
             Layout(solver, "strict", n => n.Order = PartOrder.Strict),
         })).Append(Layout(Solver.Constructive, "mirror", n => { n.Mirror = true; n.Tidy = false; })).ToList(),
         stopped = Enum.GetValues<Solver>().Select(s => Stopped(s)).ToList(),
+        too_small = Enum.GetValues<Solver>().SelectMany(s => new[] { TooSmall(s, true), TooSmall(s, false) }).ToList(),
         faults = Faults(),
         unroll = UnrollRuns.Run()
     };
@@ -61,6 +62,22 @@ internal static class NestingRuns
             rests = result.Rests(gap: 5), cut = result.CutLines(), part_area = total.part_area, cut_length = total.cut_length, on_sheet = sheets.Select(s => s.parts).ToList(),
             csv = result.ReportText(true, new[] { "Plätte", "b", "c", "d" })
         };
+    }
+
+    // Sheets 0 and 2 cannot be used with this margin: too small, and a hole that cannot be grown.
+    private static object TooSmall(Solver solver, bool counted)
+    {
+        double[] Box(double x, double w, double h) => new double[] { x, 0, x + w, 0, x + w, h, x, h };
+        var nest = new Nesting { Seconds = 2, Rounds = 1000, Spacing = 4, Margin = 20 };
+        nest.AddSheet(Box(0, 30, 30), copies: counted ? 1 : 0);
+        nest.AddSheet(Box(100, 400, 300));
+        nest.AddSheet(Box(600, 600, 400), new[] { new double[] { 700, 100, 710, 100, 720, 100 } }, copies: counted ? 1 : 0);
+        nest.AddSheet(Box(1300, 400, 300), copies: counted ? 1 : 0);
+        nest.AddPart(Plate, copies: counted ? 2 : 4);
+        nest.AddPart(Strip, copies: 2);
+        NestingResult result = nest.Solve(solver);
+        return new { solver = solver.ToString(), counted, not_used = result.NotUsed, sheets = result.Sheets.Select(s => s[0]).ToList(),
+                     on = result.Parts.Select(p => p.Sheet).ToList(), outlines = result.Parts.Select(p => p.Apply(new[] { Plate, Strip }[p.Part])).ToList() };
     }
 
     // A solve that would take minutes, stopped after half a second. On a busy computer the first layout can take longer: then

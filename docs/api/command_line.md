@@ -42,7 +42,7 @@ and margin).
 | Key | Meaning |
 | --- | --- |
 | `spacing` | Smallest distance between two parts. This is the gap itself, not half of it. |
-| `margin` | Smallest distance from a part to a sheet edge or sheet hole |
+| `margin` | Smallest distance from a part to a sheet edge or sheet hole. A sheet that is too small for it is not used and listed in `sheets_not_used`. |
 | `parts[].rotations` | `0` any angle, `N` only N angles, `1` as drawn |
 | `parts[].holes` | Holes; small parts may go into them |
 | `sheets[].count` | Number of equal sheets. The outline can be any simple polygon. |

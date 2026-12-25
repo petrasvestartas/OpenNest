@@ -34,9 +34,11 @@ SETTINGS = {"seed": 7, "spacing": 0, "margin": 0, "rotations": 4, "order": 0, "u
             "restarts": 12, "threads": 1, "layout_search": 0, "tidy": 1, "exact_fit": 1}
 NAMES = ["NFP", "Collision", "Constructive"]
 TOL = 1e-9
+SMALL = {"copies": 1, "rings": [[(-200, 0), (-170, 0), (-170, 30), (-200, 30)]]}
+BROKEN = {"copies": 1, "rings": [[(-900, 0), (-300, 0), (-300, 400), (-900, 400)], [(-800, 100), (-790, 100), (-780, 100)]]}
 
 
-def jobs():
+def jobs(compas):
     parts = [(PLATE, 3, 2), (TRIANGLE, 9, 0), (ELL, 6, 0), (STRIP, 4, 1)]
     parts = [{"rings": r, "copies": c, "rotations": t} for r, c, t in parts]
     kinds = [("rectangles", [RECTANGLE], {"spacing": 4, "margin": 6}), ("offcut and sheet hole", [OFFCUT, HOLED], {"spacing": 2, "margin": -1}),
@@ -50,6 +52,9 @@ def jobs():
             if solver == 1 and "order" in changed or solver != 2 and "mirror" in changed:
                 continue
             yield {"name": name, "solver": solver, "set": SETTINGS | changed, "sheets": sheets, "parts": parts}
+    if not compas:      # compas_nest refuses the whole job
+        for solver in range(3):
+            yield {"name": "sheets too small", "solver": solver, "set": SETTINGS | {"spacing": 4, "margin": 20}, "sheets": [SMALL, RECTANGLE, BROKEN, RECTANGLE], "parts": parts}
 
 
 def words(job):
@@ -103,7 +108,7 @@ def main():
     for library in a.libraries:
         shutil.copy(library, folder)
         shutil.copy(library, cpp.parent)
-    all_jobs = list(jobs())
+    all_jobs = list(jobs(a.compas))
     env = dict(os.environ, NFP_THREADS="2", PYTHONPATH=str(ROOT / "mcp" / "src"))
     layouts = {"C++": [rows(output([cpp], input=words(j), cwd=cpp.parent)) for j in all_jobs],
                "C#": [rows(t) for t in output([net, folder / "api_test.dll", "same"], input="\n".join(map(words, all_jobs)) + "\n").split("\n\n")[:len(all_jobs)]]}
@@ -134,6 +139,8 @@ def main():
             else:
                 note += (" = " if note else "") + name
         faults += [] if placed else ["nothing is placed"]
+        if job["name"] == "sheets too small" and any(r[2] in (0, 4) for r in first):
+            faults.append("a part lies on a sheet that is too small")
         failed += bool(faults)
         print(f"{'FAIL' if faults else 'ok  '}  {NAMES[job['solver']]:<13}{job['name']:<23}{note}: {placed} of {len(first)} placed",
               *faults, sep="\n      " if faults else "")

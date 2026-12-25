@@ -159,7 +159,9 @@ async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, pro
         {"outline": ring(o, c), "holes": [ring(turned(h, p.turn), c) for h in p.holes], "copies": p.copies, "rotations": p.rotations}
         for p, o, c in zip(job.parts, outlines, corners, strict=True)
     ]
-    data["sheets"] = [sheet(s) | {"count": 0 if s.as_needed else 1} for s in job.sheets if not s.added]
+    given = sum(not s.added for s in job.sheets)
+    used = [i for i, s in enumerate(job.sheets[:given]) if not s.too_small]
+    data["sheets"] = [sheet(job.sheets[i]) | {"count": 0 if job.sheets[i].as_needed else 1} for i in used]
     for key in ("spacing", "margin", "gap", "max_width"):
         if data.get(key) is not None:
             data[key] *= scale
@@ -178,6 +180,7 @@ async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, pro
         copies[part] = copy + 1
         if sheet_index < 0:
             continue
+        sheet_index = used[sheet_index] if sheet_index < len(used) else given + sheet_index - len(used)
         c, s = math.cos(angle), math.sin(angle)
         cx, cy = corners[part]
         x, y = tx / scale - (c * cx - s * cy), ty / scale - (s * cx + c * cy)

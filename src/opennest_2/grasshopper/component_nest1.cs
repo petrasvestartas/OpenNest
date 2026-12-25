@@ -85,6 +85,9 @@ namespace opennest_2
 
         // ---- launch gating (only solve on a real trigger; prevents the restart loop) ----
         private bool _prevRun = false;
+        // Until version 2.42 Reset was True by default and did not stop a solve. A True that was never False is such a stored
+        // value, not a pressed button.
+        private bool _resetSeenOff = false;
         private string _lastSig = null;
 
         // ---- scratch read from the input ports ----
@@ -314,7 +317,8 @@ namespace opennest_2
             var parameters = process_inputs(DA);   // reads ports 2..7
 
             // ===== RESET (any phase): clear the whole component INSTANTLY =====
-            if (reset)
+            if (!reset) _resetSeenOff = true;
+            if (reset && _resetSeenOff)
             {
                 _prevRun = false;
                 _solveGen++;                                       // invalidate any in-flight worker's token
@@ -348,6 +352,9 @@ namespace opennest_2
                 try { Rhino.RhinoDoc.ActiveDoc?.Views.Redraw(); } catch { }   // clear the stale layout from the viewport now
                 return;
             }
+
+            bool alone = Caller.Alone(this);   // solve within this call
+            if (alone) _prevRun = false;
 
             // ===== PASS 2: a finished background solve is waiting to publish =====
             if (_phase == Phase.Ready)
@@ -420,8 +427,9 @@ namespace opennest_2
             }
 
             // Launch a fresh background solve. Serialize against OpenNest2 (shared nfp_nest.dll); if busy, queue.
-            if (!EngineGate.Nfp.TryAcquire(_wake))
+            if (alone ? !EngineGate.Nfp.Wait(EngineGate.PATIENCE) : !EngineGate.Nfp.TryAcquire(_wake))
             {
+                if (alone) { AddRuntimeMessage(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Busy); return; }
                 this.Message = "waiting for engine…";
                 EmitCachedOutputs(DA);
                 return;
@@ -446,6 +454,7 @@ namespace opennest_2
             int myGen = ++_solveGen;
             _phase = Phase.Computing;
             this.Message = (_snapTries > 1 ? ("solving… " + _snapTries + " tries") : "solving…");
+            if (alone) { RunSolve(myGen, true); SolveInstance(DA); return; }   // the second pass gives out the result
             _task = new System.Threading.Tasks.Task(() => RunSolve(myGen));   // started in AfterSolveInstance
         }
 
@@ -462,7 +471,7 @@ namespace opennest_2
         // BACKGROUND THREAD: multi-start sweep over _snapTries seeds. Publishes only if its
         // generation token is still current (so a Reset / newer launch makes it drop silently). When done, flip
         // to Ready and re-expire on the UI thread (never call ExpireSolution off-thread).
-        private void RunSolve(int myGen)
+        private void RunSolve(int myGen, bool alone = false)
         {
             try
             {
@@ -488,6 +497,7 @@ namespace opennest_2
             if (myGen != _solveGen) return;       // superseded -> never publish
             _readyGen = myGen;
             _phase = Phase.Ready;
+            if (alone) return;
             Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { if (myGen == _solveGen) { try { ExpireSolution(true); } catch { } } }));
         }
 
@@ -690,16 +700,14 @@ namespace opennest_2
 
             // Spacing also insets the sheet boundary by spacing/2 (outer shrinks, holes grow) so parts keep the
             // same clearance from the sheet edge as from each other — mirrors the Sheets component's offset.
-            // A ring the offset cannot handle keeps its ORIGINAL size, i.e. that sheet silently contributes no
-            // setback at all, so say so out loud instead of shipping a zero gap (McNeel 221208).
+            // A sheet that is too small for it is not used (nest_sheets.less_margin), and the user is told (McNeel 221208).
             if (this.spacing > 0)
             {
                 ns.offset_sheet_boundary(this.spacing * 0.5);
-                if (ns.last_offset_failures > 0)
-                    NoteOffsetFailure(ns.last_offset_failures + " of " + ns.last_offset_rings +
-                        " sheet outline(s) could not be inset by Spacing/2 — those sheets give parts NO setback from the edge. " +
-                        "Usually a degenerate ring, or an inset that consumes it; try a smaller Spacing or a cleaner sheet. " +
-                        "(The sheet set is auto-copied for overflow, so one bad sheet is counted once per copy.)");
+                foreach (int gone in Enumerable.Reverse(ns.last_margin.removed)) this.sheets_unoffset.RemoveAt(gone);
+                string told = ns.last_margin.text("sheet", "Spacing", this.spacing);
+                if (ns.last_margin.left == 0) { AddRuntimeMessage(GH_RuntimeMessageLevel.Error, told); return null; }
+                if (told != null) NoteOffsetFailure(told);
             }
             return ns;
         }

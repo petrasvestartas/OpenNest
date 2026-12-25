@@ -327,6 +327,17 @@ async def test_errors_say_what_to_change(tmp_path):
         assert done.structured_content["total"] == 1
 
 
+async def test_too_small_sheet_is_not_used():
+    sheets = [{"width": 30, "height": 30}, {"width": 100, "height": 100, "count": 1}, {"width": 300, "height": 39}, {"width": 100, "height": 100}]
+    async with connect() as client:
+        for solver in ("nfp", "collision", "constructive"):
+            arguments = {"parts": [{"width": 50, "height": 50, "copies": 4}], "sheets": sheets, "sheet_margin": 20, "solver": solver, "time_limit": 2}
+            done = (await call(client, "nest", arguments)).structured_content
+            assert done["placed"] == 4 and done["check"]["ok"]
+            assert [s["sheet"] for s in done["sheets"]] == [2, 4, 5, 6]
+            assert any("not used: sheet 1, 3." in note for note in done["notes"])
+
+
 async def test_time_limit_holds():
     async with connect() as client:
         for solver in ("nfp", "collision", "constructive"):

@@ -332,6 +332,9 @@ namespace opennest_2
                 return;
             }
 
+            bool alone = Caller.Alone(this);   // solve within this call
+            if (alone) { _prevRunInput = false; _phase = Phase.Idle; }
+
             // Run ON: a rising edge launches a fresh live session (ESC can still stop it while Run is held TRUE).
             if (!_prevRunInput) { _runActive = true; _runButtonRequested = true; }
             _prevRunInput = true;
@@ -364,8 +367,9 @@ namespace opennest_2
                 }
 
                 // Launch: acquire the engine, or queue behind whoever holds it (woken when it frees).
-                if (!TryAcquireEngine())
+                if (alone ? !Engine.Wait(EngineGate.PATIENCE) : !TryAcquireEngine())
                 {
+                    if (alone) { Fail("busy", nest_lib.NestMessages.Busy); return; }
                     this.Message = "queued — waiting for engine…";
                     EmitCachedOutputs(DA);
                     ArmDebounce();   // backup poll in case a wake is missed
@@ -428,8 +432,12 @@ namespace opennest_2
                 _phase = Phase.Computing;
                 this.Message = "starting…  (ESC = stop)";
                 _cts = new System.Threading.CancellationTokenSource();
-                _task = new System.Threading.Tasks.Task(() => RunSolve());
-                return;   // the task is started in AfterSolveInstance, once this iteration has unwound
+                if (!alone)
+                {
+                    _task = new System.Threading.Tasks.Task(() => RunSolve());
+                    return;   // the task is started in AfterSolveInstance, once this iteration has unwound
+                }
+                RunSolve(true);
             }
 
             // Live: a change arrived while solving. The cancelled solve has unwound + freed the engine; don't
@@ -646,12 +654,13 @@ namespace opennest_2
         }
 
         // BACKGROUND THREAD: native solve only — no RhinoCommon / GH document calls here.
-        private void RunSolve()
+        private void RunSolve(bool alone = false)
         {
             try { _pending.Solve(); }
             catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
             _phase = Phase.Ready;
+            if (alone) return;
             // marshal the re-solve onto the UI thread; NEVER call ExpireSolution from a worker thread.
             Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { try { ExpireSolution(true); } catch { } }));
         }

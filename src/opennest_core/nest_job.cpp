@@ -257,6 +257,9 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     options.skipHoles = settings.use_holes == 0;
     options.tidy = (settings.tidy & 1) != 0;
     options.blocks = (settings.tidy & 2) != 0;
+    // Denser at the same processor time with the gravity placement; box and squeeze lose on some jobs, a strict order
+    // gains nothing certain (RESEARCH_NOTES.md, "extendedSearch in the interfaces").
+    options.extendedSearch = std::clamp(settings.placement, 0, 3) == 1 && options.inputOrder != 2;
     options.exactFit = 1;                       // parts that fill the sheet exactly are placed
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
@@ -569,6 +572,24 @@ void NestJob::assemble() {
     for (size_t k = 0; k < left_out.size(); k++)
         left_out[k]->at = turn_about_first(groups[left_out[k]->group].rings[0][0], 0.0, false, moves[2 * k],
                                            moves[2 * k + 1], 0.0);
+}
+
+// The engines count angles in single precision. A part with a limit gets the multiple of its step that is meant.
+std::vector<Instance> NestJob::exact_result() const {
+    std::vector<Instance> all = instances;
+    for (Instance& i : all) {
+        const int n = groups[i.group].rotations;
+        if (n < 1 || i.sheet < 0) continue;
+        const on_placement& m = i.at;
+        const Point3& first = groups[i.group].rings[0][0];
+        const bool mirrored = m.m00 * m.m11 - m.m01 * m.m10 < 0.0;
+        const double angle = mirrored ? std::atan2(-m.m10, -m.m00) : std::atan2(m.m10, m.m00);
+        const double meant = std::round(angle * n / (2.0 * PI)) * 2.0 * PI / n, off = std::fabs(meant - angle);
+        if (off > 1e-13 && off < 1e-5)
+            i.at = turn_about_first(first, meant, mirrored, m.m00 * first.x + m.m01 * first.y + m.tx,
+                                    m.m10 * first.x + m.m11 * first.y + m.ty, first.z + m.tz);
+    }
+    return all;
 }
 
 // ---- constructive engine -----------------------------------------------------------------------------

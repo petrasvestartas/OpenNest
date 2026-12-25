@@ -53,6 +53,11 @@ std::vector<SheetCopy> sheets_as_needed(const std::vector<std::vector<std::vecto
                                         const std::vector<double>& gaps, double margin,
                                         int part_count, const double* part_boxes, const int* copies, bool strict);
 
+// Whether parts can be nested on a sheet (outline, holes) that keeps `margin` at its edge and its holes, for every interface:
+// 0 yes, 1 nothing is left of the outline, 2 a hole cannot be grown. A sheet with 1 or 2 is not used: at its full size parts
+// would lie nearer to its edge than asked for.
+int sheet_problem(const std::vector<std::vector<double>>& rings, double margin);
+
 // Moves that line unplaced parts up in a row to the right of the sheets, bottoms on the lowest sheet edge.
 // sheets_box is min x,y,z, max x,y,z of all sheets or null; part_boxes and moves hold 4 and 2 numbers a part.
 void overflow_row(const double* sheets_box, int count, const double* part_boxes, double* moves);

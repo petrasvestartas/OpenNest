@@ -10,7 +10,7 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
-        string examples = args.Length > 0 ? args[0] : Path.Combine(Directory.GetCurrentDirectory(), "docs", "components", "files");
+        string examples = args.Length > 0 && !args[0].StartsWith("--") ? args[0] : Path.Combine(Directory.GetCurrentDirectory(), "docs", "components", "files");
 
         // Load the plug-in as Grasshopper does with COFF loading: from memory, so it has no folder of its own.
         string plugin = Path.Combine(AppContext.BaseDirectory, "plugin", "opennest_2.gha");
@@ -23,6 +23,13 @@ internal static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]   // needs the resolver above
     private static int RunAll(string examples, string plugin)
     {
+        string older = Path.Combine(Directory.GetCurrentDirectory(), "tools", "plugin_test", "older_files"), list = Path.Combine(older, "..", "compat.txt");
+        CompatTest.UseStub();
+        if (Environment.GetCommandLineArgs().Contains("--write"))
+        {
+            CompatTest.Write(list);
+            return 0;
+        }
         int failed = 0;
         void Test(string name, Func<bool> run)
         {
@@ -33,7 +40,7 @@ internal static class Program
             if (!ok) failed++;
         }
         Test("inputs of older definitions", () => SavedInputsTest.Run(examples));
-        Test("Nest Report of older definitions: opens without messages, with the new inputs and output", () => SavedInputsTest.NestReport(examples, Path.Combine(Directory.GetCurrentDirectory(), "tools", "plugin_test", "older_files")));
+        Test("Nest Report of older definitions: opens without messages, with the new inputs and output", () => SavedInputsTest.NestReport(examples, older));
         Test("Input Order: True and False of older definitions", () => PartOrderTest.SavedInputs(examples));
         Test("Input Order: Booleans, numbers and words on the wire", PartOrderTest.Wires);
         Test("Input Order: option lines", PartOrderTest.OptionLines);
@@ -84,7 +91,16 @@ internal static class Program
             && nest_lib.NestMessages.OffcutsTwice(3, 2, 1).Contains("2 batches"));
         Test("Offcuts: one of each, first and to the left, the other sheets stay", OffcutsTest.Order);
         Test("Offcuts: filled before the full sheets, part by part", OffcutsTest.Constructive);
-        Test("Copies empty: a job for more than 100 sheets loses no part", AutoSheetsTest.MoreThanHundred);
+        Test("Offset larger than a sheet: the sheet is not used, the others are", SheetMarginTest.BeforeCopies);
+        Test("Rhino command: the rule for cut and engraved", CommandResultTest.CutRule);
+        Test("Rhino command: only the marked objects of the last result are replaced", CommandResultTest.LastRun);
+        Test("Rhino command: Rotations is a limit for all three engines, 0 = none", CommandResultTest.Rotations);
+        Test("Rhino command: objects in no part are counted by kind", CommandResultTest.NoPart);
+        Test("Offset below 0: the sheet grows, its holes shrink", SheetMarginTest.BelowZero);
+        Test("Offset larger than a sheet: counted sheets, offcuts, Copies empty", SheetMarginTest.FinishedList);
+        Test("No sheet can be used: the offcuts alone, once, where they lie beside the sheets", SheetMarginTest.OffcutsAlone);
+        if (!Environment.GetCommandLineArgs().Contains("--quick"))
+            Test("Copies empty: a job for more than 100 sheets loses no part", AutoSheetsTest.MoreThanHundred);
         Test("Copies empty: every sheet shown once, the nest as with 100 sheets", AutoSheetsTest.SameAsHundred);
         Test("Copies given: a limit, and the message says how to get more", AutoSheetsTest.TypedLimit);
         Test("Copies empty: offcuts once and first", AutoSheetsTest.OffcutsFirst);
@@ -166,6 +182,13 @@ internal static class Program
                 && Say(new List<(int, int, double)> { (0, 0, 5) }, (5, true)) == null   // a circle
                 && Say(touching, (12, true)) == null && Say(touching, (9, true), (3, true)) == null;
         });
+        Test("nothing that others rely on is gone (compat.txt)", () => CompatTest.List(list));
+        Test("signatures of older versions", CompatTest.Signatures);
+        foreach (string version in new[] { "2.12", "2.96" })
+            Test("components saved by version " + version + " open and compute", () => CompatTest.Archive(Path.Combine(older, "components_" + version + ".xml")));
+        foreach (string guid in new[] { "55F51CCA-4E86-4498-8FCE-38ABBE131C8C", "B3D9F2A7-5C41-4E8A-9D6B-2A0F1C3E4D58", "7B25F695-9C08-4F48-8B9C-872A720628D1" })
+            Test("computed once by code: result", () => CompatTest.Once(guid));
+        Test("OpenNest1: a stored Reset does not stop the solve, the button clears", () => CompatTest.Reset("30400898-3A5A-434F-A703-864B9309D79E"));
         return failed;
     }
 }

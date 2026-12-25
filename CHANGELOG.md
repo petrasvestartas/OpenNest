@@ -10,9 +10,43 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - OpenNest2 and Constructive need about half the time on many jobs, most with curved or finely drawn parts. Same rules for the parts;
   layouts can differ slightly. Jobs of simple parts take as long as before.
+- OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (23 public jobs, 6 runs each; strips gain most, no sheet was
+  saved). Not with the placements box and squeeze and not with a strict order of parts: there nothing changes. The same seed gives another layout
+  than before.
 - Boost is no longer part of OpenNest. Layouts of Constructive with parts in holes can differ slightly. The first mode of the NFP engine
   (`mode=0` in compas_nest) no longer misses some holes that a part fits into; its layouts can differ slightly too.
 - Fixed: with exact outlines, `mode=0` left out points of finely drawn curves, so parts could overlap by up to about 0.01.
+- Fixed: plug-ins and scripts compiled against older versions find `rhino_example`, `nest_sheets`, `geo_to_nest_geo`, `guid_to_nest_geo` and
+  `UnrollRhino.Run` again. The old signatures are back beside the new ones.
+- Fixed: OpenNest1, OpenNest2, OpenNestCollision and OpenNestConstructive give their result in the same call when a script or another plug-in
+  computes them, also as functions through `Rhino.NodeInCode`. Before, one call gave nothing. On the canvas they still solve in the background.
+- Fixed: definitions saved before version 2.36 stopped in Sheets, Sheets (Surfaces), Geometry, Geometry (Surfaces) and Geometry (Rhino) with
+  "Input parameter index [4] too high" or "GetData() can only be called on a parameter with access set to item". They compute again, and
+  Geometry no longer shows a Grasshopper message about the type of its curves.
+- Fixed: OpenNest1 with a stored `Reset` = True, the default until version 2.42, gave no result. Such a True no longer counts; a button still
+  clears.
+- Fixed: the component Options of version 2.12 is back for definitions that contain it. It is not in the menus; NestOptions is its successor.
+- Changed: Rhino and Grasshopper show the version of the package for the plug-ins. Before, it was 2.12.0.0, 2.59.0.0 and 1.0.0.0.
+- Fixed: on a round or curved sheet with an Offset or a Spacing, OpenNestConstructive stopped with "degenerate integer polygon outer ring"
+  and OpenNestCollision did not start its first round for minutes. A sheet hole far smaller than a hair no longer stops Constructive either.
+- Changed: a sheet that is smaller than the `Offset` of Sheets or Sheets (Surfaces), or than half the `Spacing` of OpenNest1 and the Rhino
+  command, is no longer nested at its full size. It is left out and a warning says so, also for a sheet with a hole that cannot be grown by
+  the distance; the other sheets and offcuts are used. With no sheet left there is an error, also when `Copies` is empty.
+- Fixed: a negative `Offset` of Sheets made the sheet smaller instead of larger, so an edge distance below half of the gap between parts was not kept.
+- Rhino command: press Enter without picking a sheet to type its width and height. New option `Margin`: the distance to the sheet edge, -1 = the same as `Spacing`.
+- Rhino command: with the new option `LaserLayers` the result lies on two layers, `opennest_cut` and `opennest_engrave`. Curves in a part on the layer of its outline are cut, everything else is engraved.
+- Rhino command: the new option `ReplaceLast` removes the last result when the new one is drawn; one Undo brings it back. For this, every object
+  of a result now carries the user text `opennest_result`. Results of older versions have no mark and stay.
+- Changed: `Rotations` in the Rhino command is a limit for every part and every engine: with n, parts only turn by steps of 360/n degrees. The new
+  default 0 has no limit and gives the layouts of the old defaults. A script with a typed number gets the limit; before, NFP and Collision also used other angles.
+  The angles of parts with a limit are exact, also in Grasshopper: before, Collision was off by a few millionths of a degree.
+- Changed: a sheet that is too small for the margin, or has a hole that cannot be grown by it, no longer stops the C# class `Nesting`, `nesting` in C++,
+  `opennest_job` and the MCP server. It is not used and named in the result, the other sheets keep their numbers. With no sheet left there is an error.
+- Fixed: Sheets in Grasshopper 1 goes on with the offcuts alone when the `Offset` leaves no other sheet, as in Grasshopper 2.
+- Rhino command: open curves, text and points that were picked but lie in no part are counted by kind and stay selected after the run, so that you find them. Before, there was only one number.
+- Rhino command: the new option `Unroll` lays paper models flat before nesting, with the curves and text drawn on them and with fold lines.
+
+## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the
   directions of a part's own edges were tried even then. Old files with 1 can give another layout, and a part that only fits turned stays out.
 - Changed: `Fit` of Collision in the Rhino command is `AllParts`: as many sheets as needed. Before, one sheet was filled and the other parts
@@ -58,6 +92,22 @@ GitHub Releases. Each entry describes what the release actually changed.
     rings). In Grasshopper a sheet smaller than its Offset still keeps its full outline, as before.
   - An outline without area, such as a line drawn there and back, still never grows when it is offset inwards.
   - Rare outlines on which the old version used up all memory or crashed now run through.
+- Grasshopper 2: when two solutions of the document overlapped, a solver could start twice, and its result came twice, empty or as an error.
+
+### Commits
+- Grasshopper 2: passes of a solver component run one after the other
+- Clipper2 2.0.1 with its later repairs instead of 1.4.0
+- Collision with Rotations 1 no longer turns tilted parts straight when it tidies the layout
+- Same layout test: sheets as needed
+- MCP: tests for sheets without a number, and a bound for the sheets named in placements
+- No number of sheets means as many as the parts need: C++ nesting, C#, MCP and the Rhino command
+- The C++ structs opennest_nfp and opennest_collision keep the spacing and the sheet outline, and are marked as superseded by nesting
+- C# keeps the whole spacing from the sheet edge when no margin is given
+- Python Constructive: the table has its new defaults; the MCP server ends jobs with an order as early as before
+- C# Collision turns parts to any angle by default
+- Rhino command: Collision takes as many sheets as needed by default
+- Rotations 1 of the NFP solver means not turned in Grasshopper and the Rhino command
+- Options of all interfaces compared, missing ones added, a test keeps them in step
 
 ## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration in its normal mode (Fit 0): the same density in less than half of the

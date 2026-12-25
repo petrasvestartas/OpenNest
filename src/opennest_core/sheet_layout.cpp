@@ -43,7 +43,7 @@ void add_trapezoid(std::vector<std::vector<double>>& out, double l0, double l1, 
 
 } // namespace
 
-std::vector<std::vector<double>> frame_keepouts(int count, const double* xy) {
+static std::vector<std::vector<double>> frame_pieces(int count, const double* xy, bool as_given) {
     std::vector<P2> v;
     for (int i = 0; i < count; i++) {
         const P2 p{xy[2 * i], xy[2 * i + 1]};
@@ -60,10 +60,30 @@ std::vector<std::vector<double>> frame_keepouts(int count, const double* xy) {
     }
     const double w = x1 - x0, h = y1 - y0;
     if (w <= 1e-9 || h <= 1e-9) return {};
+    // Heights closer than a millionth of the box count as one height. An offset leaves the left and the right side of
+    // a round outline a few grid units apart, and each such pair gave a strip across the whole box, thinner than the
+    // solvers can take: zero area on the grid of the part-by-part engine, and in the collision engine a search of
+    // one to two seconds per strip for its pole of inaccessibility. The lowest and the highest height stay as they are.
+    const double same = std::max(w, h) * 1e-6;
+    std::vector<P2*> by_height;
+    for (P2& p : v) by_height.push_back(&p);
+    std::sort(by_height.begin(), by_height.end(), [](const P2* a, const P2* b) { return a->y < b->y; });
+    double moved = 0;
+    for (size_t i = 0, j; i < n; i = j) {
+        for (j = i + 1; j < n && by_height[j]->y - by_height[i]->y <= same; j++) {}
+        const double level = j == n ? y1 : by_height[i]->y;
+        for (size_t k = i; k < j; k++) { moved = std::max(moved, std::fabs(by_height[k]->y - level)); by_height[k]->y = level; }
+    }
     const double box_area = w * h;
     if (cross_sum(v) >= box_area * (1.0 - 1e-6)) return {};
 
     const double eps = std::max(1e-7, h * 1e-9), area_tol = std::max(1e-4, box_area * 1e-9);
+    // A point that moved may have moved outwards. Then the outline is first made smaller by as much as a point can move,
+    // so that no part comes nearer to the outline as given than the pieces of that outline would let it.
+    if (as_given && moved > eps) {
+        const std::vector<double> inner = offset_ring({count, xy}, same, true, 0.0);
+        if (inner.size() >= 6) return frame_pieces(static_cast<int>(inner.size() / 2), inner.data(), false);
+    }
 
     // Cut into horizontal slabs at every vertex, so each edge crosses a slab as one straight piece.
     std::set<double> levels;
@@ -91,6 +111,8 @@ std::vector<std::vector<double>> frame_keepouts(int count, const double* xy) {
     }
     return out;
 }
+
+std::vector<std::vector<double>> frame_keepouts(int count, const double* xy) { return frame_pieces(count, xy, true); }
 
 void sheet_grid(const std::vector<double>& widths, const std::vector<double>& heights, double gap_x,
                 const std::vector<int>& row_counts, int count, double* dx, double* dy, bool clear) {
@@ -336,6 +358,12 @@ std::vector<SheetCopy> sheets_as_needed(const std::vector<std::vector<std::vecto
             if (k == 0) out[repeated[s]] = copy; else out.push_back(copy);
         }
     return out;
+}
+
+int sheet_problem(const std::vector<std::vector<double>>& rings, double margin) {
+    for (size_t r = 0; margin > 0 && r < rings.size(); r++)
+        if (offset_ring({static_cast<int>(rings[r].size() / 2), rings[r].data()}, margin, r == 0, 0.0).size() < 6) return r == 0 ? 1 : 2;
+    return 0;
 }
 
 void overflow_row(const double* sheets_box, int count, const double* part_boxes, double* moves) {

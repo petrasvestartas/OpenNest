@@ -1,0 +1,1678 @@
+ASSEMBLY opennest_2 2.12.0.0
+COMPONENT 0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2 Region Slits
+IN 0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2 0 Regions | Param_Curve | list | required
+IN 0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2 1 Width | Param_Number | item | required
+IN 0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2 2 Gap | Param_Number | item | required = 0
+OUT 0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2 0 Regions | Param_Surface | tree
+OUT 0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2 1 Topology | Param_Integer | tree
+COMPONENT 11e19ce6-e1a3-47b1-9a91-ecc959d1dfca Sheets (Surfaces)
+IN 11e19ce6-e1a3-47b1-9a91-ecc959d1dfca 0 Surfaces | Param_Brep | list | required
+IN 11e19ce6-e1a3-47b1-9a91-ecc959d1dfca 1 Gap | Param_Number | list | optional = 0.1
+IN 11e19ce6-e1a3-47b1-9a91-ecc959d1dfca 2 Rows | Param_Number | list | optional
+IN 11e19ce6-e1a3-47b1-9a91-ecc959d1dfca 3 Count | Param_Number | list | optional
+IN 11e19ce6-e1a3-47b1-9a91-ecc959d1dfca 4 Offset | Param_Number | item | optional = 0
+OUT 11e19ce6-e1a3-47b1-9a91-ecc959d1dfca 0 Sheets | Param_GenericObject | item
+OUT 11e19ce6-e1a3-47b1-9a91-ecc959d1dfca 1 Polylines | Param_Curve | tree
+COMPONENT 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca Sheets
+IN 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca 0 Polylines | Param_Curve | tree | required
+IN 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca 1 Gap | Param_Number | list | optional = 0.1
+IN 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca 2 Rows | Param_Number | list | optional
+IN 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca 3 Copies | Param_Number | item | optional
+IN 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca 4 Offset | Param_Number | item | optional = 0
+IN 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca 5 Offcuts | Param_Curve | tree | optional
+OUT 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca 0 Sheets | Param_GenericObject | item
+OUT 11e19ce6-e1a3-47b1-9a91-ecc987d1dfca 1 Polylines | Param_Curve | tree
+COMPONENT 170bf094-b8b4-45fa-abb2-8111117c7e6d Principal Component Analysis
+IN 170bf094-b8b4-45fa-abb2-8111117c7e6d 0 Points | Param_Point | list | required
+OUT 170bf094-b8b4-45fa-abb2-8111117c7e6d 0 P | Param_Plane | item
+OUT 170bf094-b8b4-45fa-abb2-8111117c7e6d 1 B | Param_Box | item
+OUT 170bf094-b8b4-45fa-abb2-8111117c7e6d 2 Pt | Param_Point | list
+COMPONENT 170bf094-b8b4-45fa-abb2-8799117c7e6d Inscribed Circle
+IN 170bf094-b8b4-45fa-abb2-8799117c7e6d 0 Polylines | Param_Curve | list | required
+IN 170bf094-b8b4-45fa-abb2-8799117c7e6d 1 Tolerance | Param_Number | item | required = 10
+OUT 170bf094-b8b4-45fa-abb2-8799117c7e6d 0 Circle | Param_Circle | list
+COMPONENT 21b6bc0c-4302-41b8-ba51-ac99c4a9632a OpenNest3D
+IN 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 0 Parts | Param_Mesh | list | required
+IN 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 1 Container | Param_Box | item | required
+IN 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 2 Resolution | Param_Integer | item | optional = 48
+IN 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 3 Orientations | Param_Integer | item | optional = 1
+IN 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 4 Height Penalty | Param_Number | item | optional = 1.0e+8
+IN 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 5 Quantities | Param_Integer | list | optional
+IN 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 6 Run | Param_Boolean | item | optional = False
+IN 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 7 Clearance | Param_Number | item | optional = 0
+OUT 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 0 Placed | Param_Mesh | list
+OUT 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 1 Transform | Param_Transform | list
+OUT 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 2 Container | Param_Integer | list
+OUT 21b6bc0c-4302-41b8-ba51-ac99c4a9632a 3 Part Index | Param_Integer | list
+COMPONENT 30400898-3a5a-434f-a703-864b9309d79e OpenNest1
+IN 30400898-3a5a-434f-a703-864b9309d79e 0 Sheets | Param_Geometry | tree | required
+IN 30400898-3a5a-434f-a703-864b9309d79e 1 Geo | Param_Geometry | tree | required
+IN 30400898-3a5a-434f-a703-864b9309d79e 2 Spacing | Param_Number | item | optional = 1
+IN 30400898-3a5a-434f-a703-864b9309d79e 3 Placement | Param_Integer | item | optional = 1
+IN 30400898-3a5a-434f-a703-864b9309d79e 4 Tolerance | Param_Number | item | optional = 0.1
+IN 30400898-3a5a-434f-a703-864b9309d79e 5 Rotations | Param_Integer | item | optional = 4
+IN 30400898-3a5a-434f-a703-864b9309d79e 6 Iterations | Param_Integer | item | optional = 6
+IN 30400898-3a5a-434f-a703-864b9309d79e 7 Seed | Param_Integer | item | optional = 1
+IN 30400898-3a5a-434f-a703-864b9309d79e 8 Reset | Param_Boolean | item | optional = False
+IN 30400898-3a5a-434f-a703-864b9309d79e 9 Run | Param_Boolean | item | optional = False
+IN 30400898-3a5a-434f-a703-864b9309d79e 10 Input Order | PartOrderParam | item | optional = 0
+OUT 30400898-3a5a-434f-a703-864b9309d79e 0 Sheets | Param_Curve | list
+OUT 30400898-3a5a-434f-a703-864b9309d79e 1 Geo | Param_Geometry | tree
+OUT 30400898-3a5a-434f-a703-864b9309d79e 2 ID | Param_Integer | list
+OUT 30400898-3a5a-434f-a703-864b9309d79e 3 Transform | Param_Transform | list
+OUT 30400898-3a5a-434f-a703-864b9309d79e 4 IDS | Param_Integer | list
+COMPONENT 3278ccf2-1258-1478-ae14-1b125e166bbd Project to Plane
+IN 3278ccf2-1258-1478-ae14-1b125e166bbd 0 Polyline | Param_Curve | item | required
+OUT 3278ccf2-1258-1478-ae14-1b125e166bbd 0 Polyline | Param_Curve | item
+OUT 3278ccf2-1258-1478-ae14-1b125e166bbd 1 Plane | Param_Plane | item
+COMPONENT 3278ccf2-1258-4896-ae14-1b125e122bbd Rhino Objects
+IN 3278ccf2-1258-4896-ae14-1b125e122bbd 0 Geometry as guid | Param_Guid | tree | required
+IN 3278ccf2-1258-4896-ae14-1b125e122bbd 1 T | Param_Number | item | required = 0.01
+OUT 3278ccf2-1258-4896-ae14-1b125e122bbd 0 Breps | Param_Brep | list
+OUT 3278ccf2-1258-4896-ae14-1b125e122bbd 1 Geometry as guid | Param_Guid | tree
+COMPONENT 3278ccf2-7220-1478-ae14-1b111e786bbd Pack Objects
+IN 3278ccf2-7220-1478-ae14-1b111e786bbd 0 Geo | Param_Geometry | tree | required
+IN 3278ccf2-7220-1478-ae14-1b111e786bbd 1 Plane | Param_Plane | tree | required
+IN 3278ccf2-7220-1478-ae14-1b111e786bbd 2 X | Param_Number | item | optional = 1
+IN 3278ccf2-7220-1478-ae14-1b111e786bbd 3 Y | Param_Number | item | optional = 1
+IN 3278ccf2-7220-1478-ae14-1b111e786bbd 4 tolerance | Param_Number | item | optional = 0
+OUT 3278ccf2-7220-1478-ae14-1b111e786bbd 0 Geo | Param_Geometry | tree
+OUT 3278ccf2-7220-1478-ae14-1b111e786bbd 1 Transformation | Param_Transform | tree
+COMPONENT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 Unroll
+IN 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 0 Mesh or Brep | Param_GenericObject | item | optional
+IN 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 1 Curves | Param_Curve | list | optional
+IN 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 2 Points | Param_Point | list | optional
+IN 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 3 Text | Param_String | list | optional
+IN 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 4 Text point | Param_Point | list | optional
+IN 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 5 Tolerance | Param_Number | item | optional = 0
+IN 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 6 Separate | Param_Boolean | item | optional = False
+IN 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 7 Rulings | Param_Integer | item | optional = 0
+OUT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 0 Brep | Param_Brep | item
+OUT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 1 Curves | Param_Curve | list
+OUT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 2 Points | Param_Point | list
+OUT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 3 TextDotsLocation | Param_GenericObject | list
+OUT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 4 TextDots | Param_GenericObject | list
+OUT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 5 Creases | Param_Curve | list
+OUT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 6 Rulings | Param_Curve | list
+OUT 3718d679-f4f1-10ee-4c0f-84ad2b4e7811 7 Report | Param_String | item
+COMPONENT 3718d986-f4f1-40ee-4c0f-84ad2b4e1114 Transform Object
+IN 3718d986-f4f1-40ee-4c0f-84ad2b4e1114 0 Guid | Param_Guid | item | required
+IN 3718d986-f4f1-40ee-4c0f-84ad2b4e1114 1 Transform | Param_Transform | item | required
+IN 3718d986-f4f1-40ee-4c0f-84ad2b4e1114 2 Run | Param_Boolean | item | required
+COMPONENT 55f51cca-4e86-4498-1fce-38abbe131c1c Options
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 0 Rotations | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 1 Wiggle | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 2 Placement Type | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 3 Spacing | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 4 Seed | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 5 Simplify Tolerance | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 6 Mutation | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 7 Population | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 8 Time | Param_Number | item | optional
+IN 55f51cca-4e86-4498-1fce-38abbe131c1c 9 Sheet Font | Param_String | item | required = MecSoft_Font-1 10
+OUT 55f51cca-4e86-4498-1fce-38abbe131c1c 0 Options | Param_String | list
+COMPONENT 55f51cca-4e86-4498-8fce-38abbe131c8c OpenNest2
+IN 55f51cca-4e86-4498-8fce-38abbe131c8c 0 Sheets | Param_GenericObject | tree | required
+IN 55f51cca-4e86-4498-8fce-38abbe131c8c 1 Geometry | Param_GenericObject | tree | required
+IN 55f51cca-4e86-4498-8fce-38abbe131c8c 2 Options | Param_String | list | optional
+IN 55f51cca-4e86-4498-8fce-38abbe131c8c 3 Iterations | Param_Integer | item | optional = 10
+IN 55f51cca-4e86-4498-8fce-38abbe131c8c 4 Run | Param_Boolean | item | optional = False
+OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 0 Sheets | Param_Curve | tree
+OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 1 Borders | Param_Curve | tree
+OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 2 All Geo | Param_Geometry | tree
+OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 3 Transforms | Param_Transform | tree
+OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 4 Sheet Id | Param_Integer | tree
+OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 5 Sheet Txt | Param_Curve | tree
+OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 6 Attributes | Param_Geometry | tree
+COMPONENT 6846b96a-374b-45ae-ad0d-6a80b50afa65 Label
+IN 6846b96a-374b-45ae-ad0d-6a80b50afa65 0 Geometry | Param_GenericObject | tree | required
+IN 6846b96a-374b-45ae-ad0d-6a80b50afa65 1 Transforms | Param_Transform | tree | optional
+IN 6846b96a-374b-45ae-ad0d-6a80b50afa65 2 Names | Param_String | list | optional
+IN 6846b96a-374b-45ae-ad0d-6a80b50afa65 3 Size | Param_Number | item | required = 0
+IN 6846b96a-374b-45ae-ad0d-6a80b50afa65 4 Smallest | Param_Number | item | required = 0
+IN 6846b96a-374b-45ae-ad0d-6a80b50afa65 5 Beside | Param_Boolean | item | required = False
+OUT 6846b96a-374b-45ae-ad0d-6a80b50afa65 0 Curves | Param_Curve | tree
+OUT 6846b96a-374b-45ae-ad0d-6a80b50afa65 1 Text | Param_String | tree
+OUT 6846b96a-374b-45ae-ad0d-6a80b50afa65 2 Planes | Param_Plane | tree
+OUT 6846b96a-374b-45ae-ad0d-6a80b50afa65 3 Heights | Param_Number | tree
+COMPONENT 7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31 Simplify
+IN 7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31 0 Curves | Param_Curve | list | required
+IN 7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31 1 Simplify | Param_Number | item | required = 0.5
+OUT 7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31 0 Curves | Param_Curve | list
+OUT 7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31 1 Vertices | Param_Integer | list
+OUT 7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31 2 Offset | Param_Number | list
+COMPONENT 7b25f695-9c08-4f48-8b9c-872a720628d1 OpenNestConstructive
+IN 7b25f695-9c08-4f48-8b9c-872a720628d1 0 Sheets | Param_GenericObject | tree | required
+IN 7b25f695-9c08-4f48-8b9c-872a720628d1 1 Geometry | Param_GenericObject | tree | required
+IN 7b25f695-9c08-4f48-8b9c-872a720628d1 2 Options | Param_String | list | optional
+IN 7b25f695-9c08-4f48-8b9c-872a720628d1 3 Seconds | Param_Number | item | optional = 10
+IN 7b25f695-9c08-4f48-8b9c-872a720628d1 4 Run | Param_Boolean | item | optional = False
+OUT 7b25f695-9c08-4f48-8b9c-872a720628d1 0 Sheets | Param_Curve | tree
+OUT 7b25f695-9c08-4f48-8b9c-872a720628d1 1 Borders | Param_Curve | tree
+OUT 7b25f695-9c08-4f48-8b9c-872a720628d1 2 All Geo | Param_Geometry | tree
+OUT 7b25f695-9c08-4f48-8b9c-872a720628d1 3 Transforms | Param_Transform | tree
+OUT 7b25f695-9c08-4f48-8b9c-872a720628d1 4 Sheet Id | Param_Integer | tree
+OUT 7b25f695-9c08-4f48-8b9c-872a720628d1 5 Sheet Txt | Param_Curve | tree
+OUT 7b25f695-9c08-4f48-8b9c-872a720628d1 6 Attributes | Param_Geometry | tree
+COMPONENT 8258b14e-4e4d-481f-85ed-1f4e70d949fc Nest Report
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 0 Geometry | Param_GenericObject | tree | required
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 1 Transforms | Param_Transform | tree | required
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 2 Sheets | Param_Curve | tree | required
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 3 Cut Lines | Param_Curve | tree | optional
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 4 Names | Param_String | list | optional
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 5 File | Param_String | item | required = 
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 6 Write | Param_Boolean | item | required = False
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 7 Smallest Rest | Param_Number | item | required = 0
+IN 8258b14e-4e4d-481f-85ed-1f4e70d949fc 8 Rest Gap | Param_Number | item | required = 0
+OUT 8258b14e-4e4d-481f-85ed-1f4e70d949fc 0 Report | Param_String | item
+OUT 8258b14e-4e4d-481f-85ed-1f4e70d949fc 1 CSV | Param_String | item
+OUT 8258b14e-4e4d-481f-85ed-1f4e70d949fc 2 Used | Param_Number | list
+OUT 8258b14e-4e4d-481f-85ed-1f4e70d949fc 3 Free | Param_Curve | list
+OUT 8258b14e-4e4d-481f-85ed-1f4e70d949fc 4 Rest | Param_Curve | list
+COMPONENT 8eb83827-eb1d-457e-a45e-a29a241d314d Merge
+IN 8eb83827-eb1d-457e-a45e-a29a241d314d 0 Geometry | Param_GenericObject | list | required
+IN 8eb83827-eb1d-457e-a45e-a29a241d314d 1 Geometry | Param_GenericObject | list | required
+OUT 8eb83827-eb1d-457e-a45e-a29a241d314d 0 Geometry | Param_GenericObject | item
+COMPONENT 9bcf7312-b1fb-4a6e-8b4e-5c213154771c Box Packing
+IN 9bcf7312-b1fb-4a6e-8b4e-5c213154771c 0 Con | Param_Geometry | list | required
+IN 9bcf7312-b1fb-4a6e-8b4e-5c213154771c 1 Geo | Param_Geometry | list | required
+OUT 9bcf7312-b1fb-4a6e-8b4e-5c213154771c 0 Geo | Param_Geometry | list
+OUT 9bcf7312-b1fb-4a6e-8b4e-5c213154771c 1 Tra | Param_Transform | list
+COMPONENT 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 NestOptions
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 0 Solver | Param_Integer | item | optional = -1
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 1 Rotations | Param_Integer | item | optional = 4
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 2 Packing | Param_Integer | item | optional = 1
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 3 Seed | Param_Integer | item | optional = 30
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 4 Mutation | Param_Integer | item | optional = 10
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 5 Population | Param_Integer | item | optional = 10
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 6 All Rotations | Param_Integer | item | optional = 1
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 7 Element Holes | Param_Integer | item | optional = 1
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 8 Batch | Param_Integer | item | optional = 1
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 9 Sheet Font | Param_String | item | optional = MecSoft_Font-1 1
+IN 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 10 Input Order | PartOrderParam | item | optional = 0
+OUT 9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4 0 Options | Param_String | list
+COMPONENT 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 Cut Lines
+IN 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 0 Borders | Param_Curve | tree | required
+IN 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 1 Tolerance | Param_Number | item | required = 0
+IN 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 2 Sheets | Param_Curve | tree | optional
+OUT 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 0 Lines | Param_Curve | tree
+OUT 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 1 Length | Param_Number | item
+OUT 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 2 Saved | Param_String | item
+OUT 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 3 Starts | Param_Integer | item
+OUT 9f26532c-7e2b-4ac3-aeba-b9715f810ca3 4 Shared | Param_Curve | list
+COMPONENT b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 OpenNestCollision
+IN b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 0 Sheets | Param_GenericObject | tree | required
+IN b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 1 Geometry | Param_GenericObject | tree | required
+IN b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 2 Options | Param_String | list | optional
+IN b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 3 Iterations | Param_Integer | item | optional = 4000
+IN b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 4 Run | Param_Boolean | item | optional = False
+OUT b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 0 Sheets | Param_Curve | tree
+OUT b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 1 Borders | Param_Curve | tree
+OUT b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 2 All Geo | Param_Geometry | tree
+OUT b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 3 Transforms | Param_Transform | tree
+OUT b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 4 Sheet Id | Param_Integer | tree
+OUT b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 5 Sheet Txt | Param_Curve | tree
+OUT b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58 6 Attributes | Param_Geometry | tree
+COMPONENT bcbcc447-9081-4042-97fb-12acd3641017 Geometry (Solids)
+IN bcbcc447-9081-4042-97fb-12acd3641017 0 Solids | Param_Geometry | tree | required
+IN bcbcc447-9081-4042-97fb-12acd3641017 1 Mirror | Param_Boolean | item | required = False
+IN bcbcc447-9081-4042-97fb-12acd3641017 2 Tolerance | Param_Number | item | required = 0
+IN bcbcc447-9081-4042-97fb-12acd3641017 3 Offset | Param_Number | item | required = 0
+IN bcbcc447-9081-4042-97fb-12acd3641017 4 Rotations | Param_Integer | item | required = 0
+IN bcbcc447-9081-4042-97fb-12acd3641017 5 Attributes | Param_Geometry | tree | optional
+OUT bcbcc447-9081-4042-97fb-12acd3641017 0 Geometry | Param_GenericObject | tree
+OUT bcbcc447-9081-4042-97fb-12acd3641017 1 Borders | Param_Curve | tree
+OUT bcbcc447-9081-4042-97fb-12acd3641017 2 Thickness | Param_Number | tree
+OUT bcbcc447-9081-4042-97fb-12acd3641017 3 Plates | Param_Geometry | tree
+OUT bcbcc447-9081-4042-97fb-12acd3641017 4 Flat | Param_Transform | tree
+OUT bcbcc447-9081-4042-97fb-12acd3641017 5 Left Out | Param_Geometry | list
+COMPONENT d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e Geometry (Surfaces)
+IN d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 0 Surfaces | Param_Brep | list | required
+IN d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 1 Simplify | Param_Number | item | optional = -100
+IN d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 2 Hull | Param_Boolean | item | optional = False
+IN d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 3 Copies | Param_Integer | list | optional
+IN d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 4 Offset | Param_Number | item | optional = 0
+IN d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 5 Rotations | Param_Integer | list | optional
+IN d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 6 Attributes | Param_Geometry | tree | optional
+OUT d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 0 Geometry | Param_GenericObject | list
+OUT d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e 1 Borders | Param_Curve | list
+COMPONENT d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e Geometry
+IN d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 0 Outlines | Param_Geometry | tree | required
+IN d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 1 Simplify | Param_Number | item | optional = -100
+IN d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 2 Hull | Param_Boolean | item | optional = False
+IN d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 3 Copies | Param_Integer | list | optional
+IN d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 4 Offset | Param_Number | item | optional = 0
+IN d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 5 Rotations | Param_Integer | list | optional
+IN d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 6 Keep Order | Param_Boolean | item | optional = False
+IN d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 7 Attributes | Param_Geometry | tree | optional
+OUT d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 0 Geometry | Param_GenericObject | list
+OUT d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e 1 Borders | Param_Curve | tree
+COMPONENT d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e Geometry (Rhino)
+IN d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 0 Layer | Param_String | item | optional
+IN d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 1 Copies | Param_Integer | list | required = 1
+IN d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 2 Simplify | Param_Number | list | optional = 0,0
+IN d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 3 Sort | Param_Number | item | optional = 1
+IN d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 4 Offset | Param_Number | item | optional = 0
+IN d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 5 Rotations | Param_Integer | list | optional
+IN d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 6 Guid | Param_Guid | tree | optional
+OUT d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 0 Geometry | Param_GenericObject | list
+OUT d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 1 Borders | Param_Curve | tree
+OUT d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 2 BC | Param_Curve | tree
+OUT d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 3 Groups | Param_Integer | tree
+OUT d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e 4 All | Param_Geometry | tree
+COMPONENT e47a4beb-a453-4915-90a7-a18adc13f91c Bounding Box Edges
+IN e47a4beb-a453-4915-90a7-a18adc13f91c 0 G | Param_Geometry | item | required
+IN e47a4beb-a453-4915-90a7-a18adc13f91c 1 P | Param_Plane | item | optional
+OUT e47a4beb-a453-4915-90a7-a18adc13f91c 0 L0 | Param_Line | item
+OUT e47a4beb-a453-4915-90a7-a18adc13f91c 1 L1 | Param_Line | item
+OUT e47a4beb-a453-4915-90a7-a18adc13f91c 2 D0 | Param_Number | item
+OUT e47a4beb-a453-4915-90a7-a18adc13f91c 3 D1 | Param_Number | item
+OUT e47a4beb-a453-4915-90a7-a18adc13f91c 4 B | Param_Box | item
+COMPONENT e47a4beb-a459-4915-90a7-a18adc56f33c Text
+IN e47a4beb-a459-4915-90a7-a18adc56f33c 0 Location | Param_Plane | item | required
+IN e47a4beb-a459-4915-90a7-a18adc56f33c 1 Text | Param_String | item | required
+IN e47a4beb-a459-4915-90a7-a18adc56f33c 2 Size | Param_Number | item | required = 1
+IN e47a4beb-a459-4915-90a7-a18adc56f33c 3 Font | Param_String | item | optional
+OUT e47a4beb-a459-4915-90a7-a18adc56f33c 0 Curves | Param_Curve | list
+MEMBER NestConstructive.Native :: Field Int32 ALIGNED_ROTATIONS = 16384
+MEMBER NestConstructive.Native :: Field Int32 AREA_FIRST = 512
+MEMBER NestConstructive.Native :: Field Int32 COMPLETION_GUIDE = 1024
+MEMBER NestConstructive.Native :: Field Int32 KEEP_DENSE_SHEETS = 64
+MEMBER NestConstructive.Native :: Field Int32 LARGE_PARTS_FIRST = 65536
+MEMBER NestConstructive.Native :: Field Int32 LAYOUT_SEARCH = 8192
+MEMBER NestConstructive.Native :: Field Int32 LOOSE_ORDER = 131072
+MEMBER NestConstructive.Native :: Field Int32 NFP_PROXIES = 2
+MEMBER NestConstructive.Native :: Field Int32 ONE_SIDED_PROXIES = 32768
+MEMBER NestConstructive.Native :: Field Int32 PRIORITY_FEEDBACK = 16
+MEMBER NestConstructive.Native :: Field Int32 SHARE_QUARTER_TURNS = 256
+MEMBER NestConstructive.Native :: Field Int32 SMART_ANGLES = 1
+MEMBER NestConstructive.Native :: Field Int32 STRICT_ORDER = 262144
+MEMBER NestConstructive.Native :: Field Int32 STRIP_X = 2048
+MEMBER NestConstructive.Native :: Field Int32 STRIP_Y = 4096
+MEMBER NestConstructive.Native :: Method Int32 nc_poll(Placement[], Int32, Stats ByRef)
+MEMBER NestConstructive.Native :: Method Int32 nc_solve(IntPtr, Int32, IntPtr, IntPtr, IntPtr, IntPtr, Int32, IntPtr, IntPtr, Int32, IntPtr, IntPtr, IntPtr, Int32, Double, Double, Parameters ByRef, Placement[], Int32, Stats ByRef)
+MEMBER NestConstructive.Native :: Method IntPtr nc_last_error()
+MEMBER NestConstructive.Native :: Method IntPtr nc_version()
+MEMBER NestConstructive.Native :: Method Void nc_cancel()
+MEMBER NestConstructive.Native :: NestedType NestConstructive.Native+Parameters
+MEMBER NestConstructive.Native :: NestedType NestConstructive.Native+Placement
+MEMBER NestConstructive.Native :: NestedType NestConstructive.Native+Stats
+MEMBER NestConstructive.Native+Parameters :: Field Double scale
+MEMBER NestConstructive.Native+Parameters :: Field Double scan_step
+MEMBER NestConstructive.Native+Parameters :: Field Double time_limit
+MEMBER NestConstructive.Native+Parameters :: Field Int32 beam_width
+MEMBER NestConstructive.Native+Parameters :: Field Int32 branch_parts
+MEMBER NestConstructive.Native+Parameters :: Field Int32 flags
+MEMBER NestConstructive.Native+Parameters :: Field Int32 max_sheets
+MEMBER NestConstructive.Native+Parameters :: Field Int32 position_limit
+MEMBER NestConstructive.Native+Parameters :: Field Int32 restarts
+MEMBER NestConstructive.Native+Parameters :: Field Int32 rotations
+MEMBER NestConstructive.Native+Parameters :: Field Int32 seed
+MEMBER NestConstructive.Native+Parameters :: Field Int32 struct_size
+MEMBER NestConstructive.Native+Parameters :: Field Int32 workers
+MEMBER NestConstructive.Native+Placement :: Field Double angle
+MEMBER NestConstructive.Native+Placement :: Field Double tx
+MEMBER NestConstructive.Native+Placement :: Field Double ty
+MEMBER NestConstructive.Native+Placement :: Field Int32 copy
+MEMBER NestConstructive.Native+Placement :: Field Int32 mirrored
+MEMBER NestConstructive.Native+Placement :: Field Int32 part
+MEMBER NestConstructive.Native+Placement :: Field Int32 sheet
+MEMBER NestConstructive.Native+Stats :: Field Double elapsed
+MEMBER NestConstructive.Native+Stats :: Field Int32 cancelled
+MEMBER NestConstructive.Native+Stats :: Field Int32 iterations
+MEMBER NestConstructive.Native+Stats :: Field Int32 placed
+MEMBER NestConstructive.Native+Stats :: Field Int32 requested
+MEMBER NestConstructive.Native+Stats :: Field Int32 sheets
+MEMBER NestConstructive.Native+Stats :: Field Int32 struct_size
+MEMBER NestConstructive.Native+Stats :: Field Int64 nfp_hits
+MEMBER NestConstructive.Native+Stats :: Field Int64 nfp_misses
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int32 np_last_prio(Int32 ByRef, Int32 ByRef, Double ByRef, Double ByRef, Int32 ByRef)
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int32 np_last_quality(Int32 ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef, Int32 ByRef)
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int32 np_nest(Int32, Int32[], Double[], Int32[], Int32, Int32[], Double[], Int32[], Int32[], Double[], Int32[], Int32[], Double[], NestPhysics.NpParams ByRef, Double[], Double[], Double[], Int32[], Int32 ByRef)
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int32 np_nest(Int32, IntPtr, IntPtr, IntPtr, Int32, IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, NestPhysics.NpParams ByRef, Double[], Double[], Double[], Int32[], Int32 ByRef)
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int32 np_nest_multi(Int32, Int32[], Double[], Int32[], Int32[], Double[], Double[], Double[], Int32, Int32[], Double[], Int32[], Int32[], Double[], Int32[], Int32[], Double[], NestPhysics.NpParams ByRef, Int32, Int32, System.String, Double[], Double[], Double[], Int32[], Int32 ByRef, Double[], Double[], Double[], Int32[])
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int32 np_nest_prio(Int32, Int32[], Double[], Int32[], Int32[], Int32, Int32[], Double[], Int32[], Int32[], Double[], Int32[], Int32[], Double[], NestPhysics.NpParams ByRef, Double[], Double[], Double[], Int32[], Int32 ByRef)
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int32 np_nest_warm_one(Int32, Int32[], Double[], Int32[], Int32[], Double[], Double[], Double[], Int32, Int32[], Double[], Int32[], Int32[], Double[], Int32[], Int32[], Double[], NestPhysics.NpParams ByRef, Double[], Double[], Double[], Int32[], Int32 ByRef)
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int32 np_poll_layout(Int32, Double[], Double[], Double[], Int32[], Int32 ByRef)
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Int64 np_progress()
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Void np_cancel()
+MEMBER NestPhysics.NestPhysicsWrapper :: Method Void np_cancel_reset()
+MEMBER NestPhysics.NpParams :: Field Double simplify_tolerance
+MEMBER NestPhysics.NpParams :: Field Double spacing
+MEMBER NestPhysics.NpParams :: Field Double time_budget_secs
+MEMBER NestPhysics.NpParams :: Field Int32 final_compact
+MEMBER NestPhysics.NpParams :: Field Int32 fit_mode
+MEMBER NestPhysics.NpParams :: Field Int32 iter_mode
+MEMBER NestPhysics.NpParams :: Field Int32 max_sheets
+MEMBER NestPhysics.NpParams :: Field Int32 n_starts
+MEMBER NestPhysics.NpParams :: Field Int32 n_threads
+MEMBER NestPhysics.NpParams :: Field Int32 num_rotations
+MEMBER NestPhysics.NpParams :: Field Int32 part_holes_mode
+MEMBER NestPhysics.NpParams :: Field Int32 pole_max
+MEMBER NestPhysics.NpParams :: Field Int32 seed
+MEMBER NestPhysics.NpParams :: Field Int64 iter_budget
+MEMBER NfpNest.NfpNestWrapper :: Method Byte[] Utf8(System.String)
+MEMBER NfpNest.NfpNestWrapper :: Method Double nfp_fitness()
+MEMBER NfpNest.NfpNestWrapper :: Method Int32 nfp_nest(Int32, Int32[], Double[], Int32[], Int32[], Int32[], Int32[], Double[], Int32, Int32[], Double[], Int32[], Int32[], Double[], NfpNest.NfpParams ByRef, Double[], Double[], Double[], Int32[], Int32[], Int32 ByRef, Double ByRef)
+MEMBER NfpNest.NfpNestWrapper :: Method Int32 nfp_nest_ex(Int32, Int32[], Double[], Int32[], Int32[], Int32[], Int32[], Double[], Int32, Int32[], Double[], Int32[], Int32[], Double[], NfpNest.NfpParams ByRef, NfpNest.NfpOptions ByRef, Double[], Double[], Double[], Int32[], Int32[], Int32 ByRef, Double ByRef)
+MEMBER NfpNest.NfpNestWrapper :: Method Int32 nfp_offset_polygon(Int32, Double[], Double, Double, Int32, Double[])
+MEMBER NfpNest.NfpNestWrapper :: Method Int32 nfp_pack(Int32, Int32[], Double[], Int32[], Int32, Double, Double, Double, Double[], Double[], Double[], Int32[])
+MEMBER NfpNest.NfpNestWrapper :: Method Int32 nfp_poll_layout(Int32, Double[], Double[], Double[], Int32[], Int32[], Int32 ByRef)
+MEMBER NfpNest.NfpNestWrapper :: Method Int32 nfp_text_to_polylines(Byte[], Double, Int32, Double, Int32, Int32[], Int32, Double[], Int32 ByRef)
+MEMBER NfpNest.NfpNestWrapper :: Method Int64 nfp_progress()
+MEMBER NfpNest.NfpNestWrapper :: Method Void nfp_cancel()
+MEMBER NfpNest.NfpNestWrapper :: Method Void nfp_cancel_reset()
+MEMBER NfpNest.NfpOptions :: Field Int32 blocks
+MEMBER NfpNest.NfpOptions :: Field Int32 exactFit
+MEMBER NfpNest.NfpOptions :: Field Int32 extendedSearch
+MEMBER NfpNest.NfpOptions :: Field Int32 inputOrder
+MEMBER NfpNest.NfpOptions :: Field Int32 simplifiedSearch
+MEMBER NfpNest.NfpOptions :: Field Int32 skipHoles
+MEMBER NfpNest.NfpOptions :: Field Int32 structSize
+MEMBER NfpNest.NfpOptions :: Field Int32 thinOutlines
+MEMBER NfpNest.NfpOptions :: Field Int32 tidy
+MEMBER NfpNest.NfpParams :: Field Double clipperScale
+MEMBER NfpNest.NfpParams :: Field Double curveTolerance
+MEMBER NfpNest.NfpParams :: Field Double rotationLimit
+MEMBER NfpNest.NfpParams :: Field Double rotationTiltDeg
+MEMBER NfpNest.NfpParams :: Field Double sheetSpacing
+MEMBER NfpNest.NfpParams :: Field Double spacing
+MEMBER NfpNest.NfpParams :: Field Double timeBudgetSecs
+MEMBER NfpNest.NfpParams :: Field Int32 clipByHull
+MEMBER NfpNest.NfpParams :: Field Int32 clipByRects
+MEMBER NfpNest.NfpParams :: Field Int32 compactionPasses
+MEMBER NfpNest.NfpParams :: Field Int32 edgeSamples
+MEMBER NfpNest.NfpParams :: Field Int32 exactNfp
+MEMBER NfpNest.NfpParams :: Field Int32 exactVoids
+MEMBER NfpNest.NfpParams :: Field Int32 exploreConcave
+MEMBER NfpNest.NfpParams :: Field Int32 generations
+MEMBER NfpNest.NfpParams :: Field Int32 maxSheets
+MEMBER NfpNest.NfpParams :: Field Int32 mode
+MEMBER NfpNest.NfpParams :: Field Int32 mutationRate
+MEMBER NfpNest.NfpParams :: Field Int32 numSeeds
+MEMBER NfpNest.NfpParams :: Field Int32 placementType
+MEMBER NfpNest.NfpParams :: Field Int32 populationSize
+MEMBER NfpNest.NfpParams :: Field Int32 rotations
+MEMBER NfpNest.NfpParams :: Field Int32 seed
+MEMBER NfpNest.NfpParams :: Field Int32 simplify
+MEMBER NfpNest.NfpParams :: Field Int32 smartRotations
+MEMBER NfpNest.NfpParams :: Field Int32 stagnationGens
+MEMBER NfpNest.NfpParams :: Field Int32 tryAllRotations
+MEMBER NfpNest.NfpParams :: Field Int32 useHoles
+MEMBER NfpNest.NfpParams :: Field Int32 useParallel
+MEMBER OpenNestCore.BoxPacking :: Method Void Pack(Double, Double, Double, System.Collections.Generic.List`1[OpenNestCore.PackBox], Boolean, Int32)
+MEMBER OpenNestCore.CoreGeometry :: Method Boolean slit_cuts(Double, Double, Double, Double, Int32 ByRef, Int32 ByRef)
+MEMBER OpenNestCore.CoreGeometry :: Method Double area(Rhino.Geometry.Polyline)
+MEMBER OpenNestCore.CoreGeometry :: Method Int32 sheet_copies(Double, Double)
+MEMBER OpenNestCore.CoreGeometry :: Method Int32 sheet_rounds(System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]], System.Collections.Generic.List`1[Rhino.Geometry.BoundingBox], Boolean, Int32 ByRef)
+MEMBER OpenNestCore.CoreGeometry :: Method Int32 sheet_supply(System.Collections.Generic.IList`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]], Double, System.Collections.Generic.IList`1[Rhino.Geometry.BoundingBox], System.Collections.Generic.IList`1[System.Int32], Boolean, Int32, Int32 ByRef)
+MEMBER OpenNestCore.CoreGeometry :: Method Rhino.Geometry.Polyline simplify(Rhino.Geometry.Polyline, Double, Double ByRef)
+MEMBER OpenNestCore.CoreGeometry :: Method System.Collections.Generic.List`1[Rhino.Geometry.Point3d] convex_hull(System.Collections.Generic.List`1[Rhino.Geometry.Point3d])
+MEMBER OpenNestCore.CoreGeometry :: Method System.Collections.Generic.List`1[Rhino.Geometry.Point3d] oriented_box(System.Collections.Generic.IList`1[Rhino.Geometry.Point3d])
+MEMBER OpenNestCore.CoreGeometry :: Method System.Collections.Generic.List`1[Rhino.Geometry.Polyline] frame_keepouts(Rhino.Geometry.Polyline)
+MEMBER OpenNestCore.CoreGeometry :: Method System.Collections.Generic.List`1[Rhino.Geometry.Vector3d] overflow_row(Rhino.Geometry.BoundingBox, System.Collections.Generic.List`1[Rhino.Geometry.BoundingBox])
+MEMBER OpenNestCore.CoreGeometry :: Method System.Collections.Generic.List`1[Rhino.Geometry.Vector3d][] sheet_places(System.Collections.Generic.List`1[Rhino.Geometry.Polyline], SheetSource[], System.Collections.Generic.IEnumerable`1[System.Int32], System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Polyline])
+MEMBER OpenNestCore.CoreGeometry :: Method Void sheet_grid(System.Collections.Generic.List`1[System.Double], System.Collections.Generic.List`1[System.Double], Double, System.Collections.Generic.List`1[System.Int32], Int32, Boolean, Double[] ByRef, Double[] ByRef)
+MEMBER OpenNestCore.CoreNative :: Field Int32 ERR_INPUT = -2000000000
+MEMBER OpenNestCore.CoreNative :: Field Int32 ERR_SOLVE = -2000000001
+MEMBER OpenNestCore.CoreNative :: Method Double on_max_escape(Int32, Double[], CurvePoint, IntPtr, Int32, Double[], Int32, Int32, Int32, Int32 ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Double on_nest_batch_shift(JobHandle, Int32)
+MEMBER OpenNestCore.CoreNative :: Method Double on_nest_fitness(JobHandle)
+MEMBER OpenNestCore.CoreNative :: Method Double on_offset_grid_step(Int32, Double[], Double)
+MEMBER OpenNestCore.CoreNative :: Method Double on_ring_area(Int32, Double[])
+MEMBER OpenNestCore.CoreNative :: Method Double on_ring_distance(Int32, Double[], Double, Double, Double ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Double on_round_sagitta(Double, Double)
+MEMBER OpenNestCore.CoreNative :: Method Double on_sagitta_budget(Double, Double, Double, Double, Double)
+MEMBER OpenNestCore.CoreNative :: Method Double on_worst_sagitta(CurvePoint, IntPtr, Int32, Double[], Double, Int32)
+MEMBER OpenNestCore.CoreNative :: Method Double[] Interleave(Double[], Double[], Int32)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_batch_ranges(Int32, Int32[], Int32[], Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_clearance_ring(Int32, Double[], Double, Int32, Double, Int32, Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_convex_hull(Int32, Double[], Int32, Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_core_version()
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_cut_lines(Int32, Int32[], Double[], Int32[], Int32[], Double, Int32, Int32, Int32[], Int32[], Int32[], Int32, Int32[], Int32, Int32[], CutReport ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_divisions_for_sagitta(CurvePoint, CurveDivide, IntPtr, Int32, Int32, Double, Double, Int32)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_divisions_for_turn(Double, Double, Int32)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_frame_keepouts(Int32, Double[], Int32, Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_inscribed_circle(Int32, Int32[], Double[], Double, Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_labels_beside(Int32, Int32[], Int32[], Double[], Int32, Int32[], Double[], Label[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_move_label(Label ByRef, Placement ByRef, Label ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_add_group(JobHandle, Int32, Int32, Int32[], Double[], Int32, Int32, Int32)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_add_sheet(JobHandle, Int32, Int32, Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_add_spare_sheet(JobHandle, Int32, Int32, Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_assemble(JobHandle)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_batch_move(JobHandle, Int32, Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_batch_rows(JobHandle, Int32)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_constructive(JobHandle, Int32, Double[], Int32, Int32, ConstructiveInput ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_constructive_batch(JobHandle, Int32, ConstructiveSettings ByRef, ConstructiveBatch ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_constructive_run(JobHandle, Int32, ConstructiveSettings ByRef, ConstructiveBatch ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_exact_fit(JobHandle, Int32, NfpSettings ByRef, Double)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_flatten(JobHandle, Int32, Flat ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_live(JobHandle, Int32, Int32[], Placement[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_place(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32, Int32[], Placement[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_place_constructive(JobHandle, Int32, Int32, Double, Double, Double, Int32, Placement ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_place_mirrored(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32[], Int32, Int32[], Placement[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_progress(JobHandle, Int32 ByRef, Int32 ByRef, Int64 ByRef, Double ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_report(Int32, Int32[], Int32[], Double[], Int32[], Int32, Int32[], Int32[], Double[], Int32, Int32[], Double[], SheetReport[], Int32[], SheetReport ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_result(JobHandle, Int32, Int32[], Int32[], Placement[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_result_batches(JobHandle, Int32, Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_result_sheets(JobHandle, Int32, Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_set_mirrored(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32[], Int32)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_set_result(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_set_run(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_solve_nfp(JobHandle, NfpSettings ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_tidy(JobHandle, TidySettings ByRef, Int32, IntPtr)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_offset_ring(Int32, Double[], Double, Int32, Double, Int32, Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_oriented_box(Int32, Double[], Double[], Int32, Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_overflow_row(Double[], Int32, Double[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_pack_boxes(Double[], Int32, Double[], Int32, Int32, Int32, Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_pair_block(Int32, Int32[], Double[], Int32, Double, Int32, Double[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_place_labels(Int32, Int32[], Int32[], Double[], Int32[], Double[], Double, Double, Label[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_plates_counts(PlatesHandle, Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_plates_parts(PlatesHandle, Int32[], Int32[], Int32[], Int32[], Int32[], Int32[], Double[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_plates_solids(PlatesHandle, Int32[], Int32[], Double[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_rdp_ring(Int32, Double[], Double, Byte[], Int32, Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_report_text(Int32, Int32, SheetReport[], Int32, Int32[], Int32[], Int32, Byte[], Int32, Int32, Byte[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_copies(Double, Double)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_grid(Int32, Double[], Double[], Double, Int32, Int32[], Int32, Double[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_grid_clear(Int32, Double[], Double[], Double, Int32, Int32[], Int32, Double[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_places(Int32, Int32, SheetSource[], Int32[], Int32[], Double[], Int32, Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_rest(Int32, Int32[], Int32[], Double[], Int32[], Int32, Int32[], Int32[], Double[], Double, Double, Int32, Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_supply(Int32, Double[], Double[], Int32, Double[], Int32[], Int32, Int32, Int32 ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheets_as_needed(Int32, Int32[], Int32[], Double[], Int32[], Double[], Double, Int32, Double[], Int32[], Int32, Int32, Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheets_of_rings(Int32, Int32[], Double[], Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_simplify_outline(Int32, Double[], Double, Int32, Double[], Double ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_slit_cuts(Double, Double, Double, Double, Int32 ByRef, Int32 ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_tidy_layout(Int32, Int32[], Int32[], Double[], Int32[], Int32, Int32[], Int32[], Double[], Int32, Int32[], Int32[], Int32[], Double[], Double[], Double[], TidySettings ByRef, TidyReport ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_carried(UnrollHandle, Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_carried_all(UnrollHandle, Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_counts(UnrollHandle, Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_faces(UnrollHandle, UnrollFace[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_parts(UnrollHandle, Int32[], Int32[], Int32[], Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method IntPtr on_nest_error(JobHandle)
+MEMBER OpenNestCore.CoreNative :: Method JobHandle on_nest_create()
+MEMBER OpenNestCore.CoreNative :: Method PlatesHandle on_plates_create(Int32, Int32[], Int32[], Int32[], Int32[], Double[], Int32[], Double[], Double[], Int32[], Double, Double, Int32, Double, Double, Double)
+MEMBER OpenNestCore.CoreNative :: Method T[] Buffer[T](Int32, Int32, System.Func`3[System.Int32,T[],System.Int32])
+MEMBER OpenNestCore.CoreNative :: Method UnrollHandle on_unroll_create(Int32, Int32[], Int32[], Double[], Double[], Int32[], Int32[], Double[], Int32, Int32[], Int32, Int32[], Int32[], Double[], UnrollSettings ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Void on_nest_destroy(IntPtr)
+MEMBER OpenNestCore.CoreNative :: Method Void on_nest_stop(JobHandle)
+MEMBER OpenNestCore.CoreNative :: Method Void on_sampling_settings(Int32, Sampling ByRef)
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+ConstructiveBatch
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+ConstructiveInput
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+ConstructiveSettings
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+CurveDivide
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+CurvePoint
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+CutReport
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Flat
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+JobHandle
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Label
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+NfpSettings
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Placement
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+PlatesHandle
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Sampling
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+SheetReport
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+SheetSource
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+TidyReport
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+TidySettings
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+UnrollFace
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+UnrollHandle
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+UnrollSettings
+MEMBER OpenNestCore.CoreNative+ConstructiveBatch :: Field ConstructiveInput input
+MEMBER OpenNestCore.CoreNative+ConstructiveBatch :: Field Double scale
+MEMBER OpenNestCore.CoreNative+ConstructiveBatch :: Field Double scan_step
+MEMBER OpenNestCore.CoreNative+ConstructiveBatch :: Field Int32 copy_count
+MEMBER OpenNestCore.CoreNative+ConstructiveBatch :: Field Int32 reserved
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field Double height
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field Double width
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field Int32 angle_count
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field Int32 group_count
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field Int32 point_count
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field Int32 reserved
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field Int32 ring_count
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field Int32 sheet_limit
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr angle_counts
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr angle_starts
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr angles
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr mirrors
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr quantities
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr ring_groups
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr ring_holes
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr ring_sizes
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr ring_starts
+MEMBER OpenNestCore.CoreNative+ConstructiveInput :: Field IntPtr xy
+MEMBER OpenNestCore.CoreNative+ConstructiveSettings :: Field Int32 extra_angles
+MEMBER OpenNestCore.CoreNative+ConstructiveSettings :: Field Int32 input_order
+MEMBER OpenNestCore.CoreNative+ConstructiveSettings :: Field Int32 mirror
+MEMBER OpenNestCore.CoreNative+ConstructiveSettings :: Field Int32 rotations
+MEMBER OpenNestCore.CoreNative+ConstructiveSettings :: Field Int32 struct_size
+MEMBER OpenNestCore.CoreNative+ConstructiveSettings :: Field Int32 use_holes
+MEMBER OpenNestCore.CoreNative+CurveDivide :: Constructor Void .ctor(System.Object, IntPtr)
+MEMBER OpenNestCore.CoreNative+CurveDivide :: Method Int32 EndInvoke(System.IAsyncResult)
+MEMBER OpenNestCore.CoreNative+CurveDivide :: Method Int32 Invoke(IntPtr, Int32, IntPtr)
+MEMBER OpenNestCore.CoreNative+CurveDivide :: Method System.IAsyncResult BeginInvoke(IntPtr, Int32, IntPtr, System.AsyncCallback, System.Object)
+MEMBER OpenNestCore.CoreNative+CurvePoint :: Constructor Void .ctor(System.Object, IntPtr)
+MEMBER OpenNestCore.CoreNative+CurvePoint :: Method Int32 EndInvoke(Double ByRef, Double ByRef, System.IAsyncResult)
+MEMBER OpenNestCore.CoreNative+CurvePoint :: Method Int32 Invoke(IntPtr, Double, Double ByRef, Double ByRef)
+MEMBER OpenNestCore.CoreNative+CurvePoint :: Method System.IAsyncResult BeginInvoke(IntPtr, Double, Double ByRef, Double ByRef, System.AsyncCallback, System.Object)
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Double length_after
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Double length_before
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Double sheet_edge
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Double tolerance
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Double travel
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Int32 lines
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Int32 points
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Int32 shared
+MEMBER OpenNestCore.CoreNative+CutReport :: Field Int32 starts_before
+MEMBER OpenNestCore.CoreNative+Flat :: Field Int32 part_count
+MEMBER OpenNestCore.CoreNative+Flat :: Field Int32 sheet_count
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr part_hole_counts
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr part_hole_sizes
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr part_hole_xy
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr part_rotations
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr part_sizes
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr part_xy
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr sheet_hole_counts
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr sheet_hole_sizes
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr sheet_hole_xy
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr sheet_sizes
+MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr sheet_xy
+MEMBER OpenNestCore.CoreNative+JobHandle :: Method Boolean get_IsInvalid()
+MEMBER OpenNestCore.CoreNative+JobHandle :: Property Boolean IsInvalid
+MEMBER OpenNestCore.CoreNative+Label :: Field Double dx
+MEMBER OpenNestCore.CoreNative+Label :: Field Double dy
+MEMBER OpenNestCore.CoreNative+Label :: Field Double height
+MEMBER OpenNestCore.CoreNative+Label :: Field Double x
+MEMBER OpenNestCore.CoreNative+Label :: Field Double y
+MEMBER OpenNestCore.CoreNative+Label :: Field Int32 reserved
+MEMBER OpenNestCore.CoreNative+Label :: Field Int32 state
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Double curve_tolerance
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Double rotation_limit
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Double spacing
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 all_rotations
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 attempts
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 exact_nfp
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 generations
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 input_order
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 mutation
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 placement
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 population
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 rotations
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 seed
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 simplify
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 struct_size
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 tidy
+MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Int32 use_holes
+MEMBER OpenNestCore.CoreNative+Placement :: Field Double m00
+MEMBER OpenNestCore.CoreNative+Placement :: Field Double m01
+MEMBER OpenNestCore.CoreNative+Placement :: Field Double m10
+MEMBER OpenNestCore.CoreNative+Placement :: Field Double m11
+MEMBER OpenNestCore.CoreNative+Placement :: Field Double tx
+MEMBER OpenNestCore.CoreNative+Placement :: Field Double ty
+MEMBER OpenNestCore.CoreNative+Placement :: Field Double tz
+MEMBER OpenNestCore.CoreNative+PlatesHandle :: Method Boolean get_IsInvalid()
+MEMBER OpenNestCore.CoreNative+PlatesHandle :: Property Boolean IsInvalid
+MEMBER OpenNestCore.CoreNative+Sampling :: Field Double allowance_safety
+MEMBER OpenNestCore.CoreNative+Sampling :: Field Double chord_fraction_of_ring
+MEMBER OpenNestCore.CoreNative+Sampling :: Field Double sagitta_fraction
+MEMBER OpenNestCore.CoreNative+Sampling :: Field Double step_angle
+MEMBER OpenNestCore.CoreNative+Sampling :: Field Int32 escape_probes_per_chord
+MEMBER OpenNestCore.CoreNative+Sampling :: Field Int32 escape_seed_intervals
+MEMBER OpenNestCore.CoreNative+Sampling :: Field Int32 max_divisions
+MEMBER OpenNestCore.CoreNative+Sampling :: Field Int32 sagitta_probes
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double area
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double cut_length
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double free_height
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double free_width
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double free_x
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double free_y
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double height
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double part_area
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Double width
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Int32 parts
+MEMBER OpenNestCore.CoreNative+SheetReport :: Field Int32 starts
+MEMBER OpenNestCore.CoreNative+SheetSource :: Field Double gap_x
+MEMBER OpenNestCore.CoreNative+SheetSource :: Field Double gap_y
+MEMBER OpenNestCore.CoreNative+SheetSource :: Field Int32 as_drawn
+MEMBER OpenNestCore.CoreNative+SheetSource :: Field Int32 count
+MEMBER OpenNestCore.CoreNative+SheetSource :: Field Int32 likely
+MEMBER OpenNestCore.CoreNative+SheetSource :: Field Int32 offcuts
+MEMBER OpenNestCore.CoreNative+SheetSource :: Field Int32 row_count_count
+MEMBER OpenNestCore.CoreNative+SheetSource :: Field Int32 sheets
+MEMBER OpenNestCore.CoreNative+TidyReport :: Field Double contact_after
+MEMBER OpenNestCore.CoreNative+TidyReport :: Field Double contact_before
+MEMBER OpenNestCore.CoreNative+TidyReport :: Field Int32 moved
+MEMBER OpenNestCore.CoreNative+TidyReport :: Field Int32 paired
+MEMBER OpenNestCore.CoreNative+TidySettings :: Field Double edge_gap
+MEMBER OpenNestCore.CoreNative+TidySettings :: Field Double gap
+MEMBER OpenNestCore.CoreNative+TidySettings :: Field Double tolerance
+MEMBER OpenNestCore.CoreNative+TidySettings :: Field Double work
+MEMBER OpenNestCore.CoreNative+TidySettings :: Field Int32 pairs
+MEMBER OpenNestCore.CoreNative+TidySettings :: Field Int32 passes
+MEMBER OpenNestCore.CoreNative+TidySettings :: Field Int32 reserved
+MEMBER OpenNestCore.CoreNative+TidySettings :: Field Int32 struct_size
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double area
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double area_error
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double closure
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double length_error
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double ruling_bend
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double size
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double total_curvature
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Int32 part
+MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Int32 state
+MEMBER OpenNestCore.CoreNative+UnrollHandle :: Method Boolean get_IsInvalid()
+MEMBER OpenNestCore.CoreNative+UnrollHandle :: Property Boolean IsInvalid
+MEMBER OpenNestCore.CoreNative+UnrollSettings :: Field Double curvature_limit
+MEMBER OpenNestCore.CoreNative+UnrollSettings :: Field Double gap
+MEMBER OpenNestCore.CoreNative+UnrollSettings :: Field Double join_tolerance
+MEMBER OpenNestCore.CoreNative+UnrollSettings :: Field Double tolerance
+MEMBER OpenNestCore.CoreNative+UnrollSettings :: Field Int32 reserved
+MEMBER OpenNestCore.CoreNative+UnrollSettings :: Field Int32 rulings
+MEMBER OpenNestCore.CoreNative+UnrollSettings :: Field Int32 separate
+MEMBER OpenNestCore.CoreNative+UnrollSettings :: Field Int32 struct_size
+MEMBER OpenNestCore.CutLines :: Constructor Void .ctor()
+MEMBER OpenNestCore.CutLines :: Field Double Length
+MEMBER OpenNestCore.CutLines :: Field Double LengthBefore
+MEMBER OpenNestCore.CutLines :: Field Double Tolerance
+MEMBER OpenNestCore.CutLines :: Field Int32 LinesOnNoSheet
+MEMBER OpenNestCore.CutLines :: Field Int32 Starts
+MEMBER OpenNestCore.CutLines :: Field Int32 StartsBefore
+MEMBER OpenNestCore.CutLines :: Field System.Collections.Generic.List`1[Rhino.Geometry.Curve] Shared
+MEMBER OpenNestCore.CutLines :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Curve]] Lines
+MEMBER OpenNestCore.CutLines :: Method OpenNestCore.CutLines Run(System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], Double, Double)
+MEMBER OpenNestCore.CutLines :: Method System.String get_Saved()
+MEMBER OpenNestCore.CutLines :: Property System.String Saved
+MEMBER OpenNestCore.FlatPlates :: Constructor Void .ctor()
+MEMBER OpenNestCore.FlatPlates :: Field System.String BAR
+MEMBER OpenNestCore.FlatPlates :: Field System.String EDGE
+MEMBER OpenNestCore.FlatPlates :: Field System.String MESH
+MEMBER OpenNestCore.FlatPlates :: Field System.String NOTHING_FLAT
+MEMBER OpenNestCore.FlatPlates :: Field System.String NOT_FLAT
+MEMBER OpenNestCore.FlatPlates :: Field System.String OPEN
+MEMBER OpenNestCore.FlatPlates :: Field System.String POCKET
+MEMBER OpenNestCore.FlatPlates :: Method Double[] get_Thickness()
+MEMBER OpenNestCore.FlatPlates :: Method Int32 get_Twins()
+MEMBER OpenNestCore.FlatPlates :: Method OpenNestCore.FlatPlates Run(System.Collections.Generic.IList`1[Rhino.Geometry.GeometryBase], Int32[], Double, Double, Boolean)
+MEMBER OpenNestCore.FlatPlates :: Method System.Collections.Generic.List`1[OpenNestCore.FlatPlates+Part] get_Parts()
+MEMBER OpenNestCore.FlatPlates :: Method System.Collections.Generic.List`1[System.Int32] get_Slanted()
+MEMBER OpenNestCore.FlatPlates :: Method System.String LeftOutText(System.Func`2[System.Int32,System.String])
+MEMBER OpenNestCore.FlatPlates :: Method System.String SlantedText(System.Func`2[System.Int32,System.String])
+MEMBER OpenNestCore.FlatPlates :: Method System.String[] get_Problems()
+MEMBER OpenNestCore.FlatPlates :: NestedType OpenNestCore.FlatPlates+Part
+MEMBER OpenNestCore.FlatPlates :: Property Double[] Thickness
+MEMBER OpenNestCore.FlatPlates :: Property Int32 Twins
+MEMBER OpenNestCore.FlatPlates :: Property System.Collections.Generic.List`1[OpenNestCore.FlatPlates+Part] Parts
+MEMBER OpenNestCore.FlatPlates :: Property System.Collections.Generic.List`1[System.Int32] Slanted
+MEMBER OpenNestCore.FlatPlates :: Property System.String[] Problems
+MEMBER OpenNestCore.FlatPlates+Part :: Constructor Void .ctor()
+MEMBER OpenNestCore.FlatPlates+Part :: Field Int32 Group
+MEMBER OpenNestCore.FlatPlates+Part :: Field Int32[] Solids
+MEMBER OpenNestCore.FlatPlates+Part :: Field Rhino.Geometry.Curve[] Rings
+MEMBER OpenNestCore.FlatPlates+Part :: Field Rhino.Geometry.Transform[] Moves
+MEMBER OpenNestCore.FlatPlates+Part :: Method Rhino.Geometry.Point3d SpotInModel(Int32)
+MEMBER OpenNestCore.FlatPlates+Part :: Method Rhino.Geometry.Point3d get_Spot()
+MEMBER OpenNestCore.FlatPlates+Part :: Property Rhino.Geometry.Point3d Spot
+MEMBER OpenNestCore.NestJob :: Constructor Void .ctor()
+MEMBER OpenNestCore.NestJob :: Method Boolean ExactFit(Int32, Int32, Int32, Boolean, Double, Int32)
+MEMBER OpenNestCore.NestJob :: Method Boolean Progress(Int32 ByRef, Int32 ByRef, Int64 ByRef, Double ByRef)
+MEMBER OpenNestCore.NestJob :: Method Boolean SameLayout(System.Collections.Generic.List`1[OpenNestCore.PlacedCopy], System.Collections.Generic.List`1[OpenNestCore.PlacedCopy])
+MEMBER OpenNestCore.NestJob :: Method ConstructiveBatch NextRun(Int32, ConstructiveSettings)
+MEMBER OpenNestCore.NestJob :: Method Double get_Fitness()
+MEMBER OpenNestCore.NestJob :: Method Flat Flatten(Int32)
+MEMBER OpenNestCore.NestJob :: Method Int32 Assemble()
+MEMBER OpenNestCore.NestJob :: Method Int32 BatchRanges(System.Collections.Generic.List`1[nest_rhino_lib.nest_geo], Int32[] ByRef, Int32[] ByRef)
+MEMBER OpenNestCore.NestJob :: Method Int32 SolveNfp(NfpSettings)
+MEMBER OpenNestCore.NestJob :: Method Int32 Tidy(Int32)
+MEMBER OpenNestCore.NestJob :: Method Rhino.Geometry.Polyline Moved(Rhino.Geometry.Polyline, Rhino.Geometry.Vector3d)
+MEMBER OpenNestCore.NestJob :: Method Rhino.Geometry.Vector3d BatchMove(Int32)
+MEMBER OpenNestCore.NestJob :: Method System.Collections.Generic.List`1[OpenNestCore.PlacedCopy] Live(Int32)
+MEMBER OpenNestCore.NestJob :: Method System.Collections.Generic.List`1[OpenNestCore.PlacedCopy] Place(Int32, Double[], Double[], Double[], Int32[])
+MEMBER OpenNestCore.NestJob :: Method System.Collections.Generic.List`1[OpenNestCore.PlacedCopy] Place(Int32, Placement[], Int32)
+MEMBER OpenNestCore.NestJob :: Method System.Collections.Generic.List`1[OpenNestCore.PlacedCopy] Result()
+MEMBER OpenNestCore.NestJob :: Method System.Collections.Generic.List`1[OpenNestCore.ResultSheet] ResultSheets()
+MEMBER OpenNestCore.NestJob :: Method System.Collections.Generic.List`1[Rhino.Geometry.Polyline[]] Usable(nest_rhino_lib.nest_sheets)
+MEMBER OpenNestCore.NestJob :: Method Void AddGroups(nest_rhino_lib.nest_geo, Int32[], System.Collections.Generic.IList`1[System.Int32])
+MEMBER OpenNestCore.NestJob :: Method Void AddSheets(Int32, nest_rhino_lib.nest_sheets)
+MEMBER OpenNestCore.NestJob :: Method Void SetResult(Int32, Double[], Double[], Double[], Int32[], Int32)
+MEMBER OpenNestCore.NestJob :: Method Void SetRun(Int32, Placement[])
+MEMBER OpenNestCore.NestJob :: Method Void Stop()
+MEMBER OpenNestCore.NestJob :: Property Double Fitness
+MEMBER OpenNestCore.NestReport :: Constructor Void .ctor()
+MEMBER OpenNestCore.NestReport :: Method Double get_UsedInTotal()
+MEMBER OpenNestCore.NestReport :: Method OpenNestCore.NestReport Run(System.Collections.Generic.List`1[OpenNestCore.PartLabels+Part], System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Transform]], System.Collections.Generic.IList`1[System.String], System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], Double, Int32)
+MEMBER OpenNestCore.NestReport :: Method System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve] get_Free()
+MEMBER OpenNestCore.NestReport :: Method System.Collections.Generic.IEnumerable`1[System.Double] get_Used()
+MEMBER OpenNestCore.NestReport :: Method System.Collections.Generic.List`1[Rhino.Geometry.Curve] Rests(Double, Double)
+MEMBER OpenNestCore.NestReport :: Method System.String Save(System.String)
+MEMBER OpenNestCore.NestReport :: Method System.String Text(Boolean)
+MEMBER OpenNestCore.NestReport :: Method System.String get_Csv()
+MEMBER OpenNestCore.NestReport :: Property Double UsedInTotal
+MEMBER OpenNestCore.NestReport :: Property System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve] Free
+MEMBER OpenNestCore.NestReport :: Property System.Collections.Generic.IEnumerable`1[System.Double] Used
+MEMBER OpenNestCore.NestReport :: Property System.String Csv
+MEMBER OpenNestCore.NestedPart :: Field Double M00
+MEMBER OpenNestCore.NestedPart :: Field Double M01
+MEMBER OpenNestCore.NestedPart :: Field Double M10
+MEMBER OpenNestCore.NestedPart :: Field Double M11
+MEMBER OpenNestCore.NestedPart :: Field Double X
+MEMBER OpenNestCore.NestedPart :: Field Double Y
+MEMBER OpenNestCore.NestedPart :: Field Int32 Copy
+MEMBER OpenNestCore.NestedPart :: Field Int32 Part
+MEMBER OpenNestCore.NestedPart :: Field Int32 Sheet
+MEMBER OpenNestCore.NestedPart :: Method Boolean get_Mirrored()
+MEMBER OpenNestCore.NestedPart :: Method Double get_Angle()
+MEMBER OpenNestCore.NestedPart :: Method Double[] Apply(Double[])
+MEMBER OpenNestCore.NestedPart :: Property Boolean Mirrored
+MEMBER OpenNestCore.NestedPart :: Property Double Angle
+MEMBER OpenNestCore.Nesting :: Constructor Void .ctor()
+MEMBER OpenNestCore.Nesting :: Field Boolean AllRotations
+MEMBER OpenNestCore.Nesting :: Field Boolean ExactFit
+MEMBER OpenNestCore.Nesting :: Field Boolean LayoutSearch
+MEMBER OpenNestCore.Nesting :: Field Boolean Mirror
+MEMBER OpenNestCore.Nesting :: Field Boolean Tidy
+MEMBER OpenNestCore.Nesting :: Field Boolean UseHoles
+MEMBER OpenNestCore.Nesting :: Field Double Margin
+MEMBER OpenNestCore.Nesting :: Field Double Seconds
+MEMBER OpenNestCore.Nesting :: Field Double Spacing
+MEMBER OpenNestCore.Nesting :: Field Int32 Compact
+MEMBER OpenNestCore.Nesting :: Field Int32 Fit
+MEMBER OpenNestCore.Nesting :: Field Int32 Generations
+MEMBER OpenNestCore.Nesting :: Field Int32 Mutation
+MEMBER OpenNestCore.Nesting :: Field Int32 Placement
+MEMBER OpenNestCore.Nesting :: Field Int32 Poles
+MEMBER OpenNestCore.Nesting :: Field Int32 Population
+MEMBER OpenNestCore.Nesting :: Field Int32 Restarts
+MEMBER OpenNestCore.Nesting :: Field Int32 Rotations
+MEMBER OpenNestCore.Nesting :: Field Int32 Rounds
+MEMBER OpenNestCore.Nesting :: Field Int32 Seed
+MEMBER OpenNestCore.Nesting :: Field Int32 Starts
+MEMBER OpenNestCore.Nesting :: Field Int32 Threads
+MEMBER OpenNestCore.Nesting :: Field opennest_2.PartOrder Order
+MEMBER OpenNestCore.Nesting :: Method Int32 AddPart(Double[], Double[][], Int32, Int32)
+MEMBER OpenNestCore.Nesting :: Method Int32 AddSheet(Double[], Double[][], Int32)
+MEMBER OpenNestCore.Nesting :: Method OpenNestCore.NestingResult Solve(OpenNestCore.Solver)
+MEMBER OpenNestCore.Nesting :: Method Void Stop()
+MEMBER OpenNestCore.NestingResult :: Field Int32 Overlaps
+MEMBER OpenNestCore.NestingResult :: Field OpenNestCore.NestedPart[] Parts
+MEMBER OpenNestCore.NestingResult :: Method Double[][] Rests(Double, Double)
+MEMBER OpenNestCore.NestingResult :: Method Double[][][] get_Sheets()
+MEMBER OpenNestCore.NestingResult :: Method Int32 get_Placed()
+MEMBER OpenNestCore.NestingResult :: Method Int32 get_SheetsUsed()
+MEMBER OpenNestCore.NestingResult :: Method SheetReport[] Report()
+MEMBER OpenNestCore.NestingResult :: Method SheetReport[] Report(SheetReport ByRef)
+MEMBER OpenNestCore.NestingResult :: Method System.Collections.Generic.List`1[System.Double[]][] CutLines(Double)
+MEMBER OpenNestCore.NestingResult :: Method System.String ReportText(Boolean, System.Collections.Generic.IList`1[System.String])
+MEMBER OpenNestCore.NestingResult :: Property Double[][][] Sheets
+MEMBER OpenNestCore.NestingResult :: Property Int32 Placed
+MEMBER OpenNestCore.NestingResult :: Property Int32 SheetsUsed
+MEMBER OpenNestCore.PackBox :: Constructor Void .ctor(Double, Double, Double, Int32)
+MEMBER OpenNestCore.PackBox :: Field Double Depth
+MEMBER OpenNestCore.PackBox :: Field Double Height
+MEMBER OpenNestCore.PackBox :: Field Double Width
+MEMBER OpenNestCore.PackBox :: Field Double X
+MEMBER OpenNestCore.PackBox :: Field Double Y
+MEMBER OpenNestCore.PackBox :: Field Double Z
+MEMBER OpenNestCore.PackBox :: Field Int32 Bin
+MEMBER OpenNestCore.PackBox :: Field Int32 Tag
+MEMBER OpenNestCore.PartLabels :: Constructor Void .ctor()
+MEMBER OpenNestCore.PartLabels :: Field Double Height
+MEMBER OpenNestCore.PartLabels :: Field Double Smallest
+MEMBER OpenNestCore.PartLabels :: Field System.Collections.Generic.List`1[OpenNestCore.PartLabels+Item] Items
+MEMBER OpenNestCore.PartLabels :: Field System.Collections.Generic.List`1[System.String] TooSmall
+MEMBER OpenNestCore.PartLabels :: Method OpenNestCore.PartLabels Run(System.Collections.Generic.List`1[OpenNestCore.PartLabels+Part], System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Transform]], System.Collections.Generic.IList`1[System.String], Double, Double, Boolean, Double, Int32)
+MEMBER OpenNestCore.PartLabels :: Method System.Collections.Generic.List`1[OpenNestCore.PartLabels+Part] Parts(nest_rhino_lib.nest_geo)
+MEMBER OpenNestCore.PartLabels :: Method System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Transform]] Split(System.Collections.Generic.List`1[OpenNestCore.PartLabels+Part], System.Collections.Generic.List`1[Rhino.Geometry.Transform])
+MEMBER OpenNestCore.PartLabels :: Method System.String NamesNote(System.Collections.Generic.List`1[OpenNestCore.PartLabels+Part], System.Collections.Generic.IList`1[System.String])
+MEMBER OpenNestCore.PartLabels :: Method System.String Remark(Boolean)
+MEMBER OpenNestCore.PartLabels :: NestedType OpenNestCore.PartLabels+Item
+MEMBER OpenNestCore.PartLabels :: NestedType OpenNestCore.PartLabels+Part
+MEMBER OpenNestCore.PartLabels+Item :: Constructor Void .ctor()
+MEMBER OpenNestCore.PartLabels+Item :: Field Double Height
+MEMBER OpenNestCore.PartLabels+Item :: Field Int32 Copy
+MEMBER OpenNestCore.PartLabels+Item :: Field Int32 Part
+MEMBER OpenNestCore.PartLabels+Item :: Field Rhino.Geometry.Curve[] Curves
+MEMBER OpenNestCore.PartLabels+Item :: Field Rhino.Geometry.Plane Plane
+MEMBER OpenNestCore.PartLabels+Item :: Field System.String Text
+MEMBER OpenNestCore.PartLabels+Part :: Constructor Void .ctor()
+MEMBER OpenNestCore.PartLabels+Part :: Field Int32 Copies
+MEMBER OpenNestCore.PartLabels+Part :: Field Int32 Number
+MEMBER OpenNestCore.PartLabels+Part :: Field Rhino.Geometry.Curve[] Markings
+MEMBER OpenNestCore.PartLabels+Part :: Field Rhino.Geometry.Curve[] Rings
+MEMBER OpenNestCore.PlacedCopy :: Field Int32 group
+MEMBER OpenNestCore.PlacedCopy :: Field Int32 sheet
+MEMBER OpenNestCore.PlacedCopy :: Field Rhino.Geometry.Transform transform
+MEMBER OpenNestCore.ResultSheet :: Field Int32 index
+MEMBER OpenNestCore.ResultSheet :: Field Int32 set
+MEMBER OpenNestCore.ResultSheet :: Field Rhino.Geometry.Vector3d move
+MEMBER OpenNestCore.Solver :: Field Int32 value__
+MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver Collision = 1
+MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver Constructive = 2
+MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver NoFitPolygon = 0
+MEMBER OpenNestCore.Unroll :: Constructor Void .ctor()
+MEMBER OpenNestCore.Unroll :: Field Boolean Separate
+MEMBER OpenNestCore.Unroll :: Field Double CurvatureLimit
+MEMBER OpenNestCore.Unroll :: Field Double Gap
+MEMBER OpenNestCore.Unroll :: Field Double JoinTolerance
+MEMBER OpenNestCore.Unroll :: Field Double Tolerance
+MEMBER OpenNestCore.Unroll :: Field Int32 Rulings
+MEMBER OpenNestCore.Unroll :: Method Int32 AddPlanarFace(Double[][])
+MEMBER OpenNestCore.Unroll :: Method Int32 AddSurface(Int32, Int32, Int32, Int32, Double[], Double[], Double[], Double[][])
+MEMBER OpenNestCore.Unroll :: Method Int32 Carry(Int32, Double[])
+MEMBER OpenNestCore.Unroll :: Method Int32 get_Faces()
+MEMBER OpenNestCore.Unroll :: Method OpenNestCore.UnrollResult Solve()
+MEMBER OpenNestCore.Unroll :: Method Void AddJoint(Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32)
+MEMBER OpenNestCore.Unroll :: Property Int32 Faces
+MEMBER OpenNestCore.UnrollLineKind :: Field Int32 value__
+MEMBER OpenNestCore.UnrollLineKind :: Field OpenNestCore.UnrollLineKind Crease = 2
+MEMBER OpenNestCore.UnrollLineKind :: Field OpenNestCore.UnrollLineKind Hole = 1
+MEMBER OpenNestCore.UnrollLineKind :: Field OpenNestCore.UnrollLineKind Outline = 0
+MEMBER OpenNestCore.UnrollLineKind :: Field OpenNestCore.UnrollLineKind Ruling = 3
+MEMBER OpenNestCore.UnrollResult :: Method Double[][] get_Carried()
+MEMBER OpenNestCore.UnrollResult :: Method Double[][] get_CarriedAll()
+MEMBER OpenNestCore.UnrollResult :: Method OpenNestCore.UnrolledPart[] get_Parts()
+MEMBER OpenNestCore.UnrollResult :: Method System.String Problem(UnrollFace, System.String)
+MEMBER OpenNestCore.UnrollResult :: Method System.String Remark(UnrollFace, System.String)
+MEMBER OpenNestCore.UnrollResult :: Method UnrollFace[] get_Faces()
+MEMBER OpenNestCore.UnrollResult :: Property Double[][] Carried
+MEMBER OpenNestCore.UnrollResult :: Property Double[][] CarriedAll
+MEMBER OpenNestCore.UnrollResult :: Property OpenNestCore.UnrolledPart[] Parts
+MEMBER OpenNestCore.UnrollResult :: Property UnrollFace[] Faces
+MEMBER OpenNestCore.UnrollRhino :: Constructor Void .ctor()
+MEMBER OpenNestCore.UnrollRhino :: Field System.String CREASES_TEXT
+MEMBER OpenNestCore.UnrollRhino :: Field System.String CURVES_TEXT
+MEMBER OpenNestCore.UnrollRhino :: Field System.String REPORT_TEXT
+MEMBER OpenNestCore.UnrollRhino :: Field System.String RULINGS_TEXT
+MEMBER OpenNestCore.UnrollRhino :: Field System.String RULING_LINES_TEXT
+MEMBER OpenNestCore.UnrollRhino :: Field System.String SEPARATE_TEXT
+MEMBER OpenNestCore.UnrollRhino :: Field System.String TOLERANCE_TEXT
+MEMBER OpenNestCore.UnrollRhino :: Method Double get_AreaError()
+MEMBER OpenNestCore.UnrollRhino :: Method Double get_LengthError()
+MEMBER OpenNestCore.UnrollRhino :: Method Double get_NextX()
+MEMBER OpenNestCore.UnrollRhino :: Method OpenNestCore.UnrollRhino Run(Rhino.Geometry.GeometryBase, System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Point3d], System.Collections.Generic.IList`1[System.String], System.Collections.Generic.IList`1[Rhino.Geometry.Point3d], Options)
+MEMBER OpenNestCore.UnrollRhino :: Method OpenNestCore.UnrollRhino Run(Rhino.Geometry.GeometryBase, System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Point3d], System.Collections.Generic.IList`1[System.String], System.Collections.Generic.IList`1[Rhino.Geometry.Point3d], Options, System.Collections.Generic.IList`1[Rhino.Geometry.GeometryBase], Int32)
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[Rhino.Geometry.Brep] get_Breps()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[Rhino.Geometry.Curve] get_Creases()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[Rhino.Geometry.Curve] get_Curves()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[Rhino.Geometry.Curve] get_Rulings()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[Rhino.Geometry.Point3d] get_Points()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[Rhino.Geometry.Point3d] get_TextPoints()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[System.String] get_Drawn()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[System.String] get_Parted()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[System.String] get_Problems()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[System.String] get_Remarks()
+MEMBER OpenNestCore.UnrollRhino :: Method System.Collections.Generic.List`1[System.String] get_Texts()
+MEMBER OpenNestCore.UnrollRhino :: Method System.String Report()
+MEMBER OpenNestCore.UnrollRhino :: Method System.String UnitName(Rhino.RhinoDoc)
+MEMBER OpenNestCore.UnrollRhino :: NestedType OpenNestCore.UnrollRhino+Options
+MEMBER OpenNestCore.UnrollRhino :: Property Double AreaError
+MEMBER OpenNestCore.UnrollRhino :: Property Double LengthError
+MEMBER OpenNestCore.UnrollRhino :: Property Double NextX
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[Rhino.Geometry.Brep] Breps
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[Rhino.Geometry.Curve] Creases
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[Rhino.Geometry.Curve] Curves
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[Rhino.Geometry.Curve] Rulings
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[Rhino.Geometry.Point3d] Points
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[Rhino.Geometry.Point3d] TextPoints
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[System.String] Drawn
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[System.String] Parted
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[System.String] Problems
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[System.String] Remarks
+MEMBER OpenNestCore.UnrollRhino :: Property System.Collections.Generic.List`1[System.String] Texts
+MEMBER OpenNestCore.UnrollRhino+Options :: Constructor Void .ctor()
+MEMBER OpenNestCore.UnrollRhino+Options :: Field Boolean Separate
+MEMBER OpenNestCore.UnrollRhino+Options :: Field Double FileTolerance
+MEMBER OpenNestCore.UnrollRhino+Options :: Field Double StartX
+MEMBER OpenNestCore.UnrollRhino+Options :: Field Double Tolerance
+MEMBER OpenNestCore.UnrollRhino+Options :: Field Int32 Rulings
+MEMBER OpenNestCore.UnrollRhino+Options :: Field System.String Unit
+MEMBER OpenNestCore.UnrolledLine :: Constructor Void .ctor()
+MEMBER OpenNestCore.UnrolledLine :: Field Double[] Points
+MEMBER OpenNestCore.UnrolledLine :: Field Int32 Face
+MEMBER OpenNestCore.UnrolledLine :: Field OpenNestCore.UnrollLineKind Kind
+MEMBER OpenNestCore.UnrolledPart :: Constructor Void .ctor()
+MEMBER OpenNestCore.UnrolledPart :: Field OpenNestCore.UnrolledLine[] Lines
+MEMBER nest_lib.NestMessages :: Field System.String MissingInput
+MEMBER nest_lib.NestMessages :: Method System.String Branches(Int32, Int32, Boolean)
+MEMBER nest_lib.NestMessages :: Method System.String Failure(System.Exception)
+MEMBER nest_lib.NestMessages :: Method System.String LeftOut(System.Collections.Generic.IEnumerable`1[System.Collections.Generic.IEnumerable`1[System.Int32]], System.Nullable`1[System.Boolean])
+MEMBER nest_lib.NestMessages :: Method System.String MoreSheets(System.Nullable`1[System.Boolean])
+MEMBER nest_lib.NestMessages :: Method System.String OffcutsTwice(Int32, Int32, Int32)
+MEMBER nest_lib.rhino_conversions :: Method Boolean IsClockwisePolygon(Rhino.Geometry.Polyline)
+MEMBER nest_lib.rhino_conversions :: Method Double FastDistance(Rhino.Geometry.Point3d, Rhino.Geometry.Point3d)
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Polyline CleanPolyline(Rhino.Geometry.Polyline, Double)
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Polyline ToPolyline(Rhino.Geometry.Curve, Boolean)
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Polyline TransformPolyline(Rhino.Geometry.Polyline, Rhino.Geometry.Transform)
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Polyline[] BrepLoops(Rhino.Geometry.Brep)
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Polyline[] MeshLoops(Rhino.Geometry.Mesh)
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Polyline[] TransformPolylines(Rhino.Geometry.Polyline[], Rhino.Geometry.Transform[])
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Polyline[] TransformPolylines(System.Collections.Generic.List`1[Rhino.Geometry.Polyline], Rhino.Geometry.Transform[])
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Transform[] MergeTransfoms(Rhino.Geometry.Transform[], Rhino.Geometry.Transform[])
+MEMBER nest_lib.rhino_conversions :: Method Rhino.Geometry.Vector3d AverageNormal(Rhino.Geometry.Polyline)
+MEMBER nest_lib.rhino_conversions :: Method System.Collections.Generic.List`1[Rhino.Geometry.Polyline] ToPolylines(System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], Boolean)
+MEMBER nest_lib.rhino_conversions :: Method System.Tuple`2[Rhino.Geometry.Polyline,Rhino.Geometry.Plane] FitPolylineToPlane2(Rhino.Geometry.Polyline)
+MEMBER nest_lib.rhino_conversions :: Method System.Tuple`2[Rhino.Geometry.Polyline,Rhino.Geometry.Transform] FitPolylineToPlane(Rhino.Geometry.Polyline)
+MEMBER nest_lib.rhino_example :: Constructor Void .ctor(System.Collections.Generic.List`1[nest_rhino_lib.nest_sheets], nest_rhino_lib.nest_geo, Int32[], System.Collections.Generic.List`1[System.Double], Int32, System.Collections.Generic.IList`1[System.Int32])
+MEMBER nest_lib.rhino_example :: Constructor Void .ctor(nest_rhino_lib.nest_sheets ByRef, nest_rhino_lib.nest_geo ByRef, System.Collections.Generic.List`1[System.Double], Int32)
+MEMBER nest_lib.rhino_example :: Constructor Void .ctor(nest_rhino_lib.nest_sheets ByRef, nest_rhino_lib.nest_geo ByRef, System.Collections.Generic.List`1[System.Double], Int32, System.Collections.Generic.IList`1[System.Int32])
+MEMBER nest_lib.rhino_example :: Field Boolean SheetsCounted
+MEMBER nest_lib.rhino_example :: Field Boolean Tidy
+MEMBER nest_lib.rhino_example :: Field Double CurrentFitness
+MEMBER nest_lib.rhino_example :: Field Int32 BatchesSolved
+MEMBER nest_lib.rhino_example :: Field Int32 CurrentBatch
+MEMBER nest_lib.rhino_example :: Field Int32 CurrentGeneration
+MEMBER nest_lib.rhino_example :: Field Int32 CurrentTry
+MEMBER nest_lib.rhino_example :: Field Int32 ExactNfp
+MEMBER nest_lib.rhino_example :: Field Int32 InputOrder
+MEMBER nest_lib.rhino_example :: Field Int32 Tries
+MEMBER nest_lib.rhino_example :: Field Int32 TryAllRotations
+MEMBER nest_lib.rhino_example :: Field Int32 UseHoles
+MEMBER nest_lib.rhino_example :: Field System.Collections.Generic.List`1[Rhino.Geometry.Polyline] LiveSheets
+MEMBER nest_lib.rhino_example :: Field System.Collections.Generic.List`1[Rhino.Geometry.Polyline] simplified_polygons
+MEMBER nest_lib.rhino_example :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]] output_sheets
+MEMBER nest_lib.rhino_example :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Transform]] output_transforms
+MEMBER nest_lib.rhino_example :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[System.Int32]] output_polygon_sheet_ids
+MEMBER nest_lib.rhino_example :: Field System.Collections.Generic.List`1[System.Int32] output_sheet_indices
+MEMBER nest_lib.rhino_example :: Method Boolean get_StopRequested()
+MEMBER nest_lib.rhino_example :: Method System.Collections.Generic.List`1[Rhino.Geometry.Polyline] get_LiveBorders()
+MEMBER nest_lib.rhino_example :: Method Void set_StopRequested(Boolean)
+MEMBER nest_lib.rhino_example :: Method Void static_solver(nest_rhino_lib.nest_geo ByRef)
+MEMBER nest_lib.rhino_example :: Property Boolean StopRequested
+MEMBER nest_lib.rhino_example :: Property System.Collections.Generic.List`1[Rhino.Geometry.Polyline] LiveBorders
+MEMBER nest_rhino_lib.Font :: Constructor Void .ctor()
+MEMBER nest_rhino_lib.Font :: Method System.Collections.Generic.List`1[nest_rhino_lib.Letter] get_Letters()
+MEMBER nest_rhino_lib.Font :: Method System.String get_Name()
+MEMBER nest_rhino_lib.Font :: Method System.String get_Style()
+MEMBER nest_rhino_lib.Font :: Method System.String get_Version()
+MEMBER nest_rhino_lib.Font :: Method Void Save(System.IO.Stream, nest_rhino_lib.Font)
+MEMBER nest_rhino_lib.Font :: Method Void set_Name(System.String)
+MEMBER nest_rhino_lib.Font :: Method Void set_Style(System.String)
+MEMBER nest_rhino_lib.Font :: Method Void set_Version(System.String)
+MEMBER nest_rhino_lib.Font :: Method nest_rhino_lib.Font Load(System.IO.TextReader)
+MEMBER nest_rhino_lib.Font :: Property System.Collections.Generic.List`1[nest_rhino_lib.Letter] Letters
+MEMBER nest_rhino_lib.Font :: Property System.String Name
+MEMBER nest_rhino_lib.Font :: Property System.String Style
+MEMBER nest_rhino_lib.Font :: Property System.String Version
+MEMBER nest_rhino_lib.InscribeCircle :: Method Rhino.Geometry.Circle Compute(System.Collections.Generic.List`1[Rhino.Geometry.Polyline], Double)
+MEMBER nest_rhino_lib.Letter :: Constructor Void .ctor()
+MEMBER nest_rhino_lib.Letter :: Method Char get_Character()
+MEMBER nest_rhino_lib.Letter :: Method Double get_End()
+MEMBER nest_rhino_lib.Letter :: Method Double get_Start()
+MEMBER nest_rhino_lib.Letter :: Method Double get_Width()
+MEMBER nest_rhino_lib.Letter :: Method System.Collections.Generic.List`1[Rhino.Geometry.Curve] Write(Rhino.Geometry.Point3d ByRef, Rhino.Geometry.Vector3d, Rhino.Geometry.Vector3d)
+MEMBER nest_rhino_lib.Letter :: Method System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Vector3d]] get_Vectors()
+MEMBER nest_rhino_lib.Letter :: Method Void set_Character(Char)
+MEMBER nest_rhino_lib.Letter :: Method Void set_End(Double)
+MEMBER nest_rhino_lib.Letter :: Method Void set_Start(Double)
+MEMBER nest_rhino_lib.Letter :: Method Void set_Vectors(System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Vector3d]])
+MEMBER nest_rhino_lib.Letter :: Property Char Character
+MEMBER nest_rhino_lib.Letter :: Property Double End
+MEMBER nest_rhino_lib.Letter :: Property Double Start
+MEMBER nest_rhino_lib.Letter :: Property Double Width
+MEMBER nest_rhino_lib.Letter :: Property System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Vector3d]] Vectors
+MEMBER nest_rhino_lib.ToRhino :: Method Rhino.Geometry.Box Box(Rhino.Geometry.Mesh, Rhino.Geometry.Plane)
+MEMBER nest_rhino_lib.ToRhino :: Method Rhino.Geometry.Curve[] get_text(System.String, Rhino.Geometry.Circle, System.String, Boolean)
+MEMBER nest_rhino_lib.ToRhino :: Method Rhino.Geometry.Point2d Map2D(Rhino.Geometry.Point3d, Rhino.Geometry.Plane)
+MEMBER nest_rhino_lib.ToRhino :: Method Rhino.Geometry.Point2d Map2D(Rhino.Geometry.Vector3d, Rhino.Geometry.Plane)
+MEMBER nest_rhino_lib.Typewriter :: Constructor Void .ctor(nest_rhino_lib.Font)
+MEMBER nest_rhino_lib.Typewriter :: Field nest_rhino_lib.Typewriter Bold
+MEMBER nest_rhino_lib.Typewriter :: Field nest_rhino_lib.Typewriter Label
+MEMBER nest_rhino_lib.Typewriter :: Field nest_rhino_lib.Typewriter Regular
+MEMBER nest_rhino_lib.Typewriter :: Method System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve] Write(System.String, Rhino.Geometry.Point3d, Rhino.Geometry.Vector3d, Rhino.Geometry.Vector3d, Int32, Int32)
+MEMBER nest_rhino_lib.brep_lookup :: Constructor Void .ctor(Rhino.Geometry.Brep[], Double)
+MEMBER nest_rhino_lib.brep_lookup :: Method Int32 first_at(Rhino.Geometry.Point3d)
+MEMBER nest_rhino_lib.curve_explode :: Method Rhino.Geometry.Curve[] GetSegments(Rhino.Geometry.Curve, Boolean, Int32)
+MEMBER nest_rhino_lib.input_report :: Constructor Void .ctor()
+MEMBER nest_rhino_lib.input_report :: Method System.String text(System.String)
+MEMBER nest_rhino_lib.input_report :: Method Void left_out(System.String, System.String)
+MEMBER nest_rhino_lib.input_report :: Method Void used()
+MEMBER nest_rhino_lib.nest_geo :: Constructor Void .ctor()
+MEMBER nest_rhino_lib.nest_geo :: Field Boolean by_thickness
+MEMBER nest_rhino_lib.nest_geo :: Field Int32 attribute_port_count
+MEMBER nest_rhino_lib.nest_geo :: Field Int32 last_offset_failures
+MEMBER nest_rhino_lib.nest_geo :: Field Int32 last_offset_rings
+MEMBER nest_rhino_lib.nest_geo :: Field Int32 missing_objects
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[Rhino.DocObjects.ObjectAttributes] attributes
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[Rhino.Geometry.Curve] boundary_curves_non_sorted
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[Rhino.Geometry.GeometryBase[]] geometry_attributes
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[Rhino.Geometry.GeometryBase] geometry
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[Rhino.Geometry.TextEntity] disply_texts
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Transform]] xforms
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[System.Int32]] geometry_sorted
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[System.Tuple`4[System.Int32,Rhino.Geometry.Polyline,Rhino.Geometry.BoundingBox,Rhino.Geometry.Curve]]] boundary_sorted
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Int32[]] geometry_attribute_ports
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Int32] boudary_indices_non_sorted
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Int32] copies
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Int32] indices
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Int32] part_numbers
+MEMBER nest_rhino_lib.nest_geo :: Field System.Collections.Generic.List`1[System.Int32] rotations
+MEMBER nest_rhino_lib.nest_geo :: Field System.String input_note
+MEMBER nest_rhino_lib.nest_geo :: Method Rhino.Geometry.Polyline curve_to_polyline(Rhino.Geometry.Curve, Double, Boolean, Boolean, System.Nullable`1[System.Double])
+MEMBER nest_rhino_lib.nest_geo :: Method Rhino.Geometry.Polyline curve_to_polyline_unfillet(Rhino.Geometry.Curve, Double, Boolean)
+MEMBER nest_rhino_lib.nest_geo :: Method System.Collections.Generic.List`1[Rhino.Geometry.Point3d] convex_hull(System.Collections.Generic.List`1[Rhino.Geometry.Point3d])
+MEMBER nest_rhino_lib.nest_geo :: Method System.Collections.Generic.List`1[Rhino.Geometry.Polyline] sheet_to_polylines(System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], Double, Boolean)
+MEMBER nest_rhino_lib.nest_geo :: Method System.Collections.Generic.List`1[System.Guid] bake()
+MEMBER nest_rhino_lib.nest_geo :: Method System.Collections.Generic.List`1[System.Guid] bake_with_transforms()
+MEMBER nest_rhino_lib.nest_geo :: Method System.Collections.Generic.List`1[System.Int32] numbers()
+MEMBER nest_rhino_lib.nest_geo :: Method System.Nullable`1[System.Double] batch_diagonal(System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve])
+MEMBER nest_rhino_lib.nest_geo :: Method Void add_missing(System.Collections.Generic.List`1[System.Int32], System.Collections.Generic.IEnumerable`1[System.Int32])
+MEMBER nest_rhino_lib.nest_geo :: Method Void extend_openlines(Double)
+MEMBER nest_rhino_lib.nest_geo :: Method Void hard_coded_input(System.Collections.Generic.List`1[System.Int32], Double, Boolean, System.Nullable`1[System.Double])
+MEMBER nest_rhino_lib.nest_geo :: Method Void identify_groups(Double, Boolean)
+MEMBER nest_rhino_lib.nest_geo :: Method Void offset_nesting_boundary(Double)
+MEMBER nest_rhino_lib.nest_geo :: Method Void restore_input_order()
+MEMBER nest_rhino_lib.nest_geo :: Method Void sort_groups(Boolean)
+MEMBER nest_rhino_lib.nest_geo :: Method nest_rhino_lib.nest_geo Merge(System.Collections.Generic.List`1[nest_rhino_lib.nest_geo])
+MEMBER nest_rhino_lib.nest_geo :: Method nest_rhino_lib.nest_geo duplicate()
+MEMBER nest_rhino_lib.nest_geo_util :: Method System.Collections.Generic.List`1[System.Int32] expand_copies(System.Collections.Generic.List`1[System.Int32], Int32)
+MEMBER nest_rhino_lib.nest_geo_util :: Method System.Collections.Generic.List`1[System.Int32] expand_rotations(System.Collections.Generic.List`1[System.Int32], Int32)
+MEMBER nest_rhino_lib.nest_geo_util :: Method System.Collections.Generic.List`1[System.Int32] per_part(System.Collections.Generic.List`1[System.Int32], System.Collections.Generic.IList`1[System.Boolean], Int32)
+MEMBER nest_rhino_lib.nest_geo_util :: Method nest_rhino_lib.nest_geo geo_to_nest_geo(System.Collections.Generic.List`1[Rhino.Geometry.Curve[]], System.Collections.Generic.List`1[System.Int32], System.Collections.Generic.List`1[System.Double], System.Collections.Generic.List`1[Rhino.Geometry.GeometryBase[]], Boolean)
+MEMBER nest_rhino_lib.nest_geo_util :: Method nest_rhino_lib.nest_geo geo_to_nest_geo(System.Collections.Generic.List`1[Rhino.Geometry.Curve[]], System.Collections.Generic.List`1[System.Int32], System.Collections.Generic.List`1[System.Double], System.Collections.Generic.List`1[Rhino.Geometry.GeometryBase[]], Boolean, System.Collections.Generic.List`1[System.Int32], System.Collections.Generic.List`1[System.Int32[]], Int32)
+MEMBER nest_rhino_lib.nest_geo_util :: Method nest_rhino_lib.nest_geo guid_to_nest_geo(System.Collections.Generic.List`1[System.Guid[]], System.String, System.Collections.Generic.List`1[System.Int32], System.Collections.Generic.List`1[System.Double])
+MEMBER nest_rhino_lib.nest_geo_util :: Method nest_rhino_lib.nest_geo guid_to_nest_geo(System.Collections.Generic.List`1[System.Guid[]], System.String, System.Collections.Generic.List`1[System.Int32], System.Collections.Generic.List`1[System.Double], System.Collections.Generic.List`1[System.Int32])
+MEMBER nest_rhino_lib.nest_geo_util :: Method nest_rhino_lib.nest_geo plates_to_nest_geo(OpenNestCore.FlatPlates, Int32, Rhino.Geometry.GeometryBase[][], Double, Int32)
+MEMBER nest_rhino_lib.nest_sheets :: Constructor Void .ctor(System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]], System.Collections.Generic.List`1[System.Double], System.Collections.Generic.List`1[System.Int32], Int32)
+MEMBER nest_rhino_lib.nest_sheets :: Constructor Void .ctor(System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]], System.Collections.Generic.List`1[System.Double], System.Collections.Generic.List`1[System.Int32], Int32, Boolean)
+MEMBER nest_rhino_lib.nest_sheets :: Field Boolean[] overwrite
+MEMBER nest_rhino_lib.nest_sheets :: Field Double gap_x
+MEMBER nest_rhino_lib.nest_sheets :: Field Double gap_y
+MEMBER nest_rhino_lib.nest_sheets :: Field Double height
+MEMBER nest_rhino_lib.nest_sheets :: Field Double width
+MEMBER nest_rhino_lib.nest_sheets :: Field Double[] overwrite_values
+MEMBER nest_rhino_lib.nest_sheets :: Field Int32 array_x
+MEMBER nest_rhino_lib.nest_sheets :: Field Int32 array_y
+MEMBER nest_rhino_lib.nest_sheets :: Field Int32 last_offset_failures
+MEMBER nest_rhino_lib.nest_sheets :: Field Int32 last_offset_rings
+MEMBER nest_rhino_lib.nest_sheets :: Field Int32 offcuts
+MEMBER nest_rhino_lib.nest_sheets :: Field Rhino.Geometry.Polyline[][] sheets
+MEMBER nest_rhino_lib.nest_sheets :: Field System.String template
+MEMBER nest_rhino_lib.nest_sheets :: Method Boolean get_automatic()
+MEMBER nest_rhino_lib.nest_sheets :: Method Boolean get_counted()
+MEMBER nest_rhino_lib.nest_sheets :: Method Boolean is_spare(Int32)
+MEMBER nest_rhino_lib.nest_sheets :: Method Boolean is_unlikely(Int32)
+MEMBER nest_rhino_lib.nest_sheets :: Method System.Collections.Generic.IEnumerable`1[System.Double] pattern_numbers()
+MEMBER nest_rhino_lib.nest_sheets :: Method System.Collections.Generic.List`1[nest_rhino_lib.nest_sheets] for_nest(System.Collections.Generic.List`1[System.Collections.Generic.List`1[nest_rhino_lib.nest_sheets]], System.Collections.Generic.List`1[nest_rhino_lib.nest_geo], Int32, Boolean)
+MEMBER nest_rhino_lib.nest_sheets :: Method Void offset_sheet_boundary(Double)
+MEMBER nest_rhino_lib.nest_sheets :: Method Void preview_until(Int32)
+MEMBER nest_rhino_lib.nest_sheets :: Method Void put_offcuts_first(System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]], Double)
+MEMBER nest_rhino_lib.nest_sheets :: Method nest_rhino_lib.nest_sheets Merge(System.Collections.Generic.IEnumerable`1[nest_rhino_lib.nest_sheets])
+MEMBER nest_rhino_lib.nest_sheets :: Method nest_rhino_lib.nest_sheets as_many_as_needed(System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]], System.Collections.Generic.List`1[System.Double], System.Collections.Generic.List`1[System.Int32], Boolean)
+MEMBER nest_rhino_lib.nest_sheets :: Method nest_rhino_lib.nest_sheets duplicate()
+MEMBER nest_rhino_lib.nest_sheets :: Property Boolean automatic
+MEMBER nest_rhino_lib.nest_sheets :: Property Boolean counted
+MEMBER nest_rhino_lib.objects_by_part :: Constructor Void .ctor(System.Collections.Generic.IReadOnlyList`1[Rhino.Geometry.GeometryBase], Double)
+MEMBER nest_rhino_lib.objects_by_part :: Field Rhino.Geometry.Brep[] breps
+MEMBER nest_rhino_lib.objects_by_part :: Field System.Collections.Generic.List`1[System.Int32] unknown
+MEMBER nest_rhino_lib.objects_by_part :: Field System.Collections.Generic.List`1[System.Int32][] objects
+MEMBER nest_rhino_lib.outline_input :: Method Boolean close(Rhino.Geometry.Polyline)
+MEMBER nest_rhino_lib.outline_input :: Method Double angle_tolerance()
+MEMBER nest_rhino_lib.outline_input :: Method Double near()
+MEMBER nest_rhino_lib.outline_input :: Method Double sampling_tolerance()
+MEMBER nest_rhino_lib.outline_input :: Method Double tolerance()
+MEMBER nest_rhino_lib.outline_input :: Method Rhino.Geometry.Curve as_curve(Grasshopper.Kernel.Types.IGH_Goo)
+MEMBER nest_rhino_lib.outline_input :: Method Rhino.Geometry.Curve[] surface_loops(Rhino.Geometry.Brep, System.String ByRef)
+MEMBER nest_rhino_lib.outline_input :: Method Rhino.Geometry.Polyline closed_polyline(Rhino.Geometry.Curve)
+MEMBER nest_rhino_lib.outline_input :: Method System.Collections.Generic.List`1[Rhino.Geometry.Polyline] sheet_loops(System.Collections.Generic.IList`1[Rhino.Geometry.Curve], Int32 ByRef)
+MEMBER nest_rhino_lib.outline_input :: Method System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]] offcuts(System.Collections.Generic.IEnumerable`1[System.Collections.Generic.IList`1[Rhino.Geometry.Curve]], nest_rhino_lib.input_report)
+MEMBER nest_rhino_lib.outline_input :: Method System.String problem(Rhino.Geometry.Curve)
+MEMBER nest_rhino_lib.sort_2d.sort_by_closed_curves :: Constructor Void .ctor(System.Collections.Generic.List`1[Rhino.Geometry.Curve], Boolean)
+MEMBER nest_rhino_lib.sort_2d.sort_by_closed_curves :: Field System.Collections.Generic.List`1[Rhino.Geometry.Curve] crvs
+MEMBER nest_rhino_lib.sort_2d.sort_by_closed_curves :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[System.Int32]] curves_in_curves
+MEMBER nest_rhino_lib.sort_2d.sort_by_closed_curves :: Field System.Collections.Generic.List`1[System.Int32] curves_in_curves_flat_list
+MEMBER opennest_2.BBoxEdges :: Constructor Void .ctor()
+MEMBER opennest_2.BBoxEdges :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.BBoxEdges :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.BBoxEdges :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.BBoxEdges :: Property System.Guid ComponentGuid
+MEMBER opennest_2.BinPacking :: Constructor Void .ctor()
+MEMBER opennest_2.BinPacking :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.BinPacking :: Method System.Decimal[] GooToBox(Grasshopper.Kernel.Types.IGH_GeometricGoo)
+MEMBER opennest_2.BinPacking :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.BinPacking :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.BinPacking :: Property System.Guid ComponentGuid
+MEMBER opennest_2.ComponentText :: Constructor Void .ctor()
+MEMBER opennest_2.ComponentText :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.ComponentText :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.ComponentText :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.ComponentText :: Property System.Guid ComponentGuid
+MEMBER opennest_2.Component_RegionSlits :: Constructor Void .ctor()
+MEMBER opennest_2.Component_RegionSlits :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.Component_RegionSlits :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.Component_RegionSlits :: NestedType opennest_2.Component_RegionSlits+Slab
+MEMBER opennest_2.Component_RegionSlits :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.Component_RegionSlits :: Property System.Guid ComponentGuid
+MEMBER opennest_2.Component_RegionSlits+Slab :: Constructor Void .ctor(Int32, Rhino.Geometry.Curve)
+MEMBER opennest_2.Component_RegionSlits+Slab :: Field Int32 Index
+MEMBER opennest_2.Component_RegionSlits+Slab :: Field Rhino.Geometry.BoundingBox Bounds
+MEMBER opennest_2.Component_RegionSlits+Slab :: Field Rhino.Geometry.Curve Region
+MEMBER opennest_2.Component_RegionSlits+Slab :: Field Rhino.Geometry.Plane Plane
+MEMBER opennest_2.Component_RegionSlits+Slab :: Field System.Collections.Generic.List`1[Rhino.Geometry.Line] Cutters
+MEMBER opennest_2.Component_RegionSlits+Slab :: Method Boolean Intersect(Slab, Slab, Rhino.Geometry.Line ByRef, Rhino.Geometry.Line ByRef)
+MEMBER opennest_2.Component_RegionSlits+Slab :: Method Double get_Diagonal()
+MEMBER opennest_2.Component_RegionSlits+Slab :: Method Rhino.Geometry.Brep[] ToBrep(Double, Double)
+MEMBER opennest_2.Component_RegionSlits+Slab :: Property Double Diagonal
+MEMBER opennest_2.EngineGate :: Constructor Void .ctor()
+MEMBER opennest_2.EngineGate :: Field opennest_2.EngineGate Constructive
+MEMBER opennest_2.EngineGate :: Field opennest_2.EngineGate Nfp
+MEMBER opennest_2.EngineGate :: Field opennest_2.EngineGate Physics
+MEMBER opennest_2.EngineGate :: Method Boolean TryAcquire(System.Action)
+MEMBER opennest_2.EngineGate :: Method Void Dequeue(System.Action)
+MEMBER opennest_2.EngineGate :: Method Void Release()
+MEMBER opennest_2.INestOptionsHost :: Method Boolean get_IsBusy()
+MEMBER opennest_2.INestOptionsHost :: Method Boolean get_OptionsExpanded()
+MEMBER opennest_2.INestOptionsHost :: Method System.Collections.Generic.IReadOnlyList`1[opennest_2.NestOption] get_Options()
+MEMBER opennest_2.INestOptionsHost :: Method Void OnOptionChanged(opennest_2.NestOption)
+MEMBER opennest_2.INestOptionsHost :: Method Void OnOptionsToggled()
+MEMBER opennest_2.INestOptionsHost :: Method Void OnRunClicked()
+MEMBER opennest_2.INestOptionsHost :: Method Void set_OptionsExpanded(Boolean)
+MEMBER opennest_2.INestOptionsHost :: Property Boolean IsBusy
+MEMBER opennest_2.INestOptionsHost :: Property Boolean OptionsExpanded
+MEMBER opennest_2.INestOptionsHost :: Property System.Collections.Generic.IReadOnlyList`1[opennest_2.NestOption] Options
+MEMBER opennest_2.InscribeCircleInPolygon :: Constructor Void .ctor()
+MEMBER opennest_2.InscribeCircleInPolygon :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.InscribeCircleInPolygon :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.InscribeCircleInPolygon :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.InscribeCircleInPolygon :: Property System.Guid ComponentGuid
+MEMBER opennest_2.NcRun :: Constructor Void .ctor()
+MEMBER opennest_2.NcRun :: Method Boolean get_Ready()
+MEMBER opennest_2.NcRun :: Method System.String DoneText()
+MEMBER opennest_2.NcRun :: Method System.String ProgressText()
+MEMBER opennest_2.NcRun :: Method Void GetProgress(Double ByRef, Double ByRef)
+MEMBER opennest_2.NcRun :: Method Void SetParameters(Double, Int32, Int32, Int32, Boolean, Boolean, Boolean, Boolean, opennest_2.PartOrder)
+MEMBER opennest_2.NcRun :: Method Void SetParameters(System.Collections.Generic.List`1[opennest_2.NestOption], Double)
+MEMBER opennest_2.NcRun :: Method Void Solve()
+MEMBER opennest_2.NcRun :: Method Void Stop()
+MEMBER opennest_2.NcRun :: Property Boolean Ready
+MEMBER opennest_2.NestOption :: Constructor Void .ctor()
+MEMBER opennest_2.NestOption :: Field Double Max
+MEMBER opennest_2.NestOption :: Field Double Min
+MEMBER opennest_2.NestOption :: Field Double Value
+MEMBER opennest_2.NestOption :: Field Int32 Decimals
+MEMBER opennest_2.NestOption :: Field Int32 SelectedIndex
+MEMBER opennest_2.NestOption :: Field System.Collections.Generic.List`1[System.String] ChoiceLabels
+MEMBER opennest_2.NestOption :: Field System.Collections.Generic.List`1[System.String] ChoiceTokens
+MEMBER opennest_2.NestOption :: Field System.String Key
+MEMBER opennest_2.NestOption :: Field System.String Label
+MEMBER opennest_2.NestOption :: Field System.String TextValue
+MEMBER opennest_2.NestOption :: Field System.String Tooltip
+MEMBER opennest_2.NestOption :: Field opennest_2.NestOptionKind Kind
+MEMBER opennest_2.NestOption :: Method System.String Display()
+MEMBER opennest_2.NestOption :: Method System.String EditText()
+MEMBER opennest_2.NestOption :: Method System.String EmitToken()
+MEMBER opennest_2.NestOption :: Method Void SetFromText(System.String)
+MEMBER opennest_2.NestOption :: Method opennest_2.NestOption Choice(System.String, System.String, System.String[], System.String[], Int32, System.String)
+MEMBER opennest_2.NestOption :: Method opennest_2.NestOption Number(System.String, System.String, Double, Double, Double, Int32, System.String)
+MEMBER opennest_2.NestOption :: Method opennest_2.NestOption Text(System.String, System.String, System.String, System.String)
+MEMBER opennest_2.NestOptionCatalog :: Field System.String OptionsInputDescription
+MEMBER opennest_2.NestOptionCatalog :: Method Boolean Strict(System.Collections.Generic.List`1[opennest_2.NestOption])
+MEMBER opennest_2.NestOptionCatalog :: Method Double Number(System.Collections.Generic.List`1[opennest_2.NestOption], System.String)
+MEMBER opennest_2.NestOptionCatalog :: Method Int32 Token(System.Collections.Generic.List`1[opennest_2.NestOption], System.String)
+MEMBER opennest_2.NestOptionCatalog :: Method System.Collections.Generic.List`1[System.String] ApplyTokens(System.Collections.Generic.IReadOnlyList`1[opennest_2.NestOption], System.Collections.Generic.IEnumerable`1[System.String])
+MEMBER opennest_2.NestOptionCatalog :: Method System.Collections.Generic.List`1[opennest_2.NestOption] Collision()
+MEMBER opennest_2.NestOptionCatalog :: Method System.Collections.Generic.List`1[opennest_2.NestOption] Constructive()
+MEMBER opennest_2.NestOptionCatalog :: Method System.Collections.Generic.List`1[opennest_2.NestOption] OpenNest2()
+MEMBER opennest_2.NestOptionCatalog :: Method System.String Describe(opennest_2.NestOption)
+MEMBER opennest_2.NestOptionKind :: Field Int32 value__
+MEMBER opennest_2.NestOptionKind :: Field opennest_2.NestOptionKind Choice = 0
+MEMBER opennest_2.NestOptionKind :: Field opennest_2.NestOptionKind Number = 1
+MEMBER opennest_2.NestOptionKind :: Field opennest_2.NestOptionKind Text = 2
+MEMBER opennest_2.NestOptionsAttributes :: Constructor Void .ctor(Grasshopper.Kernel.GH_Component)
+MEMBER opennest_2.NestOptionsAttributes :: Method Grasshopper.GUI.Canvas.GH_ObjectResponse RespondToMouseDown(Grasshopper.GUI.Canvas.GH_Canvas, Grasshopper.GUI.GH_CanvasMouseEvent)
+MEMBER opennest_2.NestOptionsHostComponent :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.NestOptionsHostComponent :: Method Boolean Write(GH_IO.Serialization.GH_IWriter)
+MEMBER opennest_2.NestOptionsHostComponent :: Method Boolean get_IsBusy()
+MEMBER opennest_2.NestOptionsHostComponent :: Method Boolean get_OptionsExpanded()
+MEMBER opennest_2.NestOptionsHostComponent :: Method System.Collections.Generic.IReadOnlyList`1[opennest_2.NestOption] get_Options()
+MEMBER opennest_2.NestOptionsHostComponent :: Method Void CreateAttributes()
+MEMBER opennest_2.NestOptionsHostComponent :: Method Void OnOptionChanged(opennest_2.NestOption)
+MEMBER opennest_2.NestOptionsHostComponent :: Method Void OnOptionsToggled()
+MEMBER opennest_2.NestOptionsHostComponent :: Method Void OnRunClicked()
+MEMBER opennest_2.NestOptionsHostComponent :: Method Void set_OptionsExpanded(Boolean)
+MEMBER opennest_2.NestOptionsHostComponent :: Property Boolean IsBusy
+MEMBER opennest_2.NestOptionsHostComponent :: Property Boolean OptionsExpanded
+MEMBER opennest_2.NestOptionsHostComponent :: Property System.Collections.Generic.IReadOnlyList`1[opennest_2.NestOption] Options
+MEMBER opennest_2.NestSpectralWrapper :: Method Int32 nest_spectral(Int32, Int32[], Double[], Int32[], Int32[], Int32[], Double, Double, Double, NsParams ByRef, Double[], Double[], Double[], Double[], Int32[], Int32[], Int32 ByRef, Int32 ByRef)
+MEMBER opennest_2.NestSpectralWrapper :: NestedType opennest_2.NestSpectralWrapper+NsParams
+MEMBER opennest_2.NestSpectralWrapper+NsParams :: Field Double clearance
+MEMBER opennest_2.NestSpectralWrapper+NsParams :: Field Double height_penalty
+MEMBER opennest_2.NestSpectralWrapper+NsParams :: Field Int32 num_orientations
+MEMBER opennest_2.NestSpectralWrapper+NsParams :: Field Int32 sort_by_volume
+MEMBER opennest_2.NestSpectralWrapper+NsParams :: Field Int32 threads
+MEMBER opennest_2.NestSpectralWrapper+NsParams :: Field Int32 voxel_resolution
+MEMBER opennest_2.NpRun :: Constructor Void .ctor()
+MEMBER opennest_2.NpRun :: Field Boolean QAvailable
+MEMBER opennest_2.NpRun :: Field Boolean QCancelled
+MEMBER opennest_2.NpRun :: Field Int32 QDemoted
+MEMBER opennest_2.NpRun :: Field Int32 QOverlapPairs
+MEMBER opennest_2.NpRun :: Field Int32 rc
+MEMBER opennest_2.NpRun :: Field Int64 rounds_done
+MEMBER opennest_2.NpRun :: Method Boolean get_Ready()
+MEMBER opennest_2.NpRun :: Method Int64 ProgressRounds()
+MEMBER opennest_2.NpRun :: Method Int64 get_TotalBudget()
+MEMBER opennest_2.NpRun :: Method System.String DoneText()
+MEMBER opennest_2.NpRun :: Method System.String ProgressText()
+MEMBER opennest_2.NpRun :: Method Void GetProgress(Double ByRef, Double ByRef)
+MEMBER opennest_2.NpRun :: Method Void SetParameters(System.Collections.Generic.List`1[System.Double], Int32, Int32, Int32, Int32, Int32)
+MEMBER opennest_2.NpRun :: Method Void SetParameters(System.Collections.Generic.List`1[opennest_2.NestOption], Int32)
+MEMBER opennest_2.NpRun :: Method Void Solve()
+MEMBER opennest_2.NpRun :: Method Void Stop()
+MEMBER opennest_2.NpRun :: Property Boolean Ready
+MEMBER opennest_2.NpRun :: Property Int64 TotalBudget
+MEMBER opennest_2.OpenNest3DComponent :: Constructor Void .ctor()
+MEMBER opennest_2.OpenNest3DComponent :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.OpenNest3DComponent :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.OpenNest3DComponent :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.OpenNest3DComponent :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.OpenNest3DComponent :: Property System.Guid ComponentGuid
+MEMBER opennest_2.OpenNestConstructiveComponent :: Constructor Void .ctor()
+MEMBER opennest_2.OpenNestConstructiveComponent :: Field Double DefaultSeconds = 10
+MEMBER opennest_2.OpenNestConstructiveComponent :: Field System.String Info
+MEMBER opennest_2.OpenNestConstructiveComponent :: Field System.String SecondsInfo
+MEMBER opennest_2.OpenNestConstructiveComponent :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.OpenNestConstructiveComponent :: Property System.Guid ComponentGuid
+MEMBER opennest_2.PCA :: Constructor Void .ctor()
+MEMBER opennest_2.PCA :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.PCA :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.PCA :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.PCA :: Property System.Guid ComponentGuid
+MEMBER opennest_2.Pack_Component :: Constructor Void .ctor()
+MEMBER opennest_2.Pack_Component :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.Pack_Component :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.Pack_Component :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.Pack_Component :: Property System.Guid ComponentGuid
+MEMBER opennest_2.PartOrder :: Field Int32 value__
+MEMBER opennest_2.PartOrder :: Field opennest_2.PartOrder Loose = 1
+MEMBER opennest_2.PartOrder :: Field opennest_2.PartOrder Off = 0
+MEMBER opennest_2.PartOrder :: Field opennest_2.PartOrder Strict = 2
+MEMBER opennest_2.PartOrders :: Field System.String Info
+MEMBER opennest_2.PartOrders :: Field System.String[] Names
+MEMBER opennest_2.PartOrders :: Method Boolean TryParse(System.String, opennest_2.PartOrder ByRef)
+MEMBER opennest_2.PartOrders :: Method Boolean TryRead(System.Object, opennest_2.PartOrder ByRef)
+MEMBER opennest_2.PartOrders :: Method opennest_2.PartOrder FromNumber(Double)
+MEMBER opennest_2.Project :: Constructor Void .ctor()
+MEMBER opennest_2.Project :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.Project :: Method Rhino.Geometry.Polyline ToPolyline(Rhino.Geometry.Curve, Boolean)
+MEMBER opennest_2.Project :: Method Rhino.Geometry.Vector3d AverageNormal(Rhino.Geometry.Polyline)
+MEMBER opennest_2.Project :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.Project :: Method System.Tuple`2[Rhino.Geometry.Polyline,Rhino.Geometry.Plane] FitPolylineToPlane2(Rhino.Geometry.Polyline)
+MEMBER opennest_2.Project :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.Project :: Property System.Guid ComponentGuid
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_bbox_edges()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_cut_lines()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_element()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_element_rhino()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_element_rhino_layer()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_element_solid()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_element_surface()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_hull()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_inscribe_circle()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_label()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_large_icon()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_merge()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_nest_collision()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_nest_constructive()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_nest_options()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_nest_report()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_nest_rhino_geo()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_opennest()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_opennest_2()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_pack_objects()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_packing_boxes()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_pca()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_project()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_region_slits()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_sheet()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_sheet_surface()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_simplify()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_text()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_transform_element_rhino()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_unroll()
+MEMBER opennest_2.Properties.Resources :: Method System.Globalization.CultureInfo get_Culture()
+MEMBER opennest_2.Properties.Resources :: Method System.Resources.ResourceManager get_ResourceManager()
+MEMBER opennest_2.Properties.Resources :: Method System.String get_bold()
+MEMBER opennest_2.Properties.Resources :: Method System.String get_regular()
+MEMBER opennest_2.Properties.Resources :: Method System.String get_regularCurves()
+MEMBER opennest_2.Properties.Resources :: Method Void set_Culture(System.Globalization.CultureInfo)
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap bbox_edges
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap cut_lines
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap element
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap element_rhino
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap element_rhino_layer
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap element_solid
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap element_surface
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap hull
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap inscribe_circle
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap label
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap large_icon
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap merge
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap nest_collision
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap nest_constructive
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap nest_options
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap nest_report
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap nest_rhino_geo
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap opennest
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap opennest_2
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap pack_objects
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap packing_boxes
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap pca
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap project
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap region_slits
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap sheet
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap sheet_surface
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap simplify
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap text
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap transform_element_rhino
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap unroll
+MEMBER opennest_2.Properties.Resources :: Property System.Globalization.CultureInfo Culture
+MEMBER opennest_2.Properties.Resources :: Property System.Resources.ResourceManager ResourceManager
+MEMBER opennest_2.Properties.Resources :: Property System.String bold
+MEMBER opennest_2.Properties.Resources :: Property System.String regular
+MEMBER opennest_2.Properties.Resources :: Property System.String regularCurves
+MEMBER opennest_2.RhinoObjects :: Constructor Void .ctor()
+MEMBER opennest_2.RhinoObjects :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.RhinoObjects :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.RhinoObjects :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.RhinoObjects :: Property System.Guid ComponentGuid
+MEMBER opennest_2.SheetRun :: Field Boolean Tidy
+MEMBER opennest_2.SheetRun :: Field Int32 CurBatch
+MEMBER opennest_2.SheetRun :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Polyline]] output_sheets
+MEMBER opennest_2.SheetRun :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[Rhino.Geometry.Transform]] output_transforms
+MEMBER opennest_2.SheetRun :: Field System.Collections.Generic.List`1[System.Collections.Generic.List`1[System.Int32]] output_polygon_sheet_ids
+MEMBER opennest_2.SheetRun :: Method Boolean get_BatchMode()
+MEMBER opennest_2.SheetRun :: Method Boolean get_Finishing()
+MEMBER opennest_2.SheetRun :: Method Boolean get_Ready()
+MEMBER opennest_2.SheetRun :: Method Boolean get_SheetsCounted()
+MEMBER opennest_2.SheetRun :: Method Int32 get_BatchCount()
+MEMBER opennest_2.SheetRun :: Method Int32 get_TidyMoved()
+MEMBER opennest_2.SheetRun :: Method Int32 get_UnplacedCount()
+MEMBER opennest_2.SheetRun :: Method Rhino.Geometry.BoundingBox SheetsBBox()
+MEMBER opennest_2.SheetRun :: Method System.Collections.Generic.List`1[Rhino.Geometry.Polyline] BuildPreviewBorders()
+MEMBER opennest_2.SheetRun :: Method System.Collections.Generic.List`1[Rhino.Geometry.Polyline] SheetOutlines()
+MEMBER opennest_2.SheetRun :: Method System.String DoneText()
+MEMBER opennest_2.SheetRun :: Method System.String ProgressText()
+MEMBER opennest_2.SheetRun :: Method Void Assemble()
+MEMBER opennest_2.SheetRun :: Method Void GetProgress(Double ByRef, Double ByRef)
+MEMBER opennest_2.SheetRun :: Method Void Setup(System.Collections.Generic.List`1[nest_rhino_lib.nest_sheets], nest_rhino_lib.nest_geo, Int32[], Int32, System.Collections.Generic.IList`1[System.Int32])
+MEMBER opennest_2.SheetRun :: Method Void Setup(nest_rhino_lib.nest_sheets, nest_rhino_lib.nest_geo, System.Collections.Generic.IList`1[System.Int32])
+MEMBER opennest_2.SheetRun :: Method Void Solve()
+MEMBER opennest_2.SheetRun :: Method Void Stop()
+MEMBER opennest_2.SheetRun :: Property Boolean BatchMode
+MEMBER opennest_2.SheetRun :: Property Boolean Finishing
+MEMBER opennest_2.SheetRun :: Property Boolean Ready
+MEMBER opennest_2.SheetRun :: Property Boolean SheetsCounted
+MEMBER opennest_2.SheetRun :: Property Int32 BatchCount
+MEMBER opennest_2.SheetRun :: Property Int32 TidyMoved
+MEMBER opennest_2.SheetRun :: Property Int32 UnplacedCount
+MEMBER opennest_2.SheetSolverComponent :: Method Boolean get_IsBusy()
+MEMBER opennest_2.SheetSolverComponent :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.SheetSolverComponent :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
+MEMBER opennest_2.SheetSolverComponent :: Method Void BakeGeometry(Rhino.RhinoDoc, System.Collections.Generic.List`1[System.Guid])
+MEMBER opennest_2.SheetSolverComponent :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.SheetSolverComponent :: Method Void OnRunClicked()
+MEMBER opennest_2.SheetSolverComponent :: Method Void RemovedFromDocument(Grasshopper.Kernel.GH_Document)
+MEMBER opennest_2.SheetSolverComponent :: Property Boolean IsBusy
+MEMBER opennest_2.SheetSolverComponent :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.SheetSolverComponent :: Property Rhino.Geometry.BoundingBox ClippingBox
+MEMBER opennest_2.TransformGuid :: Constructor Void .ctor()
+MEMBER opennest_2.TransformGuid :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.TransformGuid :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.TransformGuid :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.TransformGuid :: Property System.Guid ComponentGuid
+MEMBER opennest_2.Unroll :: Constructor Void .ctor()
+MEMBER opennest_2.Unroll :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.Unroll :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.Unroll :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.Unroll :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.Unroll :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component2_nest :: Constructor Void .ctor()
+MEMBER opennest_2.component2_nest :: Method Boolean get_IsBusy()
+MEMBER opennest_2.component2_nest :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component2_nest :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
+MEMBER opennest_2.component2_nest :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component2_nest :: Method Void BakeGeometry(Rhino.RhinoDoc, System.Collections.Generic.List`1[System.Guid])
+MEMBER opennest_2.component2_nest :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component2_nest :: Method Void OnRunClicked()
+MEMBER opennest_2.component2_nest :: Method Void RemovedFromDocument(Grasshopper.Kernel.GH_Document)
+MEMBER opennest_2.component2_nest :: Property Boolean IsBusy
+MEMBER opennest_2.component2_nest :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component2_nest :: Property Rhino.Geometry.BoundingBox ClippingBox
+MEMBER opennest_2.component2_nest :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_cut_lines :: Constructor Void .ctor()
+MEMBER opennest_2.component_cut_lines :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_cut_lines :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_cut_lines :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component_cut_lines :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_cut_lines :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_geo_grasshopper :: Constructor Void .ctor()
+MEMBER opennest_2.component_geo_grasshopper :: Field Int32 non_changing_inputs
+MEMBER opennest_2.component_geo_grasshopper :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_geo_grasshopper :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_geo_grasshopper :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
+MEMBER opennest_2.component_geo_grasshopper :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_geo_grasshopper :: Method Void BakeGeometry(Rhino.RhinoDoc, System.Collections.Generic.List`1[System.Guid])
+MEMBER opennest_2.component_geo_grasshopper :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component_geo_grasshopper :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_geo_grasshopper :: Property Rhino.Geometry.BoundingBox ClippingBox
+MEMBER opennest_2.component_geo_grasshopper :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Constructor Void .ctor()
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Field Int32 non_changing_inputs
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Method Void BakeGeometry(Rhino.RhinoDoc, System.Collections.Generic.List`1[System.Guid])
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Property Rhino.Geometry.BoundingBox ClippingBox
+MEMBER opennest_2.component_geo_grasshopper_surfaces :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_geo_merge :: Constructor Void .ctor()
+MEMBER opennest_2.component_geo_merge :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_geo_merge :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_geo_merge :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_geo_merge :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_geo_merge :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_geo_solids :: Constructor Void .ctor()
+MEMBER opennest_2.component_geo_solids :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
+MEMBER opennest_2.component_geo_solids :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_geo_solids :: Method Void DrawViewportMeshes(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component_geo_solids :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component_geo_solids :: Property Rhino.Geometry.BoundingBox ClippingBox
+MEMBER opennest_2.component_geo_solids :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_label :: Constructor Void .ctor()
+MEMBER opennest_2.component_label :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_label :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_label :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_label :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_nest :: Constructor Void .ctor()
+MEMBER opennest_2.component_nest :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_nest :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_nest1 :: Constructor Void .ctor()
+MEMBER opennest_2.component_nest1 :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_nest1 :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_nest1 :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
+MEMBER opennest_2.component_nest1 :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_nest1 :: Method System.ValueTuple`3[System.Collections.Generic.List`1[Rhino.Geometry.Curve[]],System.Collections.Generic.List`1[Rhino.Geometry.GeometryBase[]],System.Collections.Generic.List`1[System.Int32]] GooToOutlines(System.Collections.Generic.List`1[Grasshopper.Kernel.Types.IGH_GeometricGoo])
+MEMBER opennest_2.component_nest1 :: Method Void BakeGeometry(Rhino.RhinoDoc, System.Collections.Generic.List`1[System.Guid])
+MEMBER opennest_2.component_nest1 :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component_nest1 :: Method Void RemovedFromDocument(Grasshopper.Kernel.GH_Document)
+MEMBER opennest_2.component_nest1 :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_nest1 :: Property Rhino.Geometry.BoundingBox ClippingBox
+MEMBER opennest_2.component_nest1 :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_nest_options :: Constructor Void .ctor()
+MEMBER opennest_2.component_nest_options :: Field Int32 SOLVER_AUTO = -1
+MEMBER opennest_2.component_nest_options :: Field Int32 SOLVER_COLLISION = 1
+MEMBER opennest_2.component_nest_options :: Field Int32 SOLVER_CONSTRUCTIVE = 2
+MEMBER opennest_2.component_nest_options :: Field Int32 SOLVER_OPENNEST2 = 0
+MEMBER opennest_2.component_nest_options :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_nest_options :: Method Boolean Write(GH_IO.Serialization.GH_IWriter)
+MEMBER opennest_2.component_nest_options :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_nest_options :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_nest_options :: Method Void AddedToDocument(Grasshopper.Kernel.GH_Document)
+MEMBER opennest_2.component_nest_options :: Method Void RemovedFromDocument(Grasshopper.Kernel.GH_Document)
+MEMBER opennest_2.component_nest_options :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_nest_options :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_nest_report :: Constructor Void .ctor()
+MEMBER opennest_2.component_nest_report :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_nest_report :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_nest_report :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_nest_report :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_nest_report :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_sheets :: Constructor Void .ctor()
+MEMBER opennest_2.component_sheets :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_sheets :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_sheets :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_sheets :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_sheets :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_sheets_surfaces :: Constructor Void .ctor()
+MEMBER opennest_2.component_sheets_surfaces :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_sheets_surfaces :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_sheets_surfaces :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_sheets_surfaces :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_sheets_surfaces :: Property System.Guid ComponentGuid
+MEMBER opennest_2.component_simplify :: Constructor Void .ctor()
+MEMBER opennest_2.component_simplify :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.component_simplify :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.component_simplify :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.component_simplify :: Property System.Guid ComponentGuid
+MEMBER opennest_2.geo_rhino_component :: Constructor Void .ctor()
+MEMBER opennest_2.geo_rhino_component :: Field Int32 non_changing_inputs
+MEMBER opennest_2.geo_rhino_component :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.geo_rhino_component :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.geo_rhino_component :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
+MEMBER opennest_2.geo_rhino_component :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.geo_rhino_component :: Method Void AddedToDocument(Grasshopper.Kernel.GH_Document)
+MEMBER opennest_2.geo_rhino_component :: Method Void BakeGeometry(Rhino.RhinoDoc, System.Collections.Generic.List`1[System.Guid])
+MEMBER opennest_2.geo_rhino_component :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.geo_rhino_component :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.geo_rhino_component :: Property Rhino.Geometry.BoundingBox ClippingBox
+MEMBER opennest_2.geo_rhino_component :: Property System.Guid ComponentGuid
+MEMBER opennest_2.opennest_2Info :: Constructor Void .ctor()
+MEMBER opennest_2.opennest_2Info :: Method System.Drawing.Bitmap get_Icon()
+MEMBER opennest_2.opennest_2Info :: Method System.Guid get_Id()
+MEMBER opennest_2.opennest_2Info :: Method System.String get_AssemblyVersion()
+MEMBER opennest_2.opennest_2Info :: Method System.String get_AuthorContact()
+MEMBER opennest_2.opennest_2Info :: Method System.String get_AuthorName()
+MEMBER opennest_2.opennest_2Info :: Method System.String get_Description()
+MEMBER opennest_2.opennest_2Info :: Method System.String get_Name()
+MEMBER opennest_2.opennest_2Info :: Property System.Drawing.Bitmap Icon
+MEMBER opennest_2.opennest_2Info :: Property System.Guid Id
+MEMBER opennest_2.opennest_2Info :: Property System.String AssemblyVersion
+MEMBER opennest_2.opennest_2Info :: Property System.String AuthorContact
+MEMBER opennest_2.opennest_2Info :: Property System.String AuthorName
+MEMBER opennest_2.opennest_2Info :: Property System.String Description
+MEMBER opennest_2.opennest_2Info :: Property System.String Name
+TYPE NestConstructive.Native
+TYPE NestConstructive.Native+Parameters
+TYPE NestConstructive.Native+Placement
+TYPE NestConstructive.Native+Stats
+TYPE NestPhysics.NestPhysicsWrapper
+TYPE NestPhysics.NpParams
+TYPE NfpNest.NfpNestWrapper
+TYPE NfpNest.NfpOptions
+TYPE NfpNest.NfpParams
+TYPE OpenNestCore.BoxPacking
+TYPE OpenNestCore.CoreGeometry
+TYPE OpenNestCore.CoreNative
+TYPE OpenNestCore.CoreNative+ConstructiveBatch
+TYPE OpenNestCore.CoreNative+ConstructiveInput
+TYPE OpenNestCore.CoreNative+ConstructiveSettings
+TYPE OpenNestCore.CoreNative+CurveDivide
+TYPE OpenNestCore.CoreNative+CurvePoint
+TYPE OpenNestCore.CoreNative+CutReport
+TYPE OpenNestCore.CoreNative+Flat
+TYPE OpenNestCore.CoreNative+JobHandle
+TYPE OpenNestCore.CoreNative+Label
+TYPE OpenNestCore.CoreNative+NfpSettings
+TYPE OpenNestCore.CoreNative+Placement
+TYPE OpenNestCore.CoreNative+PlatesHandle
+TYPE OpenNestCore.CoreNative+Sampling
+TYPE OpenNestCore.CoreNative+SheetReport
+TYPE OpenNestCore.CoreNative+SheetSource
+TYPE OpenNestCore.CoreNative+TidyReport
+TYPE OpenNestCore.CoreNative+TidySettings
+TYPE OpenNestCore.CoreNative+UnrollFace
+TYPE OpenNestCore.CoreNative+UnrollHandle
+TYPE OpenNestCore.CoreNative+UnrollSettings
+TYPE OpenNestCore.CutLines
+TYPE OpenNestCore.FlatPlates
+TYPE OpenNestCore.FlatPlates+Part
+TYPE OpenNestCore.NestJob
+TYPE OpenNestCore.NestReport
+TYPE OpenNestCore.NestedPart
+TYPE OpenNestCore.Nesting
+TYPE OpenNestCore.NestingResult
+TYPE OpenNestCore.PackBox
+TYPE OpenNestCore.PartLabels
+TYPE OpenNestCore.PartLabels+Item
+TYPE OpenNestCore.PartLabels+Part
+TYPE OpenNestCore.PlacedCopy
+TYPE OpenNestCore.ResultSheet
+TYPE OpenNestCore.Solver
+TYPE OpenNestCore.Unroll
+TYPE OpenNestCore.UnrollLineKind
+TYPE OpenNestCore.UnrollResult
+TYPE OpenNestCore.UnrollRhino
+TYPE OpenNestCore.UnrollRhino+Options
+TYPE OpenNestCore.UnrolledLine
+TYPE OpenNestCore.UnrolledPart
+TYPE nest_lib.NestMessages
+TYPE nest_lib.rhino_conversions
+TYPE nest_lib.rhino_example
+TYPE nest_rhino_lib.Font
+TYPE nest_rhino_lib.InscribeCircle
+TYPE nest_rhino_lib.Letter
+TYPE nest_rhino_lib.ToRhino
+TYPE nest_rhino_lib.Typewriter
+TYPE nest_rhino_lib.brep_lookup
+TYPE nest_rhino_lib.curve_explode
+TYPE nest_rhino_lib.input_report
+TYPE nest_rhino_lib.nest_geo
+TYPE nest_rhino_lib.nest_geo_util
+TYPE nest_rhino_lib.nest_sheets
+TYPE nest_rhino_lib.objects_by_part
+TYPE nest_rhino_lib.outline_input
+TYPE nest_rhino_lib.sort_2d.sort_by_closed_curves
+TYPE opennest_2.BBoxEdges
+TYPE opennest_2.BinPacking
+TYPE opennest_2.ComponentText
+TYPE opennest_2.Component_RegionSlits
+TYPE opennest_2.Component_RegionSlits+Slab
+TYPE opennest_2.EngineGate
+TYPE opennest_2.INestOptionsHost
+TYPE opennest_2.InscribeCircleInPolygon
+TYPE opennest_2.NcRun
+TYPE opennest_2.NestOption
+TYPE opennest_2.NestOptionCatalog
+TYPE opennest_2.NestOptionKind
+TYPE opennest_2.NestOptionsAttributes
+TYPE opennest_2.NestOptionsHostComponent
+TYPE opennest_2.NestSpectralWrapper
+TYPE opennest_2.NestSpectralWrapper+NsParams
+TYPE opennest_2.NpRun
+TYPE opennest_2.OpenNest3DComponent
+TYPE opennest_2.OpenNestConstructiveComponent
+TYPE opennest_2.PCA
+TYPE opennest_2.Pack_Component
+TYPE opennest_2.PartOrder
+TYPE opennest_2.PartOrders
+TYPE opennest_2.Project
+TYPE opennest_2.Properties.Resources
+TYPE opennest_2.RhinoObjects
+TYPE opennest_2.SheetRun
+TYPE opennest_2.SheetSolverComponent
+TYPE opennest_2.TransformGuid
+TYPE opennest_2.Unroll
+TYPE opennest_2.component2_nest
+TYPE opennest_2.component_cut_lines
+TYPE opennest_2.component_geo_grasshopper
+TYPE opennest_2.component_geo_grasshopper_surfaces
+TYPE opennest_2.component_geo_merge
+TYPE opennest_2.component_geo_solids
+TYPE opennest_2.component_label
+TYPE opennest_2.component_nest
+TYPE opennest_2.component_nest1
+TYPE opennest_2.component_nest_options
+TYPE opennest_2.component_nest_report
+TYPE opennest_2.component_sheets
+TYPE opennest_2.component_sheets_surfaces
+TYPE opennest_2.component_simplify
+TYPE opennest_2.geo_rhino_component
+TYPE opennest_2.opennest_2Info

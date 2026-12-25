@@ -83,6 +83,8 @@ service must start the worker with a clean environment and never pass user-suppl
 * A sheet `outer` may be any simple polygon (offcuts, L-shapes): the solver works on its bounding box
   and the runner adds the area outside the outline as keep-outs. An island of sheet enclosed by a
   cut-out cannot be expressed; split such a sheet into separate sheets.
+* A sheet that is too small for the margin, or with a hole that cannot be grown by it, is not used. The numbers of its
+  copies stand in `sheets_not_used` of the result, and the other sheets keep theirs. No sheet left: the job fails.
 * Coordinates may be anywhere (a part drawn 50 m from the origin is fine): every ring is solved in its
   own local frame and the transforms are reported in the input coordinates.
 * An outline that cannot be made solver-safe (its edges still touch at float32 precision after

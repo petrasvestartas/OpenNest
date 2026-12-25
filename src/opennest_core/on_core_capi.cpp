@@ -41,7 +41,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 13; }
+ON_API int on_core_version(void) { return 14; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -234,6 +234,21 @@ ON_API int on_sheets_as_needed(int sheet_count, const int* ring_counts, const in
     return count;
 } catch (...) { return ON_ERR_SOLVE; }
 
+ON_API int on_usable_sheets(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, double margin, int* out_problem) try {
+    if (sheet_count < 1 || !ring_counts || !ring_sizes || !xy || !out_problem) return ON_ERR_INPUT;
+    int usable = 0;
+    for (int s = 0; s < sheet_count; s++) {
+        std::vector<std::vector<double>> rings;
+        for (int r = 0; r < ring_counts[s]; r++, xy += 2 * *ring_sizes++) {
+            if (*ring_sizes < 3) return ON_ERR_INPUT;
+            rings.emplace_back(xy, xy + 2 * *ring_sizes);
+        }
+        out_problem[s] = sheet_problem(rings, margin);
+        usable += out_problem[s] == 0;
+    }
+    return usable;
+} catch (...) { return ON_ERR_SOLVE; }
+
 ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz) try {
     if (n < 1 || !xyz || !plane || !out_xyz) return ON_ERR_INPUT;
     const auto axis = [&](int i) { return Vec3{plane[3 * i], plane[3 * i + 1], plane[3 * i + 2]}; };
@@ -386,7 +401,7 @@ ON_API int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement*
 }
 
 ON_API int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at) {
-    return guarded(job, [&] { return emit_instances(job->result(), max_out, out_group, out_sheet, out_at); });
+    return guarded(job, [&] { return emit_instances(job->exact_result(), max_out, out_group, out_sheet, out_at); });
 }
 
 ON_API int on_nest_result_batches(on_nest* job, int max_out, int* out_batch) {

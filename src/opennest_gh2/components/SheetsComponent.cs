@@ -74,7 +74,10 @@ namespace opennest_gh2.components
             var gaps = new List<double> { gap, gap };
             var sheets = copies.HasValue ? new nest_sheets(outlines, gaps, rows, Math.Max(1, copies.Value)) : nest_sheets.as_many_as_needed(outlines, gaps, rows);
             if (offcuts != null) sheets.put_offcuts_first(offcuts, gap);
-            if (margin != 0) sheets.offset_sheet_boundary(margin);
+            sheets.offset_sheet_boundary(margin);
+            string told = sheets.last_margin.text("sheet", "Offset", margin);
+            if (sheets.last_margin.left == 0) { access.AddError("No sheet left", told); return; }
+            if (told != null) access.AddWarning("Sheets not used", told);
             access.SetItem(0, sheets);
             access.SetTwig(1, NestGh2Util.Curves(sheets.sheets));
         }

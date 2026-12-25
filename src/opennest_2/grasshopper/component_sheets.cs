@@ -68,7 +68,7 @@ namespace opennest_2
             double copies = 0;
             bool counted = DA.GetData(3, ref copies);
             double sheet_margin = 0;
-            DA.GetData(4, ref sheet_margin);
+            SavedInputs.Get(this, DA, "Offset", ref sheet_margin);
 
             var plines_list = new List<List<Polyline>>();
       
@@ -117,28 +117,21 @@ namespace opennest_2
                 if (without != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, without);
             }
 
-            // Offset each sheet's outline ONCE (margin: outer shrinks, holes grow) BEFORE the copies are made,
-            // so the copies just follow the offset base (fast — no per-copy offsetting).
-            if (sheet_margin != 0)
-            {
-                double mtol = nest_rhino_lib.outline_input.tolerance();
-                foreach (var sheet in plines_list.Concat(offcuts))
-                {
-                    int outerIdx = 0; double maxd = -1;
-                    for (int k = 0; k < sheet.Count; k++) { double dd = sheet[k].BoundingBox.Diagonal.Length; if (dd > maxd) { maxd = dd; outerIdx = k; } }
-                    for (int k = 0; k < sheet.Count; k++)
-                    {
-                        var off = nest_rhino_lib.nest_geo.offset_closed_polyline(sheet[k], sheet_margin, k == outerIdx, mtol);
-                        if (off != null && off.Count >= 4) sheet[k] = off;
-                    }
-                }
-            }
+            // The margin once, before the copies are made. Which sheets it leaves is decided in nest_sheets.
+            var drawn = plines_list.ToList();
+            var unused = nest_rhino_lib.nest_sheets.less_margin(plines_list, sheet_margin);
+            string told_offcuts = nest_rhino_lib.nest_sheets.less_margin(offcuts, sheet_margin).text("offcut", "Offset", sheet_margin);
+            unused.left += offcuts.Count;       // offcuts alone are enough
+            string told = unused.text("sheet", "Offset", sheet_margin);
+            if (told_offcuts != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, told_offcuts);
+            if (told != null) AddRuntimeMessage(unused.left == 0 ? GH_RuntimeMessageLevel.Error : GH_RuntimeMessageLevel.Warning, told);
+            if (unused.left == 0) return;
 
             // Create nest_sheet class
-            nest_rhino_lib.nest_sheets nest_sheets = counted
-                ? new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies)
+            nest_rhino_lib.nest_sheets nest_sheets = plines_list.Count == 0 ? nest_rhino_lib.nest_sheets.only_offcuts(drawn, offcuts, gap_xy)
+                : counted ? new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies)
                 : nest_rhino_lib.nest_sheets.as_many_as_needed(plines_list, gap_xy, row_count);
-            nest_sheets.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
+            if (plines_list.Count > 0) nest_sheets.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
 
             // Convert array of arrays to a GH_Structure
             Grasshopper.Kernel.Data.GH_Structure<GH_Curve> output_curves = new Grasshopper.Kernel.Data.GH_Structure<GH_Curve>();

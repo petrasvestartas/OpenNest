@@ -120,7 +120,7 @@ namespace opennest_2
             var sort = 1.0;
             DA.GetData(3, ref sort);
             double offset_distance = 0;
-            DA.GetData(4, ref offset_distance);
+            SavedInputs.Get(this, DA, "Offset", ref offset_distance);
 
             // Per-part rotation constraints — located BY NAME so component instances saved before this input
             // existed (no "Rotations" port) keep working, and so the guid loop below stays order-independent.
@@ -371,6 +371,7 @@ namespace opennest_2
         protected override void AfterSolveInstance()
         {
             GH_Document ghdoc = base.OnPingDocument();
+            if (ghdoc == null) return;
             for (int i = 0; i < ghdoc.ObjectCount; i++)
             {
                 IGH_DocumentObject obj = ghdoc.Objects[i];

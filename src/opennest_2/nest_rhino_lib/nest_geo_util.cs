@@ -72,6 +72,10 @@ namespace nest_rhino_lib
                 geo.disply_texts[g].PlainText = geo.copies[geo.boundary_sorted[g][0].Item1].ToString();
         }
 
+        // The signature of version 2.12, for plug-ins compiled against it.
+        public static nest_geo geo_to_nest_geo(List<Curve[]> curves, List<int> copies, List<double> simplify_parameters, List<GeometryBase[]> attributes_geometries, bool hard_coded_input)
+            => geo_to_nest_geo(curves, copies, simplify_parameters, attributes_geometries, hard_coded_input, null);
+
         public static nest_geo geo_to_nest_geo(List<Curve[]> curves, List<int> copies = null, List<double> simplify_parameters = null, List<GeometryBase[]> attributes_geometries=null, bool hard_coded_input=true, List<int> rotations = null, List<int[]> attribute_ports = null, int attribute_port_count = 1)
         {
             // Initialize the nest_geometry.
@@ -183,6 +187,10 @@ namespace nest_rhino_lib
             if (offset != 0) geometry.offset_nesting_boundary(offset);
             return geometry;
         }
+
+        // The signature of version 2.12, for plug-ins compiled against it.
+        public static nest_geo guid_to_nest_geo(List<Guid[]> guids, string boundary_layer, List<int> copies, List<double> simplify_parameters)
+            => guid_to_nest_geo(guids, boundary_layer, copies, simplify_parameters, null);
 
         public static nest_geo guid_to_nest_geo(List<Guid[]> guids, string boundary_layer = "outlines", List<int> copies = null, List<double> simplify_parameters = null, List<int> rotations = null)
         {

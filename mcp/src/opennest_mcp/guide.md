@@ -16,7 +16,7 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 ## Settings
 
 - `spacing`: distance between parts. Laser: cut width plus a little, often 1 to 3 mm. Router: tool diameter plus 1 to 2 mm. 0 lets parts touch.
-- `sheet_margin`: distance to the sheet edge. Empty = same as spacing.
+- `sheet_margin`: distance to the sheet edge. Empty = same as spacing. A sheet that is too small for it is not used, and `notes` says so.
 - `rotations`: 0 = free, 1 = never turned (wood grain, brushed metal, printed film), 2 = 0 and 180 degrees, 4 = quarter turns. The limit holds
   exactly. A single part can have its own limit.
 - Grain: let the grain of the sheet run along its width (x). `turn` every part that is drawn the other way by 90 degrees, and set

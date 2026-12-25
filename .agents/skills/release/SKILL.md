@@ -42,6 +42,9 @@ The engines are C++ with a C interface that only grows. All others only pass val
 1. Write the changes for users under `## [Unreleased]`, the first heading of `CHANGELOG.md`. After a merge look at it: git likes to put new lines
    under the version that is already out.
 2. `python tools/run_tests.py --full`: 0 failed. The C# projects build with 0 warnings. `python tools/check_docs.py`.
+   `tools/plugin_test/compat.txt` lists what others rely on: GUIDs, names, inputs, outputs and public C# members. A line that is gone fails
+   the test: put it back, as an overload if need be. Only when it is meant to go, and the changelog says so, write the list anew, and once
+   after every release to take in the new lines: `plugin_test.py NFP PHYSICS CONSTRUCTIVE --write` in `tools/plugin_test`.
 3. `python tools/release.py preflight`, then push to `main` with `[skip ci]` in the last commit message. Without it the push releases at once,
    as a minor version.
 4. `[skip ci]` starts nothing, so start the tests by hand and wait until both are green. The Mac computers can keep you waiting for half an hour.
@@ -86,6 +89,8 @@ The engines are C++ with a C interface that only grows. All others only pass val
 ## 4 and 5 Plugins and websites
 
 - opennest-mcp-plugin updates itself every day. At once: `gh workflow run update.yml -R petrasvestartas/opennest-mcp-plugin`.
+  Start it only when `python tools/release.py status` shows the new server version on PyPI, about 10 minutes after the upload: before, it finds
+  nothing new and ends as success. Then check with `status` that the plugins start the new versions.
 - `gh workflow run docs.yml --ref main` in OpenNest, the same with `-R petrasvestartas/compas_nest`. The page is new about half a minute after it.
 
 ## At the end

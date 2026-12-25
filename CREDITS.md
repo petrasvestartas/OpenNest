@@ -45,6 +45,6 @@ Original **OpenNest** Grasshopper plugin, the C++ translation, and all enhanceme
 
 ---
 
-Clipper2 is under the Boost Software License 1.0, full text in [LICENSE_BSL-1.0.txt](LICENSE_BSL-1.0.txt).
+Clipper2 is under the Boost Software License 1.0, full text in [src/opennest_cpp/src/clipper2/LICENSE](src/opennest_cpp/src/clipper2/LICENSE).
 Each dependency keeps its own license; the OpenNest engines are independent implementations of the *methods*
 above. If you redistribute OpenNest, include the upstream licenses for the components you bundle (Clipper2).

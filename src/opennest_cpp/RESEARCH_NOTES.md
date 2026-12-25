@@ -273,13 +273,13 @@ Profile first: on `concave` (34 parts, free rotation) 151.5 s of 163 s placement
   balanced tree). A single union of all pair sums is quadratic in the pairs: 238 s for 10 pair NFPs of two
   240-point blobs, 0.2 s levelled.
 - The sweep kept every vertex-to-vertex position a_i - b_j on the NFP outline as a vertex, and the placement
-  only tries vertices. `addVertexSumsOnBoundary` puts them back on convex-built NFPs; without them mao lost
+  only tries vertices. `addVertexSumsOnBoundary` puts them back on the sums of ClipperFast.h; without them mao lost
   3.4 pp and shirts 2.0 pp (median, 5 seeds). With them the layouts equal the sweep's.
 - Contact re-ranking skips placed parts whose box is clear of the candidate.
 Results: concave 10 x 10: 658 s -> 11 s; holes 188 s -> 12 s; mixed_sheets 372 s -> 18 s; multi_sheet
 403 s -> 20 s; blobs (240 points, exact, one generation of 10): 251.7 s -> 1.9 s.
 
-### Search (OFF by default: NfpOptions::extendedSearch)
+### Search (NfpOptions::extendedSearch, 0 in the C ABI; the interfaces switch it on, see the last section)
 Per-part placement-rule gene (height weight of the gravity score: 1, 0 or 0.5), fitness by used length
 (fitnessHeightWeight 0), no individual evaluated twice, insert moves at rate 0.3. Same number of evaluations.
 10 seeds, median strip utilisation, classic -> extended: albano 82.39 -> 83.19, dagli 79.33 -> 81.87,
@@ -373,6 +373,35 @@ neighbourhood of one order. extendedSearch (length fitness, no duplicates, inser
 keeps improving: mao 78.76 (10 gen, median) / 79.76 (30) / 80.13 (100); dagli 85.57 (30) / 85.66 (100),
 with the last improvements at generations 32 and 74: still slow, since the moves stay local.
 Next: restarts from perturbed elites when the best has not changed for k generations, and block moves.
+
+## extendedSearch in the interfaces (2026-12-25)
+
+`tools/bench3dm/bench.py` (branch solver-bench): the call of Grasshopper with pairs, exact fit and tidy finish, 6 paired seeds, old and new
+in turn, busy computer, processor time measured. Points of filled material, 95 % interval over the instances.
+
+| test | instances | gain | interval | worst job | processor time |
+|---|---|---|---|---|---|
+| 10 generations | 23 for development | +0.99 | +0.45 to +1.68 | -0.34 | x1.02 |
+| 6 generations | 18 quick ones | +1.07 | +0.40 to +2.01 | -0.34 | x1.02 |
+| 30 generations | 18 | +0.88 | +0.50 to +1.30 | -0.34 | x1.03 |
+| held-out, once | 16, hides3 without result | +0.40 | +0.17 to +0.68 | -0.25 | x1.00 |
+| loose order | 18 | +0.50 | +0.03 to +1.13 | -1.09 | x0.99 |
+| strict order | 18 | +0.50 | -0.11 to +1.28 | -1.55 | x1.01 |
+| box placement | 18 | +0.01 | -1.87 to +1.49 | mao -13.1 | x1.02 |
+| squeeze placement | 18 | +2.14 | +0.58 to +3.89 | marques -5.0 | x1.00 |
+
+No sheet was saved or lost, the gain is a shorter last sheet or strip. Equal generations are equal processor time here. The core therefore sets
+the option with gravity (the default of the components) unless the order is strict. Not measured: hides4 and hides3 give no result with either
+search (over 40 minutes for one generation of hides4, over 15 for ten of hides3).
+
+The `rotations` job: 24 seeds 1.349 -> 1.360 sheets, -0.42 points (s.e. 0.59), 10 better, 10 worse; 24 more jobs of its kind -0.19 (0.32). The
+loss of 3 seeds was mostly chance. What is real: the fitness adds the lengths of ALL sheets, so a first sheet left short (906 to 923 of 1000)
+beat a full one, and the last sheet was longer (409 instead of 358): 53 of 222 pairs of results were ranked against the sheets used.
+REFUTED repair: only the last used sheet counts in the fitness. rotations +1.02 (0.54), but over the 8 jobs with several sheets, 12 seeds,
++0.17 points (-0.54 to +0.88), and 100 generated jobs +0.28 (0.26). Weight 0.1 or 0.3 for the full sheets, or 0.2 x height on the last: no better.
+
+Same seed, same layout: 192 of 192 pairs with gravity. With box and squeeze one run in some hundred differs in the last digits (swim, same
+fill), also between two runs of the old engine: an older defect, not looked into.
 
 ## Session 2026-12-25: Clipper2 2.0.1 and later repairs; Boost against Clipper2 (branch clipper2-update)
 

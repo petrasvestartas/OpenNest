@@ -39,6 +39,9 @@ int main() {
     if (!std::cin) { std::fprintf(stderr, "the job is not complete\n"); return 2; }
     try {
         const nesting_result result = nest.solve(static_cast<solver>(engine));
+        for (int s : result.not_used)
+            for (const nested_part& p : result.parts)
+                if (p.sheet == s) { std::fprintf(stderr, "a part lies on sheet %d, which is not used\n", s); return 1; }
         for (const nested_part& p : result.parts)
             std::printf("%d %d %d %.17g %.17g %.17g %.17g %.17g %.17g\n", p.part, p.copy, p.sheet, p.m00, p.m01, p.m10, p.m11, p.x, p.y);
     } catch (const std::exception& e) {
