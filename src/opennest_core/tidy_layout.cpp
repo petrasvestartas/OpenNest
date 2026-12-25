@@ -438,7 +438,9 @@ private:
         Paths64 edge;
         if (own_edge() && !rings.empty())
             edge = set_.edge_gap * scale_ >= 1.0
-                       ? InflatePaths(rings, set_.edge_gap * scale_, JoinType::Round, EndType::Polygon) : rings;
+                       ? InflatePaths(rings, set_.edge_gap * scale_, JoinType::Round, EndType::Polygon, 2.0,
+                                      1.0)   // chords of the round corners stay within one grid step of the gap
+                       : rings;
         if (set_.gap > 0 && !rings.empty())
             rings = oriented(InflatePaths(rings, 0.5 * set_.gap * scale_, JoinType::Miter, EndType::Polygon, 4.0));
         shapes_.push_back(make_shape(std::move(rings), tol_));

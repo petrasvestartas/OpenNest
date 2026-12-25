@@ -15,7 +15,7 @@ For developers who build OpenNest from source or contribute to it. A short versi
 >
 > You need the SDK even though most targets are `net7.0` / `net48`: Grasshopper 2 is `net8.0`. Building the `net48` target on Windows works because the projects set `EnableWindowsTargeting=true`.
 
-All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 and a minimal Boost.Polygon subset in `src/opennest_cpp` (`nest_constructive` and `opennest_job` use the same Clipper2), pocketfft in `src/nest_spectral_cpp`.
+All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 and a minimal Boost.Polygon subset in `src/opennest_cpp` (`nest_constructive` uses the same Clipper2 and Boost files, `opennest_job` the same Clipper2), pocketfft in `src/nest_spectral_cpp`.
 
 ## 2. How the code is organised
 

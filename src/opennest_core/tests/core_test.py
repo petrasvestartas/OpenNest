@@ -244,6 +244,15 @@ def clearance():
     check(lib.on_clearance_ring(4, square, D(6), 1, D(0), 100, out) == 0, "a hole smaller than the clearance is gone")
 
 
+def small_rounds():
+    """A round ring that is smaller than the distance has no inner offset: nothing may be left, at any number of points."""
+    left, out = [], dbl([0.0] * 4000)
+    for n in (8, 64, 100, 400):
+        ring = flat([(9 * math.cos(2 * math.pi * k / n), 9 * math.sin(2 * math.pi * k / n)) for k in range(n)])
+        left += [(n, d) for d in (9.05, 9.2, 10, 15, 30) for sagitta in (0.0, 0.01) if lib.on_offset_ring(n, ring, D(d), 1, D(sagitta), 2000, out) > 0]
+    check(not left, f"a round ring smaller than the distance vanishes {left[:3]}")
+
+
 def layouts():
     rnd, got = random.Random(6), {}
     dx, dy = dbl([0.0] * 9), dbl([0.0] * 9)
@@ -680,6 +689,7 @@ def main():
     check(rc == 0 and abs(r - 0.5) < 0.002 and x > 1.8, "a hole is avoided, and tolerance 0 works")
     check(escape_matches_plain(), "the escape of a curve equals a plain search over every segment")
     clearance()
+    small_rounds()
     stored_values()
     nfp()
     return bad > 0

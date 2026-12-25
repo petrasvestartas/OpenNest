@@ -29,8 +29,9 @@ original authors for the underlying techniques.
 
 ## Geometry libraries (used directly)
 
-- **Clipper2** — Angus Johnson. Polygon clipping & offsetting. <https://github.com/AngusJohnson/Clipper2>
-- **Boost.Polygon** — no‑fit‑polygon (Minkowski) convolution in the `nfp_nest` engine; a minimal subset is vendored in‑repo. <https://www.boost.org/>
+- **Clipper2** — Angus Johnson. Polygon clipping & offsetting. Vendored unchanged in `src/opennest_cpp/src/clipper2`: version 2.0.1 with the
+  repairs after it, commit `46f63917` of 4 March 2026 (without the triangulation source, which is not used). <https://github.com/AngusJohnson/Clipper2>
+- **Boost.Polygon** — no‑fit‑polygon (Minkowski) convolution in the `nfp_nest` engine (only its mode 0) and convex pieces of parts with holes in `nest_constructive`; a minimal subset of version 1.78 is vendored in‑repo. <https://www.boost.org/>
 
 ## OpenNest
 

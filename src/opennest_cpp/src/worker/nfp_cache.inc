@@ -44,7 +44,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::Process2(NFP& A, NFP& B, int type) 
         holes.push_back(std::move(holePts));
     }
 
-    // Compute Minkowski convolution using Clipper2-based implementation
+    // Minkowski convolution with Boost.Polygon
     auto convResult = MinkowskiConvolution::compute(aa, holes, bb);
 
     callCounter++;
