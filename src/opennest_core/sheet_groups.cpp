@@ -7,6 +7,7 @@
 #include <memory>
 #include <numeric>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "ring_math.h"
@@ -27,7 +28,6 @@ double length(Vec a) { return std::sqrt(dot(a, a)); }
 struct Box {
     double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
     void add(Vec p) { x0 = std::min(x0, p.x); y0 = std::min(y0, p.y); x1 = std::max(x1, p.x); y1 = std::max(y1, p.y); }
-    bool apart(const Box& b, double eps) const { return x1 <= b.x0 + eps || b.x1 <= x0 + eps || y1 <= b.y0 + eps || b.y1 <= y0 + eps; }
 };
 
 // An edge with free space on its left: of a sheet as drawn anticlockwise, of a part turned round.
@@ -46,24 +46,25 @@ struct Part {
     std::vector<double> angles;   // to begin a sheet with
 };
 
-struct Placed {
+// A part turned by `angle`, about its own origin.
+struct Turned {
     int group = 0;
     double angle = 0;
-    Vec at;
     Box box;
     std::vector<std::vector<Vec>> rings;
     Vec inner;
     std::vector<Edge> guide;      // turned round: free space on the left
 };
+struct Pose { std::shared_ptr<const Turned> part; Vec at; double contact = 0; std::uint64_t name = 0; };
 
 struct State {
-    std::vector<std::shared_ptr<const Placed>> placed;
+    std::vector<Pose> placed;
     std::vector<int> left;        // copies that wait, per group
-    double area = 0, contact = 0, perimeter = 0, value = 0;
+    std::vector<Pose> open;       // where they could lie, each beside an edge
+    double area = 0, contact = 0, perimeter = 0;
     std::uint64_t key = 0;
 };
-
-struct Candidate { int group; double angle; Vec at; double contact, value; int parent; std::uint64_t key; };
+struct Choice { int parent = 0; size_t pose = 0; double value = 0; std::uint64_t key = 0; };
 
 // 0, 32, 16, 48, ...: any first numbers of this order lie spread over 0 to 63
 int bits(int k) { int r = 0; for (int i = 0; i < 6; i++) if (k >> i & 1) r |= 32 >> i; return r; }
@@ -108,7 +109,7 @@ public:
         Box b; for (Vec p : sheet_[0]) b.add(p);
         sheet_box_ = b;
         size_ = std::max(b.x1 - b.x0, b.y1 - b.y0);
-        eps_ = (getenv("SG_E") ? atof(getenv("SG_E")) : 1e-7) * size_;
+        eps_ = 1e-7 * size_;
         near_ = 2e-3 * size_;
         rect_ = sheet_.size() == 1 && sheet_[0].size() == 4 && std::fabs(signed_area(sheet_[0]) - (b.x1 - b.x0) * (b.y1 - b.y0)) < 1e-9 * size_ * size_;
         sheet_area_ = 0;
@@ -131,34 +132,42 @@ public:
         return best;
     }
     State fill_from(const std::vector<int>& pool, int beam, int first) {
-        State start; first_ = first;
+        State start;
         start.left.assign(parts_.size(), 0);
         for (int g : pool) start.left[g]++;
-        std::vector<State> states{start};
-        State best = start;
-        while (!states.empty()) {
-            std::vector<Candidate> found;
-            for (size_t s = 0; s < states.size() && !out(); s++) propose(states[s], static_cast<int>(s), found);
-            if (out()) break;
-            std::stable_sort(found.begin(), found.end(), [](const Candidate& a, const Candidate& b) { return a.value > b.value; });
+        if (first < 0) for (const Edge& f : sheet_edges_) lean(start, f, false);
+        else begin_with(start, first);
+        std::vector<State> states;
+        states.push_back(std::move(start));
+        State best = states[0];
+        while (!states.empty() && !out()) {
+            std::vector<Choice> found;
+            for (size_t s = 0; s < states.size(); s++) {
+                std::vector<Choice> own;
+                for (size_t k = 0; k < states[s].open.size(); k++) {
+                    const Pose& p = states[s].open[k];
+                    own.push_back({static_cast<int>(s), k, value(states[s], p), states[s].key + mix(p.name)});
+                }
+                const size_t most = std::min<size_t>(own.size(), 60);
+                std::partial_sort(own.begin(), own.begin() + static_cast<long>(most), own.end(), before);
+                found.insert(found.end(), own.begin(), own.begin() + static_cast<long>(most));
+            }
+            std::sort(found.begin(), found.end(), before);
             std::vector<State> next;
             std::unordered_set<std::uint64_t> seen;
-            for (const Candidate& c : found) {
-                if (static_cast<int>(next.size()) >= (states[0].placed.empty() ? std::max(beam, 60) : beam)) break;
+            const int most = states[0].placed.empty() ? std::max(beam, 60) : beam;
+            for (const Choice& c : found) {
+                if (static_cast<int>(next.size()) >= most || out()) break;
                 if (!seen.insert(c.key).second) continue;
-                State child = states[c.parent];
-                child.placed.push_back(std::make_shared<Placed>(place(c.group, c.angle, c.at)));
-                child.left[c.group]--;
-                child.area += parts_[c.group].area; child.perimeter += parts_[c.group].perimeter;
-                child.contact = states[c.parent].contact + c.contact; child.value = c.value; child.key = c.key;
-                if (child.area > best.area + 1e-9) best = child;
-                next.push_back(std::move(child));
+                next.push_back(with(states[c.parent], states[c.parent].open[c.pose], c.key));
+                if (next.back().area > best.area + 1e-9) best = next.back();
             }
             states = std::move(next);
             if (best.placed.size() == pool.size()) break;
         }
         return best;
     }
+    static bool before(const Choice& a, const Choice& b) { return a.value != b.value ? a.value > b.value : a.key < b.key; }
     double sheet_area() const { return sheet_area_; }
     double work = 0;
 
@@ -209,43 +218,46 @@ private:
         return p;
     }
 
-    Placed place(int group, double angle, Vec at) const {
+    std::shared_ptr<const Turned> turned(int group, double angle) {
+        const std::uint64_t key = mix(static_cast<std::uint64_t>(group) + 1) ^ grid(angle * size_);
+        std::shared_ptr<const Turned>& known = turned_[key];
+        if (known && known->group == group) return known;
         const Part& p = parts_[group];
-        Placed q; q.group = group; q.angle = angle; q.at = at;
+        auto q = std::make_shared<Turned>(); q->group = group; q->angle = angle;
         const double c = std::cos(angle), s = std::sin(angle);
-        const auto turn = [&](Vec v) { return Vec{c * v.x - s * v.y + at.x, s * v.x + c * v.y + at.y}; };
-        for (const auto& r : p.rings) { q.rings.emplace_back(); q.rings.back().reserve(r.size()); for (Vec v : r) q.rings.back().push_back(turn(v)); }
-        for (Vec v : q.rings[0]) q.box.add(v);
-        q.inner = turn(p.inner);
+        const auto turn = [&](Vec v) { return Vec{c * v.x - s * v.y, s * v.x + c * v.y}; };
+        for (const auto& r : p.rings) { q->rings.emplace_back(); q->rings.back().reserve(r.size()); for (Vec v : r) q->rings.back().push_back(turn(v)); }
+        for (Vec v : q->rings[0]) q->box.add(v);
+        q->inner = turn(p.inner);
         for (const Edge& e : p.guide) {
             Edge f = edge(turn(e.b), turn(e.a));
             f.lean = e.lean; f.first = turn(e.last); f.last = turn(e.first);
-            q.guide.push_back(f);
+            q->guide.push_back(f);
         }
-        return q;
+        return known = q;
     }
 
-    // Do the two boundaries cross deeper than eps?
-    bool crossing(const std::vector<std::vector<Vec>>& a, Vec by, const Box& ab, const std::vector<std::vector<Vec>>& b, const Box& bb) {
+    // Do the two boundaries cross deeper than eps? `b` is moved by `by`.
+    bool crossing(const std::vector<std::vector<Vec>>& a, const std::vector<std::vector<Vec>>& b, Vec by, const Box& bb) {
         for (const auto& r : a) for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
-            const Vec p = r[j] + by, q = r[i] + by;
+            const Vec p = r[j] - by, q = r[i] - by;
             const double x0 = std::min(p.x, q.x), x1 = std::max(p.x, q.x), y0 = std::min(p.y, q.y), y1 = std::max(p.y, q.y);
             if (x1 < bb.x0 || x0 > bb.x1 || y1 < bb.y0 || y0 > bb.y1) continue;
             const Vec d = q - p; const double tol = eps_ * std::sqrt(dot(d, d));
             for (const auto& s : b) {
                 work += static_cast<double>(s.size());
-                for (size_t k = 0, l = s.size() - 1; k < s.size(); l = k++) {
-                    const Vec u = s[l], v = s[k];
-                    if ((u.x < x0 && v.x < x0) || (u.x > x1 && v.x > x1) || (u.y < y0 && v.y < y0) || (u.y > y1 && v.y > y1)) continue;
-                    const double cu = cross(d, u - p), cv = cross(d, v - p);
-                    if (!((cu > tol && cv < -tol) || (cu < -tol && cv > tol))) continue;
-                    const Vec e = v - u; const double tol2 = eps_ * std::sqrt(dot(e, e));
-                    const double cp = cross(e, p - u), cq = cross(e, q - u);
-                    if ((cp > tol2 && cq < -tol2) || (cp < -tol2 && cq > tol2)) return true;
+                Vec u = s.back(); double cu = cross(d, u - p);
+                for (const Vec v : s) {
+                    const double cv = cross(d, v - p);
+                    if ((cu > tol && cv < -tol) || (cu < -tol && cv > tol)) {
+                        const Vec e = v - u; const double tol2 = eps_ * std::sqrt(dot(e, e));
+                        const double cp = cross(e, p - u), cq = cross(e, q - u);
+                        if ((cp > tol2 && cq < -tol2) || (cp < -tol2 && cq > tol2)) return true;
+                    }
+                    u = v; cu = cv;
                 }
             }
         }
-        (void)ab;
         return false;
     }
     // Is a vertex or the middle of an edge of `a` inside `b`, deeper than eps?
@@ -262,51 +274,56 @@ private:
             }
         return false;
     }
-    bool overlap(const Placed& m, Vec by, const Box& box, const Placed& o) {
-        if (box.apart(o.box, eps_)) return false;
-        return crossing(m.rings, by, box, o.rings, o.box) || inside(o.rings, m.inner + by) || deep_inside(m.rings, by, o.rings, o.box) ||
-               deep_inside(o.rings, by * -1, m.rings, m.box);
+    bool overlap(const Turned& m, Vec at, const Pose& o) {
+        const Turned& p = *o.part; const Vec by = at - o.at;
+        const Box& a = m.box; const Box& b = p.box;
+        if (a.x1 + by.x <= b.x0 + eps_ || b.x1 <= a.x0 + by.x + eps_ || a.y1 + by.y <= b.y0 + eps_ || b.y1 <= a.y0 + by.y + eps_) return false;
+        return inside(p.rings, m.inner + by) || crossing(m.rings, p.rings, by * -1, p.box) || deep_inside(m.rings, by, p.rings, p.box) ||
+               deep_inside(p.rings, by * -1, m.rings, m.box);
     }
-    bool free_at(const Placed& m, Vec by, const State& state) {
-        Box box = m.box; box.x0 += by.x; box.x1 += by.x; box.y0 += by.y; box.y1 += by.y;
-        if (box.x0 < sheet_box_.x0 - eps_ || box.y0 < sheet_box_.y0 - eps_ || box.x1 > sheet_box_.x1 + eps_ || box.y1 > sheet_box_.y1 + eps_) return false;
-        if (!rect_) {
-            if (!inside(sheet_, m.inner + by) || crossing(m.rings, by, box, sheet_, sheet_box_)) return false;
-            for (const auto& r : m.rings) for (Vec v : r) {
-                const Vec p = v + by;
-                if (inside(sheet_, p)) continue;
-                double nearest = 1e300;
-                for (const Edge& e : sheet_edges_) nearest = std::min(nearest, dist_to_segment(p.x, p.y, e.a.x, e.a.y, e.b.x, e.b.y));
-                if (nearest > eps_) return false;
-            }
+    bool on_sheet(const Turned& m, Vec at) {
+        if (m.box.x0 + at.x < sheet_box_.x0 - eps_ || m.box.y0 + at.y < sheet_box_.y0 - eps_ ||
+            m.box.x1 + at.x > sheet_box_.x1 + eps_ || m.box.y1 + at.y > sheet_box_.y1 + eps_) return false;
+        if (rect_) return true;
+        if (!inside(sheet_, m.inner + at) || crossing(m.rings, sheet_, at * -1, sheet_box_)) return false;
+        for (const auto& r : m.rings) for (Vec v : r) {
+            const Vec p = v + at;
+            if (inside(sheet_, p)) continue;
+            double nearest = 1e300;
+            for (const Edge& e : sheet_edges_) nearest = std::min(nearest, dist_to_segment(p.x, p.y, e.a.x, e.a.y, e.b.x, e.b.y));
+            if (nearest > eps_) return false;
         }
-        for (const auto& o : state.placed) if (overlap(m, by, box, *o)) return false;
+        return true;
+    }
+    bool free_at(const Turned& m, Vec at, const State& state) {
+        if (!on_sheet(m, at)) return false;
+        for (const Pose& o : state.placed) if (overlap(m, at, o)) return false;
         return true;
     }
 
-    // Length along which the part, moved by `by`, runs beside the sheet edge and the placed parts; a small distance counts less.
-    double contact(const Placed& m, Vec by, const State& state) {
+    // Length along which the part runs beside these edges, moved by `by`; a small distance counts less.
+    double contact(const Turned& m, Vec at, const std::vector<Edge>& edges, Vec by) {
         double sum = 0;
-        const auto beside = [&](const Edge& e, const Edge& f) {      // both with free space on the left: they face each other
-            if (dot(e.dir, f.dir) > -0.9986) return;                 // three degrees
-            const Vec a = e.a + by - f.a, b = e.b + by - f.a;
-            const double da = cross(f.dir, a), db = cross(f.dir, b);
-            const double d = 0.5 * std::fabs(da + db);
-            if (d > near_ || std::fabs(da - db) > 2 * near_) return;
-            const double t0 = std::min(dot(a, f.dir), dot(b, f.dir)), t1 = std::max(dot(a, f.dir), dot(b, f.dir));
-            const double l = std::min(t1, f.len) - std::max(t0, 0.0);
+        for (const Edge& e : m.guide) for (const Edge& f : edges) {  // both with free space on the left: they face each other
+            if (dot(e.dir, f.dir) > -0.9986) continue;   // three degrees
+            const Vec a = e.a + at - by - f.a, b = e.b + at - by - f.a;
+            const double da = cross(f.dir, a), db = cross(f.dir, b), d = 0.5 * std::fabs(da + db);
+            if (d > near_ || std::fabs(da - db) > 2 * near_) continue;
+            const double ta = dot(a, f.dir), tb = dot(b, f.dir);
+            const double l = std::min(std::max(ta, tb), f.len) - std::max(std::min(ta, tb), 0.0);
             if (l > 0) sum += l * (1 - d / near_);
-        };
-        for (const Edge& e : m.guide) {
-            for (const Edge& f : sheet_edges_) beside(e, f);
-            for (const auto& o : state.placed) for (const Edge& f : o->guide) beside(e, f);
         }
-        work += static_cast<double>(m.guide.size() * (sheet_edges_.size() + 14 * state.placed.size()));
+        work += static_cast<double>(m.guide.size() * edges.size());
+        return sum;
+    }
+    double contact(const Turned& m, Vec at, const State& state) {
+        double sum = contact(m, at, sheet_edges_, {});
+        for (const Pose& o : state.placed) sum += contact(m, at, o.part->guide, o.at);
         return sum;
     }
 
     // How far the part can slide along `dir` before it runs into something.
-    double slide(const Placed& m, Vec by, Vec dir, const State& state) {
+    double slide(const Turned& m, Vec by, Vec dir, const State& state) {
         double best = 1e300;
         const auto hit = [&](Vec p, Vec d, const Edge& f) {          // f: free space on the left
             const double into = cross(f.dir, d);
@@ -324,7 +341,10 @@ private:
             }
         };
         against(m.rings, by, dir, sheet_, false);
-        for (const auto& o : state.placed) { against(m.rings, by, dir, o->rings, true); against(o->rings, by * -1, dir * -1, m.rings, true); }
+        for (const Pose& o : state.placed) {
+            against(m.rings, by - o.at, dir, o.part->rings, true);
+            against(o.part->rings, o.at - by, dir * -1, m.rings, true);
+        }
         return best;
     }
 
@@ -351,21 +371,23 @@ private:
         return angles;
     }
 
-    void propose(const State& state, int index, std::vector<Candidate>& found) {
-        std::vector<std::pair<Edge, bool>> targets;                  // edge, bent
-        for (const Edge& f : sheet_edges_) targets.push_back({f, false});
-        for (const auto& o : state.placed) for (const Edge& f : o->guide) if (f.lean) targets.push_back({f, parts_[o->group].bent});
-        std::vector<Candidate> own;
+    std::uint64_t name(int group, double angle, Vec at) const {
+        return mix(mix(mix(static_cast<std::uint64_t>(group) + 1) ^ grid(angle * size_)) ^ mix(grid(at.x) * 31 + 7) ^ grid(at.y));
+    }
+    void offer(State& state, const std::shared_ptr<const Turned>& m, Vec at) {
+        state.open.push_back({m, at, contact(*m, at, state), name(m->group, m->angle, at)});
+    }
+
+    // Adds the places in which a waiting part lies with one of its edges on the edge `f`.
+    void lean(State& state, const Edge& f, bool bent) {
+        if (f.len < 0.02 * size_) return;
         std::unordered_set<std::uint64_t> tried;
-        const auto offer = [&](const Placed& m, Vec by, std::uint64_t name) {
-            const double touching = contact(m, by, state);
-            own.push_back({m.group, m.angle, by, touching, value(state, parts_[m.group], touching), index, state.key + mix(name)});
-        };
-        for (size_t g = 0; g < parts_.size(); g++) {
+        const bool half = state.placed.empty() && rect_;             // a rectangle looks the same after half a turn
+        for (size_t g = 0; g < parts_.size() && !out(); g++) {
             const Part& part = parts_[g];
-            if (state.left[g] <= 0 || (state.placed.empty() && first_ >= 0 && static_cast<int>(g) != first_) || part.area > sheet_area_ - state.area + eps_ * size_) continue;
-            for (const Edge& e : part.guide) if (e.lean) for (const auto& [f, bent] : targets) {
-                if (f.len < 0.02 * size_) continue;
+            if (state.left[g] <= 0 || part.area > sheet_area_ - state.area + eps_ * size_) continue;
+            for (const Edge& e : part.guide) {
+                if (!e.lean) continue;
                 double angle = std::atan2(f.dir.y, f.dir.x) - std::atan2(e.dir.y, e.dir.x);
                 if (part.rotations > 0) {
                     const double step = 2 * kPi / part.rotations, k = std::round(angle / step);
@@ -373,55 +395,76 @@ private:
                     angle = k * step;
                 }
                 angle = std::remainder(angle, 2 * kPi);
-                const Placed m = place(static_cast<int>(g), angle, {});
-                if (m.box.x1 - m.box.x0 > sheet_box_.x1 - sheet_box_.x0 + 2 * eps_ || m.box.y1 - m.box.y0 > sheet_box_.y1 - sheet_box_.y0 + 2 * eps_) continue;
+                if (half && part.rotations % 2 == 0 && (angle <= -1e-9 || angle > kPi - 1e-9)) continue;
+                const std::shared_ptr<const Turned> m = turned(static_cast<int>(g), angle);
+                const Box& box = m->box;
+                if (box.x1 - box.x0 > sheet_box_.x1 - sheet_box_.x0 + 2 * eps_ || box.y1 - box.y0 > sheet_box_.y1 - sheet_box_.y0 + 2 * eps_) continue;
                 const double c = std::cos(angle), s = std::sin(angle);
                 const auto turn = [&](Vec v) { return Vec{c * v.x - s * v.y, s * v.x + c * v.y}; };
-                const Vec a = turn(e.a), b = turn(e.b);
-                const Vec out{-f.dir.y, f.dir.x};
-                std::vector<Vec> spots{f.first - turn(e.first), f.last - turn(e.last)};
-                const bool curves = bent && part.bent;                 // they only meet middle on middle
-                if (curves) spots.clear();
-                if (bent || part.bent) spots.push_back((f.a + f.b - a - b) * 0.5);
+                const Vec normal{-f.dir.y, f.dir.x};
+                const bool curves = bent && part.bent;               // they only meet middle on middle
+                std::vector<Vec> spots;
+                if (!curves) spots = {f.first - turn(e.first), f.last - turn(e.last)};
+                if (bent || part.bent) spots.push_back((f.a + f.b - turn(e.a) - turn(e.b)) * 0.5);
+                const size_t aligned = spots.size();
                 // along the line of the edge until the part's box meets the side of the sheet
                 const Vec base = spots[0];
-                for (const auto& [lo, hi, d] : {std::tuple<double, double, double>{sheet_box_.x0 - m.box.x0 - base.x, sheet_box_.x1 - m.box.x1 - base.x, f.dir.x},
-                                                std::tuple<double, double, double>{sheet_box_.y0 - m.box.y0 - base.y, sheet_box_.y1 - m.box.y1 - base.y, f.dir.y}})
-                    if (std::fabs(d) > 0.1 && !curves) { spots.push_back(base + f.dir * (lo / d)); spots.push_back(base + f.dir * (hi / d)); }
+                if (!curves) for (const auto& [lo, hi, d] : {std::tuple<double, double, double>{sheet_box_.x0 - box.x0 - base.x, sheet_box_.x1 - box.x1 - base.x, f.dir.x},
+                                                             std::tuple<double, double, double>{sheet_box_.y0 - box.y0 - base.y, sheet_box_.y1 - box.y1 - base.y, f.dir.y}})
+                    if (std::fabs(d) > 0.1) { spots.push_back(base + f.dir * (lo / d)); spots.push_back(base + f.dir * (hi / d)); }
                 for (size_t n = 0; n < spots.size(); n++) {
-                    Vec by = spots[n];
-                    const std::uint64_t name = mix(mix(mix(g + 1) ^ grid(angle * size_)) ^ mix(grid(by.x) * 31 + 7) ^ grid(by.y));
-                    if (!tried.insert(name).second) continue;
-                    bool ok = free_at(m, by, state);
+                    Vec at = spots[n];
+                    if (!tried.insert(name(static_cast<int>(g), angle, at)).second) continue;
+                    bool ok = free_at(*m, at, state);
                     if (!ok && (bent || part.bent)) for (double k : {0.25, 0.5, 1.0, 2.0}) {
-                        const Vec moved = by + out * (k * 5e-4 * size_);
-                        if (free_at(m, moved, state)) { by = moved; ok = true; break; }
+                        const Vec moved = spots[n] + normal * (k * 5e-4 * size_);
+                        if (free_at(*m, moved, state)) { at = moved; ok = true; break; }
                     }
                     if (!ok) continue;
-                    if (n < 3 && !curves && !state.placed.empty()) for (double way : {1.0, -1.0}) {
-                        const double t = slide(m, by, f.dir * way, state);
-                        if (t > 1e-4 * size_ && t < 4 * size_) spots.push_back(by + f.dir * (way * t));
+                    if (n < aligned && !curves && !state.placed.empty()) for (double way : {1.0, -1.0}) {
+                        const double t = slide(*m, at, f.dir * way, state);
+                        if (t > 1e-4 * size_ && t < 4 * size_) spots.push_back(at + f.dir * (way * t));
                     }
-                    offer(m, by, name);
-                }
-            }
-            if (state.placed.empty() && first_ >= 0) for (double angle : part.angles) {
-                const Placed m = place(static_cast<int>(g), angle, {});
-                for (double u : {0.0, 0.5, 1.0}) for (double v : {0.0, 0.5, 1.0}) {
-                    const Vec by{sheet_box_.x0 - m.box.x0 + u * (sheet_box_.x1 - sheet_box_.x0 - m.box.x1 + m.box.x0),
-                                 sheet_box_.y0 - m.box.y0 + v * (sheet_box_.y1 - sheet_box_.y0 - m.box.y1 + m.box.y0)};
-                    if (free_at(m, by, state)) offer(m, by, mix(mix(mix(g + 1) ^ grid(angle * size_)) ^ mix(grid(by.x) * 31 + 7) ^ grid(by.y)));
+                    offer(state, m, at);
                 }
             }
         }
-        std::stable_sort(own.begin(), own.end(), [](const Candidate& a, const Candidate& b) { return a.value > b.value; });
-        if (own.size() > 60) own.resize(60);
-        found.insert(found.end(), own.begin(), own.end());
     }
-    double value(const State& state, const Part& part, double touching) const {
-        const double contact = state.contact + touching, perimeter = state.perimeter + part.perimeter;
-        const char* lam = std::getenv("SG_L"); static const double l = lam ? std::atof(lam) : 0.2;
-        return contact - l * perimeter;
+    // The places in which a long part begins a sheet that it leans on with corners only.
+    void begin_with(State& state, int group) {
+        for (double angle : parts_[group].angles) {
+            if (rect_ && parts_[group].rotations % 2 == 0 && (std::remainder(angle, 2 * kPi) <= -1e-9 || std::remainder(angle, 2 * kPi) > kPi - 1e-9)) continue;
+            const std::shared_ptr<const Turned> m = turned(group, angle);
+            for (double u : {0.0, 0.5, 1.0}) for (double v : {0.0, 0.5, 1.0}) {
+                const Vec at{sheet_box_.x0 - m->box.x0 + u * (sheet_box_.x1 - sheet_box_.x0 - m->box.x1 + m->box.x0),
+                             sheet_box_.y0 - m->box.y0 + v * (sheet_box_.y1 - sheet_box_.y0 - m->box.y1 + m->box.y0)};
+                if (on_sheet(*m, at)) offer(state, m, at);
+            }
+        }
+    }
+    // The layout with one more part: the open places it leaves free, and new ones beside it.
+    State with(const State& state, const Pose& pose, std::uint64_t key) {
+        const Turned& m = *pose.part;
+        const Part& part = parts_[m.group];
+        State next;
+        next.placed = state.placed; next.placed.push_back(pose);
+        next.left = state.left; next.left[m.group]--;
+        next.area = state.area + part.area; next.perimeter = state.perimeter + part.perimeter; next.contact = state.contact + pose.contact;
+        next.key = key;
+        std::vector<Edge> beside;
+        for (Edge f : m.guide) { f.a = f.a + pose.at; f.b = f.b + pose.at; f.first = f.first + pose.at; f.last = f.last + pose.at; beside.push_back(f); }
+        const double room = sheet_area_ - next.area + eps_ * size_;
+        if (state.placed.empty()) for (const Edge& f : sheet_edges_) lean(next, f, false);   // the first list had half the angles
+        else for (const Pose& o : state.open) {
+            if (next.left[o.part->group] <= 0 || parts_[o.part->group].area > room || overlap(*o.part, o.at, pose)) continue;
+            next.open.push_back(o);
+            next.open.back().contact += contact(*o.part, o.at, beside, {});
+        }
+        for (const Edge& f : beside) if (f.lean) lean(next, f, part.bent);
+        return next;
+    }
+    double value(const State& state, const Pose& p) const {
+        return state.contact + p.contact - 0.2 * (state.perimeter + parts_[p.part->group].perimeter);
     }
     static std::uint64_t mix(std::uint64_t x) {
         x += 0x9e3779b97f4a7c15ULL; x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL; x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL; return x ^ (x >> 31);
@@ -435,7 +478,7 @@ private:
     bool rect_ = false;
     double size_ = 1, eps_ = 0, near_ = 0, sheet_area_ = 0;
     std::vector<Part> parts_;
-    int first_ = -1;              // the group a sheet is begun with, -1: any
+    std::unordered_map<std::uint64_t, std::shared_ptr<const Turned>> turned_;
 };
 
 } // namespace
@@ -444,7 +487,7 @@ std::vector<TidyCopy> fill_by_edges(const std::vector<TidyGroup>& groups, const 
                                     const GroupSearchSettings& settings) {
     Filler filler(groups, sheet, settings);
     std::vector<TidyCopy> made;
-    for (const auto& p : filler.fill(pool, settings.beam).placed) made.push_back({p->group, 0, false, p->angle, p->at.x, p->at.y});
+    for (const auto& p : filler.fill(pool, settings.beam).placed) made.push_back({p.part->group, 0, false, p.part->angle, p.at.x, p.at.y});
     return made;
 }
 
