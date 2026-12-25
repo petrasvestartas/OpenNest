@@ -237,7 +237,7 @@ def solve(libraries, job_doc, solver, seed, work=0, seconds=0.0, settings=None):
         info["exact_fit"] = exact_fit(core, job, rotations, seed, time.process_time() - start, timed)
     job.need(core.on_nest_assemble(job.h))
     if tidy:
-        t = Tidy(C.sizeof(Tidy), 0, 1, 0, 0.0, 0.0, 0.0, 0.0)
+        t = Tidy(C.sizeof(Tidy), 0, 1, 6, 0.0, 0.0, 0.0, 0.0)
         job.need(core.on_nest_tidy(job.h, C.byref(t), turns, None))
     return job.result(), info
 

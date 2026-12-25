@@ -41,7 +41,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 14; }
+ON_API int on_core_version(void) { return 15; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -877,6 +877,7 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
         s.gap = settings->gap; s.edge_gap = settings->edge_gap; s.tolerance = settings->tolerance;
         s.passes = settings->passes; s.pairs = settings->pairs != 0; s.work = settings->work;
         s.solid_parts = (settings->reserved & 1) != 0;
+        s.fill = static_cast<TidyFill>((settings->reserved >> 1) & 3);
         const TidyReport r = job->tidy(s, rotations);
         if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
         return r.moved;

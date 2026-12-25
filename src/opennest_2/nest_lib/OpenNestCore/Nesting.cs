@@ -32,7 +32,7 @@ namespace OpenNestCore
     // Solve blocks; Stop may come from another thread. Every solver runs one nest at a time in a process.
     public sealed class Nesting
     {
-        private const int CORE_VERSION = 14;       // the first on_core_version with everything used here
+        private const int CORE_VERSION = 15;       // the first on_core_version with everything used here
 
         // Distance between parts.
         public double Spacing;
@@ -145,7 +145,7 @@ namespace OpenNestCore
                             if (ExactFit && !_stop && !(solver == Solver.Collision && Fit == 1) && Require(job, CoreNative.on_nest_exact_fit(job, 0, ref fit, SolverSettings.ExactFitSeconds(clock.Elapsed.TotalSeconds))) == 1)
                                 overlaps = 0;
                             Require(job, CoreNative.on_nest_assemble(job));
-                            var tidy = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1 };
+                            var tidy = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1, reserved = CoreNative.TidySettings.Fill((int)Order) };
                             // on_nest_tidy knows no "leave holes empty"
                             if (Tidy && !_stop && (UseHoles || _parts.All(p => p.Rings.Length == 1))) Require(job, CoreNative.on_nest_tidy(job, ref tidy, steps, IntPtr.Zero));
                         }

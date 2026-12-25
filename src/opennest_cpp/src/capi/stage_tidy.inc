@@ -3,14 +3,15 @@
 #include "solve.h"
 #include "../../../opennest_core/tidy_layout.h"
 #include <chrono>
+#include <set>
 
 namespace nfp_capi {
 using namespace nest;
 
 namespace {
 
-// The finish on the layout in the output arrays. seconds > 0: it ends after that time.
-void tidyOutputs(const Job& job, const NfpParams* params, const Layout& out, double seconds = 0) {
+// The finish on the layout in the output arrays. seconds > 0: it ends after that time. Returns the copies placed.
+int tidyOutputs(const Job& job, const NfpParams* params, const Layout& out, double seconds = 0) {
     constexpr double kRad = kRadPerDegree;
     const double *part_at = job.part_xy, *part_hole_at = job.part_hole_xy, *sheet_at = job.sheet_xy, *sheet_hole_at = job.sheet_hole_xy;
     const int *part_hole_size = job.part_hole_vertex_counts, *sheet_hole_size = job.sheet_hole_vertex_counts;
@@ -47,9 +48,14 @@ void tidyOutputs(const Job& job, const NfpParams* params, const Layout& out, dou
     settings.edge_gap = std::max(0.0, params->sheetSpacing);
     settings.stopped = [] { return g_cancel.load(); };      // nfp_cancel ends the finish too
     settings.seconds = seconds;
+    settings.fill = on_core::TidyFill::any;                 // the finish only runs without an order of the parts
     const std::vector<on_core::TidyCopy> before = copies;
     on_core::tidy_layout(groups, sheets, copies, settings);
+    std::set<int> used;
+    int placed = 0;
     for (size_t k = 0; k < copies.size(); k++) {
+        out.sheet_id[k] = copies[k].sheet;
+        if (copies[k].sheet >= 0) { used.insert(copies[k].sheet); placed++; }
         if (copies[k].angle == before[k].angle && copies[k].tx == before[k].tx && copies[k].ty == before[k].ty) continue;
         double degrees = std::fmod(copies[k].angle / kRad, 360.0);
         // whole steps of the part come out as whole numbers again
@@ -62,6 +68,8 @@ void tidyOutputs(const Job& job, const NfpParams* params, const Layout& out, dou
         out.tx[k] = copies[k].tx;
         out.ty[k] = copies[k].ty;
     }
+    if (out.n_sheets) *out.n_sheets = static_cast<int>(used.size());
+    return placed;
 }
 
 } // namespace
@@ -78,7 +86,7 @@ int tidySolve(const Job& job, const NfpParams* params, const NfpOptions* options
         seconds = std::min(1.0, params->timeBudgetSecs + 0.5 - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
     if (rc > 0 && !g_cancel.load() && params->mode != 0 && plain.inputOrder == 0 && job.part_quantities && out.tx && out.ty && out.angle && out.sheet_id &&
         (params->timeBudgetSecs <= 0 || seconds > 0.05))
-        tidyOutputs(job, params, out, seconds);
+        return tidyOutputs(job, params, out, seconds);
     return rc;
 }
 

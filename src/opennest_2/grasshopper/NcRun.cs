@@ -23,6 +23,7 @@ namespace opennest_2
         private readonly Stopwatch _clock = new Stopwatch();
         private CoreNative.ConstructiveSettings _settings;
         protected override int TidyRotations { get { return Math.Max(1, _settings.rotations); } }
+        protected override int InputOrder { get { return _settings.input_order; } }
         protected override bool FillHoles { get { return _settings.use_holes != 0; } }
         private Native.Parameters _parameters;
 

@@ -31,10 +31,13 @@ namespace opennest_2
         public int BatchCount { get; private set; }
         public bool BatchMode { get { return BatchCount > 1; } }
 
-        // Loose parts of the finished layout are put where they touch most; sheets and used length stay.
+        // Loose parts of the finished layout are put where they touch most, then free places are filled from the sheet
+        // with the largest rest and that sheet is closed up.
         public bool Tidy = true;
         // Steps of a full turn for parts without their own number, 0 = any angle.
         protected abstract int TidyRotations { get; }
+        // Order of the parts the solve keeps: 0 off, 1 loose, 2 strict.
+        protected virtual int InputOrder { get { return 0; } }
         // False when the holes of parts stay empty.
         protected abstract bool FillHoles { get; }
         // on_nest_tidy knows no "leave holes empty" and would put loose parts into them.
@@ -146,7 +149,14 @@ namespace opennest_2
         {
             UnplacedCount = _job.Assemble();
             _finishing = true;
-            try { if (MayTidy) TidyMoved = _job.Tidy(TidyRotations); }
+            try
+            {
+                if (MayTidy)
+                {
+                    TidyMoved = _job.Tidy(TidyRotations, InputOrder);
+                    UnplacedCount = _job.Result().Count(c => c.sheet < 0);
+                }
+            }
             finally { _finishing = false; }
             _finished = true;
         }
