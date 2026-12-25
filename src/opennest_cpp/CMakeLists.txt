@@ -42,8 +42,6 @@ set(NEST_SOURCES
     src/ClipperUtil.h
     src/ConvexDecomp.h
     src/OuterSimplify.h
-    src/MinkowskiConvolution.h
-    src/MinkowskiConvolution.cpp
     src/NfpWorker.h
     src/NfpWorker.cpp
     src/Random.h
@@ -55,12 +53,6 @@ set(NEST_SOURCES
     src/NestingContext.cpp
 )
 
-# --- Boost.Polygon (minimal vendored subset: polygon + config, ~2 MB) ---
-# Backs MinkowskiConvolution (NFP engine), matching deepnest-next / minkowski.dll.
-# Override with -DBOOST_MIN_INCLUDE_DIR=<path> to point at a full Boost install.
-set(BOOST_MIN_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/boost_min"
-    CACHE PATH "Boost.Polygon include root")
-
 # --- Nest static library ---
 set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core")
 set(ON_CORE_RINGS ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp)   # the engine uses these itself
@@ -69,7 +61,6 @@ target_include_directories(nest_lib
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src
     PRIVATE
-        ${BOOST_MIN_INCLUDE_DIR}
         ${ON_CORE_DIR}
 )
 target_link_libraries(nest_lib PUBLIC Clipper2)
@@ -152,7 +143,7 @@ if(NFP_BUILD_TESTS)
         src/capi/stage_thin_outlines.inc src/capi/stage_blocks.inc src/capi/stage_simplified_search.inc)
     set_source_files_properties(${NFP_CAPI_PARTS} PROPERTIES LANGUAGE CXX)
     add_library(nfp_capi_parts OBJECT ${NFP_CAPI_PARTS})
-    target_include_directories(nfp_capi_parts PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/third_party/boost_min)
+    target_include_directories(nfp_capi_parts PRIVATE ${CMAKE_SOURCE_DIR}/src)
     if(MSVC)
         target_compile_definitions(nfp_capi_parts PRIVATE _USE_MATH_DEFINES)
         target_compile_options(nfp_capi_parts PRIVATE /W3 /wd4244 /wd4267 /wd4305)

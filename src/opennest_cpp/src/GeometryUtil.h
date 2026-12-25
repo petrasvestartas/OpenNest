@@ -29,8 +29,8 @@ public:
 };
 
 /// Geometry utilities used by the engine. (The JS-port orbital-NFP method that used to
-/// live here was never wired in — the engine computes NFPs via Minkowski convolution
-/// (Boost.Polygon) and Clipper2 MinkowskiSum — and was removed as dead code.)
+/// live here was never wired in — the engine computes NFPs via Clipper2
+/// MinkowskiSum — and was removed as dead code.)
 class GeometryUtil {
 public:
     static constexpr double TOL = 1e-9;

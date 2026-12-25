@@ -8,6 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Boost is no longer part of OpenNest. Layouts of Constructive with parts in holes can differ slightly. The first mode of the NFP engine
+  (`mode=0` in compas_nest) no longer misses some holes that a part fits into; its layouts can differ slightly too.
+- Fixed: with exact outlines, `mode=0` left out points of finely drawn curves, so parts could overlap by up to about 0.01.
 - Fixed: on a round or curved sheet with an Offset or a Spacing, OpenNestConstructive stopped with "degenerate integer polygon outer ring"
   and OpenNestCollision did not start its first round for minutes. A sheet hole far smaller than a hair no longer stops Constructive either.
 - Changed: a sheet that is smaller than the `Offset` of Sheets or Sheets (Surfaces), or than half the `Spacing` of OpenNest1 and the Rhino

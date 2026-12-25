@@ -1,6 +1,5 @@
 #include "constructive.hpp"
 #include "clipper2/clipper.h"
-#include <boost/polygon/polygon.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -185,6 +184,76 @@ Paths64 triangulate_simple(Path64 ring) {
     if(ring.size()==3)triangles.push_back(ring);
     return triangles;
 }
+// An edge of a ring from its left end `a` to its right end `b`; sign +1 when the ring runs from `a` to `b`.
+struct SweepEdge {Point64 a,b;int sign;};
+// Height of an edge at a whole x, rounded down (side -1) or up (side +1). Exact: the division only gives the first guess.
+I edge_height(const SweepEdge& e,I x,int side) {
+    if(x==e.a.x)return e.a.y;
+    if(x==e.b.x)return e.b.y;
+    I y=e.a.y+static_cast<I>(std::llround(static_cast<long double>(x-e.a.x)*(e.b.y-e.a.y)/(e.b.x-e.a.x)));
+    while(orient(e.a,e.b,{x,y})*side<0)y+=side;
+    while(orient(e.a,e.b,{x,y-side})*side>=0)y-=side;
+    return y;
+}
+}
+// Cuts the area inside rings (holes run the other way round) into convex pieces with a vertical cut at every vertex. A
+// cut that meets an edge between two grid points is rounded away from the material: the pieces cover all of it and at
+// most one grid unit more. Rings may touch. Where they cross, the strip between two cuts is covered by one larger piece.
+Paths64 trapezoids(const Paths64& rings) {
+    std::vector<SweepEdge> edges;std::vector<I> cuts;
+    for(const auto& ring:rings)for(size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
+        const auto a=ring[j],b=ring[i];
+        cuts.push_back(a.x);
+        if(a.x<b.x)edges.push_back({a,b,1});else if(a.x>b.x)edges.push_back({b,a,-1});
+    }
+    std::sort(cuts.begin(),cuts.end());cuts.erase(std::unique(cuts.begin(),cuts.end()),cuts.end());
+    std::stable_sort(edges.begin(),edges.end(),[](const auto& e,const auto& f){return e.a.x<f.a.x;});
+    Paths64 out;
+    auto emit=[&](Path64 corners){corners=hull(std::move(corners));if(corners.size()>=3)out.push_back(std::move(corners));};
+    struct Strip {size_t low,high;I x;}; // the material between two edges, from x on
+    auto finish=[&](const Strip& s,I x) {
+        Path64 corners;
+        for(I at:{s.x,x}){corners.emplace_back(at,edge_height(edges[s.low],at,-1));corners.emplace_back(at,edge_height(edges[s.high],at,1));}
+        emit(std::move(corners));
+    };
+    std::vector<Strip> open,next;std::vector<size_t> active;std::vector<std::pair<long double,size_t>> order;
+    size_t entering=0;
+    for(size_t k=0;k+1<cuts.size();++k) {
+        const I x0=cuts[k],x1=cuts[k+1];
+        active.erase(std::remove_if(active.begin(),active.end(),[&](size_t e){return edges[e].b.x<=x0;}),active.end());
+        for(;entering<edges.size()&&edges[entering].a.x<=x0;++entering)active.push_back(entering);
+        order.clear();next.clear();
+        for(size_t e:active) {
+            const auto& [a,b,sign]=edges[e];
+            order.emplace_back(a.y+(x0-a.x+(x1-x0)*0.5L)*(b.y-a.y)/(b.x-a.x),e);
+        }
+        std::sort(order.begin(),order.end());
+        // A strip of material ends where as many edges of either sense lie below: nothing lies between two strips.
+        int winding=0;
+        for(size_t i=0,first=0;i<order.size();++i) {
+            winding+=edges[order[i].second].sign;
+            if(winding)continue;
+            bool ordered=true; // the edges do not cross inside the strip
+            for(size_t j=first;j<i;++j)for(I x:{x0,x1})
+                ordered=ordered&&edge_height(edges[order[j].second],x,1)<=edge_height(edges[order[j+1].second],x,-1);
+            if(ordered)next.push_back({order[first].second,order[i].second,x0});
+            else {
+                Path64 corners;
+                for(size_t j=first;j<=i;++j)for(I x:{x0,x1})for(int side:{-1,1})corners.emplace_back(x,edge_height(edges[order[j].second],x,side));
+                emit(std::move(corners));
+            }
+            first=i+1;
+        }
+        for(const auto& s:open) {
+            auto same=std::find_if(next.begin(),next.end(),[&](const Strip& n){return n.low==s.low&&n.high==s.high;});
+            if(same!=next.end())same->x=s.x;else finish(s,x0);
+        }
+        open.swap(next);
+    }
+    for(const auto& s:open)finish(s,cuts.back());
+    return out;
+}
+namespace {
 Path64 convex_difference(const Path64& a,const Path64& original_b) {
     Path64 b=original_b;for(auto& p:b){p.x=-p.x;p.y=-p.y;}
     auto lowest=[](const Path64& p){return static_cast<size_t>(std::min_element(p.begin(),p.end(),
@@ -361,6 +430,13 @@ struct IntegerShape {
             min_y=std::min(min_y,q.y);max_y=std::max(max_y,q.y);
         }
     }
+    // Convex pieces of the bulk outline without these holes (clockwise rings).
+    Paths64 cut(Paths64 rings) const {
+        // Separate outlines overlap where each was simplified outward on its own.
+        const auto outline=bulk.size()>1?Union(bulk,FillRule::NonZero):bulk;
+        rings.insert(rings.end(),outline.begin(),outline.end());
+        return merge_convex(trapezoids(rings));
+    }
     const Paths64& pieces() const {
         std::call_once(decompose_once,[this] {
             if(bulk.size()==1) {
@@ -370,23 +446,7 @@ struct IntegerShape {
                 auto triangles=triangulate_simple(r);
                 if(!triangles.empty()){convex=merge_convex(std::move(triangles));return;}
             }
-            namespace bp=boost::polygon;
-            bp::polygon_set_data<I> set;
-            for(const auto& ring:bulk) {
-                std::vector<bp::point_data<I>> pts;
-                for(auto p:ring) pts.emplace_back(p.x,p.y);
-                bp::polygon_data<I> poly; bp::set_points(poly,pts.begin(),pts.end());
-                set.insert(poly,twice_area(ring)<0);
-            }
-            std::vector<bp::polygon_data<I>> trapezoids;
-            set.get_trapezoids(trapezoids);
-            for(const auto& polygon:trapezoids) {
-                Path64 p;
-                for(auto i=bp::begin_points(polygon);i!=bp::end_points(polygon);++i)
-                    p.emplace_back(bp::x(*i),bp::y(*i));
-                p=hull(std::move(p)); if(p.size()>=3) convex.push_back(std::move(p));
-            }
-            convex=merge_convex(std::move(convex));
+            convex=cut({});
         });
         return convex;
     }
@@ -395,15 +455,7 @@ struct IntegerShape {
     // and against the parts that already lie in the hole.
     const Paths64& hollow_pieces() const {
         std::call_once(hollow_once,[this] {
-            namespace bp=boost::polygon;
-            bp::polygon_set_data<I> set;
-            auto insert=[&set](const Path64& ring,bool hole) {
-                std::vector<bp::point_data<I>> pts;
-                for(auto p:ring) pts.emplace_back(p.x,p.y);
-                bp::polygon_data<I> poly; bp::set_points(poly,pts.begin(),pts.end());
-                set.insert(poly,hole);
-            };
-            for(const auto& ring:bulk)insert(ring,twice_area(ring)<0);
+            Paths64 holes;
             for(size_t index:open_holes) {
                 // A hole with many points is cut out as a simpler ring inside it that keeps its notches and
                 // curves, like the outlines: the no-fit polygon costs by the number of convex pieces.
@@ -417,17 +469,10 @@ struct IntegerShape {
                         !has_area(Difference(cleaned,Paths64{exact},FillRule::NonZero));
                     if(use)inner=std::move(cleaned.front());
                 }
-                insert(use?inner:hole,true);
+                holes.push_back(use?std::move(inner):hole);
+                if(twice_area(holes.back())>0)std::reverse(holes.back().begin(),holes.back().end());
             }
-            std::vector<bp::polygon_data<I>> trapezoids;
-            set.get_trapezoids(trapezoids);
-            for(const auto& polygon:trapezoids) {
-                Path64 p;
-                for(auto i=bp::begin_points(polygon);i!=bp::end_points(polygon);++i)
-                    p.emplace_back(bp::x(*i),bp::y(*i));
-                p=hull(std::move(p)); if(p.size()>=3) hollow.push_back(std::move(p));
-            }
-            hollow=merge_convex(std::move(hollow));
+            hollow=cut(std::move(holes));
         });
         return hollow;
     }

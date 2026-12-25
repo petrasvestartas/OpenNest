@@ -15,7 +15,7 @@ For developers who build OpenNest from source or contribute to it. A short versi
 >
 > You need the SDK even though most targets are `net7.0` / `net48`: Grasshopper 2 is `net8.0`. Building the `net48` target on Windows works because the projects set `EnableWindowsTargeting=true`.
 
-All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 and a minimal Boost.Polygon subset in `src/opennest_cpp` (`nest_constructive` uses the same Clipper2 and Boost files, `opennest_job` the same Clipper2), pocketfft in `src/nest_spectral_cpp`.
+All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 in `src/opennest_cpp` (`nest_constructive` and `opennest_job` use the same files), pocketfft in `src/nest_spectral_cpp`.
 
 ## 2. How the code is organised
 
@@ -35,7 +35,7 @@ do not change or remove existing ones.
 
 | Folder | Builds / contains |
 |---|---|
-| `src/opennest_cpp` | `nfp_nest.dll` — NFP/SVGnest GA engine. Vendored Clipper2 (static) + a minimal Boost.Polygon subset. C++17. The C ABI is in `src/capi/nfp_nest_capi.{h,cpp}`. |
+| `src/opennest_cpp` | `nfp_nest.dll` — NFP/SVGnest GA engine. Vendored Clipper2 (static). C++17. The C ABI is in `src/capi/nfp_nest_capi.{h,cpp}`. |
 | `src/nest_physics_cpp` | `nest_physics.dll` — physics/overlap-relaxation (collision) solver. Header-only, threads only, no external deps. C++20. C ABI in `nest_physics_capi.{h,cpp}`. |
 | `src/nest_spectral_cpp` | `nest_spectral.dll` — 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). Vendored header-only pocketfft; CPU by default, optional cuFFT backend with `-DNEST_SPECTRAL_CUDA=ON`. C++17. C ABI in `nest_spectral_capi.{h,cpp}`. |
 | `src/nest_constructive_cpp` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNestConstructive` component). C++17. C ABI in `include/nest_constructive.h`. |
@@ -125,7 +125,7 @@ cmake --build build/physics --target nest_physics -j2  # build/physics/nest_phys
 
 > **Optional flags**
 >
-> `nfp_nest` vendors a minimal Boost.Polygon at `src/opennest_cpp/third_party/boost_min`; override it with `-DBOOST_MIN_INCLUDE_DIR=<dir>` to point at a full Boost install. `nest_physics` can additionally build a standalone CLI with `-DNEST_PHYSICS_BUILD_CLI=ON`. `nest_spectral` builds CPU-only by default; `-DNEST_SPECTRAL_CUDA=ON` adds the cuFFT backend (needs the CUDA toolkit to build, but not to run — the DLL still loads and falls back to the CPU path on machines without a GPU).
+> `nest_physics` can additionally build a standalone CLI with `-DNEST_PHYSICS_BUILD_CLI=ON`. `nest_spectral` builds CPU-only by default; `-DNEST_SPECTRAL_CUDA=ON` adds the cuFFT backend (needs the CUDA toolkit to build, but not to run — the DLL still loads and falls back to the CPU path on machines without a GPU).
 
 ## 4. Build the managed plug-ins
 

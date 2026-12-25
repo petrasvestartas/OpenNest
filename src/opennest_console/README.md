@@ -6,7 +6,7 @@ their C ABIs (`nest_spectral`, 3D mesh packing, and `nest_constructive` are not 
 | Workflow | Native DLL | C entry | Algorithm |
 |---|---|---|---|
 | **OpenNestCollision** | `nest_physics.dll` | `np_nest` | penetration-depth overlap relaxation |
-| **OpenNest2** | `nfp_nest.dll` | `nfp_nest` | Boost.Polygon no-fit-polygon + genetic algorithm |
+| **OpenNest2** | `nfp_nest.dll` | `nfp_nest` | no-fit polygon + genetic algorithm |
 
 It reuses the exact P/Invoke wrappers the Grasshopper plugin uses
 (`opennest_2/nest_lib/NfpNestWrapper`, `.../NestPhysicsWrapper`) so the C-ABI contract has one source of truth.

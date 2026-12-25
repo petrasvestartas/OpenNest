@@ -3,7 +3,7 @@
 **Four** native C++ nesting engines, plus the managed plug‑ins that call them through P/Invoke.
 Everything builds from source, **cross‑platform** — Windows (x64) and macOS
 (universal: Intel `x86_64` + Apple Silicon `arm64`). Every engine is self‑contained (no external
-dependencies — Clipper2 and a minimal Boost.Polygon subset are vendored in `opennest_cpp`,
+dependencies — Clipper2 is vendored in `opennest_cpp`,
 pocketfft in `nest_spectral_cpp`).
 
 | Folder | What it does | Output |

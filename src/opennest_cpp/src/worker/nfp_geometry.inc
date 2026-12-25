@@ -244,8 +244,7 @@ namespace {
     /// for which B lies inside C. B + t is inside C exactly when one vertex of it is (t in C - b0)
     /// and the two OUTLINES do not cross, and the translations at which they cross are the boundary
     /// sweep of C with -B. So, in reference-point coordinates, IFP = C minus (sweep + B[0]).
-    /// One Clipper sweep and one difference; replaces the Boost.Polygon convolution of a frame with
-    /// C as its hole, which could crash on near-degenerate input (see tests).
+    /// One Clipper sweep and one difference.
     std::vector<std::shared_ptr<NFP>> clipperInnerFit(const NFP& C, const NFP& B, double slack = 0) {
         const double scale = 10000000;
         std::vector<std::shared_ptr<NFP>> out;
@@ -306,19 +305,6 @@ namespace {
             if (worst <= 1e-13 * size) break;
         }
         if (std::hypot(x - px, y - py) <= 4 * slack) { px = x; py = y; }
-    }
-    /// Brunn-Minkowski plausibility of an OUTER pair NFP: A (+) (-B) of two connected shapes is one
-    /// region of area >= (sqrt|A| + sqrt|B|)^2. The Boost convolution used for parts WITH holes
-    /// (Process2) occasionally returns a degenerate sliver instead (measured: a 35-vertex plate with
-    /// 11 slit/sliver holes @177.59 deg vs a small part @180 deg gave a 15-point blob far from A ->
-    /// the engine placed the small part ON the plate, 110320 mm^2 overlap). Such a result must
-    /// never be trusted.
-    bool outerNfpPlausible(const std::vector<std::shared_ptr<NFP>>& nfp, const NFP& A, const NFP& B) {
-        if (nfp.empty() || !nfp.front() || nfp.front()->length() < 3) return false;
-        const double aA = std::fabs(GeometryUtil::polygonArea(A));
-        const double aB = std::fabs(GeometryUtil::polygonArea(B));
-        const double lb = (std::sqrt(aA) + std::sqrt(aB)) * (std::sqrt(aA) + std::sqrt(aB));
-        return std::fabs(GeometryUtil::polygonArea(*nfp.front())) >= 0.98 * lb;
     }
 
 } // namespace

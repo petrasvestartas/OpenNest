@@ -26,7 +26,6 @@ src/opennest_2/bin/
 # External dependencies
 **nest_cpp/external/**
 !**/nest_cpp/external/clipper2/**
-**/nest_cpp/external/boost/**
 
 # Executables
 *.exe

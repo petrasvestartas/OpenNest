@@ -11,7 +11,6 @@ void NestingContext::StartNest() {
     NestingEngine::Config = config;
     Nest.ga.reset();
     Nest.nests.clear();
-    Nest.background.cacheProcess.clear();
     Nest.background.sourceGeom.clear();
     Nest.background.sourcePieces.clear();
     Nest.background.sourceSymmetry.clear();

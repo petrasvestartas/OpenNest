@@ -144,7 +144,7 @@ NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestC
     // exactly like C# simplifyFunction (minus the optimization), giving no overlap at spacing 0.
     // Exact NFP mode: nest the full-resolution part (no vertex reduction, no dilation). The NFP then
     // guarantees non-collision directly and parts pack touching (no gap, tightest) — at higher cost.
-    if (config.exactNfp && !config.faithful) {
+    if (config.exactNfp) {
         auto cleaned = cleanPolygon2(polygon, false);
         return cleaned.length() < 3 ? polygon : withoutSmallSteps(cleaned, inside, config.curveTolerance);
     }
@@ -167,8 +167,6 @@ NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestC
         if (simpleDP.length() > 0) simpleDP.Points.pop_back();
         simpleDP = cleanPolygon2(simpleDP);
         if (simpleDP.length() < 3) return cleanedEarly;
-
-        if (config.exactNfp) return cleanedEarly;
 
         // Conservative offset so the simplified outline encloses the original (no overlap at spacing 0).
         auto offsets = polygonOffsetDeepNest(simpleDP, inside ? -tolerance : tolerance);
@@ -642,8 +640,8 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
     NfpWorker::UseParallel = savedParallel;
     if (prof) {
         double ms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ptp).count();
-        std::fprintf(stderr, "  [gen] place(%zu cands parallel)=%.0fms  cacheKeys=%zu\n",
-                     datas.size(), ms, background.cacheProcess.size());
+        std::fprintf(stderr, "  [gen] place(%zu cands parallel)=%.0fms\n",
+                     datas.size(), ms);
     }
 
     // ---- Apply results serially (ResponseProcessor mutates ga->population + nests) ----
