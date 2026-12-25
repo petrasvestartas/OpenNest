@@ -304,6 +304,11 @@ namespace opennest_commands
                 leftOut = null;
             }
             if (leftOut != null) RhinoApp.WriteLine("OpenNest: " + leftOut);
+            if (leaving.Count > 0 && !sheetIds.Any(ids => ids.Any(id => id >= 0)))
+            {
+                RhinoApp.WriteLine("OpenNest: no part was placed, the last result stays.");
+                return Result.Nothing;
+            }
 
             // 7) BAKE into layers, preserving Rhino object data (UI thread, one undo record).
             uint undo = doc.BeginUndoRecord("OpenNest");
