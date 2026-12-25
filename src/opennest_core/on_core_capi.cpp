@@ -41,7 +41,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 13; }
+ON_API int on_core_version(void) { return 14; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -232,6 +232,21 @@ ON_API int on_sheets_as_needed(int sheet_count, const int* ring_counts, const in
     if (count > max_out) return -count;
     for (const SheetCopy& c : all) { *out_sheets++ = c.sheet; *out_moves++ = c.dx; *out_moves++ = c.dy; }
     return count;
+} catch (...) { return ON_ERR_SOLVE; }
+
+ON_API int on_usable_sheets(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, double margin, int* out_problem) try {
+    if (sheet_count < 1 || !ring_counts || !ring_sizes || !xy || !out_problem) return ON_ERR_INPUT;
+    int usable = 0;
+    for (int s = 0; s < sheet_count; s++) {
+        std::vector<std::vector<double>> rings;
+        for (int r = 0; r < ring_counts[s]; r++, xy += 2 * *ring_sizes++) {
+            if (*ring_sizes < 3) return ON_ERR_INPUT;
+            rings.emplace_back(xy, xy + 2 * *ring_sizes);
+        }
+        out_problem[s] = sheet_problem(rings, margin);
+        usable += out_problem[s] == 0;
+    }
+    return usable;
 } catch (...) { return ON_ERR_SOLVE; }
 
 ON_API int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz) try {

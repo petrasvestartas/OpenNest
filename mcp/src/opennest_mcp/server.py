@@ -252,8 +252,13 @@ def build_job(
     if need_sheets:
         if not job.sheets:
             raise JobError("There are no sheets. Give sheets, for example [{width: 1000, height: 500}], or name file_options.sheet_layer.")
-        if all(min(s.size) <= 2 * job.sheet_margin for s in job.sheets):
+        small = [i for i, s in enumerate(job.sheets) if s.polygon().buffer(-job.sheet_margin).is_empty]
+        if len(small) == len(job.sheets):
             raise JobError(f"A sheet_margin of {job.sheet_margin:g} leaves no room on the sheets. Lower it, or check the unit.")
+        for i in small:
+            job.sheets[i].too_small, job.sheets[i].as_needed = True, False
+        if small:
+            job.notes.append(f"Too small for a sheet_margin of {job.sheet_margin:g} and not used: sheet {', '.join(str(i + 1) for i in small)}.")
     if job.copies == 0:
         raise JobError("All parts have 0 copies.")
     return job

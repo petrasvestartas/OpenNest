@@ -97,6 +97,11 @@ CASES = {
     "one_rotation": ("num_rotations 1 turned parts without a limit of their own",
                      {**job([{"outer": rect(300, 200), "qty": 6, "rotations": 0}], rect(200, 1800), 1, 0.0, 0.0), "params": {"num_rotations": 1}},
                      (1, 2, 3), 6, 1e-3),
+    "sheet_too_small": ("one sheet too small for the margin failed the whole job; now it is left out and the others keep their numbers",
+                        {**job([{"outer": rect(100, 60), "qty": 5}], rect(200, 150), margin=20.0),
+                         "sheets": [{"id": "small", "count": 2, "outer": rect(30, 30)}, {"id": "a", "outer": rect(200, 150)},
+                                    {"id": "small too", "outer": rect(300, 37)}, {"id": "b", "count": 4, "outer": rect(200, 150)}]},
+                        (1, 2), 0, 1e-3),
     "one_rotation_fits": ("num_rotations 1: parts that fit as drawn are placed as drawn",
                           {**job([{"outer": rect(300, 200), "qty": 4, "rotations": 0}], rect(1300, 450), 1, 0.0, 0.0), "params": {"num_rotations": 1}},
                           (1, 2, 3), 0, 1e-3),
@@ -144,6 +149,8 @@ def check(name, binary, folder):
         on = sorted({p["sheet"] for p in placed})
         if res.get("n_sheets") != len(on) or res.get("sheets_used") != on:
             found.append(f"seed {seed}: parts lie on sheets {on}, the result says n_sheets {res.get('n_sheets')}, sheets_used {res.get('sheets_used')}")
+        if name == "sheet_too_small" and (res.get("sheets_not_used") != [0, 1, 3] or min(on) != 2 or max(on) > 7):
+            found.append(f"seed {seed}: sheets_not_used {res.get('sheets_not_used')}, parts lie on {on}")
         if required - len(placed) > may_miss:
             found.append(f"seed {seed}: {required - len(placed)} of {required} parts left out, {may_miss} allowed")
     return found

@@ -52,6 +52,7 @@ class Sheet:
     holes: list[Ring] = field(default_factory=list)
     as_needed: bool = False  # no number was given: as many as the parts need
     added: bool = False  # a copy of such a sheet, see Job.add_sheets
+    too_small: bool = False  # nothing is left inside the margin: the engines do not get it, and it keeps its number
 
     @property
     def size(self) -> tuple[float, float]:

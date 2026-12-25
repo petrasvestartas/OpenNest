@@ -24,6 +24,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Changed: `Rotations` in the Rhino command is a limit for every part and every engine: with n, parts only turn by steps of 360/n degrees. The new
   default 0 has no limit and gives the layouts of the old defaults. A script with a typed number gets the limit; before, NFP and Collision also used other angles.
   The angles of parts with a limit are exact, also in Grasshopper: before, Collision was off by a few millionths of a degree.
+- Changed: a sheet that is too small for the margin, or has a hole that cannot be grown by it, no longer stops the C# class `Nesting`, `nesting` in C++,
+  `opennest_job` and the MCP server. It is not used and named in the result, the other sheets keep their numbers. With no sheet left there is an error.
 - Rhino command: open curves, text and points that were picked but lie in no part are counted by kind and stay selected after the run, so that you find them. Before, there was only one number.
 - Rhino command: the new option `Unroll` lays paper models flat before nesting, with the curves and text drawn on them and with fold lines.
 

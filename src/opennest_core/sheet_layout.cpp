@@ -360,6 +360,12 @@ std::vector<SheetCopy> sheets_as_needed(const std::vector<std::vector<std::vecto
     return out;
 }
 
+int sheet_problem(const std::vector<std::vector<double>>& rings, double margin) {
+    for (size_t r = 0; margin > 0 && r < rings.size(); r++)
+        if (offset_ring({static_cast<int>(rings[r].size() / 2), rings[r].data()}, margin, r == 0, 0.0).size() < 6) return r == 0 ? 1 : 2;
+    return 0;
+}
+
 void overflow_row(const double* sheets_box, int count, const double* part_boxes, double* moves) {
     double gap = 1.0, x = 0.0, y = 0.0;
     if (sheets_box) {

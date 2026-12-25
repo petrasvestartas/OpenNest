@@ -115,6 +115,13 @@ def main():
         faults = check(layout)
         failed += bool(faults)
         print(f"{'FAIL' if faults else 'ok  '}  {layout['solver']:<13}{layout['name']:<9} sheets {layout['used']}, placed {layout['placed']}", *faults, sep="\n      " if faults else "")
+    for s in data["too_small"]:
+        rooms = [Polygon(ring(x)).buffer(TOL - 20) for x in s["sheets"]]
+        wanted = {1, 3} if s["counted"] else {1, 3, 4, 5}
+        ok = s["not_used"] == [0, 2] and set(s["on"]) == wanted and all(rooms[on].contains(Polygon(ring(o))) for on, o in zip(s["on"], s["outlines"]))
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  {s['solver']:<13}sheets too small for the margin are not used, the others keep their numbers"
+              + ("" if ok else f" {s['not_used']} {s['on']}"))
     for s in data["stopped"]:
         ok = s["ended"] and s["seconds"] < 10 and s["placed"] > 0 and "busy" in s["busy"]
         failed += not ok
