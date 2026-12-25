@@ -207,6 +207,37 @@ inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path
     }
 }
 
+/// The same sum from the sums of convex pieces. They are united in two steps, one piece of A with all of B first: all
+/// at once they cross each other too often. It rounds at every step: up to four grid units, not two. False when the pieces have more than four edges per edge of the convolution.
+inline bool sumOfPieces(const Path64& A, const Path64& B, size_t lines, Paths64& sum) {
+    std::vector<Path64> pieces[2];
+    size_t points[2] = {0, 0};
+    for (int s : {0, 1}) {
+        std::vector<Point> outline;
+        std::vector<std::vector<int>> parts;
+        for (const Point64& p : s ? B : A) outline.push_back({static_cast<double>(p.x), static_cast<double>(p.y)});
+        if (!convexdecomp::decompose(outline, parts)) return false;
+        for (const auto& part : parts) {
+            Path64 q;
+            for (int i : part) q.push_back((s ? B : A)[i]);
+            pieces[s].push_back(convexdecomp::hull(std::move(q)));
+            points[s] += part.size();
+        }
+    }
+    if (points[0] * pieces[1].size() + points[1] * pieces[0].size() > 4 * lines) return false;
+    std::vector<Paths64> regions;                   // each with holes of its own: two are always subject and clip
+    for (const Path64& a : pieces[0]) {
+        Paths64 one;
+        for (const Path64& b : pieces[1]) one.push_back(convexdecomp::minkowskiConvex(a, b));
+        regions.push_back(Clipper2Lib::Union(one, Clipper2Lib::FillRule::NonZero));
+    }
+    for (size_t step = 1; step < regions.size(); step *= 2)
+        for (size_t i = 0; i + step < regions.size(); i += 2 * step)
+            regions[i] = Clipper2Lib::Union(regions[i], regions[i + step], Clipper2Lib::FillRule::NonZero);
+    sum = std::move(regions[0]);
+    return true;
+}
+
 /// Sum of the filled outlines A and B: positive loops around it, negative ones around its pockets.
 /// False when an outline crosses or touches itself; then `sum` is left alone.
 inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
@@ -217,10 +248,11 @@ inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
         addVertexSumsOnBoundary(sum, A, B);
         return true;
     }
-    Clipper2Lib::Clipper64 c;
-    c.AddSubject(convolution(A, B));
-    Paths64 out;
-    if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, out)) return false;
+    const Paths64 loops = convolution(A, B);
+    size_t lines = 0;
+    for (const Path64& loop : loops) lines += loop.size();
+    Paths64 out;                                    // outlines that are notches all over cross themselves too often
+    if (lines < 6000 || !sumOfPieces(A, B, lines, out)) out = Clipper2Lib::Union(loops, Clipper2Lib::FillRule::NonZero);
     addVertexSumsOnBoundary(out, A, B);
     sum = std::move(out);
     return true;

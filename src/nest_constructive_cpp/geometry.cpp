@@ -798,13 +798,13 @@ struct Geometry::Impl {
         for(size_t i=0;i<obstacles.size();++i) {
             mix(static_cast<std::uint64_t>(obstacles[i].first));mix(static_cast<std::uint64_t>(obstacles[i].second.x));
             mix(static_cast<std::uint64_t>(obstacles[i].second.y));
-            if((i+1)%GROUP==0)keys.push_back(key);
+            if((i+1)%GROUP==0&&obstacles.size()>=2*GROUP)keys.push_back(key); // a few are united at once
         }
         size_t done=keys.size();
         while(done>0&&!mine->kept.count(keys[done-1]))--done;
         if(done>0)region=mine->kept.find(keys[done-1])->second;
         for(size_t i=done*GROUP;i<obstacles.size();) {
-            for(const size_t end=std::min(i+GROUP,obstacles.size());i<end;++i) {
+            for(const size_t end=i/GROUP<keys.size()?i+GROUP:obstacles.size();i<end;++i) {
                 auto pair=nfp(obstacles[i].first,moving,stop);if(!pair)return false;
                 auto shifted=translate(*pair,obstacles[i].second.x,obstacles[i].second.y);
                 region.insert(region.end(),shifted.begin(),shifted.end());
@@ -812,7 +812,7 @@ struct Geometry::Impl {
             if(stopped(stop))return false;
             // One region instead of overlapping ones: a point is then located quickly, and no inner vertex is proposed.
             region=Union(region,FillRule::NonZero);
-            if(i%GROUP==0) {
+            if(i%GROUP==0&&i/GROUP<=keys.size()) {
                 for(const auto& ring:region)mine->points+=ring.size();
                 if(mine->points>KEPT_POINTS){mine->kept.clear();mine->points=0;}
                 mine->kept.emplace(keys[i/GROUP-1],region);

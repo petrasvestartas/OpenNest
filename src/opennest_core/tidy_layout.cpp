@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <numeric>
 #include <tuple>
 #include <utility>
 
@@ -462,8 +463,10 @@ private:
         if (it != nfps_.end()) return it->second;
         const Shape &A = shapes_[a], &B = shapes_[b];
         for (const Path64& ring : A.slim) work_ += sum_work(ring.size(), B.pattern.size());
+        // Small shapes keep the plain sum: it is quick there, and its corners are the places the finish tries.
+        const size_t pairs = std::accumulate(A.slim.begin(), A.slim.end(), size_t(0), [](size_t n, const Path64& r) { return n + r.size(); }) * B.pattern.size();
         Paths64 all;
-        if (!nest::clipfast::minkowskiMaterial(A.slim, B.pattern, all)) {
+        if (pairs < 256 || !nest::clipfast::minkowskiMaterial(A.slim, B.pattern, all)) {
             for (const Path64& ring : A.slim) {
                 for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
                 all.push_back(TranslatePath(ring, -B.inner.x, -B.inner.y));
