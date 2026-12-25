@@ -1,6 +1,6 @@
 # Rhino command
 
-Type `OpenNest` in Rhino. Pick the sheets, press Enter, pick the parts with everything on them, press Enter.
+Type `OpenNest` in Rhino. Pick the sheets, press Enter (or only Enter, then type width and height of a sheet), pick the parts with everything on them, press Enter.
 
 <figure class="shot pair" markdown>
 [![Screenshot of Rhino: the command with its options, 50 parts being picked](img/command_pick.webp)](img/command_pick.webp){ target=_blank }
@@ -22,7 +22,7 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter, pick the parts with ever
 | Closed curve | A part without holes |
 | Anything inside a part: curves, text, hatches, points | Moves with the part |
 
-Sheets are picked first. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right; with Collision not when **Fit** is OneSheet.
+Sheets are picked first. A sheet given by its size is placed below everything in the file. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right; with Collision not when **Fit** is OneSheet.
 
 ## Options
 
@@ -34,7 +34,8 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 | --- | --- | --- |
 | **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. The solver also tries angles that line up a part's longest edge, but with 1 parts are not turned. The command has no limit per part; for a fixed grain direction use the Grasshopper component [Geometry](../components/geometry.md). |
 | **Placement** | Gravity | How parts are pulled together. Box: smallest bounding rectangle. Gravity: compact towards one side. Squeeze: smallest convex hull. BottomLeft: every part as far left as possible, then as low as possible. |
-| **Spacing** | 0 | Gap kept between placed parts and from the sheet edge (model units). |
+| **Spacing** | 0 | Gap kept between placed parts (model units). |
+| **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. |
 | **Seed** | 30 | Random seed (same seed = same result). |
 | **Iterations** | 10 | GA generations to evolve — the result tightens each generation. |
 | **Mutation** | 10 | GA mutation rate. |
@@ -48,7 +49,8 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 | Option | Default | Description |
 | --- | --- | --- |
 | **Rotations** | 3600 | Number of start angles; parts end at any angle. 1 = parts are not turned. |
-| **Spacing** | 0 | Gap kept between placed parts and from the sheet edge (model units). The same value as for NFP. |
+| **Spacing** | 0 | Gap kept between placed parts (model units). The same value as for NFP. |
+| **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. The same value as for NFP. |
 | **Seed** | 100 | Random seed; change it if a run spills to a second sheet. |
 | **Starts** | 1 | Multi‑start: run this many seeds and keep the densest. |
 | **Iterations** | 4000 | Relaxation rounds; higher packs tighter but is slower. |
@@ -63,7 +65,8 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 | --- | --- | --- |
 | **Rotations** | 8 | Even steps of 360/n degrees each part may turn. 1 = parts are not turned. |
 | **ExtraAngles** | Yes | Also line up parts drawn tilted, and tilt a part that fits the sheet in no other way. |
-| **Spacing** | 0 | Gap kept between placed parts and from the sheet edge (model units). The same value as for NFP. |
+| **Spacing** | 0 | Gap kept between placed parts (model units). The same value as for NFP. |
+| **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. The same value as for NFP. |
 | **Seed** | 100 | Another number gives another layout. |
 | **Seconds** | 10 | Time the solver may use; it uses all of it. |
 | **LayoutSearch** | Yes | Improve the best layout for most of the time. No: only build new layouts. |

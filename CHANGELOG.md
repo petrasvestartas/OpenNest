@@ -13,6 +13,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Changed: a sheet that is smaller than the `Offset` of Sheets or Sheets (Surfaces), or than half the `Spacing` of OpenNest1 and the Rhino
   command, is no longer nested at its full size. It is left out and a warning says so, also for a sheet with a hole that cannot be grown by
   the distance; the other sheets and offcuts are used. With no sheet left there is an error, also when `Copies` is empty.
+- Rhino command: press Enter without picking a sheet to type its width and height. New option `Margin`: the distance to the sheet edge, -1 = the same as `Spacing`.
 
 ## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the
