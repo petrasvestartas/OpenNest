@@ -102,7 +102,8 @@ def one(spec):
         folder = Path(spec["keep"])
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{spec['label']}_{spec['instance']}_{spec['seed']}.json").write_text(json.dumps({"job": job, "placements": placements}))
-    print("ROW " + json.dumps({**measure(job, placements), "cpu": round(cpu, 3), "layout": fingerprint(placements), "info": info}))
+    more = {k: job[k] for k in ("bound", "best") if k in job}
+    print("ROW " + json.dumps({**measure(job, placements), **more, "cpu": round(cpu, 3), "layout": fingerprint(placements), "info": info}))
 
 
 # ------------------------------------------------------------------------------------------------- running
@@ -357,6 +358,7 @@ def report(a, b, names, pairs, rows, v, lost, say=print):
     say(f"worst instance    {v['worst'][0]} {v['worst'][1]:+.2f}")
     say(f"invalid layouts   A {count('a', 'valid')}, B {count('b', 'valid')} of {len(rows['a'])};  parts left out in A {count('a', 'complete')}, B {count('b', 'complete')}")
     say(f"processor time    A {cpu['a']:.0f} s, B {cpu['b']:.0f} s, B/A per instance {math.exp(st.fmean(ratios)):.3f};  same layout {equal} of {len(rows['a'])}")
+    few_table(rows["a"] + rows["b"], say)
     for text in lost[:8]:
         say("  " + text)
     say(f"verdict           {v['verdict']}" + (f" ({v['why']})" if v["why"] else ""))
@@ -405,9 +407,27 @@ def sparrow(runner, binary, instances, seeds, cpus, tol):
                 print_row(row)
 
 
+def few_table(rows, say=print):
+    """Jobs of a few parts a sheet: sheets used, how many above the lower bound, share of the seeds with the best known number.
+    A layout that is not valid or leaves parts out never counts as reached. Not part of the verdict."""
+    rows = [r for r in rows if "bound" in r]
+    if not rows:
+        return
+    known = {i["name"]: i["best"] for i in bench_jobs.sets()["instances"] if "best" in i}      # may be smaller than when the rows were made
+    good = lambda r: r["valid"] and r["complete"]
+    say(f"\n{'few parts a sheet':22s} {'engine':14s} {'budget':>8s} {'sheets':>7s} {'bound':>5s} {'above':>6s} {'best':>4s} {'reached':>8s}")
+    for key in sorted({(r["instance"], r["label"], r["budget"]) for r in rows}, key=lambda k: (k[0], k[1], float(k[2].split()[0]))):
+        g = [r for r in rows if (r["instance"], r["label"], r["budget"]) == key]
+        best = min([known.get(key[0], g[0]["best"])] + [r["sheets"] for r in rows if r["instance"] == key[0] and good(r)])
+        whole = [r["sheets"] for r in g if good(r)]
+        mean = st.fmean(whole) if whole else math.nan
+        say(f"{key[0]:22s} {key[1]:14s} {key[2]:>8s} {mean:7.2f} {g[0]['bound']:5d} {mean - g[0]['bound']:+6.2f} {best:4d} "
+            f"{sum(n == best for n in whole):4d}/{len(g)}" + (f"  {len(g) - len(whole)} not valid or incomplete" if len(whole) < len(g) else ""))
+
+
 def print_row(r):
     print(f"{r['label']:14s} {r['solver']:12s} {r['instance']:20s} {r['budget']:>8s} seed {r['seed']:<3d} {r['filled']:6.2f} %  sheets {r['sheets']}  "
-          f"{r['placed']}/{r['parts']}  CPU {r['cpu']:.1f} s  {'ok' if r['valid'] else 'NOT VALID ' + ', '.join(r['violations'])}"
+          f"{r['placed']}/{r['parts']}  " + (f"bound {r['bound']} best {r['best']}  " if "bound" in r else "") + f"CPU {r['cpu']:.1f} s  {'ok' if r['valid'] else 'NOT VALID ' + ', '.join(r['violations'])}"
           f"{' ' + r['info']['error'] if 'error' in r['info'] else ''}", flush=True)
 
 
@@ -436,6 +456,7 @@ def table(files):
                          + (f" {left} incomplete" if left else "") if g else "-")
         print(f"| {n} | " + " | ".join(cells) + " |")
     print("| **mean** | " + " | ".join(f"**{st.fmean(means[c]):.2f}** ({len(means[c])})" if means[c] else "-" for c in columns) + " |")
+    few_table([r for r in rows if "bound" in r])
 
 
 # ---------------------------------------------------------------------------------------------------- main
@@ -454,7 +475,7 @@ def main():
     def command(name, text, out=False):
         s = sub.add_parser(name, help=text, description=text)
         s.add_argument("--data", default=DATA, help="folder of the instances (default OPENNEST_BENCH_DATA, else build/bench_data)")
-        s.add_argument("--instances", help="dev, strips, sheets, held, slow, quick, or names (default dev)")
+        s.add_argument("--instances", help="dev, strips, sheets, held, slow, quick, few, few_held, or names (default dev)")
         s.add_argument("--jobs", type=int, default=2, help="solves at the same time, one core each (default 2)")
         s.add_argument("--max-wall", type=float, default=900, help="seconds after which a solve counts as failed")
         s.add_argument("--out", required=out, help="file for the rows; runs that are in it are not repeated")
@@ -520,8 +541,11 @@ def main():
         engines = [Engine(a.label or s, a.lib, s, a.set, a.env) for s in a.solver.split(",")]
         todo = [(e, i["name"], seed, a.work, cpu) for cpu in ([float(x) for x in a.cpu.split(",")] if a.cpu else [None]) for seed in numbers(a.seeds)
                 for i in instances for e in engines]
+        rows = []
         for row in runner.pool.map(lambda x: runner.budgeted(*x), todo):
             print_row(row)
+            rows.append(row)
+        few_table(rows)
     else:
         sparrow(runner, a.bin, instances, numbers(a.seeds), [float(x) for x in a.cpu.split(",")], a.tol)
     return 0

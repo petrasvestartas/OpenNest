@@ -9,6 +9,8 @@ import math
 import urllib.request
 from pathlib import Path
 
+import few_jobs
+
 HERE = Path(__file__).resolve().parent
 HEIGHT = 1000.0
 
@@ -18,10 +20,11 @@ def sets():
 
 
 def select(names):
-    """dev, held, slow, strips, sheets (the parts of dev), quick, or names separated by commas."""
+    """dev, held, slow, strips, sheets (the parts of dev), quick, few, few_held, or names separated by commas."""
     everything = sets()["instances"]
     dev = [i for i in everything if i["set"] == "dev"]
     groups = {"dev": dev, "held": [i for i in everything if i["set"] == "held"], "slow": [i for i in everything if i["set"] == "slow"],
+              "few": [i for i in everything if i["set"] == "few"], "few_held": [i for i in everything if i["set"] == "few_held"],
               "strips": [i for i in dev if i["kind"] == "strip"],
               "sheets": [i for i in dev if i["kind"] != "strip"], "quick": [i for i in dev if i["name"] in QUICK]}
     by_name, out = {i["name"]: i for i in everything}, []
@@ -40,7 +43,10 @@ def fetch(folder, instances):
     sources = sets()["sources"]
     for i in instances:
         path, s = file_of(folder, i), sources[i["source"]]
-        if not path.exists():
+        if "repo" not in s:                                          # made by few_jobs.py, or a file that is only on this computer
+            if "sha256" in i and (not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != i["sha256"]):
+                raise SystemExit(f"{i['name']} needs the local file {path}: {s['note']}")
+        elif not path.exists():
             url = f"{s['repo'].replace('github.com', 'raw.githubusercontent.com')}/{s['commit']}/{s['folder']}/{i['file']}"
             path.parent.mkdir(parents=True, exist_ok=True)
             data = urllib.request.urlopen(url, timeout=60).read()
@@ -162,10 +168,33 @@ def jp2(text, _):
     return parts, [{"count": enough(parts, rect(w, h)), "outer": rect(w, h), "holes": []}], 0.0, 0.0
 
 
+def plates(d, i):
+    """Flat plates of a timber or cardboard model at its real size, numbers `take` of the list, largest first."""
+    first, last = i["take"]
+    parts = [{"id": k, "qty": i.get("copies", 1), "rotations": 0, "outer": clean(p["outer"]), "holes": [clean(h, False) for h in p["holes"]]}
+             for k, p in enumerate(d[i["model"]][first:last])]
+    sheet = rect(few_jobs.W, few_jobs.H)
+    return parts, [{"count": enough(parts, sheet), "outer": sheet, "holes": []}], i["spacing"], 0.0
+
+
+def generated(_, i):
+    parts, sheet, spacing, _ = few_jobs.make(i)
+    return parts, [{"count": enough(parts, sheet), "outer": sheet, "holes": []}], spacing, 0.0
+
+
+def few(job, instance):
+    """Jobs of a few parts a sheet also say how many sheets the area needs, and the smallest number that is known to suffice."""
+    if instance["set"].startswith("few"):
+        sheet, = job["sheets"]
+        job["bound"] = math.ceil(sum(part_area(p) * p["qty"] for p in job["parts"]) / abs(area(sheet["outer"])) - 1e-6)
+        job["best"] = instance["best"]
+    return job
+
+
 def build(folder, instance):
-    text = file_of(folder, instance).read_text()
+    text = "" if instance["source"] == "generated" else file_of(folder, instance).read_text()
     kind = instance["kind"]
-    make = {"strip": strip, "bins": bins, "hides": hides, "sheets": packingsolver, "jp2": jp2}[kind]
-    parts, sheets, spacing, margin = make(text if kind == "jp2" else json.loads(text), instance)
-    return {"schema": "opennest.job/1", "name": instance["name"], "measure": "length" if kind == "strip" else "sheets", "units": "units",
-            "spacing": spacing, "margin": margin, "parts": parts, "sheets": sheets}
+    make = {"strip": strip, "bins": bins, "hides": hides, "sheets": packingsolver, "jp2": jp2, "plates": plates, "cut": generated, "strips": generated}[kind]
+    parts, sheets, spacing, margin = make(text if kind == "jp2" else json.loads(text or "0"), instance)
+    return few({"schema": "opennest.job/1", "name": instance["name"], "measure": "length" if kind == "strip" else "sheets", "units": "units",
+            "spacing": spacing, "margin": margin, "parts": parts, "sheets": sheets}, instance)

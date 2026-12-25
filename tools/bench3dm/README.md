@@ -18,6 +18,10 @@ python tools/bench3dm/bench.py compare --a OLD --b NEW --solver collision --work
   on sheets with holes, spacing, unequal sheets and leather hides. 16 more (`--instances held`) are only for the last
   check of a change that already passed; never choose or tune with them. Nothing is stored in this repository.
   Two more (`--instances slow`) take a solver minutes or give no layout, whatever the budget: for speed work only.
+* **Few parts a sheet** (`--instances few`, 9 jobs; `few_held`, 5): sheets of 1000 x 700 for 4 to 12 parts: long thin strips, sheets cut
+  into 4 to 6 parts with 0, 5 or 10 % free room (`few_jobs.py`), two strips of the set with small sheets, plates of the VDA models
+  of the project `wood` (a local file, not public). Not in `dev`. `run`, `compare` and `table` also print sheets used, sheets above
+  the bound of the area, and the share of the seeds that reach the smallest known number. The verdict does not use these numbers.
 * **Solvers** (`gh_solvers.py`) run as in Grasshopper, with its default settings, exact-fit search and tidy finish.
   One difference: on strips Constructive gets its value 2048, shortest length.
 * **Budget.** `--work N`: generations, rounds or restarts; the same seed gives the same layout however busy the computer
