@@ -216,6 +216,8 @@ namespace OpenNestCore
                                                    [Out] int[] faces, [Out] int[] sizes, [Out] double[] xy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_unroll_carried(UnrollHandle unrolled, [Out] int[] sizes, [Out] double[] xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_unroll_carried_all(UnrollHandle unrolled, [Out] int[] sizes, [Out] double[] xy);
 
         // ---- nesting jobs, see NestJob ----
 

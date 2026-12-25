@@ -41,7 +41,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 11; }
+ON_API int on_core_version(void) { return 13; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -930,11 +930,18 @@ ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int*
     return 0;
 }
 
-ON_API int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* out_xy) {
-    if (!unrolled) return ON_ERR_INPUT;
-    for (const auto& item : unrolled->result.carried) {
+static int carried_out(const std::vector<std::vector<Point2a>>& carried, int* out_sizes, double* out_xy) {
+    for (const auto& item : carried) {
         if (out_sizes) *out_sizes++ = static_cast<int>(item.size());
         if (out_xy) for (const Point2a& p : item) { *out_xy++ = p[0]; *out_xy++ = p[1]; }
     }
     return 0;
+}
+
+ON_API int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* out_xy) {
+    return unrolled ? carried_out(unrolled->result.carried, out_sizes, out_xy) : ON_ERR_INPUT;
+}
+
+ON_API int on_unroll_carried_all(const on_unroll* unrolled, int* out_sizes, double* out_xy) {
+    return unrolled ? carried_out(unrolled->result.carried_all, out_sizes, out_xy) : ON_ERR_INPUT;
 }

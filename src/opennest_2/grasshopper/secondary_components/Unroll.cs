@@ -38,7 +38,7 @@ namespace opennest_2
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager) {
             pManager.AddBrepParameter("Brep", "B", "Unrolled Brep", 0);
-            pManager.AddCurveParameter("Curves", "C", "Unrolled curves", GH_ParamAccess.list);
+            pManager.AddCurveParameter("Curves", "C", UnrollRhino.CURVES_TEXT, GH_ParamAccess.list);
             pManager.AddPointParameter("Points", "P", "Unrolled points", GH_ParamAccess.list);
             pManager.AddGenericParameter("TextDotsLocation", "TXT L", "Unrolled text label locations", GH_ParamAccess.list);
             pManager.AddGenericParameter("TextDots", "TXT", "Unrolled text labels", GH_ParamAccess.list);
@@ -52,14 +52,28 @@ namespace opennest_2
 
         // Several Breps into one component: their flat parts lie in one row.
         private double _rowX;
-        protected override void BeforeSolveInstance() { _rowX = 0; }
+        private readonly List<object> _inputs = new List<object>();
+        private List<GeometryBase> _all;        // the same, read when curves or points are shared
+        protected override void BeforeSolveInstance() {
+            _rowX = 0;
+            _all = null;
+            _inputs.Clear();
+            _inputs.AddRange(Params.Input[0].VolatileData.AllData(true));
+        }
+
+        private static GeometryBase Geometry(object input) {
+            var geometry = (input as Grasshopper.Kernel.Types.IGH_GeometricGoo)?.ScriptVariable() as GeometryBase;
+            // a box or a sphere of Grasshopper is no geometry object of Rhino, but it knows its Brep
+            return geometry == null && input is Grasshopper.Kernel.Types.IGH_GeometricGoo goo && goo.CastTo(out Brep cast) ? cast : geometry;
+        }
+
+        // One branch of curves (or points) for several Breps: each goes with the Brep it lies on. A branch per Brep: with that Brep.
+        private bool Shared(int input) => _inputs.Count > 1 && Params.Input[input].VolatileData.PathCount < _inputs.Count;
 
         protected override void SolveInstance(IGH_DataAccess DA) {
             object input = null;
             if (!DA.GetData(0, ref input) || input == null) return;
-            GeometryBase geometry = (input as Grasshopper.Kernel.Types.IGH_GeometricGoo)?.ScriptVariable() as GeometryBase;
-            // a box or a sphere of Grasshopper is no geometry object of Rhino, but it knows its Brep
-            if (geometry == null && input is Grasshopper.Kernel.Types.IGH_GeometricGoo goo && goo.CastTo(out Brep cast)) geometry = cast;
+            GeometryBase geometry = Geometry(input);
 
             var curves = new List<Curve>();
             var points = new List<Point3d>();
@@ -85,13 +99,16 @@ namespace opennest_2
                 Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc), StartX = _rowX
             };
 
-            UnrollRhino flat = geometry == null ? null : UnrollRhino.Run(geometry, curves, points, texts, textPoints, options);
+            if (_all == null && (Shared(1) || Shared(2) || Shared(4))) _all = _inputs.Select(Geometry).ToList();
+            int mine = _all == null ? -1 : _inputs.FindIndex(o => ReferenceEquals(o, input));
+            UnrollRhino flat = geometry == null ? null : UnrollRhino.Run(geometry, curves, points, texts, textPoints, options, _all, mine);
             if (flat == null) {
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Needs a surface, polysurface or mesh.");
                 return;
             }
             _rowX = flat.NextX;
             foreach (string remark in flat.Remarks) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, remark);
+            foreach (string drawn in flat.Drawn) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, drawn);
             foreach (string problem in flat.Problems) AddRuntimeMessage(flat.Breps.Count == 0 ? GH_RuntimeMessageLevel.Error : GH_RuntimeMessageLevel.Warning, problem);
 
             DA.SetDataList(0, flat.Breps);

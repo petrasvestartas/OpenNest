@@ -85,6 +85,10 @@ def check_unroll(u):
     line = ring(u["cone_line"])
     if len(line) != 2 or abs(LineString(line).length - 50) > 1e-3:
         faults.append(f"line from the rim to the tip of the cone: {line}")
+    around = ring(u["cone_ring"])
+    steps = [LineString(two).length for two in zip(around[:-1], around[1:])]
+    if len(around) != 65 or max(steps) - min(steps) > 1e-6 or abs(LineString([line[-1], around[0]]).length - 25) > 1e-6:
+        faults.append(f"once around the cone: {len(around)} places, steps {min(steps)} to {max(steps)}")
     box = Polygon(ring(u["box"]["outlines"][0]))
     if u["box_parts"] != 1 or u["box"]["creases"] != 5 or abs(box.area - 6200) > 1e-6:
         faults.append(f"box: {u['box_parts']} parts, {u['box']['creases']} creases, area {box.area}")

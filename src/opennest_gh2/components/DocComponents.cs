@@ -172,7 +172,7 @@ namespace opennest_gh2.components
         protected override void AddOutputs(OutputAdder outputs)
         {
             outputs.AddGeneric("Brep", "B", "Unrolled Brep.", Access.Twig);
-            outputs.AddCurve("Curves", "C", "Unrolled curves.", Access.Twig);
+            outputs.AddCurve("Curves", "C", OpenNestCore.UnrollRhino.CURVES_TEXT, Access.Twig);
             outputs.AddPoint("Points", "P", "Unrolled points.", Access.Twig);
             outputs.AddPoint("TextDotsLocation", "TXT L", "Unrolled text label locations.", Access.Twig);
             outputs.AddText("TextDots", "TXT", "Unrolled text labels.", Access.Twig);
@@ -198,22 +198,21 @@ namespace opennest_gh2.components
             var textPoints = NestGh2Util.All<Point3d>(access, 4);
             if (texts.Count != textPoints.Count) access.AddWarning("Text", "Text and Text point need the same number of items; the rest is left out.");
 
-            // Several Breps: their flat parts lie in one row. What is drawn goes with the first one, as before.
+            // Several Breps: their flat parts lie in one row. What is drawn goes with the one it lies on.
+            // Grasshopper 2 works on several threads and RhinoCommon fills the edge list of a Brep without a lock: read from an own copy.
+            List<GeometryBase> own = given.Select(g => g.Duplicate()).ToList();
             var all = new List<OpenNestCore.UnrollRhino>();
-            foreach (GeometryBase geometry in given)
+            foreach (GeometryBase geometry in own)
             {
                 access.Solution.Token.ThrowIfCancellationRequested();
-                bool first = all.Count == 0;
-                // Grasshopper 2 works on several threads and RhinoCommon fills the edge list of a Brep without a lock:
-                // read from an own copy.
-                OpenNestCore.UnrollRhino flat = OpenNestCore.UnrollRhino.Run(geometry.Duplicate(), first ? curves : null, first ? points : null,
-                                                                             first ? texts : null, first ? textPoints : null, options);
+                OpenNestCore.UnrollRhino flat = OpenNestCore.UnrollRhino.Run(geometry, curves, points, texts, textPoints, options, own, all.Count);
                 if (flat == null) { access.AddError("Invalid", "Needs a surface, polysurface or mesh, got " + geometry.GetType().Name + "."); return; }
                 options.StartX = flat.NextX;
                 all.Add(flat);
             }
             bool nothing = all.All(f => f.Breps.Count == 0);
             foreach (string remark in all.SelectMany(f => f.Remarks)) access.AddWarning("Not exactly developable", remark);
+            foreach (string drawn in all.SelectMany(f => f.Drawn)) access.AddWarning("Not on the surface", drawn);
             foreach (string problem in all.SelectMany(f => f.Problems))
                 if (nothing) access.AddError("Not unrolled", problem); else access.AddWarning("Not unrolled", problem);
 

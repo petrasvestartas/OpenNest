@@ -608,3 +608,5 @@ ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int*
 
 // Per carried item its number of flat points (0 = its face is not unrolled), then all points x, y.
 ON_API int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* out_xy);
+// The same with one flat point per given point, none left out (since version 13).
+ON_API int on_unroll_carried_all(const on_unroll* unrolled, int* out_sizes, double* out_xy);
