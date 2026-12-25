@@ -82,6 +82,7 @@ struct UnrollFaceReport {
 struct Unrolled {
     std::vector<UnrollPart> parts;
     std::vector<UnrollFaceReport> faces;
+    std::vector<std::vector<Point2a>> carried_all;      // per carried item one place per point
     std::vector<std::vector<Point2a>> carried;  // one per carried item; empty when its face is not unrolled
 };
 

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <numeric>
 
 #include "clipper2/clipper.h"
@@ -818,22 +819,33 @@ UnrollPart lines_of_part(std::vector<Work>& works, const std::vector<int>& faces
 
 // ---- what goes along, and the row of parts -------------------------------------------------------------
 
-std::vector<Point2a> carry(const std::vector<Work>& works, const UnrollCarried& item, const Limits& limits) {
-    std::vector<Point2a> out;
-    if (item.face < 0 || item.face >= static_cast<int>(works.size())) return out;
-    const Work& work = works[item.face];
-    if (!laid_flat(work.report)) return out;
+std::vector<Point2a> carry(const Work& work, const NearestOnSurface& nearest, const std::vector<Point3a>& points, const Limits& limits) {
+    // Followed from the middle to both ends: a curve that ends on the seam of a closed surface stays on its side of the seam.
+    const int count = static_cast<int>(points.size()), middle = count / 2;
+    std::vector<std::array<double, 2>> places(count);
+    const auto follow = [&](int i, int before) {
+        const V3 p = v3(points[i]);
+        std::array<double, 2>& at = places[i] = places[before];
+        const double near = nearest.from(p, at[0], at[1]);
+        if (near <= limits.tolerance) return;
+        std::array<double, 2> other;
+        const double AS_NEAR = 1e-6;            // relative: not worth leaving the side for
+        if (nearest.find(p, other[0], other[1]) < (1 - AS_NEAR) * near) at = other;
+    };
+    if (count > 0) nearest.find(v3(points[middle]), places[middle][0], places[middle][1]);
+    for (int i = middle + 1; i < count; i++) follow(i, i - 1);
+    for (int i = middle - 1; i >= 0; i--) follow(i, i + 1);
+
     const FlatMap map(work.surface, 0.1 * limits.tolerance);
+    std::vector<Point2a> out;
     Sample previous;
-    for (const Point3a& p : item.points) {
-        double u, v;
-        work.surface.closest(v3(p), u, v);
+    for (const auto& at : places) {
         Sample s;
-        if (!flat_sample(work, map, u, v, out.empty() ? nullptr : &previous, s)) return {};
+        if (!flat_sample(work, map, at[0], at[1], out.empty() ? nullptr : &previous, s)) return {};
         previous = s;
         out.push_back(work.move({s.flat.x, s.flat.y}));
     }
-    return thinned_line(out, 0.5 * limits.tolerance);
+    return out;
 }
 
 Box box_of(const UnrollPart& part) {
@@ -917,7 +929,13 @@ Unrolled unroll(const std::vector<UnrollFace>& faces, const std::vector<UnrollJo
         out.parts.push_back(lines_of_part(works, part, joints, index, settings, limits));
     }
     lay_in_row(out, works, settings.gap);
-    for (const UnrollCarried& item : carried) out.carried.push_back(carry(works, item, limits));
+    std::vector<std::unique_ptr<NearestOnSurface>> nearest(works.size());
+    for (const UnrollCarried& item : carried) {
+        const bool lies = item.face >= 0 && item.face < static_cast<int>(works.size()) && laid_flat(works[item.face].report);
+        if (lies && !nearest[item.face]) nearest[item.face] = std::make_unique<NearestOnSurface>(works[item.face].surface);
+        out.carried_all.push_back(lies ? carry(works[item.face], *nearest[item.face], item.points, limits) : std::vector<Point2a>{});
+        out.carried.push_back(thinned_line(out.carried_all.back(), 0.5 * limits.tolerance));
+    }
     for (const Work& work : works) out.faces.push_back(work.report);
     return out;
 }

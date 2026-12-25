@@ -39,6 +39,15 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNest1 no longer stops at 40 rounds of sheets.
 - When a number of sheets is too small, the message says that an empty input gives as many as needed.
 - With batches, OpenNestCollision and OpenNestConstructive give out only the sheets they used when the number is empty, not all 100.
+- Unroll: curves, lines, polylines, points and text arrive completely and at the right place. Lines stay lines, polylines keep their
+  corners, arcs and circles on flat faces stay arcs and circles, other curves come out smooth; before, all became polylines of up to some
+  hundred points. On meshes a line over several faces lost most of its length, and a curve that ended on the seam of a closed cylinder
+  or cone jumped across the pattern.
+- Unroll: a curve over several faces stays in one piece as long as the faces stay joined, and there are no more pieces without length.
+- Unroll: with several surfaces and one list, every curve, point and text goes with the surface it lies on. Before, Grasshopper 1 gave
+  all of them on every surface, Grasshopper 2 all on the first one.
+- Unroll: what lies off the surface, or on a face that could not be laid flat, is named in a warning.
+- Unroll: points near the tip of a cone could land beside their place.
 
 ## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration in its normal mode (Fit 0): the same density in less than half of the

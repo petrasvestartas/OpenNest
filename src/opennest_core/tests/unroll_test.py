@@ -593,11 +593,35 @@ def test_carried():
     flat = run([cylinder(r, h, angle, 2)], carried=[(0, [m]) for m in marks], tolerance=0.01)["carried"]
     worst = max(abs(np.linalg.norm(np.subtract(flat[i][0], flat[0][0])) - math.hypot(r * a, z)) for i, (a, z) in enumerate(places))
     check("carried marks on a long face", worst < 1e-3, f"{worst:.3g} off")
+    # once around a closed cylinder, from the seam to the seam, and up to it: straight across the pattern, no jump back
+    r, h = 50.0, 120.0
+    closed = cylinder(r, h, 2 * math.pi, 4)
+    for name, a0, a1, z0, z1 in (("once around", 0, 2 * math.pi, 40, 40), ("round and up", 0, 2 * math.pi, 10, 90), ("up to the seam", 5.0, 2 * math.pi, 70, 70),
+                                 ("away from the seam", 0, 1.0, 70, 70), ("on the seam", 0, 0, 10, 100)):
+        way = [(r * math.cos(a), r * math.sin(a), z) for a, z in zip(np.linspace(a0, a1, 65), np.linspace(z0, z1, 65))]
+        if a1 == 2 * math.pi: way[-1] = (r, 0.0, z1)
+        result = run([closed], carried=[(0, way)])
+        line, every = result["carried"][0], result["carried_all"][0]
+        check(f"carried {name}", len(every) == len(way) and np.linalg.norm(np.diff(every, axis=0), axis=1).max() < 1.01 * math.hypot(r * (a1 - a0), z1 - z0) / 64, "not one place per point in even steps")
+        check(f"carried {name}", len(line) == 2 and near(length(line, False), math.hypot(r * (a1 - a0), z1 - z0), 1e-7), f"{len(line)} points, length {length(line, False)}")
+    # points of a cone up to its tip: the distance to the tip, and the angle at the tip, are known
+    r, h = 60.0, 80.0
+    slant = math.hypot(r, h)
+    turns = np.linspace(0.05, 2 * math.pi - 0.05, 40)
+    worst = 0.0
+    for share in (1.0, 0.5, 0.03, 1e-3):        # of the way from the tip to the rim
+        marks = [(share * r * math.cos(a), share * r * math.sin(a), h * (1 - share)) for a in turns]
+        flat = run([cone(r, h)], carried=[(0, [m]) for m in [(0, 0, h), *marks]])["carried"]
+        tip, places = np.array(flat[0][0]), np.array([f[0] for f in flat[1:]])
+        steps = np.linalg.norm(np.diff(places, axis=0), axis=1)
+        step = 2 * share * slant * math.sin((turns[1] - turns[0]) * r / slant / 2)
+        worst = max(worst, abs(np.linalg.norm(places - tip, axis=1) - share * slant).max(), abs(steps - step).max())
+    check("carried marks on a cone", worst < 1e-5, f"{worst:.3g} off")
 
 
 def test_odd_input():
     face = cylinder(30.0, 80.0)
-    check("no faces", run([]) == {"parts": [], "faces": [], "carried": []}, "not empty")
+    check("no faces", run([]) == {"parts": [], "faces": [], "carried": [], "carried_all": []}, "not empty")
     check("no settings", io.create_raw(lib, [face], settings=None) is None, "accepted")
     check("wrong settings size", io.create_raw(lib, [face], struct_size=8) is None, "accepted")
     thin = dict(face, loops=[[[0, 0], [1, 1]]])
