@@ -51,7 +51,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Clipper2, the library for outlines and offsets, is up to date: from 1.4.0 to 2.0.1 with the repairs made after it.
   - A round sheet or sheet hole smaller than the margin now vanishes when it is offset inwards. Before, it could come back up to
     twice as large (128 of 192 test rings).
-  - An outline without area, such as three points on a line, still vanishes when it is offset inwards.
+  - An outline without area, such as a line drawn there and back, still never grows when it is offset inwards.
   - Rare outlines on which the old version used up all memory or crashed now run through.
 
 ## [2.109.6.0] - 2026-12-24

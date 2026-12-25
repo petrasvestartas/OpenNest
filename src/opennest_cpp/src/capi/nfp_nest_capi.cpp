@@ -11,6 +11,7 @@
 #include "../../../opennest_core/tidy_layout.h"
 #include "../../../opennest_core/clearance.h"
 #include "../../../opennest_core/unit_scale.h"
+#include "../../../opennest_core/shrink_outline.h"
 
 #include <vector>
 #include <memory>
@@ -259,10 +260,9 @@ NFP_API int nfp_offset_polygon(
                           static_cast<int64_t>(std::llround(xy[2 * i + 1] * SCALE)));
     }
     if (ring.size() < 3) return -1;
-    if (delta < 0 && Clipper2Lib::TrimCollinear(ring).size() < 3) return 0;   // Clipper2 2.0.1 would grow a line
 
     Clipper2Lib::Paths64 result = Clipper2Lib::InflatePaths(
-        Clipper2Lib::Paths64{ring}, delta * SCALE,
+        delta < 0 ? on_core::shrinkable(ring) : Clipper2Lib::Paths64{ring}, delta * SCALE,
         Clipper2Lib::JoinType::Miter, Clipper2Lib::EndType::Polygon,
         miter_limit > 0 ? miter_limit : 2.0);
     if (result.empty()) return 0;   // offset vanished (e.g. over-shrunk)

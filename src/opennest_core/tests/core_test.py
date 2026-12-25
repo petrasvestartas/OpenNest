@@ -326,6 +326,14 @@ def small_rounds():
             if (n := lib.nfp_offset_polygon(len(line) // 2, dbl(line), C.c_double(distance), C.c_double(2), 32, out)) > 0:
                 left.append((line, distance, n))
     check(not left, f"a line vanishes when it is offset inwards {left[:3]}")
+    left = []
+    for outline in ([0, 0, 30, 20, 30, 0, 0, 20], [0, 0, 9, 4, 27, 12, 45, 20, 27, 12, 9, 4]):     # equal halves, there and back
+        for distance in (0.5, 2, 30):
+            for call in (lambda n, xy: lib.nfp_offset_polygon(n, xy, C.c_double(-distance), C.c_double(2), 32, out), lambda n, xy: lib.on_offset_ring(n, xy, D(distance), 1, D(0), 32, out)):
+                n = call(len(outline) // 2, dbl(outline))
+                if any(not 0 <= v <= 45 for v in out[:2 * max(0, n)]) or (n > 0) != (len(outline) == 8 and distance < 4):
+                    left.append((outline, distance, n))
+    check(not left, f"crossing outlines and lines drawn there and back never grow when they are offset inwards {left[:3]}")
 
 
 def layouts():

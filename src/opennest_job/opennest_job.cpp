@@ -10,6 +10,7 @@
 // Exit codes: 0 ok or partial (some parts unplaced; see "status"), 1 error (invalid job or solver failure),
 // 2 usage, 124 cancelled (wall cap or signal; the best-so-far layout is still written).
 #include "clearance.h"
+#include "shrink_outline.h"
 #include "json_mini.hpp"
 #include "nest_physics_capi.h"
 #include "on_core_capi.h"          // on_nest_exact_fit: parts that fill a sheet exactly
@@ -434,9 +435,10 @@ std::vector<Ring> offset_ring(const Ring& r, double delta, bool obstacle, double
     // sheet. With round joins the grown sheet lost its corners and such a part was thrown off the sheet. Corners
     // sharper than 60 degrees are cut off by the miter limit, which only makes the region smaller.
     const bool grows = !obstacle && delta > 0.0;
-    co.AddPath(to_path64(r, scale), grows ? Clipper2Lib::JoinType::Miter : Clipper2Lib::JoinType::Round, Clipper2Lib::EndType::Polygon);
+    const double by = (delta + (obstacle ? 1.0 : -1.0) * (tol + eps)) * scale;
+    co.AddPaths(by < 0 ? on_core::shrinkable(to_path64(r, scale)) : Clipper2Lib::Paths64{to_path64(r, scale)}, grows ? Clipper2Lib::JoinType::Miter : Clipper2Lib::JoinType::Round, Clipper2Lib::EndType::Polygon);
     Clipper2Lib::Paths64 sol;
-    co.Execute((delta + (obstacle ? 1.0 : -1.0) * (tol + eps)) * scale, sol);
+    co.Execute(by, sol);
     std::vector<Ring> out;
     for (const auto& q0 : sol) {
         if (q0.size() < 3) continue;

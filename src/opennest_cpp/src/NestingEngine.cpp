@@ -1,5 +1,6 @@
 #include "NestingEngine.h"
 #include "clearance.h"
+#include "shrink_outline.h"
 #include <cmath>
 #include <iostream>
 #include <thread>
@@ -95,7 +96,7 @@ std::vector<NFP> NestingEngine::polygonOffsetDeepNest(const NFP& polygon, double
 
     double miterLimit = 4;
     Clipper2Lib::ClipperOffset co(miterLimit, Config.curveTolerance * Config.clipperScale);
-    co.AddPath(p, Clipper2Lib::JoinType::Miter, Clipper2Lib::EndType::Polygon);
+    co.AddPaths(offset < 0 ? on_core::shrinkable(p) : Clipper2Lib::Paths64{p}, Clipper2Lib::JoinType::Miter, Clipper2Lib::EndType::Polygon);
 
     Clipper2Lib::Paths64 newpaths;
     co.Execute(offset * Config.clipperScale, newpaths);

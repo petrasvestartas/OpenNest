@@ -1,5 +1,6 @@
 #include "ring_math.h"
 #include "ring_index.h"
+#include "shrink_outline.h"
 
 #include <algorithm>
 #include <cmath>
@@ -209,7 +210,7 @@ std::vector<double> offset_ring(RingView r, double distance, bool shrink, double
     const bool round = round_sagitta > 0.0;
     const double arc_tol = round ? std::max(1.0, round_sagitta / 2.25 * scale) : 0.0;
     const Clipper2Lib::Paths64 loops = Clipper2Lib::InflatePaths(
-        Clipper2Lib::Paths64{path}, (shrink ? -d : d) * scale,
+        shrink ? shrinkable(path) : Clipper2Lib::Paths64{path}, (shrink ? -d : d) * scale,
         round ? Clipper2Lib::JoinType::Round : Clipper2Lib::JoinType::Miter,
         Clipper2Lib::EndType::Polygon, 2.0, arc_tol);
     if (loops.empty()) return {};
