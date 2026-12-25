@@ -37,6 +37,7 @@ namespace opennest_gh2.components
         private CancellationTokenSource _cancel;
         private bool _discard;              // Run was switched off during the solve
         private bool _ranBefore;            // Run was true the last time
+        private readonly object _pass = new object();
         private Exception _failure;
         private Layout _layout;             // the last result, given out again whenever Grasshopper asks
         private readonly NestPreview _preview = new NestPreview();
@@ -152,7 +153,13 @@ namespace opennest_gh2.components
                 access.AddError("Too many inputs", "Budget, Options and Run take one branch. In a component from an older file also Sheets and Geometry: put a new one in its place to nest several branches.");
                 return;
             }
+            // Two solutions can overlap, on threads of their own: one pass after the other, or both would start the solve.
+            // Nothing in it waits for the UI thread, which may be waiting here.
+            lock (_pass) Pass(access);
+        }
 
+        private void Pass(IDataAccess access)
+        {
             access.GetItem(RUN, out bool run);
             if (!run)
             {
@@ -265,7 +272,8 @@ namespace opennest_gh2.components
                 catch (Exception e) { _failure = e; }
             }
             if (_failure == null) { _preview.ShowResult(_layout.Sheets.Concat(_layout.Borders.AllItems).ToList()); return; }
-            RhinoApp.WriteLine(_failure.ToString());
+            string failure = _failure.ToString();
+            RhinoApp.InvokeOnUiThread((Action)(() => RhinoApp.WriteLine(failure)));
             _preview.Stop();
         }
 

@@ -53,6 +53,7 @@ GitHub Releases. Each entry describes what the release actually changed.
     rings). In Grasshopper a sheet smaller than its Offset still keeps its full outline, as before.
   - An outline without area, such as a line drawn there and back, still never grows when it is offset inwards.
   - Rare outlines on which the old version used up all memory or crashed now run through.
+- Grasshopper 2: when two solutions of the document overlapped, a solver could start twice, and its result came twice, empty or as an error.
 
 ## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration in its normal mode (Fit 0): the same density in less than half of the
