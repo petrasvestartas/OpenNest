@@ -61,6 +61,10 @@ namespace OpenNestCore
             public double StartX;           // where the row of parts begins; see NextX
         }
 
+        // The signature of version 2.109, for plug-ins compiled against it.
+        public static UnrollRhino Run(GeometryBase geometry, IEnumerable<Curve> curves, IEnumerable<Point3d> points, IList<string> texts, IList<Point3d> textPoints, Options options)
+            => Run(geometry, curves, points, texts, textPoints, options, null);
+
         // texts and textPoints belong together one by one. A label, point or curve goes with the face nearest to it; one that lies
         // nearer to another geometry of `all` is left to that one. mine: the place of `geometry` in `all`; the first of equals takes it.
         public static UnrollRhino Run(GeometryBase geometry, IEnumerable<Curve> curves, IEnumerable<Point3d> points, IList<string> texts,

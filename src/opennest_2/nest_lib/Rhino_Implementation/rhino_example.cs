@@ -72,6 +72,10 @@ namespace nest_lib
                              List<double> parameters, int max_iterations = 3, IList<int> input_ranks = null)
             : this(new List<nest_rhino_lib.nest_sheets> { nest_sheets }, geometry, null, parameters, max_iterations, input_ranks) { }
 
+        // The signature of version 2.96 and older, for plug-ins compiled against it.
+        public rhino_example(ref nest_rhino_lib.nest_sheets nest_sheets, ref nest_rhino_lib.nest_geo geometry, List<double> parameters, int max_iterations)
+            : this(ref nest_sheets, ref geometry, parameters, max_iterations, null) { }
+
         // Batches: group g belongs to batch group_batch[g] and nests on sheet set `batch`, or on a copy of
         // the last set when there are fewer sets.
         // input_ranks: position of every group in the user's input for InputOrder, null = as in the geometry.
