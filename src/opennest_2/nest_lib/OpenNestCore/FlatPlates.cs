@@ -7,7 +7,7 @@ namespace OpenNestCore
 {
     // Solids made of flat plates, laid flat and sorted. Reads the solids; what is a plate, its outline, equal plates and
     // thickness groups come from the C++ core (src/opennest_core/plates.cpp).
-    public sealed class FlatPlates
+    public sealed partial class FlatPlates
     {
         public sealed class Part
         {
@@ -15,6 +15,8 @@ namespace OpenNestCore
             public int Group;                   // thickness, thinnest first
             public int[] Solids;                // the equal plates, places in the input
             public Transform[] Moves;           // per plate: from the model to where the part lies
+            public Curve[] Engravings = new Curve[0];   // only of bodies, see Body
+            internal double Area;               // of the outline without its holes
 
             private Point3d? _spot;
             // The place for a number on the flat part, clear of holes: the middle of a curved plate often lies outside of it.
@@ -99,7 +101,8 @@ namespace OpenNestCore
             CoreGeometry.Require(CoreNative.on_plates_parts(plates, group, twin, rings, size, face, loop, xy, Thickness));
             Twins = twin.Sum();
 
-            var texts = new[] { null, null, NOTHING_FLAT, NOT_FLAT, POCKET, EDGE, BAR };
+            var texts = new[] { null, null, NOTHING_FLAT, NOT_FLAT, POCKET, EDGE, BAR, null, NOT_FLAT };
+            States = state;
             for (int i = 0; i < n; i++)
             {
                 if (Problems[i] == null) Problems[i] = texts[state[i]];
@@ -118,7 +121,10 @@ namespace OpenNestCore
                 var made = new Part { Group = group[p], Solids = solids, Moves = solids.Select(Move).ToArray(), Rings = new Curve[rings[p]] };
                 for (int k = 0; k < rings[p]; at += size[r], r++, k++)
                 {
-                    if (face[r] >= 0) made.Rings[k] = read[solids[0]].Faces[face[r]].Curve(loop[r], made.Moves[0]);
+                    if (face[r] >= 0 && face[r] < read[solids[0]].Faces.Count) made.Rings[k] = read[solids[0]].Faces[face[r]].Curve(loop[r], made.Moves[0]);
+                    double area = 0;
+                    for (int i = 0, j = size[r] - 1; i < size[r]; j = i++) area += 0.5 * (xy[2 * (at + j)] * (xy[2 * (at + i) + 1] - xy[2 * at + 1]) - xy[2 * (at + i)] * (xy[2 * (at + j) + 1] - xy[2 * at + 1]));
+                    made.Area += (k == 0 ? 1 : -1) * Math.Abs(area);
                     if (made.Rings[k] == null)
                         made.Rings[k] = new PolylineCurve(Enumerable.Range(at, size[r]).Concat(new[] { at }).Select(j => new Point3d(xy[2 * j], xy[2 * j + 1], 0)));
                 }
@@ -146,6 +152,16 @@ namespace OpenNestCore
             public readonly List<Point3d> Points = new List<Point3d>();
             public readonly List<Vector3d> Normals = new List<Vector3d>();
             private readonly List<Curve> _curves = new List<Curve>();
+            public bool Facets;                 // triangles in place of a curved face
+
+            public Face() { }
+            public Face(IEnumerable<Curve> loops, Vector3d normal, double sag)
+            {
+                Planar = true;
+                foreach (Curve loop in loops) { var points = Solid.Divided(loop, sag); Loops.Add(points.Take(points.Count - 1).ToList()); _curves.Add(loop); }
+                Points.Add(Loops[0][0]);
+                Normals.Add(normal);
+            }
 
             public Face(BrepFace face, List<Point3d>[] edges, double tolerance)
             {
@@ -201,7 +217,7 @@ namespace OpenNestCore
             }
         }
 
-        private sealed class Solid
+        private sealed partial class Solid
         {
             public readonly List<Face> Faces = new List<Face>();
 
@@ -224,7 +240,7 @@ namespace OpenNestCore
             }
 
             // Both ends and as many points between them that no chord is farther from the curve than `sag`.
-            private static List<Point3d> Divided(Curve curve, double sag)
+            public static List<Point3d> Divided(Curve curve, double sag)
             {
                 var ends = new List<Point3d> { curve.PointAtStart, curve.PointAtEnd };
                 if (curve.IsLinear(sag / 10)) return ends;

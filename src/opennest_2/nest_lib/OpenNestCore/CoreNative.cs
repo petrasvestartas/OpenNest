@@ -200,6 +200,35 @@ namespace OpenNestCore
         public static extern int on_plates_parts(PlatesHandle plates, [Out] int[] groups, [Out] int[] twins, [Out] int[] ring_counts, [Out] int[] ring_sizes,
                                                    [Out] int[] ring_faces, [Out] int[] ring_loops, [Out] double[] xy, [Out] double[] group_thickness);
 
+        // ---- bodies with pockets, meshes and drawings, see FlatPlates.Body ----
+
+        public sealed class BodiesHandle : SafeHandle
+        {
+            private BodiesHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_bodies_destroy(handle); return true; }
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern BodiesHandle on_bodies_new();
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_bodies_destroy(IntPtr bodies);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_add(BodiesHandle bodies, int face_count, int[] face_kinds, int[] loop_counts, int[] loop_sizes, double[] loop_xyz,
+                                               int[] normal_counts, double[] normal_points, double[] normals, int edge_count, int[] edge_sizes, double[] edge_xyz);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_add_mesh(BodiesHandle bodies, int point_count, double[] xyz, int triangle_count, int[] corners, double tolerance);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_side_up(BodiesHandle bodies, int body, int flags, double[] point3, double[] normal3);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern PlatesHandle on_bodies_solve(BodiesHandle bodies, int[] kinds, double tolerance, double equal, int face_outline, double x, double y, double gap);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_counts(PlatesHandle plates, [Out] int[] out4);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_marks(PlatesHandle plates, [Out] int[] mark_counts, [Out] int[] sizes, [Out] int[] edges, [Out] double[] xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_sides(PlatesHandle plates, [Out] int[] flags, [Out] double[] normals, [Out] int[] loop_counts, [Out] int[] loop_sizes, [Out] double[] xyz);
+
         // ---- unrolling curved faces, see Unroll ----
 
         public sealed class UnrollHandle : SafeHandle
