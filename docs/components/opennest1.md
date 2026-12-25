@@ -29,7 +29,7 @@ The short way: curves or surfaces go straight in, no [Sheets](sheets.md) or [Geo
 | **Spacing** | Number | item | Gap between parts **and to the sheet edge**. 0 = none. _Default: 1._ |
 | **Placement** | Integer | item | 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left, as **Packing** of [OpenNest2](opennest2.md#options). _Default: 1._ |
 | **Tolerance** | Number | item | Drops points that lie almost on a line, within 1 % of this value. 0 = as drawn. Notches stay. _Default: 0.1._ |
-| **Rotations** | Integer | item | Even steps of 360°/n. Not a limit: the solver also lines up edges. To keep parts as drawn use [OpenNest2](opennest2.md) with a [rotation limit](geometry_srf.md#rotation-limits-per-group). _Default: 4._ |
+| **Rotations** | Integer | item | Even steps of 360°/n. Above 1 the solver also lines up edges; 1 = not turned. _Default: 4._ |
 | **Iterations** | Integer | item | Generations. More is tighter and slower. _Default: 6._ |
 | **Seed** | Integer | item | Same number, same layout. _Default: 1._ |
 | **Reset** | Boolean | item | True stops the solver and clears the result. _Default: false._ |

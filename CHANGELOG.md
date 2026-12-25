@@ -7,6 +7,39 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the
+  directions of a part's own edges were tried even then. Old files with 1 can give another layout, and a part that only fits turned stays out.
+- Changed: `Fit` of Collision in the Rhino command is `AllParts`: as many sheets as needed. Before, one sheet was filled and the other parts
+  were left out; choose `OneSheet` for that.
+- Changed: `Collision` of the C# class `Nesting` turns parts to any angle unless `Rotations` is set. Before, the default was quarter turns
+  there too; `Rotations = 4` gives them. The default is now -1: 4 steps for the other two solvers, as before.
+- Changed: with only `Spacing` set, the C# class `Nesting` keeps the whole spacing from the sheet edge, as Python and OpenNest1 do. Before, it
+  was half of it; `Margin = 0` gives that. The default of `Margin` is now -1: the same as `Spacing`.
+- Changed: `AddSheet` of the C# class `Nesting` without `copies`, and `sheets` of the MCP server without `count`, now mean as many sheets as
+  the parts need. Before, it was one sheet and the other parts were left out. Write 1 for a sheet that exists once, such as an offcut.
+  `NestingResult.Sheets` has all sheets; the copies lie to the right of the given ones.
+- Fixed: Collision with `Rotations` 1, in Grasshopper and the Rhino command, still turned tilted parts straight when it tidied the layout.
+- The Rhino command never runs out of sheets either: before, it stopped at 40 copies.
+- Changed: the C++ structs `opennest_nfp` and `opennest_collision` keep their `spacing`, also from the sheet edge. `opennest_collision` now
+  follows sheets of any outline, and uses all sheets when `max_sheets` is 0, not 6. The class `nesting` supersedes both.
+- C++: the class `nesting` in `opennest.hpp` nests with all three solvers, with the options, defaults and layouts of the C# class `Nesting`.
+  `opennest_nfp` also takes the strict order (`input_order = 2`), `add_part` a limit for the rotations of a part, and the result has `overlaps`.
+- C# class `Nesting`: `Placement`, `Mutation`, `Population`, `AllRotations`, `Starts`, `Poles`, `Compact`, `Fit`, `LayoutSearch`, `ExactFit`
+  and `Restarts`. The defaults give the layouts of before.
+- Rhino command: Collision has `Spacing`, and `Fit` also offers GlobalBinPack and GroupAndFill. The spacing is the same value for all engines:
+  one set for NFP now holds for Collision too.
+- MCP server: `use_holes` false keeps the holes of parts empty, `seed` gives another layout.
+- A new test keeps the options, defaults and C functions of all interfaces in step (`research/API_CONSISTENCY.md`).
+- The number of sheets can stay empty in Sheets (Copies) and Sheets (Surfaces) (Count), in Grasshopper 1 and 2: the solver takes as many
+  sheets as the parts need, also more than 100, and puts the copies to the right. The component itself shows every sheet once, not 100
+  times. A number stays a limit, for the material you have. In Sheets (Surfaces) of Grasshopper 1 empty meant one sheet: type 1 to keep it.
+  Grasshopper 2 files saved before hold the number 100: clear it.
+- New copies never lie on another sheet: not with a negative Gap, sheets of different heights in rows, or several Sheets components.
+- OpenNest1 no longer stops at 40 rounds of sheets.
+- When a number of sheets is too small, the message says that an empty input gives as many as needed.
+- With batches, OpenNestCollision and OpenNestConstructive give out only the sheets they used when the number is empty, not all 100.
+
 ## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration in its normal mode (Fit 0): the same density in less than half of the
   processor time (19 test jobs, 5 or 6 seeds each). The other Fit modes are unchanged. More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.

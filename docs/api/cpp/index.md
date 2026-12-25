@@ -6,16 +6,17 @@
 using namespace opennest;
 
 int main() {
-    nest_geo parts;
-    parts.add_part({{0,0}, {9,0}, {9,3}, {3,3}, {3,9}, {0,9}}, 9);
-    parts.add_part({{0,0}, {8,0}, {0,6}}, 12);
-    parts.add_part({{0,0}, {6,0}, {6,3}, {0,3}}, 9);
-    auto sheets = nest_sheets::from_size(42, 29);
-
-    auto result = opennest_nfp().solve(parts, sheets);
-    std::cout << result.placed().size() << " parts\n";
+    nesting nest;
+    nest.spacing = 1;
+    nest.add_sheet({{0,0}, {42,0}, {42,29}, {0,29}});            // as many as needed; a number is a limit
+    nest.add_part({{0,0}, {9,0}, {9,3}, {3,3}, {3,9}, {0,9}}, {}, 9);
+    nest.add_part({{0,0}, {8,0}, {0,6}}, {}, 12);
+    nesting_result r = nest.solve(solver::constructive);   // or solver::nfp, solver::collision
+    std::cout << r.placed() << " parts on " << r.sheets_used() << " sheets\n";
 }
 ```
+
+The options and defaults are those of the C# class [`Nesting`](../csharp/14_all_solvers.md). `nesting` supersedes `opennest_nfp` and `opennest_collision`; old programs keep running.
 
 One header: [`opennest.hpp`](https://github.com/petrasvestartas/OpenNest/blob/main/examples/cpp_console/opennest.hpp). The engine libraries lie next to the program.
 

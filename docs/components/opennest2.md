@@ -50,7 +50,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 4 | Even steps of 360°/n (1 to 3600). More is slower and not always tighter. 1 does **not** keep a part as drawn: the solver also lines up edges. A part's own **Rotations** value wins: see [Rotation limits](geometry_srf.md#rotation-limits-per-group). |
+| **Rotations** | 4 | Even steps of 360°/n (1 to 3600). More is slower and not always tighter. Above 1 the solver also lines up edges; 1 = not turned. A part's own **Rotations** value wins: see [Rotation limits](geometry_srf.md#rotation-limits-per-group). |
 | **Packing** | Gravity | Box: compact block. Gravity: short layout. Squeeze: round heap. Bottom Left: left first, then low. |
 | **Seed** | 30 | Another number, another layout. Same number, same layout. |
 | **Mutation** | 10 | Chance of a change in the order or an angle, in percent. |

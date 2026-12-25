@@ -50,6 +50,8 @@ class Sheet:
 
     outline: Ring
     holes: list[Ring] = field(default_factory=list)
+    as_needed: bool = False  # no number was given: as many as the parts need
+    added: bool = False  # a copy of such a sheet, see Job.add_sheets
 
     @property
     def size(self) -> tuple[float, float]:
@@ -72,6 +74,14 @@ class Job:
     @property
     def copies(self) -> int:
         return sum(p.copies for p in self.parts)
+
+    def add_sheets(self, count: int) -> None:
+        """Copies of the sheets without a number, in turn, until there are so many. They stand after the given ones, as in compas_nest."""
+        again = [s for s in self.sheets if s.as_needed]
+        given = sum(not s.added for s in self.sheets)
+        while again and len(self.sheets) < count:
+            s = again[(len(self.sheets) - given) % len(again)]
+            self.sheets.append(Sheet(s.outline, s.holes, added=True))
 
 
 @dataclass
@@ -163,11 +173,13 @@ def sheets_from_input(sheets: Sequence[SheetIn]) -> list[Sheet]:
             outline = rectangle(s.width, s.height)
         else:
             raise JobError(f"Sheet {i} needs either an outline, or width and height.")
-        if len(out) + s.count > MAX_SHEETS:
+        count = s.count or 1
+        if len(out) + count > MAX_SHEETS:
             raise JobError(f"Too many sheets: the limit is {MAX_SHEETS}. Lower count.")
         sheet = sheet_at_origin(outline, [clean_ring(h, f"Hole {k} of sheet {i}") for k, h in enumerate(s.holes, 1)])
         _check_holes(sheet.outline, sheet.holes, f"sheet {i}")
-        out += [sheet] * s.count
+        sheet.as_needed = not s.count
+        out += [sheet] * count
     return out
 
 

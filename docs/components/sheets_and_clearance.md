@@ -41,7 +41,7 @@ An option of [OpenNestCollision](opennest_collision.md).
 
 ## How many sheets
 
-**Copies** on [Sheets](sheets.md) is the *total* number. Sheets may have any shape and holes, and are filled in their order, [offcuts](offcuts.md) first.
+Leave **Copies** on [Sheets](sheets.md) empty for as many as needed, or set the *total* number you have. Sheets may have any shape and holes, and are filled in their order, [offcuts](offcuts.md) first.
 
 | Solver | Left-over parts |
 | --- | --- |

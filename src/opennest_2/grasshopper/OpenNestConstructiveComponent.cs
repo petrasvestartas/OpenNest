@@ -40,7 +40,7 @@ namespace opennest_2
 
         protected override void AddQualityMessages(SheetRun run, List<Tuple<GH_RuntimeMessageLevel, string>> messages)
         {
-            string leftOut = nest_lib.NestMessages.LeftOut(run.output_polygon_sheet_ids);
+            string leftOut = nest_lib.NestMessages.LeftOut(run.output_polygon_sheet_ids, run.SheetsCounted);
             if (leftOut != null) messages.Add(Tuple.Create(GH_RuntimeMessageLevel.Warning, leftOut));
         }
     }

@@ -22,7 +22,7 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter, pick the parts with ever
 | Closed curve | A part without holes |
 | Anything inside a part: curves, text, hatches, points | Moves with the part |
 
-Sheets are picked first. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right; with Collision only when **Fit** is AllParts.
+Sheets are picked first. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right; with Collision not when **Fit** is OneSheet.
 
 ## Options
 
@@ -32,7 +32,7 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. The solver also tries angles that line up a part's longest edge, so 1 does not keep parts as drawn. The command has no limit per part; for a fixed grain direction use the Grasshopper component [Geometry](../components/geometry.md). |
+| **Rotations** | 8 | Orientation angles each part may try (360/n). More = tighter, slower. The solver also tries angles that line up a part's longest edge, but with 1 parts are not turned. The command has no limit per part; for a fixed grain direction use the Grasshopper component [Geometry](../components/geometry.md). |
 | **Placement** | Gravity | How parts are pulled together. Box: smallest bounding rectangle. Gravity: compact towards one side. Squeeze: smallest convex hull. BottomLeft: every part as far left as possible, then as low as possible. |
 | **Spacing** | 0 | Gap kept between placed parts and from the sheet edge (model units). |
 | **Seed** | 30 | Random seed (same seed = same result). |
@@ -48,13 +48,14 @@ Sheets are picked first. The holes of a sheet surface stay empty. If the parts d
 | Option | Default | Description |
 | --- | --- | --- |
 | **Rotations** | 3600 | Number of start angles; parts end at any angle. 1 = parts are not turned. |
+| **Spacing** | 0 | Gap kept between placed parts and from the sheet edge (model units). The same value as for NFP. |
 | **Seed** | 100 | Random seed; change it if a run spills to a second sheet. |
 | **Starts** | 1 | Multi‑start: run this many seeds and keep the densest. |
 | **Iterations** | 4000 | Relaxation rounds; higher packs tighter but is slower. |
 | **Poles** | 48 | Inscribed circles per part for collision tests; more = cleaner pack, slower. |
 | **ElementHoles** | Fill | Nest small parts into larger parts' holes (Off / Fill / FillFirst). |
 | **Compact** | BottomLeft | Post‑pack tightening slide (Off / BottomLeft / Multi). |
-| **Fit** | OneSheet | OneSheet = fill a single sheet (overflow placed outside); AllParts = use as many sheets as needed. |
+| **Fit** | AllParts | AllParts = use as many sheets as needed; OneSheet = fill a single sheet (overflow placed outside); GlobalBinPack and GroupAndFill: see [Fit](../components/sheets_and_clearance.md#fit). |
 
 ### Constructive
 

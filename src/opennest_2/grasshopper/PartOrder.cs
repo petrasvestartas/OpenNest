@@ -38,9 +38,6 @@ namespace opennest_2
         public static PartOrder FromNumber(double number)
             => number == 0 ? PartOrder.Off : number == 2 ? PartOrder.Strict : PartOrder.Loose;
 
-        // Strict leaves gaps that no later part fills, so it gets twice as many copies of the sheets to go on to.
-        public static double SheetFactor(PartOrder order) => order == PartOrder.Strict ? 2.0 : 1.0;
-
         // What an input gives: a Boolean, a number or a word.
         public static bool TryRead(object value, out PartOrder order)
         {

@@ -84,7 +84,7 @@ Options = Annotated[FileOptions | None, Field(description="How to read the file:
 Sheets = Annotated[
     list[SheetIn] | None,
     Field(
-        description="Sheets in stock. They are filled in the order given: put a leftover first to use it up. Not needed if they are drawn in the file, on a layer or group named SHEET or SHEETS or on file_options.sheet_layer.",
+        description="Sheets in stock. They are filled in the order given: put a leftover first, with count 1, to use it up. Not needed if they are drawn in the file, on a layer or group named SHEET or SHEETS or on file_options.sheet_layer.",
         max_length=200,
     ),
 ]
@@ -104,6 +104,8 @@ InputOrder = Annotated[
         description="Order of the parts. off (default, false): the solver chooses. loose (true): parts are placed in the order given, a later part may still fill a gap on an earlier sheet. strict: a part that does not fit on the current sheet goes to the next sheet, and no later part goes back; usually needs the most sheets. Solvers nfp and constructive."
     ),
 ]
+UseHoles = Annotated[bool, Field(description="Small parts may be placed in the holes of larger ones (default). false = the holes stay empty.")]
+Seed = Annotated[int | None, Field(ge=0, le=1_000_000, description="Random seed: another number gives another layout. Default: 30 for nfp, 100 for the others.")]
 JobUnits = Annotated[Units | None, Field(description="Unit of all lengths in this call and in the result. Default: unit of the file. A file in another unit is converted.")]
 Threads = Annotated[int, Field(ge=1, le=MAX_THREADS, description="Processor threads.")]
 Overwrite = Annotated[bool, Field(description="Replace output files that exist. Only after the user has agreed.")]
@@ -249,7 +251,7 @@ def build_job(
     check_size(job)
     if need_sheets:
         if not job.sheets:
-            raise JobError("There are no sheets. Give sheets, for example [{width: 1000, height: 500, count: 5}], or name file_options.sheet_layer.")
+            raise JobError("There are no sheets. Give sheets, for example [{width: 1000, height: 500}], or name file_options.sheet_layer.")
         if all(min(s.size) <= 2 * job.sheet_margin for s in job.sheets):
             raise JobError(f"A sheet_margin of {job.sheet_margin:g} leaves no room on the sheets. Lower it, or check the unit.")
     if job.copies == 0:
@@ -392,10 +394,12 @@ async def nest(
     sheet_margin: Margin = None,
     rotations: Rotations = None,
     input_order: InputOrder = "off",
+    use_holes: UseHoles = True,
     cut_shared_once: CutOnce = False,
     cut_tolerance: CutTolerance = None,
     labels: Labels = "none",
     time_limit: Annotated[float, Field(ge=1, le=MAX_SECONDS, description="Seconds to search. The solver may end earlier. Use 60 or more for a tight final layout.")] = 20,
+    seed: Seed = None,
     units: JobUnits = None,
     file_options: Options = None,
     output_files: Outputs = None,
@@ -406,7 +410,7 @@ async def nest(
 ) -> Annotated[CallToolResult, NestResult]:
     """Place parts on sheets with little waste. Returns where every part goes, parts that did not fit and why, the use and cut length of every sheet, an independent check and a picture.
 
-    Example: parts=[{"width": 200, "height": 100, "copies": 10}, {"diameter": 60, "copies": 8}], sheets=[{"width": 1000, "height": 500, "count": 3}], spacing=2, units="mm"."""
+    Example: parts=[{"width": 200, "height": 100, "copies": 10}, {"diameter": 60, "copies": 8}], sheets=[{"width": 1000, "height": 500}], spacing=2, units="mm"."""
     started = time.monotonic()
     paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [], svg_style)
     job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units))
@@ -427,17 +431,17 @@ async def nest(
     notes = list(job.notes)
     if solver == "auto":
         first = time_limit if order != "off" or cut_shared_once else max(1.0, 0.6 * time_limit)
-        used, placed = "nfp", await engine.solve(job, "nfp", first, threads, order, progress)
+        used, placed = "nfp", await engine.solve(job, "nfp", first, threads, order, progress, seed, use_holes)
         rest = time_limit - (time.monotonic() - started)
         tight = len(placed) < job.copies or len({p.sheet for p in placed}) > 1
         if tight and rest >= 1 and order == "off" and not cut_shared_once:
             done = time_limit - rest
-            other = await engine.solve(job, "collision", rest, threads, progress=progress)
+            other = await engine.solve(job, "collision", rest, threads, progress=progress, seed=seed, use_holes=use_holes)
             if layout.check(job, other).ok and layout.score(job, other) > layout.score(job, placed):
                 used, placed = "collision", other
             notes.append(f"auto tried nfp and collision, {used} was better.")
     else:
-        used, placed = solver, await engine.solve(job, solver, time_limit, threads, order, progress)
+        used, placed = solver, await engine.solve(job, solver, time_limit, threads, order, progress, seed, use_holes)
     if order == "strict" and not engine.sheets_follow_order(placed):
         raise JobError(engine.STRICT_NEEDS_UPDATE)
 
@@ -658,6 +662,8 @@ async def validate_layout(
                 raise JobError("Give a file, or parts, sheets and placements.")
             job = Job(parts_from_input(parts), sheets_from_input(sheets), units=units or "")
             check_size(job)
+            most = len(job.sheets) * (1 + len(placements))
+            job.add_sheets(min(most, max((p.sheet for p in placements), default=0)))
             for p in placements:
                 if p.part > len(job.parts) or p.sheet > len(job.sheets):
                     raise JobError(f"A placement names part {p.part} on sheet {p.sheet}, but there are {len(job.parts)} parts and {len(job.sheets)} sheets.")
@@ -732,7 +738,7 @@ def nest_this_file(
 ) -> str:
     """Inspect a file, nest it, check the result and write a DXF next to it."""
     return f"""Nest the parts of this file with the opennest tools: {file}
-Sheet: {sheet or "ask me for the size and the number of sheets, unless they are drawn in the file"}.
+Sheet: {sheet or "ask me for the size, unless they are drawn in the file"}.
 Distance between parts: {spacing or "ask me, and suggest a value for my machine"}.
 
 1. Call inspect_parts. Tell me the number of parts, the unit and any broken outline. Ask before you leave something out.

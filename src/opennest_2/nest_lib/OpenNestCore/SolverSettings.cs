@@ -54,11 +54,12 @@ namespace OpenNestCore
         }
 
         // nc_solve for one run of equal sheets. left: seconds the batch still has, reduced by those used. A run gets its share;
-        // one that ends early leaves its time to the others.
+        // one that ends early leaves its time to the others. A time limit of 0 in parameters stays: no limit.
         public static void SolveRun(CoreNative.ConstructiveBatch run, Native.Parameters parameters, Native.Placement[] output, ref double left)
         {
             CoreNative.ConstructiveInput input = run.input;
-            parameters.time_limit = Math.Max(Math.Min(1.0, left), left / Math.Max(1, run.reserved));
+            bool limited = parameters.time_limit > 0;
+            if (limited) parameters.time_limit = Math.Max(Math.Min(1.0, left), left / Math.Max(1, run.reserved));
             if (run.reserved > 1 && (parameters.flags & (Native.LOOSE_ORDER | Native.STRICT_ORDER)) == 0) parameters.flags |= Native.AREA_FIRST;
             parameters.max_sheets = input.sheet_limit;
             parameters.scan_step = run.scan_step;
@@ -69,7 +70,7 @@ namespace OpenNestCore
                                        input.angles, input.angle_starts, input.angle_counts, input.angle_count,
                                        input.width, input.height, ref parameters, output, output.Length, ref stats);
             if (code < 0) throw new InvalidOperationException(Marshal.PtrToStringAnsi(Native.nc_last_error()));
-            left = Math.Max(0.1, left - stats.elapsed);
+            if (limited) left = Math.Max(0.1, left - stats.elapsed);
         }
     }
 }

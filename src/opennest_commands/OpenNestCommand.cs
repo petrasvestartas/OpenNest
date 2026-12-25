@@ -26,13 +26,13 @@ namespace opennest_commands
     {
         public override string EnglishName => "OpenNest";
 
-        // ---- sticky option state (defaults MATCH the Grasshopper components) ----
+        // ---- sticky option state (defaults as in Grasshopper, but for Rotations of NFP, 4 there) ----
         static int s_engine = 0;        // position in Engines
         const int NFP = 0, COLLISION = 1, CONSTRUCTIVE = 2;
         // OpenNest2, OpenNestCollision, OpenNestConstructive in Grasshopper
         static readonly string[] Engines = { "NFP", "Collision", "Constructive" };
         static int s_nfpRot = 8, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
-        static double s_spacing = 0;       // NFP and Constructive
+        static double s_spacing = 0;       // all engines
         static bool s_labels = false;      // name or number on every part
         static bool s_nfpAllRot = true;
         static int s_order = 0;            // opennest_2.PartOrder; NFP and Constructive
@@ -42,7 +42,9 @@ namespace opennest_commands
         const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
         // Rhino options have no tooltip, so this is printed when InputOrder is chosen.
         const string InputOrderHelp = "InputOrder: " + opennest_2.PartOrders.Info + "\nThe parts are supplied in the order they were picked in.";
-        static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 0;
+        static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 1;   // s_colFit: position in Fits
+        static readonly string[] Fits = { "OneSheet", "AllParts", "GlobalBinPack", "GroupAndFill" };
+        static readonly int[] FitModes = { 1, 0, 2, 3 };   // fit_mode of the engine
         static int s_conRot = 8, s_conSeed = 100, s_conThreads = 2, s_conHoles = 1;
         static double s_conSeconds = opennest_2.OpenNestConstructiveComponent.DefaultSeconds;
         static bool s_conMirror = false, s_conExtraAngles = true, s_conLayoutSearch = true;
@@ -155,15 +157,19 @@ namespace opennest_commands
             double gap = diag * 0.03;
 
             // AUTO-OVERFLOW: duplicate the selected sheet set to the RIGHT so parts that don't fit spill onto
-            // copies. Make plenty of copies up front (sized to the part area, capped) — only the USED sheets
+            // copies. Make enough copies up front that the parts never run out of them — only the USED sheets
             // get their frame baked at the end, so empty trailing copies don't clutter the document.
             var setBB = BoundingBox.Empty;
             foreach (var s in plinesList) foreach (var pl in s) setBB.Union(pl.BoundingBox);
             double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + gap;
-            double partAreaSum = parts.Sum(p => (p.Solids?.Count ?? 1) * BBoxArea(p.Outer.GetBoundingBox(false)));
-            double sheetAreaSum = plinesList.Skip(offcuts).Sum(s => s.Count > 0 ? BBoxArea(s[0].BoundingBox) : 0);
-            int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
+            var partBoxes = parts.SelectMany(p =>
+            {
+                var box = p.Outer.GetBoundingBox(false);
+                box.Inflate(s_spacing);        // the part grows and the sheet shrinks by half of the spacing
+                return Enumerable.Repeat(box, p.Solids?.Count ?? 1);
+            }).ToList();
             var baseSheets = plinesList.Skip(offcuts).ToList();
+            int sheetCopies = baseSheets.Count == 0 ? 1 : OpenNestCore.CoreGeometry.sheet_rounds(baseSheets, partBoxes, s_engine != COLLISION && s_order == (int)opennest_2.PartOrder.Strict, out _);
             for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                 foreach (var s in baseSheets)
                     plinesList.Add(s.Select(pl => { var q = new Polyline(pl); q.Transform(Transform.Translation(copy * setW, 0, 0)); return q; }).ToList());
@@ -173,7 +179,7 @@ namespace opennest_commands
             // The gap is made here, as in OpenNest1: parts grow and sheets shrink by half of it, the solver gets 0.
             // So parts also stay away from the sheet edge. The frames are baked from the sheets as drawn.
             nest_sheets sheetFrames = sheetsLocal;
-            if (s_engine != COLLISION && s_spacing > 0)
+            if (s_spacing > 0)
             {
                 sheetsLocal = sheetsLocal.duplicate();
                 geoLocal.offset_nesting_boundary(s_spacing * 0.5);
@@ -208,7 +214,7 @@ namespace opennest_commands
                     var col = new opennest_2.NpRun();
                     // An offcut is only the beginning: with offcuts the parts always go on to the next sheet.
                     col.SetParameters(new List<double> { s_colRot, s_colSeed, s_colStarts }, s_colIter, partHolesMode: s_colHoles,
-                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 && offcuts == 0 ? 1 : 0);
+                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 && offcuts > 0 ? 0 : FitModes[s_colFit]);
                     run = col;
                 }
                 else
@@ -260,7 +266,7 @@ namespace opennest_commands
             }
             if (run != null) run.Assemble();
             var sheetIds = nfp != null ? nfp.output_polygon_sheet_ids : run.output_polygon_sheet_ids;
-            string leftOut = nest_lib.NestMessages.LeftOut(sheetIds);
+            string leftOut = nest_lib.NestMessages.LeftOut(sheetIds, s_engine == COLLISION && FitModes[s_colFit] == 1 ? (bool?)null : baseSheets.Count == 0);
             if (stopped)
             {
                 // Parts can be missing because the solver had no time for them, not because they do not fit.
@@ -351,7 +357,7 @@ namespace opennest_commands
                     RhinoApp.WriteLine(report.Text(false));
                     if (s_rest)
                     {
-                        var rests = report.Rests(0, s_engine != COLLISION ? s_spacing : 0).Where(c => c != null).ToList();
+                        var rests = report.Rests(0, s_spacing).Where(c => c != null).ToList();
                         foreach (Curve rest in rests)
                             doc.Objects.AddCurve(rest, new ObjectAttributes { LayerIndex = EnsureLayer(doc, RestLayer, Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) });
                         RhinoApp.WriteLine($"OpenNest: {rests.Count} rest(s) to keep, on the layer {RestLayer}.");
@@ -591,13 +597,14 @@ namespace opennest_commands
                 else
                 {
                     go.AddOptionInteger("Rotations", ref oiRot);
+                    go.AddOptionDouble("Spacing", ref odSpacing);
                     go.AddOptionInteger("Seed", ref oiSeed);
                     go.AddOptionInteger("Starts", ref oiStarts);
                     go.AddOptionInteger("Iterations", ref oiIter);
                     go.AddOptionInteger("Poles", ref oiPoles);
                     oHoles = go.AddOptionList("ElementHoles", new[] { "Off", "Fill", "FillFirst" }, s_colHoles);
                     oCompact = go.AddOptionList("Compact", new[] { "Off", "BottomLeft", "Multi" }, s_colCompact);
-                    oFit = go.AddOptionList("Fit", new[] { "OneSheet", "AllParts" }, s_colFit);
+                    oFit = go.AddOptionList("Fit", Fits, s_colFit);
                 }
 
                 go.AddOptionToggle("Labels", ref otLabels);
@@ -623,7 +630,7 @@ namespace opennest_commands
                 else
                 {
                     s_colRot = oiRot.CurrentValue; s_colSeed = oiSeed.CurrentValue; s_colIter = oiIter.CurrentValue;
-                    s_colStarts = oiStarts.CurrentValue; s_colPoles = oiPoles.CurrentValue;
+                    s_spacing = odSpacing.CurrentValue; s_colStarts = oiStarts.CurrentValue; s_colPoles = oiPoles.CurrentValue;
                 }
 
                 if (res == GetResult.Option)

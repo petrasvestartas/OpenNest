@@ -31,7 +31,7 @@ namespace opennest_2
             pManager.AddCurveParameter("Polylines", "Polylines", "Closed sheet outlines. Curved ones become polylines that stay inside the sheet. A curve inside another one in the same branch is a hole.", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Gap", "Gap", "Gap between sheets.", GH_ParamAccess.list, new List<double>(){0.1});
             pManager.AddNumberParameter("Rows", "Rows", "Number of sheets per row; a list sets each row in turn. Empty = one row.", GH_ParamAccess.list);
-            pManager.AddNumberParameter("Copies", "Copies", "TOTAL number of sheets, not copies of each: several different sheets are repeated in turn until this number is reached. Offcuts are not counted. Empty = 100.", GH_ParamAccess.item);
+            pManager.AddNumberParameter("Copies", "Copies", "TOTAL number of sheets, not copies of each: several different sheets are repeated in turn until this number is reached, for limited material. Offcuts are not counted. Empty (default) = as many as the parts need.", GH_ParamAccess.item);
             pManager.AddNumberParameter("Offset", "Offset", "Inward MARGIN for nesting (model units; 0 = OFF, fast). Parts keep this setback from the sheet edge; any sheet holes grow by it.", GH_ParamAccess.item, 0);
             pManager[1].Optional = true;
             pManager[2].Optional = true;
@@ -48,7 +48,7 @@ namespace opennest_2
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
             pManager.AddGenericParameter("Sheets", "Sheets", "OpenNest nest_sheets data type.", GH_ParamAccess.item);
-            pManager.AddCurveParameter("Polylines", "Polylines", "Generated sheet outline polylines.", GH_ParamAccess.tree);
+            pManager.AddCurveParameter("Polylines", "Polylines", "Outlines of the sheets. With Copies empty, every sheet once; the solver gives out the ones it uses.", GH_ParamAccess.tree);
         }
 
         protected override void SolveInstance(IGH_DataAccess DA)
@@ -65,8 +65,8 @@ namespace opennest_2
                 row_count.Add((int)item);
             }
             
-            double copies = 100;
-            DA.GetData(3, ref copies);
+            double copies = 0;
+            bool counted = DA.GetData(3, ref copies);
             double sheet_margin = 0;
             DA.GetData(4, ref sheet_margin);
 
@@ -135,7 +135,9 @@ namespace opennest_2
             }
 
             // Create nest_sheet class
-            nest_rhino_lib.nest_sheets nest_sheets = new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies);
+            nest_rhino_lib.nest_sheets nest_sheets = counted
+                ? new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies)
+                : nest_rhino_lib.nest_sheets.as_many_as_needed(plines_list, gap_xy, row_count);
             nest_sheets.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
 
             // Convert array of arrays to a GH_Structure

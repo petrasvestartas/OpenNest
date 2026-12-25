@@ -150,7 +150,9 @@ def _reason(job: Job, part: Part) -> str:
     room = {(w - 2 * job.sheet_margin, h - 2 * job.sheet_margin) for w, h in (s.size for s in job.sheets)}
     slack = 1e-6
     if any(w <= rw + slack * abs(rw) and h <= rh + slack * abs(rh) for w, h in boxes for rw, rh in room):
-        return f"No room left on the {len(job.sheets)} sheet(s). Add sheets, or lower the spacing or the sheet margin."
+        if any(s.as_needed for s in job.sheets):
+            return "The solver found no place in time. Give it more time, or try another solver."
+        return f"No room left on the {len(job.sheets)} sheet(s). Leave out count for as many as needed, or lower the spacing or the sheet margin."
     w, h = min(boxes, key=lambda b: b[0] * b[1])
     largest = max(room, key=lambda r: r[0] * r[1])
     turned = "at its allowed angles" if limit else "at any angle"

@@ -130,7 +130,7 @@ namespace opennest_2
             pManager.AddNumberParameter("Spacing", "Spacing", "Gap to keep between placed parts AND from the sheet edge.\nApplied as a nesting offset directly to the parts and sheets (this component takes raw polylines, not nest_geo/nest_sheets), so it stands in for the Geometry/Sheets Offset inputs. The ORIGINAL geometry is still what gets output.", GH_ParamAccess.item, 1);
             pManager.AddIntegerParameter("Placement", "Placement", "Placement strategy index (0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left: every part as far left as possible, then as low as possible).", GH_ParamAccess.item, 1);
             pManager.AddNumberParameter("Tolerance", "Tolerance", "0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay.", GH_ParamAccess.item, 0.1);
-            pManager.AddIntegerParameter("Rotations", "Rotations", "Orientation angles per part. Fewer = much faster on large sets (the cold NFP cache grows with rotations); more = slightly tighter.", GH_ParamAccess.item, 4);
+            pManager.AddIntegerParameter("Rotations", "Rotations", "Orientation angles per part. Fewer = much faster on large sets (the cold NFP cache grows with rotations); more = slightly tighter. 1 = parts are not turned.", GH_ParamAccess.item, 4);
             pManager.AddIntegerParameter("Iterations", "Iterations", "Solver generations to evolve. You watch each one tighten in the preview; higher = tighter but slower. ~4–10 typical.", GH_ParamAccess.item, 6);
             pManager.AddIntegerParameter("Seed", "Seed", "Random seed for reproducible results.", GH_ParamAccess.item, 1);
             pManager.AddBooleanParameter("Reset", "Reset", "Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve.", GH_ParamAccess.item, false);
@@ -363,7 +363,7 @@ namespace opennest_2
                 if (nest != null && nest_geo != null)
                 {
                     nest_geos.Add(nest_geo);   // so BakeGeometry can bake the placed parts
-                    try { AssembleOutputs(DA); _hasResult = true; _leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids); }
+                    try { AssembleOutputs(DA); _hasResult = true; _leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids, false); }
                     catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); _hasResult = false; _error = nest_lib.NestMessages.Failure(ex); }
                     this.Message = (_snapTries > 1 ? ("best of " + _snapTries + "   ") : "") + "fit " + _bestFitness.ToString("F3");
                 }
@@ -649,18 +649,16 @@ namespace opennest_2
 
             this.x = 0;
             // AUTO-OVERFLOW: duplicate the sheet SET to the right so parts that don't fit spill onto copies.
-            // Size the number of copies to the part area (min 3, max 40) — matches the OpenNest Rhino command,
-            // and works whether the user supplies one sheet or several (the whole set is duplicated).
+            // The number of copies follows from the parts and works whether the user supplies one sheet or several
+            // (the whole set is duplicated).
+            int expected;
             {
                 var setBB = BoundingBox.Empty;
                 foreach (var s in sheetSets) foreach (var pl in s) setBB.Union(pl.BoundingBox);
                 double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + 0.01;
                 var partGoo = ReadAllGoo(DA, 1);
-                double partAreaSum = 0;
-                foreach (var pg in partGoo) { if (pg == null) continue; var b = pg.Boundingbox; if (b.IsValid) partAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
-                double sheetAreaSum = 0;
-                foreach (var s in sheetSets) if (s.Count > 0) { var b = s[0].BoundingBox; sheetAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
-                int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum * PartOrders.SheetFactor(inputOrder), sheetAreaSum);
+                var partBoxes = partGoo.Where(p => p != null).Select(p => p.Boundingbox).Where(b => b.IsValid).ToList();
+                int sheetCopies = OpenNestCore.CoreGeometry.sheet_rounds(sheetSets, partBoxes, inputOrder == PartOrder.Strict, out expected);
                 var baseSheets = sheetSets.ToList();
                 for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                     foreach (var s in baseSheets)
@@ -675,6 +673,7 @@ namespace opennest_2
             var rots = new List<int> { 4 };
             int place = 0;
             var ns = new nest_rhino_lib.nest_sheets(sheetSets, gaps, rots, place);
+            ns.preview_until(expected);
 
             // Snapshot the outlines BEFORE the inset, straight off ns.sheets so the copy is 1:1 with the
             // solver's sheet indices (the ctor sorts each set largest-ring-first and lays the auto-overflow

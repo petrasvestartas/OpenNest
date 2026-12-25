@@ -27,7 +27,7 @@ namespace opennest_gh2.components
             inputs.AddNumber("Spacing", "Spacing", "Gap to keep between placed parts AND from the sheet edge.\nApplied as a nesting offset directly to the parts and sheets (this component takes raw curves, not nest_geo/nest_sheets), so it stands in for the Geometry/Sheets Offset inputs. The ORIGINAL geometry is still what gets output.", Access.Item, Requirement.MayBeMissing).Set(1.0);
             inputs.AddInteger("Placement", "Placement", "0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left: every part as far left as possible, then as low as possible.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddNumber("Tolerance", "Tolerance", "0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay.", Access.Item, Requirement.MayBeMissing).Set(0.1);
-            inputs.AddInteger("Rotations", "Rotations", "Orientation angles per part.", Access.Item, Requirement.MayBeMissing).Set(4);
+            inputs.AddInteger("Rotations", "Rotations", "Orientation angles per part. 1 = parts are not turned.", Access.Item, Requirement.MayBeMissing).Set(4);
             inputs.AddInteger("Iterations", "Iterations", "GA generations to evolve.", Access.Item, Requirement.MayBeMissing).Set(6);
             inputs.AddInteger("Seed", "Seed", "Random seed.", Access.Item, Requirement.MayBeMissing).Set(1);
             inputs.AddBoolean("Reset", "Reset", "Set true to clear the outputs.", Access.Item, Requirement.MayBeMissing).Set(false);
@@ -68,8 +68,9 @@ namespace opennest_gh2.components
             // One sheet per curve; no holes, those need the Sheets and Geometry components.
             var outlines = sheetCurves.Select(outline_input.closed_polyline).Where(o => o != null).Select(o => new List<Polyline> { o }).ToList();
             if (outlines.Count == 0) { access.AddError("No sheets", "The sheet curves have no usable outline."); return; }
-            AddOverflowSheets(outlines, partCurves, PartOrders.SheetFactor(inputOrder));
+            int expected = AddOverflowSheets(outlines, partCurves, inputOrder == PartOrder.Strict);
             var sheets = new nest_sheets(outlines, new List<double> { 0 }, new List<int> { 4 }, 0);
+            sheets.preview_until(expected);
             var sheetsAsDrawn = OpenNestCore.NestJob.Usable(sheets).Select(s => s.Select(r => new Polyline(r)).ToList()).ToList();
 
             var geometry = nest_geo_util.geo_to_nest_geo(partCurves.Select(c => new Curve[] { outline_input.closed_polyline(c).ToNurbsCurve() }).ToList(),
@@ -97,7 +98,7 @@ namespace opennest_gh2.components
             catch (Exception e) when (!(e is OperationCanceledException)) { access.AddError("Nest failed", nest_lib.NestMessages.Failure(e)); return; }
             token.ThrowIfCancellationRequested();
 
-            string leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids);
+            string leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids, false);
             if (leftOut != null) access.AddWarning("Parts left out", leftOut);
 
             var placed = new List<GeometryBase>();
@@ -135,13 +136,12 @@ namespace opennest_gh2.components
             return closed;
         }
 
-        // Parts that do not fit go on copies of the sheets, to the right of them. The number follows from the areas.
-        private static void AddOverflowSheets(List<List<Polyline>> sheets, List<Curve> parts, double more)
+        // Parts that do not fit go on copies of the sheets, to the right of them. The number follows from the parts.
+        private static int AddOverflowSheets(List<List<Polyline>> sheets, List<Curve> parts, bool strict)
         {
-            double Area(BoundingBox b) => (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y);
             var all = BoundingBox.Empty;
             foreach (var sheet in sheets) all.Union(sheet[0].BoundingBox);
-            int copies = OpenNestCore.CoreGeometry.sheet_copies(more * parts.Sum(p => Area(p.GetBoundingBox(false))), sheets.Sum(s => Area(s[0].BoundingBox)));
+            int copies = OpenNestCore.CoreGeometry.sheet_rounds(sheets, parts.Select(p => p.GetBoundingBox(false)).ToList(), strict, out int expected);
 
             var originals = sheets.ToList();
             for (int copy = 1; copy < copies; copy++)
@@ -150,6 +150,7 @@ namespace opennest_gh2.components
                 foreach (var sheet in originals)
                     sheets.Add(sheet.Select(ring => { var moved = new Polyline(ring); moved.Transform(move); return moved; }).ToList());
             }
+            return expected;
         }
     }
 }

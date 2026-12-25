@@ -53,7 +53,16 @@ def why_not(solver: str, job: Job, input_order: str = "off") -> str | None:
     return None
 
 
-async def solve(job: Job, solver: str, seconds: float, threads: int, input_order: str = "off", progress: Progress | None = None) -> list[Placed]:
+async def solve(
+    job: Job,
+    solver: str,
+    seconds: float,
+    threads: int,
+    input_order: str = "off",
+    progress: Progress | None = None,
+    seed: int | None = None,
+    use_holes: bool = True,
+) -> list[Placed]:
     """Nest with one engine. Copies without a place are not in the result."""
     # the spacing holds for the real curves, not only for the polylines the engine sees
     extra = job.curve_tolerance
@@ -64,6 +73,8 @@ async def solve(job: Job, solver: str, seconds: float, threads: int, input_order
         "seconds": seconds,
         "threads": threads,
         "input_order": input_order,
+        "seed": seed,
+        "use_holes": use_holes,
         "tidy": solver != "nfp" or len(job.parts) <= TIDY_KINDS_PER_SECOND * seconds,  # nfp takes time from its search for it
     }
     return await _run(job, data, seconds, threads, progress)
@@ -148,7 +159,7 @@ async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, pro
         {"outline": ring(o, c), "holes": [ring(turned(h, p.turn), c) for h in p.holes], "copies": p.copies, "rotations": p.rotations}
         for p, o, c in zip(job.parts, outlines, corners, strict=True)
     ]
-    data["sheets"] = [sheet(s) for s in job.sheets]
+    data["sheets"] = [sheet(s) | {"count": 0 if s.as_needed else 1} for s in job.sheets if not s.added]
     for key in ("spacing", "margin", "gap", "max_width"):
         if data.get(key) is not None:
             data[key] *= scale
@@ -171,6 +182,7 @@ async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, pro
         cx, cy = corners[part]
         x, y = tx / scale - (c * cx - s * cy), ty / scale - (s * cx + c * cy)
         placed.append(Placed(part, copy, sheet_index, x, y, (math.degrees(angle) + job.parts[part].turn) % 360.0))
+    job.add_sheets(max((p.sheet for p in placed), default=-1) + 1)
     return placed
 
 

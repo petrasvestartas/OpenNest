@@ -220,7 +220,8 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
         const Point3& first = group.rings[0][0];
         in.part_sizes.push_back(append_open(group.rings[0], first, in.part_xy));
         in.quantities.push_back(group.copies);
-        in.rotations.push_back(std::max(0, group.rotations));
+        // One step means not turned, not even to the directions of a part's own edges (smartRotations).
+        in.rotations.push_back(group.rotations > 0 ? group.rotations : settings.rotations == 1 ? 1 : 0);
         in.hole_counts.push_back(static_cast<int>(group.rings.size()) - 1);
         for (size_t h = 1; h < group.rings.size(); h++)
             in.hole_sizes.push_back(append_open(group.rings[h], first, in.hole_xy));
@@ -513,9 +514,11 @@ void NestJob::assemble() {
         const std::vector<int> own = sheets_of_batch(b);
         const int available = static_cast<int>(own.size());
         const EngineResult& r = engine_results[b];
-        // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies in use.
+        // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies and the
+        // spare sheets in use.
         const bool copied = b >= sheet_sets || (rows && count > 1);
         std::vector<char> shown(available, !copied);
+        if (count > 1) for (int s = 0; s < available; s++) if (sheets[own[s]].spare) shown[s] = 0;
         int last = std::max(1, r.sheets_used) - 1;
         for (const Instance& i : r.parts) {
             if (i.sheet < 0) continue;
@@ -527,7 +530,7 @@ void NestJob::assemble() {
         const Point3 move = batch_move(b);
         for (int s = 0; s < available; s++) {
             const Box box = box_of(sheets[own[s]].rings[0]);
-            if (!copied || shown[s]) {
+            if (shown[s] || !(copied || sheets[own[s]].spare)) {
                 all_sheets.add({box.lo.x + move.x, box.lo.y + move.y, box.lo.z});
                 all_sheets.add({box.hi.x + move.x, box.hi.y + move.y, box.hi.z});
                 any_sheet = true;

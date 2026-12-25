@@ -31,6 +31,8 @@ MEANING = {
     "time_limit": "Seconds to search. The solver may end earlier.",
     "solver": "If it is missing, the server chooses.",
     "input_order": "Place the parts in the order of the list.",
+    "use_holes": "Small parts may lie in the holes of larger ones.",
+    "seed": "Another number gives another layout.",
     "cut_shared_once": "Cut an edge of two parts only once.",
     "output_files": "Files to write.",
 }
