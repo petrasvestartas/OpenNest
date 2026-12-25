@@ -174,7 +174,7 @@ private:
                     if (c.sweep > TURN - slack) c.sweep = TURN;
                     longer = points_of(c, tol_);
                 }
-                a.points = longer; a.source = -1;
+                a.points = longer; a.changed = true;
                 gone[k] = 1; again = true;
                 mark(MARK_MERGED, middle);
             });
@@ -223,7 +223,7 @@ private:
             bool first = true;
             for (size_t k = 1, from = 0; k < places.size(); k++) {
                 if (places[k] - places[from] <= least) continue;
-                DrawingPiece part{whole.kind, -1, -1, {o + places[from] * d, o + places[k] * d}};
+                DrawingPiece part{whole.kind, whole.source, true, -1, {o + places[from] * d, o + places[k] * d}};
                 if (whole.kind == PIECE_ARC) part.points = points_of({c.middle, c.radius, c.from + places[from], places[k] - places[from]}, tol_);
                 if (first) out_.pieces[loose[i]] = part;
                 else { loose.push_back(static_cast<int>(out_.pieces.size())); out_.pieces.push_back(part); }
@@ -238,7 +238,7 @@ private:
         if (line.kind != PIECE_LINE) return false;
         const Pt d = line.points[1] - line.points[0];
         if (std::fabs(cross(to - line.points[0], d)) > tol_ * std::sqrt(dot(d, d)) || dot(d, d) < 4 * gap_ * gap_) return false;
-        end = to; line.source = -1;
+        end = to; line.changed = true;
         return true;
     }
 
@@ -274,10 +274,10 @@ private:
                 const double c = cross(u, v);
                 if (std::fabs(c) > 0.05 * std::sqrt(dot(u, u) * dot(v, v))) {
                     const Pt corner = p + (cross(q - p, v) / c) * u;
-                    if (dist(corner, p) <= 2 * gap_ && dist(corner, q) <= 2 * gap_) { p = q = corner; a.source = b.source = -1; same.join(n.a, n.b); continue; }
+                    if (dist(corner, p) <= 2 * gap_ && dist(corner, q) <= 2 * gap_) { p = q = corner; a.changed = b.changed = true; same.join(n.a, n.b); continue; }
                 }
             }
-            const DrawingPiece bridge{PIECE_LINE, -1, -1, {p, q}};
+            const DrawingPiece bridge{PIECE_LINE, -1, true, -1, {p, q}};
             loose.push_back(static_cast<int>(out_.pieces.size()));
             same.up.push_back(same.root(n.a)); same.up.push_back(same.root(n.b));
             out_.pieces.push_back(bridge);

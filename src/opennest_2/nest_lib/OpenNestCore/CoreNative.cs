@@ -229,6 +229,25 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_bodies_sides(PlatesHandle plates, [Out] int[] flags, [Out] double[] normals, [Out] int[] loop_counts, [Out] int[] loop_sizes, [Out] double[] xyz);
 
+        // ---- drawings, see Prepare ----
+
+        public sealed class DrawingHandle : SafeHandle
+        {
+            public DrawingHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_drawing_destroy(handle); return true; }
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern DrawingHandle on_drawing_create(int piece_count, int[] kinds, int[] closed, int[] sizes, double[] xy, double tolerance, double gap);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_drawing_destroy(IntPtr drawing);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_drawing_counts(DrawingHandle drawing, [Out] int[] out3);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_drawing_result(DrawingHandle drawing, [Out] int[] roles, [Out] int[] outlines, [Out] int[] sizes, [Out] int[] kinds, [Out] int[] sources,
+                                                   [Out] double[] xy6, [Out] int[] marks, [Out] double[] places);
+
         // ---- unrolling curved faces, see Unroll ----
 
         public sealed class UnrollHandle : SafeHandle

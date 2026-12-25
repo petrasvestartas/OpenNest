@@ -592,7 +592,8 @@ ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
 // Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses itself
 //             out_outlines  the outline it belongs to, as number of its chain, -1 = none; out_sizes: pieces
 // Per piece:  out_kinds     as kinds, plus 4 when it runs the other way round
-//             out_sources   the piece it is, unchanged; -1 = made new, a line or an arc
+//                           and plus 8 when it was made longer, shorter or was divided: a line or an arc
+//             out_sources   the piece it comes from, -1 = a line that closes a gap
 //             out_xy6       start, middle and end in the direction of the chain
 // Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5 more than two lines at a point
 //             out_places    x, y

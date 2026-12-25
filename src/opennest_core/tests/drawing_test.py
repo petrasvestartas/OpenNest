@@ -74,7 +74,7 @@ def run(pieces, tol=0.01, gap=0.1):
     for k in range(c):
         own = []
         for i in range(at, at + sizes[k]):
-            own.append(pieces[sources[i]][2][::-1 if kinds[i] >= 4 else 1] if sources[i] >= 0 else flat(kinds[i], *xy[i], tol))
+            own.append(pieces[sources[i]][2][::-1 if kinds[i] & 4 else 1] if kinds[i] < 8 else flat(kinds[i], *xy[i], tol))
             check("direction", np.allclose(own[-1][0], xy[i][0], atol=1e-6) and np.allclose(own[-1][-1], xy[i][2], atol=1e-6))
         chains.append((int(roles[k]), int(outlines[k]), np.vstack(own), list(kinds[at:at + sizes[k]] % 4)))
         at += sizes[k]

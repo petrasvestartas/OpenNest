@@ -10,7 +10,8 @@ namespace on_core {
 enum PieceKind { PIECE_LINE = 0, PIECE_ARC = 1, PIECE_CURVE = 2 };
 struct DrawingPiece {
     int kind = PIECE_LINE;
-    int source = -1;                // of the input, -1 = made here
+    int source = -1;                // of the input, -1 = made here to close a gap
+    bool changed = false;           // longer, shorter or a part of it
     int closed_curve = -1;          // pieces with the same number are one closed curve, in order. -1 = loose
     std::vector<Pt> points;         // along the piece; a line has two, an arc at least three
 };

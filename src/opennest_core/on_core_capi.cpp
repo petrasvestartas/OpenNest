@@ -956,7 +956,7 @@ ON_API int on_drawing_result(const on_drawing* drawing, int* out_roles, int* out
         for (int i : c.pieces) {
             const DrawingPiece& p = drawing->drawing.pieces[i < 0 ? ~i : i];
             const Pt middle = p.points.size() == 2 ? Pt{0.5 * (p.points[0].x + p.points[1].x), 0.5 * (p.points[0].y + p.points[1].y)} : p.points[p.points.size() / 2];
-            *out_kinds++ = p.kind + (i < 0 ? 4 : 0);
+            *out_kinds++ = p.kind + (i < 0 ? 4 : 0) + (p.changed ? 8 : 0);
             *out_sources++ = p.source;
             put(out_xy6, i < 0 ? p.points.back() : p.points.front()); put(out_xy6, middle); put(out_xy6, i < 0 ? p.points.front() : p.points.back());
         }

@@ -65,7 +65,7 @@ namespace OpenNestCore
                 Surface(body, tolerance);
                 result.Add(bodies, body, i, false);
             }
-            // drawings: AddDrawings(items, curves, bodies, options)
+            result.AddDrawings(items, curves, kinds, bodies, options);
 
             // What is bent shows only after the first reading; then its flat parts take its place.
             result.Plates = FlatPlates.Run(bodies, tolerance, 0, options.FaceOutline);
