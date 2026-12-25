@@ -20,4 +20,13 @@ struct GroupSearchSettings {
 std::vector<TidyCopy> fill_by_edges(const std::vector<TidyGroup>& groups, const TidySheet& sheet, const std::vector<int>& pool,
                                     const GroupSearchSettings& settings);
 
+// Looks for the same parts on fewer sheets. `sheets` are equal and `copies` is a valid layout on them. One sheet fewer is
+// fixed; the parts that find no place wait. One to three sheets, poor ones more often, are emptied and filled again from
+// all that waits, and the layout with the least waiting area is followed. When nothing waits, one more sheet goes.
+// True: `copies` holds a layout on fewer sheets. Nothing happens when the area of the parts needs all sheets in use, when
+// copies are mirrored, or when a sheet holds more than about `most_parts` parts.
+struct GroupSearchReport { int before = 0, after = 0, rounds = 0; double work = 0; };
+GroupSearchReport fewer_sheets(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
+                               const GroupSearchSettings& settings);
+
 } // namespace on_core

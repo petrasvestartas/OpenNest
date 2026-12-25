@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <numeric>
+#include <random>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -61,7 +62,7 @@ struct State {
     std::vector<Pose> placed;
     std::vector<int> left;        // copies that wait, per group
     std::vector<Pose> open;       // where they could lie, each beside an edge
-    double area = 0, contact = 0, perimeter = 0;
+    double area = 0, contact = 0, cost = 0;
     std::uint64_t key = 0;
 };
 struct Choice { int parent = 0; size_t pose = 0; double value = 0; std::uint64_t key = 0; };
@@ -120,23 +121,32 @@ public:
         for (const TidyGroup& g : groups) parts_.push_back(make_part(g));
     }
 
+    struct Rule { int beam = 24, first = -1; std::vector<double> cost; };   // cost: per length of outline, for every group
+    std::vector<double> even_cost() const { return std::vector<double>(parts_.size(), 0.2); }
+
     // By edges alone, and once more begun with the longest part when that one fits the sheet only at some angles.
     State fill(const std::vector<int>& pool, int beam) {
-        State best = fill_from(pool, beam, -1);
+        State best = fill({}, pool, {beam, -1, even_cost()});
         int longest = -1;
         for (int g : pool) if (longest < 0 || parts_[g].reach > parts_[longest].reach) longest = g;
         if (best.placed.size() < pool.size() && longest >= 0 && !parts_[longest].angles.empty()) {
-            State other = fill_from(pool, beam, longest);
+            State other = fill({}, pool, {beam, longest, even_cost()});
             if (other.area > best.area) best = std::move(other);
         }
         return best;
     }
-    State fill_from(const std::vector<int>& pool, int beam, int first) {
+    // `kept` stays where it is. rule.first: the group a sheet is begun with, -1: any.
+    State fill(const std::vector<Pose>& kept, const std::vector<int>& pool, const Rule& rule) {
+        cost_ = rule.cost;
         State start;
         start.left.assign(parts_.size(), 0);
         for (int g : pool) start.left[g]++;
-        if (first < 0) for (const Edge& f : sheet_edges_) lean(start, f, false);
-        else begin_with(start, first);
+        for (const Pose& p : kept) add(start, p);
+        if (rule.first >= 0 && kept.empty()) begin_with(start, rule.first);
+        else {
+            for (const Edge& f : sheet_edges_) lean(start, f, false);
+            for (const Pose& p : kept) for (const Edge& f : beside(p)) if (f.lean) lean(start, f, parts_[p.part->group].bent);
+        }
         std::vector<State> states;
         states.push_back(std::move(start));
         State best = states[0];
@@ -155,24 +165,30 @@ public:
             std::sort(found.begin(), found.end(), before);
             std::vector<State> next;
             std::unordered_set<std::uint64_t> seen;
-            const int most = states[0].placed.empty() ? std::max(beam, 60) : beam;
+            const int most = states[0].placed.empty() ? std::max(rule.beam, 60) : rule.beam;
             for (const Choice& c : found) {
                 if (static_cast<int>(next.size()) >= most || out()) break;
                 if (!seen.insert(c.key).second) continue;
-                next.push_back(with(states[c.parent], states[c.parent].open[c.pose], c.key));
+                next.push_back(with(states[c.parent], states[c.parent].open[c.pose]));
                 if (next.back().area > best.area + 1e-9) best = next.back();
             }
             states = std::move(next);
-            if (best.placed.size() == pool.size()) break;
+            if (best.placed.size() == kept.size() + pool.size()) break;
         }
         return best;
     }
     static bool before(const Choice& a, const Choice& b) { return a.value != b.value ? a.value > b.value : a.key < b.key; }
     double sheet_area() const { return sheet_area_; }
+    const std::vector<Part>& parts() const { return parts_; }
+    // A copy of a given layout.
+    Pose pose_of(const TidyCopy& c) { return {turned(c.group, c.angle), {c.tx, c.ty}, 0, name(c.group, c.angle, {c.tx, c.ty})}; }
     double work = 0;
+    bool out() const {
+        return (settings_.stopped && settings_.stopped()) || work > (settings_.work > 0 ? settings_.work : 2e9) ||
+               (settings_.seconds > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count() > settings_.seconds);
+    }
 
 private:
-    bool out() const { return (settings_.stopped && settings_.stopped()) || (settings_.work > 0 && work > settings_.work); }
 
     Part make_part(const TidyGroup& g) {
         Part p;
@@ -442,29 +458,36 @@ private:
             }
         }
     }
+    std::vector<Edge> beside(const Pose& p) const {
+        std::vector<Edge> edges = p.part->guide;
+        for (Edge& f : edges) { f.a = f.a + p.at; f.b = f.b + p.at; f.first = f.first + p.at; f.last = f.last + p.at; }
+        return edges;
+    }
+    void add(State& state, const Pose& p) const {
+        const Part& part = parts_[p.part->group];
+        state.placed.push_back(p);
+        state.area += part.area; state.cost += part.perimeter * cost_[p.part->group]; state.contact += p.contact;
+        state.key += mix(p.name);
+    }
     // The layout with one more part: the open places it leaves free, and new ones beside it.
-    State with(const State& state, const Pose& pose, std::uint64_t key) {
-        const Turned& m = *pose.part;
-        const Part& part = parts_[m.group];
+    State with(const State& state, const Pose& pose) {
         State next;
-        next.placed = state.placed; next.placed.push_back(pose);
-        next.left = state.left; next.left[m.group]--;
-        next.area = state.area + part.area; next.perimeter = state.perimeter + part.perimeter; next.contact = state.contact + pose.contact;
-        next.key = key;
-        std::vector<Edge> beside;
-        for (Edge f : m.guide) { f.a = f.a + pose.at; f.b = f.b + pose.at; f.first = f.first + pose.at; f.last = f.last + pose.at; beside.push_back(f); }
+        next.placed = state.placed; next.left = state.left; next.left[pose.part->group]--;
+        next.area = state.area; next.cost = state.cost; next.contact = state.contact; next.key = state.key;
+        add(next, pose);
+        const std::vector<Edge> edges = beside(pose);
         const double room = sheet_area_ - next.area + eps_ * size_;
         if (state.placed.empty()) for (const Edge& f : sheet_edges_) lean(next, f, false);   // the first list had half the angles
         else for (const Pose& o : state.open) {
             if (next.left[o.part->group] <= 0 || parts_[o.part->group].area > room || overlap(*o.part, o.at, pose)) continue;
             next.open.push_back(o);
-            next.open.back().contact += contact(*o.part, o.at, beside, {});
+            next.open.back().contact += contact(*o.part, o.at, edges, {});
         }
-        for (const Edge& f : beside) if (f.lean) lean(next, f, part.bent);
+        for (const Edge& f : edges) if (f.lean) lean(next, f, parts_[pose.part->group].bent);
         return next;
     }
     double value(const State& state, const Pose& p) const {
-        return state.contact + p.contact - 0.2 * (state.perimeter + parts_[p.part->group].perimeter);
+        return state.contact + p.contact - state.cost - parts_[p.part->group].perimeter * cost_[p.part->group];
     }
     static std::uint64_t mix(std::uint64_t x) {
         x += 0x9e3779b97f4a7c15ULL; x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL; x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL; return x ^ (x >> 31);
@@ -472,6 +495,8 @@ private:
     std::uint64_t grid(double v) const { return static_cast<std::uint64_t>(std::llround(v / (1e-5 * size_))); }
 
     GroupSearchSettings settings_;
+    std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
+    std::vector<double> cost_;
     std::vector<std::vector<Vec>> sheet_;
     std::vector<Edge> sheet_edges_;
     Box sheet_box_;
@@ -481,7 +506,140 @@ private:
     std::unordered_map<std::uint64_t, std::shared_ptr<const Turned>> turned_;
 };
 
+// The division of the parts into sheets.
+class GroupSearch {
+public:
+    GroupSearch(Filler& filler, int seed) : filler_(filler), random_(static_cast<std::uint64_t>(seed) * 0x9e3779b97f4a7c15ULL + 1) {}
+
+    // A layout on fewer sheets than `given`, or `given` itself.
+    std::vector<std::vector<Pose>> run(std::vector<std::vector<Pose>> given, int least, int& rounds) {
+        std::vector<std::vector<Pose>> best = given;
+        Layout now;
+        for (auto& s : given) now.sheets.push_back(sheet(std::move(s)));
+        drop(now);
+        Layout own;                                                  // the same number of sheets, filled one after the other
+        for (const Sheet& s : now.sheets) for (const Pose& p : s.placed) own.pool.push_back(p.part->group);
+        own.pool.insert(own.pool.end(), now.pool.begin(), now.pool.end());
+        for (size_t k = 0; k < now.sheets.size() && !own.pool.empty() && !filler_.out(); k++) own.sheets.push_back(refill({}, own.pool, plain(12)));
+        if (!filler_.out() && waiting(own) < waiting(now)) { own.sheets.resize(now.sheets.size()); now = std::move(own); }
+        Layout top = now;                                            // the best with this number of sheets
+        for (int idle = 0;; rounds++) {
+            while (now.pool.empty()) {
+                now.sheets.erase(std::remove_if(now.sheets.begin(), now.sheets.end(), [](const Sheet& s) { return s.placed.empty(); }), now.sheets.end());
+                best.clear();
+                for (const Sheet& s : now.sheets) best.push_back(s.placed);
+                if (static_cast<int>(best.size()) <= least) return best;
+                drop(now); top = now; idle = 0;
+            }
+            if (filler_.out()) return best;
+            Layout next = change(now);
+            if (filler_.out()) return best;
+            const double gain = waiting(now) - waiting(next);
+            if (gain >= 0 || chance() < std::exp(gain / (0.3 * mean_))) now = std::move(next);
+            if (waiting(now) < waiting(top) - 1e-9) { top = now; idle = 0; }
+            else if (++idle >= 40) { now = top; idle = 0; }
+        }
+    }
+    void mean(double part) { mean_ = part; }
+
+private:
+    struct Sheet { std::vector<Pose> placed; double area = 0; };
+    struct Layout { std::vector<Sheet> sheets; std::vector<int> pool; };
+
+    double chance() { return static_cast<double>(random_() >> 11) * 0x1p-53; }
+    size_t below(size_t n) { return std::min(n - 1, static_cast<size_t>(chance() * static_cast<double>(n))); }
+    Sheet sheet(std::vector<Pose> placed) const {
+        Sheet s; s.placed = std::move(placed);
+        for (const Pose& p : s.placed) s.area += filler_.parts()[p.part->group].area;
+        return s;
+    }
+    double waiting(const Layout& l) const { double a = 0; for (int g : l.pool) a += filler_.parts()[g].area; return a; }
+    // The emptiest sheet goes, its parts wait.
+    void drop(Layout& l) {
+        const auto worst = std::min_element(l.sheets.begin(), l.sheets.end(), [](const Sheet& a, const Sheet& b) { return a.area < b.area; });
+        for (const Pose& p : worst->placed) l.pool.push_back(p.part->group);
+        l.sheets.erase(worst);
+    }
+    Filler::Rule plain(int beam) const { return {beam, -1, filler_.even_cost()}; }
+    // Fills a sheet from the pool and takes the placed parts out of it.
+    Sheet refill(const std::vector<Pose>& kept, std::vector<int>& pool, const Filler::Rule& rule) {
+        const State made = filler_.fill(kept, pool, rule);
+        for (size_t k = kept.size(); k < made.placed.size(); k++) pool.erase(std::find(pool.begin(), pool.end(), made.placed[k].part->group));
+        return sheet(made.placed);
+    }
+    Layout change(const Layout& from) {
+        Layout l = from;
+        const size_t n = l.sheets.size();
+        Filler::Rule rule = plain(below(4) == 0 ? 32 : 10);
+        const double large = chance() < 0.5 ? 0.25 * chance() : 0;   // large parts first, to a changing degree
+        double longest = 0;
+        for (const Part& p : filler_.parts()) longest = std::max(longest, p.reach);
+        for (size_t g = 0; g < rule.cost.size(); g++) rule.cost[g] = 0.1 + 0.2 * chance() - large * filler_.parts()[g].reach / longest;
+        const double kind = chance();
+        size_t count = kind < 0.25 ? 1 : kind < 0.75 ? 2 : 3;
+        count = std::min(count, n);
+        std::vector<size_t> chosen;
+        while (chosen.size() < count) {                              // of two sheets drawn the emptier one, mostly
+            size_t a = below(n); const size_t b = below(n);
+            if (l.sheets[b].area < l.sheets[a].area && chance() < 0.7) a = b;
+            if (std::find(chosen.begin(), chosen.end(), a) == chosen.end()) chosen.push_back(a);
+        }
+        for (size_t s : chosen) {
+            if (count == 1 && l.sheets[s].placed.size() > 1) {       // of one sheet some parts stay
+                std::vector<Pose> kept;
+                const double stay = chance();
+                for (const Pose& p : l.sheets[s].placed) if (chance() < stay) kept.push_back(p); else l.pool.push_back(p.part->group);
+                l.sheets[s] = sheet(kept);
+            } else {
+                for (const Pose& p : l.sheets[s].placed) l.pool.push_back(p.part->group);
+                l.sheets[s] = {};
+            }
+        }
+        for (size_t s : chosen) {
+            if (l.pool.empty() || filler_.out()) break;
+            int first = -1;
+            if (l.sheets[s].placed.empty()) {
+                for (int g : l.pool) if (first < 0 || filler_.parts()[g].reach > filler_.parts()[first].reach) first = g;
+                if (filler_.parts()[first].angles.empty() || chance() < 0.4) first = -1;
+            }
+            rule.first = first;
+            l.sheets[s] = refill(l.sheets[s].placed, l.pool, rule);
+        }
+        return l;
+    }
+
+    Filler& filler_;
+    std::mt19937_64 random_;
+    double mean_ = 1;
+};
+
 } // namespace
+
+GroupSearchReport fewer_sheets(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
+                               const GroupSearchSettings& settings) {
+    GroupSearchReport report;
+    int last = -1, count = 0;
+    for (const TidyCopy& c : copies) { if (c.sheet < 0 || c.mirrored) return report; last = std::max(last, c.sheet); count++; }
+    Filler filler(groups, sheet, settings);
+    std::vector<std::vector<Pose>> layout(last + 1);
+    double area = 0;
+    for (const TidyCopy& c : copies) { layout[c.sheet].push_back(filler.pose_of(c)); area += filler.parts()[c.group].area; }
+    layout.erase(std::remove_if(layout.begin(), layout.end(), [](const auto& s) { return s.empty(); }), layout.end());
+    report.before = report.after = static_cast<int>(layout.size());
+    const int least = std::max(1, static_cast<int>(std::ceil(area / filler.sheet_area() - 1e-6)));
+    if (report.before <= least) return report;
+    GroupSearch search(filler, settings.seed);
+    search.mean(area / count);
+    const std::vector<std::vector<Pose>> made = search.run(layout, least, report.rounds);
+    report.work = filler.work;
+    if (static_cast<int>(made.size()) >= report.before) return report;
+    report.after = static_cast<int>(made.size());
+    std::vector<std::vector<TidyCopy>> by_group(groups.size());
+    for (size_t s = made.size(); s-- > 0;) for (const Pose& p : made[s])
+        by_group[p.part->group].push_back({p.part->group, static_cast<int>(s), false, p.part->angle, p.at.x, p.at.y});
+    for (TidyCopy& c : copies) { const int g = c.group; c = by_group[g].back(); by_group[g].pop_back(); }
+    return report;
+}
 
 std::vector<TidyCopy> fill_by_edges(const std::vector<TidyGroup>& groups, const TidySheet& sheet, const std::vector<int>& pool,
                                     const GroupSearchSettings& settings) {
