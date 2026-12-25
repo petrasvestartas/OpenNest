@@ -18,6 +18,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Rhino command: the new option `ReplaceLast` removes the last result when the new one is drawn; one Undo brings it back. For this, every object
   of a result now carries the user text `opennest_result`. Results of older versions have no mark and stay.
 - Rhino command: open curves, text and points that were picked but lie in no part are counted by kind and stay selected after the run, so that you find them. Before, there was only one number.
+- Rhino command: the new option `Unroll` lays paper models flat before nesting, with the curves and text drawn on them and with fold lines.
 
 ## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the

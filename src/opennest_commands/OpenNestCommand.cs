@@ -18,7 +18,7 @@ namespace opennest_commands
     // holes); a closed CURVE becomes a part without holes; ANY object inside a part's border, closed curves too,
     // becomes an ATTRIBUTE that travels with that part. Holes come only from surfaces and are kept empty by the
     // solver. Closed solids are the flat plates of a model: laid flat, equal ones counted, every thickness on sheets of its own
-    // (Geometry (Solids) in Grasshopper). Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes / opennest_labels, with a
+    // (Geometry (Solids) in Grasshopper). Unroll lays polysurfaces that are no plates flat, with what is drawn on them. Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes / opennest_labels, with a
     // sublayer per source layer (LaserLayers: on opennest_cut and opennest_engrave instead), preserving each object's color / material / name / groups. The solve runs on a
     // BACKGROUND thread (UI pumped) so Rhino never freezes.
     [System.Runtime.InteropServices.Guid("c2e7b4d8-5a16-4e93-bf02-9d3c1a76e548")]
@@ -44,6 +44,8 @@ namespace opennest_commands
         static bool s_laser = false;       // the result on two layers, cut and engraved
         const string LaserHelp = "LaserLayers: curves in a part on the layer of its outline are cut and go to the layer " + command_result.CUT_LAYER + " with the outlines and holes. Curves on other layers, text and labels go to " + command_result.ENGRAVE_LAYER + ".";
         static bool s_replace = false;     // the last result goes when the new one comes
+        static int s_unroll = 0;           // position in Unrolls
+        static readonly string[] Unrolls = { "Off", "NotPlates", "All" };
         const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
         // Rhino options have no tooltip, so this is printed when InputOrder is chosen.
         const string InputOrderHelp = "InputOrder: " + opennest_2.PartOrders.Info + "\nThe parts are supplied in the order they were picked in.";
@@ -55,7 +57,7 @@ namespace opennest_commands
         static bool s_conMirror = false, s_conExtraAngles = true, s_conLayoutSearch = true;
 
         // A picked object: its geometry plus its real Rhino attributes (color/layer/material/name/groups).
-        private class Pick { public GeometryBase Geom; public ObjectAttributes Attr; public Guid Id; }
+        private class Pick { public GeometryBase Geom; public ObjectAttributes Attr; public Guid Id; public bool Fold; }
         // A nesting part: its boundary rings (outer + holes), the outer ring, source attributes, and the
         // attribute objects that were found inside it.
         private class Part { public Curve[] Rings; public Curve Outer; public ObjectAttributes Attr; public int PickIndex; public List<Pick> Solids; public OpenNestCore.FlatPlates.Part Plate; public readonly List<Pick> Attrs = new List<Pick>(); }
@@ -91,8 +93,11 @@ namespace opennest_commands
             var parts = new List<Part>();
             var boundaryCands = new List<KeyValuePair<Pick, List<Curve>>>();   // surfaces/breps/subd + closed curves
             var otherCands = new List<Pick>();
-            var solids = picks.Where(p => IsSolid(p.Geom)).ToList();
-            foreach (var pk in picks.Except(solids))
+            var missed = new List<Pick>();
+            var models = Models(doc, picks);
+            var solids = picks.Except(models).Where(p => IsSolid(p.Geom)).ToList();
+            var onModels = LayFlat(models, picks, solids, missed, out List<Part> flat);
+            foreach (var pk in picks.Except(solids).Except(models).Except(onModels))
             {
                 bool isBoundaryType = pk.Geom is Brep || pk.Geom is Surface || pk.Geom is Extrusion || pk.Geom is SubD
                                       || (pk.Geom is Curve c0 && c0.IsClosed);
@@ -114,18 +119,19 @@ namespace opennest_commands
                 if (owner != null) owner.Attrs.Add(bc.Key);
                 else parts.Add(new Part { Rings = bc.Value.ToArray(), Outer = outer, Attr = bc.Key.Attr, PickIndex = picks.IndexOf(bc.Key) });
             }
+            var drawnParts = parts.ToList();
+            parts.AddRange(flat);
             if (parts.Count + solids.Count == 0)
             {
                 RhinoApp.WriteLine("OpenNest: no part boundaries (planar surfaces / closed curves) in the selection.");
-                ShowMissed(doc, otherCands);
+                ShowMissed(doc, missed.Concat(otherCands).ToList());
                 return Result.Failure;
             }
 
             // 4) Remaining markup (open curves, text, points, hatches) -> the part that contains it.
-            var missed = new List<Pick>();
             foreach (var a in otherCands)
             {
-                var owner = FindOwnerPart(parts, a.Geom);
+                var owner = FindOwnerPart(drawnParts, a.Geom);
                 if (owner != null) owner.Attrs.Add(a); else missed.Add(a);
             }
 
@@ -135,6 +141,9 @@ namespace opennest_commands
             int drawn = parts.Count;
             var plates = AddPlates(doc, solids, picks, parts);
             if (parts.Count == 0) { RhinoApp.WriteLine("OpenNest: none of the solids is a flat plate."); return Result.Failure; }
+            // Several parts out of one model: every part gets a number of its own.
+            int place = 0;
+            if (flat.Count > 0) foreach (var p in parts.OrderBy(p => p.PickIndex).ToList()) p.PickIndex = place++;
             var curvesGrouped = parts.Take(drawn).Select(p => p.Rings).ToList();
             var copies = Enumerable.Repeat(1, curvesGrouped.Count).ToList();
             var counterToPart = new Dictionary<int, int>();
@@ -342,7 +351,7 @@ namespace opennest_commands
                         foreach (var a in part.Attrs)
                         {
                             var g = a.Geom.Duplicate(); if (g == null) continue; g.Transform(T);
-                            bool cut = s_laser && command_result.is_cut(g is Curve, a.Attr.LayerIndex, part.Attr.LayerIndex);
+                            bool cut = s_laser && !a.Fold && command_result.is_cut(g is Curve, a.Attr.LayerIndex, part.Attr.LayerIndex);
                             var at = Marked(stamp, ResultAttr(doc, a.Attr, cut ? outlineParent : attrParent));
                             var id = AddGeometry(doc, g, at);
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
@@ -405,6 +414,87 @@ namespace opennest_commands
         }
 
         private static bool IsSolid(GeometryBase g) => g is Brep b ? b.IsSolid : g is Extrusion e ? e.IsSolid : g is SubD s && s.IsSolid;
+
+        // The picked models to unroll: polysurfaces and curved surfaces that do not lie flat in the drawing. NotPlates leaves out
+        // the solids that are flat plates.
+        private static List<Pick> Models(RhinoDoc doc, List<Pick> picks)
+        {
+            if (s_unroll == 0) return new List<Pick>();
+            var models = picks.Where(p =>
+            {
+                var b = AsBrep(p.Geom);
+                var box = p.Geom.GetBoundingBox(true);
+                return b != null && box.Max.Z - box.Min.Z > doc.ModelAbsoluteTolerance && (b.Faces.Count > 1 || !b.Faces[0].IsPlanar());
+            }).ToList();
+            var solids = models.Where(p => IsSolid(p.Geom)).ToList();
+            if (s_unroll == 2 || solids.Count == 0) return models;
+            var plates = OpenNestCore.FlatPlates.Run(solids.Select(p => p.Geom).ToList(), null, doc.ModelAbsoluteTolerance, 0, false);
+            return models.Except(solids.Where((p, i) => plates.Problems[i] == null)).ToList();
+        }
+
+        private static Brep AsBrep(GeometryBase g) => g is Brep b ? b : g is Extrusion e ? e.ToBrep(true) : g is Surface s ? s.ToBrep() : null;
+
+        // Unrolls the models with what is drawn on them, as the component Unroll. Returns the objects that lie on a model.
+        private static List<Pick> LayFlat(List<Pick> models, List<Pick> picks, List<Pick> solids, List<Pick> missed, out List<Part> flat)
+        {
+            flat = new List<Part>();
+            var taken = new List<Pick>();
+            if (models.Count == 0) return taken;
+            var all = BoundingBox.Empty;
+            foreach (var p in picks) all.Union(p.Geom.GetBoundingBox(false));
+            double row = all.Max.X + 0.05 * all.Diagonal.Length;
+            int folds = 0;
+            foreach (var model in models)
+            {
+                var brep = AsBrep(model.Geom);
+                double near = Math.Max(10 * outline_input.sampling_tolerance(), 1e-4 * brep.GetBoundingBox(false).Diagonal.Length);
+                bool On(Pick p) => Places(p.Geom).All(q => brep.ClosestPoint(q).DistanceTo(q) <= near);
+                var own = picks.Except(models).Except(solids).Except(taken).Where(p => !(p.Geom is Brep || p.Geom is Surface || p.Geom is SubD || p.Geom is Mesh) && On(p)).ToList();
+                taken.AddRange(own);
+                // Everything that is no curve goes along by a frame of three points.
+                var curves = own.Where(p => p.Geom is Curve).ToList();
+                var others = own.Except(curves).ToList();
+                var frames = others.Select(p => Frame(p.Geom)).ToList();
+                var options = new OpenNestCore.UnrollRhino.Options { FileTolerance = outline_input.sampling_tolerance(), Unit = OpenNestCore.UnrollRhino.UnitName(RhinoDoc.ActiveDoc), StartX = row };
+                var made = OpenNestCore.UnrollRhino.Run(brep, curves.Select(p => (Curve)p.Geom), frames.SelectMany(f => f), null, null, options);
+                foreach (string told in made.Remarks.Concat(made.Problems)) RhinoApp.WriteLine("OpenNest: Unroll: " + told);
+                if (made.Breps.Count == 0) { missed.Add(model); missed.AddRange(own); continue; }
+                row = made.NextX;
+
+                var parts = made.Breps.Select(b => GeometryToOutlines(b)).Where(o => o.Count > 0)
+                                .Select(o => new Part { Rings = o.ToArray(), Outer = LargestRing(o), Attr = model.Attr, PickIndex = picks.IndexOf(model) }).ToList();
+                flat.AddRange(parts);
+                // What lies along the outline has no part: it is cut there anyway.
+                void Give(GeometryBase g, ObjectAttributes attr, bool fold) => FindOwnerPart(parts, g)?.Attrs.Add(new Pick { Geom = g, Attr = attr, Fold = fold });
+                for (int i = 0; i < made.Curves.Count; i++) Give(made.Curves[i], curves[made.CurveOf[i]].Attr, false);
+                foreach (Curve crease in made.Creases) Give(crease, model.Attr, true);
+                folds += made.Creases.Count;
+                missed.AddRange(curves.Where((p, i) => !made.CurveOf.Contains(i)));
+                for (int i = 0; i < others.Count; i++)
+                {
+                    var to = Enumerable.Range(0, made.Points.Count).Where(k => made.PointOf[k] / 3 == i).Select(k => made.Points[k]).ToArray();
+                    if (to.Length < 3) { missed.Add(others[i]); continue; }
+                    var g = others[i].Geom.Duplicate();
+                    g.Transform(Transform.PlaneToPlane(new Plane(frames[i][0], frames[i][1], frames[i][2]), new Plane(to[0], to[1], to[2])));
+                    Give(g, others[i].Attr, false);
+                }
+            }
+            RhinoApp.WriteLine($"OpenNest: {models.Count} model(s) laid flat, {flat.Count} part(s) with {folds} fold line(s).");
+            return taken;
+        }
+
+        // Points of an object, to see whether it lies on a model.
+        private static IEnumerable<Point3d> Places(GeometryBase g)
+            => g is Curve c ? Enumerable.Range(0, 9).Select(k => c.PointAt(c.Domain.ParameterAt(k / 8.0))) : new[] { RepPoint(g) };
+
+        // The place of a text, hatch or point and a step along its two directions.
+        private static Point3d[] Frame(GeometryBase g)
+        {
+            var plane = g is AnnotationBase a ? a.Plane : g is Hatch h ? h.Plane : Plane.WorldXY;
+            Point3d at = RepPoint(g);
+            double step = Math.Max(0.01 * g.GetBoundingBox(false).Diagonal.Length, 10 * outline_input.sampling_tolerance());
+            return new[] { at, at + step * plane.XAxis, at + step * plane.YAxis };
+        }
 
         // The plates among the solids as parts, thinnest first. Plates with different names stay parts of their own.
         private static OpenNestCore.FlatPlates AddPlates(RhinoDoc doc, List<Pick> solids, List<Pick> picks, List<Part> parts)
@@ -678,6 +768,7 @@ namespace opennest_commands
                 go.AddOptionToggle("Rest", ref otRest);
                 go.AddOptionToggle("LaserLayers", ref otLaser);
                 go.AddOptionToggle("ReplaceLast", ref otReplace);
+                int oUnroll = go.AddOptionList("Unroll", Unrolls, s_unroll);
 
                 var res = go.GetMultiple(1, 0);
                 s_margin = odMargin.CurrentValue;
@@ -710,6 +801,7 @@ namespace opennest_commands
                 {
                     int idx = go.OptionIndex();
                     if (idx == oEngine) s_engine = go.Option().CurrentListOptionIndex;
+                    else if (idx == oUnroll) s_unroll = go.Option().CurrentListOptionIndex;
                     else if (idx == oPlace) s_nfpPlace = go.Option().CurrentListOptionIndex;
                     else if (idx == oOrder)
                     {

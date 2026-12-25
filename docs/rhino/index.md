@@ -19,6 +19,7 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter (or only Enter, then type
 | --- | --- |
 | Planar surface, SubD or extrusion | A part. Its trimmed inner loops are holes. |
 | Closed solid that is a flat plate | A part, laid flat. Equal plates are copies, every thickness gets its own sheets. See [Geometry (Solids)](../components/geometry_solids.md). |
+| Polysurface, for example a paper model, with **Unroll** on | Parts laid flat with the curves and text on them, as with [Unroll](../components/unroll.md). Fold lines are drawn. |
 | Closed curve | A part without holes |
 | Anything inside a part: curves, text, hatches, points | Moves with the part |
 
@@ -34,6 +35,7 @@ The values stay for the Rhino session. These options work with every engine:
 | **Rest** | Off | On: what is left of every sheet is drawn, for the next job. |
 | **LaserLayers** | Off | On: the result lies on two layers, one to cut and one to engrave. See [Layers for a laser](#layers-for-a-laser). |
 | **ReplaceLast** | Off | On: the objects of the last result are removed when the new one is drawn. Your own objects, copies you made, `opennest_rest` and what you picked for this run stay. |
+| **Unroll** | Off | NotPlates: polysurfaces that are not flat plates of one thickness are laid flat. All: also solids that could be plates, such as a closed box. |
 
 ### NFP, the engine of OpenNest2
 
@@ -101,7 +103,7 @@ With **LaserLayers** on, two layers replace `opennest_outlines`, `opennest_attri
 | Layer | Contents |
 | --- | --- |
 | `opennest_cut` | Outlines, holes, and curves in a part on the layer of its outline, such as slits |
-| `opennest_engrave` | Curves on other layers, text, hatches, points and labels |
+| `opennest_engrave` | Curves on other layers, text, hatches, points, labels and fold lines |
 
 Objects take the colour of these layers. The sheets stay on `opennest_sheets`.
 
