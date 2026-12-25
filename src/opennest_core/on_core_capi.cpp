@@ -750,6 +750,25 @@ ON_API int on_report_text(int kind, int sheet_count, const on_sheet_report* shee
 
 struct on_plates { Plates plates; };
 
+static std::vector<Point3a> plate_points(int count, const double*& from) {
+    if (count < 0) throw std::invalid_argument("count");
+    std::vector<Point3a> out(count);
+    for (Point3a& p : out) for (double& v : p) { v = *from++; if (!std::isfinite(v)) throw std::invalid_argument("number"); }
+    return out;
+}
+
+static PlateFace read_face(bool planar, int loops, const int*& sizes, const double*& xyz, int count, const double*& points, const double*& normals) {
+    PlateFace face;
+    face.planar = planar;
+    for (; loops > 0; loops--) {
+        if (*sizes < 1) throw std::invalid_argument("loop");
+        face.loops.push_back(plate_points(*sizes++, xyz));
+    }
+    face.points = plate_points(count, points);
+    face.normals = plate_points(count, normals);
+    return face;
+}
+
 ON_API on_plates* on_plates_create(int solid_count, const int* face_counts, const int* face_planar, const int* loop_counts,
                                    const int* loop_sizes, const double* loop_xyz, const int* normal_counts,
                                    const double* normal_points, const double* normals, const int* kinds, double tolerance, double equal, int turn,
@@ -757,26 +776,10 @@ ON_API on_plates* on_plates_create(int solid_count, const int* face_counts, cons
     if (solid_count < 0 || !(tolerance > 0) || !(equal > 0) || !(gap >= 0) || !std::isfinite(x + y + gap + equal + tolerance)) return nullptr;
     if (solid_count > 0 && (!face_counts || !face_planar || !loop_counts || !loop_sizes || !loop_xyz || !normal_counts || !normal_points || !normals)) return nullptr;
     std::vector<PlateSolid> solids(solid_count);
-    const auto points = [](int count, const double*& from) {
-        if (count < 0) throw std::invalid_argument("count");
-        std::vector<Point3a> out(count);
-        for (Point3a& p : out) for (double& v : p) { v = *from++; if (!std::isfinite(v)) throw std::invalid_argument("number"); }
-        return out;
-    };
     for (int s = 0; s < solid_count; s++) {
         if (face_counts[s] < 0) return nullptr;
-        for (int f = 0; f < face_counts[s]; f++) {
-            PlateFace face;
-            face.planar = *face_planar++ != 0;
-            for (int l = *loop_counts++; l > 0; l--) {
-                if (*loop_sizes < 1) return nullptr;
-                face.loops.push_back(points(*loop_sizes++, loop_xyz));
-            }
-            const int count = *normal_counts++;
-            face.points = points(count, normal_points);
-            face.normals = points(count, normals);
-            solids[s].push_back(std::move(face));
-        }
+        for (int f = 0; f < face_counts[s]; f++)
+            solids[s].push_back(read_face(*face_planar++ != 0, *loop_counts++, loop_sizes, loop_xyz, *normal_counts++, normal_points, normals));
     }
     return new on_plates{find_plates(solids, kinds, tolerance, equal, turn != 0, x, y, gap)};
 } catch (...) { return nullptr; }
@@ -823,6 +826,92 @@ ON_API int on_plates_parts(const on_plates* plates, int* out_groups, int* out_tw
         }
     }
     if (out_group_thickness) std::copy(p.groups.begin(), p.groups.end(), out_group_thickness);
+    return 0;
+}
+
+// ---- bodies ------------------------------------------------------------------------------------------
+
+struct on_bodies { std::vector<PlateSolid> solids; std::vector<BodyInput> inputs; };
+
+ON_API on_bodies* on_bodies_new(void) try { return new on_bodies; } catch (...) { return nullptr; }
+ON_API void on_bodies_destroy(on_bodies* bodies) { delete bodies; }
+
+ON_API int on_bodies_add(on_bodies* bodies, int face_count, const int* face_kinds, const int* loop_counts, const int* loop_sizes, const double* loop_xyz,
+                         const int* normal_counts, const double* normal_points, const double* normals, int edge_count, const int* edge_sizes,
+                         const double* edge_xyz) try {
+    if (!bodies || face_count < 0 || edge_count < 0 || (edge_count > 0 && (!edge_sizes || !edge_xyz)) ||
+        (face_count > 0 && (!face_kinds || !loop_counts || !loop_sizes || !loop_xyz || !normal_counts || !normal_points || !normals))) return ON_ERR_INPUT;
+    PlateSolid solid;
+    BodyInput input;
+    for (int f = 0; f < face_count; f++) {
+        solid.push_back(read_face(face_kinds[f] == 1, loop_counts[f], loop_sizes, loop_xyz, normal_counts[f], normal_points, normals));
+        solid.back().facets = face_kinds[f] == 2;
+    }
+    for (int e = 0; e < edge_count; e++) input.edges.push_back(plate_points(edge_sizes[e], edge_xyz));
+    bodies->solids.push_back(std::move(solid));
+    bodies->inputs.push_back(std::move(input));
+    return static_cast<int>(bodies->solids.size()) - 1;
+} catch (...) { return ON_ERR_INPUT; }
+
+ON_API int on_bodies_add_mesh(on_bodies* bodies, int point_count, const double* xyz, int triangle_count, const int* corners, double tolerance) try {
+    if (!bodies || point_count < 0 || triangle_count < 0 || !(tolerance > 0) || (point_count > 0 && !xyz) || (triangle_count > 0 && !corners)) return ON_ERR_INPUT;
+    std::vector<std::array<int, 3>> triangles(triangle_count);
+    for (auto& t : triangles) for (int& v : t) { v = *corners++; if (v < 0 || v >= point_count) return ON_ERR_INPUT; }
+    BodyInput input;
+    PlateSolid solid = mesh_faces(plate_points(point_count, xyz), triangles, tolerance, input.edges);
+    bodies->solids.push_back(std::move(solid));
+    bodies->inputs.push_back(std::move(input));
+    return static_cast<int>(bodies->solids.size()) - 1;
+} catch (...) { return ON_ERR_INPUT; }
+
+ON_API int on_bodies_side_up(on_bodies* bodies, int body, int flags, const double* point3, const double* normal3) {
+    if (!bodies || body < 0 || body >= static_cast<int>(bodies->inputs.size()) || ((flags & 1) && !point3) || ((flags & 6) && !normal3)) return ON_ERR_INPUT;
+    BodyInput& input = bodies->inputs[body];
+    input.has_point = (flags & 1) != 0; input.has_normal = (flags & 6) != 0; input.drawing = (flags & 4) != 0;
+    if (input.has_point) std::copy(point3, point3 + 3, input.point.begin());
+    if (!input.has_normal) return 0;
+    const double l = std::sqrt(normal3[0] * normal3[0] + normal3[1] * normal3[1] + normal3[2] * normal3[2]);
+    if (!(l > 0) || !std::isfinite(l)) return ON_ERR_INPUT;
+    for (int k = 0; k < 3; k++) input.normal[k] = normal3[k] / l;
+    return 0;
+}
+
+ON_API on_plates* on_bodies_solve(const on_bodies* bodies, const int* kinds, double tolerance, double equal, int face_outline,
+                                  double x, double y, double gap) try {
+    if (!bodies || !(tolerance > 0) || !(equal > 0) || !(gap >= 0) || !std::isfinite(x + y + gap + equal + tolerance)) return nullptr;
+    const BodyOptions options{&bodies->inputs, face_outline != 0};
+    return new on_plates{find_plates(bodies->solids, kinds, tolerance, equal, false, x, y, gap, &options)};
+} catch (...) { return nullptr; }
+
+ON_API int on_bodies_counts(const on_plates* plates, int* out4) {
+    if (!plates || !out4) return ON_ERR_INPUT;
+    std::fill(out4, out4 + 4, 0);
+    for (const PlatePart& part : plates->plates.parts) for (const PlateMark& m : part.marks) { out4[0]++; out4[1] += static_cast<int>(m.points.size()); }
+    for (const BodySide& side : plates->plates.sides) for (const auto& loop : side.loops) { out4[2]++; out4[3] += static_cast<int>(loop.size()); }
+    return 0;
+}
+
+ON_API int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* out_sizes, int* out_edges, double* out_xy) {
+    if (!plates || !out_mark_counts || !out_sizes || !out_edges || !out_xy) return ON_ERR_INPUT;
+    for (const PlatePart& part : plates->plates.parts) {
+        *out_mark_counts++ = static_cast<int>(part.marks.size());
+        for (const PlateMark& m : part.marks) {
+            *out_sizes++ = static_cast<int>(m.points.size());
+            *out_edges++ = m.edge;
+            for (const auto& p : m.points) out_xy = std::copy(p.begin(), p.end(), out_xy);
+        }
+    }
+    return 0;
+}
+
+ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz) {
+    if (!plates || !out_flags || !out_normals || !out_loop_counts || !out_loop_sizes || !out_xyz) return ON_ERR_INPUT;
+    for (const BodySide& side : plates->plates.sides) {
+        *out_flags++ = side.flags;
+        out_normals = std::copy(side.normal.begin(), side.normal.end(), out_normals);
+        *out_loop_counts++ = static_cast<int>(side.loops.size());
+        for (const auto& loop : side.loops) { *out_loop_sizes++ = static_cast<int>(loop.size()); for (const Point3a& p : loop) out_xyz = std::copy(p.begin(), p.end(), out_xyz); }
+    }
     return 0;
 }
 

@@ -538,6 +538,41 @@ ON_API int on_plates_solids(const on_plates* plates, int* out_state, int* out_pa
 ON_API int on_plates_parts(const on_plates* plates, int* out_groups, int* out_twins, int* out_ring_counts, int* out_ring_sizes,
                            int* out_ring_faces, int* out_ring_loops, double* out_xy, double* out_group_thickness);
 
+// ---- bodies: plates with pockets, meshes, drawings ------------------------------------------------------
+
+typedef struct on_bodies on_bodies;
+
+// Lays any body with a flat side down. Fill a list, solve it, read the result with on_plates_counts, _solids and _parts, then what
+// only bodies have with the functions below. States besides those of on_plates_solids: 7 = read from above, 8 = a curved face
+// reaches beyond its edges, add the body again with this face as facets.
+ON_API on_bodies* on_bodies_new(void);
+ON_API void on_bodies_destroy(on_bodies* bodies);
+
+// Adds a body and returns its number. Faces as for on_plates_create; face_kinds: 1 = flat, 0 = curved, 2 = curved, given as triangles,
+// one loop each. edges: open lines of points; the ones that can be seen from above become marks.
+ON_API int on_bodies_add(on_bodies* bodies, int face_count, const int* face_kinds, const int* loop_counts, const int* loop_sizes, const double* loop_xyz,
+                         const int* normal_counts, const double* normal_points, const double* normals, int edge_count, const int* edge_sizes,
+                         const double* edge_xyz);
+
+// A mesh: triangles beside each other that lie in one plane within the tolerance are one face.
+ON_API int on_bodies_add_mesh(on_bodies* bodies, int point_count, const double* xyz, int triangle_count, const int* corners, double tolerance);
+
+// The side that is to lie up. flags: 1 = point (on or near the side), 2 = normal, 4 = flat curves with their normal: they keep the
+// direction they are drawn in and are no copies of each other. Without this call: the side with more marks, else the biggest one.
+ON_API int on_bodies_side_up(on_bodies* bodies, int body, int flags, const double* point3, const double* normal3);
+
+// face_outline: 1 = the outline of the flat side alone, 0 = of the whole body seen from above. The rest as on_plates_create.
+ON_API on_plates* on_bodies_solve(const on_bodies* bodies, const int* kinds, double tolerance, double equal, int face_outline,
+                                  double x, double y, double gap);
+
+// Counts: marks of all parts, their points, loops of all sides that lie up, their points.
+ON_API int on_bodies_counts(const on_plates* plates, int* out4);
+// Marks per part; per mark its points and the edge of the first body of the part it is, -1 = a piece of one. x,y where the part lies.
+ON_API int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* out_sizes, int* out_edges, double* out_xy);
+// Per body: flags 1 = marks on the side below too, 2 = no flat side where one was asked for, 4 = equal to the first of its part only
+// when turned over; the direction that is up; loops of that side in the model.
+ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz);
+
 // ---- tidy layouts ------------------------------------------------------------------------------------
 
 typedef struct on_tidy_settings {

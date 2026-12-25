@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <utility>
 
 #include "clipper2/clipper.h"
+#include "ring_math.h"
 
 namespace on_core {
 namespace {
@@ -70,6 +73,15 @@ struct Shape {
     Rings rings[3];                             // outline; front and back too when the edges are slanted. Around 0,0
     std::vector<std::array<int, 2>> source;     // face and loop of every ring of the outline
     int slanted_planar = 0, slanted_curved = 0;
+
+    // Only for bodies, see read_body. z is 0 on the front and -thickness on the back.
+    struct Line { int edge; std::vector<Pt> points; std::vector<double> z; };
+    std::vector<Line> lines, marks;             // all edges, and the ones seen from above
+    Rings side[2];                              // the flat side that lies up and the one below
+    double side_z[2] = {0, 0};
+    bool two_sided = false;                     // both sides are the same: it may be turned over
+    bool turned = false, drawing = false;       // turned: the side that comes second in the solid lies up
+    int flags = 0;
 };
 
 Paths64 scaled(const Rings& rings, double scale) {
@@ -160,12 +172,19 @@ double least_width(const Ring& outline, Pt& along) {
     return width;
 }
 
-Shape read_plate(const PlateSolid& solid, double tol) {
-    Shape s;
+bool same_ring(const Ring& a, const Ring& b, double tol) {
+    Pt lo[2] = {{BIG, BIG}, {BIG, BIG}}, hi[2] = {{-BIG, -BIG}, {-BIG, -BIG}};
+    for (int s = 0; s < 2; s++) for (const Pt& p : s ? b : a) for (int k = 0; k < 2; k++) { lo[s][k] = std::min(lo[s][k], p[k]); hi[s][k] = std::max(hi[s][k], p[k]); }
+    for (int k = 0; k < 2; k++) if (std::fabs(lo[0][k] - lo[1][k]) > tol || std::fabs(hi[0][k] - hi[1][k]) > tol) return false;
+    return std::fabs(std::fabs(signed_area(a)) - std::fabs(signed_area(b))) <= 0.5 * tol * length(a);
+}
+
+struct Side { Point3a origin, normal; double area = 0; std::vector<int> faces; };
+
+std::vector<Side> flat_sides(const PlateSolid& solid, double tol, std::vector<double>& areas) {
     // Flat faces that lie in one plane are one face.
-    struct Side { Point3a origin, normal; double area = 0; };
     std::vector<Side> sides;
-    std::vector<double> areas(solid.size(), 0);
+    areas.assign(solid.size(), 0);
     for (size_t f = 0; f < solid.size(); f++) {
         const PlateFace& face = solid[f];
         if (!face.planar || face.loops.empty() || face.normals.empty()) continue;
@@ -191,16 +210,32 @@ Shape read_plate(const PlateSolid& solid, double tol) {
                 for (const Point3a& p : loop) if (std::fabs(dot(sub(p, side.origin), side.normal)) > tol) return false;
             return true;
         });
-        if (same == sides.end()) sides.push_back({o, n, area}); else same->area += area;
+        if (same == sides.end()) sides.push_back({o, n, area, {static_cast<int>(f)}}); else { same->area += area; same->faces.push_back(static_cast<int>(f)); }
     }
-    if (sides.empty()) return s;
+    return sides;
+}
+
+const Side* biggest(const std::vector<Side>& sides) {
     const Side* main = &sides[0];
     for (const Side& side : sides) if (side.area > main->area * (1 + 1e-6)) main = &side;
-    s.origin = main->origin;
-    s.z = main->normal;
+    return main;
+}
+
+void set_frame(Shape& s, const Point3a& up) {
+    s.z = up;
     s.x = cross(std::fabs(s.z[2]) < 0.9 ? Point3a{0, 0, 1} : Point3a{0, 1, 0}, s.z);
     unitize(s.x);
     s.y = cross(s.z, s.x);
+}
+
+Shape read_plate(const PlateSolid& solid, double tol) {
+    Shape s;
+    std::vector<double> areas;
+    const std::vector<Side> sides = flat_sides(solid, tol, areas);
+    if (sides.empty()) return s;
+    const Side* main = biggest(sides);
+    s.origin = main->origin;
+    set_frame(s, main->normal);
 
     double top = -BIG, bottom = BIG, reach = 0;
     const auto height = [&](const Point3a& p) { return dot(sub(p, s.origin), s.z); };
@@ -375,6 +410,287 @@ Shape read_plate(const PlateSolid& solid, double tol) {
     return s;
 }
 
+// ---- any body with a flat side -----------------------------------------------------------------------
+
+Rings turned_over(const Rings& rings) {
+    Rings out = rings;
+    for (Ring& r : out) { for (Pt& p : r) p[0] = -p[0]; std::reverse(r.begin(), r.end()); }
+    return out;
+}
+
+// Lays the other side up. Back and front change places, x runs the other way.
+void turn_over(Shape& s) {
+    for (int k = 0; k < 3; k++) { s.origin[k] -= s.thickness * s.z[k]; s.x[k] = -s.x[k]; s.z[k] = -s.z[k]; }
+    std::swap(s.rings[1], s.rings[2]);
+    std::swap(s.side[0], s.side[1]);
+    s.side_z[0] = -s.thickness - std::exchange(s.side_z[1], -s.thickness - s.side_z[0]);
+    for (Rings* rings : {&s.rings[0], &s.rings[1], &s.rings[2], &s.side[0], &s.side[1]}) *rings = turned_over(*rings);
+    for (auto* lines : {&s.lines, &s.marks})
+        for (Shape::Line& l : *lines) { for (Pt& p : l.points) p[0] = -p[0]; for (double& z : l.z) z = -s.thickness - z; }
+    s.turned = !s.turned;
+}
+
+// Changes its sign when the outline is mirrored and stays the same when it is turned or moved. 0 = equal to its mirror image.
+// Made of moments along the edges: with z = x + iy the integrals of z^p conj(z)^q.
+double handedness(const Rings& rings) {
+    using Complex = std::complex<double>;
+    Complex middle = 0, m20 = 0, m21 = 0, m30 = 0, m40 = 0;
+    double all = 0, spread = 0;
+    const auto along = [&](const auto& add) {
+        for (const Ring& r : rings)
+            for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
+                const Complex a(r[j][0], r[j][1]), b(r[i][0], r[i][1]);
+                const double l = std::abs(b - a);
+                add(0.5 * (a + b), l * 4 / 9);          // Gauss, exact to the fifth power
+                for (double t : {-1.0, 1.0}) add(0.5 * (a + b) + 0.5 * t * std::sqrt(0.6) * (b - a), l * 5 / 18);
+            }
+    };
+    along([&](Complex z, double w) { middle += w * z; all += w; });
+    if (!(all > 0)) return 0;
+    middle /= all;
+    along([&](Complex z, double w) { spread += w * std::norm(z - middle); });
+    const double size = std::sqrt(spread / all);
+    along([&](Complex z, double w) {
+        z = (z - middle) / size; w /= all;
+        m20 += w * z * z; m21 += w * z * std::norm(z); m30 += w * z * z * z; m40 += w * z * z * z * z;
+    });
+    const Complex one = std::conj(m21);
+    return (m20 * one * one).imag() + 0.7 * (m40 * std::conj(m20) * std::conj(m20)).imag() + 0.4 * (m30 * one * one * one).imag();
+}
+
+// A body in the plane of the side that is to lie up: outline of the whole, or of that side alone, and the edges seen from above.
+// Plain plates keep what read_plate says; only the side is chosen.
+Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool face_outline) {
+    std::vector<double> areas;
+    const std::vector<Side> sides = flat_sides(solid, tol, areas);
+    Shape plate = read_plate(solid, tol);
+    if (sides.empty()) return plate;
+    const auto scale_of = [&](double reach) { return std::ldexp(1.0, static_cast<int>(std::floor(std::log2(1e12 / std::max(reach, tol))))); };
+
+    // The side that was asked for: the direction fits, and the point is nearest to it.
+    const Side* wanted = nullptr;
+    if (in.has_point || in.has_normal) {
+        double best = BIG;
+        for (const Side& side : sides) {
+            if (in.has_normal && dot(side.normal, in.normal) < 0.999) continue;
+            double away = -side.area;                   // without a point the biggest one
+            if (in.has_point) {
+                Shape frame;
+                set_frame(frame, side.normal);
+                away = BIG;
+                const Pt p{dot(sub(in.point, side.origin), frame.x), dot(sub(in.point, side.origin), frame.y)};
+                for (int f : side.faces) {
+                    Rings rings;
+                    for (const auto& loop : solid[f].loops) { rings.emplace_back(); for (const Point3a& q : loop) rings.back().push_back({dot(sub(q, side.origin), frame.x), dot(sub(q, side.origin), frame.y)}); }
+                    bool inside;
+                    const double d = edge_distance(rings, p, inside);
+                    away = std::min(away, inside ? 0 : d);
+                }
+                away = std::hypot(away, dot(sub(in.point, side.origin), side.normal));
+            }
+            if (away < best) { best = away; wanted = &side; }
+        }
+    }
+    const int missed = (in.has_point || in.has_normal) && !wanted ? BODY_SIDE_NOT_FOUND : 0;
+    const Side* main = wanted ? wanted : biggest(sides);
+
+    const double along = is_plate(plate.state) ? dot(plate.z, main->normal) : 0;
+    if (!in.drawing && std::fabs(along) > 0.999) {
+        const bool plain = plate.state == PLATE;
+        plate.side[0] = plain ? plate.rings[0] : plate.rings[1];
+        plate.side[1] = plain ? plate.rings[0] : plate.rings[2];
+        plate.side_z[1] = -plate.thickness;
+        plate.two_sided = plain && !wanted;
+        if (wanted ? along < 0 : plain && handedness(plate.rings[0]) < -1e-7) turn_over(plate);
+        plate.flags = missed;
+        return plate;
+    }
+
+    Shape s;
+    s.origin = main->origin;
+    set_frame(s, main->normal);
+    s.drawing = in.drawing;
+    double top = -BIG, bottom = BIG, reach = 0;
+    const auto put = [&](const Point3a& p, double& z) {
+        const Point3a d = sub(p, s.origin);
+        z = dot(d, s.z);
+        return Pt{dot(d, s.x), dot(d, s.y)};
+    };
+    for (const PlateFace& face : solid)
+        if (!face.planar) for (const Point3a& p : face.points) { double z; put(p, z); top = std::max(top, z); bottom = std::min(bottom, z); }
+    struct Flat { Rings loops; double area = 0; double lean = 0; Pt lo{BIG, BIG}, hi{-BIG, -BIG}; };
+    std::vector<Flat> flat(solid.size());
+    for (size_t f = 0; f < solid.size(); f++) {
+        for (const auto& loop : solid[f].loops) {
+            Ring r;
+            for (const Point3a& p : loop) {
+                double z;
+                r.push_back(put(p, z));
+                top = std::max(top, z); bottom = std::min(bottom, z);
+                for (int k = 0; k < 2; k++) { reach = std::max(reach, std::fabs(r.back()[k])); flat[f].lo[k] = std::min(flat[f].lo[k], r.back()[k]); flat[f].hi[k] = std::max(flat[f].hi[k], r.back()[k]); }
+            }
+            if (r.size() >= 3) flat[f].loops.push_back(std::move(r));
+        }
+        for (Point3a n : solid[f].normals) if (unitize(n) && std::fabs(dot(n, s.z)) > std::fabs(flat[f].lean)) flat[f].lean = dot(n, s.z);
+    }
+    s.thickness = top - bottom;
+    if (s.thickness <= tol) s.thickness = 0;
+    for (int k = 0; k < 3; k++) s.origin[k] += top * s.z[k];
+
+    const double scale = scale_of(reach);
+    const auto tidy = [&](Paths64 u) {
+        Paths64 out;
+        for (Path64& p : u) drop_spikes(p, 0.01 * tol * scale);
+        for (Path64& p : u) if (std::fabs(Clipper2Lib::Area(p)) > 0.5 * tol * scale * Clipper2Lib::Length(p, true)) out.push_back(std::move(p));
+        return out;
+    };
+    const auto rings_of = [&](const Paths64& paths) {
+        Rings out;
+        for (const Path64& p : paths) { out.emplace_back(); for (const Point64& q : p) out.back().push_back({q.x / scale, q.y / scale}); }
+        return out;
+    };
+    const auto region = [&](size_t f) {
+        Paths64 loops = scaled(flat[f].loops, scale);
+        if (solid[f].facets) { for (Path64& p : loops) if (Clipper2Lib::Area(p) < 0) std::reverse(p.begin(), p.end()); return loops; }
+        return Clipper2Lib::Union(loops, Clipper2Lib::FillRule::EvenOdd);
+    };
+    Paths64 all;
+    for (size_t f = 0; f < solid.size(); f++) {
+        if (std::fabs(flat[f].lean) * std::max(s.thickness, tol) <= 0.1 * tol) continue;
+        const Paths64 r = region(f);
+        all.insert(all.end(), r.begin(), r.end());
+    }
+    const Paths64 whole = tidy(Clipper2Lib::Union(all, Clipper2Lib::FillRule::NonZero));
+    const Rings body = rings_of(whole);
+    s.state = PLATE_NOT_FLAT;
+    if (body.empty()) return s;
+    for (size_t f = 0; f < solid.size(); f++)
+        if (!solid[f].planar && !solid[f].facets)
+            for (const Point3a& p : solid[f].points) {
+                double z;
+                bool inside;
+                if (edge_distance(body, put(p, z), inside) > tol && !inside) { s.state = PLATE_BULGED; return s; }
+            }
+
+    // The edges seen from above, or with way = -1 from below: not on the outline and not under a higher flat face.
+    for (size_t e = 0; e < in.edges.size(); e++) {
+        Shape::Line l{static_cast<int>(e), {}, {}};
+        for (const Point3a& p : in.edges[e]) { double z; l.points.push_back(put(p, z)); l.z.push_back(z); }
+        s.lines.push_back(std::move(l));
+    }
+    const auto seen = [&](int way) {
+        std::vector<Shape::Line> out;
+        std::vector<int> order(s.lines.size());
+        std::iota(order.begin(), order.end(), 0);
+        const auto level = [&](int i) { const auto& z = s.lines[i].z; return way * std::accumulate(z.begin(), z.end(), 0.0) / std::max<size_t>(1, z.size()); };
+        std::vector<double> levels;
+        for (int i : order) levels.push_back(level(i));
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return levels[a] > levels[b] + tol; });
+        for (int i : order) {
+            const Shape::Line& l = s.lines[i];
+            Shape::Line piece{l.edge, {}, {}};
+            const auto close = [&] {
+                double size = 0;
+                for (size_t k = 1; k < piece.points.size(); k++) size += std::hypot(piece.points[k][0] - piece.points[k - 1][0], piece.points[k][1] - piece.points[k - 1][1]);
+                // The upper and the lower edge of an upright wall look the same: the upper one came first.
+                const bool twice = std::any_of(out.begin(), out.end(), [&](const Shape::Line& o) {
+                    return std::all_of(piece.points.begin(), piece.points.end(), [&](const Pt& p) {
+                        for (size_t k = 1; k < o.points.size(); k++) 
+                            if (dist_to_segment(p[0], p[1], o.points[k - 1][0], o.points[k - 1][1], o.points[k][0], o.points[k][1]) <= 2 * tol) return true;
+                        return false;
+                    });
+                });
+                if (size > 2 * tol && !twice) { if (piece.points.size() != l.points.size()) piece.edge = -1; out.push_back(piece); }
+                piece = {l.edge, {}, {}};
+            };
+            for (size_t k = 1; k < l.points.size(); k++) {
+                const Pt mid{0.5 * (l.points[k][0] + l.points[k - 1][0]), 0.5 * (l.points[k][1] + l.points[k - 1][1])};
+                const double z = way * 0.5 * (l.z[k] + l.z[k - 1]);
+                bool inside, open = edge_distance(body, mid, inside) > 2 * tol && inside;
+                for (size_t f = 0; f < solid.size() && open; f++) {
+                    const Flat& c = flat[f];
+                    if (!solid[f].planar || way * c.lean < 0.01 || mid[0] < c.lo[0] || mid[1] < c.lo[1] || mid[0] > c.hi[0] || mid[1] > c.hi[1]) continue;
+                    double at;
+                    const Pt o = put(solid[f].loops[0][0], at);
+                    Point3a n = solid[f].normals[0];
+                    unitize(n);
+                    at -= (dot(n, s.x) * (mid[0] - o[0]) + dot(n, s.y) * (mid[1] - o[1])) / dot(n, s.z);
+                    if (way * at <= z + tol) continue;
+                    bool under;
+                    if (edge_distance(c.loops, mid, under) > 2 * tol && under) open = false;
+                }
+                if (!open) { close(); continue; }
+                if (piece.points.empty()) { piece.points.push_back(l.points[k - 1]); piece.z.push_back(l.z[k - 1]); }
+                piece.points.push_back(l.points[k]); piece.z.push_back(l.z[k]);
+            }
+            close();
+        }
+        return out;
+    };
+    const auto total = [](const std::vector<Shape::Line>& lines) {
+        double sum = 0;
+        for (const Shape::Line& l : lines) for (size_t k = 1; k < l.points.size(); k++) sum += std::hypot(l.points[k][0] - l.points[k - 1][0], l.points[k][1] - l.points[k - 1][1]);
+        return sum;
+    };
+    s.marks = seen(1);
+    std::vector<Shape::Line> below;
+    if (!in.drawing) below = seen(-1);
+
+    // The flat sides above and below.
+    Paths64 both[2];
+    for (int way = 0; way < 2; way++) {
+        const Side* side = way == 0 ? main : nullptr;
+        if (way == 1) for (const Side& o : sides) if (dot(o.normal, s.z) < -0.999 && (!side || o.area > side->area * (1 + 1e-6))) side = &o;
+        if (!side) continue;
+        Paths64 r;
+        for (int f : side->faces) { const Paths64 one = region(f); r.insert(r.end(), one.begin(), one.end()); }
+        both[way] = tidy(Clipper2Lib::Union(r, Clipper2Lib::FillRule::NonZero));
+        s.side[way] = rings_of(both[way]);
+        put(side->origin, s.side_z[way]);
+    }
+    const bool plain = s.marks.empty() && below.empty();
+    s.two_sided = !wanted && !in.drawing && plain && !both[1].empty()
+        && std::fabs(std::fabs(Clipper2Lib::Area(both[0])) - std::fabs(Clipper2Lib::Area(both[1]))) <= 1e-6 * std::fabs(Clipper2Lib::Area(both[0]));
+    const bool turn = !wanted && !in.drawing && !both[1].empty() && total(below) > total(s.marks) + tol;
+    if (turn) std::swap(s.marks, below);
+    s.flags = missed | (below.empty() || in.drawing ? 0 : BODY_MARKS_BELOW);
+
+    s.rings[0] = body;
+    if (face_outline && !in.drawing) {
+        // The largest piece of the flat side without its holes, less what is open all the way through.
+        const Paths64& side = both[turn ? 1 : 0];
+        const auto largest = std::max_element(side.begin(), side.end(), [](const Path64& a, const Path64& b) { return Clipper2Lib::Area(a) < Clipper2Lib::Area(b); });
+        s.rings[0] = rings_of(tidy(Clipper2Lib::Intersect({*largest}, whole, Clipper2Lib::FillRule::NonZero)));
+        const auto outside = [&](const Shape::Line& l) { bool in_it; const Pt p{0.5 * (l.points[0][0] + l.points[1][0]), 0.5 * (l.points[0][1] + l.points[1][1])}; return edge_distance(s.rings[0], p, in_it) <= 2 * tol || !in_it; };
+        s.marks.erase(std::remove_if(s.marks.begin(), s.marks.end(), outside), s.marks.end());
+    }
+    std::stable_sort(s.rings[0].begin(), s.rings[0].end(), [](const Ring& a, const Ring& b) { return std::fabs(signed_area(a)) > std::fabs(signed_area(b)); });
+    if (std::count_if(s.rings[0].begin(), s.rings[0].end(), [&](const Ring& r) { return signed_area(r) > 0; }) != 1) return s;
+    Pt direction;
+    if (!wanted && !face_outline && !in.drawing && least_width(s.rings[0][0], direction) < s.thickness - tol) { s.state = PLATE_BAR; return s; }
+
+    s.source.assign(s.rings[0].size(), {-1, -1});
+    for (size_t i = 0; i < s.rings[0].size(); i++)
+        for (size_t f = 0; f < solid.size() && s.source[i][0] < 0; f++) {
+            if (!solid[f].planar || std::fabs(flat[f].lean) < 1 - 1e-9) continue;
+            for (size_t l = 0; l < solid[f].loops.size(); l++) {
+                if (solid[f].loops[l].size() < 3) continue;
+                Ring r;
+                double z;
+                for (const Point3a& p : solid[f].loops[l]) r.push_back(put(p, z));
+                if (same_ring(s.rings[0][i], r, tol)) { s.source[i] = {static_cast<int>(f), static_cast<int>(l)}; break; }
+            }
+        }
+    const Pt c = in.drawing ? Pt{0, 0} : centroid(s.rings[0]);
+    for (Rings* rings : {&s.rings[0], &s.side[0], &s.side[1]}) for (Ring& r : *rings) for (Pt& p : r) p = {p[0] - c[0], p[1] - c[1]};
+    for (auto* lines : {&s.lines, &s.marks}) for (Shape::Line& l : *lines) for (Pt& p : l.points) p = {p[0] - c[0], p[1] - c[1]};
+    for (int k = 0; k < 3; k++) s.origin[k] += c[0] * s.x[k] + c[1] * s.y[k];
+    s.state = PLATE_BODY;
+    if (turn) { turn_over(s); s.turned = false; }
+    else if (s.two_sided && handedness(s.rings[0]) < -1e-7) turn_over(s);
+    return s;
+}
+
 // ---- equal outlines --------------------------------------------------------------------------------------
 
 struct Turn {                                    // x' = R(angle) x + shift
@@ -437,10 +753,47 @@ struct Outline {
     std::vector<Feature> features;
     std::vector<std::vector<Feature>> classes;  // features that a turn could exchange, the rarest first
     std::unique_ptr<Edges> edges;
+    const Shape* shape = nullptr;               // its edges count too, see same_lines
 };
 
-Outline outline_of(const Rings (&rings)[3], double equal) {
+// Whether every edge of a body lies on one of the other body, at the same height. t brings b to a.
+bool same_lines(const Shape& a, const Shape& b, const Turn& t, double equal) {
+    if (a.lines.size() != b.lines.size()) return false;
+    const Turn back = t.inverse();
+    for (int way = 0; way < 2; way++)
+        for (const Shape::Line& l : (way ? a : b).lines)
+            for (size_t i = 0; i < l.points.size(); i++) {
+                const Pt p = (way ? back : t)(l.points[i]);
+                const auto on = [&](const Shape::Line& o) {
+                    for (size_t k = 1; k < o.points.size(); k++) {
+                        const Pt &u = o.points[k - 1], &v = o.points[k];
+                        const double dx = v[0] - u[0], dy = v[1] - u[1], dz = o.z[k] - o.z[k - 1], w = dx * dx + dy * dy + dz * dz;
+                        const double f = w > 0 ? std::clamp(((p[0] - u[0]) * dx + (p[1] - u[1]) * dy + (l.z[i] - o.z[k - 1]) * dz) / w, 0.0, 1.0) : 0.0;
+                        if (std::hypot(u[0] + f * dx - p[0], u[1] + f * dy - p[1], o.z[k - 1] + f * dz - l.z[i]) <= 1.5 * equal) return true;
+                    }
+                    return false;
+                };
+                const auto& others = (way ? b : a).lines;
+                const size_t same = static_cast<size_t>(&l - (way ? a : b).lines.data());   // equal bodies often have their edges in the same order
+                if (!on(others[same]) && std::none_of(others.begin(), others.end(), on)) return false;
+            }
+    return true;
+}
+
+Outline outline_of(const Rings (&rings)[3], double equal, const Shape* shape = nullptr) {
     Outline o;
+    o.shape = shape;
+    // Marks tell the directions of a round body apart.
+    if (shape) for (const Shape::Line& l : shape->marks) {
+        Pt c{0, 0};
+        double all = 0;
+        for (size_t k = 1; k < l.points.size(); k++) {
+            const double w = std::hypot(l.points[k][0] - l.points[k - 1][0], l.points[k][1] - l.points[k - 1][1]);
+            for (int i = 0; i < 2; i++) c[i] += 0.5 * w * (l.points[k][i] + l.points[k - 1][i]);
+            all += w;
+        }
+        o.features.push_back({9, std::hypot(c[0], c[1]) / all, 0.1 * all, std::atan2(c[1], c[0])});
+    }
     for (int t = 0; t < 3; t++) {
         o.rings[t] = rings[t];
         for (const Ring& r : rings[t]) {
@@ -553,7 +906,7 @@ bool same_outline(Outline& a, Outline& b, double equal, Turn& out) {
             if (!(e < d * (d <= equal ? 0.9 : 0.999))) break;
             t = next; d = distance(a, b, t, 20 * equal, &next);
         }
-        if (d > equal) return false;
+        if (d > equal || (a.shape && b.shape && !same_lines(*a.shape, *b.shape, t, equal))) return false;
         out = t;
         return true;
     };
@@ -568,15 +921,10 @@ bool same_outline(Outline& a, Outline& b, double equal, Turn& out) {
     return false;
 }
 
-Rings turned_over(const Rings& rings) {
-    Rings out = rings;
-    for (Ring& r : out) { for (Pt& p : r) p[0] = -p[0]; std::reverse(r.begin(), r.end()); }
-    return out;
-}
-
 } // namespace
 
-Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, double tolerance, double equal, bool turn, double x, double y, double gap) {
+Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, double tolerance, double equal, bool turn, double x, double y, double gap,
+                   const BodyOptions* options) {
     const int n = static_cast<int>(solids.size());
     Plates out;
     out.state.resize(n);
@@ -585,7 +933,7 @@ Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, doub
     std::vector<Shape> shapes(n);
     std::vector<int> order;
     for (int i = 0; i < n; i++) {
-        shapes[i] = read_plate(solids[i], tolerance);
+        shapes[i] = options ? read_body(solids[i], (*options->bodies)[i], tolerance, options->face_outline) : read_plate(solids[i], tolerance);
         out.state[i] = shapes[i].state;
         if (!is_plate(shapes[i].state)) continue;
         out.thickness[i] = shapes[i].thickness;
@@ -608,15 +956,17 @@ Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, doub
         double sum = 0;
         for (int i : groups[g]) sum += out.thickness[i];
         out.groups.push_back(sum / groups[g].size());
-        std::sort(groups[g].begin(), groups[g].end());
+        // Bodies with a side of their own come first: the ones that may be turned over follow them.
+        std::sort(groups[g].begin(), groups[g].end(), [&](int a, int b) { return shapes[a].two_sided != shapes[b].two_sided ? !shapes[a].two_sided : a < b; });
         const size_t begin = found.size();
         for (int i : groups[g]) {
             const Shape& s = shapes[i];
-            Outline mine = outline_of(s.rings, equal), mine_over;
+            Shape s_over;
+            Outline mine = outline_of(s.rings, equal, s.state == PLATE_BODY ? &s : nullptr), mine_over;
             bool has_over = false;
             const auto alike = [&](const Found& f) {
                 const Shape& o = shapes[f.first];
-                return (!kinds || kinds[f.first] == kinds[i]) && o.state == s.state && o.slanted_planar == s.slanted_planar && o.slanted_curved == s.slanted_curved;
+                return (!kinds || kinds[f.first] == kinds[i]) && o.state == s.state && !s.drawing && o.slanted_planar == s.slanted_planar && o.slanted_curved == s.slanted_curved;
             };
             size_t p = begin;
             while (p < found.size() && !(alike(found[p]) && same_outline(found[p].outline, mine, equal, to_part[i]))) p++;
@@ -627,13 +977,14 @@ Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, doub
                     if (!has_over) {
                         // Seen from the other side front and back change places.
                         const Rings other[3] = {turned_over(s.rings[0]), turned_over(s.rings[2]), turned_over(s.rings[1])};
-                        mine_over = outline_of(other, equal);
+                        if (s.state == PLATE_BODY) { s_over = s; turn_over(s_over); }
+                        mine_over = outline_of(other, equal, s.state == PLATE_BODY ? &s_over : nullptr);
                         has_over = true;
                     }
                     Turn t;
                     if (!same_outline(found[q].outline, mine_over, equal, t)) continue;
                     twin = true;
-                    if (turn) { p = q; to_part[i] = t; over[i] = 1; }
+                    if (turn || s.two_sided) { p = q; to_part[i] = t; over[i] = 1; }
                 }
             }
             if (p == found.size()) {
@@ -649,6 +1000,21 @@ Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, doub
         }
     }
 
+    // The side of every body that lies up, back in the model.
+    if (options) out.sides.resize(n);
+    for (int i : options ? order : std::vector<int>()) {
+        const Shape& s = shapes[i];
+        const int k = over[i];
+        BodySide& side = out.sides[i];
+        side.flags = s.flags;
+        const double z = s.side_z[k];
+        for (int c = 0; c < 3; c++) side.normal[c] = k ? -s.z[c] : s.z[c];
+        for (const Ring& r : s.side[k]) {
+            side.loops.emplace_back();
+            for (const Pt& p : r) { Point3a q; for (int c = 0; c < 3; c++) q[c] = s.origin[c] + p[0] * s.x[c] + p[1] * s.y[c] + z * s.z[c]; side.loops.back().push_back(q); }
+        }
+    }
+
     // The parts in rows.
     struct Laid { Turn turn; double width, height; };
     std::vector<Laid> laid;
@@ -657,6 +1023,7 @@ Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, doub
         Pt along;
         const Rings& rings = shapes[f.first].rings[0];
         least_width(rings[0], along);
+        if (shapes[f.first].drawing) along = {1, 0};
         Laid l{{along[0], -along[1], 0, 0}, 0, 0};
         Pt lo{BIG, BIG}, hi{-BIG, -BIG};
         for (const Pt& p : rings[0]) { const Pt q = l.turn(p); for (int k = 0; k < 2; k++) { lo[k] = std::min(lo[k], q[k]); hi[k] = std::max(hi[k], q[k]); } }
@@ -683,8 +1050,13 @@ Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, doub
             ring.face = s.source[r][0]; ring.loop = s.source[r][1];
             part.rings.push_back(std::move(ring));
         }
+        for (const Shape::Line& l : s.marks) {
+            part.marks.push_back({{}, l.edge});
+            for (const Pt& q : l.points) part.marks.back().points.push_back(laid[p].turn(q));
+        }
         for (int i : part.solids) {
             const Shape& o = shapes[i];
+            if (options && o.two_sided && (o.turned != (over[i] != 0)) != s.turned) out.sides[i].flags |= BODY_TURNED;
             const Turn &a = to_part[i], &b = laid[p].turn;
             // Turned over: the back is up, x runs the other way.
             const double flip = over[i] ? -1 : 1;
