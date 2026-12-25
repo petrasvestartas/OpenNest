@@ -86,6 +86,8 @@ The engines are C++ with a C interface that only grows. All others only pass val
 ## 4 and 5 Plugins and websites
 
 - opennest-mcp-plugin updates itself every day. At once: `gh workflow run update.yml -R petrasvestartas/opennest-mcp-plugin`.
+  Start it only when `python tools/release.py status` shows the new server version on PyPI, about 10 minutes after the upload: before, it finds
+  nothing new and ends as success. Then check with `status` that the plugins start the new versions.
 - `gh workflow run docs.yml --ref main` in OpenNest, the same with `-R petrasvestartas/compas_nest`. The page is new about half a minute after it.
 
 ## At the end
