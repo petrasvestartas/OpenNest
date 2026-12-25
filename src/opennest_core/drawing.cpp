@@ -1,0 +1,424 @@
+#include "drawing.h"
+
+#include <functional>
+#include <map>
+#include <set>
+
+#include "ring_math.h"
+
+namespace on_core {
+namespace {
+
+constexpr double TURN = 6.283185307179586;
+
+Pt operator+(Pt a, Pt b) { return {a.x + b.x, a.y + b.y}; }
+Pt operator*(double f, Pt a) { return {f * a.x, f * a.y}; }
+
+double away(Pt p, const std::vector<Pt>& line) {
+    double best = std::numeric_limits<double>::infinity();
+    for (size_t i = 1; i < line.size(); i++) best = std::min(best, dist_to_segment(p.x, p.y, line[i - 1].x, line[i - 1].y, line[i].x, line[i].y));
+    return best;
+}
+double length(const std::vector<Pt>& line) {
+    double sum = 0;
+    for (size_t i = 1; i < line.size(); i++) sum += dist(line[i - 1], line[i]);
+    return sum;
+}
+Box box_of(const std::vector<Pt>& line, double grow = 0) {
+    Box b;
+    for (Pt p : line) { b.add(p + Pt{grow, grow}); b.add(p - Pt{grow, grow}); }
+    return b;
+}
+bool meet(const Box& a, const Box& b) { return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1; }
+
+// Calls pair(i, j) once for every two boxes that meet.
+void pairs(const std::vector<Box>& boxes, const std::function<void(int, int)>& pair) {
+    std::vector<int> order(boxes.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::sort(order.begin(), order.end(), [&](int a, int b) { return boxes[a].x0 < boxes[b].x0; });
+    for (size_t i = 0; i < order.size(); i++)
+        for (size_t k = i + 1; k < order.size() && boxes[order[k]].x0 <= boxes[order[i]].x1; k++)
+            if (meet(boxes[order[i]], boxes[order[k]])) pair(order[i], order[k]);
+}
+
+struct Circle { Pt middle; double radius = 0, from = 0, sweep = 0; };
+Circle circle_of(const std::vector<Pt>& p) {
+    const bool full = dist(p.front(), p.back()) < 1e-9 * length(p);
+    const Pt a = p.front(), b = p[p.size() / (full ? 3 : 2)], c = full ? p[2 * p.size() / 3] : p.back(), u = b - a, v = c - a;
+    const double d = 2 * cross(u, v);
+    Circle k;
+    if (d == 0) return k;
+    const double uu = dot(u, u), vv = dot(v, v);
+    k.middle = a + Pt{(v.y * uu - u.y * vv) / d, (u.x * vv - v.x * uu) / d};
+    k.radius = dist(a, k.middle);
+    const auto angle = [&](Pt q) { return std::atan2(q.y - k.middle.y, q.x - k.middle.x); };
+    k.from = angle(a);
+    k.sweep = full ? TURN : std::fmod(angle(c) - k.from + 2 * TURN, TURN);
+    if (d < 0) { k.from = angle(c); k.sweep = full ? TURN : TURN - k.sweep; }      // always counter-clockwise
+    return k;
+}
+std::vector<Pt> points_of(const Circle& k, double tolerance) {
+    const int n = std::max(4, 2 * static_cast<int>(std::ceil(k.sweep / (4 * std::acos(1 - std::min(0.5, 0.25 * tolerance / k.radius))))));
+    std::vector<Pt> out;
+    for (int i = 0; i <= n; i++) out.push_back(k.middle + k.radius * Pt{std::cos(k.from + k.sweep * i / n), std::sin(k.from + k.sweep * i / n)});
+    if (k.sweep >= TURN) out.back() = out.front();
+    return out;
+}
+
+struct Union {
+    std::vector<int> up;
+    explicit Union(size_t n) : up(n) { std::iota(up.begin(), up.end(), 0); }
+    int root(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+    void join(int a, int b) { up[std::max(root(a), root(b))] = std::min(root(a), root(b)); }
+};
+
+class Repair {
+public:
+    Repair(double tolerance, double gap) : tol_(tolerance), gap_(std::max(gap, tolerance)) {}
+
+    Drawing run(const std::vector<DrawingPiece>& input) {
+        std::map<int, std::vector<int>> whole;
+        std::vector<int> loose;
+        for (const DrawingPiece& p : input) {
+            if (p.points.size() < 2 || length(p.points) <= tol_) continue;
+            const int i = static_cast<int>(out_.pieces.size());
+            out_.pieces.push_back(p);
+            if (p.closed_curve >= 0) whole[p.closed_curve].push_back(i);
+            else if (dist(p.points.front(), p.points.back()) <= tol_) whole[-1 - i].push_back(i);
+            else loose.push_back(i);
+        }
+        for (const auto& w : whole) add_loop(w.second);
+        drop_doubles(loose);
+        merge(loose);
+        split(loose);
+        join_ends(loose);
+        trace(loose);
+        find_crossings();
+        sort();
+        return std::move(out_);
+    }
+
+private:
+    const std::vector<Pt>& at(int piece) const { return out_.pieces[piece < 0 ? ~piece : piece].points; }
+    void mark(int kind, Pt p) { out_.marks.push_back({kind, p}); }
+
+    std::vector<Pt> line_of(const std::vector<int>& pieces) const {
+        std::vector<Pt> line;
+        for (int p : pieces) {
+            std::vector<Pt> own = at(p);
+            if (p < 0) std::reverse(own.begin(), own.end());
+            line.insert(line.end(), own.begin() + (line.empty() || dist(line.back(), own.front()) > 0 ? 0 : 1), own.end());
+        }
+        return line;
+    }
+
+    // A closed chain, unless the same one is there already.
+    void add_loop(const std::vector<int>& pieces) {
+        std::vector<Pt> line = line_of(pieces);
+        const Box box = box_of(line, tol_);
+        for (const std::vector<Pt>& other : loops_)
+            if (box.holds(box_of(other)) && box_of(other, tol_).holds(box_of(line)) && same(line, other)) { mark(MARK_DOUBLE, line[0]); return; }
+        loops_.push_back(std::move(line));
+        chains_.push_back(pieces);
+    }
+    bool on(const std::vector<Pt>& a, const std::vector<Pt>& b) const {
+        for (size_t i = 0; i < a.size(); i++) if (away(a[i], b) > tol_ || (i > 0 && away(0.5 * (a[i] + a[i - 1]), b) > tol_)) return false;
+        return true;
+    }
+    bool same(const std::vector<Pt>& a, const std::vector<Pt>& b) const { return on(a, b) && on(b, a); }
+
+    // Loose lines that lie on a closed curve.
+    void drop_doubles(std::vector<int>& loose) {
+        std::vector<Box> boxes;
+        for (const auto& l : loops_) boxes.push_back(box_of(l, tol_));
+        loose.erase(std::remove_if(loose.begin(), loose.end(), [&](int p) {
+            const Box own = box_of(at(p));
+            for (size_t l = 0; l < loops_.size(); l++)
+                if (boxes[l].holds(own) && on(at(p), loops_[l])) { mark(MARK_DOUBLE, at(p)[at(p).size() / 2]); return true; }
+            return false;
+        }), loose.end());
+    }
+
+    // Lines and arcs that lie on each other become one; of equal curves one stays.
+    void merge(std::vector<int>& loose) {
+        for (bool again = true; again;) {
+            again = false;
+            std::vector<Box> boxes;
+            for (int p : loose) boxes.push_back(box_of(at(p), tol_));
+            std::vector<char> gone(loose.size(), 0);
+            pairs(boxes, [&](int i, int k) {
+                if (gone[i] || gone[k]) return;
+                if (length(at(loose[i])) < length(at(loose[k]))) std::swap(i, k);
+                DrawingPiece &a = out_.pieces[loose[i]], &b = out_.pieces[loose[k]];
+                const Pt middle = 0.5 * (b.points.front() + b.points.back());
+                if (on(b.points, a.points)) { gone[k] = 1; mark(MARK_DOUBLE, b.kind == PIECE_LINE ? middle : b.points[b.points.size() / 2]); return; }
+                if (a.kind != b.kind || a.kind == PIECE_CURVE) return;
+                std::vector<Pt> longer;
+                if (a.kind == PIECE_LINE) {
+                    const Pt o = a.points[0], d = (1 / dist(a.points[0], a.points[1])) * (a.points[1] - o);
+                    double lo = 0, hi = dot(a.points[1] - o, d);
+                    const double u = dot(b.points[0] - o, d), v = dot(b.points[1] - o, d), both = std::min(hi, std::max(u, v)) - std::max(lo, std::min(u, v));
+                    if (both <= tol_ || std::fabs(cross(b.points[0] - o, d)) > tol_ || std::fabs(cross(b.points[1] - o, d)) > tol_) return;
+                    lo = std::min({lo, u, v}); hi = std::max({hi, u, v});
+                    longer = {o + lo * d, o + hi * d};
+                } else {
+                    Circle c = circle_of(a.points);
+                    const Circle e = circle_of(b.points);
+                    if (!(c.radius > 0) || dist(c.middle, e.middle) > 4 * tol_ || std::fabs(c.radius - e.radius) > 4 * tol_) return;
+                    const double slack = tol_ / c.radius, after = std::fmod(e.from - c.from + 2 * TURN, TURN);
+                    if (after < c.sweep - slack) c.sweep = std::max(c.sweep, after + e.sweep);
+                    else if (after + e.sweep > TURN + slack) { c.sweep = std::max(e.sweep, TURN - after + c.sweep); c.from = e.from; }
+                    else return;
+                    c.sweep = std::min(c.sweep, TURN);
+                    if (c.sweep > TURN - slack) c.sweep = TURN;
+                    longer = points_of(c, tol_);
+                }
+                a.points = longer; a.source = -1;
+                gone[k] = 1; again = true;
+                mark(MARK_MERGED, middle);
+            });
+            size_t n = 0;
+            for (size_t i = 0; i < loose.size(); i++) if (!gone[i]) loose[n++] = loose[i];
+            loose.resize(n);
+        }
+        loose.erase(std::remove_if(loose.begin(), loose.end(), [&](int p) {
+            if (dist(at(p).front(), at(p).back()) > 0 || at(p).size() < 3) return false;
+            add_loop({p});
+            return true;
+        }), loose.end());
+    }
+
+    // An end that touches a line or an arc between its ends divides it there.
+    void split(std::vector<int>& loose) {
+        std::vector<Box> boxes;
+        for (int p : loose) boxes.push_back(box_of(at(p), tol_));
+        std::vector<std::vector<Pt>> cuts(loose.size());
+        pairs(boxes, [&](int i, int k) {
+            for (int turn = 0; turn < 2; turn++, std::swap(i, k)) {
+                const DrawingPiece& a = out_.pieces[loose[i]];
+                if (a.kind == PIECE_CURVE) continue;
+                for (Pt e : {at(loose[k]).front(), at(loose[k]).back()})
+                    if (dist(e, a.points.front()) > tol_ && dist(e, a.points.back()) > tol_ && away(e, a.points) <= tol_) cuts[i].push_back(e);
+            }
+        });
+        for (size_t i = 0, n = loose.size(); i < n; i++) {
+            if (cuts[i].empty()) continue;
+            const DrawingPiece whole = out_.pieces[loose[i]];
+            const Circle c = whole.kind == PIECE_ARC ? circle_of(whole.points) : Circle{};
+            const Pt o = whole.points[0], d = (1 / std::max(1e-300, dist(o, whole.points.back()))) * (whole.points.back() - o);
+            std::vector<double> places{0, whole.kind == PIECE_ARC ? c.sweep : dist(o, whole.points.back())};
+            for (Pt p : cuts[i]) places.push_back(whole.kind == PIECE_ARC ? std::fmod(std::atan2(p.y - c.middle.y, p.x - c.middle.x) - c.from + 2 * TURN, TURN) : dot(p - o, d));
+            std::sort(places.begin(), places.end());
+            const double least = whole.kind == PIECE_ARC ? tol_ / c.radius : tol_;
+            bool first = true;
+            for (size_t k = 1, from = 0; k < places.size(); k++) {
+                if (places[k] - places[from] <= least) continue;
+                DrawingPiece part{whole.kind, -1, -1, {o + places[from] * d, o + places[k] * d}};
+                if (whole.kind == PIECE_ARC) part.points = points_of({c.middle, c.radius, c.from + places[from], places[k] - places[from]}, tol_);
+                if (first) out_.pieces[loose[i]] = part;
+                else { loose.push_back(static_cast<int>(out_.pieces.size())); out_.pieces.push_back(part); }
+                first = false;
+                from = k;
+            }
+        }
+    }
+
+    // node_[2 i] and node_[2 i + 1]: where loose piece i begins and ends.
+    void join_ends(std::vector<int>& loose) {
+        std::vector<Pt> ends;
+        for (int p : loose) { ends.push_back(at(p).front()); ends.push_back(at(p).back()); }
+        Union same(ends.size());
+        struct Near { double d; int a, b; };
+        std::vector<Near> near;
+        std::vector<Box> boxes;
+        for (Pt e : ends) boxes.push_back(box_of({e}, 0.5 * gap_));
+        pairs(boxes, [&](int a, int b) {
+            const double d = dist(ends[a], ends[b]);
+            if (d <= tol_) same.join(a, b); else if (d <= gap_) near.push_back({d, std::min(a, b), std::max(a, b)});
+        });
+        std::vector<int> count(ends.size(), 0);
+        for (size_t e = 0; e < ends.size(); e++) count[same.root(static_cast<int>(e))]++;
+        std::sort(near.begin(), near.end(), [](const Near& x, const Near& y) { return x.d != y.d ? x.d < y.d : x.a != y.a ? x.a < y.a : x.b < y.b; });
+        for (const Near& n : near) {
+            if (count[same.root(n.a)] != 1 || count[same.root(n.b)] != 1) continue;
+            const int i = loose[n.a / 2], k = loose[n.b / 2];
+            if (i == k && length(at(i)) < 4 * gap_) continue;
+            DrawingPiece &a = out_.pieces[i], &b = out_.pieces[k];
+            Pt &p = n.a % 2 ? a.points.back() : a.points.front(), &q = n.b % 2 ? b.points.back() : b.points.front();
+            mark(MARK_CLOSED, 0.5 * (p + q));
+            count[same.root(n.a)] = count[same.root(n.b)] = 2;
+            // Two lines meet in their corner; anything else gets a short line in between.
+            if (i != k && a.kind == PIECE_LINE && b.kind == PIECE_LINE) {
+                const Pt u = a.points[1] - a.points[0], v = b.points[1] - b.points[0];
+                const double c = cross(u, v);
+                if (std::fabs(c) > 0.05 * std::sqrt(dot(u, u) * dot(v, v))) {
+                    const Pt corner = p + (cross(q - p, v) / c) * u;
+                    if (dist(corner, p) <= 2 * gap_ && dist(corner, q) <= 2 * gap_) { p = q = corner; a.source = b.source = -1; same.join(n.a, n.b); continue; }
+                }
+            }
+            const DrawingPiece bridge{PIECE_LINE, -1, -1, {p, q}};
+            loose.push_back(static_cast<int>(out_.pieces.size()));
+            same.up.push_back(same.root(n.a)); same.up.push_back(same.root(n.b));
+            out_.pieces.push_back(bridge);
+        }
+        for (size_t e = 0; e < 2 * loose.size(); e++) node_.push_back(same.root(static_cast<int>(e)));
+    }
+
+    // Closed chains out of the loose pieces: around every group the outer boundary. What is left inside or hangs on it stays open.
+    void trace(const std::vector<int>& loose) {
+        const int n = static_cast<int>(loose.size());
+        std::map<int, std::vector<int>> ends;           // by node: 2 i = piece i leaves here with its start, 2 i + 1 with its end
+        for (int e = 0; e < 2 * n; e++) ends[node_[e]].push_back(e);
+        std::vector<char> hanging(n, 0);
+        std::vector<int> stack;
+        const auto single = [&](int node) { return std::count_if(ends[node].begin(), ends[node].end(), [&](int e) { return !hanging[e / 2]; }) == 1; };
+        for (const auto& e : ends) if (single(e.first)) stack.push_back(e.first);
+        while (!stack.empty()) {
+            const int node = stack.back();
+            stack.pop_back();
+            if (!single(node)) continue;
+            for (int e : ends[node]) if (!hanging[e / 2]) { hanging[e / 2] = 1; stack.push_back(node_[e ^ 1]); break; }
+        }
+        const auto line = [&](int e) { std::vector<Pt> p = at(loose[e / 2]); if (e % 2) std::reverse(p.begin(), p.end()); return p; };
+        const auto direction = [&](int e) { const auto p = line(e); return std::atan2(p[1].y - p[0].y, p[1].x - p[0].x); };
+        std::vector<int> next(2 * n, -1), face(2 * n, -1);
+        Union group(2 * n);
+        for (auto& [node, list] : ends) {
+            std::vector<std::pair<double, int>> around;
+            for (int e : list) if (!hanging[e / 2]) around.push_back({direction(e), e});
+            std::sort(around.begin(), around.end());
+            // Arriving against e the walk goes on with the next one clockwise: the area lies on its left.
+            for (size_t i = 0; i < around.size(); i++) next[around[i].second ^ 1] = around[(i + around.size() - 1) % around.size()].second;
+            for (size_t i = 1; i < around.size(); i++) group.join(around[0].second, around[i].second);
+            if (around.size() > 2) branch_.push_back(line(around[0].second)[0]);
+        }
+        for (int p = 0; p < n; p++) group.join(2 * p, 2 * p + 1);
+        std::map<int, std::pair<double, int>> outer;     // by group: least area and first piece of the boundary around it
+        for (int e = 0; e < 2 * n; e++) {
+            if (hanging[e / 2] || face[e] >= 0) continue;
+            double area = 0;
+            const Pt o = line(e)[0];
+            for (int k = e; face[k] < 0; k = next[k]) {
+                face[k] = e;
+                const auto p = line(k);
+                for (size_t i = 1; i < p.size(); i++) area += 0.5 * cross(p[i - 1] - o, p[i] - o);
+            }
+            const auto found = outer.try_emplace(group.root(e), area, e).first;
+            if (area < found->second.first) found->second = {area, e};
+        }
+        std::vector<char> used(n, 0);
+        for (const auto& g : outer) {
+            const int first = g.second.second;
+            std::vector<int> walk;
+            for (int k = first, begin = 1; begin || k != first; k = next[k], begin = 0) {
+                if (face[k ^ 1] == first) continue;     // a line between two parts, passed twice
+                walk.push_back(k);
+                // Back at a place it has been at: a loop of its own.
+                for (size_t i = 0; i < walk.size(); i++)
+                    if (node_[walk[i]] == node_[k ^ 1]) {
+                        std::vector<int> pieces;
+                        for (size_t j = i; j < walk.size(); j++) { const int p = loose[walk[j] / 2]; pieces.push_back(walk[j] % 2 ? ~p : p); used[walk[j] / 2] = 1; }
+                        walk.resize(i);
+                        add_loop(pieces);
+                        break;
+                    }
+            }
+        }
+        // The rest, joined where exactly two pieces meet.
+        std::map<int, std::vector<int>> rest;
+        for (int e = 0; e < 2 * n; e++) if (!used[e / 2]) rest[node_[e]].push_back(e);
+        const auto follow = [&](int e) {
+            std::vector<int> pieces;
+            while (!used[e / 2]) {
+                used[e / 2] = 1;
+                pieces.push_back(e % 2 ? ~loose[e / 2] : loose[e / 2]);
+                const auto& here = rest[node_[e ^ 1]];
+                if (here.size() != 2 || ends[node_[e ^ 1]].size() != 2) break;
+                e = here[0] == (e ^ 1) ? here[1] : here[0];
+            }
+            open_.push_back(pieces);
+        };
+        for (const auto& r : rest) if (r.second.size() != 2 || ends[r.first].size() != 2) for (int e : r.second) if (!used[e / 2]) follow(e);
+        for (int p = 0; p < n; p++) if (!used[p]) follow(2 * p);
+        for (Pt p : branch_) mark(MARK_BRANCH, p);
+    }
+
+    void find_crossings() {
+        struct Step { int loop, i; };
+        std::vector<Step> steps;
+        std::vector<Box> boxes;
+        for (size_t l = 0; l < loops_.size(); l++)
+            for (size_t i = 1; i < loops_[l].size(); i++) { steps.push_back({static_cast<int>(l), static_cast<int>(i)}); boxes.push_back(box_of({loops_[l][i - 1], loops_[l][i]})); }
+        crossing_.assign(loops_.size(), 0);
+        pairs(boxes, [&](int s, int t) {
+            const Pt a = loops_[steps[s].loop][steps[s].i - 1], b = loops_[steps[s].loop][steps[s].i], c = loops_[steps[t].loop][steps[t].i - 1], d = loops_[steps[t].loop][steps[t].i];
+            const double u = dist(a, b), v = dist(c, d);
+            if (!(u > 0) || !(v > 0)) return;
+            const double c1 = cross(b - a, c - a) / u, d1 = cross(b - a, d - a) / u, a1 = cross(d - c, a - c) / v, b1 = cross(d - c, b - c) / v;
+            if (c1 * d1 >= 0 || a1 * b1 >= 0 || std::min({std::fabs(c1), std::fabs(d1), std::fabs(a1), std::fabs(b1)}) <= 0.01 * tol_) return;
+            if (steps[s].loop == steps[t].loop) crossing_[steps[s].loop] = 1;
+            mark(MARK_CROSSING, a + (a1 / (a1 - b1)) * (b - a));
+        });
+    }
+
+    // Whether most of a line lies inside of a loop; points on the loop do not count.
+    bool inside(const std::vector<Pt>& line, size_t loop) const {
+        const std::vector<Pt>& r = loops_[loop];
+        const RingView ring{static_cast<int>(r.size()) - 1, &r[0].x};
+        int in = 0, all = 0;
+        const size_t step = std::max<size_t>(1, line.size() / 16);
+        for (size_t i = 1; i < line.size(); i += step) {
+            const Pt p = 0.5 * (line[i - 1] + line[i]);
+            if (away(p, r) <= tol_) continue;
+            all++; in += inside_ring(ring, p.x, p.y);
+        }
+        return 2 * in > all;
+    }
+
+    void sort() {
+        static_assert(sizeof(Pt) == 2 * sizeof(double), "points are read as x, y");
+        std::vector<int> order(loops_.size()), place(loops_.size(), -1), depth(loops_.size(), 0);
+        std::vector<double> area;
+        std::vector<Box> boxes;
+        for (const auto& r : loops_) { area.push_back(std::fabs(ring_area({static_cast<int>(r.size()) - 1, &r[0].x}))); boxes.push_back(box_of(r, tol_)); }
+        std::iota(order.begin(), order.end(), 0);
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return area[a] > area[b]; });
+        const auto around = [&](const std::vector<Pt>& line, size_t before) {
+            const Box own = box_of(line);
+            for (size_t k = before; k-- > 0;) if (!crossing_[order[k]] && meet(boxes[order[k]], own) && inside(line, order[k])) return order[k];
+            return -1;
+        };
+        for (size_t k = 0; k < order.size(); k++) {
+            const int l = order[k];
+            DrawingChain chain{crossing_[l] ? CHAIN_CROSSING : CHAIN_OUTLINE, -1, chains_[l]};
+            const int in = crossing_[l] ? -1 : around(loops_[l], k);
+            if (in >= 0) depth[l] = depth[in] + 1;
+            place[l] = static_cast<int>(out_.chains.size());
+            if (depth[l] % 2) { chain.role = CHAIN_HOLE; chain.outline = place[in]; }
+            else if (!crossing_[l]) chain.outline = place[l];
+            out_.chains.push_back(chain);
+        }
+        for (const std::vector<int>& pieces : open_) {
+            DrawingChain chain{CHAIN_OPEN, -1, pieces};
+            const std::vector<Pt> line = line_of(pieces);
+            const int in = around(line, order.size());
+            if (in >= 0 && depth[in] % 2 == 0) { chain.role = CHAIN_ENGRAVING; chain.outline = place[in]; }
+            else { mark(MARK_OPEN, line.front()); mark(MARK_OPEN, line.back()); }
+            out_.chains.push_back(chain);
+        }
+    }
+
+    double tol_, gap_;
+    Drawing out_;
+    std::vector<std::vector<Pt>> loops_;        // closed chains as lines, like chains_
+    std::vector<std::vector<int>> chains_, open_;
+    std::vector<char> crossing_;
+    std::vector<int> node_;
+    std::vector<Pt> branch_;
+};
+
+} // namespace
+
+Drawing repair_drawing(const std::vector<DrawingPiece>& input, double tolerance, double gap) { return Repair(tolerance, gap).run(input); }
+
+} // namespace on_core

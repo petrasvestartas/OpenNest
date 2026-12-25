@@ -573,6 +573,32 @@ ON_API int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* o
 // when turned over; the direction that is up; loops of that side in the model.
 ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz);
 
+// ---- drawings -----------------------------------------------------------------------------------------
+
+typedef struct on_drawing on_drawing;
+
+// Joins loose lines and arcs to closed outlines, removes double ones, closes small gaps, sorts outlines, holes and engravings.
+//   kinds    per piece: 0 = line, 1 = arc or circle, 2 = other curve
+//   closed   per piece: pieces with the same number, one after the other, are one closed curve; -1 = loose
+//   sizes    points per piece, along it: 2 for a line, for the others so many that the chords stay well inside the tolerance.
+//            An arc has its middle in the middle. xy: all points after each other
+//   tolerance  ends this close are together, lines this close are the same; gap: ends not farther apart are joined
+// Null when the input is wrong. Free the result with on_drawing_destroy.
+ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap);
+ON_API void on_drawing_destroy(on_drawing* drawing);
+
+// Counts: chains, pieces of all chains, marks.
+ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
+// Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses itself
+//             out_outlines  the outline it belongs to, as number of its chain, -1 = none; out_sizes: pieces
+// Per piece:  out_kinds     as kinds, plus 4 when it runs the other way round
+//             out_sources   the piece it is, unchanged; -1 = made new, a line or an arc
+//             out_xy6       start, middle and end in the direction of the chain
+// Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5 more than two lines at a point
+//             out_places    x, y
+ON_API int on_drawing_result(const on_drawing* drawing, int* out_roles, int* out_outlines, int* out_sizes, int* out_kinds, int* out_sources,
+                             double* out_xy6, int* out_marks, double* out_places);
+
 // ---- tidy layouts ------------------------------------------------------------------------------------
 
 typedef struct on_tidy_settings {
