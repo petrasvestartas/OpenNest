@@ -49,8 +49,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Unroll: what lies off the surface, or on a face that could not be laid flat, is named in a warning.
 - Unroll: points near the tip of a cone could land beside their place.
 - Clipper2, the library for outlines and offsets, is up to date: from 1.4.0 to 2.0.1 with the repairs made after it.
-  - A round sheet or sheet hole smaller than the margin now vanishes when it is offset inwards. Before, it could come back up to
-    twice as large (128 of 192 test rings).
+  - A round outline smaller than the distance it is offset inwards by no longer comes back up to twice as large (128 of 192 test
+    rings). In Grasshopper a sheet smaller than its Offset still keeps its full outline, as before.
   - An outline without area, such as a line drawn there and back, still never grows when it is offset inwards.
   - Rare outlines on which the old version used up all memory or crashed now run through.
 
