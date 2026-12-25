@@ -118,17 +118,20 @@ namespace opennest_2
             }
 
             // The margin once, before the copies are made. Which sheets it leaves is decided in nest_sheets.
+            var drawn = plines_list.ToList();
             var unused = nest_rhino_lib.nest_sheets.less_margin(plines_list, sheet_margin);
-            string told = unused.text("sheet", "Offset", sheet_margin), told_offcuts = nest_rhino_lib.nest_sheets.less_margin(offcuts, sheet_margin).text("offcut", "Offset", sheet_margin);
+            string told_offcuts = nest_rhino_lib.nest_sheets.less_margin(offcuts, sheet_margin).text("offcut", "Offset", sheet_margin);
+            unused.left += offcuts.Count;       // offcuts alone are enough
+            string told = unused.text("sheet", "Offset", sheet_margin);
             if (told_offcuts != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, told_offcuts);
             if (told != null) AddRuntimeMessage(unused.left == 0 ? GH_RuntimeMessageLevel.Error : GH_RuntimeMessageLevel.Warning, told);
             if (unused.left == 0) return;
 
             // Create nest_sheet class
-            nest_rhino_lib.nest_sheets nest_sheets = counted
-                ? new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies)
+            nest_rhino_lib.nest_sheets nest_sheets = plines_list.Count == 0 ? nest_rhino_lib.nest_sheets.only_offcuts(drawn, offcuts, gap_xy)
+                : counted ? new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies)
                 : nest_rhino_lib.nest_sheets.as_many_as_needed(plines_list, gap_xy, row_count);
-            nest_sheets.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
+            if (plines_list.Count > 0) nest_sheets.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
 
             // Convert array of arrays to a GH_Structure
             Grasshopper.Kernel.Data.GH_Structure<GH_Curve> output_curves = new Grasshopper.Kernel.Data.GH_Structure<GH_Curve>();

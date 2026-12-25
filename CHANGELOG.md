@@ -26,6 +26,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   The angles of parts with a limit are exact, also in Grasshopper: before, Collision was off by a few millionths of a degree.
 - Changed: a sheet that is too small for the margin, or has a hole that cannot be grown by it, no longer stops the C# class `Nesting`, `nesting` in C++,
   `opennest_job` and the MCP server. It is not used and named in the result, the other sheets keep their numbers. With no sheet left there is an error.
+- Fixed: Sheets in Grasshopper 1 goes on with the offcuts alone when the `Offset` leaves no other sheet, as in Grasshopper 2.
 - Rhino command: open curves, text and points that were picked but lie in no part are counted by kind and stay selected after the run, so that you find them. Before, there was only one number.
 - Rhino command: the new option `Unroll` lays paper models flat before nesting, with the curves and text drawn on them and with fold lines.
 

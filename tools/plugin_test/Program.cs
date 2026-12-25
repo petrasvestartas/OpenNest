@@ -91,6 +91,7 @@ internal static class Program
         Test("Rhino command: objects in no part are counted by kind", CommandResultTest.NoPart);
         Test("Offset below 0: the sheet grows, its holes shrink", SheetMarginTest.BelowZero);
         Test("Offset larger than a sheet: counted sheets, offcuts, Copies empty", SheetMarginTest.FinishedList);
+        Test("No sheet can be used: the offcuts alone, once, where they lie beside the sheets", SheetMarginTest.OffcutsAlone);
         Test("Copies empty: a job for more than 100 sheets loses no part", AutoSheetsTest.MoreThanHundred);
         Test("Copies empty: every sheet shown once, the nest as with 100 sheets", AutoSheetsTest.SameAsHundred);
         Test("Copies given: a limit, and the message says how to get more", AutoSheetsTest.TypedLimit);

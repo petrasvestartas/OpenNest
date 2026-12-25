@@ -172,6 +172,15 @@ namespace nest_rhino_lib
             if (automatic) pattern.standing = rings();
         }
 
+        // The offcuts where they lie beside the sheets as drawn, when none of these can be used.
+        public static nest_sheets only_offcuts(List<List<Polyline>> drawn, List<List<Polyline>> offcuts, List<double> gap_xy)
+        {
+            var made = new nest_sheets(drawn, gap_xy, new List<int>(), drawn.Count);
+            made.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
+            made.without(Enumerable.Range(offcuts.Count, drawn.Count).ToList());
+            return made;
+        }
+
         public double width = 2000;
 
         public double height = 100;

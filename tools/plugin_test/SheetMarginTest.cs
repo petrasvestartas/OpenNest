@@ -57,6 +57,24 @@ internal static class SheetMarginTest
         return sheets.Count == 2 && told.left == 2 && told.text("sheet", "Offset", 0) == null && Inset(sheets[1][0], 100, 100) || Fail("no margin");
     }
 
+    // Grasshopper 1 Sheets, when only offcuts are left. Grasshopper 2 takes the finished list, see the end of FinishedList.
+    public static bool OffcutsAlone()
+    {
+        nest_sheets.offset_ring = CoreOffset;
+        List<List<Polyline>> drawn = All(Small(0), Small(200)), offcuts = All(Large(5000), Large(6000));
+        List<List<Polyline>> sheets = drawn.ToList();
+        nest_sheets.less_margin(offcuts, 60);
+        nest_sheets.margin_report told = nest_sheets.less_margin(sheets, 60);
+        told.left += offcuts.Count;
+        nest_sheets alone = nest_sheets.only_offcuts(drawn, offcuts, new List<double> { 10 });
+        // as Grasshopper 2 does it
+        nest_sheets other = nest_sheets.as_many_as_needed(All(Small(0), Small(200)), new List<double> { 10 }, new List<int>());
+        other.put_offcuts_first(All(Large(5000), Large(6000)), 10);
+        other.offset_sheet_boundary(60);
+        return sheets.Count == 0 && !told.text("sheet", "Offset", 60).Contains("No sheet is left") && alone.sheets.Length == 2 && alone.offcuts == 2 && alone.counted && !alone.automatic
+            && alone.sheets.All(s => Inset(s[0], 280, 180) && s[0].BoundingBox.Max.X <= 0) && other.sheets.Length == 2 && other.offcuts == 2 || Fail("offcuts alone: " + alone.sheets.Length);
+    }
+
     // Below 0 the sheet grows and its holes shrink. The offset of Rhino has no sign: it must be told the direction.
     public static bool BelowZero()
     {
