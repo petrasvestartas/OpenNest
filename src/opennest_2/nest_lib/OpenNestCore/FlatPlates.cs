@@ -142,7 +142,7 @@ namespace OpenNestCore
         public string SlantedText(Func<int, string> name)
             => Slanted.Count == 0 ? null : "Slanted or rounded edges, the larger outline is used: " + List(Slanted, name) + ".";
 
-        private static string List(IList<int> solids, Func<int, string> name)
+        internal static string List(IList<int> solids, Func<int, string> name)
             => string.Join(", ", solids.Take(12).Select(name)) + (solids.Count > 12 ? " and " + (solids.Count - 12) + " more" : "");
 
         private sealed class Face
