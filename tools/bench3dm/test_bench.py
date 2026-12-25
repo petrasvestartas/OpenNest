@@ -7,7 +7,9 @@ import random
 import statistics as st
 import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench  # noqa: E402
@@ -96,8 +98,40 @@ class Layouts(unittest.TestCase):
 
 class Sets(unittest.TestCase):
     def test_sizes(self):
-        self.assertEqual([len(bench_jobs.select(s)) for s in ("dev", "strips", "sheets", "held", "quick")], [24, 10, 14, 16, 6])
+        self.assertEqual([len(bench_jobs.select(s)) for s in ("dev", "strips", "sheets", "held", "quick", "slow")], [24, 10, 14, 16, 6, 2])
         self.assertFalse({i["name"] for i in bench_jobs.select("dev")} & {i["name"] for i in bench_jobs.select("held")})
+
+
+class Fake:
+    """Stands in for the solves: `rows` gives the row of an engine and instance."""
+
+    def __init__(self, rows):
+        self.pool, self.rows = ThreadPoolExecutor(1), rows
+
+    def budgeted(self, engine, instance, seed, work, cpu):
+        row = {"filled": 70.0, "valid": True, "complete": True, "violations": {}, "layout": f"{engine.label}{seed}", "sheets": 1, "cpu": 1.0, "budget": "1"}
+        return row | {"instance": instance, "seed": seed, "label": engine.label} | self.rows.get((engine.label, instance), {})
+
+
+class Failures(unittest.TestCase):
+    NONE = {"filled": 0.0, "valid": False, "complete": False, "violations": {"no_result": 1}, "layout": "", "cpu": 0.0}
+    OVERLAP = {"valid": False, "violations": {"overlap": 1}}
+
+    def verdict(self, rows, passes=5):
+        a, b = SimpleNamespace(label="A", solver="s"), SimpleNamespace(label="B", solver="s")
+        return bench.compare(Fake(rows), a, b, [{"name": "x"}, {"name": "y"}, {"name": "z"}], 1, None, passes, 1, 0, False, False, 0.5, False, SILENT)
+
+    def test_no_layout_from_either(self):                             # must neither drop a good change nor count as a gain
+        better = {("B", n): {"filled": 72.0} for n in "xy"}
+        self.assertEqual(self.verdict(better | {(e, "z"): self.NONE for e in "AB"})["verdict"], "keep")
+
+    def test_no_layout_from_the_new_one(self):
+        self.assertEqual(self.verdict({("B", "z"): self.NONE})["verdict"], "drop")
+
+    def test_overlap_drops_also_if_the_old_one_has_it(self):
+        v = self.verdict({(e, "z"): self.OVERLAP for e in "AB"})
+        self.assertEqual(v["verdict"], "drop")
+        self.assertIn("nor with A", v["why"])
 
 
 @unittest.skipUnless(BUILD.exists() and all(bench_jobs.file_of(bench.DATA, i).exists() for i in bench_jobs.select("albano,mao")), "needs engines and instances")

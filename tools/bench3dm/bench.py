@@ -170,10 +170,13 @@ class Runner:
         self.cores, self.lock, self.preload = Cores(), Lock(), preload()
         self.pool = ThreadPoolExecutor(jobs)
         self.rows, self.trials = {}, {}
+        self.versions = {i["name"]: i.get("version", 1) for i in bench_jobs.sets()["instances"]}
         if self.out and self.out.exists():
             for line in self.out.read_text().splitlines():
                 try:
                     r = json.loads(line)
+                    if r.get("version", 1) != self.versions.get(r["instance"], 1):   # the instance has changed since
+                        continue
                     self.rows[(r["engine"], r["instance"], r["seed"], r["budget"])] = r
                 except (ValueError, KeyError):
                     continue
@@ -205,7 +208,7 @@ class Runner:
         row = json.loads(found[0]) if found else {"valid": False, "complete": False, "filled": 0.0, "sheets": 0, "placed": 0, "parts": 0, "cpu": 0.0,
                                                   "violations": {"no_result": 1}, "layout": "", "info": {"error": error}}
         row = {"engine": engine.key, "label": engine.label, "solver": engine.solver, "instance": instance, "seed": seed, "budget": budget,
-               "work": work, **row, "wall": round(time.monotonic() - start, 2)}
+               "work": work, "version": self.versions.get(instance, 1), **row, "wall": round(time.monotonic() - start, 2)}
         self.store(row)
         return row
 
@@ -228,13 +231,16 @@ class Runner:
         smallest, tried = SMALLEST[engine.solver], []
         w = START[engine.solver] if cpu >= 5 else smallest
         for _ in range(6):
-            c = max(self.solve(engine, instance, 9999, f"trial {w}", w, 0.0)["cpu"], 0.01)
+            trial = self.solve(engine, instance, 9999, f"trial {w}", w, 0.0)
+            c = max(trial["cpu"], 0.01) if trial["layout"] else math.inf      # no layout within --max-wall
             tried.append((w, c))
             if abs(c / cpu - 1) < 0.15 or (w == smallest and c > cpu):
                 break
             below, above = [t for t in tried if t[1] <= cpu], [t for t in tried if t[1] > cpu]
             lo, hi = max(below, default=None), min(above, default=None)
-            if lo and hi and lo[0] < hi[0]:                          # between the two nearest trials
+            if c == math.inf:
+                w = (lo[0] + w) / 2 if lo else w / 8
+            elif lo and hi and lo[0] < hi[0] and hi[1] < math.inf:     # between the two nearest trials
                 w = lo[0] + (hi[0] - lo[0]) * (cpu - lo[1]) / (hi[1] - lo[1])
             else:
                 w = w * min(cpu / c, 4.0)                            # in steps: the cost of a round is not constant
@@ -268,9 +274,9 @@ def judge(pairs, passes, gain=0.5, simplify=False, least=5, last=True, samples=4
     low, high = (-gain, 0.0) if simplify else (0.0, gain)
     means = {k: st.fmean(v) for k, v in pairs.items()}
     mean, n = st.fmean(means.values()), len(means)
-    spread = st.fmean([st.variance(v) for v in pairs.values()]) if passes > 1 else math.inf
+    spread = st.fmean([st.variance(v) for v in pairs.values() if len(v) > 1] or [math.inf])
     variance = max(spread / (n * passes), 1e-6)                      # of the overall mean
-    llr = (high - low) * (mean - (low + high) / 2) / variance if passes > 1 else 0.0
+    llr = (high - low) * (mean - (low + high) / 2) / variance
     rng, values = random.Random(1), list(means.values())
     boot = sorted(st.fmean(rng.choices(values, k=n)) for _ in range(samples))
     interval = (boot[samples // 40], boot[-1 - samples // 40])
@@ -294,6 +300,7 @@ def judge(pairs, passes, gain=0.5, simplify=False, least=5, last=True, samples=4
 def compare(runner, a, b, instances, work, cpu, max_seeds, first_seed, shift, quick, simplify, gain, full_length, say=print):
     names = [i["name"] for i in instances]
     pairs, rows, lost, verdict = {n: [] for n in names}, {"a": [], "b": []}, [], None
+    both = []
     for k in range(max_seeds):
         seed = first_seed + k
         futures = {}
@@ -305,23 +312,28 @@ def compare(runner, a, b, instances, work, cpu, max_seeds, first_seed, shift, qu
             ra, rb = futures[("a", n)].result(), futures[("b", n)].result()
             rows["a"].append(ra)
             rows["b"].append(rb)
+            if not ra["layout"] and not rb["layout"]:                # neither engine gave a layout: says nothing about the change
+                both.append(f"{n} seed {seed}: no layout from A nor from B, left out of the comparison")
+                continue
             pairs[n].append(rb["filled"] - ra["filled"])
-            if ra["valid"] and not rb["valid"]:
-                lost.append(f"{n} seed {rb['seed']} is not valid with B ({', '.join(rb['violations'])}, short by {rb.get('shortfall', 0):.2g})")
-            elif rb["valid"] and ra["complete"] and not rb["complete"]:
+            if not rb["valid"]:
+                also = "" if ra["valid"] else ", nor with A"
+                lost.append(f"{n} seed {rb['seed']} is not valid with B{also} ({', '.join(rb['violations'])}, short by {rb.get('shortfall', 0):.2g})")
+            elif ra["complete"] and not rb["complete"]:
                 lost.append(f"{n} seed {rb['seed']}: parts left out with B only")
-        invalid = [r for r in rows["b"] if not r["valid"]]
-        verdict = judge(pairs, k + 1, gain, simplify, 2 if simplify and same(rows) else 5, k + 1 == max_seeds)
+        if not any(pairs.values()):
+            raise SystemExit("no layout from either engine")
+        verdict = judge({n: v for n, v in pairs.items() if v}, k + 1, gain, simplify, 2 if simplify and same(rows) else 5, k + 1 == max_seeds)
         say(f"pass {k + 1}: mean {verdict['mean']:+.2f} points, evidence {verdict['llr']:+.1f} (keep at +2.9, drop at -2.9)", flush=True)
-        if invalid or lost:
-            verdict.update(verdict="drop", why=lost[0] if lost else "layouts that are not valid")
-        if same(rows) and not shift and not invalid:
+        if lost:
+            verdict.update(verdict="drop", why=lost[0])
+        elif same(rows) and not shift:
             verdict.update(verdict="keep" if simplify and k else "drop" if k else "not sure", why="every layout is the same")
         if verdict["verdict"] != "not sure" and not full_length:
             break
     if quick and verdict["verdict"] == "keep":
         verdict.update(verdict="not sure", why="looks better; only the full test can say keep")
-    report(a, b, names, pairs, rows, verdict, lost, say)
+    report(a, b, names, pairs, rows, verdict, lost + both, say)
     return verdict
 
 
@@ -333,7 +345,7 @@ def report(a, b, names, pairs, rows, v, lost, say=print):
     by = lambda side, n, key: st.fmean([r[key] for r in rows[side] if r["instance"] == n])
     say(f"\n{'instance':20s} {'filled A':>8s} {'filled B':>8s} {'B - A':>7s} {'sheets A/B':>11s} {'CPU A':>7s} {'CPU B':>7s}")
     for n in names:
-        say(f"{n:20s} {by('a', n, 'filled'):8.2f} {by('b', n, 'filled'):8.2f} {st.fmean(pairs[n]):+7.2f} "
+        say(f"{n:20s} {by('a', n, 'filled'):8.2f} {by('b', n, 'filled'):8.2f} {st.fmean(pairs[n] or [0.0]):+7.2f} "
             f"{by('a', n, 'sheets'):5.1f}/{by('b', n, 'sheets'):<5.1f} {by('a', n, 'cpu'):6.1f}s {by('b', n, 'cpu'):6.1f}s")
     count = lambda side, key: sum(not r[key] for r in rows[side])
     cpu = {s: sum(r["cpu"] for r in rows[s]) for s in rows}
@@ -345,7 +357,7 @@ def report(a, b, names, pairs, rows, v, lost, say=print):
     say(f"worst instance    {v['worst'][0]} {v['worst'][1]:+.2f}")
     say(f"invalid layouts   A {count('a', 'valid')}, B {count('b', 'valid')} of {len(rows['a'])};  parts left out in A {count('a', 'complete')}, B {count('b', 'complete')}")
     say(f"processor time    A {cpu['a']:.0f} s, B {cpu['b']:.0f} s, B/A per instance {math.exp(st.fmean(ratios)):.3f};  same layout {equal} of {len(rows['a'])}")
-    for text in lost[:5]:
+    for text in lost[:8]:
         say("  " + text)
     say(f"verdict           {v['verdict']}" + (f" ({v['why']})" if v["why"] else ""))
 
@@ -442,9 +454,9 @@ def main():
     def command(name, text, out=False):
         s = sub.add_parser(name, help=text, description=text)
         s.add_argument("--data", default=DATA, help="folder of the instances (default OPENNEST_BENCH_DATA, else build/bench_data)")
-        s.add_argument("--instances", help="dev, strips, sheets, held, quick, or names (default dev)")
+        s.add_argument("--instances", help="dev, strips, sheets, held, slow, quick, or names (default dev)")
         s.add_argument("--jobs", type=int, default=2, help="solves at the same time, one core each (default 2)")
-        s.add_argument("--max-wall", type=float, default=3600, help="seconds after which a solve counts as failed")
+        s.add_argument("--max-wall", type=float, default=900, help="seconds after which a solve counts as failed")
         s.add_argument("--out", required=out, help="file for the rows; runs that are in it are not repeated")
         s.add_argument("--keep", help="folder for the layouts")
         return s

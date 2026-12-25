@@ -17,6 +17,7 @@ python tools/bench3dm/bench.py compare --a OLD --b NEW --solver collision --work
 * **Instances** (`bench_sets.json`, with source, commit, checksum and licence): 24 for development, 10 strips and 14 jobs
   on sheets with holes, spacing, unequal sheets and leather hides. 16 more (`--instances held`) are only for the last
   check of a change that already passed; never choose or tune with them. Nothing is stored in this repository.
+  Two more (`--instances slow`) take a solver minutes or give no layout, whatever the budget: for speed work only.
 * **Solvers** (`gh_solvers.py`) run as in Grasshopper, with its default settings, exact-fit search and tidy finish.
   One difference: on strips Constructive gets its value 2048, shortest length.
 * **Budget.** `--work N`: generations, rounds or restarts; the same seed gives the same layout however busy the computer
@@ -30,7 +31,7 @@ python tools/bench3dm/bench.py compare --a OLD --b NEW --solver collision --work
 * **Verdict.** Every pass runs all instances with a new seed, old and new alternating. A sequential test (no gain against
   +0.5 points, both errors 5 %) stops at 6 passes. `keep` needs at least 5 seeds, a 95 % interval over the instances above 0,
   half the gain without the best instance, no instance more than 2 points worse, no invalid layout, and no part left out
-  that the old version placed. `not sure` means out. The quick mode never says `keep`.
+  that the old version placed. An instance for which neither version gives a layout in time is left out and named. `not sure` means out. The quick mode never says `keep`.
 * **Speed work and clean-ups:** `--simplify` keeps what is not worse. "same layout n of n" must be complete for a change
   that promises identical layouts.
 * `run` measures one build at several budgets, `table` prints the rows, `sparrow` adds the free program sparrow (MIT) on the

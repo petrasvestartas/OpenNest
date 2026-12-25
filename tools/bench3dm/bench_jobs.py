@@ -18,10 +18,11 @@ def sets():
 
 
 def select(names):
-    """dev, held, strips, sheets (the parts of dev), quick, or names separated by commas."""
+    """dev, held, slow, strips, sheets (the parts of dev), quick, or names separated by commas."""
     everything = sets()["instances"]
     dev = [i for i in everything if i["set"] == "dev"]
-    groups = {"dev": dev, "held": [i for i in everything if i["set"] == "held"], "strips": [i for i in dev if i["kind"] == "strip"],
+    groups = {"dev": dev, "held": [i for i in everything if i["set"] == "held"], "slow": [i for i in everything if i["set"] == "slow"],
+              "strips": [i for i in dev if i["kind"] == "strip"],
               "sheets": [i for i in dev if i["kind"] != "strip"], "quick": [i for i in dev if i["name"] in QUICK]}
     by_name, out = {i["name"]: i for i in everything}, []
     for name in names.split(","):
@@ -119,8 +120,9 @@ def bins(d, i):
 
 
 def hides(d, _):
-    """Leather hides, each in stock once. Every quality zone counts as a defect that parts keep off."""
-    sheets = [{"count": 1, "outer": clean(b["shape"]["data"]["outer"]), "holes": [clean(z["shape"]["data"]) for z in b["zones"]]} for b in d["bins"]]
+    """Leather hides with holes, each in stock once. Every quality zone counts as a defect that parts keep off."""
+    sheets = [{"count": 1, "outer": clean(b["shape"]["data"]["outer"]),
+               "holes": [clean(h) for h in b["shape"]["data"].get("inner") or []] + [clean(z["shape"]["data"]) for z in b["zones"]]} for b in d["bins"]]
     return sparrow_parts(d), sheets, 0.0, 0.0
 
 
