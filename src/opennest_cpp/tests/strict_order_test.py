@@ -39,7 +39,7 @@ def solve(lib, parts, sheets, order, options=None, **over):
     tx, ty, an = ((C.c_double * n)() for _ in range(3))
     sid, idx = (C.c_int * n)(), (C.c_int * n)()
     ns, fit = C.c_int(), C.c_double()
-    opt = Options(structSize=C.sizeof(Options), inputOrder=order, **(options or {}))
+    opt = Options(**{**dict(structSize=C.sizeof(Options), inputOrder=order), **(options or {})})
     rc = lib.nfp_nest_ex(
         len(parts), ints([len(p["outer"]) for p in parts]), dbls(flat(p["outer"] for p in parts)),
         ints([p["qty"] for p in parts]), ints([p.get("rotations", 0) for p in parts]),
@@ -82,6 +82,12 @@ def faults(lib, parts, sheets, r, over, limited):
             if takes(i, t):
                 out.append(f"copy {k} on sheet {s} though sheet {t} can take it")
         now = max(now, s)
+    return out + unsound(parts, sheets, r, over)
+
+
+def unsound(parts, sheets, r, over):
+    """Overlaps, distances, parts off the sheet and wrong angles, whatever the order."""
+    out, which = [], [i for i, p in enumerate(parts) for _ in range(p["qty"])]
     small = min(math.sqrt(Polygon(p["outer"]).area) for p in parts)
     on = {}
     for k, (i, s) in enumerate(zip(which, r["sheet"])):
@@ -236,6 +242,7 @@ def test_base(lib, base, count):
                 rng = random.Random(f"{kind} {k}")
                 parts, sheets = job(rng, kind)
                 over, options = setting(rng, k)
+                options["extendedSearch"] = 0       # that search may change, the classic one may not
                 over["useParallel"] = 0
                 new, old = solve(lib, parts, sheets, order, options, **over), solve(base, parts, sheets, order, options, **over)
                 if new == old:

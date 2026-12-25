@@ -66,16 +66,19 @@ def main():
             found = {solve(lib, seed) for _ in range(RUNS if os.environ["NFP_THREADS"] != "1" else 2)}
             print(len(found), min(found))
         return 0
-    first, bad = {}, 0
-    for threads in (1, 2, 8):
-        run = subprocess.run([sys.executable, __file__, sys.argv[1], "child"], stdout=subprocess.PIPE, text=True,
-                             check=True, env={**os.environ, "NFP_THREADS": str(threads)})
-        different = 0
-        for seed, line in zip(SEEDS, run.stdout.splitlines(), strict=True):
-            count, layout = line.split(" ", 1)
-            different += count != "1" or first.setdefault(seed, layout) != layout
-        bad += different
-        print(f"{'FAIL' if different else 'ok  '} {threads} threads: {different} of {len(SEEDS)} seeds not repeatable")
+    bad = 0
+    for extended in (0, 1):                     # the classic search and NfpOptions.extendedSearch
+        first = {}
+        for threads in (1, 2, 8):
+            run = subprocess.run([sys.executable, __file__, sys.argv[1], "child"], stdout=subprocess.PIPE, text=True, check=True,
+                                 env={**os.environ, "NFP_THREADS": str(threads), "NFP_X_EXTENDEDSEARCH": str(extended)})
+            different = 0
+            for seed, line in zip(SEEDS, run.stdout.splitlines(), strict=True):
+                count, layout = line.split(" ", 1)
+                different += count != "1" or first.setdefault(seed, layout) != layout
+            bad += different
+            print(f"{'FAIL' if different else 'ok  '} {'extended' if extended else 'classic'} search, {threads} threads: "
+                  f"{different} of {len(SEEDS)} seeds not repeatable")
     return 1 if bad else 0
 
 

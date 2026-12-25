@@ -256,6 +256,9 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     options.skipHoles = settings.use_holes == 0;
     options.tidy = (settings.tidy & 1) != 0;
     options.blocks = (settings.tidy & 2) != 0;
+    // Denser at the same processor time with the gravity placement; box and squeeze lose on some jobs, a strict order
+    // gains nothing certain (RESEARCH_NOTES.md, "extendedSearch in the interfaces").
+    options.extendedSearch = std::clamp(settings.placement, 0, 3) == 1 && options.inputOrder != 2;
     options.exactFit = 1;                       // parts that fill the sheet exactly are placed
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
