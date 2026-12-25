@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Reflection;
 using Grasshopper;
 using Grasshopper.Kernel;
 
@@ -24,6 +25,9 @@ namespace opennest_2
 
     //Return a string representing your preferred contact details.
     public override string AuthorContact => "petrasvestartas@gmail.com";
+
+    // The number of the package; the assembly version below stays the same.
+    public override string Version => GetType().Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>().Version;
 
     //Return a string representing the version.  This returns the same version as the assembly.
     public override string AssemblyVersion => GetType().Assembly.GetName().Version.ToString();
