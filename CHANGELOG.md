@@ -8,8 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [2.109.6.0] - 2026-12-24
-- OpenNestCollision makes 4 instead of 12 attempts per iteration: the same density in less than half of the processor time (19 test jobs,
-  5 or 6 seeds each). More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.
+- OpenNestCollision makes 4 instead of 12 attempts per iteration in its normal mode (Fit 0): the same density in less than half of the
+  processor time (19 test jobs, 5 or 6 seeds each). The other Fit modes are unchanged. More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.
   The same seed gives another layout than in 2.109.
 - Tidy keeps the rotation limit of every part. In rare layouts with slightly crooked parts, a part limited to half turns got a quarter turn.
 
