@@ -28,7 +28,11 @@ file(GLOB _engine_libs
     "${ENGINE_ROOT}/src/nest_physics_cpp/build/Release/nest_physics.dll"
     "${ENGINE_ROOT}/src/nest_physics_cpp/build/nest_physics.dll"
     "${ENGINE_ROOT}/src/nest_physics_cpp/build/nest_physics.dylib"
-    "${ENGINE_ROOT}/src/nest_physics_cpp/build/nest_physics.so")
+    "${ENGINE_ROOT}/src/nest_physics_cpp/build/nest_physics.so"
+    "${ENGINE_ROOT}/src/nest_constructive_cpp/build/Release/nest_constructive.dll"
+    "${ENGINE_ROOT}/src/nest_constructive_cpp/build/nest_constructive.dll"
+    "${ENGINE_ROOT}/src/nest_constructive_cpp/build/nest_constructive.dylib"
+    "${ENGINE_ROOT}/src/nest_constructive_cpp/build/nest_constructive.so")
 
 foreach(_lib ${_engine_libs})
     add_custom_command(TARGET nest_demo POST_BUILD

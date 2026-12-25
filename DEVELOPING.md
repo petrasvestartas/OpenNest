@@ -15,7 +15,7 @@ For developers who build OpenNest from source or contribute to it. A short versi
 >
 > You need the SDK even though most targets are `net7.0` / `net48`: Grasshopper 2 is `net8.0`. Building the `net48` target on Windows works because the projects set `EnableWindowsTargeting=true`.
 
-All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 and a minimal Boost.Polygon subset in `src/opennest_cpp` (`nest_constructive` and `opennest_job` use the same Clipper2), pocketfft in `src/nest_spectral_cpp`.
+All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 in `src/opennest_cpp` (`nest_constructive` and `opennest_job` use the same files), pocketfft in `src/nest_spectral_cpp`.
 
 ## 2. How the code is organised
 
@@ -35,7 +35,7 @@ do not change or remove existing ones.
 
 | Folder | Builds / contains |
 |---|---|
-| `src/opennest_cpp` | `nfp_nest.dll` — NFP/SVGnest GA engine. Vendored Clipper2 (static) + a minimal Boost.Polygon subset. C++17. The C ABI is in `src/capi/nfp_nest_capi.{h,cpp}`. |
+| `src/opennest_cpp` | `nfp_nest.dll` — NFP/SVGnest GA engine. Vendored Clipper2 (static). C++17. The C ABI is in `src/capi/nfp_nest_capi.{h,cpp}`. |
 | `src/nest_physics_cpp` | `nest_physics.dll` — physics/overlap-relaxation (collision) solver. Header-only, threads only, no external deps. C++20. C ABI in `nest_physics_capi.{h,cpp}`. |
 | `src/nest_spectral_cpp` | `nest_spectral.dll` — 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). Vendored header-only pocketfft; CPU by default, optional cuFFT backend with `-DNEST_SPECTRAL_CUDA=ON`. C++17. C ABI in `nest_spectral_capi.{h,cpp}`. |
 | `src/nest_constructive_cpp` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNestConstructive` component). C++17. C ABI in `include/nest_constructive.h`. |
@@ -125,7 +125,7 @@ cmake --build build/physics --target nest_physics -j2  # build/physics/nest_phys
 
 > **Optional flags**
 >
-> `nfp_nest` vendors a minimal Boost.Polygon at `src/opennest_cpp/third_party/boost_min`; override it with `-DBOOST_MIN_INCLUDE_DIR=<dir>` to point at a full Boost install. `nest_physics` can additionally build a standalone CLI with `-DNEST_PHYSICS_BUILD_CLI=ON`. `nest_spectral` builds CPU-only by default; `-DNEST_SPECTRAL_CUDA=ON` adds the cuFFT backend (needs the CUDA toolkit to build, but not to run — the DLL still loads and falls back to the CPU path on machines without a GPU).
+> `nest_physics` can additionally build a standalone CLI with `-DNEST_PHYSICS_BUILD_CLI=ON`. `nest_spectral` builds CPU-only by default; `-DNEST_SPECTRAL_CUDA=ON` adds the cuFFT backend (needs the CUDA toolkit to build, but not to run — the DLL still loads and falls back to the CPU path on machines without a GPU).
 
 ## 4. Build the managed plug-ins
 
@@ -223,6 +223,7 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 | Shared core, for example box packing and inscribed circles | `python src/opennest_core/tests/core_test.py <nfp_nest>` |
 | Cut lines | `python src/opennest_core/tests/cut_lines_test.py <nfp_nest> [<nest_physics>]` |
 | Labels | `python src/opennest_core/tests/labels_test.py <nfp_nest>` |
+| Plug-in without Rhino, older callers and files | `python tools/plugin_test/plugin_test.py <nfp_nest> <nest_physics> <nest_constructive>` |
 | Flat plates | `python src/opennest_core/tests/plates_test.py <nfp_nest>` |
 | Nest report | `python src/opennest_core/tests/report_test.py <nfp_nest>` |
 | Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |
@@ -322,6 +323,8 @@ The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this sit
 - **One pattern for every page:** title, one sentence, one figure, then closed rows (`## Inputs { .fold }`) and the example files. `tools/docs_hooks.py`
   makes the rows and keeps the addresses of joined pages. `python tools/gen_home_pictures.py` draws the three pictures of the home page.
 - **Figures of the solver pages:** `docs/javascripts/solver_figures*.js` draw them. `node tools/web/figures.mjs` and `python tools/web/compare.py` make the stored results, `node tools/web/stills.mjs` writes the snippets `docs/_figures/solver_*.html`. `python tools/web/test_figures.py --site site --live` uses every figure in headless Chrome.
+- **Grasshopper 1 examples saved in Rhino 9:** run `python tools/ghx_version.py`. It writes the version 1.0.0008 into every `.ghx`; Rhino 8 asks a question
+  about each file of a newer version. `pack_grasshopper_examples.py`, `align_grasshopper.py` and `derive_ghx.py` do the same.
 - **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`. For a preview in the browser run `mkdocs serve` (`pip install mkdocs-material` first).
 
 The published site is at <https://petrasvestartas.github.io/OpenNest/>.

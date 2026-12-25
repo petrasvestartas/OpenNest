@@ -20,8 +20,8 @@ double[] rest = done.Rests(gap: 5)[0];                                    // beh
 Console.WriteLine("rest: " + string.Join(", ", Array.ConvertAll(rest, v => v.ToString("F0"))));
 
 var next = new Nesting { Spacing = 5, Margin = 10, Seconds = 3 };
-next.AddSheet(rest);                                                      // sheets are filled in the order they are added
-next.AddSheet(plate, copies: 3);
+next.AddSheet(rest, copies: 1);                                           // exists once; sheets are filled in the order they are added
+next.AddSheet(plate);                                                     // as many as needed
 next.AddPart(new double[] { 0,0, 150,0, 0,120 }, copies: 40);
 NestingResult result = next.Solve(Solver.Constructive);
 

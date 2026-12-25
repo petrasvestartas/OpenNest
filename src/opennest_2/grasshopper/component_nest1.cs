@@ -85,6 +85,9 @@ namespace opennest_2
 
         // ---- launch gating (only solve on a real trigger; prevents the restart loop) ----
         private bool _prevRun = false;
+        // Until version 2.42 Reset was True by default and did not stop a solve. A True that was never False is such a stored
+        // value, not a pressed button.
+        private bool _resetSeenOff = false;
         private string _lastSig = null;
 
         // ---- scratch read from the input ports ----
@@ -130,7 +133,7 @@ namespace opennest_2
             pManager.AddNumberParameter("Spacing", "Spacing", "Gap to keep between placed parts AND from the sheet edge.\nApplied as a nesting offset directly to the parts and sheets (this component takes raw polylines, not nest_geo/nest_sheets), so it stands in for the Geometry/Sheets Offset inputs. The ORIGINAL geometry is still what gets output.", GH_ParamAccess.item, 1);
             pManager.AddIntegerParameter("Placement", "Placement", "Placement strategy index (0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left: every part as far left as possible, then as low as possible).", GH_ParamAccess.item, 1);
             pManager.AddNumberParameter("Tolerance", "Tolerance", "0 = outlines as drawn. Above 0, vertices that lie almost on a straight line are dropped (within 1 % of this value, in model units) for speed; notches and corners stay.", GH_ParamAccess.item, 0.1);
-            pManager.AddIntegerParameter("Rotations", "Rotations", "Orientation angles per part. Fewer = much faster on large sets (the cold NFP cache grows with rotations); more = slightly tighter.", GH_ParamAccess.item, 4);
+            pManager.AddIntegerParameter("Rotations", "Rotations", "Orientation angles per part. Fewer = much faster on large sets (the cold NFP cache grows with rotations); more = slightly tighter. 1 = parts are not turned.", GH_ParamAccess.item, 4);
             pManager.AddIntegerParameter("Iterations", "Iterations", "Solver generations to evolve. You watch each one tighten in the preview; higher = tighter but slower. ~4–10 typical.", GH_ParamAccess.item, 6);
             pManager.AddIntegerParameter("Seed", "Seed", "Random seed for reproducible results.", GH_ParamAccess.item, 1);
             pManager.AddBooleanParameter("Reset", "Reset", "Set TRUE (wire a Button) to clear the whole component instantly and drop any running solve.", GH_ParamAccess.item, false);
@@ -314,7 +317,8 @@ namespace opennest_2
             var parameters = process_inputs(DA);   // reads ports 2..7
 
             // ===== RESET (any phase): clear the whole component INSTANTLY =====
-            if (reset)
+            if (!reset) _resetSeenOff = true;
+            if (reset && _resetSeenOff)
             {
                 _prevRun = false;
                 _solveGen++;                                       // invalidate any in-flight worker's token
@@ -349,6 +353,9 @@ namespace opennest_2
                 return;
             }
 
+            bool alone = Caller.Alone(this);   // solve within this call
+            if (alone) _prevRun = false;
+
             // ===== PASS 2: a finished background solve is waiting to publish =====
             if (_phase == Phase.Ready)
             {
@@ -363,7 +370,7 @@ namespace opennest_2
                 if (nest != null && nest_geo != null)
                 {
                     nest_geos.Add(nest_geo);   // so BakeGeometry can bake the placed parts
-                    try { AssembleOutputs(DA); _hasResult = true; _leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids); }
+                    try { AssembleOutputs(DA); _hasResult = true; _leftOut = nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids, false); }
                     catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); _hasResult = false; _error = nest_lib.NestMessages.Failure(ex); }
                     this.Message = (_snapTries > 1 ? ("best of " + _snapTries + "   ") : "") + "fit " + _bestFitness.ToString("F3");
                 }
@@ -420,8 +427,9 @@ namespace opennest_2
             }
 
             // Launch a fresh background solve. Serialize against OpenNest2 (shared nfp_nest.dll); if busy, queue.
-            if (!EngineGate.Nfp.TryAcquire(_wake))
+            if (alone ? !EngineGate.Nfp.Wait(EngineGate.PATIENCE) : !EngineGate.Nfp.TryAcquire(_wake))
             {
+                if (alone) { AddRuntimeMessage(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Busy); return; }
                 this.Message = "waiting for engine…";
                 EmitCachedOutputs(DA);
                 return;
@@ -446,6 +454,7 @@ namespace opennest_2
             int myGen = ++_solveGen;
             _phase = Phase.Computing;
             this.Message = (_snapTries > 1 ? ("solving… " + _snapTries + " tries") : "solving…");
+            if (alone) { RunSolve(myGen, true); SolveInstance(DA); return; }   // the second pass gives out the result
             _task = new System.Threading.Tasks.Task(() => RunSolve(myGen));   // started in AfterSolveInstance
         }
 
@@ -462,7 +471,7 @@ namespace opennest_2
         // BACKGROUND THREAD: multi-start sweep over _snapTries seeds. Publishes only if its
         // generation token is still current (so a Reset / newer launch makes it drop silently). When done, flip
         // to Ready and re-expire on the UI thread (never call ExpireSolution off-thread).
-        private void RunSolve(int myGen)
+        private void RunSolve(int myGen, bool alone = false)
         {
             try
             {
@@ -488,6 +497,7 @@ namespace opennest_2
             if (myGen != _solveGen) return;       // superseded -> never publish
             _readyGen = myGen;
             _phase = Phase.Ready;
+            if (alone) return;
             Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { if (myGen == _solveGen) { try { ExpireSolution(true); } catch { } } }));
         }
 
@@ -649,18 +659,16 @@ namespace opennest_2
 
             this.x = 0;
             // AUTO-OVERFLOW: duplicate the sheet SET to the right so parts that don't fit spill onto copies.
-            // Size the number of copies to the part area (min 3, max 40) — matches the OpenNest Rhino command,
-            // and works whether the user supplies one sheet or several (the whole set is duplicated).
+            // The number of copies follows from the parts and works whether the user supplies one sheet or several
+            // (the whole set is duplicated).
+            int expected;
             {
                 var setBB = BoundingBox.Empty;
                 foreach (var s in sheetSets) foreach (var pl in s) setBB.Union(pl.BoundingBox);
                 double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + 0.01;
                 var partGoo = ReadAllGoo(DA, 1);
-                double partAreaSum = 0;
-                foreach (var pg in partGoo) { if (pg == null) continue; var b = pg.Boundingbox; if (b.IsValid) partAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
-                double sheetAreaSum = 0;
-                foreach (var s in sheetSets) if (s.Count > 0) { var b = s[0].BoundingBox; sheetAreaSum += (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y); }
-                int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum * PartOrders.SheetFactor(inputOrder), sheetAreaSum);
+                var partBoxes = partGoo.Where(p => p != null).Select(p => p.Boundingbox).Where(b => b.IsValid).ToList();
+                int sheetCopies = OpenNestCore.CoreGeometry.sheet_rounds(sheetSets, partBoxes, inputOrder == PartOrder.Strict, out expected);
                 var baseSheets = sheetSets.ToList();
                 for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                     foreach (var s in baseSheets)
@@ -675,6 +683,7 @@ namespace opennest_2
             var rots = new List<int> { 4 };
             int place = 0;
             var ns = new nest_rhino_lib.nest_sheets(sheetSets, gaps, rots, place);
+            ns.preview_until(expected);
 
             // Snapshot the outlines BEFORE the inset, straight off ns.sheets so the copy is 1:1 with the
             // solver's sheet indices (the ctor sorts each set largest-ring-first and lays the auto-overflow
@@ -691,16 +700,14 @@ namespace opennest_2
 
             // Spacing also insets the sheet boundary by spacing/2 (outer shrinks, holes grow) so parts keep the
             // same clearance from the sheet edge as from each other — mirrors the Sheets component's offset.
-            // A ring the offset cannot handle keeps its ORIGINAL size, i.e. that sheet silently contributes no
-            // setback at all, so say so out loud instead of shipping a zero gap (McNeel 221208).
+            // A sheet that is too small for it is not used (nest_sheets.less_margin), and the user is told (McNeel 221208).
             if (this.spacing > 0)
             {
                 ns.offset_sheet_boundary(this.spacing * 0.5);
-                if (ns.last_offset_failures > 0)
-                    NoteOffsetFailure(ns.last_offset_failures + " of " + ns.last_offset_rings +
-                        " sheet outline(s) could not be inset by Spacing/2 — those sheets give parts NO setback from the edge. " +
-                        "Usually a degenerate ring, or an inset that consumes it; try a smaller Spacing or a cleaner sheet. " +
-                        "(The sheet set is auto-copied for overflow, so one bad sheet is counted once per copy.)");
+                foreach (int gone in Enumerable.Reverse(ns.last_margin.removed)) this.sheets_unoffset.RemoveAt(gone);
+                string told = ns.last_margin.text("sheet", "Spacing", this.spacing);
+                if (ns.last_margin.left == 0) { AddRuntimeMessage(GH_RuntimeMessageLevel.Error, told); return null; }
+                if (told != null) NoteOffsetFailure(told);
             }
             return ns;
         }

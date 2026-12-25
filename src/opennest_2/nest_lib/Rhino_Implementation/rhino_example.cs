@@ -56,6 +56,9 @@ namespace nest_lib
         }
         private volatile bool _stop;
 
+        // The user gave the number of sheets, so parts can be left out for want of them.
+        public readonly bool SheetsCounted;
+
         private readonly NestJob _job = new NestJob();
         private readonly List<List<Polyline[]>> _sheetSets = new List<List<Polyline[]>>();
         private readonly int[] _groupBatch;
@@ -69,6 +72,10 @@ namespace nest_lib
                              List<double> parameters, int max_iterations = 3, IList<int> input_ranks = null)
             : this(new List<nest_rhino_lib.nest_sheets> { nest_sheets }, geometry, null, parameters, max_iterations, input_ranks) { }
 
+        // The signature of version 2.96 and older, for plug-ins compiled against it.
+        public rhino_example(ref nest_rhino_lib.nest_sheets nest_sheets, ref nest_rhino_lib.nest_geo geometry, List<double> parameters, int max_iterations)
+            : this(ref nest_sheets, ref geometry, parameters, max_iterations, null) { }
+
         // Batches: group g belongs to batch group_batch[g] and nests on sheet set `batch`, or on a copy of
         // the last set when there are fewer sets.
         // input_ranks: position of every group in the user's input for InputOrder, null = as in the geometry.
@@ -77,6 +84,7 @@ namespace nest_lib
         {
             _iterations = max_iterations;
             _groupBatch = group_batch;
+            SheetsCounted = sheet_sets.Exists(s => s.counted);
             _settings = new CoreNative.NfpSettings
             {
                 rotations = 4, placement = 1, seed = -1, mutation = 10, population = 10,
@@ -101,8 +109,13 @@ namespace nest_lib
             int batches = 1;
             if (group_batch != null) foreach (int b in group_batch) batches = Math.Max(batches, b + 1);
             for (int b = 0; b < Math.Max(batches, _sheetSets.Count); b++)
-                foreach (Polyline[] sheet in _sheetSets[Math.Min(b, _sheetSets.Count - 1)])
-                    foreach (Polyline ring in sheet) LiveSheets.Add(NestJob.Moved(Flat(ring, 0.0), _job.BatchMove(b)));
+            {
+                int set = Math.Min(b, _sheetSets.Count - 1);
+                Vector3d move = _job.BatchMove(b);
+                for (int s = 0; s < _sheetSets[set].Count; s++)
+                    if (!sheet_sets[set].is_unlikely(s))
+                        foreach (Polyline ring in _sheetSets[set][s]) LiveSheets.Add(NestJob.Moved(Flat(ring, 0.0), move));
+            }
             for (int g = 0; g < geometry.boundary_sorted.Count; g++)
             {
                 int item = geometry.geometry_sorted[g][0];

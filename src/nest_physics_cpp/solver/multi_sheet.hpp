@@ -153,7 +153,8 @@ inline std::optional<std::pair<RigidTransform, SampleEval>> ms_search(
         int only = -1) {   // only >= 0: samples in that column alone (mode != 0)
     const PlacedPart& pp = l.placed_parts[pk];
     const Part& part = inst.part(pp.part_id);
-    RelaxEvaluator ev(l, part, pk, ct);
+    Neighbours neighbours;
+    RelaxEvaluator ev(l, part, pk, ct, neighbours);
     const f32 part_min_dim = min_f(part.collision_shape->bbox.width(), part.collision_shape->bbox.height());
     BestSamples best(mp.n_cd, part_min_dim * UNIQUE_SAMPLE_THRESHOLD);
     const int cur = column_of(cg, pp.shape->centroid().x, k);

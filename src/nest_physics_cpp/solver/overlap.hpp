@@ -5,6 +5,7 @@
 #include "../geometry/surrogate.hpp"
 #include "../geometry/polygon.hpp"
 #include "../geometry/scene.hpp"
+#include "../geometry/simd4.hpp"
 #include <limits>
 #include <atomic>
 
@@ -12,10 +13,10 @@ namespace nest_physics {
 using namespace nest_physics;
 
 // ---- overlap_proxy.rs : Algorithm 3 ----
-// Structure-of-arrays form that vectorises (4 lanes on SSE2 / NEON) under plain -O2/-O3 and MSVC /O2, no fast-math:
+// Four circles at a time (geometry/simd4.hpp):
 //   * no branch: max(pd, eps^2 / (2 eps - min(pd, eps))) IS the paper's decay. For pd >= eps the quotient is eps, for
 //     pd < eps it is >= pd because (eps - pd)^2 >= 0.
-//   * the sum runs over four fixed lanes, so its order (and the result) does not depend on the compiler's choice.
+//   * the sum runs over four fixed lanes; circles of radius 0 fill the last four up and add nothing.
 //
 // `enough(partial)` is asked after rows 1, 2, 4, 8, ... of sp1 with the value the function would return if the
 // remaining rows added nothing. Every term is positive and float addition never decreases a sum when a positive
@@ -24,36 +25,55 @@ using namespace nest_physics;
 template <class Enough>
 inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon, Enough enough) {
     constexpr usize CAP = 128; // >= max poles generated (the pole-limit caps generation below this)
-    f32 x2[CAP], y2[CAP], r2[CAP], v[CAP + 4];
+    f32 x2[CAP + 3], y2[CAP + 3], r2[CAP + 3];
     const usize n2 = std::min(sp2.poles.size(), CAP);
     for (usize j = 0; j < n2; ++j) {
         x2[j] = sp2.poles[j].center.x;
         y2[j] = sp2.poles[j].center.y;
         r2[j] = sp2.poles[j].radius;
     }
-    const f32 two_eps = 2.0f * epsilon, eps2 = epsilon * epsilon;
-    f32 lane[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (usize j = n2; j < n2 + 3; ++j) x2[j] = y2[j] = r2[j] = 0.0f;
+    const F4 eps = F4::of(epsilon), two_eps = F4::of(2.0f * epsilon), eps2 = F4::of(epsilon * epsilon);
+    F4 sum = F4::of(0.0f);
+    auto total = [&] {
+        f32 lane[4];
+        sum.store(lane);
+        return ((lane[0] + lane[1]) + (lane[2] + lane[3])) * PI_F;
+    };
     NP_COUNT(pair_loss);
     usize rows_done = 0, next_check = 1;
     for (const auto& p1 : sp1.poles) {
         NP_COUNT(pole_rows);
-        const f32 x1 = p1.center.x, y1 = p1.center.y, r1 = p1.radius;
-        for (usize j = 0; j < n2; ++j) {
-            const f32 dx = x1 - x2[j], dy = y1 - y2[j];
-            const f32 pd = (r1 + r2[j]) - std::sqrt(dx * dx + dy * dy);
-            const f32 decay = eps2 / (two_eps - (pd < epsilon ? pd : epsilon));
-            v[j] = (pd > decay ? pd : decay) * (r1 < r2[j] ? r1 : r2[j]);
+        if constexpr (F4_IS_SCALAR_EXACT) {
+            const F4 x1 = F4::of(p1.center.x), y1 = F4::of(p1.center.y), r1 = F4::of(p1.radius);
+            for (usize j = 0; j < n2; j += 4) {
+                const F4 r = F4::load(r2 + j), dx = x1 - F4::load(x2 + j), dy = y1 - F4::load(y2 + j);
+                const F4 pd = (r1 + r) - sqrt(dx * dx + dy * dy);
+                const F4 decay = eps2 / (two_eps - min(pd, eps));
+                sum = sum + max(pd, decay) * min(r1, r);
+            }
+        } else {
+            const f32 x1 = p1.center.x, y1 = p1.center.y, r1 = p1.radius, e = epsilon, e2 = epsilon * epsilon;
+            f32 v[CAP + 3], lane[4];
+            for (usize j = 0; j < n2; ++j) {
+                const f32 dx = x1 - x2[j], dy = y1 - y2[j];
+                const f32 pd = (r1 + r2[j]) - std::sqrt(dx * dx + dy * dy);
+                const f32 decay = e2 / (2.0f * e - (pd < e ? pd : e));
+                v[j] = (pd > decay ? pd : decay) * (r1 < r2[j] ? r1 : r2[j]);
+            }
+            for (usize j = n2; j < n2 + 3; ++j) v[j] = 0.0f;
+            sum.store(lane);
+            for (usize j = 0; j < n2; j += 4)
+                for (usize l = 0; l < 4; ++l) lane[l] += v[j + l];
+            sum = F4::load(lane);
         }
-        for (usize j = n2; j < n2 + 4; ++j) v[j] = 0.0f;
-        for (usize j = 0; j < n2; j += 4)
-            for (usize l = 0; l < 4; ++l) lane[l] += v[j + l];
         if (++rows_done == next_check) {
             next_check *= 2;
-            const f32 partial = ((lane[0] + lane[1]) + (lane[2] + lane[3])) * PI_F;
+            const f32 partial = total();
             if (enough(partial)) return partial;
         }
     }
-    return ((lane[0] + lane[1]) + (lane[2] + lane[3])) * PI_F;
+    return total();
 }
 inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon) {
     return overlap_area_proxy(sp1, sp2, epsilon, [](f32) { return false; });

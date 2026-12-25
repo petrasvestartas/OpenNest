@@ -107,11 +107,11 @@ namespace OpenNestCore
                        Filled(_carriedFaces), Filled(_carriedSizes), Filled(_carried), ref settings))
             {
                 if (handle.IsInvalid) throw new ArgumentException("The core refused the faces: a number is not finite, or a count is wrong.");
-                return new UnrollResult(handle, _carriedFaces.Count);
+                return new UnrollResult(handle, _carriedFaces.Count, _carried.Count / 3);
             }
         }
 
-        private const int CORE_VERSION = 11;       // the first on_core_version with on_unroll_create
+        private const int CORE_VERSION = 13;       // the first on_core_version with on_unroll_carried_all
 
         // An empty list still needs a place to point to.
         private static T[] Filled<T>(List<T> list) { return list.Count > 0 ? list.ToArray() : new T[1]; }
@@ -138,8 +138,9 @@ namespace OpenNestCore
         public CoreNative.UnrollFace[] Faces { get; }   // one record per face: state (0 = unrolled, 4 = unrolled but not exactly
                                                         // developable), part and what was measured
         public double[][] Carried { get; }              // per carried item x, y, ...; empty when its face is not unrolled
+        public double[][] CarriedAll { get; }           // the same with one place per given point, none left out
 
-        internal UnrollResult(CoreNative.UnrollHandle handle, int carried)
+        internal UnrollResult(CoreNative.UnrollHandle handle, int carried, int places)
         {
             var counts = new int[5];
             CoreNative.on_unroll_counts(handle, counts);
@@ -162,8 +163,17 @@ namespace OpenNestCore
             int[] carriedSizes = new int[carried + 1];
             double[] carriedXy = new double[2 * counts[4] + 2];
             CoreNative.on_unroll_carried(handle, carriedSizes, carriedXy);
-            Carried = new double[carried][];
-            for (int k = 0, at = 0; k < carried; at += 2 * carriedSizes[k], k++) Carried[k] = Slice(carriedXy, at, 2 * carriedSizes[k]);
+            Carried = Items(carriedXy, carriedSizes, carried);
+            double[] allXy = new double[2 * places + 2];
+            CoreNative.on_unroll_carried_all(handle, carriedSizes, allXy);
+            CarriedAll = Items(allXy, carriedSizes, carried);
+        }
+
+        private static double[][] Items(double[] xy, int[] sizes, int count)
+        {
+            var items = new double[count][];
+            for (int k = 0, at = 0; k < count; at += 2 * sizes[k], k++) items[k] = Slice(xy, at, 2 * sizes[k]);
+            return items;
         }
 
         private static double[] Slice(double[] from, int at, int count)

@@ -43,6 +43,21 @@ struct NurbsSurface {
     double closest(const V3& p, double& u, double& v) const;
 };
 
+// The search for the nearest point with its grid of starting points kept: for many points on one surface.
+class NearestOnSurface {
+public:
+    explicit NearestOnSurface(const NurbsSurface& surface);
+    double find(const V3& p, double& u, double& v) const;       // over the whole surface
+    double from(const V3& p, double& u, double& v) const;       // near the given u, v
+private:
+    double u_of(int i) const { return surface_->u0() + (surface_->u1() - surface_->u0()) * i / nu_; }
+    double v_of(int j) const { return surface_->v0() + (surface_->v1() - surface_->v0()) * j / nv_; }
+    const NurbsSurface* surface_;
+    const V3& grid(int i, int j) const { return grid_[static_cast<size_t>(i) * (nv_ + 1) + j]; }
+    int nu_, nv_, first_u_, last_u_, first_v_, last_v_;
+    std::vector<V3> grid_;
+};
+
 // The plane patch origin + u * x + v * y for u in [u0, u1], v in [v0, v1]; x and y are unit vectors at a right angle.
 NurbsSurface plane_patch(const V3& origin, const V3& x, const V3& y, double u0, double u1, double v0, double v1);
 

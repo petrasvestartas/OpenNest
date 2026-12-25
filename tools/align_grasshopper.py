@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh2_file  # noqa: E402
+import ghx_version  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = os.path.join(ROOT, "docs", "components", "files")
@@ -95,8 +96,8 @@ class One:
         view = [round((VIEW[0] - w * zoom) / 2), round((VIEW[1] - h * zoom) / 2)]
         text = re.sub(r'(<chunk name="Projection">.*?<X>)[^<]*(</X>\s*<Y>)[^<]*(</Y>.*?name="Zoom"[^>]*>)[^<]*',
                       lambda m: f"{m[1]}{view[0]}{m[2]}{view[1]}{m[3]}{plain(zoom)}", text, count=1, flags=re.S)
-        with open(self.path, "w", encoding="utf-8", newline="") as f:
-            f.write(text)
+        with open(self.path, "wb") as f:
+            f.write(ghx_version.stamp(text.encode("utf-8")))
 
 
 def page(nodes):

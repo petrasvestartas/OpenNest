@@ -32,6 +32,8 @@
     Codex: `codex mcp add opennest -- uvx opennest-mcp`<br>
     Antigravity: `agy mcp add opennest uvx opennest-mcp`
 
+**Update:** `uvx opennest-mcp@latest --version`, then start your program again. The settings stay as they are.
+
 [Guide for AI assistants](https://petrasvestartas.github.io/OpenNest/mcp/)
 
 ## License

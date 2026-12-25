@@ -220,7 +220,8 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
         const Point3& first = group.rings[0][0];
         in.part_sizes.push_back(append_open(group.rings[0], first, in.part_xy));
         in.quantities.push_back(group.copies);
-        in.rotations.push_back(std::max(0, group.rotations));
+        // One step means not turned, not even to the directions of a part's own edges (smartRotations).
+        in.rotations.push_back(group.rotations > 0 ? group.rotations : settings.rotations == 1 ? 1 : 0);
         in.hole_counts.push_back(static_cast<int>(group.rings.size()) - 1);
         for (size_t h = 1; h < group.rings.size(); h++)
             in.hole_sizes.push_back(append_open(group.rings[h], first, in.hole_xy));
@@ -516,9 +517,11 @@ void NestJob::assemble() {
         const std::vector<int> own = sheets_of_batch(b);
         const int available = static_cast<int>(own.size());
         const EngineResult& r = engine_results[b];
-        // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies in use.
+        // One nest shows the sheets up to the last used one, batches show all of theirs, but only the copies and the
+        // spare sheets in use.
         const bool copied = b >= sheet_sets || (rows && count > 1);
         std::vector<char> shown(available, !copied);
+        if (count > 1) for (int s = 0; s < available; s++) if (sheets[own[s]].spare) shown[s] = 0;
         int last = std::max(1, r.sheets_used) - 1;
         for (const Instance& i : r.parts) {
             if (i.sheet < 0) continue;
@@ -530,7 +533,7 @@ void NestJob::assemble() {
         const Point3 move = batch_move(b);
         for (int s = 0; s < available; s++) {
             const Box box = box_of(sheets[own[s]].rings[0]);
-            if (!copied || shown[s]) {
+            if (shown[s] || !(copied || sheets[own[s]].spare)) {
                 all_sheets.add({box.lo.x + move.x, box.lo.y + move.y, box.lo.z});
                 all_sheets.add({box.hi.x + move.x, box.hi.y + move.y, box.hi.z});
                 any_sheet = true;
@@ -569,6 +572,24 @@ void NestJob::assemble() {
     for (size_t k = 0; k < left_out.size(); k++)
         left_out[k]->at = turn_about_first(groups[left_out[k]->group].rings[0][0], 0.0, false, moves[2 * k],
                                            moves[2 * k + 1], 0.0);
+}
+
+// The engines count angles in single precision. A part with a limit gets the multiple of its step that is meant.
+std::vector<Instance> NestJob::exact_result() const {
+    std::vector<Instance> all = instances;
+    for (Instance& i : all) {
+        const int n = groups[i.group].rotations;
+        if (n < 1 || i.sheet < 0) continue;
+        const on_placement& m = i.at;
+        const Point3& first = groups[i.group].rings[0][0];
+        const bool mirrored = m.m00 * m.m11 - m.m01 * m.m10 < 0.0;
+        const double angle = mirrored ? std::atan2(-m.m10, -m.m00) : std::atan2(m.m10, m.m00);
+        const double meant = std::round(angle * n / (2.0 * PI)) * 2.0 * PI / n, off = std::fabs(meant - angle);
+        if (off > 1e-13 && off < 1e-5)
+            i.at = turn_about_first(first, meant, mirrored, m.m00 * first.x + m.m01 * first.y + m.tx,
+                                    m.m10 * first.x + m.m11 * first.y + m.ty, first.z + m.tz);
+    }
+    return all;
 }
 
 // ---- constructive engine -----------------------------------------------------------------------------

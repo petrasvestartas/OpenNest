@@ -33,7 +33,8 @@ struct TidySettings {
     double work = 0;         // limit of the geometry work over all sheets, about the number of edge pairs looked at;
                              // 0 = 4e6, some tenths of a second. It decides when the finish ends, so the same input
                              // gives the same output.
-    double seconds = 0;      // emergency stop by the clock, should the work count be far off; 0 = 1 s
+    double seconds = 0;      // emergency stop by the clock, should the work count be far off; 0 = 60 s, or 1 s when `work`
+                             // is set above its default. Reached with the default only if something is wrong.
     std::function<bool()> stopped;   // asked often; true ends the finish at once with the moves made so far
 };
 

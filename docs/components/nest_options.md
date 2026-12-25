@@ -19,7 +19,7 @@ below, and their wires are lost.
 
 | Parameter | Type | Default | Values |
 | --- | --- | --- | --- |
-| **Rotations** | Integer | 4 | 1 to 3600. Even steps of a full turn. |
+| **Rotations** | Integer | 4 | 1 to 3600. Even steps of a full turn; 1 = not turned. |
 | **Packing** | Integer | 1 | 0 Box, 1 Gravity, 2 Squeeze, 3 Bottom Left |
 | **Seed** | Integer | 30 | 0 to 100000. Same seed, same layout. |
 | **Mutation** | Integer | 10 | 0 to 100. Chance of a change in the order or an angle, in percent. |

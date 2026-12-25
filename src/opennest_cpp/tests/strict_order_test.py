@@ -243,15 +243,17 @@ def test_base(lib, base, count):
                 parts, sheets = job(rng, kind)
                 over, options = setting(rng, k)
                 options["extendedSearch"] = 0       # that search may change, the classic one may not
+                if over["mode"] == 0:       # its no-fit polygons are built in another way since 2.110
+                    continue
                 over["useParallel"] = 0
                 new, old = solve(lib, parts, sheets, order, options, **over), solve(base, parts, sheets, order, options, **over)
                 if new == old:
                     continue
-                if order == 0 and over.get("mode", 1) != 0 and any(p.get("holes") for p in parts) and not_worse(parts, sheets, old, new, over):
+                if order == 0 and any(p.get("holes") for p in parts) and not_worse(parts, sheets, old, new, over):
                     other += 1
                 else:
                     bad.append(f"{kind} {k}")
-        check(not bad, f"{word}: {count * len(KINDS)} layouts as in the base" + (f" ({other} with parts in holes differ and are not worse)" if other else "")
+        check(not bad, f"{word}: up to {count * len(KINDS)} layouts as in the base" + (f" ({other} with parts in holes differ and are not worse)" if other else "")
               + (f"; not {bad}" if bad else ""))
 
 

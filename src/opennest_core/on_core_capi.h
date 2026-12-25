@@ -138,6 +138,50 @@ ON_API int on_sheet_grid(int source_count, const double* widths, const double* h
 // bounding-box areas.
 ON_API int on_sheet_copies(double part_area, double sheet_area);
 
+// How many sheets to offer a solver so that the parts never run out of them (since version 12). The sheet_count sheets are
+// repeated in turn. sheet_boxes and part_boxes: width, height of each; sheet_fill: share of its box that a sheet covers;
+// strict: 1 when no part may go back to an earlier sheet. Returns at_least while the parts need clearly less, else one round
+// of sheets for every copy, which is always enough. out_expected (may be null): about so many will hold the parts.
+ON_API int on_sheet_supply(int sheet_count, const double* sheet_boxes, const double* sheet_fill, int part_count,
+                           const double* part_boxes, const int* copies, int strict, int at_least, int* out_expected);
+
+// on_sheet_grid without overlaps: a row with a taller sheet than all before goes further down (since version 12).
+ON_API int on_sheet_grid_clear(int source_count, const double* widths, const double* heights, double gap_x,
+                               int row_count_count, const int* row_counts, int count, double* out_dx, double* out_dy);
+
+// One Sheets component whose number of sheets was left empty.
+typedef struct on_sheet_source {
+    int offcuts, sheets;        // outlines given: offcuts, then the sheets where they are shown
+    int count;                  // sheets wanted: the given ones, then copies of them in turn
+    int as_drawn;               // 0: the sheets stand in the rows of on_sheet_grid_clear, 1: anywhere
+    double gap_x, gap_y;
+    int row_count_count;        // so many of row_counts are for this source, 0: one row
+    int likely;                 // about so many sheets will hold parts: their copies come first and stand together
+} on_sheet_source;
+
+// Places for the copies, so that no sheet lies on another one (since version 12). ring_sizes and xy: outlines of `kept` sheets
+// that stay, then those of every source. A copy goes to its place in the rows of its source. When a sheet of another source is
+// there, or the sheets are as drawn, it goes to the right of the box of all given sheets, one gap from what is there. A given
+// sheet that lies on one of another source goes there too. out_moves: dx, dy from the given outline for every offcut and
+// wanted sheet, source after source; max_out counts those pairs. Returns their number, or minus the number needed.
+ON_API int on_sheet_places(int kept, int source_count, const on_sheet_source* sources, const int* row_counts,
+                           const int* ring_sizes, const double* xy, int max_out, double* out_moves);
+
+// The sheets for one nest when the number of some was left empty (since version 12), with on_sheet_supply and on_sheet_places:
+// the sheets as given, then copies of the open ones in turn, enough for all parts. ring_counts: outline and holes of every
+// sheet; open: 1 = as many as needed; margin: still to come off at every edge; part_boxes: width, height, copies: of each part.
+// A copy lies right of everything, gaps[sheet] from what is there; below 0, or gaps null, a tenth of its width. An open sheet drawn on another sheet is moved
+// too. out_sheets: the sheet it is a copy of; out_moves: dx, dy from there. Returns the number of sheets, or minus the number
+// needed.
+ON_API int on_sheets_as_needed(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, const int* open,
+                               const double* gaps, double margin, int part_count, const double* part_boxes, const int* copies, int strict, int max_out,
+                               int* out_sheets, double* out_moves);
+
+// Which sheets can be used with a margin (since version 14). ring_counts: outline and holes of every sheet. out_problem per
+// sheet: 0 = none, 1 = nothing is left of the outline, 2 = a hole cannot be grown. Leave sheets with 1 or 2 out of the job, tell
+// the user, and stop when there are no others; on_offset_ring gives the rings of the rest. Returns the number that can be used.
+ON_API int on_usable_sheets(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, double margin, int* out_problem);
+
 // Moves that line unplaced parts up in a row to the right of the sheets. sheets_box holds min x,y,z,
 // max x,y,z of all sheets, or is null without sheets; part_boxes holds min x,y, max x,y per part;
 // out_moves receives dx,dy per part. Returns `count`.
@@ -187,6 +231,9 @@ ON_API int on_batch_ranges(int branch_count, const int* groups_per_branch, int* 
 // Adds a sheet to a sheet set. Batch b nests on set b. Every further batch gets a copy of the last set, moved in x
 // by on_nest_batch_shift, so that layouts never overlap.
 ON_API int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz);
+// The same for sheets the user did not count, see on_sheet_supply (since version 12). With batches the result lists them
+// only when they hold parts, and the row of parts left out begins beside the sheets listed.
+ON_API int on_nest_add_spare_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz);
 // Adds a part with its copies. Groups are numbered in the order they are added; add batches in order.
 // rotations: 0 = the solver's setting, N > 0 = only N orientations. rank: position in the user's input.
 ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz,
@@ -194,7 +241,8 @@ ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int*
 
 typedef struct on_nfp_settings {
     int struct_size;         // sizeof(on_nfp_settings), required
-    int rotations;           // orientations for parts without their own number
+    int rotations;           // orientations for parts without their own number; 1 = not turned. Above 1 the directions of
+                             // a part's own edges are tried as well
     int placement;           // 0 box, 1 gravity, 2 squeeze, 3 bottom left
     int seed;                // of the first attempt; every further attempt adds one
     int mutation, population, generations;
@@ -511,7 +559,8 @@ typedef struct on_tidy_report {
 // Makes a finished layout of any solver tidy: loose copies are taken out and put back where they share the greatest
 // length with other parts and the sheet edge, alone or two equal ones as a block (two right triangles as a rectangle).
 // No copy leaves the box around the parts of its sheet, so sheets and used length stay. The same input gives the same
-// output. It ends by a count of its work, after a second at the latest. Round parts and fine curves stay as they are.
+// output. It ends by a count of its work, not by the clock; with settings->work above the default, after a second at the
+// latest. Round parts and fine curves stay as they are.
 //   groups   parts as drawn: rings per group (outer first, then holes), points per ring, all points x,y.
 //            group_rotations: N > 0 = a copy may only turn by steps of 360 / N degrees, 0 = any angle. Null: all 0
 //   sheets   rings per sheet (outer first, then holes), in the coordinates the copies are placed in
@@ -607,3 +656,5 @@ ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int*
 
 // Per carried item its number of flat points (0 = its face is not unrolled), then all points x, y.
 ON_API int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* out_xy);
+// The same with one flat point per given point, none left out (since version 13).
+ON_API int on_unroll_carried_all(const on_unroll* unrolled, int* out_sizes, double* out_xy);

@@ -10,6 +10,8 @@
 // Exit codes: 0 ok or partial (some parts unplaced; see "status"), 1 error (invalid job or solver failure),
 // 2 usage, 124 cancelled (wall cap or signal; the best-so-far layout is still written).
 #include "clearance.h"
+#include "sheet_layout.h"
+#include "shrink_outline.h"
 #include "json_mini.hpp"
 #include "nest_physics_capi.h"
 #include "on_core_capi.h"          // on_nest_exact_fit: parts that fill a sheet exactly
@@ -126,6 +128,7 @@ struct SheetSpec {
     Ring outer;                           // after prepare_geometry: the usable area's bounding rectangle
     std::vector<Ring> holes;              // after prepare_geometry: input holes + keep-outs outside the outline
     double shift_x = 0.0, shift_y = 0.0;
+    std::string not_used;                 // after prepare_geometry: why the solver does not get this sheet
 };
 
 struct Job {
@@ -434,9 +437,10 @@ std::vector<Ring> offset_ring(const Ring& r, double delta, bool obstacle, double
     // sheet. With round joins the grown sheet lost its corners and such a part was thrown off the sheet. Corners
     // sharper than 60 degrees are cut off by the miter limit, which only makes the region smaller.
     const bool grows = !obstacle && delta > 0.0;
-    co.AddPath(to_path64(r, scale), grows ? Clipper2Lib::JoinType::Miter : Clipper2Lib::JoinType::Round, Clipper2Lib::EndType::Polygon);
+    const double by = (delta + (obstacle ? 1.0 : -1.0) * (tol + eps)) * scale;
+    co.AddPaths(by < 0 ? on_core::shrinkable(to_path64(r, scale)) : Clipper2Lib::Paths64{to_path64(r, scale)}, grows ? Clipper2Lib::JoinType::Miter : Clipper2Lib::JoinType::Round, Clipper2Lib::EndType::Polygon);
     Clipper2Lib::Paths64 sol;
-    co.Execute((delta + (obstacle ? 1.0 : -1.0) * (tol + eps)) * scale, sol);
+    co.Execute(by, sol);
     std::vector<Ring> out;
     for (const auto& q0 : sol) {
         if (q0.size() < 3) continue;
@@ -597,6 +601,13 @@ std::string prepare_geometry(Job& job) {
         s.shift_y = b.y0;
         shift_ring(s.outer, -b.x0, -b.y0);
         for (Ring& h : s.holes) shift_ring(h, -b.x0, -b.y0);
+        std::vector<Ring> given{s.outer};
+        given.insert(given.end(), s.holes.begin(), s.holes.end());
+        const char* small = ": no usable area is left after the margin";
+        if (const int problem = on_core::sheet_problem(given, sheet_d)) {
+            s.not_used = what + (problem == 1 ? small : ": a hole cannot be grown by the margin");
+            continue;
+        }
         // Usable area: the outline shrunk by the margin (the solver never tests this ring itself, only
         // the keep-outs derived from it, so the retry loop below is driven by those).
         EpsPlan plan(s.outer, -sheet_d);
@@ -607,7 +618,7 @@ std::string prepare_geometry(Job& job) {
             const double grow = sheet_d < 0.0 ? safe_shrink_fraction(s.outer, -sheet_d, [&](double f) {
                 return offset_ring(s.outer, -sheet_d * f, false, plan.tol, plan.eps); }) : 1.0;
             std::vector<Ring> usable = offset_ring(s.outer, -sheet_d * grow, false, plan.tol, plan.eps);
-            if (usable.empty()) return what + ": no usable area is left after the margin";
+            if (usable.empty()) { s.not_used = what + small; break; }
             BBox u = bbox_of(usable[0]);
             for (const Ring& piece : usable) { BBox c = bbox_of(piece); u.x0 = std::min(u.x0, c.x0); u.y0 = std::min(u.y0, c.y0); u.x1 = std::max(u.x1, c.x1); u.y1 = std::max(u.y1, c.y1); }
             rect = {u.x0, u.y0, u.x1, u.y0, u.x1, u.y1, u.x0, u.y1};
@@ -619,6 +630,7 @@ std::string prepare_geometry(Job& job) {
             if (!plan.grow()) return what + ".outer: the outline's keep-outs keep touching at float32 precision; simplify the outline";
         }
         std::vector<Ring> holes = std::move(keepouts);
+        if (!s.not_used.empty()) continue;
         for (size_t h = 0; h < s.holes.size(); ++h) {
             std::vector<Ring> hp;
             const std::string hw = what + ".holes[" + std::to_string(h) + "]";
@@ -636,15 +648,23 @@ std::string prepare_geometry(Job& job) {
         s.outer = std::move(rect);
         s.holes = std::move(holes);
     }
-    return "";
+    // A sheet that is too small for the margin is left out; without any other the job cannot be solved.
+    std::string first;
+    for (const SheetSpec& s : job.sheets) {
+        if (s.count > 0 && s.not_used.empty()) return "";
+        if (s.count > 0 && first.empty()) first = s.not_used;
+    }
+    return first;
 }
 
 // ---------------------------------------------------------------------------------------------------------
 // Flat C-ABI arrays (one solver part per copy, part-major; one solver sheet per sheet copy, sheet-major)
 // ---------------------------------------------------------------------------------------------------------
 struct Flat {
-    struct Copy { size_t spec; int copy; };
+    struct Copy { size_t spec; int copy; int given = 0; };   // given: number among all copies of the job
     std::vector<Copy> part_copies, sheet_copies;
+    std::vector<int> not_used;                               // sheet copies the solver does not get, by that number
+    int sheet_number(int sheet) const { return sheet >= 0 && size_t(sheet) < sheet_copies.size() ? sheet_copies[size_t(sheet)].given : -1; }
     std::vector<int> pvc, prot, phc, phvc, svc, shc, hvc;
     std::vector<double> pxy, phxy, sxy, hxy;
     std::vector<double> sheet_min_x, sheet_min_y;   // bbox min of each solved sheet ring (solver frame origin)
@@ -667,10 +687,12 @@ Flat flatten(const Job& job) {
             for (const Ring& h : p.holes) push_ring(h, f.phvc, f.phxy);
         }
     }
+    int given = 0;
     for (size_t s = 0; s < job.sheets.size(); ++s) {
         const SheetSpec& sh = job.sheets[s];
-        for (int c = 0; c < sh.count; ++c) {
-            f.sheet_copies.push_back({s, c});
+        for (int c = 0; c < sh.count; ++c, ++given) {
+            if (!sh.not_used.empty()) { f.not_used.push_back(given); continue; }
+            f.sheet_copies.push_back({s, c, given});
             double mx = sh.outer[0], my = sh.outer[1];
             for (size_t k = 0; k + 1 < sh.outer.size(); k += 2) { mx = std::min(mx, sh.outer[k]); my = std::min(my, sh.outer[k + 1]); }
             f.sheet_min_x.push_back(mx);
@@ -809,7 +831,7 @@ std::string layout_json(const Job& job, const Flat& f, const std::vector<double>
         double x = tx[k], y = ty[k];
         fold_back(job, f, int(k), x, y, ang[k], sid[k]);
         if (k) o += ",";
-        o += "[" + std::to_string(sid[k]) + "," + js::number(x) + "," + js::number(y) + "," + js::number(ang[k]) + "]";
+        o += "[" + std::to_string(f.sheet_number(sid[k])) + "," + js::number(x) + "," + js::number(y) + "," + js::number(ang[k]) + "]";
     }
     return o + "]";
 }
@@ -994,6 +1016,8 @@ int main(int argc, char** argv) {
     const int n = int(f.part_copies.size());
     const int ns = int(f.sheet_copies.size());
     if (n == 0) return fail_result("invalid job: every part has qty 0");
+    for (const SheetSpec& s : job.sheets)
+        if (s.count > 0 && !s.not_used.empty()) std::fprintf(stderr, "[opennest_job] %s (sheet not used)\n", s.not_used.c_str());
 
     double cap = job.wall_seconds;
     if (opt.max_wall > 0 && (cap <= 0 || opt.max_wall < cap)) cap = opt.max_wall;
@@ -1072,8 +1096,13 @@ int main(int argc, char** argv) {
         std::sort(used.begin(), used.end());
         o += " \"n_sheets\": " + std::to_string(L.n_sheets > 0 ? L.n_sheets : int(used.size())) + ",\n";
         o += " \"sheets_used\": [";
-        for (size_t k = 0; k < used.size(); ++k) o += (k ? "," : "") + std::to_string(used[k]);
+        for (size_t k = 0; k < used.size(); ++k) o += (k ? "," : "") + std::to_string(f.sheet_number(used[k]));
         o += "],\n";
+        if (!f.not_used.empty()) {
+            o += " \"sheets_not_used\": [";
+            for (size_t k = 0; k < f.not_used.size(); ++k) o += (k ? "," : "") + std::to_string(f.not_used[k]);
+            o += "],\n";
+        }
         o += " \"quality\": {\"clean\": " + std::string(L.clean ? "true" : "false") + ", \"overlap_pairs\": " +
              std::to_string(L.q_overlap) + ", \"out_of_bounds\": " + std::to_string(L.q_oob) + ", \"unplaced\": " +
              std::to_string(L.have ? L.unplaced : n) + ", \"demoted\": " + std::to_string(L.q_demoted) + "},\n";
@@ -1084,7 +1113,7 @@ int main(int argc, char** argv) {
             const auto& pc = f.part_copies[size_t(k)];
             const int sk = L.have ? L.sid[size_t(k)] : -1;
             o += "  {\"part\": " + js::dump(job.parts[pc.spec].id) + ", \"copy\": " + std::to_string(pc.copy) +
-                 ", \"sheet\": " + std::to_string(sk >= 0 && sk < ns ? sk : -1);
+                 ", \"sheet\": " + std::to_string(f.sheet_number(sk));
             if (sk >= 0 && sk < ns) {
                 const auto& sc = f.sheet_copies[size_t(sk)];
                 o += ", \"sheet_id\": " + js::dump(job.sheets[sc.spec].id) + ", \"sheet_copy\": " + std::to_string(sc.copy);
@@ -1100,7 +1129,7 @@ int main(int argc, char** argv) {
         std::string o = "[";
         for (size_t k = 0; k < ftx.size(); ++k) {
             if (k) o += ",";
-            o += "[" + std::to_string(fsid[k]) + "," + js::number(ftx[k]) + "," + js::number(fty[k]) + "," + js::number(fang[k]) + "]";
+            o += "[" + std::to_string(f.sheet_number(fsid[k])) + "," + js::number(ftx[k]) + "," + js::number(fty[k]) + "," + js::number(fang[k]) + "]";
         }
         return o + "]";
     };

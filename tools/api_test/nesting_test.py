@@ -15,7 +15,6 @@ from api_test import HERE, build, dotnet, output
 
 OFFCUT = Polygon([(100, 50), (500, 50), (500, 250), (250, 250), (250, 450), (100, 450)])
 SHEET = Polygon([(1000, 0), (1600, 0), (1600, 400), (1000, 400)], [[(1500, 300), (1560, 300), (1560, 360), (1500, 360)]])
-SHEETS = [OFFCUT] + [SHEET] * 5
 COPIES, LIMITS = [3, 9, 6, 4], [2, 0, 0, 1]     # as in NestingRuns.cs
 TOL = 2e-2                                       # the solvers work on a grid
 
@@ -27,12 +26,18 @@ def ring(xy):
 def check(layout):
     faults = []
     expect = lambda ok, text: ok or faults.append(text)
+    sheets = [Polygon(ring(s[0]), [ring(h) for h in s[1:]]) for s in layout["sheets"]]
+    if layout["counted"]:
+        expect(sheets == [OFFCUT] + [SHEET] * 5, "sheets")
+    else:
+        expect(sheets[:2] == [OFFCUT, SHEET] and all(a.intersection(b).area == 0 for a, b in combinations(sheets, 2)), "a sheet lies on another one")
+        expect(all(s.bounds[0] >= 1600 for s in sheets[2:]) and len(sheets) == max(3, 1 + max(p["sheet"] for p in layout["parts"])), "copies of the sheets")
     on = {}
     count = [0] * len(COPIES)
     for p in layout["parts"]:
         expect(p["copy"] == count[p["part"]], "copies are not numbered in order")
         count[p["part"]] += 1
-        limit = LIMITS[p["part"]] or layout["rotations"]
+        limit = LIMITS[p["part"]] or (layout["rotations"] if layout["rotations"] >= 0 else 0 if layout["solver"] == "Collision" else 4)
         turns = p["angle"] * limit / 360
         expect(not limit or abs(turns - round(turns)) < 1e-6, f"part {p['part']} is turned by {p['angle']:.4f} degrees, limit {limit}")
         expect(not p["mirrored"] or layout["name"] == "mirror", "a part is mirrored")
@@ -43,9 +48,9 @@ def check(layout):
     expect(count == COPIES, f"copies {count}")
     expect(layout["placed"] == sum(map(len, on.values())) == sum(COPIES), f"{layout['placed']} of {sum(COPIES)} placed")
     expect(layout["used"] == len(on) and layout["overlaps"] == 0, "sheets used or overlaps")
-    margin = max(layout["margin"], layout["spacing"] / 2)
+    margin = max(layout["margin"], layout["spacing"] / 2) if layout["margin"] >= 0 else layout["spacing"]
     for s, placed in on.items():
-        room = SHEETS[s]
+        room = sheets[s]
         for p, shape in placed:
             expect(shape.difference(room.buffer(TOL)).area == 0, f"part {p['part']} leaves sheet {s}")
             expect(shape.distance(room.boundary) > margin - TOL, f"part {p['part']} is {shape.distance(room.boundary):.4f} from the edge, margin {margin}")
@@ -67,7 +72,7 @@ def check(layout):
             expect(open_part.length < 0.5, f"{open_part.length:.2f} of part {p['part']} is not cut")
         expect(sum(x.length for x in lines) < cut.length + 0.5, f"lines of sheet {s} are cut twice")
     expect(all(not rest for s, rest in enumerate(layout["rests"]) if s not in on), "a rest of an unused sheet")
-    expect(layout["on_sheet"] == [len(on.get(s, [])) for s in range(len(SHEETS))], "parts per sheet in the report")
+    expect(layout["on_sheet"] == [len(on.get(s, [])) for s in range(len(sheets))], "parts per sheet in the report")
     expect(abs(layout["part_area"] - sum(x.area for v in on.values() for _, x in v)) < 1, "area in the report")
     expect("Plätte" in layout["csv"], "names in the report")
     if layout["order"] == 2:
@@ -85,6 +90,10 @@ def check_unroll(u):
     line = ring(u["cone_line"])
     if len(line) != 2 or abs(LineString(line).length - 50) > 1e-3:
         faults.append(f"line from the rim to the tip of the cone: {line}")
+    around = ring(u["cone_ring"])
+    steps = [LineString(two).length for two in zip(around[:-1], around[1:])]
+    if len(around) != 65 or max(steps) - min(steps) > 1e-6 or abs(LineString([line[-1], around[0]]).length - 25) > 1e-6:
+        faults.append(f"once around the cone: {len(around)} places, steps {min(steps)} to {max(steps)}")
     box = Polygon(ring(u["box"]["outlines"][0]))
     if u["box_parts"] != 1 or u["box"]["creases"] != 5 or abs(box.area - 6200) > 1e-6:
         faults.append(f"box: {u['box_parts']} parts, {u['box']['creases']} creases, area {box.area}")
@@ -106,6 +115,13 @@ def main():
         faults = check(layout)
         failed += bool(faults)
         print(f"{'FAIL' if faults else 'ok  '}  {layout['solver']:<13}{layout['name']:<9} sheets {layout['used']}, placed {layout['placed']}", *faults, sep="\n      " if faults else "")
+    for s in data["too_small"]:
+        rooms = [Polygon(ring(x)).buffer(TOL - 20) for x in s["sheets"]]
+        wanted = {1, 3} if s["counted"] else {1, 3, 4, 5}
+        ok = s["not_used"] == [0, 2] and set(s["on"]) == wanted and all(rooms[on].contains(Polygon(ring(o))) for on, o in zip(s["on"], s["outlines"]))
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'}  {s['solver']:<13}sheets too small for the margin are not used, the others keep their numbers"
+              + ("" if ok else f" {s['not_used']} {s['on']}"))
     for s in data["stopped"]:
         ok = s["ended"] and s["seconds"] < 10 and s["placed"] > 0 and "busy" in s["busy"]
         failed += not ok

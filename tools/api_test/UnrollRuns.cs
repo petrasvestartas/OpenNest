@@ -13,6 +13,8 @@ internal static class UnrollRuns
         var cone = new Unroll { Tolerance = 1e-3 };
         int wall = cone.AddSurface(2, 1, 9, 2, CircleKnots, new double[] { 0, 0, 1, 1 }, Turned(new[] { Radius, 0.0 }, new[] { 0.0, Height }));
         int mark = cone.Carry(wall, new[] { Radius, 0, 0, 0, 0, Height });      // a line from the rim to the tip
+        double[] ring = Enumerable.Range(0, 65).SelectMany(k => new[] { 0.5 * Radius * Math.Cos(k % 64 * Math.PI / 32), 0.5 * Radius * Math.Sin(k % 64 * Math.PI / 32), 0.5 * Height }).ToArray();
+        int around = cone.Carry(wall, ring);                                    // once around, from the seam to the seam
         UnrollResult flatCone = cone.Solve();
 
         var box = new Unroll();
@@ -40,7 +42,7 @@ internal static class UnrollRuns
 
         return new
         {
-            cone = Part(flatCone, 0), cone_line = flatCone.Carried[mark], cone_exact = Math.PI * Radius * Math.Sqrt(Radius * Radius + Height * Height),
+            cone = Part(flatCone, 0), cone_line = flatCone.Carried[mark], cone_ring = flatCone.CarriedAll[around], cone_exact = Math.PI * Radius * Math.Sqrt(Radius * Radius + Height * Height),
             box = Part(flatBox, 0), box_parts = flatBox.Parts.Length,
             ball_parts = flatBall.Parts.Length, ball_problem = UnrollResult.Problem(flatBall.Faces[0], "mm"),
             fault = Fault(() => new Unroll().AddSurface(3, 1, 2, 2, new double[6], new double[4], new double[16]))

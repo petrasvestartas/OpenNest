@@ -1,118 +1,16 @@
 // Part of NfpWorker.cpp (included there, inside namespace nest): no-fit polygons of pairs and inner-fit polygons of sheets, computed once and cached.
 
 // =============================================================================
-// NFP computation — Process2 (Boost.Polygon Minkowski via direct call)
-// =============================================================================
-
-std::vector<std::shared_ptr<NFP>> NfpWorker::Process2(NFP& A, NFP& B, int type) {
-    uint64_t key = makeProcessKey(A.source.value_or(-1), B.source.value_or(-1), A.Rotation, B.Rotation);
-
-    bool cacheAllow = type != 1;
-    {
-        std::lock_guard<std::mutex> lock(*cacheMutex_);
-        if (cacheAllow && cacheProcess.count(key)) {
-            return cacheProcess[key];
-        }
-    }
-
-    // Flatten A points
-    std::vector<double> aa;
-    aa.reserve(A.Points.size() * 2);
-    for (auto& pt : A.Points) {
-        aa.push_back(pt.x);
-        aa.push_back(pt.y);
-    }
-
-    // Flatten B points
-    std::vector<double> bb;
-    bb.reserve(B.Points.size() * 2);
-    for (auto& pt : B.Points) {
-        bb.push_back(pt.x);
-        bb.push_back(pt.y);
-    }
-
-    // Flatten hole points
-    std::vector<std::vector<double>> holes;
-    holes.reserve(A.children.size());
-    for (auto& child : A.children) {
-        std::vector<double> holePts;
-        holePts.reserve(child->Points.size() * 2);
-        for (auto& pt : child->Points) {
-            holePts.push_back(pt.x);
-            holePts.push_back(pt.y);
-        }
-        holes.push_back(std::move(holePts));
-    }
-
-    // Compute Minkowski convolution using Clipper2-based implementation
-    auto convResult = MinkowskiConvolution::compute(aa, holes, bb);
-
-    callCounter++;
-
-    // Convert result to NFP. The convolution can return SEVERAL outer loops (multi-region
-    // concave NFP). The old code concatenated them into one self-intersecting ring; instead
-    // keep the largest as the primary outer and the rest as forbiddenLobe children.
-    auto ret = std::make_shared<NFP>();
-    {
-        std::vector<std::shared_ptr<NFP>> outers;
-        outers.reserve(convResult.outerPaths.size());
-        for (const auto& outerPath : convResult.outerPaths) {
-            auto o = std::make_shared<NFP>();
-            o->Points.reserve(outerPath.size() / 2);
-            for (size_t i = 0; i + 1 < outerPath.size(); i += 2) {
-                o->AddPoint(Point(outerPath[i], outerPath[i + 1]));
-            }
-            if (o->length() >= 3) outers.push_back(o);
-        }
-        size_t primary = 0;
-        double bestArea = -1;
-        for (size_t i = 0; i < outers.size(); i++) {
-            double a = std::fabs(GeometryUtil::polygonArea(*outers[i]));
-            if (a > bestArea) { bestArea = a; primary = i; }
-        }
-        if (!outers.empty()) {
-            ret->Points = outers[primary]->Points;
-            for (size_t i = 0; i < outers.size(); i++) {
-                if (i == primary) continue;
-                outers[i]->forbiddenLobe = true;
-                ret->children.push_back(outers[i]);
-            }
-        }
-    }
-
-    // Parse holes into NFP children
-    ret->children.reserve(ret->children.size() + convResult.holes.size());
-    for (const auto& holePath : convResult.holes) {
-        auto child = std::make_shared<NFP>();
-        child->Points.reserve(holePath.size() / 2);
-        for (size_t i = 0; i + 1 < holePath.size(); i += 2) {
-            child->AddPoint(Point(holePath[i], holePath[i + 1]));
-        }
-        ret->children.push_back(child);
-    }
-
-    std::vector<std::shared_ptr<NFP>> res = {ret};
-    if (cacheAllow) {
-        std::lock_guard<std::mutex> lock(*cacheMutex_);
-        cacheProcess[key] = res;
-    }
-    return res;
-}
-
-
-// =============================================================================
 // getOuterNfp
 // =============================================================================
 
-std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type, bool inside) {
+std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type) {
     std::vector<std::shared_ptr<NFP>> nfp;
     profCount(kPairLookups);
 
-    if (!inside) {
-        bool handled = false;
-        auto sym = symmetricOuterNfp(A, B, handled);
-        if (handled) return sym;
-    }
+    bool handled = false;
+    auto sym = symmetricOuterNfp(A, B, handled);
+    if (handled) return sym;
 
     DbCacheKey cacheKey;
     cacheKey.A = A.source;
@@ -126,31 +24,17 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type, bool insid
     }
 
     // not found in cache
-    auto fromPieces = !inside && SymmetricNfp ? pairNfp(A, B) : nullptr;
-    bool useClipper = !fromPieces && !inside && A.children.empty();
+    auto fromPieces = SymmetricNfp ? pairNfp(A, B) : nullptr;
+    const bool useClipper = !fromPieces && A.children.empty();
     if (fromPieces) {
         nfp = {fromPieces};
-    } else if (!inside && !A.children.empty() && !LegacyNfp) {
-        // Part with holes: outline sweep + inner-fit of each hole, both with Clipper (the Boost
-        // convolution with holes is kept for faithful mode only: it can crash or return slivers).
+    } else if (!useClipper) {
+        // Part with holes: outline sweep + inner-fit of each hole.
         auto exact = computeOuterNfp(A, B);
         if (exact) nfp = {exact};
-    } else
-    if (!useClipper) {
-        nfp = Process2(A, B, type);
-        // Part WITH holes: if the Boost convolution returned a degenerate outer loop, fall back to
-        // the Clipper2 outer NFP below. It ignores A's holes (no part-in-part pocket for this pair)
-        // which is conservative — never an overlap.
-        if (!inside && !outerNfpPlausible(nfp, A, B)) {
-            nfp.clear();
-            useClipper = true;
-        }
     }
     if (useClipper) {
-        // Outer NFP (no holes) via Clipper2 Minkowski sum. This matches the C# engine's split
-        // (Clipper for the no-holes path, Boost.Polygon only for the holes/inner path) and is the
-        // correct, well-tested boundary selection for concave parts — routing this through the Boost
-        // convolution with a largest-area loop pick produced wrong boundaries (overlaps) on curved parts.
+        // Outer NFP (no holes) via Clipper2 Minkowski sum, like the C# engine.
         auto Ac = ClipperUtil::ScaleUpPaths(A, 10000000);
         auto Bc = ClipperUtil::ScaleUpPaths(B, 10000000);
         for (auto& pt : Bc) {
@@ -214,7 +98,7 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type, bool insid
     auto nfps = nfp.front();
     if (!nfps || nfps->Length() == 0) return nullptr;
 
-    if (!inside && A.source.has_value() && B.source.has_value()) {
+    if (A.source.has_value() && B.source.has_value()) {
         DbCacheKey doc2;
         doc2.A = A.source.value();
         doc2.B = B.source.value();
@@ -518,7 +402,7 @@ void NfpWorker::prewarmSymmetric(const std::vector<PairRequest>& requests) {
 // =============================================================================
 
 std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int type, const NestConfig& config) {
-    const bool rememberEmpty = !LegacyNfp && !config.faithful && A.source.has_value() && B.source.has_value();
+    const bool rememberEmpty = A.source.has_value() && B.source.has_value();
     auto none = [&]() -> std::vector<std::shared_ptr<NFP>> {
         if (rememberEmpty) {
             DbCacheKey doc;
@@ -558,23 +442,13 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         if (rememberEmpty && window.db->has(cacheKey)) return {};
     }
 
-    // Use the frame approach (matching original Boost-based algorithm):
-    // 1. Create a bounding rectangle with A as its hole
-    // 2. Compute the Minkowski convolution via Process2 → MinkowskiConvolution
-    // 3. The children (holes) of the result are the IFP paths
-    std::shared_ptr<NFP> nfpResult;
-    if (LegacyNfp || config.faithful) {
-        NFP frame = getFrame(A);
-        nfpResult = getOuterNfp(frame, B, type, true);
-    } else {
+    std::vector<std::shared_ptr<NFP>> ifpLoops;
+    {
         ProfTimer pt(prof(4));
         profCount(kInnerComputed);
-        nfpResult = std::make_shared<NFP>();
-        nfpResult->children = clipperInnerFit(A, B, config.exactFit ? 1.0 / config.clipperScale : 0.0);
+        ifpLoops = clipperInnerFit(A, B, config.exactFit ? 1.0 / config.clipperScale : 0.0);
     }
-    if (!nfpResult || nfpResult->children.empty()) {
-        return none();
-    }
+    if (ifpLoops.empty()) return none();
 
     // For each hole in A, compute the forbidden zone and subtract from the IFP.
     // The forbidden zone is the Minkowski sum H ⊕ (-B): the set of reference
@@ -590,7 +464,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
     // the SVG renders original parts, creating a shift of up to spacing/2*sqrt(2)
     // at polygon corners.
     if (!A.children.empty()) {
-        double scale = MinkowskiConvolution::kScale;
+        double scale = 10000000;
 
         // Scale B to int64
         Clipper2Lib::Path64 bPath;
@@ -601,10 +475,9 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
                 static_cast<int64_t>(std::round(scale * B[j].y))));
         }
 
-        // Convert IFP children to int64 paths for kScale-precision operations
+        // Convert IFP children to int64 paths
         Clipper2Lib::Paths64 ifpPaths;
-        for (auto& child : nfpResult->children) {
-            if (child->forbiddenLobe) continue;   // extra outer regions are not IFP loops
+        for (auto& child : ifpLoops) {
             Clipper2Lib::Path64 p;
             p.reserve(child->length());
             for (int j = 0; j < child->length(); j++) {
@@ -752,11 +625,11 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         return f;
     }
 
-    // No holes: IFP is just the children from the frame NFP result
+    // No holes: the loops are the result
 #ifdef NFP_DEBUG
     {
         double mnx=1e18,mny=1e18,mxx=-1e18,mxy=-1e18;
-        for (auto& ch : nfpResult->children) for (int q=0;q<ch->length();q++){auto&p=(*ch)[q];
+        for (auto& ch : ifpLoops) for (int q=0;q<ch->length();q++){auto&p=(*ch)[q];
             mnx=std::min(mnx,p.x);mny=std::min(mny,p.y);mxx=std::max(mxx,p.x);mxy=std::max(mxy,p.y);}
         double abx0=1e18,aby0=1e18,abx1=-1e18,aby1=-1e18;
         for(int q=0;q<A.length();q++){mnx=mnx;double x=A[q].x,y=A[q].y;abx0=std::min(abx0,x);aby0=std::min(aby0,y);abx1=std::max(abx1,x);aby1=std::max(aby1,y);}
@@ -766,14 +639,6 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             B.source.value_or(-1),B.Rotation,B[0].x,B[0].y,bbx0,bby0,bbx1,bby1,abx0,aby0,abx1,aby1,mnx,mny,mxx,mxy);
     }
 #endif
-    // Drop forbiddenLobe children — extra outer regions of the frame NFP are not IFP loops.
-    std::vector<std::shared_ptr<NFP>> ifpLoops;
-    ifpLoops.reserve(nfpResult->children.size());
-    for (auto& child : nfpResult->children) {
-        if (!child->forbiddenLobe) ifpLoops.push_back(child);
-    }
-    if (ifpLoops.empty()) return none();
-
     if (A.source.has_value() && B.source.has_value()) {
         DbCacheKey doc;
         doc.A = A.source.value();

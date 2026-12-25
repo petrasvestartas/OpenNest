@@ -25,13 +25,14 @@ namespace nest_physics {
 // seed gives the same layout with any number of cores (it was 75 % of them); the threads that share the attempts are
 // counted separately (worker_threads). A time budget never repeats exactly: there one attempt per thread, so that a
 // small computer still gets through its rounds.
-//   ROUND_ATTEMPTS       the general number
+//   STRIP_ATTEMPTS       strip runs of the normal mode: 12 gave no denser layouts with the same rounds, for twice the work
+//   ROUND_ATTEMPTS       all others
 //   ONE_SHEET_ATTEMPTS   where they decide about a sheet: all parts could be on one, and the first pass has not put
 //                        them there (run_strip); the global bin pack (Fit 2)
 #ifdef OPENNEST_WEB
-inline constexpr unsigned ROUND_ATTEMPTS = 1, ONE_SHEET_ATTEMPTS = 1;   // figures of the documentation: no threads
+inline constexpr unsigned STRIP_ATTEMPTS = 1, ROUND_ATTEMPTS = 1, ONE_SHEET_ATTEMPTS = 1;   // figures of the documentation
 #else
-inline constexpr unsigned ROUND_ATTEMPTS = 12, ONE_SHEET_ATTEMPTS = 24;
+inline constexpr unsigned STRIP_ATTEMPTS = 4, ROUND_ATTEMPTS = 12, ONE_SHEET_ATTEMPTS = 24;
 #endif
 inline unsigned resolve_n_workers(unsigned attempts = ROUND_ATTEMPTS) {
     if (g_n_workers_tl > 0) return g_n_workers_tl;   // fit_mode 3 portfolio thread (0 elsewhere)
@@ -135,18 +136,18 @@ inline bool edge_misses_box(const Edge& e, const Rect& r) {
            max_f(min_f(e.start.y, e.end.y), r.y_min) > min_f(max_f(e.start.y, e.end.y), r.y_max);
 }
 inline bool brute_overlap(const Polygon& a, const Polygon& b) {
-    thread_local std::vector<Edge> near_b;
-    near_b.clear();
+    thread_local EdgeList near_b;
+    near_b.clear(b.n_vertices());
+    Edge last;
     for (usize j = 0; j < b.n_vertices(); ++j) {
         const Edge e = b.edge(j);
-        if (!edge_misses_box(e, a.bbox)) near_b.push_back(e);
+        if (!edge_misses_box(e, a.bbox)) near_b.add(last = e);
     }
-    if (!near_b.empty())
+    near_b.fill_up(last);
+    if (near_b.n > 0)
         for (usize i = 0; i < a.n_vertices(); ++i) {
             const Edge e = a.edge(i);
-            if (edge_misses_box(e, b.bbox)) continue;
-            for (const Edge& f : near_b)
-                if (collides(e, f)) return true;
+            if (!edge_misses_box(e, b.bbox) && near_b.any_collides(e)) return true;
         }
     if (g_robust_contain) return collides(a, b.poi.center) || collides(b, a.poi.center);
     if (collides(a, b.vertices[0]) || collides(b, a.vertices[0])) return true;
@@ -337,7 +338,8 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
         // NP_EXPL_STRIKES / NP_EXPL_NOIMPR: cheaper failed widths in the strip exploration (0 = keep 3 / 200).
         if (g_expl_strikes) cfg.expl_cfg.separator_config.strike_limit = g_expl_strikes;
         if (g_expl_noimpr) cfg.expl_cfg.separator_config.iter_no_imprv_limit = g_expl_noimpr;
-        const unsigned nw = resolve_n_workers(one_sheet && (pass > 0 || stop_at_fit) ? ONE_SHEET_ATTEMPTS : ROUND_ATTEMPTS);
+        const unsigned nw = resolve_n_workers(one_sheet && (pass > 0 || stop_at_fit) ? ONE_SHEET_ATTEMPTS
+                                              : rank_cut_w > 0.0f ? ROUND_ATTEMPTS : STRIP_ATTEMPTS);
         cfg.expl_cfg.separator_config.n_workers = nw;
         cfg.cmpr_cfg.separator_config.n_workers = nw;
         Rng rng(seed + (uint64_t)pass);
@@ -558,11 +560,18 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
     // otherwise compaction would silently undo the relaxer's keep-out. nullptr/empty => no-op, so a
     // run with no sheet holes is byte-identical to before.
     const std::vector<Polygon>* SH = (g_compact_hole_guard && sheet_holes && !sheet_holes->empty()) ? sheet_holes : nullptr;
-    struct PP { PartKey key; Polygon poly; RigidTransform dt; };
+    // Every tried outline is the outline at the start (`first`, which belongs to the pose `first_dt`) moved ONCE, by the
+    // difference of the two poses. Moving the outline on from slide to slide rounded its vertices at every slide, while the
+    // pose was rounded on its own: after some dozen slides they were up to 0.005 apart at x = 4000, and parts that did not
+    // overlap here overlapped by that much in the pose that is returned.
+    struct PP { PartKey key; Polygon poly, first; RigidTransform dt, first_dt; };
     std::vector<PP> ps;
-    live.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) { ps.push_back({k, *pi.shape, pi.d_transf}); });
+    live.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) { ps.push_back({k, *pi.shape, *pi.shape, pi.d_transf, pi.d_transf}); });
     int N = (int)ps.size();
     if (N < 2) return;
+    auto move_to = [](const PP& p, const RigidTransform& dt, Polygon& out) {
+        out.transform_from(p.first, AffineTransform::from_translation(dt.tx - p.first_dt.tx, dt.ty - p.first_dt.ty));
+    };
     const f32 TOL = 1e-3f;
     const int BISECT = 18;
 
@@ -573,9 +582,10 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
         auto slide = [&](int i, bool xaxis) -> f32 {
             f32 maxd = xaxis ? ps[i].poly.bbox.x_min : ps[i].poly.bbox.y_min;  // can't cross the 0 wall
             if (maxd <= TOL) return 0.0f;
+            Polygon t = ps[i].poly;
+            auto pose_at = [&](f32 d) { RigidTransform dt = ps[i].dt; (xaxis ? dt.tx : dt.ty) -= d; return dt; };
             auto feasible = [&](f32 d) -> bool {
-                Polygon t = ps[i].poly;
-                t.transform(AffineTransform::from_translation(xaxis ? -d : 0.0f, xaxis ? 0.0f : -d));
+                move_to(ps[i], pose_at(d), t);
                 if ((xaxis ? t.bbox.x_min : t.bbox.y_min) < -TOL) return false;
                 for (int j = 0; j < N; ++j) {
                     if (j == i) continue;
@@ -595,8 +605,8 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
                 if (feasible(mid)) { best = mid; lo = mid; } else { hi = mid; }
             }
             if (best > TOL) {
-                ps[i].poly.transform(AffineTransform::from_translation(xaxis ? -best : 0.0f, xaxis ? 0.0f : -best));
-                if (xaxis) ps[i].dt.tx -= best; else ps[i].dt.ty -= best;
+                ps[i].dt = pose_at(best);
+                move_to(ps[i], ps[i].dt, ps[i].poly);
                 return best;
             }
             return 0.0f;
@@ -622,9 +632,10 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
         const f32 INF = std::numeric_limits<f32>::max();
         // Slide part i along unit dir (ux,uy), up to maxd; width_cap forbids pushing x_max past it. Returns dist.
         auto slide_dir = [&](int i, f32 ux, f32 uy, f32 maxd, f32 width_cap) -> f32 {
+            Polygon t = ps[i].poly;
+            auto pose_at = [&](f32 d) { RigidTransform dt = ps[i].dt; dt.tx += ux * d; dt.ty += uy * d; return dt; };
             auto feasible = [&](f32 d) -> bool {
-                Polygon t = ps[i].poly;
-                t.transform(AffineTransform::from_translation(ux * d, uy * d));
+                move_to(ps[i], pose_at(d), t);
                 if (t.bbox.x_min < -TOL || t.bbox.y_min < -TOL) return false;   // 0 walls
                 if (t.bbox.y_max > sheet_h + TOL) return false;                 // strip-height wall
                 if (t.bbox.x_max > width_cap + TOL) return false;               // never widen the strip
@@ -646,8 +657,8 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
                 if (feasible(mid)) { best = mid; lo = mid; } else { hi = mid; }
             }
             if (best > TOL) {
-                ps[i].poly.transform(AffineTransform::from_translation(ux * best, uy * best));
-                ps[i].dt.tx += ux * best; ps[i].dt.ty += uy * best;
+                ps[i].dt = pose_at(best);
+                move_to(ps[i], ps[i].dt, ps[i].poly);
                 return best;
             }
             return 0.0f;

@@ -35,8 +35,8 @@
       <_MinDeps>{
   "runtimeTarget": { "name": ".NETCoreApp,Version=v8.0", "signature": "" },
   "compilationOptions": {},
-  "targets": { ".NETCoreApp,Version=v8.0": { "opennest_gh2/1.0.0": { "runtime": { "opennest_gh2.rhp": {} } } } },
-  "libraries": { "opennest_gh2/1.0.0": { "type": "project", "serviceable": false, "sha512": "" } }
+  "targets": { ".NETCoreApp,Version=v8.0": { "opennest_gh2/$(Version)": { "runtime": { "opennest_gh2.rhp": {} } } } },
+  "libraries": { "opennest_gh2/$(Version)": { "type": "project", "serviceable": false, "sha512": "" } }
 }</_MinDeps>
     </PropertyGroup>
     <WriteLinesToFile File="$(_Deps)" Lines="$(_MinDeps)" Overwrite="true" Condition="Exists('$(_Deps)')" />

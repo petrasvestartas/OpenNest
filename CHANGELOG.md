@@ -11,9 +11,134 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (23 public jobs, 6 runs each; strips gain most, no sheet was
   saved). Not with the placements box and squeeze and not with a strict order of parts: there nothing changes. The same seed gives another layout
   than before.
+- Boost is no longer part of OpenNest. Layouts of Constructive with parts in holes can differ slightly. The first mode of the NFP engine
+  (`mode=0` in compas_nest) no longer misses some holes that a part fits into; its layouts can differ slightly too.
+- Fixed: with exact outlines, `mode=0` left out points of finely drawn curves, so parts could overlap by up to about 0.01.
+- Fixed: plug-ins and scripts compiled against older versions find `rhino_example`, `nest_sheets`, `geo_to_nest_geo`, `guid_to_nest_geo` and
+  `UnrollRhino.Run` again. The old signatures are back beside the new ones.
+- Fixed: OpenNest1, OpenNest2, OpenNestCollision and OpenNestConstructive give their result in the same call when a script or another plug-in
+  computes them, also as functions through `Rhino.NodeInCode`. Before, one call gave nothing. On the canvas they still solve in the background.
+- Fixed: definitions saved before version 2.36 stopped in Sheets, Sheets (Surfaces), Geometry, Geometry (Surfaces) and Geometry (Rhino) with
+  "Input parameter index [4] too high" or "GetData() can only be called on a parameter with access set to item". They compute again, and
+  Geometry no longer shows a Grasshopper message about the type of its curves.
+- Fixed: OpenNest1 with a stored `Reset` = True, the default until version 2.42, gave no result. Such a True no longer counts; a button still
+  clears.
+- Fixed: the component Options of version 2.12 is back for definitions that contain it. It is not in the menus; NestOptions is its successor.
+- Changed: Rhino and Grasshopper show the version of the package for the plug-ins. Before, it was 2.12.0.0, 2.59.0.0 and 1.0.0.0.
+- Fixed: on a round or curved sheet with an Offset or a Spacing, OpenNestConstructive stopped with "degenerate integer polygon outer ring"
+  and OpenNestCollision did not start its first round for minutes. A sheet hole far smaller than a hair no longer stops Constructive either.
+- Changed: a sheet that is smaller than the `Offset` of Sheets or Sheets (Surfaces), or than half the `Spacing` of OpenNest1 and the Rhino
+  command, is no longer nested at its full size. It is left out and a warning says so, also for a sheet with a hole that cannot be grown by
+  the distance; the other sheets and offcuts are used. With no sheet left there is an error, also when `Copies` is empty.
+- Fixed: a negative `Offset` of Sheets made the sheet smaller instead of larger, so an edge distance below half of the gap between parts was not kept.
+- Rhino command: press Enter without picking a sheet to type its width and height. New option `Margin`: the distance to the sheet edge, -1 = the same as `Spacing`.
+- Rhino command: with the new option `LaserLayers` the result lies on two layers, `opennest_cut` and `opennest_engrave`. Curves in a part on the layer of its outline are cut, everything else is engraved.
+- Rhino command: the new option `ReplaceLast` removes the last result when the new one is drawn; one Undo brings it back. For this, every object
+  of a result now carries the user text `opennest_result`. Results of older versions have no mark and stay.
+- Changed: `Rotations` in the Rhino command is a limit for every part and every engine: with n, parts only turn by steps of 360/n degrees. The new
+  default 0 has no limit and gives the layouts of the old defaults. A script with a typed number gets the limit; before, NFP and Collision also used other angles.
+  The angles of parts with a limit are exact, also in Grasshopper: before, Collision was off by a few millionths of a degree.
+- Changed: a sheet that is too small for the margin, or has a hole that cannot be grown by it, no longer stops the C# class `Nesting`, `nesting` in C++,
+  `opennest_job` and the MCP server. It is not used and named in the result, the other sheets keep their numbers. With no sheet left there is an error.
+- Fixed: Sheets in Grasshopper 1 goes on with the offcuts alone when the `Offset` leaves no other sheet, as in Grasshopper 2.
+- Rhino command: open curves, text and points that were picked but lie in no part are counted by kind and stay selected after the run, so that you find them. Before, there was only one number.
+- Rhino command: the new option `Unroll` lays paper models flat before nesting, with the curves and text drawn on them and with fold lines.
+
+## [2.110.0.0] - 2026-12-25
+- Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the
+  directions of a part's own edges were tried even then. Old files with 1 can give another layout, and a part that only fits turned stays out.
+- Changed: `Fit` of Collision in the Rhino command is `AllParts`: as many sheets as needed. Before, one sheet was filled and the other parts
+  were left out; choose `OneSheet` for that.
+- Changed: `Collision` of the C# class `Nesting` turns parts to any angle unless `Rotations` is set. Before, the default was quarter turns
+  there too; `Rotations = 4` gives them. The default is now -1: 4 steps for the other two solvers, as before.
+- Changed: with only `Spacing` set, the C# class `Nesting` keeps the whole spacing from the sheet edge, as Python and OpenNest1 do. Before, it
+  was half of it; `Margin = 0` gives that. The default of `Margin` is now -1: the same as `Spacing`.
+- Changed: `AddSheet` of the C# class `Nesting` without `copies`, and `sheets` of the MCP server without `count`, now mean as many sheets as
+  the parts need. Before, it was one sheet and the other parts were left out. Write 1 for a sheet that exists once, such as an offcut.
+  `NestingResult.Sheets` has all sheets; the copies lie to the right of the given ones.
+- Fixed: Collision with `Rotations` 1, in Grasshopper and the Rhino command, still turned tilted parts straight when it tidied the layout.
+- The Rhino command never runs out of sheets either: before, it stopped at 40 copies.
+- Changed: the C++ structs `opennest_nfp` and `opennest_collision` keep their `spacing`, also from the sheet edge. `opennest_collision` now
+  follows sheets of any outline, and uses all sheets when `max_sheets` is 0, not 6. The class `nesting` supersedes both.
+- C++: the class `nesting` in `opennest.hpp` nests with all three solvers, with the options, defaults and layouts of the C# class `Nesting`.
+  `opennest_nfp` also takes the strict order (`input_order = 2`), `add_part` a limit for the rotations of a part, and the result has `overlaps`.
+- C# class `Nesting`: `Placement`, `Mutation`, `Population`, `AllRotations`, `Starts`, `Poles`, `Compact`, `Fit`, `LayoutSearch`, `ExactFit`
+  and `Restarts`. The defaults give the layouts of before.
+- Rhino command: Collision has `Spacing`, and `Fit` also offers GlobalBinPack and GroupAndFill. The spacing is the same value for all engines:
+  one set for NFP now holds for Collision too.
+- MCP server: `use_holes` false keeps the holes of parts empty, `seed` gives another layout.
+- A new test keeps the options, defaults and C functions of all interfaces in step (`research/API_CONSISTENCY.md`).
+- The number of sheets can stay empty in Sheets (Copies) and Sheets (Surfaces) (Count), in Grasshopper 1 and 2: the solver takes as many
+  sheets as the parts need, also more than 100, and puts the copies to the right. The component itself shows every sheet once, not 100
+  times. A number stays a limit, for the material you have. In Sheets (Surfaces) of Grasshopper 1 empty meant one sheet: type 1 to keep it.
+  Grasshopper 2 files saved before hold the number 100: clear it.
+- New copies never lie on another sheet: not with a negative Gap, sheets of different heights in rows, or several Sheets components.
+- OpenNest1 no longer stops at 40 rounds of sheets.
+- When a number of sheets is too small, the message says that an empty input gives as many as needed.
+- With batches, OpenNestCollision and OpenNestConstructive give out only the sheets they used when the number is empty, not all 100.
+- Unroll: curves, lines, polylines, points and text arrive completely and at the right place. Lines stay lines, polylines keep their
+  corners, arcs and circles on flat faces stay arcs and circles, other curves come out smooth; before, all became polylines of up to some
+  hundred points. On meshes a line over several faces lost most of its length, and a curve that ended on the seam of a closed cylinder
+  or cone jumped across the pattern.
+- Unroll: a curve over several faces stays in one piece as long as the faces stay joined, and there are no more pieces without length.
+- Unroll: with several surfaces and one list, every curve, point and text goes with the surface it lies on. Before, Grasshopper 1 gave
+  all of them on every surface, Grasshopper 2 all on the first one.
+- Unroll: what lies off the surface, or on a face that could not be laid flat, is named in a warning.
+- Unroll: points near the tip of a cone could land beside their place.
+- Clipper2, the library for outlines and offsets, is up to date: from 1.4.0 to 2.0.1 with the repairs made after it.
+  - A round outline smaller than the distance it is offset inwards by no longer comes back up to twice as large (128 of 192 test
+    rings). In Grasshopper a sheet smaller than its Offset still keeps its full outline, as before.
+  - An outline without area, such as a line drawn there and back, still never grows when it is offset inwards.
+  - Rare outlines on which the old version used up all memory or crashed now run through.
+- Grasshopper 2: when two solutions of the document overlapped, a solver could start twice, and its result came twice, empty or as an error.
+
+### Commits
+- Grasshopper 2: passes of a solver component run one after the other
+- Clipper2 2.0.1 with its later repairs instead of 1.4.0
+- Collision with Rotations 1 no longer turns tilted parts straight when it tidies the layout
+- Same layout test: sheets as needed
+- MCP: tests for sheets without a number, and a bound for the sheets named in placements
+- No number of sheets means as many as the parts need: C++ nesting, C#, MCP and the Rhino command
+- The C++ structs opennest_nfp and opennest_collision keep the spacing and the sheet outline, and are marked as superseded by nesting
+- C# keeps the whole spacing from the sheet edge when no margin is given
+- Python Constructive: the table has its new defaults; the MCP server ends jobs with an order as early as before
+- C# Collision turns parts to any angle by default
+- Rhino command: Collision takes as many sheets as needed by default
+- Rotations 1 of the NFP solver means not turned in Grasshopper and the Rhino command
+- Options of all interfaces compared, missing ones added, a test keeps them in step
+
+## [2.109.6.0] - 2026-12-24
+- OpenNestCollision makes 4 instead of 12 attempts per iteration in its normal mode (Fit 0): the same density in less than half of the
+  processor time (19 test jobs, 5 or 6 seeds each). The other Fit modes are unchanged. More iterations use the time better: 11000 instead of 4000 cost as much as before and fill about 2 points more.
+  The same seed gives another layout than in 2.109.
+- Tidy keeps the rotation limit of every part. In rare layouts with slightly crooked parts, a part limited to half turns got a quarter turn.
+
+### Commits
+- Collision: 4 instead of 12 attempts per round in strip runs
+- Tidy keeps the rotation limits when it lays crooked parts again
+
+## [2.109.5.0] - 2026-12-24
+- OpenNestCollision needs about 30 % less processor time for the same work and gives the same layouts (22 test jobs: 10 to 46 % less).
+- OpenNestCollision: on long strips the final compaction could leave two parts overlapping by a few thousandths of a unit (measured:
+  0.0044 on a strip 1000 high and 4700 long). The outlines it tested now stay exactly those of the positions it returns.
+- Tidy (all three solvers): beside a long part, a sharp corner of a neighbour could end up inside it (measured: 0.11 on parts 5900 long).
+  Such moves are now refused.
+- Tidy ends by its amount of work, no longer after one second. On a busy computer the same seed now gives the same layout. Usually it
+  takes a few tenths of a second, on large jobs up to two. OpenNest2 with a time limit still ends it by the clock.
+
+### Commits
+- Tidy ends by its work, not by the clock
+- Tidy: no sharp corner inside a long neighbour
+
+## [2.109.4.0] - 2026-12-24
 - Cut Lines cuts every part all around, also where it lies on the edge of the sheet. Before, wiring **Sheets** left those lines out. Sheets
   now only sorts the lines, one branch per sheet. The same for `Nesting.CutLines` in C#.
+- All Grasshopper 1 examples open without a question in Rhino 8 (tested in 8.34) and Rhino 9. Files saved in Rhino 9 made Rhino 8 ask
+  "IO generated 4 messages, would you like to see them?".
 - The web service for uploading jobs in a browser is removed. The command-line tool `opennest_job` stays.
+
+### Commits
+- Maintenance release (no functional changes).
 
 ## [2.109.3.0] - 2026-12-24
 - C++ helper `opennest.hpp`: `add_part(outline, copies)` for parts without holes; `opennest_nfp` tries 4 directions per part unless set

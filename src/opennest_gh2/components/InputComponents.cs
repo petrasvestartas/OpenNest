@@ -55,14 +55,14 @@ namespace opennest_gh2.components
         protected override void AddInputs(InputAdder inputs)
         {
             inputs.AddGeneric("Surfaces", "S", "Planar surfaces/breps (with optional holes); one sheet each.", Access.Tree);
-            inputs.AddInteger("Copies", "C", "Total number of sheets, not copies of each.", Access.Tree, Requirement.MayBeMissing).Set(100);
+            inputs.AddInteger("Copies", "C", "Total number of sheets, not copies of each, for limited material. Empty (default) = as many as the parts need.", Access.Tree, Requirement.MayBeMissing);
             inputs.AddNumber("Gap", "G", "Gap between arrayed sheets.", Access.Tree, Requirement.MayBeMissing).Set(0.1);
             inputs.AddNumber("Offset", "O", "Inward margin (0 = off).", Access.Tree, Requirement.MayBeMissing).Set(0.0);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
             outputs.AddGeneric("Sheets", "S", "OpenNest sheets.");
-            outputs.AddCurve("Polylines", "P", "Generated sheet outlines.", Access.Twig);
+            outputs.AddCurve("Polylines", "P", "Outlines of the sheets. With Copies empty, every sheet once; the solver gives out the ones it uses.", Access.Twig);
         }
 
         // Outline and holes of every surface of input 0. One that cannot be used has none, and the warning names it.
@@ -84,7 +84,7 @@ namespace opennest_gh2.components
         {
             var loops = SurfaceLoops(access).Where(l => l.Length > 0).ToList();
             SheetsComponent.SetSheets(access, loops, new List<int>(),
-                NestGh2Util.First(access, 1, 100), NestGh2Util.First(access, 2, 0.1), NestGh2Util.First(access, 3, 0.0));
+                NestGh2Util.Number(access, 1), NestGh2Util.First(access, 2, 0.1), NestGh2Util.First(access, 3, 0.0));
         }
     }
 

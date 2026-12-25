@@ -29,8 +29,8 @@ original authors for the underlying techniques.
 
 ## Geometry libraries (used directly)
 
-- **Clipper2** — Angus Johnson. Polygon clipping & offsetting. <https://github.com/AngusJohnson/Clipper2>
-- **Boost.Polygon** — no‑fit‑polygon (Minkowski) convolution in the `nfp_nest` engine; a minimal subset is vendored in‑repo. <https://www.boost.org/>
+- **Clipper2** — Angus Johnson. Polygon clipping & offsetting. Vendored unchanged in `src/opennest_cpp/src/clipper2`: version 2.0.1 with the
+  repairs after it, commit `46f63917` of 4 March 2026 (without the triangulation source, which is not used). <https://github.com/AngusJohnson/Clipper2>
 
 ## OpenNest
 
@@ -39,6 +39,6 @@ Original **OpenNest** Grasshopper plugin, the C++ translation, and all enhanceme
 
 ---
 
-Clipper2 and Boost are under the Boost Software License 1.0, full text in [LICENSE_BSL-1.0.txt](LICENSE_BSL-1.0.txt).
+Clipper2 is under the Boost Software License 1.0, full text in [src/opennest_cpp/src/clipper2/LICENSE](src/opennest_cpp/src/clipper2/LICENSE).
 Each dependency keeps its own license; the OpenNest engines are independent implementations of the *methods*
-above. If you redistribute OpenNest, include the upstream licenses for the components you bundle (Clipper2, Boost.Polygon).
+above. If you redistribute OpenNest, include the upstream licenses for the components you bundle (Clipper2).

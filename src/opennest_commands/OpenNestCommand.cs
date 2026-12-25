@@ -18,37 +18,47 @@ namespace opennest_commands
     // holes); a closed CURVE becomes a part without holes; ANY object inside a part's border, closed curves too,
     // becomes an ATTRIBUTE that travels with that part. Holes come only from surfaces and are kept empty by the
     // solver. Closed solids are the flat plates of a model: laid flat, equal ones counted, every thickness on sheets of its own
-    // (Geometry (Solids) in Grasshopper). Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes / opennest_labels, with a
-    // sublayer per source layer, preserving each object's color / material / name / groups. The solve runs on a
+    // (Geometry (Solids) in Grasshopper). Unroll lays polysurfaces that are no plates flat, with what is drawn on them. Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes / opennest_labels, with a
+    // sublayer per source layer (LaserLayers: on opennest_cut and opennest_engrave instead), preserving each object's color / material / name / groups. The solve runs on a
     // BACKGROUND thread (UI pumped) so Rhino never freezes.
     [System.Runtime.InteropServices.Guid("c2e7b4d8-5a16-4e93-bf02-9d3c1a76e548")]
     public class OpenNestCommand : Command
     {
         public override string EnglishName => "OpenNest";
 
-        // ---- sticky option state (defaults MATCH the Grasshopper components) ----
+        // ---- sticky option state (defaults as in Grasshopper, but for Rotations: a number is a limit here, 0 = none) ----
         static int s_engine = 0;        // position in Engines
         const int NFP = 0, COLLISION = 1, CONSTRUCTIVE = 2;
         // OpenNest2, OpenNestCollision, OpenNestConstructive in Grasshopper
         static readonly string[] Engines = { "NFP", "Collision", "Constructive" };
-        static int s_nfpRot = 8, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
-        static double s_spacing = 0;       // NFP and Constructive
+        static int s_nfpRot = 0, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
+        static double s_spacing = 0;       // all engines
+        static double s_margin = -1;       // to the sheet edge, all engines; below 0 = the same as Spacing
+        static double s_width = 0, s_height = 0;   // of a sheet by size; 0 = not asked yet
         static bool s_labels = false;      // name or number on every part
         static bool s_nfpAllRot = true;
         static int s_order = 0;            // opennest_2.PartOrder; NFP and Constructive
         static bool s_rest = false;        // what is left of every sheet, to be kept
         const string RestLayer = "opennest_rest";
         const string RestHelp = "Rest: what is left of every sheet behind the last part is drawn on the layer " + RestLayer + ". Pick it as a sheet in the next job: sheets from this layer are used once and first.";
+        static bool s_laser = false;       // the result on two layers, cut and engraved
+        const string LaserHelp = "LaserLayers: curves in a part on the layer of its outline are cut and go to the layer " + command_result.CUT_LAYER + " with the outlines and holes. Curves on other layers, text and labels go to " + command_result.ENGRAVE_LAYER + ".";
+        static bool s_replace = false;     // the last result goes when the new one comes
+        static int s_unroll = 0;           // position in Unrolls
+        static readonly string[] Unrolls = { "Off", "NotPlates", "All" };
         const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
+        const string RotationsHelp = "Every part only turns by steps of 360 / n degrees: 1 = not turned, 0 = any angle the solver finds";
         // Rhino options have no tooltip, so this is printed when InputOrder is chosen.
         const string InputOrderHelp = "InputOrder: " + opennest_2.PartOrders.Info + "\nThe parts are supplied in the order they were picked in.";
-        static int s_colRot = 3600, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 0;
-        static int s_conRot = 8, s_conSeed = 100, s_conThreads = 2, s_conHoles = 1;
+        static int s_colRot = 0, s_colSeed = 100, s_colStarts = 1, s_colIter = 4000, s_colPoles = 48, s_colHoles = 1, s_colCompact = 1, s_colFit = 1;   // s_colFit: position in Fits
+        static readonly string[] Fits = { "OneSheet", "AllParts", "GlobalBinPack", "GroupAndFill" };
+        static readonly int[] FitModes = { 1, 0, 2, 3 };   // fit_mode of the engine
+        static int s_conRot = 0, s_conSeed = 100, s_conThreads = 2, s_conHoles = 1;
         static double s_conSeconds = opennest_2.OpenNestConstructiveComponent.DefaultSeconds;
         static bool s_conMirror = false, s_conExtraAngles = true, s_conLayoutSearch = true;
 
         // A picked object: its geometry plus its real Rhino attributes (color/layer/material/name/groups).
-        private class Pick { public GeometryBase Geom; public ObjectAttributes Attr; }
+        private class Pick { public GeometryBase Geom; public ObjectAttributes Attr; public Guid Id; public bool Fold; }
         // A nesting part: its boundary rings (outer + holes), the outer ring, source attributes, and the
         // attribute objects that were found inside it.
         private class Part { public Curve[] Rings; public Curve Outer; public ObjectAttributes Attr; public int PickIndex; public List<Pick> Solids; public OpenNestCore.FlatPlates.Part Plate; public readonly List<Pick> Attrs = new List<Pick>(); }
@@ -56,20 +66,25 @@ namespace opennest_commands
         protected override Result RunCommand(RhinoDoc doc, RunMode mode)
         {
             // 1) SHEETS.
-            var sheetPicks = SelectPicks("Select SHEET(s) to nest onto, then press Enter", preselect: true);
-            if (sheetPicks == null || sheetPicks.Count == 0) return Result.Cancel;
+            var sheetPicks = SelectPicks("Select SHEET(s) to nest onto, then press Enter. Enter without a sheet: type its size", preselect: true);
+            if (sheetPicks == null) return Result.Cancel;
+            bool bySize = sheetPicks.Count == 0;
+            if (bySize && !(GetLength("Width of the sheet", ref s_width) && GetLength("Height of the sheet", ref s_height))) return Result.Cancel;
             // Rests of earlier jobs lie on their own layer. Each exists once, and they are filled before the other sheets.
             bool IsRest(Pick p) => p.Attr != null && doc.Layers.FindIndex(p.Attr.LayerIndex)?.Name == RestLayer;
             sheetPicks = sheetPicks.OrderBy(p => IsRest(p) ? 0 : 1).ToList();
             int offcuts = sheetPicks.Count(p => IsRest(p) && GeometryToOutlines(p.Geom).Count > 0);
             if (offcuts > 0) RhinoApp.WriteLine($"OpenNest: {offcuts} offcut(s) from the layer {RestLayer}, used once and before the other sheets. They stay on that layer: delete them there once they are cut.");
             var sheetObjs = sheetPicks.Select(p => GeometryToOutlines(p.Geom)).Where(o => o.Count > 0).ToList();
-            if (sheetObjs.Count == 0) { RhinoApp.WriteLine("OpenNest: no closed sheet outlines."); return Result.Failure; }
+            if (sheetObjs.Count == 0 && !bySize) { RhinoApp.WriteLine("OpenNest: no closed sheet outlines."); return Result.Failure; }
 
             // 2) PARTS + ATTRIBUTES — one mixed pick, with the full option menu.
             doc.Objects.UnselectAll(); doc.Views.Redraw();
             var picks = SelectPartsWithOptions();
             if (picks == null || picks.Count == 0) return Result.Cancel;
+            var leaving = s_replace ? LastResult(doc) : new HashSet<Guid>();
+            leaving.ExceptWith(sheetPicks.Concat(picks).Select(p => p.Id));
+            if (bySize) sheetObjs.Add(new List<Curve> { SheetBySize(doc, leaving) });
 
             // 3) CLASSIFY. A closed BOUNDARY — planar surface, Brep, NURBS surface, SubD, extrusion, OR closed
             //    curve — is a PART if it stands alone, or an ATTRIBUTE if it sits inside another part. As an
@@ -79,8 +94,11 @@ namespace opennest_commands
             var parts = new List<Part>();
             var boundaryCands = new List<KeyValuePair<Pick, List<Curve>>>();   // surfaces/breps/subd + closed curves
             var otherCands = new List<Pick>();
-            var solids = picks.Where(p => IsSolid(p.Geom)).ToList();
-            foreach (var pk in picks.Except(solids))
+            var missed = new List<Pick>();
+            var models = Models(doc, picks);
+            var solids = picks.Except(models).Where(p => IsSolid(p.Geom)).ToList();
+            var onModels = LayFlat(models, picks, solids, missed, out List<Part> flat);
+            foreach (var pk in picks.Except(solids).Except(models).Except(onModels))
             {
                 bool isBoundaryType = pk.Geom is Brep || pk.Geom is Surface || pk.Geom is Extrusion || pk.Geom is SubD
                                       || (pk.Geom is Curve c0 && c0.IsClosed);
@@ -102,16 +120,21 @@ namespace opennest_commands
                 if (owner != null) owner.Attrs.Add(bc.Key);
                 else parts.Add(new Part { Rings = bc.Value.ToArray(), Outer = outer, Attr = bc.Key.Attr, PickIndex = picks.IndexOf(bc.Key) });
             }
-            if (parts.Count + solids.Count == 0) { RhinoApp.WriteLine("OpenNest: no part boundaries (planar surfaces / closed curves) in the selection."); return Result.Failure; }
+            var drawnParts = parts.ToList();
+            parts.AddRange(flat);
+            if (parts.Count + solids.Count == 0)
+            {
+                RhinoApp.WriteLine("OpenNest: no part boundaries (planar surfaces / closed curves) in the selection.");
+                ShowMissed(doc, missed.Concat(otherCands).ToList());
+                return Result.Failure;
+            }
 
             // 4) Remaining markup (open curves, text, points, hatches) -> the part that contains it.
-            int skipped = 0;
             foreach (var a in otherCands)
             {
-                var owner = FindOwnerPart(parts, a.Geom);
-                if (owner != null) owner.Attrs.Add(a); else skipped++;
+                var owner = FindOwnerPart(drawnParts, a.Geom);
+                if (owner != null) owner.Attrs.Add(a); else missed.Add(a);
             }
-            if (skipped > 0) RhinoApp.WriteLine($"OpenNest: {skipped} markup object(s) were inside no part and were skipped.");
 
             // 5) Build nest_geo (boundaries only; identify_groups pairs holes by containment). Track ring counter
             //    -> part index so we can map a solved part back to its source object + attributes after sorting.
@@ -119,6 +142,9 @@ namespace opennest_commands
             int drawn = parts.Count;
             var plates = AddPlates(doc, solids, picks, parts);
             if (parts.Count == 0) { RhinoApp.WriteLine("OpenNest: none of the solids is a flat plate."); return Result.Failure; }
+            // Several parts out of one model: every part gets a number of its own.
+            int place = 0;
+            if (flat.Count > 0) foreach (var p in parts.OrderBy(p => p.PickIndex).ToList()) p.PickIndex = place++;
             var curvesGrouped = parts.Take(drawn).Select(p => p.Rings).ToList();
             var copies = Enumerable.Repeat(1, curvesGrouped.Count).ToList();
             var counterToPart = new Dictionary<int, int>();
@@ -143,6 +169,9 @@ namespace opennest_commands
             if (geoLocal.boundary_sorted == null || geoLocal.boundary_sorted.Count == 0)
             { RhinoApp.WriteLine("OpenNest: no closed part boundaries detected."); return Result.Failure; }
 
+            // Rotations is a limit for every part, as with the input Rotations of Geometry in Grasshopper.
+            int turns = command_result.limit_rotations(geoLocal, s_engine == NFP ? s_nfpRot : s_engine == COLLISION ? s_colRot : s_conRot, s_engine == COLLISION ? 3600 : 8, out bool limited);
+
             var helper = new nest_geo();
             // 0 + keep_all = exact sheet outline. sheet_to_polylines (not curve_to_polyline per loop) because a
             // SHEET is a container: its outer ring has to be INSCRIBED in the real sheet and its voids have to
@@ -155,31 +184,40 @@ namespace opennest_commands
             double gap = diag * 0.03;
 
             // AUTO-OVERFLOW: duplicate the selected sheet set to the RIGHT so parts that don't fit spill onto
-            // copies. Make plenty of copies up front (sized to the part area, capped) — only the USED sheets
+            // copies. Make enough copies up front that the parts never run out of them — only the USED sheets
             // get their frame baked at the end, so empty trailing copies don't clutter the document.
             var setBB = BoundingBox.Empty;
             foreach (var s in plinesList) foreach (var pl in s) setBB.Union(pl.BoundingBox);
             double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + gap;
-            double partAreaSum = parts.Sum(p => (p.Solids?.Count ?? 1) * BBoxArea(p.Outer.GetBoundingBox(false)));
-            double sheetAreaSum = plinesList.Skip(offcuts).Sum(s => s.Count > 0 ? BBoxArea(s[0].BoundingBox) : 0);
-            int sheetCopies = OpenNestCore.CoreGeometry.sheet_copies(partAreaSum, sheetAreaSum);
+            double margin = s_margin < 0 ? s_spacing : s_margin;
+            var partBoxes = parts.SelectMany(p =>
+            {
+                var box = p.Outer.GetBoundingBox(false);
+                box.Inflate(Math.Max(s_spacing, margin));        // the part grows by half of the spacing, the sheet shrinks by the rest
+                return Enumerable.Repeat(box, p.Solids?.Count ?? 1);
+            }).ToList();
             var baseSheets = plinesList.Skip(offcuts).ToList();
+            int sheetCopies = baseSheets.Count == 0 ? 1 : OpenNestCore.CoreGeometry.sheet_rounds(baseSheets, partBoxes, s_engine != COLLISION && s_order == (int)opennest_2.PartOrder.Strict, out _);
             for (int copy = 1; copy < sheetCopies && setW > 1e-6; copy++)
                 foreach (var s in baseSheets)
                     plinesList.Add(s.Select(pl => { var q = new Polyline(pl); q.Transform(Transform.Translation(copy * setW, 0, 0)); return q; }).ToList());
 
             nest_sheets sheetsLocal = new nest_sheets(plinesList, new List<double> { gap, gap }, new List<int>(), plinesList.Count);
 
-            // The gap is made here, as in OpenNest1: parts grow and sheets shrink by half of it, the solver gets 0.
-            // So parts also stay away from the sheet edge. The frames are baked from the sheets as drawn.
+            // The gap is made here, as in OpenNest1: parts grow by half of it and sheets shrink by the rest of the
+            // margin, the solver gets 0. So parts also stay away from the sheet edge. The frames are baked from the sheets as drawn.
             nest_sheets sheetFrames = sheetsLocal;
-            if (s_engine != COLLISION && s_spacing > 0)
+            if (s_spacing > 0 || margin > 0)
             {
                 sheetsLocal = sheetsLocal.duplicate();
-                geoLocal.offset_nesting_boundary(s_spacing * 0.5);
-                sheetsLocal.offset_sheet_boundary(s_spacing * 0.5);
-                int noGap = geoLocal.last_offset_failures + sheetsLocal.last_offset_failures;
-                if (noGap > 0) RhinoApp.WriteLine($"OpenNest: Spacing could not be applied to {noGap} outline(s) of parts or sheets. They get a smaller gap or none; try a smaller Spacing.");
+                if (s_spacing > 0) geoLocal.offset_nesting_boundary(s_spacing * 0.5);
+                sheetsLocal.offset_sheet_boundary(margin - s_spacing * 0.5);
+                sheetFrames.without(sheetsLocal.last_margin.removed);
+                string told = sheetsLocal.last_margin.text("sheet", s_margin < 0 ? "Spacing" : "Margin", margin);
+                if (told != null) RhinoApp.WriteLine("OpenNest: " + told);
+                if (sheetsLocal.last_margin.left == 0) return Result.Failure;
+                int noGap = s_spacing > 0 ? geoLocal.last_offset_failures : 0;
+                if (noGap > 0) RhinoApp.WriteLine($"OpenNest: Spacing could not be applied to {noGap} outline(s) of parts. They get a smaller gap or none; try a smaller Spacing.");
             }
 
             if (batchCount > 1 && offcuts > 0) RhinoApp.WriteLine("OpenNest: every thickness uses all offcuts, although each exists once. Nest one thickness at a time.");
@@ -196,7 +234,7 @@ namespace opennest_commands
             var ranks = geoLocal.boundary_sorted.Select(g => parts[counterToPart[g[0].Item1]].PickIndex).ToList();
             if (s_engine == NFP)
             {
-                var p = new List<double> { s_nfpRot, 0, s_nfpPlace, 0, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
+                var p = new List<double> { turns, 0, s_nfpPlace, 0, s_nfpSeed, 1, s_nfpMut, s_nfpPop, 0 };
                 nfp = new nest_lib.rhino_example(new List<nest_sheets> { sheetsLocal }, geoLocal, groupBatch, p, s_nfpIter, ranks);
                 nfp.TryAllRotations = s_nfpAllRot ? 1 : 0; nfp.UseHoles = s_nfpHoles; nfp.ExactNfp = 1;
                 nfp.InputOrder = s_order;
@@ -207,14 +245,14 @@ namespace opennest_commands
                 {
                     var col = new opennest_2.NpRun();
                     // An offcut is only the beginning: with offcuts the parts always go on to the next sheet.
-                    col.SetParameters(new List<double> { s_colRot, s_colSeed, s_colStarts }, s_colIter, partHolesMode: s_colHoles,
-                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 && offcuts == 0 ? 1 : 0);
+                    col.SetParameters(new List<double> { turns, s_colSeed, s_colStarts }, s_colIter, partHolesMode: s_colHoles,
+                                      poles: s_colPoles, compact: s_colCompact, fitMode: s_colFit == 0 && offcuts > 0 ? 0 : FitModes[s_colFit]);
                     run = col;
                 }
                 else
                 {
                     var con = new opennest_2.NcRun();
-                    con.SetParameters(s_conSeconds, s_conRot, s_conSeed, s_conThreads, s_conHoles != 0, s_conMirror, s_conExtraAngles, s_conLayoutSearch,
+                    con.SetParameters(s_conSeconds, turns, s_conSeed, s_conThreads, s_conHoles != 0, s_conMirror, s_conExtraAngles && !limited, s_conLayoutSearch,
                                       (opennest_2.PartOrder)s_order);
                     run = con;
                 }
@@ -260,7 +298,7 @@ namespace opennest_commands
             }
             if (run != null) run.Assemble();
             var sheetIds = nfp != null ? nfp.output_polygon_sheet_ids : run.output_polygon_sheet_ids;
-            string leftOut = nest_lib.NestMessages.LeftOut(sheetIds);
+            string leftOut = nest_lib.NestMessages.LeftOut(sheetIds, s_engine == COLLISION && FitModes[s_colFit] == 1 ? (bool?)null : baseSheets.Count == 0);
             if (stopped)
             {
                 // Parts can be missing because the solver had no time for them, not because they do not fit.
@@ -270,17 +308,26 @@ namespace opennest_commands
                 leftOut = null;
             }
             if (leftOut != null) RhinoApp.WriteLine("OpenNest: " + leftOut);
+            if (leaving.Count > 0 && !sheetIds.Any(ids => ids.Any(id => id >= 0)))
+            {
+                RhinoApp.WriteLine("OpenNest: no part was placed, the last result stays.");
+                return Result.Nothing;
+            }
 
             // 7) BAKE into layers, preserving Rhino object data (UI thread, one undo record).
             uint undo = doc.BeginUndoRecord("OpenNest");
             try
             {
+                int removed = leaving.Count(id => doc.Objects.Delete(id, true));
+                if (leaving.Count > 0) RhinoApp.WriteLine($"OpenNest: removed the last result, {removed} object(s)." + (removed < leaving.Count ? $" {leaving.Count - removed} locked or hidden one(s) of it stay." : ""));
+                long stamp = DateTime.UtcNow.Ticks;
                 int sheetLayer   = EnsureLayer(doc, "opennest_sheets",     Guid.Empty, System.Drawing.Color.Gray);
-                int outlineParent = EnsureLayer(doc, "opennest_outlines",   Guid.Empty, System.Drawing.Color.Black);
-                int attrParent    = EnsureLayer(doc, "opennest_attributes", Guid.Empty, System.Drawing.Color.DimGray);
+                string outlineName = s_laser ? command_result.CUT_LAYER : "opennest_outlines", attrName = s_laser ? command_result.ENGRAVE_LAYER : "opennest_attributes";
+                int outlineParent = EnsureLayer(doc, outlineName, Guid.Empty, s_laser ? System.Drawing.Color.Red : System.Drawing.Color.Black);
+                int attrParent    = EnsureLayer(doc, attrName,    Guid.Empty, s_laser ? System.Drawing.Color.Black : System.Drawing.Color.DimGray);
                 var named = NamedParts(geoLocal, parts, counterToPart, out string[] names);
                 var labels = s_labels ? Labels(doc, geoLocal, named, names) : new Dictionary<(int, int), Curve[]>();
-                int labelLayer = labels.Count > 0 ? EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) : -1;
+                int labelLayer = labels.Count == 0 ? -1 : s_laser ? attrParent : EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60));
                 int baked = 0;
                 var placedBoxes = new List<BoundingBox>();   // one per placed copy -> which sheets were used
 
@@ -300,12 +347,11 @@ namespace opennest_commands
                         var copyBox = BoundingBox.Empty;
 
                         // border + holes -> opennest_outlines (sublayer per source layer), source object's attrs
-                        int outLayer = SubLayerForSource(doc, outlineParent, source);
                         foreach (var ring in part.Rings)
                         {
                             var c = ring.DuplicateCurve(); if (c == null) continue; c.Transform(T);
                             copyBox.Union(c.GetBoundingBox(false));
-                            var at = DupAttr(source); at.LayerIndex = outLayer;
+                            var at = Marked(stamp, ResultAttr(doc, source, outlineParent));
                             var id = doc.Objects.AddCurve(c, at);
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
                         }
@@ -314,7 +360,8 @@ namespace opennest_commands
                         foreach (var a in part.Attrs)
                         {
                             var g = a.Geom.Duplicate(); if (g == null) continue; g.Transform(T);
-                            var at = DupAttr(a.Attr); at.LayerIndex = SubLayerForSource(doc, attrParent, a.Attr);
+                            bool cut = s_laser && !a.Fold && command_result.is_cut(g is Curve, a.Attr.LayerIndex, part.Attr.LayerIndex);
+                            var at = Marked(stamp, ResultAttr(doc, a.Attr, cut ? outlineParent : attrParent));
                             var id = AddGeometry(doc, g, at);
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
                         }
@@ -322,7 +369,7 @@ namespace opennest_commands
                         if (labels.TryGetValue((i, k), out Curve[] text))
                             foreach (var c in text)
                             {
-                                var id = doc.Objects.AddCurve(c, new ObjectAttributes { LayerIndex = labelLayer });
+                                var id = doc.Objects.AddCurve(c, Marked(stamp, new ObjectAttributes { LayerIndex = labelLayer }));
                                 if (id != Guid.Empty) { guids.Add(id); baked++; }
                             }
                         if (copyBox.IsValid) placedBoxes.Add(copyBox);
@@ -336,13 +383,13 @@ namespace opennest_commands
                     foreach (var p in named.Select((p, i) => (Label: names[p.Number], parts[counterToPart[geoLocal.boundary_sorted[i][0].Item1]].Plate)).Where(p => p.Plate != null))
                         for (int k = 0; k < p.Plate.Solids.Length; k++)
                             doc.Objects.AddTextDot(new TextDot(p.Label, p.Plate.SpotInModel(k)),
-                                                   new ObjectAttributes { LayerIndex = EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) });
+                                                   Marked(stamp, new ObjectAttributes { LayerIndex = EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) }));
 
                 // Of the copies made for every thickness only the used ones count.
                 if (batchCount > 1) sheetFrames.sheets = sheetFrames.sheets.Where(s => Holds(s, placedBoxes)).ToArray();
-                int sheetsUsed = AddSheetFrames(doc, sheetFrames, sheetLayer, placedBoxes);
+                int sheetsUsed = AddSheetFrames(doc, sheetFrames, () => Marked(stamp, new ObjectAttributes { LayerIndex = sheetLayer }), placedBoxes);
                 doc.Views.Redraw();
-                RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into opennest_outlines / opennest_attributes, on {sheetsUsed} sheet(s).");
+                RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into {outlineName} / {attrName}, on {sheetsUsed} sheet(s).");
                 // The layout is in the document by now; a report that fails must not undo that.
                 try
                 {
@@ -351,7 +398,7 @@ namespace opennest_commands
                     RhinoApp.WriteLine(report.Text(false));
                     if (s_rest)
                     {
-                        var rests = report.Rests(0, s_engine != COLLISION ? s_spacing : 0).Where(c => c != null).ToList();
+                        var rests = report.Rests(0, s_spacing).Where(c => c != null).ToList();
                         foreach (Curve rest in rests)
                             doc.Objects.AddCurve(rest, new ObjectAttributes { LayerIndex = EnsureLayer(doc, RestLayer, Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) });
                         RhinoApp.WriteLine($"OpenNest: {rests.Count} rest(s) to keep, on the layer {RestLayer}.");
@@ -360,10 +407,103 @@ namespace opennest_commands
                 catch (Exception ex) { RhinoApp.WriteLine("OpenNest: no report, " + ex.Message); }
             }
             finally { doc.EndUndoRecord(undo); }
+            ShowMissed(doc, missed);
             return Result.Success;
         }
 
+        // Counts and selects the picked objects that lie in no part.
+        private static void ShowMissed(RhinoDoc doc, List<Pick> missed)
+        {
+            int curves = missed.Count(p => p.Geom is Curve), texts = missed.Count(p => p.Geom is AnnotationBase || p.Geom is TextDot), points = missed.Count(p => p.Geom is Rhino.Geometry.Point || p.Geom is PointCloud);
+            string told = command_result.in_no_part(curves, texts, points, missed.Count - curves - texts - points);
+            if (told == null) return;
+            foreach (var p in missed) doc.Objects.Select(p.Id);
+            doc.Views.Redraw();
+            RhinoApp.WriteLine("OpenNest: " + told);
+        }
+
         private static bool IsSolid(GeometryBase g) => g is Brep b ? b.IsSolid : g is Extrusion e ? e.IsSolid : g is SubD s && s.IsSolid;
+
+        // The picked models to unroll: polysurfaces and curved surfaces that do not lie flat in the drawing. NotPlates leaves out
+        // the solids that are flat plates.
+        private static List<Pick> Models(RhinoDoc doc, List<Pick> picks)
+        {
+            if (s_unroll == 0) return new List<Pick>();
+            var models = picks.Where(p =>
+            {
+                var b = AsBrep(p.Geom);
+                var box = p.Geom.GetBoundingBox(true);
+                return b != null && box.Max.Z - box.Min.Z > doc.ModelAbsoluteTolerance && (b.Faces.Count > 1 || !b.Faces[0].IsPlanar());
+            }).ToList();
+            var solids = models.Where(p => IsSolid(p.Geom)).ToList();
+            if (s_unroll == 2 || solids.Count == 0) return models;
+            var plates = OpenNestCore.FlatPlates.Run(solids.Select(p => p.Geom).ToList(), null, doc.ModelAbsoluteTolerance, 0, false);
+            return models.Except(solids.Where((p, i) => plates.Problems[i] == null)).ToList();
+        }
+
+        private static Brep AsBrep(GeometryBase g) => g is Brep b ? b : g is Extrusion e ? e.ToBrep(true) : g is Surface s ? s.ToBrep() : null;
+
+        // Unrolls the models with what is drawn on them, as the component Unroll. Returns the objects that lie on a model.
+        private static List<Pick> LayFlat(List<Pick> models, List<Pick> picks, List<Pick> solids, List<Pick> missed, out List<Part> flat)
+        {
+            flat = new List<Part>();
+            var taken = new List<Pick>();
+            if (models.Count == 0) return taken;
+            var all = BoundingBox.Empty;
+            foreach (var p in picks) all.Union(p.Geom.GetBoundingBox(false));
+            double row = all.Max.X + 0.05 * all.Diagonal.Length;
+            int folds = 0;
+            foreach (var model in models)
+            {
+                var brep = AsBrep(model.Geom);
+                double near = Math.Max(10 * outline_input.sampling_tolerance(), 1e-4 * brep.GetBoundingBox(false).Diagonal.Length);
+                bool On(Pick p) => Places(p.Geom).All(q => brep.ClosestPoint(q).DistanceTo(q) <= near);
+                var own = picks.Except(models).Except(solids).Except(taken).Where(p => !(p.Geom is Brep || p.Geom is Surface || p.Geom is SubD || p.Geom is Mesh) && On(p)).ToList();
+                taken.AddRange(own);
+                // Everything that is no curve goes along by a frame of three points.
+                var curves = own.Where(p => p.Geom is Curve).ToList();
+                var others = own.Except(curves).ToList();
+                var frames = others.Select(p => Frame(p.Geom)).ToList();
+                var options = new OpenNestCore.UnrollRhino.Options { FileTolerance = outline_input.sampling_tolerance(), Unit = OpenNestCore.UnrollRhino.UnitName(RhinoDoc.ActiveDoc), StartX = row };
+                var made = OpenNestCore.UnrollRhino.Run(brep, curves.Select(p => (Curve)p.Geom), frames.SelectMany(f => f), null, null, options);
+                foreach (string told in made.Remarks.Concat(made.Problems)) RhinoApp.WriteLine("OpenNest: Unroll: " + told);
+                if (made.Breps.Count == 0) { missed.Add(model); missed.AddRange(own); continue; }
+                row = made.NextX;
+
+                var parts = made.Breps.Select(b => GeometryToOutlines(b)).Where(o => o.Count > 0)
+                                .Select(o => new Part { Rings = o.ToArray(), Outer = LargestRing(o), Attr = model.Attr, PickIndex = picks.IndexOf(model) }).ToList();
+                flat.AddRange(parts);
+                // What lies along the outline has no part: it is cut there anyway.
+                void Give(GeometryBase g, ObjectAttributes attr, bool fold) => FindOwnerPart(parts, g)?.Attrs.Add(new Pick { Geom = g, Attr = attr, Fold = fold });
+                for (int i = 0; i < made.Curves.Count; i++) Give(made.Curves[i], curves[made.CurveOf[i]].Attr, false);
+                foreach (Curve crease in made.Creases) Give(crease, model.Attr, true);
+                folds += made.Creases.Count;
+                missed.AddRange(curves.Where((p, i) => !made.CurveOf.Contains(i)));
+                for (int i = 0; i < others.Count; i++)
+                {
+                    var to = Enumerable.Range(0, made.Points.Count).Where(k => made.PointOf[k] / 3 == i).Select(k => made.Points[k]).ToArray();
+                    if (to.Length < 3) { missed.Add(others[i]); continue; }
+                    var g = others[i].Geom.Duplicate();
+                    g.Transform(Transform.PlaneToPlane(new Plane(frames[i][0], frames[i][1], frames[i][2]), new Plane(to[0], to[1], to[2])));
+                    Give(g, others[i].Attr, false);
+                }
+            }
+            RhinoApp.WriteLine($"OpenNest: {models.Count} model(s) laid flat, {flat.Count} part(s) with {folds} fold line(s).");
+            return taken;
+        }
+
+        // Points of an object, to see whether it lies on a model.
+        private static IEnumerable<Point3d> Places(GeometryBase g)
+            => g is Curve c ? Enumerable.Range(0, 9).Select(k => c.PointAt(c.Domain.ParameterAt(k / 8.0))) : new[] { RepPoint(g) };
+
+        // The place of a text, hatch or point and a step along its two directions.
+        private static Point3d[] Frame(GeometryBase g)
+        {
+            var plane = g is AnnotationBase a ? a.Plane : g is Hatch h ? h.Plane : Plane.WorldXY;
+            Point3d at = RepPoint(g);
+            double step = Math.Max(0.01 * g.GetBoundingBox(false).Diagonal.Length, 10 * outline_input.sampling_tolerance());
+            return new[] { at, at + step * plane.XAxis, at + step * plane.YAxis };
+        }
 
         // The plates among the solids as parts, thinnest first. Plates with different names stay parts of their own.
         private static OpenNestCore.FlatPlates AddPlates(RhinoDoc doc, List<Pick> solids, List<Pick> picks, List<Part> parts)
@@ -461,6 +601,32 @@ namespace opennest_commands
 
         private static ObjectAttributes DupAttr(ObjectAttributes a) => a != null ? a.Duplicate() : new ObjectAttributes();
 
+        // The attributes of a source object on a layer of the result: on a sublayer named as its own layer, or for a laser on the
+        // layer itself and in its colour.
+        private static ObjectAttributes ResultAttr(RhinoDoc doc, ObjectAttributes source, int parentLayer)
+        {
+            var at = DupAttr(source);
+            at.LayerIndex = s_laser ? parentLayer : SubLayerForSource(doc, parentLayer, source);
+            if (!s_laser) return at;
+            at.ColorSource = ObjectColorSource.ColorFromLayer;
+            at.PlotColorSource = ObjectPlotColorSource.PlotColorFromLayer;
+            return at;
+        }
+
+        // Writes on an object that this command made it, see command_result. The rests get no mark: they are kept.
+        private static ObjectAttributes Marked(long run, ObjectAttributes at)
+        {
+            at.ObjectId = Guid.NewGuid();
+            at.SetUserString(command_result.MARK, command_result.mark(run, at.ObjectId));
+            return at;
+        }
+
+        private static HashSet<Guid> LastResult(RhinoDoc doc)
+        {
+            var all = new ObjectEnumeratorSettings { NormalObjects = true, LockedObjects = true, HiddenObjects = true };
+            return command_result.last_run(doc.Objects.GetObjectList(all).Select(o => new KeyValuePair<Guid, string>(o.Id, o.Attributes.GetUserString(command_result.MARK))));
+        }
+
         // Add any geometry type to the doc with attributes (preserves color/material/name/groups in `at`).
         private static Guid AddGeometry(RhinoDoc doc, GeometryBase g, ObjectAttributes at)
         {
@@ -544,15 +710,18 @@ namespace opennest_commands
                 go.ClearCommandOptions();
                 int oEngine = go.AddOptionList("Engine", Engines, s_engine);
 
-                var oiRot = new OptionInteger(eng == NFP ? s_nfpRot : eng == COLLISION ? s_colRot : s_conRot, 1, eng == CONSTRUCTIVE ? 360 : 3600);
+                var oiRot = new OptionInteger(eng == NFP ? s_nfpRot : eng == COLLISION ? s_colRot : s_conRot, 0, eng == CONSTRUCTIVE ? 360 : 3600);
                 var oiSeed = new OptionInteger(eng == NFP ? s_nfpSeed : eng == COLLISION ? s_colSeed : s_conSeed, 0, 1000000);
                 var oiIter = new OptionInteger(eng == NFP ? s_nfpIter : s_colIter, 1, 1000000);
                 var odSpacing = new OptionDouble(s_spacing, 0, 1e9);
+                var odMargin = new OptionDouble(s_margin, -1, 1e9);
                 var oiMut = new OptionInteger(s_nfpMut, 0, 100);
                 var oiPop = new OptionInteger(s_nfpPop, 1, 100000);
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
                 var oiStarts = new OptionInteger(s_colStarts, 1, 64);
                 var otLabels = new OptionToggle(s_labels, "Off", "On");
+                var otLaser = new OptionToggle(s_laser, "Off", "On");
+                var otReplace = new OptionToggle(s_replace, "Off", "On");
                 var otRest = new OptionToggle(s_rest, "Off", "On");
                 var oiPoles = new OptionInteger(s_colPoles, 4, 64);
                 var odSeconds = new OptionDouble(s_conSeconds, 1, 86400);
@@ -564,9 +733,10 @@ namespace opennest_commands
                 int oPlace = -1, oOrder = -1, oHoles = -1, oCompact = -1, oFit = -1;
                 if (eng == NFP)
                 {
-                    go.AddOptionInteger("Rotations", ref oiRot);
+                    go.AddOptionInteger("Rotations", ref oiRot, RotationsHelp);
                     oPlace = go.AddOptionList("Placement", new[] { "Box", "Gravity", "Squeeze", "BottomLeft" }, s_nfpPlace);
                     go.AddOptionDouble("Spacing", ref odSpacing);
+                    go.AddOptionDouble("Margin", ref odMargin, "Distance to the sheet edge, -1 = the same as Spacing");
                     go.AddOptionInteger("Seed", ref oiSeed);
                     go.AddOptionInteger("Iterations", ref oiIter);
                     go.AddOptionInteger("Mutation", ref oiMut);
@@ -577,9 +747,10 @@ namespace opennest_commands
                 }
                 else if (eng == CONSTRUCTIVE)
                 {
-                    go.AddOptionInteger("Rotations", ref oiRot);
+                    go.AddOptionInteger("Rotations", ref oiRot, RotationsHelp);
                     go.AddOptionToggle("ExtraAngles", ref otExtraAngles);
                     go.AddOptionDouble("Spacing", ref odSpacing);
+                    go.AddOptionDouble("Margin", ref odMargin, "Distance to the sheet edge, -1 = the same as Spacing");
                     go.AddOptionInteger("Seed", ref oiSeed);
                     go.AddOptionDouble("Seconds", ref odSeconds);
                     go.AddOptionToggle("LayoutSearch", ref otLayoutSearch);
@@ -590,24 +761,33 @@ namespace opennest_commands
                 }
                 else
                 {
-                    go.AddOptionInteger("Rotations", ref oiRot);
+                    go.AddOptionInteger("Rotations", ref oiRot, RotationsHelp);
+                    go.AddOptionDouble("Spacing", ref odSpacing);
+                    go.AddOptionDouble("Margin", ref odMargin, "Distance to the sheet edge, -1 = the same as Spacing");
                     go.AddOptionInteger("Seed", ref oiSeed);
                     go.AddOptionInteger("Starts", ref oiStarts);
                     go.AddOptionInteger("Iterations", ref oiIter);
                     go.AddOptionInteger("Poles", ref oiPoles);
                     oHoles = go.AddOptionList("ElementHoles", new[] { "Off", "Fill", "FillFirst" }, s_colHoles);
                     oCompact = go.AddOptionList("Compact", new[] { "Off", "BottomLeft", "Multi" }, s_colCompact);
-                    oFit = go.AddOptionList("Fit", new[] { "OneSheet", "AllParts" }, s_colFit);
+                    oFit = go.AddOptionList("Fit", Fits, s_colFit);
                 }
 
                 go.AddOptionToggle("Labels", ref otLabels);
                 go.AddOptionToggle("Rest", ref otRest);
+                go.AddOptionToggle("LaserLayers", ref otLaser);
+                go.AddOptionToggle("ReplaceLast", ref otReplace);
+                int oUnroll = go.AddOptionList("Unroll", Unrolls, s_unroll);
 
                 var res = go.GetMultiple(1, 0);
+                s_margin = odMargin.CurrentValue;
                 if (otLabels.CurrentValue && !s_labels) RhinoApp.WriteLine(LabelsHelp);
                 s_labels = otLabels.CurrentValue;
                 if (otRest.CurrentValue && !s_rest) RhinoApp.WriteLine(RestHelp);
                 s_rest = otRest.CurrentValue;
+                if (otLaser.CurrentValue && !s_laser) RhinoApp.WriteLine(LaserHelp);
+                s_laser = otLaser.CurrentValue;
+                s_replace = otReplace.CurrentValue;
 
                 if (eng == NFP)
                 {
@@ -623,13 +803,14 @@ namespace opennest_commands
                 else
                 {
                     s_colRot = oiRot.CurrentValue; s_colSeed = oiSeed.CurrentValue; s_colIter = oiIter.CurrentValue;
-                    s_colStarts = oiStarts.CurrentValue; s_colPoles = oiPoles.CurrentValue;
+                    s_spacing = odSpacing.CurrentValue; s_colStarts = oiStarts.CurrentValue; s_colPoles = oiPoles.CurrentValue;
                 }
 
                 if (res == GetResult.Option)
                 {
                     int idx = go.OptionIndex();
                     if (idx == oEngine) s_engine = go.Option().CurrentListOptionIndex;
+                    else if (idx == oUnroll) s_unroll = go.Option().CurrentListOptionIndex;
                     else if (idx == oPlace) s_nfpPlace = go.Option().CurrentListOptionIndex;
                     else if (idx == oOrder)
                     {
@@ -653,7 +834,28 @@ namespace opennest_commands
             }
         }
 
-        // Simple pick (sheets) — captures geometry + attributes too.
+        // A length above 0, with the last one as default. False = the user gave none.
+        private static bool GetLength(string prompt, ref double value)
+        {
+            var gn = new GetNumber();
+            gn.SetCommandPrompt(prompt);
+            gn.SetLowerLimit(0, true);
+            if (value > 0) gn.SetDefaultNumber(value);
+            if (gn.Get() != GetResult.Number) return false;
+            value = gn.Number();
+            return true;
+        }
+
+        // The sheet that was not drawn, below everything in the file but the objects that will be removed.
+        private static Curve SheetBySize(RhinoDoc doc, HashSet<Guid> leaving)
+        {
+            var box = BoundingBox.Empty;
+            foreach (var o in doc.Objects.Where(o => !leaving.Contains(o.Id))) box.Union(o.Geometry.GetBoundingBox(false));
+            double top = box.Min.Y - 0.1 * Math.Max(s_width, s_height);
+            return new Rectangle3d(Plane.WorldXY, new Interval(box.Min.X, box.Min.X + s_width), new Interval(top - s_height, top)).ToNurbsCurve();
+        }
+
+        // Simple pick (sheets) — captures geometry + attributes too. Empty when Enter was pressed without a pick, null when cancelled.
         private static List<Pick> SelectPicks(string prompt, bool preselect)
         {
             var go = new GetObject();
@@ -662,7 +864,8 @@ namespace opennest_commands
             go.SubObjectSelect = false;
             go.EnablePreSelect(preselect, true);
             go.EnablePostSelect(true);
-            go.GetMultiple(1, 0);
+            go.AcceptNothing(true);
+            if (go.GetMultiple(1, 0) == GetResult.Nothing) return new List<Pick>();
             if (go.CommandResult() != Result.Success) return null;
             var picks = new List<Pick>();
             for (int i = 0; i < go.ObjectCount; i++) { var pk = ToPick(go.Object(i)); if (pk != null) picks.Add(pk); }
@@ -676,7 +879,7 @@ namespace opennest_commands
             if (geom == null) return null;
             ObjectAttributes attr = null;
             try { var ro = oref.Object(); if (ro != null) attr = ro.Attributes.Duplicate(); } catch { }
-            return new Pick { Geom = geom, Attr = attr ?? new ObjectAttributes() };
+            return new Pick { Geom = geom, Attr = attr ?? new ObjectAttributes(), Id = oref.ObjectId };
         }
 
         // Outer outline and holes of a surface. A flat face with a curved edge gives its exact loops: BrepLoops only
@@ -756,9 +959,8 @@ namespace opennest_commands
         // Bake the frame of each USED sheet: one that holds the middle of a placed part. A sheet that took no part
         // is not drawn and not counted, wherever it lies; with no part placed the first sheet is drawn.
         // Returns the number of sheets drawn.
-        private static int AddSheetFrames(RhinoDoc doc, nest_sheets sheets, int layerIndex, List<BoundingBox> placedBoxes)
+        private static int AddSheetFrames(RhinoDoc doc, nest_sheets sheets, Func<ObjectAttributes> attributes, List<BoundingBox> placedBoxes)
         {
-            var at = new ObjectAttributes { LayerIndex = layerIndex };
             int used = 0, first = -1;
             for (int s = 0; s < sheets.sheets.Length; s++)
             {
@@ -767,12 +969,12 @@ namespace opennest_commands
                 if (first < 0) first = s;
                 if (!Holds(sh, placedBoxes)) continue;
                 used++;
-                foreach (var pl in sh) if (pl != null && pl.Count >= 2) doc.Objects.AddPolyline(pl, at);
+                foreach (var pl in sh) if (pl != null && pl.Count >= 2) doc.Objects.AddPolyline(pl, attributes());
             }
             if (used == 0 && first >= 0)
             {
                 used = 1;
-                foreach (var pl in sheets.sheets[first]) if (pl != null && pl.Count >= 2) doc.Objects.AddPolyline(pl, at);
+                foreach (var pl in sheets.sheets[first]) if (pl != null && pl.Count >= 2) doc.Objects.AddPolyline(pl, attributes());
             }
             return used;
         }

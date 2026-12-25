@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Grasshopper.Kernel;
 using Rhino.Geometry;
 
@@ -73,14 +74,14 @@ namespace opennest_2
                 // placement did not actually fit that sheet (usually a sheet SMALLER than the first one).
                 int demoted = nest.QAvailable ? Math.Min(nest.QDemoted, unplaced) : 0;
                 msgs.Add(Tuple.Create(GH_RuntimeMessageLevel.Warning,
-                    unplaced + " part(s) did not fit on the sheets you supplied and were laid out in a row to the "
+                    unplaced + " of " + nest.output_polygon_sheet_ids.Sum(ids => ids.Count) + " part(s) did not fit on the sheets and were laid out in a row to the "
                     + "RIGHT of them (Sheet Id = -1). "
                     + (demoted > 0
                         ? demoted + " of them did not fit the specific sheet the solver tried and were taken back off it"
                           + (nest.QCancelled ? " (the solve was stopped early — let it finish for a better layout). " : ". ")
                         : "")
-                    + "Add sheets (Copies on the Sheets component), enlarge them, "
-                    + "or remove parts. The solver never uses more sheets than you give it."));
+                    + (nest.SheetsCounted ? nest_lib.NestMessages.MoreSheets(true)
+                                          : "Use larger sheets, or set Fit to All parts if it is One sheet.")));
             }
 
             if (AllPartsAreRectangles(SolvedGeometry))

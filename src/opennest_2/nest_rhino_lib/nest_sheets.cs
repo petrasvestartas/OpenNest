@@ -31,11 +31,130 @@ namespace nest_rhino_lib
         // So many sheets at the start of the list are offcuts: each of them exists once.
         public int offcuts;
 
+        // ---- as many sheets as the parts need: the number of sheets was left empty ----
+        // `sheets` then holds the sheets once each. The solvers, which know the parts, call for_nest and get enough copies.
+
+        // What the sheets are made of. The lists are shared by copies and never changed.
+        private struct Pattern
+        {
+            public List<List<Polyline>> standing;     // `sheets` before the margin
+            public List<double> gap_xy;
+            public List<int> row_count;
+            public bool as_drawn;
+            public double margin;
+        }
+        private Pattern pattern;
+        public bool automatic { get { return pattern.standing != null; } }
+
+        // Sheets made by for_nest: the user did not count them, so only those with parts are shown. Index-aligned with sheets;
+        // null = none. unlikely: the parts will hardly get there, a preview leaves them out.
+        private bool[] spare, unlikely;
+        public bool is_spare(int sheet) { return spare != null && spare[sheet]; }
+        public bool is_unlikely(int sheet) { return unlikely != null && unlikely[sheet]; }
+        // The preview of a running solve shows the sheets before this one.
+        public void preview_until(int count) { unlikely = Enumerable.Range(0, sheets.Length).Select(i => i >= count).ToArray(); }
+        // False when the parts never run out of sheets.
+        public bool counted { get { return spare == null || !spare.Contains(true); } }
+
+        // So many sheets were given out when the number was left empty. Never less: further batches lie to the right of them.
+        private const int AT_LEAST = 100;
+
+        // as_drawn: the sheets stay where they are drawn. Otherwise several sheets stand in rows, beginning with the first.
+        public static nest_sheets as_many_as_needed(List<List<Polyline>> outlines, List<double> gap_xy, List<int> row_count, bool as_drawn = false)
+        {
+            List<double> gaps = gap_xy.Select(g => Math.Max(0, g)).ToList();
+            as_drawn = as_drawn && outlines.Count > 1 || outlines.Count >= AT_LEAST;
+            var made = new nest_sheets(outlines, gaps, row_count, as_drawn ? 0 : AT_LEAST, true);
+            made.sheets = made.sheets.Take(outlines.Count).ToArray();
+            made.pattern = new Pattern { standing = made.rings(), row_count = row_count, as_drawn = as_drawn,
+                                         gap_xy = new List<double> { gaps.Count == 0 ? 1 : gaps[0], gaps.Count == 0 ? 1 : gaps[1 % gaps.Count] } };
+            return made;
+        }
+
+        private List<List<Polyline>> rings() { return sheets.Select(s => s.Select(ring => new Polyline(ring)).ToList()).ToList(); }
+
+        // Numbers besides the outlines that change a nest, for the solvers that watch their input.
+        public IEnumerable<double> pattern_numbers()
+        {
+            if (!automatic) return new double[0];
+            return new double[] { -1, pattern.margin }.Concat(pattern.gap_xy).Concat(pattern.row_count.Select(r => (double)r));
+        }
+
+        // The sheets for one nest, or one entry for every branch of Sheets when batches are nested one by one: batch b uses
+        // branch b, further batches copies of the last. parts: one per branch of Geometry. strict: see PartOrder.
+        public static List<nest_sheets> for_nest(List<List<nest_sheets>> branches, List<nest_geo> parts, int batches, bool strict)
+        {
+            List<nest_geo> of_batch = parts.Where(p => p.boundary_sorted.Count > 0).ToList();
+            var made = branches.Select(branch => new List<nest_sheets>()).ToList();
+            var sources = new List<nest_sheets>();
+            var counts = new List<int>();
+            for (int b = 0; b < branches.Count; b++)
+                foreach (nest_sheets given in branches[b])
+                {
+                    nest_sheets own = given.duplicate();
+                    made[b].Add(own);
+                    if (!own.automatic) continue;
+                    IEnumerable<IEnumerable<nest_geo>> nests = batches < 2 ? new IEnumerable<nest_geo>[] { of_batch }
+                        : of_batch.Skip(b).Take(b + 1 < branches.Count ? 1 : of_batch.Count).Select(p => (IEnumerable<nest_geo>)new[] { p });
+                    counts.Add(own.sheets_for(nests, strict));
+                    sources.Add(own);
+                }
+            if (sources.Count > 0)
+            {
+                List<Polyline> kept = made.SelectMany(m => m).Where(s => !s.automatic && s.sheets != null).SelectMany(s => s.sheets).Where(s => s != null && s.Length > 0).Select(s => s[0]).ToList();
+                List<Vector3d>[] moves = OpenNestCore.CoreGeometry.sheet_places(kept,
+                    sources.Select((s, i) => new OpenNestCore.CoreNative.SheetSource
+                    {
+                        offcuts = s.offcuts, sheets = s.sheets.Length - s.offcuts, count = counts[i], as_drawn = s.pattern.as_drawn ? 1 : 0,
+                        gap_x = s.pattern.gap_xy[0], gap_y = s.pattern.gap_xy[1], row_count_count = s.pattern.row_count.Count, likely = s.expected
+                    }).ToArray(), sources.SelectMany(s => s.pattern.row_count), sources.SelectMany(s => s.pattern.standing).Select(s => s[0]));
+                for (int i = 0; i < sources.Count; i++) sources[i].repeat(moves[i]);
+            }
+            return batches < 2 ? new List<nest_sheets> { Merge(made.SelectMany(m => m)) } : made.Select(Merge).ToList();
+        }
+
+        // Enough sheets for each of these nests. Leaves the ones the parts will hardly need out of the preview.
+        private int sheets_for(IEnumerable<IEnumerable<nest_geo>> nests, bool strict)
+        {
+            int count = AT_LEAST;
+            expected = 1;
+            foreach (IEnumerable<nest_geo> nest in nests)
+            {
+                var boxes = new List<BoundingBox>();
+                var copies = new List<int>();
+                foreach (nest_geo geo in nest)
+                    for (int g = 0; g < geo.boundary_sorted.Count; g++)
+                    {
+                        int item = geo.geometry_sorted[g][0];
+                        boxes.Add(geo.boundary_sorted[g][0].Item2.BoundingBox);
+                        copies.Add(item >= 0 && item < geo.copies.Count ? geo.copies[item] : 1);
+                    }
+                count = Math.Max(count, OpenNestCore.CoreGeometry.sheet_supply(pattern.standing.Skip(offcuts).ToList(), pattern.margin, boxes, copies, strict, AT_LEAST, out int about));
+                expected = Math.Max(expected, about);
+            }
+            return count;
+        }
+        private int expected;
+
+        // The offcuts and the sheets, repeated in turn, each moved from where the component shows it.
+        private void repeat(List<Vector3d> moves)
+        {
+            int given = pattern.standing.Count - offcuts;
+            double margin = pattern.margin;
+            sheets = moves.Select((move, i) => pattern.standing[i < offcuts ? i : offcuts + (i - offcuts) % given]
+                .Select(ring => OpenNestCore.NestJob.Moved(ring, move)).ToArray()).ToArray();
+            spare = moves.Select((move, i) => i >= offcuts).ToArray();
+            preview_until(offcuts + expected);
+            pattern = new Pattern();
+            offset_sheet_boundary(margin);
+        }
+
         // Puts offcuts before the other sheets, in a row to the left of them, so the other sheets stay where they are.
         // One list per offcut: outline, holes. The solvers fill the sheets in the order of the list.
         public void put_offcuts_first(List<List<Polyline>> rests, double gap)
         {
             if (rests.Count == 0) return;
+            gap = automatic ? Math.Max(0, gap) : gap;
             BoundingBox all = BoundingBox.Empty;
             foreach (Polyline[] sheet in sheets) all.Union(sheet[0].BoundingBox);
             Point3d corner = sheets[0][0].BoundingBox.Min;
@@ -50,6 +169,16 @@ namespace nest_rhino_lib
             }
             sheets = placed.Concat(sheets).ToArray();
             offcuts += placed.Count;
+            if (automatic) pattern.standing = rings();
+        }
+
+        // The offcuts where they lie beside the sheets as drawn, when none of these can be used.
+        public static nest_sheets only_offcuts(List<List<Polyline>> drawn, List<List<Polyline>> offcuts, List<double> gap_xy)
+        {
+            var made = new nest_sheets(drawn, gap_xy, new List<int>(), drawn.Count);
+            made.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
+            made.without(Enumerable.Range(offcuts.Count, drawn.Count).ToList());
+            return made;
         }
 
         public double width = 2000;
@@ -75,11 +204,14 @@ namespace nest_rhino_lib
         {
             List<nest_sheets> copies = list.Where(s => s != null).Select(s => s.duplicate()).ToList();
             if (copies.Count < 2) return copies.FirstOrDefault();
-            IEnumerable<Polyline[]> usable(IEnumerable<Polyline[]> list_of_one) => list_of_one.Where(s => s != null && s.Length > 0);
-            var filled = copies.Where(s => s.sheets != null).ToList();
-            Polyline[][] first = filled.SelectMany(s => usable(s.sheets.Take(s.offcuts))).ToArray();
-            copies[0].sheets = first.Concat(filled.SelectMany(s => usable(s.sheets.Skip(s.offcuts)))).ToArray();
-            copies[0].offcuts = first.Length;
+            var all = copies.Where(s => s.sheets != null).SelectMany(s => s.sheets.Select((rings, i) =>
+                new { rings, offcut = i < s.offcuts, spare = s.is_spare(i), unlikely = s.is_unlikely(i) })).Where(s => s.rings != null && s.rings.Length > 0)
+                .OrderBy(s => s.offcut ? 0 : 1).ToList();                // offcuts first, else in the order given
+            copies[0].sheets = all.Select(s => s.rings).ToArray();
+            copies[0].spare = all.Select(s => s.spare).ToArray();
+            copies[0].unlikely = all.Select(s => s.unlikely).ToArray();
+            copies[0].offcuts = all.Count(s => s.offcut);
+            copies[0].pattern = new Pattern();
             return copies[0];
         }
 
@@ -106,7 +238,11 @@ namespace nest_rhino_lib
             return c;
         }
 
+        // The signature of version 2.109 and older, for plug-ins compiled against it.
         public nest_sheets(List<List<Polyline>> unsorted_polylines, List<double> gap_xy, List<int> row_count, int copies)
+            : this(unsorted_polylines, gap_xy, row_count, copies, false) { }
+
+        public nest_sheets(List<List<Polyline>> unsorted_polylines, List<double> gap_xy, List<int> row_count, int copies, bool clear = false)
         {
 
             //Check inputs
@@ -190,7 +326,7 @@ namespace nest_rhino_lib
 
             // Right edge of every sheet and top of its row, rows filled by cycling through row_count.
             double[] row_widths, row_heights;
-            OpenNestCore.CoreGeometry.sheet_grid(widths, heights, gap_xy_checked[0], row_count, sheets.Length,
+            OpenNestCore.CoreGeometry.sheet_grid(widths, heights, gap_xy_checked[0], row_count, sheets.Length, clear,
                                                  out row_widths, out row_heights);
 
             // Duplicate sheets until we have 100 sheets and move to the correct location
@@ -251,35 +387,96 @@ namespace nest_rhino_lib
             //this.array_y = 100;
         }
 
-        // Inward MARGIN on the NESTING container: each sheet's OUTER boundary shrinks by `margin` (parts keep a
-        // setback from the edge), each sheet HOLE grows by `margin` (keep-out regions get clearance). Reuses the
-        // same orientation-agnostic offset_closed_polyline as parts, but with its default SHARP/mitre corners
-        // (parts use round joins — see nest_geo.offset_nesting_boundary). On failure the original is kept.
-        // Rings the LAST offset_sheet_boundary call could NOT offset (left at their original size, so those
-        // sheets give parts no setback from the edge) and the number it attempted. Same reason as
-        // nest_geo.last_offset_failures: a failed offset here is a SILENT zero-gap, so callers warn on it.
-        public int last_offset_failures;
-        public int last_offset_rings;
+        // ---- a sheet less its margin: decided here for Grasshopper 1, Grasshopper 2 and the Rhino command ----
+        // The outline moves inwards by the margin and the holes grow by it, with sharp corners (parts get round ones, see
+        // nest_geo.offset_nesting_boundary). A sheet of which nothing is left, or with a hole that cannot be grown, is not
+        // used: at its full size parts would lie nearer to its edge than asked for.
+        public class margin_report
+        {
+            public int gone, holes, left;                       // sheets with nothing left, with such a hole, sheets that stay
+            public List<int> removed = new List<int>();         // their places in the list as it was
+            // What to tell the user, null when all sheets stay. With left == 0 it is an error.
+            public string text(string sheet, string margin, double distance)
+            {
+                if (removed.Count == 0) return null;
+                string told = gone == 0 ? "" : gone + " " + sheet + "(s) are too small for the " + margin + " of " + distance + ": nothing is left of them. ";
+                if (holes > 0) told += holes + " " + sheet + "(s) have a hole that could not be grown by the " + margin + " of " + distance + ". ";
+                return told + (left == 0 ? "No " + sheet + " is left to nest on." : "They are not used.");
+            }
+        }
+
+        // How one ring is moved: ring, distance (above 0), inwards. A test without Rhino puts the offset of the core here.
+        public static Func<Polyline, double, bool, Polyline> offset_ring = (ring, distance, inwards) =>
+            nest_geo.offset_closed_polyline(ring, distance, inwards, outline_input.tolerance());
+
+        // The rings of one sheet with the margin, null when the sheet cannot be used. The outline is the largest ring.
+        private static Polyline[] less_margin(IList<Polyline> rings, double margin, margin_report report)
+        {
+            int outer = 0;
+            for (int k = 1; k < rings.Count; k++)
+                if (rings[k] != null && (rings[outer] == null || rings[k].BoundingBox.Diagonal.Length > rings[outer].BoundingBox.Diagonal.Length)) outer = k;
+            var made = new Polyline[rings.Count];
+            bool hole = false;
+            for (int k = 0; k < rings.Count; k++)
+            {
+                Polyline off = rings[k] == null || rings[k].Count < 4 ? null : offset_ring(rings[k], Math.Abs(margin), k == outer == margin > 0);
+                if (off != null && off.Count >= 4) made[k] = off;
+                else if (margin < 0) made[k] = rings[k];        // not made larger: parts get less room, never more
+                else if (k == outer) { report.gone++; return null; }
+                else hole = true;
+            }
+            if (hole) report.holes++;
+            return hole ? null : made;
+        }
+
+        // Before the copies are made (Sheets and Sheets (Surfaces) of Grasshopper 1): the sheets that cannot be used leave the list.
+        public static margin_report less_margin(List<List<Polyline>> sheets, double margin)
+        {
+            var report = new margin_report();
+            for (int s = 0, place = 0; Math.Abs(margin) >= 1e-9 && s < sheets.Count; place++)
+            {
+                Polyline[] made = less_margin(sheets[s], margin, report);
+                if (made == null) { report.removed.Add(place); sheets.RemoveAt(s); }
+                else sheets[s++] = made.ToList();
+            }
+            report.left = sheets.Count;
+            return report;
+        }
+
+        // What the last offset_sheet_boundary left out.
+        public margin_report last_margin = new margin_report();
+        // The same as numbers, as in version 2.110 and older: sheets that could not take the margin, rings that were moved.
+        public int last_offset_failures, last_offset_rings;
 
         public void offset_sheet_boundary(double margin)
         {
-            this.last_offset_failures = 0;
-            this.last_offset_rings = 0;
+            last_margin = new margin_report { left = sheets.Length };
+            last_offset_failures = last_offset_rings = 0;
             if (System.Math.Abs(margin) < 1e-9) return;
-            double tol = outline_input.tolerance();
+            last_offset_rings = sheets.Sum(s => s?.Count() ?? 0);
+            if (automatic) pattern.margin += margin;
             for (int s = 0; s < this.sheets.Length; s++)
             {
                 if (this.sheets[s] == null) continue;
-                for (int j = 0; j < this.sheets[s].Length; j++)
-                {
-                    this.last_offset_rings++;
-                    if (this.sheets[s][j] == null || this.sheets[s][j].Count < 4) { this.last_offset_failures++; continue; }
-                    // sheet OUTER (j==0) shrinks (isHole=true); sheet HOLES (j>0) grow (isHole=false)
-                    Polyline off = nest_geo.offset_closed_polyline(this.sheets[s][j], margin, j == 0, tol);
-                    if (off != null && off.Count >= 4) this.sheets[s][j] = off;
-                    else this.last_offset_failures++;
-                }
+                Polyline[] made = less_margin(this.sheets[s], margin, last_margin);
+                if (made == null) last_margin.removed.Add(s); else this.sheets[s] = made;
             }
+            without(last_margin.removed);
+            last_margin.left = sheets.Length;
+            last_offset_failures = last_margin.gone + last_margin.holes;
+        }
+
+        // Takes these sheets out of the list. A caller that keeps the sheets as drawn beside the list does the same there.
+        public void without(ICollection<int> gone)
+        {
+            if (gone.Count == 0) return;
+            List<int> keep = Enumerable.Range(0, sheets.Length).Where(i => !gone.Contains(i)).ToList();
+            if (automatic) pattern.standing = keep.Where(i => i < pattern.standing.Count).Select(i => pattern.standing[i]).ToList();
+            sheets = keep.Select(i => sheets[i]).ToArray();
+            if (spare != null) spare = keep.Select(i => spare[i]).ToArray();
+            if (unlikely != null) unlikely = keep.Select(i => unlikely[i]).ToArray();
+            offcuts = keep.Count(i => i < offcuts);
+            if (automatic && pattern.standing.Count <= offcuts) pattern = new Pattern();        // no sheet to repeat
         }
 
     //    public nest_sheets(double width = 2000, double height = 100, double gap_x = 300, double gap_y = 300, int array_x = 2, int array_y = 10, string template = "")

@@ -26,13 +26,14 @@
     -->
     <NoWarn>NU1701;NETSDK1086;CA1416;CS0618;CS0168;CS0219;CS0162;CS0649;CS0169;CS0414;CS0728</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- Stays as it is: saved definitions and plug-ins compiled against OpenNest name it. Users see the file version. -->
+    <AssemblyVersion>2.12.0.0</AssemblyVersion>
+    <FileVersion>$(Version)</FileVersion>
     <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
   </PropertyGroup>
   
   <PropertyGroup>
     <!-- Specifies information for Assembly and Yak -->
-    <Version>1.0</Version>
     <Title>opennest_2</Title>
     <Company>opennest_2 Authors</Company>
     <Description>Description of opennest_2</Description>
@@ -69,7 +70,7 @@
          and NOTHING built from src/nest_physics_cpp/ ever reached a user - publish.yml's "Build
          nest_physics.dll" step produced an artefact no one consumed. -->
     <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../nest_physics_cpp/build/Release/nest_physics.dll') " SourceFiles="../nest_physics_cpp/build/Release/nest_physics.dll" DestinationFolder="$(TargetDir)" />
-    <!-- Copy the nfp_nest NFP/SvgNest solver DLL (Boost.Polygon GA) next to the .gha for component_nest2 -->
+    <!-- Copy the nfp_nest NFP/SvgNest solver DLL next to the .gha for component_nest2 -->
     <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../opennest_cpp/build/Release/nfp_nest.dll') " SourceFiles="../opennest_cpp/build/Release/nfp_nest.dll" DestinationFolder="$(TargetDir)" />
     <!-- Copy the nest_spectral 3D FFT solver DLL next to the .gha for OpenNest3DComponent -->
     <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../nest_spectral_cpp/build/Release/nest_spectral.dll') " SourceFiles="../nest_spectral_cpp/build/Release/nest_spectral.dll" DestinationFolder="$(TargetDir)" />

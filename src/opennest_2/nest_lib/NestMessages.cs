@@ -24,8 +24,9 @@ namespace nest_lib
             return "The nesting failed: " + e.Message;
         }
 
-        // Null when every part was placed.
-        public static string LeftOut(IEnumerable<IEnumerable<int>> sheetIds)
+        // Null when every part was placed. counted: the user gave the number of sheets (true), it was left empty and there
+        // were enough (false), or the interface has no such input (null).
+        public static string LeftOut(IEnumerable<IEnumerable<int>> sheetIds, bool? counted = null)
         {
             int parts = 0, leftOut = 0;
             if (sheetIds != null)
@@ -33,9 +34,17 @@ namespace nest_lib
                     foreach (int id in ids) { parts++; if (id < 0) leftOut++; }
             if (leftOut == 0) return null;
             return leftOut + " of " + parts + " part(s) were not placed (Sheet Id = -1). They fit on none of the sheets, or "
-                 + "there were not enough sheets. Add sheets (Copies on the Sheets component) or use larger ones. A part that is longer "
+                 + (counted == false ? "the solve was stopped early. Use larger sheets." : "there were not enough sheets. " + MoreSheets(counted)) + " A part that is longer "
                  + "than the sheet can still fit at an angle: leave Rotations on the Geometry component empty (0) for it, because a "
                  + "number there allows only those angles.";
+        }
+
+        // What to do when the sheets run out.
+        public static string MoreSheets(bool? counted)
+        {
+            return counted == true
+                ? "Leave the number of sheets empty (Copies on Sheets, Count on Sheets (Surfaces)) to get as many as needed, or use larger ones."
+                : "Add sheets or use larger ones.";
         }
 
         // Null when the branches of Sheets fit the batches; one branch of Sheets for all is fine.
@@ -57,6 +66,8 @@ namespace nest_lib
         // The wire is connected but carries something else, or nothing.
         public const string MissingInput = "Nothing to nest. Sheets needs the output of the Sheets component and Geometry "
             + "the output of the Geometry component; curves and surfaces cannot be connected directly.";
+
+        public const string Busy = "The solver is still busy with another nest. Try again when it has finished.";
 
         private static Exception Cause(Exception error)
         {

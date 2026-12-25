@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Rhino.Geometry;
 
 namespace OpenNestCore
@@ -74,20 +75,68 @@ namespace OpenNestCore
             return result;
         }
 
-        // Rows of sheets: right edge of every sheet, and the top of its row measured downwards.
+        // Rows of sheets: right edge of every sheet, and the top of its row measured downwards. clear: no row reaches up
+        // into the one above, whatever the heights.
         public static void sheet_grid(List<double> widths, List<double> heights, double gap_x, List<int> row_counts,
-                                      int count, out double[] right, out double[] down)
+                                      int count, bool clear, out double[] right, out double[] down)
         {
             right = new double[count];
             down = new double[count];
             if (count == 0) return;
-            Require(CoreNative.on_sheet_grid(widths.Count, widths.ToArray(), heights.ToArray(), gap_x,
-                                             row_counts.Count, row_counts.ToArray(), count, right, down));
+            Require(clear ? CoreNative.on_sheet_grid_clear(widths.Count, widths.ToArray(), heights.ToArray(), gap_x, row_counts.Count, row_counts.ToArray(), count, right, down)
+                          : CoreNative.on_sheet_grid(widths.Count, widths.ToArray(), heights.ToArray(), gap_x, row_counts.Count, row_counts.ToArray(), count, right, down));
+        }
+
+        // Moves that keep the sheets of several sources clear of each other, see on_sheet_places. kept: outlines that stay.
+        // outlines: of every source, offcuts first. One move for every offcut and every sheet wanted.
+        public static List<Vector3d>[] sheet_places(List<Polyline> kept, CoreNative.SheetSource[] sources, IEnumerable<int> row_counts, IEnumerable<Polyline> outlines)
+        {
+            var sizes = new List<int>();
+            var xy = new List<double>();
+            foreach (Polyline ring in kept.Concat(outlines))
+            {
+                int n = ring.Count > 1 && ring[0].DistanceTo(ring[ring.Count - 1]) < 1e-9 ? ring.Count - 1 : ring.Count;
+                sizes.Add(n);
+                xy.AddRange(FlattenXY(ring, n));
+            }
+            int[] rows = row_counts.ToArray(), rings = sizes.ToArray();
+            double[] points = xy.ToArray();
+            double[] moves = CoreNative.Buffer<double>(sources.Sum(s => s.offcuts + Math.Max(s.sheets, s.count)), 2, (max, room) =>
+                CoreNative.on_sheet_places(kept.Count, sources.Length, sources, rows, rings, points, max, room));
+            if (moves == null) throw new ArgumentException("The sheets have no usable outline.");
+            int at = 0;
+            return sources.Select(s => Enumerable.Range(0, s.offcuts + Math.Max(s.sheets, s.count))
+                .Select(_ => new Vector3d(moves[2 * at], moves[2 * at++ + 1], 0)).ToList()).ToArray();
         }
 
         // How often to repeat the user's sheets so that the parts are sure to fit. Bounding-box areas.
         public static int sheet_copies(double part_area, double sheet_area)
         { return CoreNative.on_sheet_copies(part_area, sheet_area); }
+
+        // How many sheets to offer so that the parts never run out of them, the given ones repeated in turn. A sheet is its
+        // outline and holes, `margin` still to come off at every edge. expected: about so many will hold the parts.
+        public static int sheet_supply(IList<List<Polyline>> sheets, double margin, IList<BoundingBox> parts, IList<int> copies,
+                                       bool strict, int at_least, out int expected)
+        {
+            double[] boxes(IEnumerable<BoundingBox> all, double less) => all.SelectMany(b => new[] { b.Max.X - b.Min.X - less, b.Max.Y - b.Min.Y - less }).ToArray();
+            double[] fill = sheets.Select(s =>
+            {
+                BoundingBox box = s[0].BoundingBox;
+                return Math.Max(0, area(s[0]) - s.Skip(1).Sum(area)) / Math.Max(1e-300, (box.Max.X - box.Min.X) * (box.Max.Y - box.Min.Y));
+            }).ToArray();
+            return Require(CoreNative.on_sheet_supply(sheets.Count, boxes(sheets.Select(s => s[0].BoundingBox), 2 * margin), fill, parts.Count,
+                                                      boxes(parts, 0), copies.ToArray(), strict ? 1 : 0, at_least, out expected));
+        }
+
+        // OpenNest1 repeats the sheets it gets as often as this. expected: sheets that will hold the parts, for the preview.
+        public static int sheet_rounds(List<List<Polyline>> sheets, List<BoundingBox> parts, bool strict, out int expected)
+        {
+            double box_area(BoundingBox b) => (b.Max.X - b.Min.X) * (b.Max.Y - b.Min.Y);
+            int rounds = sheet_copies((strict ? 2 : 1) * parts.Sum(box_area), sheets.Sum(s => box_area(s[0].BoundingBox)));
+            int enough = sheet_supply(sheets, 0, parts, parts.Select(p => 1).ToList(), strict, rounds * sheets.Count, out expected);
+            expected = Math.Max(expected, rounds * sheets.Count);
+            return Math.Max(rounds, (enough + sheets.Count - 1) / sheets.Count);
+        }
 
         // Moves that line unplaced parts up in a row to the right of all sheets.
         public static List<Vector3d> overflow_row(BoundingBox sheets, List<BoundingBox> parts)

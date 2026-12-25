@@ -1,0 +1,336 @@
+# C functions and structs, written by consistency_test.py --write. Lines are added, never changed or removed.
+nfp_nest: int nfp_nest(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_quantities, const int* part_rotations, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, int sheet_count, const int* sheet_vertex_counts, const double* sheet_xy, const int* sheet_hole_counts, const int* sheet_hole_vertex_counts, const double* sheet_hole_xy, const NfpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_part_index, int* out_n_sheets, double* out_fitness)
+nfp_nest: int nfp_nest_ex(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_quantities, const int* part_rotations, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, int sheet_count, const int* sheet_vertex_counts, const double* sheet_xy, const int* sheet_hole_counts, const int* sheet_hole_vertex_counts, const double* sheet_hole_xy, const NfpParams* params, const NfpOptions* options, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_part_index, int* out_n_sheets, double* out_fitness)
+nfp_nest: int nfp_pack(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_quantities, int columns, double gap_x, double gap_y, double max_width, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id)
+nfp_nest: int nfp_offset_polygon(int vertex_count, const double* xy, double delta, double miter_limit, int max_out_vertices, double* out_xy)
+nfp_nest: int nfp_text_to_polylines(const char* text, double height, int font, double spacing, int max_strokes, int* out_stroke_vertex_counts, int max_points, double* out_xy, int* out_total_points)
+nfp_nest: void nfp_cancel()
+nfp_nest: void nfp_cancel_reset()
+nfp_nest: long long nfp_progress()
+nfp_nest: double nfp_fitness()
+nfp_nest: int nfp_poll_layout(int instance_count, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_part_index, int* out_n_sheets)
+nfp_nest: int on_core_version()
+nfp_nest: double on_ring_area(int n, const double* xy)
+nfp_nest: int on_convex_hull(int n, const double* xyz, int max_out, int* order)
+nfp_nest: double on_offset_grid_step(int n, const double* xy, double distance)
+nfp_nest: int on_offset_ring(int n, const double* xy, double distance, int shrink, double round_sagitta, int max_out, double* out_xy)
+nfp_nest: double on_round_sagitta(double distance, double units_per_mm)
+nfp_nest: int on_clearance_ring(int n, const double* xy, double distance, int shrink, double excess, int max_out, double* out_xy)
+nfp_nest: int on_rdp_ring(int n, const double* xy, double eps, const unsigned char* locked, int max_out, int* keep)
+nfp_nest: double on_ring_distance(int n, const double* xy, double px, double py, double* edge_len)
+nfp_nest: void on_sampling_settings(int coarse, on_sampling* out)
+nfp_nest: double on_sagitta_budget(double seg_diag, double ring_diag, double seg_fraction, double ring_fraction, double tol)
+nfp_nest: int on_divisions_for_turn(double turn_angle, double step_angle, int cap)
+nfp_nest: double on_worst_sagitta(on_curve_point at, void* user, int count, const double* ts, double t_end, int probes)
+nfp_nest: int on_divisions_for_sagitta(on_curve_point at, on_curve_divide divide, void* user, int n0, int cap, double dev_tol, double t_end, int probes)
+nfp_nest: double on_max_escape(int n, const double* xy, on_curve_point at, void* user, int seed_count, const double* seeds, int outside, int probes_per_chord, int budget, int* out_probes)
+nfp_nest: int on_simplify_outline(int n, const double* xy, double amount, int max_out, double* out_xy, double* out_offset)
+nfp_nest: int on_inscribed_circle(int outline_count, const int* point_counts, const double* xyz, double scale, double* out)
+nfp_nest: int on_frame_keepouts(int n, const double* xy, int max_out, int* out_counts, double* out_xy)
+nfp_nest: int on_sheet_grid(int source_count, const double* widths, const double* heights, double gap_x, int row_count_count, const int* row_counts, int count, double* out_dx, double* out_dy)
+nfp_nest: int on_sheet_copies(double part_area, double sheet_area)
+nfp_nest: int on_sheet_supply(int sheet_count, const double* sheet_boxes, const double* sheet_fill, int part_count, const double* part_boxes, const int* copies, int strict, int at_least, int* out_expected)
+nfp_nest: int on_sheet_grid_clear(int source_count, const double* widths, const double* heights, double gap_x, int row_count_count, const int* row_counts, int count, double* out_dx, double* out_dy)
+nfp_nest: int on_sheet_places(int kept, int source_count, const on_sheet_source* sources, const int* row_counts, const int* ring_sizes, const double* xy, int max_out, double* out_moves)
+nfp_nest: int on_sheets_as_needed(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, const int* open, const double* gaps, double margin, int part_count, const double* part_boxes, const int* copies, int strict, int max_out, int* out_sheets, double* out_moves)
+nfp_nest: int on_usable_sheets(int sheet_count, const int* ring_counts, const int* ring_sizes, const double* xy, double margin, int* out_problem)
+nfp_nest: int on_overflow_row(const double* sheets_box, int count, const double* part_boxes, double* out_moves)
+nfp_nest: int on_slit_cuts(double p0, double p1, double q0, double q1, int* out_cut_p, int* out_cut_q)
+nfp_nest: int on_oriented_box(int n, const double* xyz, const double* plane, int plane_ok, double* out_xyz)
+nfp_nest: int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt, int shuffles, int max_bins, int* out_bin, double* out_placed)
+nfp_nest: on_nest* on_nest_create()
+nfp_nest: void on_nest_destroy(on_nest* job)
+nfp_nest: const char* on_nest_error(on_nest* job)
+nfp_nest: int on_batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch, int* out_local)
+nfp_nest: int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz)
+nfp_nest: int on_nest_add_spare_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz)
+nfp_nest: int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies, int rotations, int rank)
+nfp_nest: int on_nest_solve_nfp(on_nest* job, const on_nfp_settings* settings)
+nfp_nest: void on_nest_stop(on_nest* job)
+nfp_nest: int on_nest_progress(on_nest* job, int* batch, int* attempt, long long* generation, double* fitness)
+nfp_nest: int on_nest_live(on_nest* job, int max_out, int* out_group, on_placement* out_at)
+nfp_nest: int on_nest_result(on_nest* job, int max_out, int* out_group, int* out_sheet, on_placement* out_at)
+nfp_nest: int on_nest_result_sheets(on_nest* job, int max_out, int* out_set_index)
+nfp_nest: int on_nest_result_batches(on_nest* job, int max_out, int* out_batch)
+nfp_nest: double on_nest_batch_shift(on_nest* job, int batch)
+nfp_nest: int on_nest_batch_rows(on_nest* job, int rows)
+nfp_nest: int on_nest_batch_move(on_nest* job, int batch, double* out_xy)
+nfp_nest: double on_nest_fitness(on_nest* job)
+nfp_nest: int on_nest_flatten(on_nest* job, int batch, on_flat* out)
+nfp_nest: int on_nest_place(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, int max_out, int* out_group, on_placement* out_at)
+nfp_nest: int on_nest_set_result(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, int sheets_used)
+nfp_nest: int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings, double seconds)
+nfp_nest: int on_nest_assemble(on_nest* job)
+nfp_nest: int on_nest_constructive(on_nest* job, int angle_count, const double* degrees, int mirror, int max_sheets, on_constructive_input* out)
+nfp_nest: int on_nest_place_constructive(on_nest* job, int group, int sheet, double tx, double ty, double angle, int mirrored, on_placement* out)
+nfp_nest: int on_nest_constructive_batch(on_nest* job, int batch, const on_constructive_settings* settings, on_constructive_batch* out)
+nfp_nest: int on_nest_constructive_run(on_nest* job, int batch, const on_constructive_settings* settings, on_constructive_batch* out)
+nfp_nest: int on_nest_set_run(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored)
+nfp_nest: int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored, int max_out, int* out_group, on_placement* out_at)
+nfp_nest: int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored, int sheets_used)
+nfp_nest: int on_cut_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets, double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources, int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report)
+nfp_nest: int on_place_labels(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* kinds, const double* text_boxes, double height, double min_height, on_label* out, double* out_heights)
+nfp_nest: int on_move_label(const on_label* label, const on_placement* move, on_label* out)
+nfp_nest: int on_labels_beside(int part_count, const int* line_counts, const int* sizes, const double* xy, int label_count, const int* label_parts, const double* text_boxes, on_label* labels)
+nfp_nest: int on_sheets_of_rings(int count, const int* sizes, const double* xy, int* out_sheet)
+nfp_nest: int on_nest_report(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* part_sheets, int sheet_count, const int* sheet_line_counts, const int* sheet_sizes, const double* sheet_xy, int cut_count, const int* cut_sizes, const double* cut_xy, on_sheet_report* out, int* out_sheets, on_sheet_report* total)
+nfp_nest: int on_sheet_rest(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* part_sheets, int sheet_count, const int* sheet_line_counts, const int* sheet_sizes, const double* sheet_xy, double smallest, double gap, int max_out, int* out_sizes, double* out_xy)
+nfp_nest: int on_report_text(int kind, int sheet_count, const on_sheet_report* sheets, int part_count, const int* part_groups, const int* part_sheets, int group_count, const char* names, int first_sheet, int max_out, char* out)
+nfp_nest: on_plates* on_plates_create(int solid_count, const int* face_counts, const int* face_planar, const int* loop_counts, const int* loop_sizes, const double* loop_xyz, const int* normal_counts, const double* normal_points, const double* normals, const int* kinds, double tolerance, double equal, int turn, double x, double y, double gap)
+nfp_nest: void on_plates_destroy(on_plates* plates)
+nfp_nest: int on_plates_counts(const on_plates* plates, int* out4)
+nfp_nest: int on_plates_solids(const on_plates* plates, int* out_state, int* out_part, double* out_thickness, double* out_moves)
+nfp_nest: int on_plates_parts(const on_plates* plates, int* out_groups, int* out_twins, int* out_ring_counts, int* out_ring_sizes, int* out_ring_faces, int* out_ring_loops, double* out_xy, double* out_group_thickness)
+nfp_nest: int on_tidy_layout(int group_count, const int* group_ring_counts, const int* ring_sizes, const double* xy, const int* group_rotations, int sheet_count, const int* sheet_ring_counts, const int* sheet_ring_sizes, const double* sheet_xy, int copy_count, const int* copy_groups, const int* copy_sheets, const int* copy_mirrored, double* angle, double* tx, double* ty, const on_tidy_settings* settings, on_tidy_report* report)
+nfp_nest: int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report)
+nfp_nest: int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap, int max_points, double* out_xy, double* out8)
+nfp_nest: on_unroll* on_unroll_create(int face_count, const int* degrees, const int* counts, const double* knots, const double* control_points, const int* loop_counts, const int* loop_sizes, const double* loop_points, int joint_count, const int* joints, int carried_count, const int* carried_faces, const int* carried_sizes, const double* carried_xyz, const on_unroll_settings* settings)
+nfp_nest: void on_unroll_destroy(on_unroll* unrolled)
+nfp_nest: int on_unroll_counts(const on_unroll* unrolled, int* out5)
+nfp_nest: int on_unroll_faces(const on_unroll* unrolled, on_unroll_face* out)
+nfp_nest: int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int* out_kinds, int* out_faces, int* out_sizes, double* out_xy)
+nfp_nest: int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* out_xy)
+nfp_nest: int on_unroll_carried_all(const on_unroll* unrolled, int* out_sizes, double* out_xy)
+nest_physics: int np_nest(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
+nest_physics: int np_nest_warm_one(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_present, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
+nest_physics: int np_nest_multi(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_sheet, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, int flags, int legs, const char* checkpoint_path, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets, double* state_tx, double* state_ty, double* state_angle, int* state_sheet)
+nest_physics: int np_nest_prio(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* part_priority, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
+nest_physics: int np_last_prio(int* out_mandatory, int* out_mandatory_missing, double* out_placed_area, double* out_offered_area, int* out_retries)
+nest_physics: int np_last_quality(int* out_overlap_pairs, int* out_out_of_bounds, int* out_unplaced, int* out_cancelled, int* out_demoted)
+nest_physics: void np_cancel()
+nest_physics: void np_cancel_reset()
+nest_physics: long long np_progress()
+nest_physics: int np_poll_layout(int part_count, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
+nest_constructive: const char* nc_version()
+nest_constructive: const char* nc_last_error()
+nest_constructive: void nc_cancel()
+nest_constructive: int nc_solve(const double* xy, int point_count, const int* ring_starts, const int* ring_sizes, const int* ring_parts, const int* ring_holes, int ring_count, const int* quantities, const int* mirror_flags, int part_count, const double* angles, const int* angle_starts, const int* angle_counts, int angle_count, double width, double height, const NcParams* params, NcPlacement* output, int capacity, NcStats* stats)
+nest_constructive: int nc_poll(NcPlacement* output, int capacity, NcStats* stats)
+nest_spectral: int nest_spectral(int part_count, const int* part_vertex_counts, const double* part_xyz, const int* part_tri_counts, const int* part_tris, const int* part_quantities, double container_x, double container_y, double container_z, const NsParams* params, double* out_tx, double* out_ty, double* out_tz, double* out_rot, int* out_container_id, int* out_part_index, int* out_n_containers, int* out_used_gpu)
+callback on_curve_point: int (void* user, double t, double* x, double* y)
+callback on_curve_divide: int (void* user, int n, double* ts)
+struct NfpParams: int placementType
+struct NfpParams: int rotations
+struct NfpParams: int mutationRate
+struct NfpParams: int populationSize
+struct NfpParams: int seed
+struct NfpParams: double curveTolerance
+struct NfpParams: double clipperScale
+struct NfpParams: double spacing
+struct NfpParams: double sheetSpacing
+struct NfpParams: double rotationLimit
+struct NfpParams: int useHoles
+struct NfpParams: int exploreConcave
+struct NfpParams: int clipByHull
+struct NfpParams: int clipByRects
+struct NfpParams: int simplify
+struct NfpParams: int mode
+struct NfpParams: int generations
+struct NfpParams: int numSeeds
+struct NfpParams: int useParallel
+struct NfpParams: double timeBudgetSecs
+struct NfpParams: int maxSheets
+struct NfpParams: int edgeSamples
+struct NfpParams: int compactionPasses
+struct NfpParams: int tryAllRotations
+struct NfpParams: int exactNfp
+struct NfpParams: int stagnationGens
+struct NfpParams: int exactVoids
+struct NfpParams: int smartRotations
+struct NfpParams: double rotationTiltDeg
+struct NfpOptions: int structSize
+struct NfpOptions: int inputOrder
+struct NfpOptions: int simplifiedSearch
+struct NfpOptions: int extendedSearch
+struct NfpOptions: int skipHoles
+struct NfpOptions: int tidy
+struct NfpOptions: int blocks
+struct NfpOptions: int thinOutlines
+struct NfpOptions: int exactFit
+struct on_sampling: double step_angle
+struct on_sampling: double sagitta_fraction
+struct on_sampling: double chord_fraction_of_ring
+struct on_sampling: double allowance_safety
+struct on_sampling: int max_divisions
+struct on_sampling: int sagitta_probes
+struct on_sampling: int escape_probes_per_chord
+struct on_sampling: int escape_seed_intervals
+struct on_sheet_source: int offcuts
+struct on_sheet_source: int sheets
+struct on_sheet_source: int count
+struct on_sheet_source: int as_drawn
+struct on_sheet_source: double gap_x
+struct on_sheet_source: double gap_y
+struct on_sheet_source: int row_count_count
+struct on_sheet_source: int likely
+struct on_placement: double m00
+struct on_placement: double m01
+struct on_placement: double m10
+struct on_placement: double m11
+struct on_placement: double tx
+struct on_placement: double ty
+struct on_placement: double tz
+struct on_nfp_settings: int struct_size
+struct on_nfp_settings: int rotations
+struct on_nfp_settings: int placement
+struct on_nfp_settings: int seed
+struct on_nfp_settings: int mutation
+struct on_nfp_settings: int population
+struct on_nfp_settings: int generations
+struct on_nfp_settings: int attempts
+struct on_nfp_settings: int all_rotations
+struct on_nfp_settings: int exact_nfp
+struct on_nfp_settings: int use_holes
+struct on_nfp_settings: int simplify
+struct on_nfp_settings: int input_order
+struct on_nfp_settings: int tidy
+struct on_nfp_settings: double spacing
+struct on_nfp_settings: double curve_tolerance
+struct on_nfp_settings: double rotation_limit
+struct on_flat: int part_count
+struct on_flat: int sheet_count
+struct on_flat: const int* part_sizes
+struct on_flat: const double* part_xy
+struct on_flat: const int* part_rotations
+struct on_flat: const int* sheet_sizes
+struct on_flat: const double* sheet_xy
+struct on_flat: const int* sheet_hole_counts
+struct on_flat: const int* sheet_hole_sizes
+struct on_flat: const double* sheet_hole_xy
+struct on_flat: const int* part_hole_counts
+struct on_flat: const int* part_hole_sizes
+struct on_flat: const double* part_hole_xy
+struct on_constructive_input: int point_count
+struct on_constructive_input: int ring_count
+struct on_constructive_input: int group_count
+struct on_constructive_input: int angle_count
+struct on_constructive_input: int sheet_limit
+struct on_constructive_input: int reserved
+struct on_constructive_input: double width
+struct on_constructive_input: double height
+struct on_constructive_input: const double* xy
+struct on_constructive_input: const int* ring_starts
+struct on_constructive_input: const int* ring_sizes
+struct on_constructive_input: const int* ring_groups
+struct on_constructive_input: const int* ring_holes
+struct on_constructive_input: const int* quantities
+struct on_constructive_input: const int* mirrors
+struct on_constructive_input: const double* angles
+struct on_constructive_input: const int* angle_starts
+struct on_constructive_input: const int* angle_counts
+struct on_constructive_settings: int struct_size
+struct on_constructive_settings: int rotations
+struct on_constructive_settings: int mirror
+struct on_constructive_settings: int use_holes
+struct on_constructive_settings: int extra_angles
+struct on_constructive_settings: int input_order
+struct on_constructive_batch: on_constructive_input input
+struct on_constructive_batch: int copy_count
+struct on_constructive_batch: int reserved
+struct on_constructive_batch: double scan_step
+struct on_constructive_batch: double scale
+struct on_cut_report: double length_before
+struct on_cut_report: double length_after
+struct on_cut_report: double sheet_edge
+struct on_cut_report: double travel
+struct on_cut_report: double tolerance
+struct on_cut_report: int starts_before
+struct on_cut_report: int lines
+struct on_cut_report: int points
+struct on_cut_report: int shared
+struct on_label: double x
+struct on_label: double y
+struct on_label: double dx
+struct on_label: double dy
+struct on_label: double height
+struct on_label: int state
+struct on_label: int reserved
+struct on_sheet_report: double width
+struct on_sheet_report: double height
+struct on_sheet_report: double area
+struct on_sheet_report: double part_area
+struct on_sheet_report: double free_x
+struct on_sheet_report: double free_y
+struct on_sheet_report: double free_width
+struct on_sheet_report: double free_height
+struct on_sheet_report: double cut_length
+struct on_sheet_report: int parts
+struct on_sheet_report: int starts
+struct on_tidy_settings: int struct_size
+struct on_tidy_settings: int passes
+struct on_tidy_settings: int pairs
+struct on_tidy_settings: int reserved
+struct on_tidy_settings: double gap
+struct on_tidy_settings: double edge_gap
+struct on_tidy_settings: double tolerance
+struct on_tidy_settings: double work
+struct on_tidy_report: double contact_before
+struct on_tidy_report: double contact_after
+struct on_tidy_report: int moved
+struct on_tidy_report: int paired
+struct on_unroll_settings: int struct_size
+struct on_unroll_settings: int separate
+struct on_unroll_settings: int rulings
+struct on_unroll_settings: int reserved
+struct on_unroll_settings: double tolerance
+struct on_unroll_settings: double join_tolerance
+struct on_unroll_settings: double curvature_limit
+struct on_unroll_settings: double gap
+struct on_unroll_face: int state
+struct on_unroll_face: int part
+struct on_unroll_face: double size
+struct on_unroll_face: double area
+struct on_unroll_face: double total_curvature
+struct on_unroll_face: double ruling_bend
+struct on_unroll_face: double closure
+struct on_unroll_face: double length_error
+struct on_unroll_face: double area_error
+struct NpParams: int num_rotations
+struct NpParams: double spacing
+struct NpParams: double simplify_tolerance
+struct NpParams: int seed
+struct NpParams: double time_budget_secs
+struct NpParams: long long iter_budget
+struct NpParams: int iter_mode
+struct NpParams: int max_sheets
+struct NpParams: int n_starts
+struct NpParams: int part_holes_mode
+struct NpParams: int pole_max
+struct NpParams: int final_compact
+struct NpParams: int fit_mode
+struct NpParams: int n_threads
+struct NcParams: int struct_size
+struct NcParams: int max_sheets
+struct NcParams: int beam_width
+struct NcParams: int branch_parts
+struct NcParams: int position_limit
+struct NcParams: int restarts
+struct NcParams: int workers
+struct NcParams: int seed
+struct NcParams: int rotations
+struct NcParams: int flags
+struct NcParams: double time_limit
+struct NcParams: double scan_step
+struct NcParams: double scale
+struct NcPlacement: int part
+struct NcPlacement: int copy
+struct NcPlacement: int sheet
+struct NcPlacement: int mirrored
+struct NcPlacement: double tx
+struct NcPlacement: double ty
+struct NcPlacement: double angle
+struct NcStats: int struct_size
+struct NcStats: int placed
+struct NcStats: int requested
+struct NcStats: int sheets
+struct NcStats: int iterations
+struct NcStats: int cancelled
+struct NcStats: int64_t nfp_hits
+struct NcStats: int64_t nfp_misses
+struct NcStats: double elapsed
+struct NsParams: int voxel_resolution
+struct NsParams: int num_orientations
+struct NsParams: double height_penalty
+struct NsParams: int sort_by_volume
+struct NsParams: int threads
+struct NsParams: double clearance

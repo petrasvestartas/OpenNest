@@ -111,7 +111,7 @@ namespace opennest_2
             DA.GetData(1, ref simplify_parameter);
             DA.GetData(2, ref compute_convex_hull);
             double offset_distance = 0;
-            DA.GetData(4, ref offset_distance);
+            SavedInputs.Get(this, DA, "Offset", ref offset_distance);
 
             var simplify_parameters = new List<double>{simplify_parameter};
             if (compute_convex_hull)
@@ -143,12 +143,12 @@ namespace opennest_2
             var attrTrees = new List<GH_Structure<IGH_GeometricGoo>>();
             var attrPorts = new List<int>();
             int attrPortCount = 0;
-            for (int ai = 5; ai < Params.Input.Count; ai++)
+            for (int ai = 4; ai < Params.Input.Count; ai++)
             {
                 if (!Params.Input[ai].Name.StartsWith("Attributes")) continue;   // skip Rotations / legacy ports
                 int portIdx = attrPortCount++;                                    // base = 0, Attributes 2 = 1, ...
-                GH_Structure<IGH_GeometricGoo> t;
-                if (DA.GetDataTree(ai, out t) && t != null && t.DataCount > 0) { attrTrees.Add(t); attrPorts.Add(portIdx); }
+                GH_Structure<IGH_GeometricGoo> t = SavedInputs.Tree(this, ai);
+                if (t.DataCount > 0) { attrTrees.Add(t); attrPorts.Add(portIdx); }
             }
             if (attrPortCount < 1) attrPortCount = 1;
 

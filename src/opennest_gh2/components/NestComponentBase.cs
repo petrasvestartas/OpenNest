@@ -37,6 +37,7 @@ namespace opennest_gh2.components
         private CancellationTokenSource _cancel;
         private bool _discard;              // Run was switched off during the solve
         private bool _ranBefore;            // Run was true the last time
+        private readonly object _pass = new object();
         private Exception _failure;
         private Layout _layout;             // the last result, given out again whenever Grasshopper asks
         private readonly NestPreview _preview = new NestPreview();
@@ -152,7 +153,25 @@ namespace opennest_gh2.components
                 access.AddError("Too many inputs", "Budget, Options and Run take one branch. In a component from an older file also Sheets and Geometry: put a new one in its place to nest several branches.");
                 return;
             }
+            // Two solutions can overlap, on threads of their own: one pass after the other, or both would start the solve.
+            // Nothing in it waits for the UI thread, which may be waiting here.
+            try { lock (_pass) Pass(access); }
+            finally
+            {
+                // A newer solution cut this one off: the outputs may be set in part only, and nobody else asks for the rest.
+                // Not when the user stopped it: then there is no newer one.
+                Solution cut = access.Solution;
+                if (cut.Token.IsCancellationRequested)
+                    RhinoApp.InvokeOnUiThread((Action)(() =>
+                    {
+                        if (_layout != null && SolutionServer.EnableSolutions && IsOnCanvas() && Document.Solution.State.RelevantId > cut.Id)
+                            Document.Solution.DelayedExpire(this);
+                    }));
+            }
+        }
 
+        private void Pass(IDataAccess access)
+        {
             access.GetItem(RUN, out bool run);
             if (!run)
             {
@@ -195,7 +214,7 @@ namespace opennest_gh2.components
             var inputs = new Inputs { Geometry = parts.Count == 1 ? parts[0] : nest_geo.Merge(parts) };
             if (Choice(options, "batch") != 0) inputs.Batches = OpenNestCore.NestJob.BatchRanges(parts, out inputs.Batch, out inputs.Local);
             if (inputs.Batches < 2) { inputs.Batches = 0; inputs.Batch = inputs.Local = null; }
-            inputs.Sheets = inputs.Batches > 0 ? sheets.Select(nest_sheets.Merge).ToList() : new List<nest_sheets> { nest_sheets.Merge(sheets.SelectMany(b => b)) };
+            inputs.Sheets = nest_sheets.for_nest(sheets, parts, inputs.Batches, NestOptionCatalog.Strict(options));
             string note = nest_lib.NestMessages.Branches(inputs.Batches, sheets.Count, inputs.Geometry.by_thickness);
             if (note != null) access.AddWarning("Branches", note);
             note = nest_lib.NestMessages.OffcutsTwice(inputs.Batches, sheets.Count, inputs.Sheets.LastOrDefault()?.offcuts ?? 0);
@@ -265,7 +284,8 @@ namespace opennest_gh2.components
                 catch (Exception e) { _failure = e; }
             }
             if (_failure == null) { _preview.ShowResult(_layout.Sheets.Concat(_layout.Borders.AllItems).ToList()); return; }
-            RhinoApp.WriteLine(_failure.ToString());
+            string failure = _failure.ToString();
+            RhinoApp.InvokeOnUiThread((Action)(() => RhinoApp.WriteLine(failure)));
             _preview.Stop();
         }
 
@@ -337,7 +357,7 @@ namespace opennest_gh2.components
                 Transforms = NestGh2Util.ByPath(moves),
                 SheetIds = NestGh2Util.ByPath(ids),
                 Attributes = NestGh2Util.ByPath(attributes),
-                LeftOut = nest_lib.NestMessages.LeftOut(sheetIds)
+                LeftOut = nest_lib.NestMessages.LeftOut(sheetIds, inputs.Sheets.Any(s => s.counted))
             };
         }
 

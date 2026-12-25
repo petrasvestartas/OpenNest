@@ -20,7 +20,7 @@ namespace opennest_2
         // spacing parameter is still emitted as a fixed 0 in BuildOptionStrings to keep the indices intact.
         public static List<NestOption> OpenNest2() => new List<NestOption>
         {
-            NestOption.Number("num_of_rotations", "Rotations", 4, 1, 3600, 0, "Orientations each part may try (360/n). Default 4 = faster; raise it (e.g. 8) for tighter packing."),
+            NestOption.Number("num_of_rotations", "Rotations", 4, 1, 3600, 0, "Orientations each part may try (360/n). Default 4 = faster; raise it (e.g. 8) for tighter packing. Above 1 the directions of a part's own edges are tried as well. 1 = parts are not turned."),
             NestOption.Choice("placement_type", "Packing", new[] { "Box", "Gravity", "Squeeze", "Bottom Left" }, new[] { "0", "1", "2", "3" }, 1, "How parts are pulled together. Box = smallest bounding rectangle; Gravity = compact towards one side; Squeeze = smallest convex hull. Bottom Left = every part as far left as possible, then as low as possible."),
             NestOption.Number("seed", "Seed", 30, 0, 100000, 0, "Random seed (same seed = same result)."),
             NestOption.Number("mutation", "Mutation", 10, 0, 100, 0, "GA mutation rate."),
@@ -70,6 +70,8 @@ namespace opennest_2
 
         // Value of a number row, and the number a choice row stands for.
         public static double Number(List<NestOption> options, string key) => options.Find(o => o.Key == key).Value;
+        // Input Order is Strict; OpenNestCollision has no such option.
+        public static bool Strict(List<NestOption> options) => options.Exists(o => o.Key == "input_order") && Token(options, "input_order") == (int)PartOrder.Strict;
         public static int Token(List<NestOption> options, string key)
         {
             NestOption option = options.Find(o => o.Key == key);

@@ -168,13 +168,51 @@ swim 1.04 to 0.98, shirts 0.91 to 0.90. Part preparation on mix: 26 % to 15 % of
 mostly `Polygon::create`, which searches the widest inner circle of every intermediate outline of the
 simplification (7.5 %); making that search lazy touches every user of `poi`.
 
+## Direct tests before the quadtree, 2026-12-24
+
+Layouts byte-identical: 22 jobs x 3 seeds with 1 worker, 8 jobs x 2 seeds with 3 workers on 3 threads, 4 jobs with
+3 workers on 1 thread; strips, sheets, holes, modes 0, 2 and 3. Processor time, old and new in turn on one core, load 32:
+
+| Job | Before | After | Ratio | Job | Before | After | Ratio |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| albano | 3.40 | 1.84 | 0.55 | swim, 4 holes | 2.53 | 1.74 | 0.70 |
+| jakobs1 | 3.76 | 2.12 | 0.54 | swim, free rotation | 4.85 | 3.46 | 0.72 |
+| marques | 3.27 | 1.88 | 0.58 | 80 rectangles | 3.89 | 2.70 | 0.76 |
+| fu | 2.23 | 1.28 | 0.58 | gears, 120 points | 4.83 | 4.02 | 0.82 |
+| dagli | 2.89 | 1.76 | 0.61 | long curvy strips | 13.68 | 10.46 | 0.87 |
+| mao | 3.51 | 2.23 | 0.64 | shirts x3 (297) | 3.00 | 3.05 | 0.90 |
+| trousers | 5.00 | 3.25 | 0.65 | 250 rectangles, 5 sheets | 18.63 | 14.50 | 0.72 |
+| gardeyn2 | 3.50 | 2.70 | 0.69 | 150 mixed parts, 3 sheets | 21.54 | 13.69 | 0.68 |
+| swim | 4.81 | 3.88 | 0.70 | the same with holes | 20.95 | 14.68 | 0.69 |
+| shirts | 4.69 | 3.32 | 0.71 | 60 curvy strips, 3 sheets | 47.74 | 34.67 | 0.71 |
+| 250 rectangles, mode 2 | 15.48 | 10.25 | 0.66 | 150 mixed parts, mode 3 | 41.31 | 28.30 | 0.70 |
+
+Before and After are seconds, mean of 3 seeds; Ratio is the median of the pairs (one pair per seed), so it can differ
+from After / Before. Shirts x3, gears and curvy strips measured again with 7 pairs at 2000 rounds: 0.89, 0.75, 0.77
+(standard error 0.01). All jobs: 235 to 166 s, geometric mean of the ratios 0.68.
+
+- `solver/neighbours.hpp`: most tried positions are decided without the quadtree. A list of boxes sorted by x gives the
+  few parts nearby, their eight largest circles a lower bound of the loss, and the outlines are tested edge against edge.
+  Contacts within a safety margin, and three or more collisions, still go to the quadtree, because there the last bits
+  depend on its order. The list alone brought nothing; the gain came with the lower bound and the four-at-a-time tests.
+- `geometry/simd4.hpp`: four numbers at a time with SSE2 or NEON, else plain code. The circle sums use it where it gives
+  the bits of the scalar code; builds that may fuse a * b + c (ARM, -march=native) keep the scalar loop there.
+- `Polygon::create` returns a copy when one of the last four outlines comes again.
+- Gap filling asks the part that clashed last first and does not copy the outline for every grid position.
+
+Tried without gain in these tests: boxes as a filter for the quadtree queries; eight circles tested in plain code; a quick yes from the
+largest inner circles in the gap filling.
+
+Laying out only parts of 1.5 or 2.5 sheet areas per sheet instead of the whole rest: tried and left out, not proven to be
+as good. The largest parts first (1.5 areas): trousers on 4 sheets lost 0.9 points of filled material. Sizes in proportion:
+0.4 points lost in the mean. The largest for one sheet, the rest in proportion: 20 % less processor time and -0.10 points
+(95 % interval -0.17 to 0.00) on three jobs with six fresh seeds at 4000 rounds. Too few jobs with many sheets to decide.
+
 ## Proposed, not done
 
 | Proposal | Gain | Effort | Risk |
 | --- | --- | --- | --- |
-| Sheet by sheet: lay out only as many parts per sheet as can plausibly fit (by area, with a reserve), not the whole rest | about half of the time of big jobs with many sheets | 2 days | changes layouts; needs the quality test (same time, 5 seeds, several jobs) |
 | Remember for each outline edge the quadtree cell it ended in, and start the next query there | up to 20 % on outlines of many points | 2 to 3 days | medium; needs a randomised test against the plain descent |
-| Circle sums 4 or 8 at a time with run-time choice of the instruction set, plain version kept | 10 to 20 % | 2 days | sums in another order change the last bits, so layouts change; quality test |
 | Fewer workers by default (for example 4 to 6) or workers that keep their own layouts | much less CPU for the same wall time, perhaps the same quality | 1 day of measuring | quality question only |
 | One sheet: use the whole time budget by default | better layouts for the time asked for | hours | changes results in time mode |
 | Sparse update of the pair-loss weights (only pairs that collide) | up to 3 % on some hundred parts | 1 day | low |

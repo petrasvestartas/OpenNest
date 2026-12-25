@@ -62,7 +62,7 @@ namespace NfpNest
         public int exactFit;           // further searches for parts that fill a sheet exactly, when parts are left out
     }
 
-    // P/Invoke into nfp_nest.dll (the C++ Boost.Polygon NFP/SvgNest GA nester). The DLL is copied next to
+    // P/Invoke into nfp_nest.dll (the C++ NFP/SvgNest GA nester). The DLL is copied next to
     // the .gha by the project's post-build step (same mechanism as minkowski.dll / nest_physics.dll), so it
     // is found in the plugin directory at load time.
     public static class NfpNestWrapper

@@ -175,7 +175,16 @@ int nc_solve(const double* xy,int point_count,
             }
             if(ring.size()>1&&ring.front().x==ring.back().x&&ring.front().y==ring.back().y) ring.pop_back();
             require(ring.size()>=3,"degenerate ring");
-            if(part==-1) p.defects.push_back({std::move(ring),{}});
+            if(part==-1) {
+                // A keep-out without area on the grid blocks nothing a part could reach. It is left out, as the other
+                // solvers do, instead of ending the solve with "degenerate integer polygon outer ring".
+                long double twice=0;
+                const auto on_grid=[&](double v){return static_cast<long double>(std::llround(v*c.scale));};
+                for(size_t a=ring.size()-1,b=0;b<ring.size();a=b++)
+                    twice+=(on_grid(ring[a].x)-on_grid(ring[0].x))*(on_grid(ring[b].y)-on_grid(ring[0].y))
+                          -(on_grid(ring[b].x)-on_grid(ring[0].x))*(on_grid(ring[a].y)-on_grid(ring[0].y));
+                if(twice!=0) p.defects.push_back({std::move(ring),{}});
+            }
             else if(hole) p.parts[part].holes.push_back(std::move(ring));
             else {require(!outer[part],"multiple outer rings for one part");outer[part]=true;p.parts[part].outer=std::move(ring);}
         }

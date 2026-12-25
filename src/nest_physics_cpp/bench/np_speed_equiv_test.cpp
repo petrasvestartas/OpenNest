@@ -6,7 +6,9 @@
 // Covered: point in polygon (clear-miss skip), edge against the four quadrants (shared ranges), the pole sum that
 // stops early (lower bound, and the full value when it is not stopped), the distance of the pole search (one square
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
-// stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches).
+// stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches), circle
+// sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
+// by Neighbours against the quadtree alone, repeated outlines.
 #include "../solver/driver.hpp"
 
 #include <cstdio>
@@ -107,6 +109,36 @@ std::vector<Circle> surrogate_poles(const Polygon& shape, const std::array<std::
         if (have_limit && all_poles.size() >= active_limit) break;
     }
     return all_poles;
+}
+
+// The sum over circle pairs before it was written four circles at a time.
+f32 area_proxy(const Surrogate& a, const Surrogate& b, f32 epsilon) {
+    f32 lane[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (const Circle& p : a.poles)
+        for (usize j = 0; j < b.poles.size(); ++j) {
+            const Circle& q = b.poles[j];
+            const f32 dx = p.center.x - q.center.x, dy = p.center.y - q.center.y;
+            const f32 pd = (p.radius + q.radius) - std::sqrt(dx * dx + dy * dy);
+            const f32 decay = epsilon * epsilon / (2.0f * epsilon - (pd < epsilon ? pd : epsilon));
+            lane[j % 4] += (pd > decay ? pd : decay) * (p.radius < q.radius ? p.radius : q.radius);
+        }
+    return ((lane[0] + lane[1]) + (lane[2] + lane[3])) * PI_F;
+}
+
+// brute_overlap, one pair of edges after the other.
+bool polygons_overlap(const Polygon& a, const Polygon& b) {
+    for (usize i = 0; i < a.n_vertices(); ++i)
+        for (usize j = 0; j < b.n_vertices(); ++j)
+            if (collides(a.edge(i), b.edge(j))) return true;
+    return collides(a, b.poi.center) || collides(b, a.poi.center);
+}
+
+// RelaxEvaluator::evaluate_sample without Neighbours: the quadtree answers for every pose.
+SampleEval evaluate_pose(const Layout& l, const Polygon& shape, SpecializedHazardCollector& collector, const std::vector<usize>& edge_order, f32 bound) {
+    collector.reload(bound);
+    collect_poly_collisions_in_detector_custom(l.engine_ref(), shape, collector, edge_order);
+    if (collector.early_terminate(shape)) return SampleEval::invalid();
+    return collector.is_empty() ? SampleEval::clear(0.0f) : SampleEval::collision(collector.loss(shape));
 }
 
 } // namespace plain
@@ -292,6 +324,93 @@ int main() {
         ++n_pole_sets; n_poles_total += (long long)fast.size();
     }
     std::printf("pole sets: %lld with %lld poles\n", n_pole_sets, n_poles_total);
+
+    // 7. circle sums and polygon overlap, four at a time
+    long long n_overlaps = 0, n_yes = 0;
+    for (int c = 0; c < 4000; ++c) {
+        const f32 scale = scales[c % 5], offset = offsets[(c / 5) % 3] * scale;
+        Polygon a = random_polygon(rng, scale, offset), b = random_polygon(rng, scale, offset);
+        for (int k = 0; k < 20; ++k) {
+            const f32 grid = 0.1f * scale;               // grid steps bring edges and corners exactly together
+            f32 tx = scale * (3.0f * u(rng) - 1.5f), ty = scale * (3.0f * u(rng) - 1.5f);
+            if (k % 2) { tx = grid * std::round(tx / grid); ty = grid * std::round(ty / grid); }
+            const Polygon moved = b.transform_clone(AffineTransform::from_translation(tx, ty));
+            const bool fast = brute_overlap(a, moved);
+            check(fast == plain::polygons_overlap(a, moved), "polygon overlap", n_overlaps);
+            ++n_overlaps; n_yes += fast;
+        }
+        if (c % 10) continue;
+        a.generate_surrogate(sc); b.generate_surrogate(sc);
+        const f32 eps = 0.01f * max_f(a.diameter, b.diameter);
+        const f32 fast = overlap_area_proxy(a.surrogate_ref(), b.surrogate_ref(), eps), slow = plain::area_proxy(a.surrogate_ref(), b.surrogate_ref(), eps);
+        check(std::memcmp(&fast, &slow, sizeof(f32)) == 0, "circle sum", c);
+    }
+    std::printf("polygon overlaps: %lld pairs, %lld overlap\n", n_overlaps, n_yes);
+
+    // 8. poses of the separation search: Neighbours against the quadtree alone. Layouts with overlaps, keep-outs and
+    // uneven weights; free poses, poses on a grid (exact contacts, also with the sheet edge) and poses partly outside.
+    long long n_poses = 0, n_kind[3] = {0, 0, 0}, n_from_boxes = 0;
+    Neighbours neighbours;
+    for (int c = 0; c < 240; ++c) {
+        const f32 unit = c % 3 == 0 ? 1.0f : (c % 3 == 1 ? 25.0f : 400.0f);
+        CollisionConfig cfg; cfg.quadtree_depth = 4; cfg.cd_threshold = 16; cfg.part_surrogate_config = sc;
+        Strip strip(60.0f * unit, cfg, ShapeModifyConfig{}, 160.0f * unit);
+        if (c % 4 == 0) strip.set_holes({Polygon::from_rect(Rect(40 * unit, 20 * unit, 50 * unit, 30 * unit)), Polygon::from_rect(Rect(90 * unit, 0, 95 * unit, 40 * unit))});
+        std::vector<Part> parts;
+        for (int i = 0; i < 6; ++i) {
+            Polygon s = random_polygon(rng, 12.0f * unit, 0.0f);
+            if (i % 3 == 0) s = Polygon::from_rect(Rect(0, 0, unit * std::round(4.0f + 20.0f * u(rng)), unit * std::round(3.0f + 8.0f * u(rng))));
+            if (auto p = build_part((usize)i, s.vertices)) parts.push_back(*p);
+        }
+        if (parts.empty()) continue;
+        const bool snap = c % 2 == 0;
+        auto pose = [&]() {
+            RigidTransform dt(snap ? 0.5f * PI_F * (f32)(int)(4.0f * u(rng)) : 6.28f * u(rng), unit * (170.0f * u(rng) - 5.0f), unit * (70.0f * u(rng) - 5.0f));
+            if (snap) { dt.tx = unit * std::round(dt.tx); dt.ty = unit * std::round(dt.ty); }
+            return dt;
+        };
+        Layout layout(strip.to_container());
+        std::vector<PartKey> keys;
+        for (int i = 0; i < 16; ++i) keys.push_back(layout.place_item(parts[(usize)i % parts.size()], pose()));
+        OverlapTracker tracker(layout);
+        for (int i = c % 12; i > 0; --i) tracker.update_gls_weights();
+        for (usize m = 0; m < keys.size(); ++m) {
+            const Part& part = parts[m % parts.size()];
+            RelaxEvaluator evaluator(layout, part, keys[m], tracker, neighbours);
+            SpecializedHazardCollector collector(layout, tracker, keys[m]);
+            const std::vector<usize> order = bit_reversal_order(part.collision_shape->n_vertices());
+            f32 bound = std::numeric_limits<f32>::infinity(), last = 1.0f;
+            for (int k = 0; k < 250; ++k) {
+                const RigidTransform dt = pose();
+                const Polygon shape = part.collision_shape->transform_clone(dt.compose());
+                if (k % 5 == 1) bound = last * (0.2f + 1.5f * u(rng));
+                if (k % 5 == 3) bound = last;                    // equal to a loss that occurs
+                if (k % 5 == 4) bound = 0.0f;
+                if (k % 5 == 0) bound = std::numeric_limits<f32>::infinity();
+                const SampleEval limit = bound == 0.0f ? SampleEval::clear(0.0f) : bound <= F32_MAX ? SampleEval::collision(bound) : SampleEval::invalid();
+                const SampleEval slow = plain::evaluate_pose(layout, shape, collector, order, bound);
+                const SampleEval fast = evaluator.evaluate_sample(dt, limit);
+                check(fast.kind == slow.kind && std::memcmp(&fast.loss, &slow.loss, sizeof(f32)) == 0, "pose with neighbours", n_poses);
+                if (slow.kind == SampleKind::Collision) last = slow.loss;
+                ++n_poses; ++n_kind[rank_of(slow.kind)];
+                n_from_boxes += evaluator.collector.detected.empty();
+            }
+        }
+    }
+    std::printf("poses: %lld, %lld clear, %lld colliding, %lld given up; %lld decided without the quadtree\n", n_poses, n_kind[0], n_kind[1], n_kind[2], n_from_boxes);
+
+    // 9. repeated outlines: Polygon::create against the full construction
+    std::vector<std::vector<Point>> outlines;
+    for (int i = 0; i < 12; ++i) outlines.push_back(random_polygon(rng, 10.0f, 0.0f).vertices);
+    outlines.push_back(outlines[0]); outlines.back()[1].x = std::nextafter(outlines.back()[1].x, 1e9f);   // differs in one bit
+    for (int c = 0; c < 4000; ++c) {
+        const auto& points = outlines[(usize)((f32)outlines.size() * 0.999f * u(rng) * (c % 2 ? 1.0f : 0.3f))];
+        const Polygon fast = Polygon::create(points), slow = Polygon::create_new(points);
+        const f32 a[] = {fast.area, fast.diameter, fast.poi.radius, fast.poi.center.x, fast.poi.center.y, fast.bbox.x_min, fast.bbox.y_max};
+        const f32 b[] = {slow.area, slow.diameter, slow.poi.radius, slow.poi.center.x, slow.poi.center.y, slow.bbox.x_min, slow.bbox.y_max};
+        check(std::memcmp(a, b, sizeof a) == 0 && fast.vertices == slow.vertices, "repeated outline", c);
+    }
+    std::printf("repeated outlines: 4000\n");
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;

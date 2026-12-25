@@ -5,6 +5,8 @@
 #include "primitives.hpp"
 #include "convex_hull.hpp"
 #include "surrogate.hpp"
+#include <array>
+#include <cstring>
 #include <deque>
 #include <stdexcept>
 #include <unordered_map>
@@ -54,7 +56,25 @@ struct Polygon {
     static Circle calculate_poi(const std::vector<Point>& points, f32 diameter); // after compute_pole
 
     // build a simple polygon (CCW, validated). Throws on invalid input (mirrors Rust bail/unwrap).
+    //
+    // The preparation of a part or of a container builds the same outline several times in a row (as drawn, centred,
+    // simplified, notches closed, simplified again; often no step changes anything), and the checks and the pole of
+    // inaccessibility cost much more than the comparison with the last few outlines. The result depends on the points
+    // alone, so a repeated outline gets a copy of the first result.
     static Polygon create(std::vector<Point> points) {
+        struct Recent { std::vector<Point> points; Polygon result; };
+        thread_local std::array<Recent, 4> recent;
+        thread_local usize oldest = 0;
+        for (const Recent& r : recent)
+            if (r.points.size() == points.size() && !points.empty() &&
+                std::memcmp(r.points.data(), points.data(), points.size() * sizeof(Point)) == 0) return r.result;
+        Polygon result = create_new(points);
+        recent[oldest] = Recent{std::move(points), result};
+        oldest = (oldest + 1) % recent.size();
+        return result;
+    }
+
+    static Polygon create_new(std::vector<Point> points) {
         if (points.size() < 3) throw std::runtime_error("Simple polygon must have at least 3 points");
         // duplicate check
         for (usize i = 0; i < points.size(); ++i)

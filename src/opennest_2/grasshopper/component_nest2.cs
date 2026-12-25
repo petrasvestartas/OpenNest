@@ -386,6 +386,9 @@ namespace opennest_2
                 return;
             }
 
+            bool alone = Caller.Alone(this);   // solve within this call
+            if (alone) { _prevRunInput = false; _phase = Phase.Idle; }
+
             // Run ON: a rising edge launches a fresh live session (ESC can still stop it while Run is held TRUE).
             if (!_prevRunInput) { _runActive = true; _runButtonRequested = true; }
             _prevRunInput = true;
@@ -430,8 +433,9 @@ namespace opennest_2
                 // so only one solve runs at a time across the whole document. If ANOTHER OpenNest holds it,
                 // QUEUE: keep this launch pending, hold the current result, and retry shortly. That lets several
                 // nesting components in one file all solve, one after another, with no manual retry.
-                if (!TryAcquireEngine())
+                if (alone ? !EngineGate.Nfp.Wait(EngineGate.PATIENCE) : !TryAcquireEngine())
                 {
+                    if (alone) { Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Busy); return; }
                     this.Message = "queued — waiting for engine…";
                     EmitCachedOutputs(DA);   // hold the last result while queued; woken when the engine frees
                     ArmDebounce();           // backup poll in case a wake is ever missed
@@ -455,14 +459,13 @@ namespace opennest_2
                 // Read the Sheets + Geometry TREES. Each Geometry OBJECT is a potential batch; `merged` is the
                 // combined nest_geo PASS 2 consumes, `batchGeos` the per-object pieces (for the batch partition).
                 // Everything is DUPLICATED so the shared upstream geometry is never mutated.
-                if (!ReadNestInputs(DA, out var nest_sheets, out var batchSheets, out var batchGeos, out var merged))
+                if (!ReadNestInputs(DA, out var sheetBranches, out var batchGeos, out var merged))
                 {
                     ReleaseEngine();   // release — no solve was started; wake the next queued component
                     this.Message = "missing Sheets/Geometry";
                     Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.MissingInput);
                     return;
                 }
-                // nest_sheets is already a combined duplicate (see nest_sheets.Merge); merged/batchGeos are dups too.
                 this.nest_geos.Add(merged);
 
                 // Options now come from the on-canvas controls, not a wired string input.
@@ -500,31 +503,26 @@ namespace opennest_2
                 DA.GetData(3, ref max_iterations);   // Iterations shifted to index 3 (Options inserted at 2)
                 if (max_iterations < 1) max_iterations = 1;
 
-                // Number of usable sheets (batch needs >= 1 to tile onto).
-                int nsheet = 0;
-                while (nsheet < nest_sheets.sheets.Length && nest_sheets.sheets[nsheet] != null && nest_sheets.sheets[nsheet].Length > 0) nsheet++;
-
                 // One batch per Geometry branch when Batch is on and at least two branches have parts; 0 = one combined
                 // nest. PASS 2 keys the outputs {batch; local group}, or by group alone when these maps are null.
                 int batchCount = 0;
                 _pendingGroupBatch = null; _pendingGroupLocal = null;
-                if (batchOn != 0 && nsheet >= 1)
+                if (batchOn != 0)
                 {
                     batchCount = OpenNestCore.NestJob.BatchRanges(batchGeos, out int[] groupBatch, out int[] groupLocal);
                     if (batchCount >= 2) { _pendingGroupBatch = groupBatch; _pendingGroupLocal = groupLocal; }
                 }
 
-                string branches = nest_lib.NestMessages.Branches(batchCount, batchSheets.Count, merged.by_thickness);
+                List<nest_rhino_lib.nest_sheets> sheetSets = nest_rhino_lib.nest_sheets.for_nest(sheetBranches, batchGeos, batchCount, inputOrder == (int)PartOrder.Strict);
+                string branches = nest_lib.NestMessages.Branches(batchCount, sheetBranches.Count, merged.by_thickness);
                 if (branches != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, branches);
-                string twice = nest_lib.NestMessages.OffcutsTwice(batchCount, batchSheets.Count, batchSheets.LastOrDefault()?.offcuts ?? 0);
+                string twice = nest_lib.NestMessages.OffcutsTwice(batchCount, sheetBranches.Count, sheetSets.Last().offcuts);
                 if (twice != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, twice);
 
                 try
                 {
                     // Batches nest one after the other, each across its OWN sheets.
-                    _pendingNest = batchCount >= 2
-                        ? new nest_lib.rhino_example(batchSheets, merged, _pendingGroupBatch, parameters, max_iterations)
-                        : new nest_lib.rhino_example(ref nest_sheets, ref merged, parameters, max_iterations);
+                    _pendingNest = new nest_lib.rhino_example(sheetSets, merged, _pendingGroupBatch, parameters, max_iterations);
                     _pendingNest.TryAllRotations = allRotations;
                     _pendingNest.ExactNfp = exactNfp;
                     _pendingNest.UseHoles = useHoles;
@@ -546,8 +544,12 @@ namespace opennest_2
                 _cancelled = false;
                 _phase = Phase.Computing;
                 this.Message = "starting…  (ESC = stop)";
-                _task = new System.Threading.Tasks.Task(() => RunSolve());
-                return;   // the task is started in AfterSolveInstance, once this iteration has unwound
+                if (!alone)
+                {
+                    _task = new System.Threading.Tasks.Task(() => RunSolve());
+                    return;   // the task is started in AfterSolveInstance, once this iteration has unwound
+                }
+                RunSolve(true);
             }
 
             // ===== PASS 2: background solve finished -> assemble outputs, publish, stop the clock =====
@@ -746,7 +748,7 @@ namespace opennest_2
                 _out_sheets = output_sheets; _out_borders = borders; _out_allgeo = all_geo_groups;
                 _out_xforms = xforms; _out_sheetid = sheet_id; _out_sheettxt = sheet_txt; _out_geomattr = geometry_attributes;
                 _hasResult = true;
-                Tell(GH_RuntimeMessageLevel.Warning, nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids));
+                Tell(GH_RuntimeMessageLevel.Warning, nest_lib.NestMessages.LeftOut(nest.output_polygon_sheet_ids, nest.SheetsCounted));
             }
             catch (Exception ex)
             {
@@ -770,12 +772,13 @@ namespace opennest_2
 
         // BACKGROUND THREAD: run the solve, batches included. No GH document calls here; the solver only builds plain
         // geometry snapshots (LiveBorders) that the UI thread reads.
-        private void RunSolve()
+        private void RunSolve(bool alone = false)
         {
             try { _pendingNest.static_solver(ref _pendingNestGeo); }
             catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
             _phase = Phase.Ready;
+            if (alone) return;
             // marshal the re-solve onto the UI thread; NEVER call ExpireSolution from a worker thread.
             Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { try { ExpireSolution(true); } catch { } }));
         }
@@ -890,24 +893,21 @@ namespace opennest_2
         // the batch definition — shape it upstream (Partition List, Entwine, …) to control grouping. `merged` is
         // the combined nest_geo PASS 2 consumes. Everything is DUPLICATED so the shared upstream geometry is
         // never mutated. Returns false if a sheet or geometry is missing.
-        private bool ReadNestInputs(IGH_DataAccess DA, out nest_rhino_lib.nest_sheets sheets,
-                                    out List<nest_rhino_lib.nest_sheets> batchSheets,
+        private bool ReadNestInputs(IGH_DataAccess DA, out List<List<nest_rhino_lib.nest_sheets>> sheetBranches,
                                     out List<nest_rhino_lib.nest_geo> batchGeos, out nest_rhino_lib.nest_geo merged)
         {
-            sheets = null; batchSheets = new List<nest_rhino_lib.nest_sheets>();
+            sheetBranches = new List<List<nest_rhino_lib.nest_sheets>>();
             batchGeos = new List<nest_rhino_lib.nest_geo>(); merged = null;
-            // Sheets tree: keep ONE nest_sheets per BRANCH (batchSheets, so a batch nests on its OWN sheets) AND
-            // the flat COMBINED pool (sheets) for the preview. nest_sheets.Merge returns fresh duplicates — safe.
-            var sheetList = new List<nest_rhino_lib.nest_sheets>();
+            // Sheets tree: the objects of every BRANCH, so a batch nests on its OWN sheets. nest_sheets.for_nest
+            // makes fresh sheets out of them.
             if (DA.GetDataTree(0, out Grasshopper.Kernel.Data.GH_Structure<Grasshopper.Kernel.Types.IGH_Goo> stree) && stree != null)
                 foreach (var branch in stree.Branches)
                 {
                     if (branch == null) continue;
                     var inBranch = new List<nest_rhino_lib.nest_sheets>();
-                    foreach (var goo in branch) { var s = Unwrap<nest_rhino_lib.nest_sheets>(goo); if (s != null) { sheetList.Add(s); inBranch.Add(s); } }
-                    if (inBranch.Count > 0) { var bs = nest_rhino_lib.nest_sheets.Merge(inBranch); if (bs != null) batchSheets.Add(bs); }
+                    foreach (var goo in branch) { var s = Unwrap<nest_rhino_lib.nest_sheets>(goo); if (s != null) inBranch.Add(s); }
+                    if (inBranch.Count > 0) sheetBranches.Add(inBranch);
                 }
-            sheets = nest_rhino_lib.nest_sheets.Merge(sheetList);
             // ONE batch per BRANCH: merge the objects that share a branch into a single nest_geo for that batch.
             if (DA.GetDataTree(1, out Grasshopper.Kernel.Data.GH_Structure<Grasshopper.Kernel.Types.IGH_Goo> gtree) && gtree != null)
                 foreach (var branch in gtree.Branches)
@@ -918,7 +918,7 @@ namespace opennest_2
                     if (inBranch.Count == 0) continue;
                     batchGeos.Add(inBranch.Count == 1 ? inBranch[0] : nest_rhino_lib.nest_geo.Merge(inBranch));
                 }
-            if (batchGeos.Count == 0 || sheets == null) return false;
+            if (batchGeos.Count == 0 || sheetBranches.Count == 0) return false;
             merged = batchGeos.Count == 1 ? batchGeos[0] : nest_rhino_lib.nest_geo.Merge(batchGeos);
             return true;
         }
@@ -975,6 +975,7 @@ namespace opennest_2
                         {
                             var s = Unwrap<nest_rhino_lib.nest_sheets>(goo);
                             if (s == null || s.sheets == null) continue;
+                            foreach (double v in s.pattern_numbers()) MixD(v);
                             foreach (var arr in s.sheets)
                                 if (arr != null)
                                     foreach (var pl in arr)

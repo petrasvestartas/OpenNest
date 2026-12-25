@@ -65,7 +65,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 
 - The time decides how far it gets, so the same seed can give another layout.
 - Different sheets are filled one kind after the other and share the time.
-- **Warning, parts were not placed:** they lie to the right of the sheets with **Sheet Id** `-1`. Add sheets or time.
+- **Warning, parts were not placed:** they lie to the right of the sheets with **Sheet Id** `-1`. Leave **Copies** on Sheets empty, or give it more time.
 - **A part longer than the sheet** needs empty **Rotations** on Geometry, or 0 in Grasshopper 2: see [Parts longer than the sheet](long_parts.md).
 - **From code:** [C++](../api/cpp/10_constructive.md), [C#](../api/csharp/10_constructive.md).
 

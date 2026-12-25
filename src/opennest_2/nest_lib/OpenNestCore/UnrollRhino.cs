@@ -11,14 +11,18 @@ namespace OpenNestCore
     public sealed class UnrollRhino
     {
         public List<Brep> Breps { get; } = new List<Brep>();            // one flat surface per part, in a row along x on the world XY plane
-        public List<Curve> Curves { get; } = new List<Curve>();          // the curves, flat; a curve over several faces gives one piece per face
+        public List<Curve> Curves { get; } = new List<Curve>();          // the curves, flat, in the order given; more than one for a curve over faces that parted
         public List<Point3d> Points { get; } = new List<Point3d>();
+        public List<int> CurveOf { get; } = new List<int>();             // per item of Curves and of Points: its place in the input
+        public List<int> PointOf { get; } = new List<int>();
         public List<Point3d> TextPoints { get; } = new List<Point3d>();
         public List<string> Texts { get; } = new List<string>();
         public List<Curve> Creases { get; } = new List<Curve>();         // joints inside the flat parts
         public List<Curve> Rulings { get; } = new List<Curve>();         // straight lines of the curved faces
         public List<string> Problems { get; } = new List<string>();      // faces that could not be unrolled, in words
         public List<string> Remarks { get; } = new List<string>();       // faces unrolled although they are not exactly developable
+        public List<string> Drawn { get; } = new List<string>();         // curves, points and texts that do not lie on it, or not as a whole
+        public List<string> Parted { get; } = new List<string>();        // curves that became several, for the report
         public double LengthError { get; private set; }                  // flat against the model, relative, worst face
         public double AreaError { get; private set; }
         public double NextX { get; private set; }                         // where the row goes on for the next thing to unroll
@@ -29,7 +33,8 @@ namespace OpenNestCore
         public const string RULINGS_TEXT = "Number of straight lines of the surface drawn on every curved face, for bending. 0 or empty (default) = none.";
         public const string CREASES_TEXT = "Joints between faces that stayed together, as lines inside the flat parts.";
         public const string RULING_LINES_TEXT = "Straight lines of the curved faces, see input Rulings.";
-        public const string REPORT_TEXT = "What was measured: largest error of length and area, and every face that could not be laid flat, with the reason.";
+        public const string REPORT_TEXT = "What was measured: largest error of length and area, and every face that could not be laid flat, with the reason; curves and points that do not lie on the surface.";
+        public const string CURVES_TEXT = "Unrolled curves, in the order given. One stays in one piece as long as the faces under it stay joined.";
 
         // "mm", "m", "in", ... of a Rhino file; empty without a file.
         public static string UnitName(Rhino.RhinoDoc file)
@@ -45,7 +50,7 @@ namespace OpenNestCore
             if (Breps.Count > 0 && Math.Max(LengthError, AreaError) <= EQUAL) measured += ", lengths and area as in the model";
             else if (Breps.Count > 0)
                 measured += ", length within " + (100 * LengthError).ToString("G2", plain) + " %, area within " + (100 * AreaError).ToString("G2", plain) + " % of the model";
-            return string.Join("\n", new[] { measured }.Concat(Remarks).Concat(Problems));
+            return string.Join("\n", new[] { measured }.Concat(Remarks).Concat(Problems).Concat(Drawn).Concat(Parted));
         }
 
         public sealed class Options
@@ -58,9 +63,14 @@ namespace OpenNestCore
             public double StartX;           // where the row of parts begins; see NextX
         }
 
-        // texts and textPoints belong together one by one. A label, point or curve goes with the face nearest to it.
+        // The signature of version 2.109, for plug-ins compiled against it.
+        public static UnrollRhino Run(GeometryBase geometry, IEnumerable<Curve> curves, IEnumerable<Point3d> points, IList<string> texts, IList<Point3d> textPoints, Options options)
+            => Run(geometry, curves, points, texts, textPoints, options, null);
+
+        // texts and textPoints belong together one by one. A label, point or curve goes with the face nearest to it; one that lies
+        // nearer to another geometry of `all` is left to that one. mine: the place of `geometry` in `all`; the first of equals takes it.
         public static UnrollRhino Run(GeometryBase geometry, IEnumerable<Curve> curves, IEnumerable<Point3d> points, IList<string> texts,
-                                      IList<Point3d> textPoints, Options options)
+                                      IList<Point3d> textPoints, Options options, IList<GeometryBase> all = null, int mine = -1)
         {
             // Edges of joined faces agree only to the accuracy of the model, which is seldom as fine as the tolerance of the
             // file: a ten-thousandth of the size of the model at least, as the core takes without a tolerance.
@@ -72,29 +82,37 @@ namespace OpenNestCore
             if (!(options.Tolerance > 0)) options.Tolerance = Math.Max(options.FileTolerance, FINEST_SHARE * size);
             var job = new Unroll { Tolerance = options.Tolerance, JoinTolerance = Math.Max(10 * options.Tolerance, JOIN_SHARE * size), Separate = options.Separate,
                                    Rulings = options.Rulings };
-            Func<Point3d, int> faceAt = Read(job, geometry, options);
-            if (faceAt == null) return null;
+            var drawn = new UnrollDrawn(job);
+            if (!Read(job, geometry, options, drawn)) return null;
 
-            var pieces = new List<int>();
-            foreach (Curve curve in curves ?? Enumerable.Empty<Curve>())
-                if (curve != null) pieces.AddRange(CarryCurve(job, curve, faceAt, options.Tolerance));
-            int[] marks = (points ?? Enumerable.Empty<Point3d>()).Select(p => CarryPoint(job, p, faceAt)).ToArray();
+            var here = new Nearest(geometry, all, mine);
+            List<Curve> givenCurves = (curves ?? Enumerable.Empty<Curve>()).ToList();
+            List<Point3d> givenPoints = (points ?? Enumerable.Empty<Point3d>()).ToList();
             int labels = Math.Min(texts?.Count ?? 0, textPoints?.Count ?? 0);
-            int[] spots = Enumerable.Range(0, labels).Select(i => CarryPoint(job, textPoints[i], faceAt)).ToArray();
+            int[] curveNumbers = Enumerable.Range(0, givenCurves.Count).Where(i => givenCurves[i] != null && here.Has(givenCurves[i])).ToArray();
+            int[] pointNumbers = Enumerable.Range(0, givenPoints.Count).Where(i => here.Has(givenPoints[i])).ToArray();
+            int[] labelNumbers = Enumerable.Range(0, labels).Where(i => here.Has(textPoints[i])).ToArray();
+            foreach (int i in curveNumbers) drawn.AddCurve(givenCurves[i]);
+            foreach (int i in pointNumbers) drawn.AddPoint(givenPoints[i]);
+            foreach (int i in labelNumbers) drawn.AddPoint(textPoints[i]);
 
             UnrollResult flat = job.Solve();
             var result = new UnrollRhino();
             result.AddParts(flat, options.Tolerance);
-            foreach (int piece in pieces)
-                if (flat.Carried[piece].Length >= 4) result.Curves.Add(Line(flat.Carried[piece], false));
-            foreach (int mark in marks)
-                if (flat.Carried[mark].Length == 2) result.Points.Add(new Point3d(flat.Carried[mark][0], flat.Carried[mark][1], 0));
-            for (int i = 0; i < labels; i++)
-                if (flat.Carried[spots[i]].Length == 2)
-                {
-                    result.TextPoints.Add(new Point3d(flat.Carried[spots[i]][0], flat.Carried[spots[i]][1], 0));
-                    result.Texts.Add(texts[i]);
-                }
+            UnrollDrawn.Drawn[] flatCurves = curveNumbers.Select((_, k) => drawn.Curve(k, flat)).ToArray();
+            UnrollDrawn.Drawn[] flatPoints = pointNumbers.Concat(labelNumbers).Select((_, k) => drawn.Point(k, flat)).ToArray();
+            result.Curves.AddRange(flatCurves.SelectMany(c => c.Curves));
+            result.CurveOf.AddRange(flatCurves.SelectMany((c, k) => c.Curves.Select(_ => curveNumbers[k])));
+            for (int k = 0; k < flatPoints.Length; k++)
+            {
+                if (flatPoints[k].Lost) continue;
+                if (k < pointNumbers.Length) { result.Points.Add(flatPoints[k].Point); result.PointOf.Add(pointNumbers[k]); continue; }
+                result.TextPoints.Add(flatPoints[k].Point);
+                result.Texts.Add(texts[labelNumbers[k - pointNumbers.Length]]);
+            }
+            result.AddDrawn("Curve", curveNumbers, flatCurves, job.JoinTolerance, options.Unit);
+            result.AddDrawn("Point", pointNumbers, flatPoints.Take(pointNumbers.Length).ToArray(), job.JoinTolerance, options.Unit);
+            result.AddDrawn("Text", labelNumbers, flatPoints.Skip(pointNumbers.Length).ToArray(), job.JoinTolerance, options.Unit);
             result.AddReport(flat, options.Unit);
             result.MoveAlongRow(options.StartX);
             return result;
@@ -102,46 +120,59 @@ namespace OpenNestCore
 
         // ---- reading -------------------------------------------------------------------------------------------
 
-        // Adds the faces and joints of the geometry to the job. Returns the function that names the face nearest to a point,
-        // or null for geometry that has no faces.
-        private static Func<Point3d, int> Read(Unroll job, GeometryBase geometry, Options options)
+        // Adds the faces and joints of the geometry to the job. False for geometry that has no faces.
+        private static bool Read(Unroll job, GeometryBase geometry, Options options, UnrollDrawn drawn)
         {
             switch (geometry)
             {
-                case Mesh mesh: return ReadMesh(job, mesh, options.Tolerance);
-                case Brep brep: return ReadBrep(job, brep, options);
-                case Extrusion extrusion: return ReadBrep(job, extrusion.ToBrep(true), options);
-                case Surface surface: return ReadBrep(job, surface.ToBrep(), options);
-                case SubD subd: return ReadBrep(job, subd.ToBrep(SubDToBrepOptions.Default), options);
-                default: return null;
+                case Mesh mesh: return ReadMesh(job, mesh, options.Tolerance, drawn);
+                case Brep brep: return ReadBrep(job, brep, options, drawn);
+                case Extrusion extrusion: return ReadBrep(job, extrusion.ToBrep(true), options, drawn);
+                case Surface surface: return ReadBrep(job, surface.ToBrep(), options, drawn);
+                case SubD subd: return ReadBrep(job, subd.ToBrep(SubDToBrepOptions.Default), options, drawn);
+                default: return false;
             }
         }
 
         private struct TrimRun { public int Face, Loop, First, Count; }
 
-        private static Func<Point3d, int> ReadBrep(Unroll job, Brep brep, Options options)
+        private static bool ReadBrep(Unroll job, Brep brep, Options options, UnrollDrawn drawn)
         {
-            if (brep == null || brep.Faces.Count == 0) return null;
+            if (brep == null || brep.Faces.Count == 0) return false;
             var runs = new Dictionary<int, TrimRun>();
-            int first = job.Faces;
-            foreach (BrepFace face in brep.Faces) ReadFace(job, face, options.Tolerance, runs);
+            foreach (BrepFace face in brep.Faces)
+            {
+                ReadFace(job, face, options.Tolerance, runs);
+                drawn.AddFace(FlatCorners(face, options.Tolerance));
+            }
+            foreach (BrepEdge edge in brep.Edges) drawn.AddEdge(edge);
+            drawn.Near = point =>
+            {
+                if (!brep.ClosestPoint(point, out Point3d at, out ComponentIndex on, out _, out _, 0, out _)) return new KeyValuePair<int[], double>(new int[0], 0);
+                int[] faces = on.ComponentIndexType == ComponentIndexType.BrepFace ? new[] { on.Index }
+                            : on.ComponentIndexType == ComponentIndexType.BrepEdge ? brep.Edges[on.Index].AdjacentFaces()
+                            : on.ComponentIndexType == ComponentIndexType.BrepVertex ? brep.Vertices[on.Index].EdgeIndices().SelectMany(e => brep.Edges[e].AdjacentFaces()).Distinct().ToArray()
+                            : new int[0];
+                return new KeyValuePair<int[], double>(faces, at.DistanceTo(point));
+            };
             foreach (BrepEdge edge in brep.Edges)
             {
                 int[] trims = edge.TrimIndices();
                 if (trims.Length != 2 || !runs.TryGetValue(trims[0], out TrimRun a) || !runs.TryGetValue(trims[1], out TrimRun b) || a.Face == b.Face) continue;
                 job.AddJoint(a.Face, a.Loop, a.First, a.Count, b.Face, b.Loop, b.First, b.Count);
             }
-            return point =>
-            {
-                if (!brep.ClosestPoint(point, out _, out ComponentIndex at, out _, out _, 0, out _)) return -1;
-                switch (at.ComponentIndexType)
-                {
-                    case ComponentIndexType.BrepFace: return first + at.Index;
-                    case ComponentIndexType.BrepEdge: return first + brep.Edges[at.Index].AdjacentFaces()[0];
-                    case ComponentIndexType.BrepVertex: return first + brep.Edges[brep.Vertices[at.Index].EdgeIndices()[0]].AdjacentFaces()[0];
-                    default: return -1;
-                }
-            };
+            return true;
+        }
+
+        // Three corners of the surface below a flat face, far from one line; null for a curved face.
+        private static Point3d[] FlatCorners(BrepFace face, double tolerance)
+        {
+            if (!face.IsPlanar(Math.Min(tolerance, 1e-6 * face.GetBoundingBox(false).Diagonal.Length))) return null;
+            Interval u = face.Domain(0), v = face.Domain(1);
+            Point3d[] corners = { face.PointAt(u.T0, v.T0), face.PointAt(u.T1, v.T0), face.PointAt(u.T1, v.T1), face.PointAt(u.T0, v.T1) };
+            Point3d[] best = Enumerable.Range(0, 4).Select(k => new[] { corners[k], corners[(k + 1) % 4], corners[(k + 2) % 4] })
+                                       .OrderByDescending(c => Vector3d.CrossProduct(c[1] - c[0], c[2] - c[0]).Length).First();
+            return Vector3d.CrossProduct(best[1] - best[0], best[2] - best[0]).Length > 0 ? best : null;
         }
 
         // The surface of a face in its NURBS form, and its trim loops in the parameters of that form.
@@ -208,20 +239,22 @@ namespace OpenNestCore
 
         // Every face of a mesh is a flat face; a quad that is not flat becomes two triangles. Faces that share two
         // corners are joined.
-        private static Func<Point3d, int> ReadMesh(Unroll job, Mesh mesh, double tolerance)
+        private static bool ReadMesh(Unroll job, Mesh mesh, double tolerance, UnrollDrawn drawn)
         {
-            if (mesh == null || mesh.Faces.Count == 0) return null;
-            var firstOf = new int[mesh.Faces.Count];
+            if (mesh == null || mesh.Faces.Count == 0) return false;
             var edges = new Dictionary<long, int[]>();
+            var numbers = new List<int>[mesh.Faces.Count];
             for (int f = 0; f < mesh.Faces.Count; f++)
             {
+                numbers[f] = new List<int>();
                 MeshFace face = mesh.Faces[f];
-                firstOf[f] = job.Faces;
                 int[] corners = face.IsQuad ? new[] { face.A, face.B, face.C, face.D } : new[] { face.A, face.B, face.C };
                 bool flat = !face.IsQuad || Math.Abs(new Plane(mesh.Vertices[face.A], mesh.Vertices[face.B], mesh.Vertices[face.C]).DistanceTo(mesh.Vertices[face.D])) <= tolerance;
                 foreach (int[] polygon in flat ? new[] { corners } : new[] { new[] { face.A, face.B, face.C }, new[] { face.A, face.C, face.D } })
                 {
                     int number = job.AddPlanarFace(new[] { polygon.SelectMany(c => new double[] { mesh.Vertices[c].X, mesh.Vertices[c].Y, mesh.Vertices[c].Z }).ToArray() });
+                    numbers[f].Add(number);
+                    drawn.AddFace(polygon.Take(3).Select(c => (Point3d)mesh.Vertices[c]).ToArray());
                     for (int k = 0; k < polygon.Length; k++)
                     {
                         long a = mesh.TopologyVertices.TopologyVertexIndex(polygon[k]), b = mesh.TopologyVertices.TopologyVertexIndex(polygon[(k + 1) % polygon.Length]);
@@ -231,60 +264,81 @@ namespace OpenNestCore
                     }
                 }
             }
-            return point =>
+            for (int e = 0; e < mesh.TopologyEdges.Count; e++) drawn.AddEdge(new LineCurve(mesh.TopologyEdges.EdgeLine(e)));
+            for (int f = 0; f < numbers.Length; f++)
+                if (numbers[f].Count == 2) drawn.AddEdge(new LineCurve(mesh.Vertices[mesh.Faces[f].A], mesh.Vertices[mesh.Faces[f].C]));
+            drawn.Near = point =>
             {
                 MeshPoint at = mesh.ClosestMeshPoint(point, 0);
-                return at == null ? -1 : firstOf[at.FaceIndex];
+                if (at == null) return new KeyValuePair<int[], double>(new int[0], 0);
+                // On an edge or in a corner all faces around it are equally near.
+                IEnumerable<int> faces = new[] { at.FaceIndex };
+                if (at.ComponentIndex.ComponentIndexType == ComponentIndexType.MeshTopologyEdge) faces = mesh.TopologyEdges.GetConnectedFaces(at.ComponentIndex.Index);
+                if (at.ComponentIndex.ComponentIndexType == ComponentIndexType.MeshTopologyVertex) faces = mesh.TopologyVertices.ConnectedFaces(at.ComponentIndex.Index);
+                int[] near = faces.SelectMany(f =>
+                {
+                    if (numbers[f].Count == 1) return numbers[f];
+                    // two triangles: A, B, C and A, C, D
+                    MeshFace q = mesh.Faces[f];
+                    Point3d a = mesh.Vertices[q.A], b = mesh.Vertices[q.B], c = mesh.Vertices[q.C], d = mesh.Vertices[q.D];
+                    double one = Away(a, b, c, point), two = Away(a, c, d, point);
+                    return Math.Abs(one - two) <= tolerance ? numbers[f] : new List<int> { numbers[f][one < two ? 0 : 1] };
+                }).ToArray();
+                return new KeyValuePair<int[], double>(near, at.Point.DistanceTo(point));
             };
+            return true;
         }
 
         // ---- what goes along -----------------------------------------------------------------------------------
 
-        private static int CarryPoint(Unroll job, Point3d point, Func<Point3d, int> faceAt)
+        // Several things to unroll with one list of curves and points: each belongs to the thing it lies on.
+        private sealed class Nearest
         {
-            return job.Carry(faceAt(point), new[] { point.X, point.Y, point.Z });
+            private readonly GeometryBase _here;
+            private readonly List<GeometryBase> _before = new List<GeometryBase>(), _after = new List<GeometryBase>();
+            public Nearest(GeometryBase here, IList<GeometryBase> all, int mine)
+            {
+                if (all == null || mine < 0 || all.Count < 2) return;
+                _here = AsBrep(here);
+                for (int i = 0; i < all.Count; i++)
+                    if (i != mine && all[i] != null) (i < mine ? _before : _after).Add(AsBrep(all[i]));
+            }
+
+            public bool Has(Point3d point) { return Has(new[] { point }); }
+            public bool Has(Curve curve)
+            {
+                if (_here == null) return true;
+                const int PLACES = 9;           // along the curve
+                return Has(Enumerable.Range(0, PLACES).Select(k => curve.PointAt(curve.Domain.ParameterAt(k / (PLACES - 1.0)))).ToArray());
+            }
+
+            private bool Has(Point3d[] places)
+            {
+                if (_here == null) return true;
+                double here = Away(_here, places);
+                double slack = 1e-6 * _here.GetBoundingBox(false).Diagonal.Length;
+                return _before.All(o => here < Away(o, places) - slack) && _after.All(o => here <= Away(o, places) + slack);
+            }
+
+            private static GeometryBase AsBrep(GeometryBase g)
+            {
+                return g is Extrusion e ? e.ToBrep(true) : g is SubD d ? d.ToBrep(SubDToBrepOptions.Default) : g is Surface s ? s.ToBrep() : g;
+            }
+
+            private static double Away(GeometryBase g, Point3d[] places)
+            {
+                return places.Sum(p => (g is Mesh m ? m.ClosestPoint(p) : g is Brep b ? b.ClosestPoint(p) : Point3d.Unset).DistanceTo(p));
+            }
         }
 
-        // A curve as chords, cut where it passes from one face to the next. Returns the numbers of the pieces.
-        private static IEnumerable<int> CarryCurve(Unroll job, Curve curve, Func<Point3d, int> faceAt, double tolerance)
+        // The distance to a triangle.
+        private static double Away(Point3d a, Point3d b, Point3d c, Point3d p)
         {
-            var pieces = new List<int>();
-            PolylineCurve chords = curve.ToPolyline(tolerance, 0.05, 0, 0);
-            if (chords == null || chords.PointCount < 2) return pieces;
-            var run = new List<double>();
-            int face = -1;
-            Point3d before = Point3d.Unset;
-            void End() { if (run.Count >= 6) pieces.Add(job.Carry(face, run.ToArray())); run.Clear(); }
-            void Add(Point3d p) { run.AddRange(new[] { p.X, p.Y, p.Z }); }
-            for (int i = 0; i < chords.PointCount; i++)
-            {
-                Point3d point = chords.Point(i);
-                int here = faceAt(point);
-                if (i > 0 && here != face)
-                {
-                    Point3d crossing = Crossing(before, point, face, faceAt);
-                    Add(crossing);
-                    End();
-                    Add(crossing);
-                }
-                face = here;
-                Add(point);
-                before = point;
-            }
-            End();
-            return pieces;
-        }
-
-        // The point of the chord from a to b where the nearest face stops being `face`, by halving.
-        private static Point3d Crossing(Point3d a, Point3d b, int face, Func<Point3d, int> faceAt)
-        {
-            const int HALVINGS = 30;        // a billionth of the chord
-            for (int k = 0; k < HALVINGS; k++)
-            {
-                Point3d middle = 0.5 * (a + b);
-                if (faceAt(middle) == face) a = middle; else b = middle;
-            }
-            return a;
+            var plane = new Plane(a, b, c);
+            Point3d foot = plane.ClosestPoint(p);
+            Point3d[] ring = { a, b, c, a };
+            bool inside = Enumerable.Range(0, 3).All(k => Vector3d.CrossProduct(ring[k + 1] - ring[k], foot - ring[k]) * plane.Normal >= 0);
+            return inside ? p.DistanceTo(foot) : Enumerable.Range(0, 3).Min(k => new Line(ring[k], ring[k + 1]).DistanceTo(p, true));
         }
 
         // ---- the result ----------------------------------------------------------------------------------------
@@ -332,6 +386,25 @@ namespace OpenNestCore
             for (int i = 0; i < TextPoints.Count; i++) TextPoints[i] = TextPoints[i] + new Vector3d(startX, 0, 0);
             const double GAP = 0.05;            // as between the parts of one row
             NextX = end + GAP * largest;
+        }
+
+        // Says which curves, points or texts do not lie on the surface, or not as a whole. numbers: as they were given.
+        private void AddDrawn(string kind, int[] numbers, UnrollDrawn.Drawn[] drawn, double near, string unit)
+        {
+            void Say(List<string> to, Func<UnrollDrawn.Drawn, bool> which, string one, string several)
+            {
+                int[] found = Enumerable.Range(0, drawn.Length).Where(k => which(drawn[k])).ToArray();
+                if (found.Length == 0) return;
+                const int NAMED = 8;
+                string names = string.Join(", ", found.Take(NAMED).Select(k => numbers[k])) + (found.Length > NAMED ? " and " + (found.Length - NAMED) + " more" : "");
+                double off = found.Max(k => drawn[k].Off);
+                string length = (found.Length > 1 ? "up to " : "") + off.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(unit) ? "" : " " + unit);
+                to.Add(kind + (found.Length > 1 ? "s " + names + " " + several : " " + names + " " + one).Replace("{off}", length));
+            }
+            Say(Drawn, d => d.Lost && d.Refused >= 0, "lies on a face that was not laid flat: left out there.", "lie on a face that was not laid flat: left out there.");
+            Say(Drawn, d => d.Lost && d.Refused < 0, "cannot be read.", "cannot be read.");
+            Say(Drawn, d => d.Off > near, "is {off} away from the surface.", "are {off} away from the surface.");
+            Say(Parted, d => d.Curves.Length > 1, "is in several pieces, because the flat pattern parts there.", "are in several pieces, because the flat pattern parts there.");
         }
 
         private void AddReport(UnrollResult flat, string unit)

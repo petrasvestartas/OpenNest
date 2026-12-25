@@ -14,7 +14,7 @@ Since release 2.97 the reason is shown as an error on the component, before only
 
 A part with **Sheet Id** `-1` did not fit. Since release 2.97 the solvers also warn how many there are.
 
-- Raise **Copies** on [Sheets](sheets.md): it is the *total* number of sheets.
+- Leave **Copies** on [Sheets](sheets.md) empty (**Count** on Sheets (Surfaces)) to get as many sheets as needed. A number is a limit.
 - **The part is longer than the sheet, but fits at an angle.** Leave **Rotations** on Geometry empty (Grasshopper 1) or 0
   (Grasshopper 2). A number there is a limit, and 1 or 4 allows no such angle. See
   [Parts longer than the sheet](long_parts.md), with an example file.
@@ -24,7 +24,7 @@ A part with **Sheet Id** `-1` did not fit. Since release 2.97 the solvers also w
 - With sheets of different sizes and parts that are not rectangles, OpenNest1 and OpenNest2 stop at the first sheet on
   which nothing fits. Put the largest sheets first, or use [OpenNestCollision](opennest_collision.md).
 
-**Too many sheets?** **Copies** on Sheets is 100 when nothing is connected. Connect the number of sheets you have.
+**100 sheets?** Grasshopper 2 files saved with 2.109 or older hold the number 100 in **Copies**: clear it.
 
 ## Attributes, holes or labels go to the wrong part
 

@@ -16,7 +16,7 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 ## Settings
 
 - `spacing`: distance between parts. Laser: cut width plus a little, often 1 to 3 mm. Router: tool diameter plus 1 to 2 mm. 0 lets parts touch.
-- `sheet_margin`: distance to the sheet edge. Empty = same as spacing.
+- `sheet_margin`: distance to the sheet edge. Empty = same as spacing. A sheet that is too small for it is not used, and `notes` says so.
 - `rotations`: 0 = free, 1 = never turned (wood grain, brushed metal, printed film), 2 = 0 and 180 degrees, 4 = quarter turns. The limit holds
   exactly. A single part can have its own limit.
 - Grain: let the grain of the sheet run along its width (x). `turn` every part that is drawn the other way by 90 degrees, and set
@@ -24,8 +24,11 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 - `input_order`: `off` (default): the solver chooses the order. `loose`: parts are placed in the order given, all copies of one part together;
   a later part may still fill a gap on an earlier sheet. `strict`: a part that does not fit on the current sheet goes to the next sheet, and no
   later part goes back. Loose needs more material than off, strict the most. `nfp` and `constructive`.
+- `use_holes`: false keeps the holes of parts empty.
+- `seed`: another number gives another layout, for one more try with the same settings.
 - `time_limit`: 10 to 20 seconds for a first look, 60 to 300 for material that matters. Many parts with many points need more.
-- Sheets: give as many as are in stock. The solver uses as few as it can and fills them in the order given. Put a leftover first to use it up.
+- Sheets: leave out `count` for as many as the parts need, or give the number in stock. The solver uses as few as it can and fills them in the
+  order given. Put a leftover first, with `count` 1, to use it up.
 
 ## Cut shared edges once
 
@@ -56,7 +59,7 @@ One unit per job: `units`, or the unit of the file. A file in another unit is co
 
 ## When parts are left out
 
-`not_placed` says why. Too large: larger sheet, smaller margin, more rotations. No room: more sheets. Little time for many parts: raise `time_limit`.
+`not_placed` says why. Too large: larger sheet, smaller margin, more rotations. No room: leave out `count`. Little time for many parts: raise `time_limit`.
 
 ## Before cutting
 

@@ -84,7 +84,7 @@ def run(data: dict, stop: threading.Event) -> dict:
     else:
         sheets = nest_sheets()
         for s in data["sheets"]:
-            sheets.add_sheet(polyline(s["outline"]), holes=[polyline(h) for h in s["holes"]])
+            sheets.add_sheet(polyline(s["outline"]), holes=[polyline(h) for h in s["holes"]], count=s["count"])
         handle = _solver(data).start(geo, sheets)
         while handle.is_running():
             if stop.is_set():
@@ -153,18 +153,22 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
         "tidy": data["tidy"],
         "verbose": False,
     }
+    if data.get("seed") is not None:
+        common["seed"] = data["seed"]
+    holes = data.get("use_holes", True)
     if data["solver"] == "nfp":
         from compas_nest import opennest
 
-        return opennest(input_order=data["input_order"], **common)
+        return opennest(input_order=data["input_order"], use_holes=holes, **common)
     if data["solver"] == "collision":
         from compas_nest import opennest_collision
 
-        return opennest_collision(n_threads=data["threads"], **common)
+        return opennest_collision(n_threads=data["threads"], part_holes_mode=int(holes), **common)
     from compas_nest import opennest_constructive
 
     # as in Grasshopper; the first layout, with every part that fits, is there after a fraction of a second
-    return opennest_constructive(workers=data["threads"], layout_search=True, input_order=data["input_order"], **common)
+    # restarts: with an order there is no layout search, and a small job shall not take the whole time
+    return opennest_constructive(workers=data["threads"], layout_search=True, restarts=4, input_order=data["input_order"], use_holes=holes, **common)
 
 
 if __name__ == "__main__":

@@ -38,10 +38,15 @@ namespace opennest_gh2.components
         public void Start(Func<bool> isOnCanvas) { _isOnCanvas = isOnCanvas; Change(null, null, null, null, true); }
         public void Show(List<Polyline> sheets, List<Polyline> borders, string text) => Change(sheets, borders, text, null, true);
         public void ShowResult(List<Curve> result) => Change(null, null, null, result, true);
-        public void Stop() { if (Enabled) Change(null, null, null, null, false); }
+        public void Stop() => Change(null, null, null, null, false);
 
+        // Also called beside the UI thread; does not wait for it.
         private void Change(List<Polyline> sheets, List<Polyline> borders, string text, List<Curve> result, bool enabled)
+            => RhinoApp.InvokeOnUiThread((Action)(() => Set(sheets, borders, text, result, enabled)));
+
+        private void Set(List<Polyline> sheets, List<Polyline> borders, string text, List<Curve> result, bool enabled)
         {
+            if (!enabled && !Enabled) return;
             _sheets = sheets; _borders = borders; _text = text; _result = result;
             Enabled = enabled;
             RhinoDoc.ActiveDoc?.Views.Redraw();

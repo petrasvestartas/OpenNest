@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using GH_IO.Serialization;
 using Grasshopper.Kernel;
+using Grasshopper.Kernel.Data;
+using Grasshopper.Kernel.Types;
 
 namespace opennest_2
 {
@@ -19,6 +21,24 @@ namespace opennest_2
             bool ok = baseRead(reader);
             PutBack(registered, owner.Params.Input);
             return ok;
+        }
+
+        // Reads an input that came later: by name, because older definitions do not have it or have another one in its place.
+        internal static void Get<T>(GH_Component owner, IGH_DataAccess DA, string name, ref T value)
+        {
+            int index = owner.Params.IndexOfInputParam(name);
+            if (index >= 0) DA.GetData(index, ref value);
+        }
+
+        // The whole tree of an input for geometry. Until version 2.12 some of these were inputs for curves, a definition brings
+        // that back, and GetDataTree then stops with a message.
+        internal static GH_Structure<IGH_GeometricGoo> Tree(GH_Component owner, int index)
+        {
+            var tree = new GH_Structure<IGH_GeometricGoo>();
+            IGH_Structure data = owner.Params.Input[index].VolatileData;
+            for (int i = 0; i < data.PathCount; i++)
+                tree.AppendRange(data.get_Branch(i).Cast<object>().Select(o => o as IGH_GeometricGoo), data.get_Path(i));
+            return tree;
         }
 
         // Inputs are matched by name: the ones read from the file are new objects, and extra ports may follow.

@@ -112,7 +112,7 @@ async def test_nest(solver):
 async def test_input_order_and_reasons():
     parts = [{"width": 300, "height": 200, "copies": 2, "name": "first"}, {"width": 100, "height": 100, "copies": 20, "name": "second"}, {"width": 2000, "height": 10}]
     async with connect() as client:
-        job = {"parts": parts, "sheets": [{"width": 500, "height": 400}], "time_limit": 3, "input_order": True, "picture": False}
+        job = {"parts": parts, "sheets": [{"width": 500, "height": 400, "count": 1}], "time_limit": 3, "input_order": True, "picture": False}
         result = await call(client, "nest", job)
         data = result.structured_content
         assert data["solver"] == "nfp" and not pictures(result) and data["placed"] > 2
@@ -121,6 +121,18 @@ async def test_input_order_and_reasons():
         assert "input order" in await error(client, "nest", job | {"solver": "collision"})
         for order in ("off", "loose"):
             assert (await call(client, "nest", job | {"input_order": order})).structured_content["placed"] > 2
+
+
+@pytest.mark.parametrize("solver", ["nfp", "collision", "constructive"])
+async def test_empty_holes_and_seed(solver):
+    """The frame fills the sheet, so the small part fits only into its hole."""
+    frame = {"width": 200, "height": 200, "holes": [[[20, 20], [180, 20], [180, 180], [20, 180]]]}
+    job = {"parts": [frame, {"width": 90, "height": 60}], "sheets": [{"width": 210, "height": 210, "count": 1}], "time_limit": 2, "solver": solver, "seed": 7, "picture": False}
+    async with connect() as client:
+        for holes, placed in ((True, 2), (False, 1)):
+            data = (await call(client, "nest", job | {"use_holes": holes})).structured_content
+            assert data["placed"] == placed and data["check"]["ok"]
+        assert "greater than or equal to 0" in await error(client, "nest", job | {"seed": -1})
 
 
 @pytest.mark.parametrize("solver", ["nfp", "constructive"])
@@ -206,6 +218,32 @@ async def test_answer_says_what_the_svg_is(tmp_path):
         assert "only to look at" in await error(client, "validate_layout", {"file": path})
 
 
+@pytest.mark.parametrize("solver", ["auto", "nfp", "collision", "constructive"])
+async def test_as_many_sheets_as_needed(solver, tmp_path):
+    """Without count no part is left over; a number is a limit; an offcut with count 1 is used once."""
+    parts = [{"width": 90, "height": 60, "copies": 7}, {"width": 50, "height": 50, "copies": 6}]
+    job = {"parts": parts, "solver": solver, "spacing": 2, "units": "mm", "time_limit": 3, "picture": False}
+    async with connect() as client:
+        path = str(tmp_path / "a.dxf")
+        result = await call(client, "nest", job | {"sheets": [{"width": 100, "height": 70, "count": 1}, {"width": 110, "height": 140}], "output_files": [path]})
+        data = result.structured_content
+        assert data["placed"] == 13 and not data["not_placed"] and data["check"]["ok"] and data["sheets_used"] > 3
+        assert f"on {data['sheets_used']} sheet(s)" in result.content[0].text
+        checked = (await call(client, "validate_layout", {"file": path, "spacing": 2})).structured_content
+        assert checked["check"]["ok"] and checked["parts"] == 13 and checked["sheets"] == data["sheets_used"]
+        few = (await call(client, "nest", job | {"sheets": [{"width": 110, "height": 140, "count": 2}]})).structured_content
+        assert few["sheets_used"] == 2 and "count" in few["not_placed"][0]["reason"]
+
+
+async def test_check_of_placements_adds_sheets():
+    job = {"parts": [{"width": 90, "height": 60}], "placements": [{"part": 1, "sheet": 5, "x": 0, "y": 0, "angle": 0}], "units": "mm"}
+    async with connect() as client:
+        assert (await call(client, "validate_layout", job | {"sheets": [{"width": 100, "height": 70}] * 3})).structured_content["check"]["ok"]
+        assert "there are" in await error(client, "validate_layout", job | {"sheets": [{"width": 100, "height": 70, "count": 2}]})
+        job["placements"][0]["sheet"] = 10**9
+        assert "there are" in await error(client, "validate_layout", job | {"sheets": [{"width": 100, "height": 70}]})
+
+
 async def test_result_can_be_nested_again(tmp_path):
     async with connect() as client:
         for ending in ("dxf", "pb"):
@@ -287,6 +325,17 @@ async def test_errors_say_what_to_change(tmp_path):
         assert not seen["ready"] and seen["problems"][0]["kind"] == "open"
         done = await call(client, "nest", {"file": str(broken), "sheets": sheets, "file_options": {"skip_broken": True}, "time_limit": 1})
         assert done.structured_content["total"] == 1
+
+
+async def test_too_small_sheet_is_not_used():
+    sheets = [{"width": 30, "height": 30}, {"width": 100, "height": 100, "count": 1}, {"width": 300, "height": 39}, {"width": 100, "height": 100}]
+    async with connect() as client:
+        for solver in ("nfp", "collision", "constructive"):
+            arguments = {"parts": [{"width": 50, "height": 50, "copies": 4}], "sheets": sheets, "sheet_margin": 20, "solver": solver, "time_limit": 2}
+            done = (await call(client, "nest", arguments)).structured_content
+            assert done["placed"] == 4 and done["check"]["ok"]
+            assert [s["sheet"] for s in done["sheets"]] == [2, 4, 5, 6]
+            assert any("not used: sheet 1, 3." in note for note in done["notes"])
 
 
 async def test_time_limit_holds():

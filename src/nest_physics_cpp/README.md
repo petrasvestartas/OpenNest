@@ -28,7 +28,8 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
               (solver/sampler.hpp, evaluator.hpp), the best copy of the round wins, pair weights grow where
               overlaps stay (OverlapTracker, solver/overlap.hpp)
  5 collide    CollisionEngine (geometry/collision_engine.hpp): quadtree of outline edges (quadtree.hpp) for
-              "does this pose hit anything", pole sums for "how much" (overlap.hpp)
+              "does this pose hit anything", pole sums for "how much" (overlap.hpp). Neighbours
+              (solver/neighbours.hpp) answers most poses before that, with the same result
  6 passes     compact_left, fill_cavities, fill_sheet_gaps, place_leftovers, drop_invalid_placements,
               verify_layout (nest_physics_capi.cpp, exact tests on the outlines: brute_overlap, contact_skin.hpp)
  7 report     one rigid transform per part in the frame of its sheet; np_last_quality, np_last_prio
@@ -43,7 +44,9 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 | `geometry/` | `scene`, `strip_packing` | parts, layout, snapshot, the strip problem (place, remove, change width, save, restore) |
 | `geometry/` | `counters` | operation counters, only in builds with `-DNP_COUNTERS` |
 | `solver/` | `constants`, `config`, `rng`, `util` | tuning constants with their reasons, configuration tree, random numbers, stop tests and globals of a solve |
+| `geometry/` | `simd4` | four floats at a time: SSE2, NEON or plain code |
 | `solver/` | `overlap`, `evaluator`, `sampler` | the loss of a pair, scoring of a tried pose, where poses are tried |
+| `solver/` | `neighbours` | decides most tried poses from flat arrays, before the quadtree is asked |
 | `solver/` | `optimizer` | first placement, worker pool, Relaxer, exploration and compression |
 | `solver/` | `driver`, `bin_driver`, `group_fill`, `multi_sheet` | one driver per Fit mode (see data flow) |
 | `solver/` | `contact_skin` | touching or overlapping: the tolerance of the final check |
@@ -183,7 +186,7 @@ a row here.
 | `NP_EXPL_STRIKES`, `NP_EXPL_NOIMPR` | 2, 50 | capi | decided (2026-10); 0 = 3, 200 |
 | `NP_COMPACT_HOLE_GUARD`, `NP_FILL_GAPS`, `NP_DROP_INVALID` | 1 | capi | decided; `=0` for comparisons only (`NP_DROP_INVALID=0` returns unchecked layouts) |
 | `NP_COMPACT`, `NP_COMPACT_MULTIDIR`, `NP_POLES`, `NP_FIT_MODE` | from `NpParams` | capi | override of an interface value |
-| `NP_WORKERS`, `NP_STARTS_WORKERS`, `NP_WARM_WORKERS` | 12, or 24 for one sheet and Fit 2 | capi | attempts per round (one start, several starts, warm insertion); changes the layout |
+| `NP_WORKERS`, `NP_STARTS_WORKERS`, `NP_WARM_WORKERS` | 4; 24 for one sheet and Fit 2; 12 in the other modes | capi | attempts per round (one start, several starts, warm insertion); changes the layout |
 | `NP_THREADS` | 75 % of the cores | `solver/optimizer.hpp` | threads that share the attempts; with an iteration budget the layout stays the same |
 | `NP_NEAR_FIT` | 1 | capi | decided (2026-12): one sheet first, see below |
 | `NP_PARALLEL_STARTS` | off | capi | experiment: several starts side by side |
@@ -377,7 +380,7 @@ Dev env knobs (read per solve):
 
 ### Optional worker limits and warm repair research API
 
-Every relaxation round makes a number of independent attempts and keeps the best. With an iteration budget there are 12, whatever the number of cores, so that a seed gives the same layout with any of them, and 24 from the second pass on where all parts could be on one sheet, and in Fit 2 (131 sheets, 133 with 12); with a time budget one per thread. 13 public jobs of 3 to 5 sheets, 5 seeds each: 248, 250 and 251 sheets with 8, 12 and 24 attempts, CPU time 759, 1039 and 1922 s, time calculated for a computer with 8 threads 190, 173 and 320 s. The attempts are shared by 75 % of the cores, or by `NP_THREADS` threads. `NP_WORKERS=12` sets the attempts for ordinary **single-start** cold C API calls, which changes the layout. Accepted values are integers from 1 through 256; invalid values are ignored. Multi-start portfolios continue to use `NP_STARTS_WORKERS`; `NP_WORKERS` does not override that path. Explicit warm calls use `NP_WARM_WORKERS` instead (a positive integer; unset uses the existing worker selection).
+Every relaxation round makes a number of independent attempts and keeps the best. With an iteration budget there are 4 in the normal mode (Fit 0) and 12 in the others, whatever the number of cores, so that a seed gives the same layout with any of them, and 24 from the second pass on where all parts could be on one sheet, and in Fit 2 (131 sheets, 133 with 12); with a time budget one per thread. Earlier measurement, 13 public jobs of 3 to 5 sheets, 5 seeds each: 248, 250 and 251 sheets with 8, 12 and 24 attempts, CPU time 759, 1039 and 1922 s, time calculated for a computer with 8 threads 190, 173 and 320 s. The attempts are shared by 75 % of the cores, or by `NP_THREADS` threads. `NP_WORKERS=4` sets the attempts for ordinary **single-start** cold C API calls, which changes the layout. Accepted values are integers from 1 through 256; invalid values are ignored. Multi-start portfolios continue to use `NP_STARTS_WORKERS`; `NP_WORKERS` does not override that path. Explicit warm calls use `NP_WARM_WORKERS` instead (a positive integer; unset uses the existing worker selection).
 
 `np_nest_warm_one` is an opt-in research API, not the default Grasshopper solve path. It accepts the existing `np_nest` arguments plus four arrays immediately after `part_rotations`: `warm_present`, `warm_tx`, `warm_ty`, `warm_angle`. Arrays contain one entry per input part, with transforms in the same source coordinates and radians as ordinary C API output. Supply one sheet; every input part is required. The Python research adapter is `tools/bench3dm/engines.py::solve_np_warm`.
 

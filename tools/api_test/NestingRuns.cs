@@ -20,21 +20,25 @@ internal static class NestingRuns
             Layout(solver, "spacing", n => { n.Spacing = 4; n.Margin = 6; }),
             Layout(solver, "free", n => { n.Rotations = 0; n.Spacing = 2; }),
             Layout(solver, "no holes", n => n.UseHoles = false),
+            Layout(solver, "as needed", n => n.Spacing = 3, counted: false),
         }).Concat(new[] { Solver.NoFitPolygon, Solver.Constructive }.SelectMany(solver => new[]
         {
             Layout(solver, "loose", n => n.Order = PartOrder.Loose),
             Layout(solver, "strict", n => n.Order = PartOrder.Strict),
         })).Append(Layout(Solver.Constructive, "mirror", n => { n.Mirror = true; n.Tidy = false; })).ToList(),
-        stopped = Enum.GetValues<Solver>().Select(Stopped).ToList(),
+        stopped = Enum.GetValues<Solver>().Select(s => Stopped(s)).ToList(),
+        too_small = Enum.GetValues<Solver>().SelectMany(s => new[] { TooSmall(s, true), TooSmall(s, false) }).ToList(),
         faults = Faults(),
         unroll = UnrollRuns.Run()
     };
 
-    private static Nesting Job()
+    // counted: the offcut once and 5 sheets, otherwise the offcut once and both sheets as often as needed, drawn at the same place.
+    private static Nesting Job(bool counted = true)
     {
         var nest = new Nesting { Seconds = 3, Rounds = 1000 };
-        nest.AddSheet(new double[] { 100, 50, 500, 50, 500, 250, 250, 250, 250, 450, 100, 450 });     // an offcut
-        nest.AddSheet(new double[] { 1000, 0, 1600, 0, 1600, 400, 1000, 400 }, new[] { new double[] { 1500, 300, 1560, 300, 1560, 360, 1500, 360 } }, copies: 5);
+        nest.AddSheet(new double[] { 100, 50, 500, 50, 500, 250, 250, 250, 250, 450, 100, 450 }, copies: 1);     // an offcut
+        nest.AddSheet(new double[] { 1000, 0, 1600, 0, 1600, 400, 1000, 400 }, new[] { new double[] { 1500, 300, 1560, 300, 1560, 360, 1500, 360 } }, copies: counted ? 5 : 0);
+        if (!counted) nest.AddSheet(new double[] { 1000, 0, 1400, 0, 1400, 300, 1000, 300 });
         nest.AddPart(Plate, new[] { Window }, copies: 3, rotations: 2);
         nest.AddPart(Triangle, copies: 9);
         nest.AddPart(Ell, copies: 6);
@@ -42,16 +46,16 @@ internal static class NestingRuns
         return nest;
     }
 
-    private static object Layout(Solver solver, string name, Action<Nesting> set)
+    private static object Layout(Solver solver, string name, Action<Nesting> set, bool counted = true)
     {
-        Nesting nest = Job();
+        Nesting nest = Job(counted);
         set(nest);
         NestingResult result = nest.Solve(solver);
         var total = new CoreNative.SheetReport();
         CoreNative.SheetReport[] sheets = result.Report(out total);
         return new
         {
-            solver = solver.ToString(), name, spacing = nest.Spacing, margin = nest.Margin, rotations = nest.Rotations, order = (int)nest.Order,
+            solver = solver.ToString(), name, counted, sheets = result.Sheets, spacing = nest.Spacing, margin = nest.Margin, rotations = nest.Rotations, order = (int)nest.Order,
             holes = nest.UseHoles, overlaps = result.Overlaps, placed = result.Placed, used = result.SheetsUsed,
             parts = result.Parts.Select(p => new { part = p.Part, copy = p.Copy, sheet = p.Sheet, angle = p.Angle, mirrored = p.Mirrored,
                 outline = p.Apply(new[] { Plate, Triangle, Ell, Strip }[p.Part]), hole = p.Part == 0 ? p.Apply(Window) : null }).ToList(),
@@ -60,20 +64,38 @@ internal static class NestingRuns
         };
     }
 
-    // A solve that would take minutes, stopped after half a second.
-    private static object Stopped(Solver solver)
+    // Sheets 0 and 2 cannot be used with this margin: too small, and a hole that cannot be grown.
+    private static object TooSmall(Solver solver, bool counted)
+    {
+        double[] Box(double x, double w, double h) => new double[] { x, 0, x + w, 0, x + w, h, x, h };
+        var nest = new Nesting { Seconds = 2, Rounds = 1000, Spacing = 4, Margin = 20 };
+        nest.AddSheet(Box(0, 30, 30), copies: counted ? 1 : 0);
+        nest.AddSheet(Box(100, 400, 300));
+        nest.AddSheet(Box(600, 600, 400), new[] { new double[] { 700, 100, 710, 100, 720, 100 } }, copies: counted ? 1 : 0);
+        nest.AddSheet(Box(1300, 400, 300), copies: counted ? 1 : 0);
+        nest.AddPart(Plate, copies: counted ? 2 : 4);
+        nest.AddPart(Strip, copies: 2);
+        NestingResult result = nest.Solve(solver);
+        return new { solver = solver.ToString(), counted, not_used = result.NotUsed, sheets = result.Sheets.Select(s => s[0]).ToList(),
+                     on = result.Parts.Select(p => p.Sheet).ToList(), outlines = result.Parts.Select(p => p.Apply(new[] { Plate, Strip }[p.Part])).ToList() };
+    }
+
+    // A solve that would take minutes, stopped after half a second. On a busy computer the first layout can take longer: then
+    // again with twice the wait, up to 8 seconds.
+    private static object Stopped(Solver solver, int wait = 500)
     {
         Nesting nest = Job();
         nest.Seconds = 300; nest.Rounds = 100000000; nest.Generations = 100000000;
         for (int i = 0; i < 40; i++) nest.AddPart(new double[] { 0, 0, 40 + i, 0, 40, 30 + i, 7, 25 }, copies: 2);
-        for (int i = 0; i < 6; i++) nest.AddSheet(new double[] { 0, 0, 600, 0, 600, 400, 0, 400 });
+        for (int i = 0; i < 6; i++) nest.AddSheet(new double[] { 0, 0, 600, 0, 600, 400, 0, 400 }, copies: 1);
         var clock = Stopwatch.StartNew();
         Task<NestingResult> solve = Task.Run(() => nest.Solve(solver));
-        Thread.Sleep(500);
+        Thread.Sleep(wait);
         string busy = "";
         try { Job().Solve(solver); } catch (InvalidOperationException e) { busy = e.Message; }
         nest.Stop();
         bool ended = solve.Wait(60000);
+        if (ended && solve.Result.Placed == 0 && wait < 8000) return Stopped(solver, 2 * wait);
         return new { solver = solver.ToString(), ended, seconds = clock.Elapsed.TotalSeconds, placed = ended ? solve.Result.Placed : -1, busy };
     }
 

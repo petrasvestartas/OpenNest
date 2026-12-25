@@ -58,9 +58,20 @@ Main fields of `NfpParams`:
 | `timeBudgetSecs` | Above 0: stop after this time |
 | `maxSheets` | 0 = all sheets you pass |
 | `spacing`, `sheetSpacing` | Gap between parts, distance to the sheet edge. They are independent: with `sheetSpacing` 0 parts may touch the edge. |
-| `tryAllRotations` | 1 = try every angle at each placement |
+| `tryAllRotations` | 1 = compare several angles, up to 12, at each placement |
 | `exactNfp` | 1 = full resolution, slower |
 | `mode` | 0 single thread, 1 default, 2 several seeds in parallel (`numSeeds`) |
+
+Fields of `NfpOptions` (0 = off):
+
+| Field | Meaning |
+| --- | --- |
+| `inputOrder` | 1 loose, 2 strict |
+| `skipHoles` | 1 = the holes of parts stay empty |
+| `tidy`, `blocks` | Loose parts are put where they touch most; equal parts are also tried in pairs |
+| `exactFit` | 1 = also search for parts that fill a sheet exactly |
+| `thinOutlines` | 1 = search with fewer points on circles and free curves |
+| `simplifiedSearch`, `extendedSearch` | For experiments |
 
 ## nest_physics
 
@@ -81,7 +92,7 @@ Main fields of `NpParams`:
 | `fit_mode` | 0 fewest sheets, 1 one sheet, 2 global bin pack, 3 group & fill. See [Fit](../components/sheets_and_clearance.md#fit). |
 | `iter_mode`, `iter_budget`, `time_budget_secs` | `iter_mode` 1: run `iter_budget` rounds. 0: run for `time_budget_secs`. |
 | `max_sheets` | Most sheets to use. **0 means 6**, not "all". |
-| `num_rotations` | Angles tried per part |
+| `num_rotations` | Number of start angles; parts end at any angle. 1 = parts are not turned. |
 | `n_starts`, `seed` | Number of seeds to run, first seed |
 | `part_holes_mode` | 0 keep holes empty, 1 fill them after the nest, 2 fill them first |
 | `pole_max` | Circles per part for collision tests, 0 = 48 |

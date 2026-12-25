@@ -20,7 +20,6 @@
 #include "D3.h"
 #include "ClipperUtil.h"
 #include "clipper2/clipper.h"
-#include "MinkowskiConvolution.h"
 
 namespace nest {
 
@@ -31,8 +30,7 @@ public:
 
     // Move constructor/assignment — transfer state, create fresh mutex
     NfpWorker(NfpWorker&& o) noexcept
-        : cacheProcess(std::move(o.cacheProcess)),
-          cacheMutex_(std::make_unique<std::mutex>()),
+        : cacheMutex_(std::make_unique<std::mutex>()),
           window(std::move(o.window)),
           callCounter(o.callCounter.load()),
           LastPlacePartTime(o.LastPlacePartTime),
@@ -43,7 +41,6 @@ public:
 
     NfpWorker& operator=(NfpWorker&& o) noexcept {
         if (this != &o) {
-            cacheProcess = std::move(o.cacheProcess);
             cacheMutex_ = std::make_unique<std::mutex>();
             window = std::move(o.window);
             callCounter = o.callCounter.load();
@@ -58,8 +55,7 @@ public:
 
     // Copy constructor/assignment — copy data, fresh mutex & window
     NfpWorker(const NfpWorker& o)
-        : cacheProcess(o.cacheProcess),
-          cacheMutex_(std::make_unique<std::mutex>()),
+        : cacheMutex_(std::make_unique<std::mutex>()),
           window(),  // fresh NfpCache (non-copyable due to unique_ptr<dbCache>)
           callCounter(o.callCounter.load()),
           LastPlacePartTime(o.LastPlacePartTime),
@@ -70,7 +66,6 @@ public:
 
     NfpWorker& operator=(const NfpWorker& o) {
         if (this != &o) {
-            cacheProcess = o.cacheProcess;
             cacheMutex_ = std::make_unique<std::mutex>();
             window = NfpCache();  // fresh
             callCounter = o.callCounter.load();
@@ -125,7 +120,6 @@ public:
     static int maxThreads();
 
     // --- Instance caches (per-NfpWorker, protected by cacheMutex_) ---
-    std::unordered_map<uint64_t, std::vector<std::shared_ptr<NFP>>> cacheProcess;
     std::unique_ptr<std::mutex> cacheMutex_ = std::make_unique<std::mutex>();
     NfpCache window;
     std::atomic<int> callCounter{0};
@@ -136,7 +130,6 @@ public:
     static std::vector<std::shared_ptr<NFP>> cloneNfp(const std::vector<std::shared_ptr<NFP>>& nfp, bool inner = false);
     static NFP rotatePolygon(const NFP& polygon, float degrees);
     static std::shared_ptr<NFP> getHull(const NFP& polygon);
-    static NFP getFrame(const NFP& A);
 
     // --- Smart rotations (NestConfig::smartRotations) ---
     // Normalise to [0,360) and round to 1e-4 deg so every copy of an angle has the SAME float bits
@@ -169,9 +162,8 @@ public:
     static std::vector<Clipper2Lib::Path64> innerNfpToClipperCoordinates(std::vector<std::shared_ptr<NFP>>& nfp, const NestConfig& config);
     static NFP toNestCoordinates(const Clipper2Lib::Path64& polygon, double scale);
 
-    // --- NFP computation (instance — uses cacheProcess, window) ---
-    std::vector<std::shared_ptr<NFP>> Process2(NFP& A, NFP& B, int type);
-    std::shared_ptr<NFP> getOuterNfp(NFP& A, NFP& B, int type, bool inside = false);
+    // --- NFP computation (instance — uses window) ---
+    std::shared_ptr<NFP> getOuterNfp(NFP& A, NFP& B, int type);
     std::vector<std::shared_ptr<NFP>> getInnerNfp(NFP& A, NFP& B, int type, const NestConfig& config);
 
     // --- Symmetric pair-NFP cache (NfpWorker::SymmetricNfp) ---
@@ -185,9 +177,6 @@ public:
     // so b-a is exact in float and the base entry is the same whoever asks first (deterministic
     // under any thread count). The swap is used only when neither part has holes.
     static bool SymmetricNfp;
-    // true = faithful mode: keep the Boost.Polygon convolution for inner-fit polygons and for the
-    // pair NFP of parts with holes. false (every other mode): Clipper constructions for both.
-    static bool LegacyNfp;
     static bool latticeAngle(float degrees);
     void registerSources(const std::vector<std::shared_ptr<NFP>>& unrotatedParts);
     // NFP of rotated A (holes = children) and rotated B, in the cache's frame (locus of B[0]).

@@ -16,7 +16,6 @@
     <NoWarn>NU1701;NU1603;NETSDK1086;CA1416;CS0618</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>2.59.0</Version>
     <Title>OpenNest Commands</Title>
   </PropertyGroup>
 
