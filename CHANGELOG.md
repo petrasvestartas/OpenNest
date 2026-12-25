@@ -48,6 +48,10 @@ GitHub Releases. Each entry describes what the release actually changed.
   all of them on every surface, Grasshopper 2 all on the first one.
 - Unroll: what lies off the surface, or on a face that could not be laid flat, is named in a warning.
 - Unroll: points near the tip of a cone could land beside their place.
+- Clipper2, the library for outlines and offsets, is up to date: from 1.4.0 to 2.0.1 with the repairs made after it.
+  - A round sheet or sheet hole smaller than the margin now vanishes when it is offset inwards. Before, it could come back up to
+    twice as large (128 of 192 test rings).
+  - Rare outlines on which the old version used up all memory or crashed now run through.
 
 ## [2.109.6.0] - 2026-12-24
 - OpenNestCollision makes 4 instead of 12 attempts per iteration in its normal mode (Fit 0): the same density in less than half of the

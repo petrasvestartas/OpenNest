@@ -32,17 +32,8 @@ I quantize(double value, double scale) {
         throw std::invalid_argument("constructive coordinate exceeds integer geometry range");
     return static_cast<I>(std::llround(v));
 }
-int orient(Point64 a,Point64 b,Point64 c) {
-    const I x=b.x-a.x,y=c.y-a.y,u=b.y-a.y,v=c.x-a.x;
-    int s1=(x>0?1:x<0?-1:0)*(y>0?1:y<0?-1:0);
-    int s2=(u>0?1:u<0?-1:0)*(v>0?1:v<0?-1:0);
-    if(s1!=s2)return s1>s2?1:-1;
-    const auto p=Multiply(static_cast<uint64_t>(std::abs(x)),static_cast<uint64_t>(std::abs(y)));
-    const auto q=Multiply(static_cast<uint64_t>(std::abs(u)),static_cast<uint64_t>(std::abs(v)));
-    if(p==q)return 0;
-    bool less=std::tie(p.carry,p.result)<std::tie(q.carry,q.result);
-    return less?-s1:s1;
-}
+// Which way a, b, c turn: 1 left, -1 right, 0 straight. Exact at every size a coordinate can have here.
+int orient(Point64 a,Point64 b,Point64 c) {return CrossProductSign(a,b,c);}
 bool on_segment(Point64 a,Point64 b,Point64 p) {
     return orient(a,b,p)==0&&p.x>=std::min(a.x,b.x)&&p.x<=std::max(a.x,b.x)&&
         p.y>=std::min(a.y,b.y)&&p.y<=std::max(a.y,b.y);

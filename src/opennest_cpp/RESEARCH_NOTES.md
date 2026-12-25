@@ -373,3 +373,15 @@ neighbourhood of one order. extendedSearch (length fitness, no duplicates, inser
 keeps improving: mao 78.76 (10 gen, median) / 79.76 (30) / 80.13 (100); dagli 85.57 (30) / 85.66 (100),
 with the last improvements at generations 32 and 74: still slow, since the moves stay local.
 Next: restarts from perturbed elites when the best has not changed for k generations, and block moves.
+
+## Session 2026-12-25: Clipper2 2.0.1 and later repairs; Boost against Clipper2 (branch clipper2-update)
+
+- Vendored: upstream commit 46f63917 (4 March 2026), files unchanged. Not the tag 2.0.1: its `FixSelfIntersects` can lose most of
+  an area (upstream issues 1067 and 1122: 29655090 instead of 135974247; 1.4.0 and this commit give 135927332). `clipper.h` needs
+  `clipper.triangulation.h`; its source file is not used and not copied, so no build file changes.
+- Faults of 1.4.0 that are gone: endless memory use in a boolean operation (issues 975, 979), a crash with a PolyTree (1029), rings
+  shrunk by more than their radius that come back (916; `small_rounds` in `core_test.py`).
+- The default arc tolerance changed: chords of round offsets now lie up to 0.2 % of the distance inside the arc. Give the tolerance
+  with every `JoinType::Round` (`tidy_layout.cpp` does now, the others did).
+- Boost.Polygon 1.78 is the same as 1.93 but for two `const`. It runs in mode 0 (sheets and parts with holes) and in
+  `nest_constructive` for the convex pieces of parts with holes; never in OpenNest2's normal mode.
