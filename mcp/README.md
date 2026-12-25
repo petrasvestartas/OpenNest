@@ -28,6 +28,8 @@ some programs wait.
 }
 ```
 
+**Update**: `uvx opennest-mcp@latest --version`, then start your program again. The settings stay as they are.
+
 ## Tools
 
 | Tool | What it does |
