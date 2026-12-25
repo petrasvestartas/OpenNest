@@ -164,15 +164,18 @@ class Layout:
         return count
 
     def empty_sheets(self):
-        """Tries to empty whole sheets, the one with the least on it first. Returns how many."""
-        saved = 0
+        """Tries to empty whole sheets, the one with the least on it first, for a minute at most. Returns how many."""
+        saved, end = 0, time.process_time() + 60
+        room = {s: abs(bench_jobs.area(self.sheets[s]["outer"])) - sum(abs(bench_jobs.area(h)) for h in self.sheets[s].get("holes") or []) for s in self.used()}
         for sheet in sorted(self.used(), key=lambda s: sum(self.area[r["part"]] for r in self.on(s))):
             others = [s for s in self.used() if s != sheet]
             if not others:
                 break
+            if sum(room[s] for s in others) < sum(self.area[r["part"]] for r in self.at if r["sheet"] >= 0):
+                continue
             before = [dict(r) for r in self.at]
             for r in sorted(self.on(sheet), key=lambda r: -self.area[r["part"]]):       # the first that finds no place ends it
-                for s in others:
+                for s in others if time.process_time() < end else []:
                     found = self.fit(self.space(s), r["part"], r["angle"])
                     if found:
                         self.place(r, s, self.fit(self.space(s), r["part"], found[0], 1, only=True) or found)

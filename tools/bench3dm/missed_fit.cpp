@@ -1,7 +1,7 @@
 // Where does a part still fit on a finished sheet? Built and called by missed.py; shares no code with the solvers.
 //
 // free space F = sheet - (sheet edge and holes grown by the margin) - (placed parts grown by the spacing), all grown less
-// by 0.6 of the tolerance, so that a place without any play is found as well. For a part P at one angle the places are
+// by a third of the tolerance, so that a place without any play is found as well. For a part P at one angle the places are
 // the moves t with P + t inside F: no edge of P + t crosses an edge of F, one point of P + t lies in F, and no ring of F
 // lies in the material of P + t. The moves for which two edges cross form a parallelogram, so the places are a window
 // minus all parallelograms. The windows come from a raster that only leaves out moves that are impossible.
@@ -194,7 +194,7 @@ void* mf_space(int n_rings, const int* sizes, const int* kind, const double* kee
     s->tol = tol; s->unit = 8.0 / tol;
     Paths64 solid, edge;
     const auto grow = [&](const Paths64& p, double by) {
-        const double d = (by - 0.6 * tol) * s->unit;
+        const double d = (by - 0.35 * tol) * s->unit;
         return by > tol ? InflatePaths(p, d, JoinType::Round, EndType::Polygon, 2.0, 0.2 * tol * s->unit) : InflatePaths(p, d, JoinType::Miter, EndType::Polygon, 4.0);
     };
     for (int k = 0; k < n_rings; k++) {
