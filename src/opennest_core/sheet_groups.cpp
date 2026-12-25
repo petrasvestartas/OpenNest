@@ -55,6 +55,7 @@ struct Turned {
     std::vector<std::vector<Vec>> rings;
     Vec inner;
     std::vector<Edge> guide;      // turned round: free space on the left
+    std::vector<Vec> probes;      // ends and middles of the guides
 };
 struct Pose { std::shared_ptr<const Turned> part; Vec at; double contact = 0; std::uint64_t name = 0; };
 
@@ -249,59 +250,85 @@ private:
             Edge f = edge(turn(e.b), turn(e.a));
             f.lean = e.lean; f.first = turn(e.last); f.last = turn(e.first);
             q->guide.push_back(f);
+            for (Vec v : {f.a, f.b, (f.a + f.b) * 0.5}) q->probes.push_back(v);
         }
         return known = q;
     }
 
-    // Do the two boundaries cross deeper than eps? `b` is moved by `by`.
-    bool crossing(const std::vector<std::vector<Vec>>& a, const std::vector<std::vector<Vec>>& b, Vec by, const Box& bb) {
-        for (const auto& r : a) for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
-            const Vec p = r[j] - by, q = r[i] - by;
-            const double x0 = std::min(p.x, q.x), x1 = std::max(p.x, q.x), y0 = std::min(p.y, q.y), y1 = std::max(p.y, q.y);
-            if (x1 < bb.x0 || x0 > bb.x1 || y1 < bb.y0 || y0 > bb.y1) continue;
+    // The edges of `rings`, moved by `by`, that reach into the box.
+    void reaching(const std::vector<std::vector<Vec>>& rings, Vec by, const Box& box, std::vector<std::pair<Vec, Vec>>& out) {
+        out.clear();
+        const double x0 = box.x0 - by.x, x1 = box.x1 - by.x, y0 = box.y0 - by.y, y1 = box.y1 - by.y;
+        for (const auto& r : rings) {
+            work += static_cast<double>(r.size());
+            Vec u = r.back();
+            for (const Vec v : r) {
+                if (!((u.x < x0 && v.x < x0) || (u.x > x1 && v.x > x1) || (u.y < y0 && v.y < y0) || (u.y > y1 && v.y > y1))) out.push_back({u + by, v + by});
+                u = v;
+            }
+        }
+    }
+    // Do the two boundaries cross deeper than eps, where both can be? `a` is moved by `by`.
+    bool crossing(const std::vector<std::vector<Vec>>& a, Vec by, const std::vector<std::vector<Vec>>& b, const Box& both) {
+        reaching(a, by, both, near_a_);
+        if (near_a_.empty()) return false;
+        reaching(b, {}, both, near_b_);
+        work += static_cast<double>(near_a_.size() * near_b_.size());
+        for (const auto& [p, q] : near_a_) {
             const Vec d = q - p; const double tol = eps_ * std::sqrt(dot(d, d));
-            for (const auto& s : b) {
-                work += static_cast<double>(s.size());
-                Vec u = s.back(); double cu = cross(d, u - p);
-                for (const Vec v : s) {
-                    const double cv = cross(d, v - p);
-                    if ((cu > tol && cv < -tol) || (cu < -tol && cv > tol)) {
-                        const Vec e = v - u; const double tol2 = eps_ * std::sqrt(dot(e, e));
-                        const double cp = cross(e, p - u), cq = cross(e, q - u);
-                        if ((cp > tol2 && cq < -tol2) || (cp < -tol2 && cq > tol2)) return true;
-                    }
-                    u = v; cu = cv;
-                }
+            for (const auto& [u, v] : near_b_) {
+                const double cu = cross(d, u - p), cv = cross(d, v - p);
+                if (!((cu > tol && cv < -tol) || (cu < -tol && cv > tol))) continue;
+                const Vec e = v - u; const double tol2 = eps_ * std::sqrt(dot(e, e));
+                const double cp = cross(e, p - u), cq = cross(e, q - u);
+                if ((cp > tol2 && cq < -tol2) || (cp < -tol2 && cq > tol2)) return true;
             }
         }
         return false;
     }
-    // Is a vertex or the middle of an edge of `a` inside `b`, deeper than eps?
-    bool deep_inside(const std::vector<std::vector<Vec>>& a, Vec by, const std::vector<std::vector<Vec>>& b, const Box& bb) {
-        for (const auto& r : a) for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++)
-            for (const Vec p : {r[i] + by, (r[i] + r[j]) * 0.5 + by}) {
-                if (p.x <= bb.x0 + eps_ || p.x >= bb.x1 - eps_ || p.y <= bb.y0 + eps_ || p.y >= bb.y1 - eps_) continue;
-                for (const auto& s : b) work += static_cast<double>(s.size());
-                if (!inside(b, p)) continue;
-                double nearest = 1e300;
-                for (const auto& s : b) for (size_t k = 0, l = s.size() - 1; k < s.size(); l = k++)
-                    nearest = std::min(nearest, dist_to_segment(p.x, p.y, s[l].x, s[l].y, s[k].x, s[k].y));
-                if (nearest > eps_) return true;
-            }
+    // Is one of the points, moved by `by`, inside `b` deeper than eps?
+    bool deep_inside(const std::vector<Vec>& points, Vec by, const std::vector<std::vector<Vec>>& b, const Box& bb) {
+        for (const Vec v : points) {
+            const Vec p = v + by;
+            if (p.x <= bb.x0 + eps_ || p.x >= bb.x1 - eps_ || p.y <= bb.y0 + eps_ || p.y >= bb.y1 - eps_) continue;
+            for (const auto& s : b) work += static_cast<double>(s.size());
+            if (!inside(b, p)) continue;
+            double nearest = 1e300;
+            for (const auto& s : b) for (size_t k = 0, l = s.size() - 1; k < s.size(); l = k++)
+                nearest = std::min(nearest, dist_to_segment(p.x, p.y, s[l].x, s[l].y, s[k].x, s[k].y));
+            if (nearest > eps_) return true;
+        }
         return false;
     }
     bool overlap(const Turned& m, Vec at, const Pose& o) {
         const Turned& p = *o.part; const Vec by = at - o.at;
         const Box& a = m.box; const Box& b = p.box;
         if (a.x1 + by.x <= b.x0 + eps_ || b.x1 <= a.x0 + by.x + eps_ || a.y1 + by.y <= b.y0 + eps_ || b.y1 <= a.y0 + by.y + eps_) return false;
-        return inside(p.rings, m.inner + by) || crossing(m.rings, p.rings, by * -1, p.box) || deep_inside(m.rings, by, p.rings, p.box) ||
-               deep_inside(p.rings, by * -1, m.rings, m.box);
+        const Box both{std::max(a.x0 + by.x, b.x0), std::max(a.y0 + by.y, b.y0), std::min(a.x1 + by.x, b.x1), std::min(a.y1 + by.y, b.y1)};
+        return crossing(m.rings, by, p.rings, both) || inside(p.rings, m.inner + by) || deep_inside(m.probes, by, p.rings, p.box) ||
+               deep_inside(p.probes, by * -1, m.rings, m.box);
     }
+public:
+    // The last word on a sheet: the same test with every corner and every middle of an edge.
+    bool sound(const std::vector<Pose>& placed) {
+        std::vector<std::vector<Vec>> all(placed.size());
+        for (size_t k = 0; k < placed.size(); k++) for (const auto& r : placed[k].part->rings)
+            for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) { all[k].push_back(r[i]); all[k].push_back((r[i] + r[j]) * 0.5); }
+        for (size_t k = 0; k < placed.size(); k++) {
+            if (!on_sheet(*placed[k].part, placed[k].at)) return false;
+            for (size_t i = 0; i < placed.size(); i++) if (i != k) {
+                if (i < k && overlap(*placed[k].part, placed[k].at, placed[i])) return false;
+                if (deep_inside(all[k], placed[k].at - placed[i].at, placed[i].part->rings, placed[i].part->box)) return false;
+            }
+        }
+        return true;
+    }
+private:
     bool on_sheet(const Turned& m, Vec at) {
         if (m.box.x0 + at.x < sheet_box_.x0 - eps_ || m.box.y0 + at.y < sheet_box_.y0 - eps_ ||
             m.box.x1 + at.x > sheet_box_.x1 + eps_ || m.box.y1 + at.y > sheet_box_.y1 + eps_) return false;
         if (rect_) return true;
-        if (!inside(sheet_, m.inner + at) || crossing(m.rings, sheet_, at * -1, sheet_box_)) return false;
+        if (!inside(sheet_, m.inner + at) || crossing(m.rings, at, sheet_, sheet_box_)) return false;
         for (const auto& r : m.rings) for (Vec v : r) {
             const Vec p = v + at;
             if (inside(sheet_, p)) continue;
@@ -332,9 +359,14 @@ private:
         work += static_cast<double>(m.guide.size() * edges.size());
         return sum;
     }
+    bool close(const Turned& m, Vec at, const Pose& o) const {
+        const Box &a = m.box, &b = o.part->box;
+        return a.x1 + at.x > b.x0 + o.at.x - near_ && b.x1 + o.at.x > a.x0 + at.x - near_ &&
+               a.y1 + at.y > b.y0 + o.at.y - near_ && b.y1 + o.at.y > a.y0 + at.y - near_;
+    }
     double contact(const Turned& m, Vec at, const State& state) {
         double sum = contact(m, at, sheet_edges_, {});
-        for (const Pose& o : state.placed) sum += contact(m, at, o.part->guide, o.at);
+        for (const Pose& o : state.placed) if (close(m, at, o)) sum += contact(m, at, o.part->guide, o.at);
         return sum;
     }
 
@@ -349,17 +381,14 @@ private:
             const double u = dot(p + d * t - f.a, f.dir);
             if (u > eps_ && u < f.len - eps_) best = std::max(0.0, t);
         };
-        const auto against = [&](const std::vector<std::vector<Vec>>& moving, Vec shift, Vec d, const std::vector<std::vector<Vec>>& rings, bool part) {
-            for (const auto& s : rings) for (size_t k = 0, l = s.size() - 1; k < s.size(); l = k++) {
-                const Edge f = part ? edge(s[k], s[l]) : edge(s[l], s[k]);
-                if (cross(f.dir, d) > -1e-6) continue;
-                for (const auto& r : moving) { work += static_cast<double>(r.size()); for (Vec v : r) hit(v + shift, d, f); }
-            }
+        const auto against = [&](const std::vector<Vec>& points, Vec shift, Vec d, const std::vector<Edge>& edges) {
+            for (const Edge& f : edges) if (cross(f.dir, d) < -1e-6) for (Vec v : points) hit(v + shift, d, f);
+            work += static_cast<double>(points.size() * edges.size());
         };
-        against(m.rings, by, dir, sheet_, false);
+        against(m.probes, by, dir, sheet_edges_);
         for (const Pose& o : state.placed) {
-            against(m.rings, by - o.at, dir, o.part->rings, true);
-            against(o.part->rings, o.at - by, dir * -1, m.rings, true);
+            against(m.probes, by - o.at, dir, o.part->guide);
+            against(o.part->probes, o.at - by, dir * -1, m.guide);
         }
         return best;
     }
@@ -481,7 +510,7 @@ private:
         else for (const Pose& o : state.open) {
             if (next.left[o.part->group] <= 0 || parts_[o.part->group].area > room || overlap(*o.part, o.at, pose)) continue;
             next.open.push_back(o);
-            next.open.back().contact += contact(*o.part, o.at, edges, {});
+            if (close(*o.part, o.at, pose)) next.open.back().contact += contact(*o.part, o.at, edges, {});
         }
         for (const Edge& f : edges) if (f.lean) lean(next, f, parts_[pose.part->group].bent);
         return next;
@@ -497,6 +526,7 @@ private:
     GroupSearchSettings settings_;
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
     std::vector<double> cost_;
+    std::vector<std::pair<Vec, Vec>> near_a_, near_b_;
     std::vector<std::vector<Vec>> sheet_;
     std::vector<Edge> sheet_edges_;
     Box sheet_box_;
@@ -564,6 +594,7 @@ private:
     // Fills a sheet from the pool and takes the placed parts out of it.
     Sheet refill(const std::vector<Pose>& kept, std::vector<int>& pool, const Filler::Rule& rule) {
         const State made = filler_.fill(kept, pool, rule);
+        if (!filler_.sound(made.placed)) return sheet(kept);
         for (size_t k = kept.size(); k < made.placed.size(); k++) pool.erase(std::find(pool.begin(), pool.end(), made.placed[k].part->group));
         return sheet(made.placed);
     }
