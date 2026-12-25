@@ -1,5 +1,6 @@
 #include "drawing.h"
 
+#include <array>
 #include <functional>
 #include <map>
 #include <set>
@@ -193,12 +194,21 @@ private:
         std::vector<Box> boxes;
         for (int p : loose) boxes.push_back(box_of(at(p), tol_));
         std::vector<std::vector<Pt>> cuts(loose.size());
+        std::vector<std::array<char, 2>> held(loose.size(), {0, 0});    // ends that have another end on them
+        pairs(boxes, [&](int i, int k) {
+            for (int s = 0; s < 2; s++) for (int t = 0; t < 2; t++)
+                if (dist(s ? at(loose[i]).back() : at(loose[i]).front(), t ? at(loose[k]).back() : at(loose[k]).front()) <= tol_) held[i][s] = held[k][t] = 1;
+        });
+        // A line drawn a little too long is no line that ends in the middle: join_ends shortens it.
+        const auto too_long = [&](int i, Pt e) {
+            return (!held[i][0] && dist(e, at(loose[i]).front()) <= gap_) || (!held[i][1] && dist(e, at(loose[i]).back()) <= gap_);
+        };
         pairs(boxes, [&](int i, int k) {
             for (int turn = 0; turn < 2; turn++, std::swap(i, k)) {
                 const DrawingPiece& a = out_.pieces[loose[i]];
                 if (a.kind == PIECE_CURVE) continue;
                 for (Pt e : {at(loose[k]).front(), at(loose[k]).back()})
-                    if (dist(e, a.points.front()) > tol_ && dist(e, a.points.back()) > tol_ && away(e, a.points) <= tol_) cuts[i].push_back(e);
+                    if (dist(e, a.points.front()) > tol_ && dist(e, a.points.back()) > tol_ && away(e, a.points) <= tol_ && !too_long(i, e)) cuts[i].push_back(e);
             }
         });
         for (size_t i = 0, n = loose.size(); i < n; i++) {
@@ -221,6 +231,15 @@ private:
                 from = k;
             }
         }
+    }
+
+    // Moves the end of a line to a point on the same straight line.
+    bool reaches(DrawingPiece& line, Pt& end, Pt to) const {
+        if (line.kind != PIECE_LINE) return false;
+        const Pt d = line.points[1] - line.points[0];
+        if (std::fabs(cross(to - line.points[0], d)) > tol_ * std::sqrt(dot(d, d)) || dot(d, d) < 4 * gap_ * gap_) return false;
+        end = to; line.source = -1;
+        return true;
     }
 
     // node_[2 i] and node_[2 i + 1]: where loose piece i begins and ends.
@@ -247,7 +266,9 @@ private:
             Pt &p = n.a % 2 ? a.points.back() : a.points.front(), &q = n.b % 2 ? b.points.back() : b.points.front();
             mark(MARK_CLOSED, 0.5 * (p + q));
             count[same.root(n.a)] = count[same.root(n.b)] = 2;
-            // Two lines meet in their corner; anything else gets a short line in between.
+            // A line that points to the other end is made longer or shorter, two lines meet in their corner, anything else gets a
+            // short line in between.
+            if (i != k && (reaches(a, p, q) || reaches(b, q, p))) { same.join(n.a, n.b); continue; }
             if (i != k && a.kind == PIECE_LINE && b.kind == PIECE_LINE) {
                 const Pt u = a.points[1] - a.points[0], v = b.points[1] - b.points[0];
                 const double c = cross(u, v);
