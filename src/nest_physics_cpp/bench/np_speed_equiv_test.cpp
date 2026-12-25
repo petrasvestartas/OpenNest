@@ -8,7 +8,7 @@
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
 // stop, start at the last nearest edge), the circles of a part (most promising square first, squares kept), circle
 // sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
-// by Neighbours against the quadtree alone, repeated outlines.
+// by Neighbours against the quadtree alone, repeated outlines and keep-outs.
 #include "../solver/driver.hpp"
 
 #include <cstdio>
@@ -495,6 +495,19 @@ int main() {
         check(std::memcmp(a, b, sizeof a) == 0 && fast.vertices == slow.vertices, "repeated outline", c);
     }
     std::printf("repeated outlines: 4000\n");
+
+    // 10. a keep-out is prepared once
+    for (int c = 0; c < 120; ++c) {
+        const f32 scale = scales[1 + c % 3], w = 6.0f * scale;
+        SourceShape keepout;
+        keepout.shape = random_polygon(rng, scale, w);
+        keepout.modify_config = part_modify();
+        const auto first = g_keepouts.get(keepout, sc), again = g_keepouts.get(keepout, sc);
+        Polygon fresh = keepout.convert_to_internal();
+        fresh.generate_surrogate(sc);
+        const auto &a = again->surrogate_ref().poles, &b = fresh.surrogate_ref().poles;
+        check(first == again && again->vertices == fresh.vertices && a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(Circle)) == 0, "keep-out", c);
+    }
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;

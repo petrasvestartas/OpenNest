@@ -864,6 +864,7 @@ static int np_nest_units(
             g_p_offered_area.store(0.0, std::memory_order_relaxed);
         }
         if (!params || part_count <= 0 || sheet_count <= 0) return 0;
+        struct EmptyStore { ~EmptyStore() { g_keepouts.clear(); } } empty_store;   // however this solve ends
 
         NpParams P = *params;
         const double t_entry = now_seconds();

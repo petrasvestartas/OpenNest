@@ -200,6 +200,8 @@ from After / Before. Shirts x3, gears and curvy strips measured again with 7 pai
 - `Polygon::create` returns a copy when one of the last four outlines comes again.
 - Gap filling asks the part that clashed last first and does not copy the outline for every grid position.
 - `PoleSearch` opens the square with the highest bound first and keeps its squares between the circles of a part. Same circles.
+- `PreparedKeepouts`: every pass and attempt on a sheet had covered the same keep-outs with circles again, three quarters of the time
+  with 2600 keep-outs on 12 sheets.
 
 Tried without gain in these tests: boxes as a filter for the quadtree queries; eight circles tested in plain code; a quick yes from the
 largest inner circles in the gap filling.
