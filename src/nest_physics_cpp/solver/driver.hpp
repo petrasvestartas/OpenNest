@@ -575,6 +575,24 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
     };
     const f32 TOL = 1e-3f;
     const int BISECT = 18;
+    // A slide is tried at up to 19 distances: only the parts and keep-outs that reach into the box part i sweeps on the
+    // way by (dx, dy) can stop it. The margin is far above the rounding of poses and outlines.
+    std::vector<const Polygon*> in_way;
+    auto look_ahead = [&](int i, f32 dx, f32 dy) {
+        const Rect& b = ps[i].poly.bbox;
+        const RigidTransform &p = ps[i].dt, &q = ps[i].first_dt;
+        f32 reach = 0.0f;
+        for (f32 v : {b.x_min, b.x_max, b.y_min, b.y_max, p.tx, p.ty, q.tx, q.ty, dx, dy}) reach = max_f(reach, std::fabs(v));
+        const f32 m = TOL + 1e-5f * reach;
+        const Rect swept(b.x_min + min_f(dx, 0.0f) - m, b.y_min + min_f(dy, 0.0f) - m, b.x_max + max_f(dx, 0.0f) + m, b.y_max + max_f(dy, 0.0f) + m);
+        in_way.clear();
+        for (int j = 0; j < N; ++j) if (j != i && bbox_overlap(swept, ps[j].poly.bbox)) in_way.push_back(&ps[j].poly);
+        if (SH) for (const Polygon& h : *SH) if (bbox_overlap(swept, h.bbox)) in_way.push_back(&h);
+    };
+    auto is_free = [&](const Polygon& t) {
+        for (const Polygon* o : in_way) if (bbox_overlap(t.bbox, o->bbox) && brute_overlap(t, *o)) return false;
+        return true;
+    };
 
     if (!g_compact_multidir) {
         // ===== BASELINE 2-direction bottom-left slide (verbatim; this path == prior `compact 1`). =====
@@ -588,17 +606,9 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
             auto feasible = [&](f32 d) -> bool {
                 move_to(ps[i], pose_at(d), t);
                 if ((xaxis ? t.bbox.x_min : t.bbox.y_min) < -TOL) return false;
-                for (int j = 0; j < N; ++j) {
-                    if (j == i) continue;
-                    if (!bbox_overlap(t.bbox, ps[j].poly.bbox)) continue;
-                    if (brute_overlap(t, ps[j].poly)) return false;
-                }
-                if (SH) for (const auto& h : *SH) {          // never slide into a sheet hole (keep-out)
-                    if (!bbox_overlap(t.bbox, h.bbox)) continue;
-                    if (brute_overlap(t, h)) return false;
-                }
-                return true;
+                return is_free(t);
             };
+            look_ahead(i, xaxis ? -maxd : 0.0f, xaxis ? 0.0f : -maxd);
             if (!feasible(0.0f)) return 0.0f;                 // current pose already touches another (skip)
             f32 lo = 0.0f, hi = maxd, best = 0.0f;
             for (int it = 0; it < BISECT; ++it) {
@@ -640,18 +650,11 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
                 if (t.bbox.x_min < -TOL || t.bbox.y_min < -TOL) return false;   // 0 walls
                 if (t.bbox.y_max > sheet_h + TOL) return false;                 // strip-height wall
                 if (t.bbox.x_max > width_cap + TOL) return false;               // never widen the strip
-                for (int j = 0; j < N; ++j) {
-                    if (j == i) continue;
-                    if (!bbox_overlap(t.bbox, ps[j].poly.bbox)) continue;
-                    if (brute_overlap(t, ps[j].poly)) return false;
-                }
-                if (SH) for (const auto& h : *SH) {          // never slide into a sheet hole (keep-out)
-                    if (!bbox_overlap(t.bbox, h.bbox)) continue;
-                    if (brute_overlap(t, h)) return false;
-                }
-                return true;
+                return is_free(t);
             };
-            if (maxd <= TOL || !feasible(0.0f)) return 0.0f;
+            if (maxd <= TOL) return 0.0f;
+            look_ahead(i, ux * maxd, uy * maxd);
+            if (!feasible(0.0f)) return 0.0f;
             f32 lo = 0.0f, hi = maxd, best = 0.0f;
             for (int it = 0; it < BISECT; ++it) {
                 f32 mid = 0.5f * (lo + hi);

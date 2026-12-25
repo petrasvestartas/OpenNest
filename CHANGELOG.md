@@ -8,7 +8,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
-- OpenNestCollision looks for places in the gaps of earlier sheets faster; the layouts stay the same.
+- OpenNestCollision looks for places in the gaps of earlier sheets faster and closes gaps at the end faster; the layouts stay the same.
 - OpenNestCollision prepares each sheet hole once per solve. Jobs on sheets with hundreds of holes take a fraction of the time, with the same
   layouts.
 - OpenNestCollision prepares parts and sheet holes faster; the layouts stay the same.

@@ -8,7 +8,8 @@
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
 // stop, start at the last nearest edge), the circles of a part (most promising square first, squares kept), circle
 // sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
-// by Neighbours against the quadtree alone, repeated outlines and keep-outs, the map of a sheet for the gap searches.
+// by Neighbours against the quadtree alone, repeated outlines and keep-outs, the map of a sheet for the gap searches,
+// the final compaction.
 #include "../solver/driver.hpp"
 #include "../solver/sheet_map.hpp"
 
@@ -153,6 +154,45 @@ std::optional<Circle> search_pole(const Polygon& shape, const std::vector<Circle
         }
     }
     return best;
+}
+
+// compact_left in two directions, every trial asking all parts and keep-outs.
+void compact_left(Layout& live, const std::vector<Polygon>& holes) {
+    struct Item { PartKey key; Polygon poly, first; RigidTransform dt, first_dt; };
+    std::vector<Item> ps;
+    live.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) { ps.push_back({k, *pi.shape, *pi.shape, pi.d_transf, pi.d_transf}); });
+    auto slide = [&](usize i, bool xaxis) {
+        const f32 maxd = xaxis ? ps[i].poly.bbox.x_min : ps[i].poly.bbox.y_min;
+        if (maxd <= 1e-3f) return false;
+        Polygon t = ps[i].poly;
+        RigidTransform dt;
+        auto feasible = [&](f32 d) {
+            dt = ps[i].dt;
+            (xaxis ? dt.tx : dt.ty) -= d;
+            t.transform_from(ps[i].first, AffineTransform::from_translation(dt.tx - ps[i].first_dt.tx, dt.ty - ps[i].first_dt.ty));
+            if ((xaxis ? t.bbox.x_min : t.bbox.y_min) < -1e-3f) return false;
+            for (usize j = 0; j < ps.size(); ++j) if (j != i && bbox_overlap(t.bbox, ps[j].poly.bbox) && brute_overlap(t, ps[j].poly)) return false;
+            for (const Polygon& h : holes) if (bbox_overlap(t.bbox, h.bbox) && brute_overlap(t, h)) return false;
+            return true;
+        };
+        if (!feasible(0.0f)) return false;
+        f32 lo = 0.0f, hi = maxd;
+        for (int k = 0; k < 18; ++k) { const f32 mid = 0.5f * (lo + hi); (feasible(mid) ? lo : hi) = mid; }
+        if (lo <= 1e-3f) return false;
+        feasible(lo);
+        ps[i].dt = dt;
+        ps[i].poly = t;
+        return true;
+    };
+    for (int sweep = 0; sweep < 24; ++sweep) {
+        bool moved = false;
+        std::sort(ps.begin(), ps.end(), [](const Item& a, const Item& b) { return a.poly.bbox.x_min < b.poly.bbox.x_min; });
+        for (usize i = 0; i < ps.size(); ++i) moved |= slide(i, true);
+        std::sort(ps.begin(), ps.end(), [](const Item& a, const Item& b) { return a.poly.bbox.y_min < b.poly.bbox.y_min; });
+        for (usize i = 0; i < ps.size(); ++i) moved |= slide(i, false);
+        if (!moved) break;
+    }
+    for (Item& p : ps) { PlacedPart* q = live.placed_parts.get(p.key); *q->shape = p.poly; q->d_transf = p.dt; }
 }
 
 // generate_surrogate_poles with the plain search, from the start for every circle.
@@ -525,6 +565,30 @@ int main() {
         check(first == again && again->vertices == fresh.vertices && a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(Circle)) == 0, "keep-out", c);
     }
     std::printf("sheet map: %lld places, %lld clash, %lld of them known from the map\n", n_places, n_clash, n_sure);
+
+    // 12. the final compaction: only what lies in the way of a slide is asked
+    int n_moved = 0;
+    for (int c = 0; c < 40; ++c) {
+        const f32 scale = scales[1 + c % 3];
+        std::vector<std::pair<Part, usize>> list;
+        for (usize i = 0; i < 20; ++i) if (auto part = build_part(list.size(), random_polygon(rng, scale, 0.0f).vertices)) list.emplace_back(*part, 1);
+        StripProblem prob(StripInstance(list, Strip(9.0f * scale, default_solver_config().collision_config, part_modify(), 40.0f * scale)));
+        for (usize i = 0; i < list.size(); ++i) prob.place_item(Placement{i, RigidTransform(6.0f * u(rng), scale * (2.0f + 3.5f * (f32)(i / 2)), scale * (2.0f + 4.5f * (f32)(i % 2)))});
+        const std::vector<Polygon> holes = {Polygon::from_rect(Rect(4.0f * scale, 2.0f * scale, 4.5f * scale, 6.0f * scale))};
+        Layout fast = Layout::from_snapshot(prob.layout.save()), slow = Layout::from_snapshot(prob.layout.save());
+        slow.placed_parts.for_each([&](PartKey k, const PlacedPart& p) { slow.placed_parts.get(k)->shape = std::make_shared<Polygon>(*p.shape); });   // else shared with `fast`
+        const bool saved = g_final_compact;
+        g_final_compact = true;
+        compact_left(fast, 40.0f * scale, 9.0f * scale, &holes);
+        g_final_compact = saved;
+        plain::compact_left(slow, holes);
+        fast.placed_parts.for_each([&](PartKey k, const PlacedPart& a) {
+            const PlacedPart& b = slow.placed_parts[k];
+            check(a.shape->vertices == b.shape->vertices && a.d_transf.tx == b.d_transf.tx && a.d_transf.ty == b.d_transf.ty, "compaction", c);
+            n_moved += a.d_transf.tx != prob.layout.placed_parts[k].d_transf.tx;
+        });
+    }
+    std::printf("compaction: 40 layouts, %d parts moved\n", n_moved);
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;

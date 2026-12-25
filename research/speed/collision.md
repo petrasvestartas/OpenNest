@@ -204,6 +204,8 @@ from After / Before. Shirts x3, gears and curvy strips measured again with 7 pai
   with 2600 keep-outs on 12 sheets.
 - `SheetMap`: a map of the sheet tells most clashes of the gap filling from the inner circles, before the outline is moved. The earlier
   try without gain compared circles pair by pair.
+- `compact_left` collects the parts and keep-outs in the box that a slide sweeps once, not all parts of the strip at each of its
+  19 trials.
 
 Tried without gain in these tests: boxes as a filter for the quadtree queries; eight circles tested in plain code; a quick yes from the
 largest inner circles in the gap filling.
