@@ -136,6 +136,7 @@ inline bool edge_misses_box(const Edge& e, const Rect& r) {
            max_f(min_f(e.start.y, e.end.y), r.y_min) > min_f(max_f(e.start.y, e.end.y), r.y_max);
 }
 inline bool brute_overlap(const Polygon& a, const Polygon& b) {
+    if (!collides(a.bbox, b.bbox)) return false;
     thread_local EdgeList near_b;
     near_b.clear(b.n_vertices());
     Edge last;

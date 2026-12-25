@@ -8,8 +8,9 @@
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
 // stop, start at the last nearest edge), the circles of a part (most promising square first, squares kept), circle
 // sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
-// by Neighbours against the quadtree alone, repeated outlines and keep-outs.
+// by Neighbours against the quadtree alone, repeated outlines and keep-outs, the map of a sheet for the gap searches.
 #include "../solver/driver.hpp"
+#include "../solver/sheet_map.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -496,9 +497,24 @@ int main() {
     }
     std::printf("repeated outlines: 4000\n");
 
-    // 10. a keep-out is prepared once
+    // 10. gap searches: what the map of the sheet calls a clash is one for the exact test. 11. a keep-out is prepared once
+    long long n_places = 0, n_clash = 0, n_sure = 0;
     for (int c = 0; c < 120; ++c) {
-        const f32 scale = scales[1 + c % 3], w = 6.0f * scale;
+        const f32 scale = scales[1 + c % 3], w = 6.0f * scale, h = (c % 2 ? 6.0f : 2.5f) * scale;
+        const std::vector<Polygon> keepouts = {Polygon::from_rect(Rect(0.5f * w, 0, 0.6f * w, 0.4f * h))};
+        SheetMap map(w, h, c % 3 ? &keepouts : nullptr);
+        for (int i = 0; i < 8; ++i) {
+            Polygon p = random_polygon(rng, scale, 0.0f);
+            p.generate_surrogate(sc);
+            const std::vector<Circle> circles = SheetMap::circles_of(p);
+            for (int k = 0; k < 400; ++k) {
+                const f32 tx = w * (1.2f * u(rng) - 0.1f), ty = h * (1.2f * u(rng) - 0.1f);
+                const bool sure = map.surely_clashes(circles, tx, ty), clash = map.clashes(p.transform_clone(AffineTransform::from_translation(tx, ty)));
+                check(clash || !sure, "sheet map", n_places);
+                ++n_places; n_clash += clash; n_sure += sure;
+            }
+            map.add(p.transform_clone(AffineTransform::from_translation(w * u(rng), h * u(rng))));
+        }
         SourceShape keepout;
         keepout.shape = random_polygon(rng, scale, w);
         keepout.modify_config = part_modify();
@@ -508,6 +524,7 @@ int main() {
         const auto &a = again->surrogate_ref().poles, &b = fresh.surrogate_ref().poles;
         check(first == again && again->vertices == fresh.vertices && a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(Circle)) == 0, "keep-out", c);
     }
+    std::printf("sheet map: %lld places, %lld clash, %lld of them known from the map\n", n_places, n_clash, n_sure);
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;

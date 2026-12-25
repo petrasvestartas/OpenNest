@@ -202,6 +202,8 @@ from After / Before. Shirts x3, gears and curvy strips measured again with 7 pai
 - `PoleSearch` opens the square with the highest bound first and keeps its squares between the circles of a part. Same circles.
 - `PreparedKeepouts`: every pass and attempt on a sheet had covered the same keep-outs with circles again, three quarters of the time
   with 2600 keep-outs on 12 sheets.
+- `SheetMap`: a map of the sheet tells most clashes of the gap filling from the inner circles, before the outline is moved. The earlier
+  try without gain compared circles pair by pair.
 
 Tried without gain in these tests: boxes as a filter for the quadtree queries; eight circles tested in plain code; a quick yes from the
 largest inner circles in the gap filling.
