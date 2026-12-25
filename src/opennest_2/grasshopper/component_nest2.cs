@@ -386,6 +386,9 @@ namespace opennest_2
                 return;
             }
 
+            bool alone = Caller.Alone(this);   // solve within this call
+            if (alone) { _prevRunInput = false; _phase = Phase.Idle; }
+
             // Run ON: a rising edge launches a fresh live session (ESC can still stop it while Run is held TRUE).
             if (!_prevRunInput) { _runActive = true; _runButtonRequested = true; }
             _prevRunInput = true;
@@ -430,8 +433,9 @@ namespace opennest_2
                 // so only one solve runs at a time across the whole document. If ANOTHER OpenNest holds it,
                 // QUEUE: keep this launch pending, hold the current result, and retry shortly. That lets several
                 // nesting components in one file all solve, one after another, with no manual retry.
-                if (!TryAcquireEngine())
+                if (alone ? !EngineGate.Nfp.Wait(EngineGate.PATIENCE) : !TryAcquireEngine())
                 {
+                    if (alone) { Tell(GH_RuntimeMessageLevel.Error, nest_lib.NestMessages.Busy); return; }
                     this.Message = "queued — waiting for engine…";
                     EmitCachedOutputs(DA);   // hold the last result while queued; woken when the engine frees
                     ArmDebounce();           // backup poll in case a wake is ever missed
@@ -540,8 +544,12 @@ namespace opennest_2
                 _cancelled = false;
                 _phase = Phase.Computing;
                 this.Message = "starting…  (ESC = stop)";
-                _task = new System.Threading.Tasks.Task(() => RunSolve());
-                return;   // the task is started in AfterSolveInstance, once this iteration has unwound
+                if (!alone)
+                {
+                    _task = new System.Threading.Tasks.Task(() => RunSolve());
+                    return;   // the task is started in AfterSolveInstance, once this iteration has unwound
+                }
+                RunSolve(true);
             }
 
             // ===== PASS 2: background solve finished -> assemble outputs, publish, stop the clock =====
@@ -764,12 +772,13 @@ namespace opennest_2
 
         // BACKGROUND THREAD: run the solve, batches included. No GH document calls here; the solver only builds plain
         // geometry snapshots (LiveBorders) that the UI thread reads.
-        private void RunSolve()
+        private void RunSolve(bool alone = false)
         {
             try { _pendingNest.static_solver(ref _pendingNestGeo); }
             catch (Exception ex) { _failure = ex; Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
             _phase = Phase.Ready;
+            if (alone) return;
             // marshal the re-solve onto the UI thread; NEVER call ExpireSolution from a worker thread.
             Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { try { ExpireSolution(true); } catch { } }));
         }

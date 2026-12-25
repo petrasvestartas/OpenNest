@@ -67,6 +67,8 @@ namespace nest_lib
         public const string MissingInput = "Nothing to nest. Sheets needs the output of the Sheets component and Geometry "
             + "the output of the Geometry component; curves and surfaces cannot be connected directly.";
 
+        public const string Busy = "The solver is still busy with another nest. Try again when it has finished.";
+
         private static Exception Cause(Exception error)
         {
             while (error is AggregateException || error is TypeInitializationException || error is System.Reflection.TargetInvocationException)

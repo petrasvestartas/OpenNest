@@ -41,11 +41,29 @@ namespace opennest_2
             }
         }
 
+        /// <summary>Waits for the gate, for a caller that needs its result within the call. False: still busy after that time.</summary>
+        public bool Wait(int seconds)
+        {
+            var end = DateTime.UtcNow.AddSeconds(seconds);
+            lock (_gate)
+            {
+                while (_busy)
+                {
+                    var left = end - DateTime.UtcNow;
+                    if (left <= TimeSpan.Zero) return false;
+                    System.Threading.Monitor.Wait(_gate, left);
+                }
+                return _busy = true;
+            }
+        }
+        /// <summary>How long such a caller waits, in seconds.</summary>
+        internal const int PATIENCE = 60;
+
         /// <summary>Free the gate and wake the next queued component (if any).</summary>
         public void Release()
         {
             Action next = null;
-            lock (_gate) { _busy = false; if (_waiters.Count > 0) next = _waiters[0]; }  // peek; it removes itself on acquire
+            lock (_gate) { _busy = false; System.Threading.Monitor.PulseAll(_gate); if (_waiters.Count > 0) next = _waiters[0]; }  // peek; it removes itself on acquire
             next?.Invoke();
         }
 
