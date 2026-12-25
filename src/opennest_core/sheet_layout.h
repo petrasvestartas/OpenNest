@@ -30,6 +30,7 @@ int sheet_supply(int sheet_count, const double* sheet_boxes, const double* sheet
 struct SheetSource {
     int offcuts = 0, sheets = 0;     // rings of it: offcuts first, then the sheets where the component shows them
     int count = 0;                   // so many sheets are wanted, the given ones and copies in turn
+    int likely = 0;                  // about so many will hold parts
     bool as_drawn = false;           // the sheets do not stand in the rows of sheet_grid
     double gap_x = 0, gap_y = 0;
     std::vector<int> rows;
@@ -38,8 +39,9 @@ struct SheetSource {
 // Places for the copies of sheets, so that no sheet lies on another one. rings: outlines of the sheets that stay
 // (kept of them), then those of every source. A copy goes to its place in the rows of its source. When something of
 // another source is there, or the sheets are as drawn, it goes to the right of the box of all given sheets, one gap from
-// what is there; the copies of several sources take turns. A given sheet or offcut that lies on one of another source goes
-// there too. Two numbers per offcut and wanted sheet, source after source: the move from the given sheet.
+// what is there. With several sources, the likely copies of each come first and stand together. A given sheet or offcut
+// that lies on one of another source goes there too. Two numbers per offcut and wanted sheet, source after source: the
+// move from the given sheet.
 std::vector<double> sheet_places(const std::vector<std::vector<double>>& rings, int kept, const std::vector<SheetSource>& sources);
 
 // The sheets for one nest when the number of some was left empty: the sheets as given, then copies of the open ones in turn,

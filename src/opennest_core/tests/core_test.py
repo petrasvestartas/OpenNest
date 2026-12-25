@@ -245,7 +245,7 @@ def clearance():
 
 
 class SheetSource(C.Structure):
-    _fields_ = [(n, C.c_int) for n in ("offcuts", "sheets", "count", "as_drawn")] + [("gap_x", D), ("gap_y", D), ("row_count_count", C.c_int), ("reserved", C.c_int)]
+    _fields_ = [(n, C.c_int) for n in ("offcuts", "sheets", "count", "as_drawn")] + [("gap_x", D), ("gap_y", D), ("row_count_count", C.c_int), ("likely", C.c_int)]
 
 
 def sheet_supply():
@@ -264,7 +264,7 @@ def sheet_supply():
         for offcuts, sheets, count, drawn, gap, row in sources:
             rings += offcuts + sheets
             rows += row
-            info.append(SheetSource(len(offcuts), len(sheets), count, drawn, gap, gap, len(row), 0))
+            info.append(SheetSource(len(offcuts), len(sheets), count, drawn, gap, gap, len(row), min(count, 4)))
         xy = [c for x, y, w, h in rings for c in (x, y, x + w, y, x + w, y + h, x, y + h)]
         need = sum(s.offcuts + max(s.sheets, s.count) for s in info)
         out = dbl([0.0] * 2 * need)
@@ -298,6 +298,8 @@ def sheet_supply():
     check(needed(stock[:1], [0], [(20, 20)], [30]) == [(0, 0, 0)] and len(needed(stock[:1], [1], [(20, 20)], [200])) == 100 and
           len(needed(stock[:1], [1], [(60, 30)], [900])) == 900, "sheets as needed: a number is a limit, no number is enough for all parts")
 
+    two = places([], [([], [(0, 0, 100, 100)], 6, 0, 5, []), ([], [(150, 0, 50, 50)], 6, 0, 5, [])])
+    check([b[0] for b in two[:4]] == [0, 205, 310, 415] and [b[0] for b in two[7:10]] == [520, 575, 630], "sheet places: the likely copies of a source stand together")
     rnd, wrong = random.Random(8), 0
     for _ in range(300):
         box = lambda: (rnd.choice((0, 0, 105, rnd.uniform(-900, 900))), rnd.choice((0, -200, rnd.uniform(-400, 400))), rnd.uniform(20, 200), rnd.uniform(20, 200))

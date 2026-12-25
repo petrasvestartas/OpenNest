@@ -156,7 +156,7 @@ typedef struct on_sheet_source {
     int as_drawn;               // 0: the sheets stand in the rows of on_sheet_grid_clear, 1: anywhere
     double gap_x, gap_y;
     int row_count_count;        // so many of row_counts are for this source, 0: one row
-    int reserved;
+    int likely;                 // about so many sheets will hold parts: their copies come first and stand together
 } on_sheet_source;
 
 // Places for the copies, so that no sheet lies on another one (since version 12). ring_sizes and xy: outlines of `kept` sheets

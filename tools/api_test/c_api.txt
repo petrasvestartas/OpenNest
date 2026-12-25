@@ -160,7 +160,7 @@ struct on_sheet_source: int as_drawn
 struct on_sheet_source: double gap_x
 struct on_sheet_source: double gap_y
 struct on_sheet_source: int row_count_count
-struct on_sheet_source: int reserved
+struct on_sheet_source: int likely
 struct on_placement: double m00
 struct on_placement: double m01
 struct on_placement: double m10

@@ -200,7 +200,7 @@ ON_API int on_sheet_places(int kept, int source_count, const on_sheet_source* so
     for (int s = 0; s < source_count; s++) {
         const on_sheet_source& o = sources[s];
         if (o.offcuts < 0 || o.sheets < 0 || o.row_count_count < 0 || (o.row_count_count && !row_counts)) return ON_ERR_INPUT;
-        all.push_back({o.offcuts, o.sheets, o.count, o.as_drawn != 0, o.gap_x, o.gap_y, std::vector<int>(row_counts, row_counts + o.row_count_count)});
+        all.push_back({o.offcuts, o.sheets, o.count, o.likely, o.as_drawn != 0, o.gap_x, o.gap_y, std::vector<int>(row_counts, row_counts + o.row_count_count)});
         if (o.row_count_count) row_counts += o.row_count_count;
         rings_count += o.offcuts + o.sheets;
     }

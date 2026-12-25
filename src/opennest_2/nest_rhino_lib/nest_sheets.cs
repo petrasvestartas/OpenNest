@@ -106,7 +106,7 @@ namespace nest_rhino_lib
                     sources.Select((s, i) => new OpenNestCore.CoreNative.SheetSource
                     {
                         offcuts = s.offcuts, sheets = s.sheets.Length - s.offcuts, count = counts[i], as_drawn = s.pattern.as_drawn ? 1 : 0,
-                        gap_x = s.pattern.gap_xy[0], gap_y = s.pattern.gap_xy[1], row_count_count = s.pattern.row_count.Count
+                        gap_x = s.pattern.gap_xy[0], gap_y = s.pattern.gap_xy[1], row_count_count = s.pattern.row_count.Count, likely = s.expected
                     }).ToArray(), sources.SelectMany(s => s.pattern.row_count), sources.SelectMany(s => s.pattern.standing).Select(s => s[0]));
                 for (int i = 0; i < sources.Count; i++) sources[i].repeat(moves[i]);
             }

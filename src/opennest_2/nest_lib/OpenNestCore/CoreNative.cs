@@ -92,7 +92,7 @@ namespace OpenNestCore
         {
             public int offcuts, sheets, count, as_drawn;
             public double gap_x, gap_y;
-            public int row_count_count, reserved;
+            public int row_count_count, likely;
         }
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_sheet_places(int kept, int source_count, SheetSource[] sources, int[] row_counts,
