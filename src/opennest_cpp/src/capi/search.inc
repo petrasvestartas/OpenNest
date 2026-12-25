@@ -490,7 +490,7 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     // One Minkowski sum per (pair, relative angle) instead of per (pair, angle, angle): a pure
     // speed-up of the NFP cache (see NfpWorker.h). Off in faithful mode.
     NfpWorker::SymmetricNfp = (mode != 0) && envNumber("NFP_X_SYMMETRICNFP", 1) != 0;
-    NfpWorker::ConvexNfp = envNumber("NFP_X_CONVEXNFP", 1) != 0;
+    NfpWorker::ConvolutionNfp = envNumber("NFP_X_CONVOLUTION", 1) != 0;
     NfpWorker::SweepFill = envNumber("NFP_X_SWEEPFILL", 1) != 0;
 
     // Rectangle fast path: an all-axis-aligned-rectangle job (parts + sheets, no holes) is packed

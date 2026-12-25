@@ -10,7 +10,9 @@
 #include <mutex>
 #include <set>
 #include <stdexcept>
+#include <thread>
 #include <tuple>
+#include <unordered_map>
 
 namespace constructive {
 namespace {
@@ -781,6 +783,43 @@ struct Geometry::Impl {
         {std::lock_guard<std::mutex> lock(mutex);auto inserted=cache.emplace(key,result);if(inserted.second)++misses;else{++hits;result=inserted.first->second;}}
         return result;
     }
+    // Where the moving shape meets one of the obstacles, as one region. Queries that follow each other share most of
+    // their obstacles, so the region of every full group of the first ones is kept. The groups are cut by number alone:
+    // the result depends on the obstacles and their order, not on the queries before.
+    static constexpr size_t GROUP=8,KEPT_POINTS=1000000;
+    struct Regions {std::unordered_map<std::uint64_t,Paths64> kept;size_t points=0;};
+    std::map<std::thread::id,Regions> regions; // guarded by mutex; the entry of a thread is used by that thread only
+    bool forbidden(int moving,const std::vector<std::pair<int,Point64>>& obstacles,Paths64& region,const Stop& stop) {
+        Regions* mine;
+        {std::lock_guard<std::mutex> lock(mutex);mine=&regions[std::this_thread::get_id()];}
+        std::uint64_t key=static_cast<std::uint64_t>(moving)+1;
+        auto mix=[&](std::uint64_t v){key=(key^v)*0x9e3779b97f4a7c15ULL;key^=key>>32;};
+        std::vector<std::uint64_t> keys; // of the first GROUP, 2 GROUP, ... obstacles
+        for(size_t i=0;i<obstacles.size();++i) {
+            mix(static_cast<std::uint64_t>(obstacles[i].first));mix(static_cast<std::uint64_t>(obstacles[i].second.x));
+            mix(static_cast<std::uint64_t>(obstacles[i].second.y));
+            if((i+1)%GROUP==0)keys.push_back(key);
+        }
+        size_t done=keys.size();
+        while(done>0&&!mine->kept.count(keys[done-1]))--done;
+        if(done>0)region=mine->kept.find(keys[done-1])->second;
+        for(size_t i=done*GROUP;i<obstacles.size();) {
+            for(const size_t end=std::min(i+GROUP,obstacles.size());i<end;++i) {
+                auto pair=nfp(obstacles[i].first,moving,stop);if(!pair)return false;
+                auto shifted=translate(*pair,obstacles[i].second.x,obstacles[i].second.y);
+                region.insert(region.end(),shifted.begin(),shifted.end());
+            }
+            if(stopped(stop))return false;
+            // One region instead of overlapping ones: a point is then located quickly, and no inner vertex is proposed.
+            region=Union(region,FillRule::NonZero);
+            if(i%GROUP==0) {
+                for(const auto& ring:region)mine->points+=ring.size();
+                if(mine->points>KEPT_POINTS){mine->kept.clear();mine->points=0;}
+                mine->kept.emplace(keys[i/GROUP-1],region);
+            }
+        }
+        return true;
+    }
     bool valid(int moving,I x,I y,const std::vector<Placement>& placed,int sheet) const {
         if(moving<0||static_cast<size_t>(moving)>=variants.size())return false;
         const auto& shape=*shapes[moving];
@@ -983,15 +1022,9 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
         return rooms.size();
     };
     for(size_t d=g.variants.size();d<g.shapes.size();++d)obstacles.push_back({static_cast<int>(d),{0,0}});
-    for(auto obstacle:obstacles) {
-        auto pair=g.nfp(obstacle.first,moving,stop);if(!pair)return {};
-        auto shifted=translate(*pair,obstacle.second.x,obstacle.second.y);
-        forbidden.insert(forbidden.end(),shifted.begin(),shifted.end());
-    }
-    if(stopped(stop))return {};
-    // Collapse overlapping obstacles once. This makes the later point-location
-    // rejection cheap and keeps internal obstacle vertices out of the proposal set.
-    forbidden=Union(forbidden,FillRule::NonZero);
+    auto fixed_first=obstacles;
+    std::rotate(fixed_first.begin(),fixed_first.end()-static_cast<std::ptrdiff_t>(g.shapes.size()-g.variants.size()),fixed_first.end());
+    if(!g.forbidden(moving,fixed_first,forbidden,stop))return {};
     if(stopped(stop))return {};
     Proposals proposals{left,right,bottom,top,{}};
     auto add=[&](I x,I y){proposals.add(x,y);};

@@ -8,7 +8,7 @@
 #include <tuple>
 #include <utility>
 
-#include "clipper2/clipper.h"
+#include "ClipperFast.h"
 
 #include "clearance.h"
 
@@ -461,15 +461,18 @@ private:
         auto it = nfps_.find(key);
         if (it != nfps_.end()) return it->second;
         const Shape &A = shapes_[a], &B = shapes_[b];
+        for (const Path64& ring : A.slim) work_ += sum_work(ring.size(), B.pattern.size());
         Paths64 all;
-        for (const Path64& ring : A.slim) {
-            work_ += sum_work(ring.size(), B.pattern.size());
-            for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
-            all.push_back(TranslatePath(ring, -B.inner.x, -B.inner.y));
+        if (!nest::clipfast::minkowskiMaterial(A.slim, B.pattern, all)) {
+            for (const Path64& ring : A.slim) {
+                for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
+                all.push_back(TranslatePath(ring, -B.inner.x, -B.inner.y));
+            }
+            all = Union(all, FillRule::NonZero);
         }
         // A hole is a position in which b lies in a pocket of a. Rounding also leaves holes where b lies on a itself.
         Paths64 out;
-        for (Path64& p : Union(all, FillRule::NonZero)) {
+        for (Path64& p : all) {
             if (Area(p) < 0 && !p.empty()) {
                 work_ += 40.0 * double(A.slim[0].size() + B.slim[0].size());
                 if (Area(Intersect(A.slim, TranslatePaths(B.slim, p[0].x, p[0].y), FillRule::NonZero)) > 8.0 * B.perimeter) continue;

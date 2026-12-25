@@ -12,7 +12,6 @@ void NestingContext::StartNest() {
     Nest.ga.reset();
     Nest.nests.clear();
     Nest.background.sourceGeom.clear();
-    Nest.background.sourcePieces.clear();
     Nest.background.sourceSymmetry.clear();
     Nest.background.window = NfpCache();
     Nest.background.callCounter = 0;
