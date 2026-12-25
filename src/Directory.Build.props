@@ -1,0 +1,8 @@
+<Project>
+  <!-- The version of the package, so that Rhino and Grasshopper show the same number. The release raises it in the manifest before it
+       builds. AssemblyVersion of opennest_2 is another matter, see its project file. -->
+  <PropertyGroup>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../grasshopper_plugin/opennest_win/manifest.yml')), 'version:\s*([0-9.]+)').Groups[1].Value)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

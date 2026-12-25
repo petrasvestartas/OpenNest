@@ -238,6 +238,10 @@ namespace nest_rhino_lib
             return c;
         }
 
+        // The signature of version 2.109 and older, for plug-ins compiled against it.
+        public nest_sheets(List<List<Polyline>> unsorted_polylines, List<double> gap_xy, List<int> row_count, int copies)
+            : this(unsorted_polylines, gap_xy, row_count, copies, false) { }
+
         public nest_sheets(List<List<Polyline>> unsorted_polylines, List<double> gap_xy, List<int> row_count, int copies, bool clear = false)
         {
 
@@ -441,11 +445,15 @@ namespace nest_rhino_lib
 
         // What the last offset_sheet_boundary left out.
         public margin_report last_margin = new margin_report();
+        // The same as numbers, as in version 2.110 and older: sheets that could not take the margin, rings that were moved.
+        public int last_offset_failures, last_offset_rings;
 
         public void offset_sheet_boundary(double margin)
         {
             last_margin = new margin_report { left = sheets.Length };
+            last_offset_failures = last_offset_rings = 0;
             if (System.Math.Abs(margin) < 1e-9) return;
+            last_offset_rings = sheets.Sum(s => s?.Count() ?? 0);
             if (automatic) pattern.margin += margin;
             for (int s = 0; s < this.sheets.Length; s++)
             {
@@ -455,6 +463,7 @@ namespace nest_rhino_lib
             }
             without(last_margin.removed);
             last_margin.left = sheets.Length;
+            last_offset_failures = last_margin.gone + last_margin.holes;
         }
 
         // Takes these sheets out of the list. A caller that keeps the sheets as drawn beside the list does the same there.

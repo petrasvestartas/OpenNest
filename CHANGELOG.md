@@ -11,6 +11,17 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Boost is no longer part of OpenNest. Layouts of Constructive with parts in holes can differ slightly. The first mode of the NFP engine
   (`mode=0` in compas_nest) no longer misses some holes that a part fits into; its layouts can differ slightly too.
 - Fixed: with exact outlines, `mode=0` left out points of finely drawn curves, so parts could overlap by up to about 0.01.
+- Fixed: plug-ins and scripts compiled against older versions find `rhino_example`, `nest_sheets`, `geo_to_nest_geo`, `guid_to_nest_geo` and
+  `UnrollRhino.Run` again. The old signatures are back beside the new ones.
+- Fixed: OpenNest1, OpenNest2, OpenNestCollision and OpenNestConstructive give their result in the same call when a script or another plug-in
+  computes them, also as functions through `Rhino.NodeInCode`. Before, one call gave nothing. On the canvas they still solve in the background.
+- Fixed: definitions saved before version 2.36 stopped in Sheets, Sheets (Surfaces), Geometry, Geometry (Surfaces) and Geometry (Rhino) with
+  "Input parameter index [4] too high" or "GetData() can only be called on a parameter with access set to item". They compute again, and
+  Geometry no longer shows a Grasshopper message about the type of its curves.
+- Fixed: OpenNest1 with a stored `Reset` = True, the default until version 2.42, gave no result. Such a True no longer counts; a button still
+  clears.
+- Fixed: the component Options of version 2.12 is back for definitions that contain it. It is not in the menus; NestOptions is its successor.
+- Changed: Rhino and Grasshopper show the version of the package for the plug-ins. Before, it was 2.12.0.0, 2.59.0.0 and 1.0.0.0.
 - Fixed: on a round or curved sheet with an Offset or a Spacing, OpenNestConstructive stopped with "degenerate integer polygon outer ring"
   and OpenNestCollision did not start its first round for minutes. A sheet hole far smaller than a hair no longer stops Constructive either.
 - Changed: a sheet that is smaller than the `Offset` of Sheets or Sheets (Surfaces), or than half the `Spacing` of OpenNest1 and the Rhino
