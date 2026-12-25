@@ -155,7 +155,19 @@ namespace opennest_gh2.components
             }
             // Two solutions can overlap, on threads of their own: one pass after the other, or both would start the solve.
             // Nothing in it waits for the UI thread, which may be waiting here.
-            lock (_pass) Pass(access);
+            try { lock (_pass) Pass(access); }
+            finally
+            {
+                // A newer solution cut this one off: the outputs may be set in part only, and nobody else asks for the rest.
+                // Not when the user stopped it: then there is no newer one.
+                Solution cut = access.Solution;
+                if (cut.Token.IsCancellationRequested)
+                    RhinoApp.InvokeOnUiThread((Action)(() =>
+                    {
+                        if (_layout != null && SolutionServer.EnableSolutions && IsOnCanvas() && Document.Solution.State.RelevantId > cut.Id)
+                            Document.Solution.DelayedExpire(this);
+                    }));
+            }
         }
 
         private void Pass(IDataAccess access)
