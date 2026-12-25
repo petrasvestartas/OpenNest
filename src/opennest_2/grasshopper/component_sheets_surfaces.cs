@@ -63,7 +63,7 @@ namespace opennest_2
             List<double> count = new List<double>();
             DA.GetDataList(3, count);
             double sheet_margin = 0;
-            DA.GetData(4, ref sheet_margin);
+            SavedInputs.Get(this, DA, "Offset", ref sheet_margin);
 
             var plines_list = new List<List<Polyline>>();
 

@@ -68,7 +68,7 @@ namespace opennest_2
             double copies = 0;
             bool counted = DA.GetData(3, ref copies);
             double sheet_margin = 0;
-            DA.GetData(4, ref sheet_margin);
+            SavedInputs.Get(this, DA, "Offset", ref sheet_margin);
 
             var plines_list = new List<List<Polyline>>();
       
