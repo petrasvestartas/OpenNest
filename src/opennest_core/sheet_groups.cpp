@@ -32,7 +32,7 @@ struct Box {
 
 // An edge with free space on its left: of a sheet as drawn anticlockwise, of a part turned round.
 // `first` and `last` are the corners it had before the outline was rounded there; without rounding they are a and b.
-struct Edge { Vec a, b; Vec dir; double len = 0; Vec first, last; };
+struct Edge { Vec a, b; Vec dir; double len = 0; Vec first, last; bool lean = false; };   // lean: tried as a contact
 Edge edge(Vec a, Vec b) { Edge e{a, b, b - a, length(b - a), a, b}; if (e.len > 0) e.dir = e.dir * (1 / e.len); return e; }
 
 // A part as drawn, material on the left of every ring.
@@ -64,6 +64,9 @@ struct State {
 };
 
 struct Candidate { int group; double angle; Vec at; double contact, value; int parent; std::uint64_t key; };
+
+// 0, 32, 16, 48, ...: any first numbers of this order lie spread over 0 to 63
+int bits(int k) { int r = 0; for (int i = 0; i < 6; i++) if (k >> i & 1) r |= 32 >> i; return r; }
 
 double signed_area(const std::vector<Vec>& r) {
     double s = 0;
@@ -141,7 +144,7 @@ public:
             std::vector<State> next;
             std::unordered_set<std::uint64_t> seen;
             for (const Candidate& c : found) {
-                if (static_cast<int>(next.size()) >= beam) break;
+                if (static_cast<int>(next.size()) >= (states[0].placed.empty() ? std::max(beam, 60) : beam)) break;
                 if (!seen.insert(c.key).second) continue;
                 State child = states[c.parent];
                 child.placed.push_back(std::make_shared<Placed>(place(c.group, c.angle, c.at)));
@@ -192,8 +195,12 @@ private:
                     if (length(corner - e.b) < 0.03 * size_ && length(corner - f.a) < 0.03 * size_) e.last = f.first = corner;
                 }
             }
-            std::stable_sort(own.begin(), own.end(), [](const Edge& a, const Edge& b) { return a.len > b.len; });
-            if (own.size() > 14) own.resize(14);
+            // Of a curve edges from all around, of anything else the longest ones.
+            std::vector<int> order(own.size());
+            std::iota(order.begin(), order.end(), 0);
+            if (straight < 0.7 * around) std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return bits(a) < bits(b); });
+            else std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return own[a].len > own[b].len; });
+            for (size_t k = 0; k < order.size() && k < 14; k++) own[order[k]].lean = true;
             p.guide.insert(p.guide.end(), own.begin(), own.end());
         }
         for (Vec v : p.rings[0]) for (Vec w : p.rings[0]) p.reach = std::max(p.reach, length(v - w));
@@ -212,7 +219,7 @@ private:
         q.inner = turn(p.inner);
         for (const Edge& e : p.guide) {
             Edge f = edge(turn(e.b), turn(e.a));
-            f.first = turn(e.last); f.last = turn(e.first);
+            f.lean = e.lean; f.first = turn(e.last); f.last = turn(e.first);
             q.guide.push_back(f);
         }
         return q;
@@ -347,7 +354,7 @@ private:
     void propose(const State& state, int index, std::vector<Candidate>& found) {
         std::vector<std::pair<Edge, bool>> targets;                  // edge, bent
         for (const Edge& f : sheet_edges_) targets.push_back({f, false});
-        for (const auto& o : state.placed) for (const Edge& f : o->guide) targets.push_back({f, parts_[o->group].bent});
+        for (const auto& o : state.placed) for (const Edge& f : o->guide) if (f.lean) targets.push_back({f, parts_[o->group].bent});
         std::vector<Candidate> own;
         std::unordered_set<std::uint64_t> tried;
         const auto offer = [&](const Placed& m, Vec by, std::uint64_t name) {
@@ -357,7 +364,7 @@ private:
         for (size_t g = 0; g < parts_.size(); g++) {
             const Part& part = parts_[g];
             if (state.left[g] <= 0 || (state.placed.empty() && first_ >= 0 && static_cast<int>(g) != first_) || part.area > sheet_area_ - state.area + eps_ * size_) continue;
-            for (const Edge& e : part.guide) for (const auto& [f, bent] : targets) {
+            for (const Edge& e : part.guide) if (e.lean) for (const auto& [f, bent] : targets) {
                 if (f.len < 0.02 * size_) continue;
                 double angle = std::atan2(f.dir.y, f.dir.x) - std::atan2(e.dir.y, e.dir.x);
                 if (part.rotations > 0) {
@@ -373,12 +380,14 @@ private:
                 const Vec a = turn(e.a), b = turn(e.b);
                 const Vec out{-f.dir.y, f.dir.x};
                 std::vector<Vec> spots{f.first - turn(e.first), f.last - turn(e.last)};
+                const bool curves = bent && part.bent;                 // they only meet middle on middle
+                if (curves) spots.clear();
                 if (bent || part.bent) spots.push_back((f.a + f.b - a - b) * 0.5);
                 // along the line of the edge until the part's box meets the side of the sheet
                 const Vec base = spots[0];
                 for (const auto& [lo, hi, d] : {std::tuple<double, double, double>{sheet_box_.x0 - m.box.x0 - base.x, sheet_box_.x1 - m.box.x1 - base.x, f.dir.x},
                                                 std::tuple<double, double, double>{sheet_box_.y0 - m.box.y0 - base.y, sheet_box_.y1 - m.box.y1 - base.y, f.dir.y}})
-                    if (std::fabs(d) > 0.1) { spots.push_back(base + f.dir * (lo / d)); spots.push_back(base + f.dir * (hi / d)); }
+                    if (std::fabs(d) > 0.1 && !curves) { spots.push_back(base + f.dir * (lo / d)); spots.push_back(base + f.dir * (hi / d)); }
                 for (size_t n = 0; n < spots.size(); n++) {
                     Vec by = spots[n];
                     const std::uint64_t name = mix(mix(mix(g + 1) ^ grid(angle * size_)) ^ mix(grid(by.x) * 31 + 7) ^ grid(by.y));
@@ -389,7 +398,7 @@ private:
                         if (free_at(m, moved, state)) { by = moved; ok = true; break; }
                     }
                     if (!ok) continue;
-                    if (n < 3 && !state.placed.empty()) for (double way : {1.0, -1.0}) {
+                    if (n < 3 && !curves && !state.placed.empty()) for (double way : {1.0, -1.0}) {
                         const double t = slide(m, by, f.dir * way, state);
                         if (t > 1e-4 * size_ && t < 4 * size_) spots.push_back(by + f.dir * (way * t));
                     }
@@ -411,7 +420,7 @@ private:
     }
     double value(const State& state, const Part& part, double touching) const {
         const double contact = state.contact + touching, perimeter = state.perimeter + part.perimeter;
-        const char* lam = std::getenv("SG_L"); static const double l = lam ? std::atof(lam) : 0.4;
+        const char* lam = std::getenv("SG_L"); static const double l = lam ? std::atof(lam) : 0.2;
         return contact - l * perimeter;
     }
     static std::uint64_t mix(std::uint64_t x) {
