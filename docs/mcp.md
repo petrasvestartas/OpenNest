@@ -146,6 +146,7 @@ Shared edges are pink. Each part loses half of the cut width there, and loose pa
 | Parts left out | More sheets or a smaller margin |
 | Last sheet nearly empty | Say "search longer" or give a left-over piece |
 | File exists | Say "replace it", or give a new name |
+| Update it | Run `uvx opennest-mcp@latest --version`, then start your program again |
 | Remove it | `codex mcp remove opennest`, or delete the entry in the MCP settings |
 
 ## Files
