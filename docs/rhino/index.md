@@ -105,7 +105,7 @@ With **LaserLayers** on, two layers replace `opennest_outlines`, `opennest_attri
 | `opennest_cut` | Outlines, holes, and curves in a part on the layer of its outline, such as slits |
 | `opennest_engrave` | Curves on other layers, text, hatches, points, labels and fold lines |
 
-Objects take the colour of these layers. The sheets stay on `opennest_sheets`.
+Objects take the colour of these layers. The sheets stay on `opennest_sheets`, labels on solids in the model on `opennest_labels`.
 
 ## Good to know
 

@@ -85,6 +85,10 @@ internal static class Program
         Test("Offcuts: one of each, first and to the left, the other sheets stay", OffcutsTest.Order);
         Test("Offcuts: filled before the full sheets, part by part", OffcutsTest.Constructive);
         Test("Offset larger than a sheet: the sheet is not used, the others are", SheetMarginTest.BeforeCopies);
+        Test("Rhino command: the rule for cut and engraved", CommandResultTest.CutRule);
+        Test("Rhino command: only the marked objects of the last result are replaced", CommandResultTest.LastRun);
+        Test("Rhino command: objects in no part are counted by kind", CommandResultTest.NoPart);
+        Test("Offset below 0: the sheet grows, its holes shrink", SheetMarginTest.BelowZero);
         Test("Offset larger than a sheet: counted sheets, offcuts, Copies empty", SheetMarginTest.FinishedList);
         Test("Copies empty: a job for more than 100 sheets loses no part", AutoSheetsTest.MoreThanHundred);
         Test("Copies empty: every sheet shown once, the nest as with 100 sheets", AutoSheetsTest.SameAsHundred);
