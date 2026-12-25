@@ -178,6 +178,6 @@ A component of the type `opennest` holds settings as JSON:
 ## Limits
 
 - Works on your computer, without network. The assistant does see the results and names of parts: [Privacy](mcp_privacy.md).
-- 600 seconds, 16 threads, 20 MB for a file, 1000 different parts, 3000 copies, 200 sheets.
+- 600 seconds, 16 threads, 20 MB for a file, 1000 different parts, 3000 copies, 200 sheets of a given number.
 - Parts are never mirrored. A layout that fails the check is not written.
 - No `.3dm` files: export DXF from Rhino.

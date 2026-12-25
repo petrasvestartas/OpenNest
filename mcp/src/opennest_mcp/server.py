@@ -662,7 +662,8 @@ async def validate_layout(
                 raise JobError("Give a file, or parts, sheets and placements.")
             job = Job(parts_from_input(parts), sheets_from_input(sheets), units=units or "")
             check_size(job)
-            job.add_sheets(max((p.sheet for p in placements), default=0))
+            most = len(job.sheets) * (1 + len(placements))
+            job.add_sheets(min(most, max((p.sheet for p in placements), default=0)))
             for p in placements:
                 if p.part > len(job.parts) or p.sheet > len(job.sheets):
                     raise JobError(f"A placement names part {p.part} on sheet {p.sheet}, but there are {len(job.parts)} parts and {len(job.sheets)} sheets.")
