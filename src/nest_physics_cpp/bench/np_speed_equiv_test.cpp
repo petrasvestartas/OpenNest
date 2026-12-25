@@ -6,13 +6,14 @@
 // Covered: point in polygon (clear-miss skip), edge against the four quadrants (shared ranges), the pole sum that
 // stops early (lower bound, and the full value when it is not stopped), the distance of the pole search (one square
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
-// stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches), circle
+// stop, start at the last nearest edge), the circles of a part (most promising square first, squares kept), circle
 // sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
 // by Neighbours against the quadtree alone, repeated outlines.
 #include "../solver/driver.hpp"
 
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <random>
 
 using namespace nest_physics;
@@ -92,12 +93,73 @@ f32 outline_deviation(const Polygon& mod, const Polygon& exact, f32 step) {
     return dev;
 }
 
-// generate_surrogate_poles before the searches of one part shared their outline measurements.
+struct POINode {
+    usize level;
+    Rect bbox;
+    f32 radius;
+    f32 distance;
+
+    POINode(const Rect& bbox_, usize level_, const Polygon& poly, const std::vector<Circle>& poles)
+        : level(level_), bbox(bbox_) {
+        radius = bbox.diameter() / 2.0f;
+        Point ctr = bbox.centroid();
+        bool centroid_inside = collides(poly, ctr);
+        if (centroid_inside)
+            for (const auto& c : poles)
+                if (collides(c, ctr)) { centroid_inside = false; break; }
+
+        // Smallest distance to an edge: one square root of the smallest squared distance. The square root is
+        // monotone and correctly rounded, so this is the value the smallest of the single roots would be.
+        f32 sq_dist_to_border = F32_MAX;
+        for (usize i = 0; i < poly.n_vertices(); ++i)
+            sq_dist_to_border = min_f(sq_dist_to_border, sq_distance_to(poly.edge(i), ctr));
+        f32 dist_to_border = std::sqrt(sq_dist_to_border);
+        for (const auto& c : poles)
+            dist_to_border = min_f(dist_to_border, separation_distance(c, ctr).second);
+
+        distance = centroid_inside ? dist_to_border : -dist_to_border;
+    }
+
+    f32 distance_upperbound() const { return radius + distance; }
+    bool can_split() const {   // far from the origin the midpoint can round onto a side: no area left to split
+        if (level == 0) return false;
+        const Point m = bbox.centroid();
+        return bbox.x_min < m.x && m.x < bbox.x_max && bbox.y_min < m.y && m.y < bbox.y_max;
+    }
+    std::array<POINode, 4> split(const Polygon& poly, const std::vector<Circle>& poles) const {
+        auto qd = bbox.quadrants();
+        return {POINode(qd[0], level - 1, poly, poles), POINode(qd[1], level - 1, poly, poles),
+                POINode(qd[2], level - 1, poly, poles), POINode(qd[3], level - 1, poly, poles)};
+    }
+};
+
+// The pole search as sparrow has it: level by level. The widest circle wins, among equal ones the first.
+std::optional<Circle> search_pole(const Polygon& shape, const std::vector<Circle>& poles, usize depth) {
+    Rect square_bbox = shape.bbox.inflate_to_square();
+    std::deque<POINode> queue;
+    queue.emplace_back(square_bbox, depth, shape, poles);
+    std::optional<Circle> best;
+    auto best_dist = [&]() -> f32 { return best ? best->radius : 0.0f; };
+
+    while (!queue.empty()) {
+        POINode node = queue.front();
+        queue.pop_front();
+        if (node.distance > best_dist())
+            best = Circle::try_new(node.bbox.centroid(), node.distance);
+        if (node.distance_upperbound() > best_dist() && node.can_split()) {
+            auto children = node.split(shape, poles);
+            for (auto& ch : children) queue.push_back(ch);
+        }
+    }
+    return best;
+}
+
+// generate_surrogate_poles with the plain search, from the start for every circle.
 std::vector<Circle> surrogate_poles(const Polygon& shape, const std::array<std::pair<usize, f32>, N_POLE_LIMITS>& limits) {
     std::vector<Circle> all_poles = {shape.poi};
     f32 total_pole_area = shape.poi.area();
     while (true) {
-        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0]);   // no memo
+        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0]);
         if (!next) break;
         total_pole_area += next->area();
         all_poles.push_back(*next);
@@ -310,12 +372,34 @@ int main() {
     }
     std::printf("outline deviations: %lld\n", n_dev);
 
-    // 6. the poles of a part, with and without the shared outline measurements
+    // 6. the poles of a part: PoleSearch against the plain search, level by level. Also shapes with many equally wide
+    // circles (rectangles, combs, regular polygons), thin ones, dense curves and shapes far from the origin.
     long long n_pole_sets = 0, n_poles_total = 0;
     for (int c = 0; c < 400; ++c) {
-        const f32 scale = scales[c % 5], offset = offsets[(c / 5) % 3] * scale;
+        const f32 scale = scales[c % 5], offset = offsets[(c / 5) % 3] * scale * (c % 2 ? 1.0f : 0.003f);
         Polygon poly = random_polygon(rng, scale, offset);
-        if (poly.n_vertices() < PoleSearchMemo::MIN_VERTICES) continue;
+        if (c % 3 == 0) {
+            const int kind = (c / 3) % 4, n = 3 + (c / 12) % 60;
+            const f32 w = scale, h = scale * std::pow(10.0f, -3.0f * u(rng));
+            std::vector<Point> pts;
+            if (kind == 0) pts = {Point(0, 0), Point(w, 0), Point(w, h), Point(0, h)};
+            if (kind == 1) for (int i = 0; i < n; ++i) pts.push_back(Point(w * std::cos(2.0f * PI_F * (f32)i / (f32)n), w * std::sin(2.0f * PI_F * (f32)i / (f32)n)));
+            if (kind == 2) {
+                const int teeth = 2 + n % 7;
+                pts = {Point(0, 0), Point((f32)(2 * teeth - 1), 0)};
+                for (int i = 2 * teeth - 1; i > 0; --i) { const f32 y = i % 2 ? 8.0f : 1.0f; pts.push_back(Point((f32)i, y)); pts.push_back(Point((f32)(i - 1), y)); }
+                for (Point& p : pts) { p.x *= 0.1f * w; p.y *= 0.1f * w; }
+            }
+            if (kind == 3) for (int i = 0; i < 300; ++i) {
+                const f32 t = 2.0f * PI_F * (f32)i / 300.0f, r = w * (1.0f + 0.4f * std::sin((f32)(3 + n % 9) * t));
+                pts.push_back(Point(r * std::cos(t), 0.3f * r * std::sin(t)));
+            }
+            for (Point& p : pts) { p.x += offset; p.y += offset; }
+            try { poly = Polygon::create(pts); } catch (const std::exception&) { continue; }
+        }
+        std::optional<Circle> widest;
+        for (usize depth : POI_TREE_DEPTHS) if (!widest) widest = plain::search_pole(poly, {}, depth);
+        check(widest && std::memcmp(&*widest, &poly.poi, sizeof(Circle)) == 0, "widest circle", n_pole_sets);
         const std::array<std::pair<usize, f32>, N_POLE_LIMITS> limits = {{{(usize)48, 0.0f}, {(usize)32, 0.85f}, {(usize)16, 0.92f}}};
         const std::vector<Circle> fast = generate_surrogate_poles(poly, limits), slow = plain::surrogate_poles(poly, limits);
         bool equal = fast.size() == slow.size();

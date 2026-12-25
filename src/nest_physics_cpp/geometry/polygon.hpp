@@ -7,9 +7,7 @@
 #include "surrogate.hpp"
 #include <array>
 #include <cstring>
-#include <deque>
 #include <stdexcept>
-#include <unordered_map>
 
 namespace nest_physics {
 
@@ -234,100 +232,176 @@ inline std::vector<usize> convex_hull_indices(const Polygon& shape) {
 // cannot represent the node midpoints. Shapes that find a pole at the first depth are unaffected.
 constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
 
-// What a node centre knows about the outline alone: inside or not, and the distance to the nearest edge. It costs
-// one pass over all edges and does not depend on the poles found so far, so the searches for the poles of one part
-// (48 by default, all over the same tree of squares) share it: PoleSearchMemo keeps it per node. A node is named by
-// its path from the root (1, then 4 x parent + quadrant); the squares of a path are always the same floats.
-struct OutlineAtPoint {
-    bool inside;
-    f32 dist_to_border;
-
-    static OutlineAtPoint measure(const Polygon& poly, const Point& p) {
-        // Smallest distance to an edge: one square root of the smallest squared distance. The square root is
-        // monotone and correctly rounded, so this is the value the smallest of the single roots would be.
-        f32 sq_dist_to_border = F32_MAX;
-        for (usize i = 0; i < poly.n_vertices(); ++i)
-            sq_dist_to_border = min_f(sq_dist_to_border, sq_distance_to(poly.edge(i), p));
-        return {collides(poly, p), min_f(F32_MAX, std::sqrt(sq_dist_to_border))};
-    }
-};
-
-struct PoleSearchMemo {
-    // An outline of a few edges is measured faster than it is looked up.
-    static constexpr usize MIN_VERTICES = 8;
-    std::unordered_map<uint64_t, OutlineAtPoint> of_node;
-
-    OutlineAtPoint at(uint64_t path, const Polygon& poly, const Point& ctr) {
-        auto it = of_node.find(path);
-        if (it != of_node.end()) return it->second;
-        const OutlineAtPoint m = OutlineAtPoint::measure(poly, ctr);
-        of_node.emplace(path, m);
-        return m;
-    }
-};
-
-struct POINode {
-    usize level;
-    Rect bbox;
-    f32 radius;
-    f32 distance;
-    uint64_t path;
-
-    POINode(const Rect& bbox_, usize level_, const Polygon& poly, const std::vector<Circle>& poles,
-            PoleSearchMemo* memo = nullptr, uint64_t path_ = 1)
-        : level(level_), bbox(bbox_), path(path_) {
-        radius = bbox.diameter() / 2.0f;
-        Point ctr = bbox.centroid();
-        const OutlineAtPoint outline = memo ? memo->at(path, poly, ctr) : OutlineAtPoint::measure(poly, ctr);
-        bool centroid_inside = outline.inside;
-        if (centroid_inside)
-            for (const auto& c : poles)
-                if (collides(c, ctr)) { centroid_inside = false; break; }
-
-        f32 dist_to_border = outline.dist_to_border;
-        for (const auto& c : poles)
-            dist_to_border = min_f(dist_to_border, separation_distance(c, ctr).second);
-
-        distance = centroid_inside ? dist_to_border : -dist_to_border;
+// The widest circle inside an outline, clear of other circles: a square around the outline is split into quadrants as
+// long as one can hold a wider circle than the best centre so far. sparrow goes level by level; this search has the same
+// result (bench/np_speed_equiv_test.cpp compares), for one outline and circles that are added one after the other:
+//   * The square with the highest bound comes first, so few squares are opened. The winner does not depend on the
+//     order: every square around it has a bound above its width, and equal circles are told apart by `path` (1, then
+//     4 x parent + quadrant), which grows in the order of the plain search.
+//   * The squares and both heaps stay from one search to the next. A new circle can only lower a width or a bound, so
+//     an entry is brought up to date when it comes to the top, and one that then stays on top is the highest.
+//   * Only edges near a square can be nearest to a point in it: the squares inside it ask no others. Where the outline
+//     does not come near, they are inside or outside like the square itself.
+// Bounds and distances are rounded; `slack` is far above that. Where the smallest squares are not larger than it (very
+// deep trees, small outlines far from the origin), the search goes level by level and asks all edges, but keeps its
+// squares as well.
+class PoleSearch {
+public:
+    PoleSearch(const Polygon& shape_, usize depth_) : shape(shape_), depth(depth_), root(shape_.bbox.inflate_to_square()) {
+        const f32 radius = root.diameter() / 2.0f;
+        const f32 reach = max_f(max_f(-root.x_min, root.x_max), max_f(-root.y_min, root.y_max)) + radius;
+        slack = 64.0f * std::numeric_limits<f32>::epsilon() * reach;
+        plain = !(std::ldexp(radius, -(int)depth) > slack);
     }
 
-    f32 distance_upperbound() const { return radius + distance; }
-    bool can_split() const {   // far from the origin the midpoint can round onto a side: no area left to split
-        if (level == 0) return false;
-        const Point m = bbox.centroid();
-        return bbox.x_min < m.x && m.x < bbox.x_max && bbox.y_min < m.y && m.y < bbox.y_max;
-    }
-    std::array<POINode, 4> split(const Polygon& poly, const std::vector<Circle>& poles, PoleSearchMemo* memo) const {
-        auto qd = bbox.quadrants();
-        return {POINode(qd[0], level - 1, poly, poles, memo, 4 * path + 0), POINode(qd[1], level - 1, poly, poles, memo, 4 * path + 1),
-                POINode(qd[2], level - 1, poly, poles, memo, 4 * path + 2), POINode(qd[3], level - 1, poly, poles, memo, 4 * path + 3)};
-    }
-};
-
-inline std::optional<Circle> search_pole(const Polygon& shape, const std::vector<Circle>& poles, usize depth,
-                                         PoleSearchMemo* memo = nullptr) {
-    Rect square_bbox = shape.bbox.inflate_to_square();
-    std::deque<POINode> queue;
-    queue.emplace_back(square_bbox, depth, shape, poles, memo);
-    std::optional<Circle> best;
-    auto best_dist = [&]() -> f32 { return best ? best->radius : 0.0f; };
-
-    while (!queue.empty()) {
-        POINode node = queue.front();
-        queue.pop_front();
-        if (node.distance > best_dist())
-            best = Circle::try_new(node.bbox.centroid(), node.distance);
-        if (node.distance_upperbound() > best_dist() && node.can_split()) {
-            auto children = node.split(shape, poles, memo);
-            for (auto& ch : children) queue.push_back(ch);
+    // The widest circle that keeps clear of the outline and of `poles`. From call to call circles may only be added.
+    std::optional<Circle> next(const std::vector<Circle>& poles) {
+        if (nodes.empty()) {
+            for (uint32_t i = 0; i < shape.n_vertices(); ++i) edges.push_back(i);
+            add(root, depth, 1, 0, (uint32_t)edges.size(), 0, poles);
+        }
+        if (plain) return level_by_level(poles);
+        while (true) {
+            const uint32_t winner = widest_so_far(poles);
+            const f32 best = winner == NONE ? 0.0f : nodes[winner].width();
+            uint32_t open = NONE;
+            while (open == NONE && !bounds.empty() && bounds.front().value > best) {
+                const uint32_t i = pop(bounds).node;
+                see(i, poles);
+                if (nodes[i].bound() > best) open = i;
+                else push(bounds, {nodes[i].bound(), nodes[i].path, i});
+            }
+            if (open == NONE) return winner == NONE ? std::nullopt : std::optional<Circle>(Circle::try_new(nodes[winner].box.centroid(), best));
+            split(open, poles);
         }
     }
-    return best;
-}
+
+private:
+    static constexpr uint32_t NONE = 0xffffffffu;
+    struct Node {
+        Rect box;
+        f32 radius, dist;                 // half the diagonal; from the centre to the outline and the circles seen so far
+        uint32_t edges_at, n_edges;       // edges that can be nearest to a point of the box
+        uint32_t seen = 0;                // circles looked at
+        uint32_t first = NONE;            // of its four quadrants
+        uint64_t path;
+        uint8_t level;
+        bool free;                        // centre inside the outline and outside the circles seen so far
+        signed char side;                 // the outline does not enter the box: 1 = all inside, -1 = all outside, 0 = not known
+        f32 width() const { return free ? dist : -dist; }
+        f32 bound() const { return radius + width(); }
+    };
+    struct Entry {
+        f32 value;
+        uint64_t path;
+        uint32_t node;
+        bool operator<(const Entry& o) const { return value < o.value || (value == o.value && path > o.path); }
+    };
+    const Polygon& shape;
+    usize depth;
+    Rect root;
+    f32 slack = 0.0f;
+    bool plain = false;
+    std::vector<Node> nodes;
+    std::vector<uint32_t> edges, queue;
+    std::vector<f32> sq_dist;
+    std::vector<Entry> widths, bounds;    // heaps: the widths above zero, and the bounds of the boxes not opened yet
+
+    static void push(std::vector<Entry>& heap, Entry e) { heap.push_back(e); std::push_heap(heap.begin(), heap.end()); }
+    static Entry pop(std::vector<Entry>& heap) {
+        std::pop_heap(heap.begin(), heap.end());
+        const Entry e = heap.back();
+        heap.pop_back();
+        return e;
+    }
+
+    // Looks at the circles that are new to the node.
+    void see(uint32_t i, const std::vector<Circle>& poles) {
+        Node& n = nodes[i];
+        if (n.seen == poles.size()) return;
+        const Point ctr = n.box.centroid();
+        for (; n.seen < poles.size(); ++n.seen) {
+            if (n.free && collides(poles[n.seen], ctr)) n.free = false;
+            n.dist = min_f(n.dist, separation_distance(poles[n.seen], ctr).second);
+        }
+    }
+
+    uint32_t widest_so_far(const std::vector<Circle>& poles) {
+        while (!widths.empty()) {
+            const Entry top = widths.front();
+            see(top.node, poles);
+            if (nodes[top.node].width() == top.value) return top.node;
+            pop(widths);
+            if (nodes[top.node].width() > 0.0f) push(widths, {nodes[top.node].width(), top.path, top.node});
+        }
+        return NONE;
+    }
+
+    std::optional<Circle> level_by_level(const std::vector<Circle>& poles) {
+        std::optional<Circle> best;
+        queue.assign(1, 0);
+        for (usize k = 0; k < queue.size(); ++k) {
+            const uint32_t i = queue[k];
+            see(i, poles);
+            const Point m = nodes[i].box.centroid();
+            if (nodes[i].width() > (best ? best->radius : 0.0f)) best = Circle::try_new(m, nodes[i].width());
+            if (nodes[i].level == 0 || !(nodes[i].bound() > (best ? best->radius : 0.0f))) continue;
+            // far from the origin the midpoint can round onto a side: no area left to split
+            const Rect& b = nodes[i].box;
+            if (!(b.x_min < m.x && m.x < b.x_max && b.y_min < m.y && m.y < b.y_max)) continue;
+            if (nodes[i].first == NONE) split(i, poles);
+            for (uint32_t q = 0; q < 4; ++q) queue.push_back(nodes[i].first + q);
+        }
+        return best;
+    }
+
+    void split(uint32_t i, const std::vector<Circle>& poles) {
+        nodes[i].first = (uint32_t)nodes.size();
+        const Node n = nodes[i];          // a copy: `nodes` grows
+        const auto quadrants = n.box.quadrants();
+        for (uint32_t q = 0; q < 4; ++q) add(quadrants[q], n.level - 1, 4 * n.path + q, n.edges_at, n.n_edges, n.side, poles);
+    }
+
+    // edges_at, n_edges: the edges the box around this one has kept.
+    void add(const Rect& box, usize level, uint64_t path, uint32_t edges_at, uint32_t n_edges, signed char side,
+             const std::vector<Circle>& poles) {
+        Node n;
+        n.box = box;
+        n.level = (uint8_t)level;
+        n.path = path;
+        n.radius = box.diameter() / 2.0f;
+        const Point ctr = box.centroid();
+        sq_dist.resize(n_edges);
+        f32 sq_best = F32_MAX;
+        for (uint32_t k = 0; k < n_edges; ++k) {
+            sq_dist[k] = sq_distance_to(shape.edge(edges[edges_at + k]), ctr);
+            sq_best = min_f(sq_best, sq_dist[k]);
+        }
+        n.dist = std::sqrt(sq_best);
+        const bool inside = side != 0 ? side > 0 : collides(shape, ctr);
+        n.free = inside;
+        n.side = side != 0 || plain ? side : n.dist > 1.001f * n.radius + slack ? (inside ? 1 : -1) : 0;
+        n.edges_at = edges_at;
+        n.n_edges = n_edges;
+        if (level > 0 && n_edges > 4 && !plain) {
+            n.edges_at = (uint32_t)edges.size();
+            const f32 sq_far = sq(1.001f * (n.dist + 2.0f * n.radius) + slack);
+            for (uint32_t k = 0; k < n_edges; ++k)
+                if (sq_dist[k] <= sq_far) { const uint32_t e = edges[edges_at + k]; edges.push_back(e); }
+            n.n_edges = (uint32_t)edges.size() - n.edges_at;
+        }
+        const uint32_t i = (uint32_t)nodes.size();
+        nodes.push_back(n);
+        see(i, poles);
+        if (plain) return;
+        if (nodes[i].width() > 0.0f) push(widths, {nodes[i].width(), path, i});
+        if (level > 0) push(bounds, {nodes[i].bound(), path, i});
+    }
+};
 
 inline Circle compute_pole(const Polygon& shape, const std::vector<Circle>& poles) {
     for (usize depth : POI_TREE_DEPTHS)
-        if (auto pole = search_pole(shape, poles, depth)) return *pole;
+        if (auto pole = PoleSearch(shape, depth).next(poles)) return *pole;
     throw std::runtime_error("no pole found");
 }
 
@@ -335,12 +409,11 @@ inline std::vector<Circle> generate_surrogate_poles(const Polygon& shape,
                                                     const std::array<std::pair<usize, f32>, N_POLE_LIMITS>& n_pole_limits) {
     std::vector<Circle> all_poles = {shape.poi};
     f32 total_pole_area = shape.poi.area();
-    PoleSearchMemo memo_store;
-    PoleSearchMemo* memo = shape.n_vertices() >= PoleSearchMemo::MIN_VERTICES ? &memo_store : nullptr;
+    PoleSearch search(shape, POI_TREE_DEPTHS[0]);
     while (true) {
         // The extra poles are optional: a thin shape can run out of room for them before a limit is reached.
         // (Throwing here made build_part drop the whole part as unplaceable.)
-        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0], memo);
+        const std::optional<Circle> next = search.next(all_poles);
         if (!next) break;
         total_pole_area += next->area();
         all_poles.push_back(*next);

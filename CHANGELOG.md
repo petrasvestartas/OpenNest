@@ -8,6 +8,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNestCollision prepares parts and sheet holes faster; the layouts stay the same.
 - OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (23 public jobs, 6 runs each; strips gain most, no sheet was
   saved). Not with the placements box and squeeze and not with a strict order of parts: there nothing changes. The same seed gives another layout
   than before.
