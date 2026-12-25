@@ -26,7 +26,13 @@ Sheets are picked first. A sheet given by its size is placed below everything in
 
 ## Options
 
-**Labels** and **Rest** work with every engine. The values stay for the Rhino session.
+The values stay for the Rhino session. These options work with every engine:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| **Labels** | Off | On: the name or number of the part on every part. |
+| **Rest** | Off | On: what is left of every sheet is drawn, for the next job. |
+| **LaserLayers** | Off | On: the result lies on two layers, one to cut and one to engrave. See [Layers for a laser](#layers-for-a-laser). |
 
 ### NFP, the engine of OpenNest2
 
@@ -86,6 +92,17 @@ Sheets are picked first. A sheet given by its size is placed below everything in
 | `opennest_rest` | With **Rest** on: what is left of every sheet. Pick it as a sheet in the next job, and delete it once it is cut. See [Offcuts first](../components/offcuts.md). |
 
 Outlines and attributes get a sublayer for every layer of yours, with its name and colour. Every placed part is a group.
+
+### Layers for a laser
+
+With **LaserLayers** on, two layers replace `opennest_outlines`, `opennest_attributes` and `opennest_labels`. Curves in a part on the layer of its outline are cut, everything else in the part is engraved.
+
+| Layer | Contents |
+| --- | --- |
+| `opennest_cut` | Outlines, holes, and curves in a part on the layer of its outline, such as slits |
+| `opennest_engrave` | Curves on other layers, text, hatches, points and labels |
+
+Objects take the colour of these layers. The sheets stay on `opennest_sheets`.
 
 ## Good to know
 

@@ -14,6 +14,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   command, is no longer nested at its full size. It is left out and a warning says so, also for a sheet with a hole that cannot be grown by
   the distance; the other sheets and offcuts are used. With no sheet left there is an error, also when `Copies` is empty.
 - Rhino command: press Enter without picking a sheet to type its width and height. New option `Margin`: the distance to the sheet edge, -1 = the same as `Spacing`.
+- Rhino command: with the new option `LaserLayers` the result lies on two layers, `opennest_cut` and `opennest_engrave`. Curves in a part on the layer of its outline are cut, everything else is engraved.
 
 ## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the

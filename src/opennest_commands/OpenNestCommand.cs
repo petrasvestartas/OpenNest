@@ -19,7 +19,7 @@ namespace opennest_commands
     // becomes an ATTRIBUTE that travels with that part. Holes come only from surfaces and are kept empty by the
     // solver. Closed solids are the flat plates of a model: laid flat, equal ones counted, every thickness on sheets of its own
     // (Geometry (Solids) in Grasshopper). Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes / opennest_labels, with a
-    // sublayer per source layer, preserving each object's color / material / name / groups. The solve runs on a
+    // sublayer per source layer (LaserLayers: on opennest_cut and opennest_engrave instead), preserving each object's color / material / name / groups. The solve runs on a
     // BACKGROUND thread (UI pumped) so Rhino never freezes.
     [System.Runtime.InteropServices.Guid("c2e7b4d8-5a16-4e93-bf02-9d3c1a76e548")]
     public class OpenNestCommand : Command
@@ -41,6 +41,8 @@ namespace opennest_commands
         static bool s_rest = false;        // what is left of every sheet, to be kept
         const string RestLayer = "opennest_rest";
         const string RestHelp = "Rest: what is left of every sheet behind the last part is drawn on the layer " + RestLayer + ". Pick it as a sheet in the next job: sheets from this layer are used once and first.";
+        static bool s_laser = false;       // the result on two layers, cut and engraved
+        const string LaserHelp = "LaserLayers: curves in a part on the layer of its outline are cut and go to the layer " + laser_result.CUT_LAYER + " with the outlines and holes. Curves on other layers, text and labels go to " + laser_result.ENGRAVE_LAYER + ".";
         const string LabelsHelp = "Labels: every part gets its name, or its number where the object has no name, as single-line curves on the layer opennest_labels.";
         // Rhino options have no tooltip, so this is printed when InputOrder is chosen.
         const string InputOrderHelp = "InputOrder: " + opennest_2.PartOrders.Info + "\nThe parts are supplied in the order they were picked in.";
@@ -292,11 +294,12 @@ namespace opennest_commands
             try
             {
                 int sheetLayer   = EnsureLayer(doc, "opennest_sheets",     Guid.Empty, System.Drawing.Color.Gray);
-                int outlineParent = EnsureLayer(doc, "opennest_outlines",   Guid.Empty, System.Drawing.Color.Black);
-                int attrParent    = EnsureLayer(doc, "opennest_attributes", Guid.Empty, System.Drawing.Color.DimGray);
+                string outlineName = s_laser ? laser_result.CUT_LAYER : "opennest_outlines", attrName = s_laser ? laser_result.ENGRAVE_LAYER : "opennest_attributes";
+                int outlineParent = EnsureLayer(doc, outlineName, Guid.Empty, s_laser ? System.Drawing.Color.Red : System.Drawing.Color.Black);
+                int attrParent    = EnsureLayer(doc, attrName,    Guid.Empty, s_laser ? System.Drawing.Color.Black : System.Drawing.Color.DimGray);
                 var named = NamedParts(geoLocal, parts, counterToPart, out string[] names);
                 var labels = s_labels ? Labels(doc, geoLocal, named, names) : new Dictionary<(int, int), Curve[]>();
-                int labelLayer = labels.Count > 0 ? EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) : -1;
+                int labelLayer = labels.Count == 0 ? -1 : s_laser ? attrParent : EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60));
                 int baked = 0;
                 var placedBoxes = new List<BoundingBox>();   // one per placed copy -> which sheets were used
 
@@ -316,12 +319,11 @@ namespace opennest_commands
                         var copyBox = BoundingBox.Empty;
 
                         // border + holes -> opennest_outlines (sublayer per source layer), source object's attrs
-                        int outLayer = SubLayerForSource(doc, outlineParent, source);
                         foreach (var ring in part.Rings)
                         {
                             var c = ring.DuplicateCurve(); if (c == null) continue; c.Transform(T);
                             copyBox.Union(c.GetBoundingBox(false));
-                            var at = DupAttr(source); at.LayerIndex = outLayer;
+                            var at = ResultAttr(doc, source, outlineParent);
                             var id = doc.Objects.AddCurve(c, at);
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
                         }
@@ -330,7 +332,8 @@ namespace opennest_commands
                         foreach (var a in part.Attrs)
                         {
                             var g = a.Geom.Duplicate(); if (g == null) continue; g.Transform(T);
-                            var at = DupAttr(a.Attr); at.LayerIndex = SubLayerForSource(doc, attrParent, a.Attr);
+                            bool cut = s_laser && laser_result.is_cut(g is Curve, a.Attr.LayerIndex, part.Attr.LayerIndex);
+                            var at = ResultAttr(doc, a.Attr, cut ? outlineParent : attrParent);
                             var id = AddGeometry(doc, g, at);
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
                         }
@@ -358,7 +361,7 @@ namespace opennest_commands
                 if (batchCount > 1) sheetFrames.sheets = sheetFrames.sheets.Where(s => Holds(s, placedBoxes)).ToArray();
                 int sheetsUsed = AddSheetFrames(doc, sheetFrames, sheetLayer, placedBoxes);
                 doc.Views.Redraw();
-                RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into opennest_outlines / opennest_attributes, on {sheetsUsed} sheet(s).");
+                RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into {outlineName} / {attrName}, on {sheetsUsed} sheet(s).");
                 // The layout is in the document by now; a report that fails must not undo that.
                 try
                 {
@@ -477,6 +480,18 @@ namespace opennest_commands
 
         private static ObjectAttributes DupAttr(ObjectAttributes a) => a != null ? a.Duplicate() : new ObjectAttributes();
 
+        // The attributes of a source object on a layer of the result: on a sublayer named as its own layer, or for a laser on the
+        // layer itself and in its colour.
+        private static ObjectAttributes ResultAttr(RhinoDoc doc, ObjectAttributes source, int parentLayer)
+        {
+            var at = DupAttr(source);
+            at.LayerIndex = s_laser ? parentLayer : SubLayerForSource(doc, parentLayer, source);
+            if (!s_laser) return at;
+            at.ColorSource = ObjectColorSource.ColorFromLayer;
+            at.PlotColorSource = ObjectPlotColorSource.PlotColorFromLayer;
+            return at;
+        }
+
         // Add any geometry type to the doc with attributes (preserves color/material/name/groups in `at`).
         private static Guid AddGeometry(RhinoDoc doc, GeometryBase g, ObjectAttributes at)
         {
@@ -570,6 +585,7 @@ namespace opennest_commands
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
                 var oiStarts = new OptionInteger(s_colStarts, 1, 64);
                 var otLabels = new OptionToggle(s_labels, "Off", "On");
+                var otLaser = new OptionToggle(s_laser, "Off", "On");
                 var otRest = new OptionToggle(s_rest, "Off", "On");
                 var oiPoles = new OptionInteger(s_colPoles, 4, 64);
                 var odSeconds = new OptionDouble(s_conSeconds, 1, 86400);
@@ -623,6 +639,7 @@ namespace opennest_commands
 
                 go.AddOptionToggle("Labels", ref otLabels);
                 go.AddOptionToggle("Rest", ref otRest);
+                go.AddOptionToggle("LaserLayers", ref otLaser);
 
                 var res = go.GetMultiple(1, 0);
                 s_margin = odMargin.CurrentValue;
@@ -630,6 +647,8 @@ namespace opennest_commands
                 s_labels = otLabels.CurrentValue;
                 if (otRest.CurrentValue && !s_rest) RhinoApp.WriteLine(RestHelp);
                 s_rest = otRest.CurrentValue;
+                if (otLaser.CurrentValue && !s_laser) RhinoApp.WriteLine(LaserHelp);
+                s_laser = otLaser.CurrentValue;
 
                 if (eng == NFP)
                 {
