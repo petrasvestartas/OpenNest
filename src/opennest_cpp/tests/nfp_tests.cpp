@@ -532,6 +532,17 @@ static void test_simplified_outlines_keep_the_shape() {
         auto slimKey = poly({{44 * s, 2 * s}, {56 * s, 2 * s}, {56 * s, 26 * s}, {44 * s, 26 * s}}, 1);
         CHECK(areaOutside(*slimKey, reduced, cs) >= 0.999 * std::fabs(GeometryUtil::polygonArea(*slimKey)));
     }
+    // (3) exact mode, also with mode 0: no point of a finely drawn circle is left out, or parts overlap by that much
+    Ring circle;
+    for (int k = 0; k < 720; k++) circle.push_back({100 * std::cos(k * M_PI / 360), 100 * std::sin(k * M_PI / 360)});
+    auto disc = poly(circle, 0);
+    for (bool faithful : {false, true}) {
+        NestConfig cfg;
+        cfg.exactNfp = true;
+        cfg.faithful = faithful;
+        NestingEngine::Config = cfg;
+        CHECK(areaOutside(*disc, NestingEngine::simplifyFunction(*disc, false, cfg), 1e6) <= 1e-6 * M_PI * 1e4);
+    }
     NestingEngine::Config = NestConfig();
 }
 
