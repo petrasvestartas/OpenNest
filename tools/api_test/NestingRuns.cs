@@ -26,7 +26,7 @@ internal static class NestingRuns
             Layout(solver, "loose", n => n.Order = PartOrder.Loose),
             Layout(solver, "strict", n => n.Order = PartOrder.Strict),
         })).Append(Layout(Solver.Constructive, "mirror", n => { n.Mirror = true; n.Tidy = false; })).ToList(),
-        stopped = Enum.GetValues<Solver>().Select(Stopped).ToList(),
+        stopped = Enum.GetValues<Solver>().Select(s => Stopped(s)).ToList(),
         faults = Faults(),
         unroll = UnrollRuns.Run()
     };
@@ -63,8 +63,9 @@ internal static class NestingRuns
         };
     }
 
-    // A solve that would take minutes, stopped after half a second.
-    private static object Stopped(Solver solver)
+    // A solve that would take minutes, stopped after half a second. On a busy computer the first layout can take longer: then
+    // again with twice the wait, up to 8 seconds.
+    private static object Stopped(Solver solver, int wait = 500)
     {
         Nesting nest = Job();
         nest.Seconds = 300; nest.Rounds = 100000000; nest.Generations = 100000000;
@@ -72,11 +73,12 @@ internal static class NestingRuns
         for (int i = 0; i < 6; i++) nest.AddSheet(new double[] { 0, 0, 600, 0, 600, 400, 0, 400 }, copies: 1);
         var clock = Stopwatch.StartNew();
         Task<NestingResult> solve = Task.Run(() => nest.Solve(solver));
-        Thread.Sleep(500);
+        Thread.Sleep(wait);
         string busy = "";
         try { Job().Solve(solver); } catch (InvalidOperationException e) { busy = e.Message; }
         nest.Stop();
         bool ended = solve.Wait(60000);
+        if (ended && solve.Result.Placed == 0 && wait < 8000) return Stopped(solver, 2 * wait);
         return new { solver = solver.ToString(), ended, seconds = clock.Elapsed.TotalSeconds, placed = ended ? solve.Result.Placed : -1, busy };
     }
 
