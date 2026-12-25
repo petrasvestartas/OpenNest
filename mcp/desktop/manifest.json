@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "opennest",
   "display_name": "OpenNest",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Nest parts on sheets with little waste: DXF, SVG or plain shapes in, checked layout and picture out",
   "author": { "name": "Petras Vestartas", "url": "https://github.com/petrasvestartas" },
   "repository": { "type": "git", "url": "https://github.com/petrasvestartas/OpenNest.git" },
