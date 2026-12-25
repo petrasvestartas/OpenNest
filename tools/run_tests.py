@@ -83,6 +83,7 @@ def tests(full, base):
                                  str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
     constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))
     api = ["nfp", "physics", "constructive"]
+    yield "round sheets", [[*PY, "src/opennest_core/tests/round_sheet_test.py", nfp, constructive, physics, *quick]], api, ["shapely"]
     yield "API in step", [[*PY, "tools/api_test/consistency_test.py"]], [], []
     # one command after the other: they share build folders
     yield "C# API", [[*PY, "tools/api_test/api_test.py"], [*PY, "tools/api_test/nesting_test.py", nfp, physics, constructive],

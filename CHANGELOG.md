@@ -8,6 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Fixed: on a round or curved sheet with an Offset or a Spacing, OpenNestConstructive stopped with "degenerate integer polygon outer ring"
+  and OpenNestCollision did not start its first round for minutes. A sheet hole far smaller than a hair no longer stops Constructive either.
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the
   directions of a part's own edges were tried even then. Old files with 1 can give another layout, and a part that only fits turned stays out.
 - Changed: `Fit` of Collision in the Rhino command is `AllParts`: as many sheets as needed. Before, one sheet was filled and the other parts

@@ -60,6 +60,19 @@ std::vector<std::vector<double>> frame_keepouts(int count, const double* xy) {
     }
     const double w = x1 - x0, h = y1 - y0;
     if (w <= 1e-9 || h <= 1e-9) return {};
+    // Heights closer than a millionth of the box count as one height. An offset leaves the left and the right side of
+    // a round outline a few grid units apart, and each such pair gave a strip across the whole box, thinner than the
+    // solvers can take: zero area on the grid of the part-by-part engine, and in the collision engine a search of
+    // one to two seconds per strip for its pole of inaccessibility. The lowest and the highest height stay as they are.
+    const double same = std::max(w, h) * 1e-6;
+    std::vector<P2*> by_height;
+    for (P2& p : v) by_height.push_back(&p);
+    std::sort(by_height.begin(), by_height.end(), [](const P2* a, const P2* b) { return a->y < b->y; });
+    for (size_t i = 0, j; i < n; i = j) {
+        for (j = i + 1; j < n && by_height[j]->y - by_height[i]->y <= same; j++) {}
+        const double level = j == n ? y1 : by_height[i]->y;
+        for (size_t k = i; k < j; k++) by_height[k]->y = level;
+    }
     const double box_area = w * h;
     if (cross_sum(v) >= box_area * (1.0 - 1e-6)) return {};
 
