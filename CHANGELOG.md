@@ -20,8 +20,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision prepares each sheet hole once per solve. Jobs on sheets with hundreds of holes take a fraction of the time, with the same
   layouts.
 - OpenNestCollision prepares parts and sheet holes faster; the layouts stay the same.
-- OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (23 public jobs, 6 runs each; strips gain most, no sheet was
-  saved). Not with the placements box and squeeze and not with a strict order of parts: there nothing changes. The same seed gives another layout
+- OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (33 public jobs, 5 runs each). A layout is judged by the
+  sheets it uses and by the rest that one straight cut leaves on the last one. Not with the placements box and squeeze and not with a strict order of parts: there nothing changes. The same seed gives another layout
   than before.
 - Boost is no longer part of OpenNest. Layouts of Constructive with parts in holes can differ slightly. The first mode of the NFP engine
   (`mode=0` in compas_nest) no longer misses some holes that a part fits into; its layouts can differ slightly too.

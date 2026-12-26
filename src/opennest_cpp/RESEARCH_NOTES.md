@@ -281,7 +281,7 @@ Results: concave 10 x 10: 658 s -> 11 s; holes 188 s -> 12 s; mixed_sheets 372 s
 
 ### Search (NfpOptions::extendedSearch, 0 in the C ABI; the interfaces switch it on, see the last section)
 Per-part placement-rule gene (height weight of the gravity score: 1, 0 or 0.5), fitness by used length
-(fitnessHeightWeight 0), no individual evaluated twice, insert moves at rate 0.3. Same number of evaluations.
+(fitnessHeightWeight 0; since 2026-12-26 fitnessRest, the same on strips, see the last section), no individual evaluated twice, insert moves at rate 0.3. Same number of evaluations.
 10 seeds, median strip utilisation, classic -> extended: albano 82.39 -> 83.19, dagli 79.33 -> 81.87,
 fu 83.20 -> 83.64, jakobs1 61.24 -> 81.65, mao 76.55 -> 78.76, marques 83.07 -> 86.01, shirts 81.81 -> 83.33,
 swim 65.63 -> 65.97, trousers 86.47 -> 86.60. Synthetic jobs (3 seeds, sheets + used fraction of the last,
@@ -399,6 +399,22 @@ loss of 3 seeds was mostly chance. What is real: the fitness adds the lengths of
 beat a full one, and the last sheet was longer (409 instead of 358): 53 of 222 pairs of results were ranked against the sheets used.
 REFUTED repair: only the last used sheet counts in the fitness. rotations +1.02 (0.54), but over the 8 jobs with several sheets, 12 seeds,
 +0.17 points (-0.54 to +0.88), and 100 generated jobs +0.28 (0.26). Weight 0.1 or 0.3 for the full sheets, or 0.2 x height on the last: no better.
+
+Few parts per sheet (2026-12-26, the few-parts jobs of `bench_jobs.py`): the search above was WORSE than the classic one, up to -3.4 points in the
+median (few_strips_curved), at equal generations too. Cause: its fitness added the used widths of all sheets, so chance differences on full
+sheets counted and the free height of the last sheet did not. Repair, `NestConfig::fitnessRest`: a sheet costs its area, and only the last used
+sheet counts on top, by the smaller of used width and used height, as shares of the sheet. Nothing to tune; a strip is judged as before.
+2.110 against it, 20 s of processor time, 5 seeds, 0 invalid layouts, no job with more sheets in the median:
+
+| jobs | gain | interval |
+|---|---|---|
+| 10 strips | +1.02 | +0.54 to +1.54 |
+| 14 with sheets | +1.79 | +0.93 to +2.85 |
+| 9 with few parts per sheet | +0.75 | +0.11 to +1.60 |
+
+Worst job in the median: hides1 -0.31. The benchmark uses nearly the same measure, so two others on the 23 jobs with sheets: largest free upright
+rectangle +2.9 % of a sheet, sheets used -0.02 per layout. Adding the same share up over ALL sheets is worse on the few-parts jobs (+0.0 instead
+of +0.7, 2 seeds). The repair refuted above, last sheet by its length only, is another one.
 
 Same seed, same layout: 192 of 192 pairs with gravity. With box and squeeze one run in some hundred differs in the last digits (swim, same
 fill), also between two runs of the old engine: an older defect, not looked into.

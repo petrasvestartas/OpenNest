@@ -429,7 +429,7 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
         if (extended && params->mode != 0) {
             // each knob keeps a value given through its own NFP_X_ switch (benchmarks)
             if (!std::getenv("NFP_X_POLICYGENE")) cfg.policyGene = 2;
-            if (!std::getenv("NFP_X_FITNESSHEIGHTWEIGHT")) cfg.fitnessHeightWeight = 0.0;
+            if (!std::getenv("NFP_X_FITNESSHEIGHTWEIGHT")) cfg.fitnessRest = true;
             if (!std::getenv("NFP_X_DEDUPINDIVIDUALS")) cfg.dedupIndividuals = true;
             if (!std::getenv("NFP_X_INSERTMUTATIONRATE")) cfg.insertMutationRate = 0.3;
         }

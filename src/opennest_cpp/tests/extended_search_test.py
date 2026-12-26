@@ -6,6 +6,8 @@
     no overlap, distances and rotation limits kept, nothing off the sheet, same seed gives the same layout;
     a strict order never goes back to an earlier sheet
   - fixed parts of the job: an exact fit is found, a small part goes into a hole
+  - the fitness: every used sheet costs its area, then the last one counts by the share a straight cut has to leave to its
+    parts, so a layout with one sheet less is always ahead; parts left out cost more than all of that
   - an options block from before the field, and the value 0, give the classic search
   - a stop ends the call soon with a sound layout, and the live preview shows layouts on the way
 """
@@ -15,7 +17,7 @@ import sys
 import threading
 import time
 
-from strict_order_test import KINDS, faults, job, rect, solve, unsound
+from strict_order_test import KINDS, faults, job, placed, rect, solve, unsound
 
 LIB = C.CDLL(sys.argv[1])
 QUICK = "--quick" in sys.argv
@@ -60,6 +62,30 @@ def small_jobs():
     check(r["rc"] == 1, "skipHoles leaves the hole empty")
 
 
+def fitness():
+    wide, high = 900, 600
+    area, bad = wide * high, []
+    for k in range(3 if QUICK else 12):
+        parts, _ = job(random.Random(f"fitness {k}"), "concave")
+        parts = [p for p in parts if max(x for x, _ in p["outer"]) < 700]
+        sheets = [dict(outer=rect(wide, high))] * 40
+        r = run(parts, sheets, seed=k, generations=2, compactionPasses=0)
+        boxes = {}
+        for i, s, at in zip(r["idx"], r["sheet"], r["at"]):
+            b = placed(parts[i], at).bounds
+            o = boxes.get(s, b)
+            boxes[s] = (min(o[0], b[0]), min(o[1], b[1]), max(o[2], b[2]), max(o[3], b[3]))
+        size = {s: (b[2] - b[0], b[3] - b[1]) for s, b in boxes.items()}
+        last = size[max(size)]
+        want = len(size) * area + min(2 * wide, area) * min(last[0] / wide, last[1] / high) + sum(w for w, _ in size.values()) / area
+        if -1 in size or abs(r["fit"] - want) > 1:
+            bad.append(f"job {k}: {r['fit']:.2f} instead of {want:.2f}, {len(size)} sheets")
+        fewer = run(parts, sheets[:len(size) - 1], seed=k, generations=2, compactionPasses=0) if len(size) > 1 else None
+        if fewer and fewer["rc"] < len(r["idx"]) and fewer["fit"] <= r["fit"]:
+            bad.append(f"job {k}: parts left out are ahead")
+    check(not bad, "fitness of the last sheet" + "".join("\n        " + b for b in bad[:5]))
+
+
 def big_job():
     rng = random.Random(5)
     parts = [p for _ in range(8) for p in job(rng, "concave")[0] if max(x for x, _ in p["outer"]) < 700]
@@ -97,6 +123,7 @@ def stop_and_preview():
 
 random_jobs()
 small_jobs()
+fitness()
 old_callers()
 stop_and_preview()
 print(f"\n{len(FAILS)} failure(s)")
