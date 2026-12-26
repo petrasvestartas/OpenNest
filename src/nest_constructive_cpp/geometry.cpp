@@ -857,17 +857,11 @@ struct Geometry::Impl {
         const auto& held=*shapes.at(fixed);
         const bool reverse_hollow=moved.holds(held.max_x-held.min_x,held.max_y-held.min_y);
         {std::lock_guard<std::mutex> lock(mutex);auto i=cache.find(key);if(i!=cache.end()){++hits;return i->second;}
-            auto reverse=(hollow||reverse_hollow)?cache.end():cache.find({moving,fixed});
-            if(reverse!=cache.end()) {
-                auto reflected=std::make_shared<Paths64>(*reverse->second);
-                for(auto& ring:*reflected)for(auto& p:ring){p.x=-p.x;p.y=-p.y;}
-                cache.emplace(key,reflected);++hits;return reflected;
-            }
         }
         if(stopped(stop))return {};
-        if(reverse_hollow&&!hollow) {
-            // The fixed shape fits a hole of the moving one: always the mirror image of the pair with the hole
-            // cut out, whichever of the two is asked for first.
+        if((reverse_hollow&&!hollow)||(!reverse_hollow&&!hollow&&moving<fixed&&static_cast<size_t>(fixed)<variants.size())) {
+            // The fixed shape fits a hole of the moving one: the mirror image of the pair with the hole cut out.
+            // Without holes: of the pair with the lower number first. The same polygon whichever is asked for first.
             auto base=nfp(moving,fixed,stop);if(!base)return {};
             auto reflected=std::make_shared<Paths64>(*base);
             for(auto& ring:*reflected)for(auto& p:ring){p.x=-p.x;p.y=-p.y;}

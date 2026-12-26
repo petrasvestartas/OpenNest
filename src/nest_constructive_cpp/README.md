@@ -63,8 +63,10 @@ the curve give no scan rows. The exact test still uses the keep-outs as given. O
 
 **Invariants.**
 - Every position that leaves `positions` has passed the exact test. Proxies and no-fit polygons only propose.
-- Same input, seed and work (restarts and moves, no time limit, one worker) give the same layout. With a time limit the
-  clock decides how much work is done.
+- Same input, seed and work (restarts and moves, no time limit) give the same layout for every number of workers: what the
+  constructions find is published in their order (`Turns`), the moves are always divided among two layout searches, and a
+  no-fit polygon does not depend on which of the two parts was asked for first. This gives work to about two workers; more
+  help little without a time limit. With a time limit nobody waits, and the clock decides how much work is done.
 - A rotation that is not in the part's list is never used; extra orientations only come from flags.
 - With no flag and no fillable hole the layouts are those of the earlier versions (compared from 2.99 on).
 
@@ -108,7 +110,7 @@ Four options were added after a study of the public record of commercial sequenc
 | ---: | --- | --- |
 | 2048 | `pack_axis=1` | Strip along x: positions are tried column by column from the left and the used length is the measure. For one long sheet of which only the used length counts. |
 | 4096 | `pack_axis=2` | Strip along y: row by row, used height is the measure. Values 2048 and 4096 together are rejected. |
-| 8192 | `layout_search=0.75` | After the constructions, 75 % of the time limit goes to a local search over whole layouts (below). Without a time limit it runs 100 moves per requested copy and is deterministic for one worker. |
+| 8192 | `layout_search=0.75` | After the constructions, 75 % of the time limit goes to a local search over whole layouts (below). Without a time limit it runs 100 moves per requested copy, half in each of two searches, and is deterministic. |
 | 16384 | `align_rotations` | A part that is drawn tilted gets a second set of uniform rotations, which starts at the angle that makes its minimum-area bounding rectangle axis-parallel. Explicit angle lists are not changed. |
 | 32768 | `tight_proxies` | No-fit polygons are built on outlines that leave the exact outline to the outside only (below). Includes value 2 (proxies). |
 | 65536 | `large_share=0.1` | Large parts first (below). Ignored without value 8192. Includes value 256. |

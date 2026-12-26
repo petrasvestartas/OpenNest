@@ -9,6 +9,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <set>
+#include <thread>
 using namespace constructive;
 static void require(bool value, const char* why) { if (!value) throw std::runtime_error(why); }
 static Shape rectangle(double w,double h) { return {{{0,0},{w,0},{w,h},{0,h}}, {}}; }
@@ -36,6 +37,32 @@ int main() {
             std::atomic<bool> stop{false};auto r=solve(p,c,stop);
             require(r.refill_added==1&&r.placements.size()==5,"last-sheet compaction space was not refilled");
             verify(p,c,r);
+        }
+        {
+            // Without a time limit the layout does not depend on the number of threads, nor on which one is faster: twenty
+            // times each, four solves beside each other as load.
+            Problem p;p.width=100;p.height=80;
+            p.parts={{{{0,0},{40,0},{40,12},{12,12},{12,34},{0,34}},{}},{{{0,0},{31,4},{9,27}},{}},{{{0,0},{26,0},{34,15},{8,19}},{}},
+                     {{{0,0},{44,0},{44,40},{0,40}},{{{8,8},{36,8},{36,32},{8,32}}}},rectangle(22,9)};
+            p.quantities={3,4,3,1,4};
+            for(int kind=0;kind<4;++kind) {
+                auto c=cfg();c.max_sheets=4;c.restarts=6;c.rotations=4;c.rebuild_worst=kind==1;c.part_order=kind>1?kind-1:0;
+                c.layout_search=kind<2?.75:0;c.layout_moves=60;c.fill_holes=c.hole_places=true;
+                std::atomic<bool> stop{false};
+                const auto wanted=solve(p,c,stop);verify(p,c,wanted);
+                std::atomic<int> next{0},others{0};
+                std::vector<std::thread> load;
+                for(int t=0;t<4;++t)load.emplace_back([&]{
+                    for(int i;(i=next++)<80;) {
+                        auto own=c;own.workers=1<<(i%4);
+                        const auto r=solve(p,own,stop);
+                        if(!std::equal(r.placements.begin(),r.placements.end(),wanted.placements.begin(),wanted.placements.end(),
+                            [](const auto& a,const auto& b){return a.part==b.part&&a.copy==b.copy&&a.sheet==b.sheet&&a.variant==b.variant&&a.x==b.x&&a.y==b.y;}))++others;
+                    }
+                });
+                for(auto& t:load)t.join();
+                require(others==0,"the layout depends on the number of threads or on their speed");
+            }
         }
         {
             // Five complementary whole sheets from different constructions.
