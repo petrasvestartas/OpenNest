@@ -52,8 +52,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   a negative `Offset`, and the NFP engine with `spacing` above twice `sheet_spacing` (compas_nest, in all versions so far). Such a part now stays a
   little further away near these corners, so one that is exactly as wide as the strip beside a hole or the arm of an L may no longer fit there with
   a margin of 0. From half the spacing on, as in OpenNest1, nothing changes. C API: `on_sheet_ring` offsets the rings of a sheet.
-- OpenNest2 and Constructive need about half the time on many jobs, most with curved or finely drawn parts. Same rules for the parts;
-  layouts can differ slightly. Jobs of simple parts take as long as before.
+- OpenNest2 needs about a third less computing time on jobs with curved or finely drawn parts, and half or less on some of them.
+  OpenNestConstructive is faster on some jobs, by a third to more than a half. Other jobs take about as long as before. Same rules for the
+  parts; layouts can differ slightly.
 - The finish of OpenNest1 and OpenNest2 without an order of the parts, OpenNestCollision and OpenNestConstructive now fills free places: parts of the
   sheet with the largest rest and parts left out go where they fit on other sheets, and that sheet is closed up behind a straight cut. No layout
   needs more material than before. With a loose order parts only go to earlier sheets, with a strict order none changes its sheet.
