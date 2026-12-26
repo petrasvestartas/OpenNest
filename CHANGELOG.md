@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
   of different sizes, one in seventy on equal sheets of which some have holes. In 2.110 too. The layouts of other jobs stay the same, except a few
   with parts limited to more than 8 rotation steps.
@@ -63,6 +63,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: Sheets in Grasshopper 1 goes on with the offcuts alone when the `Offset` leaves no other sheet, as in Grasshopper 2.
 - Rhino command: open curves, text and points that were picked but lie in no part are counted by kind and stay selected after the run, so that you find them. Before, there was only one number.
 - Rhino command: the new option `Unroll` lays paper models flat before nesting, with the curves and text drawn on them and with fold lines.
+
+### Commits
+- Maintenance release (no functional changes).
 
 ## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the
