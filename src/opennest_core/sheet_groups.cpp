@@ -186,7 +186,7 @@ public:
     bool rectangle() const { return rect_; }
     const std::vector<Part>& parts() const { return parts_; }
     // A copy of a given layout.
-    Pose pose_of(const TidyCopy& c) { return {turned(c.group, c.angle), {c.tx, c.ty}, 0, name(c.group, c.angle, {c.tx, c.ty})}; }
+    Pose pose_of(const TidyCopy& c) { return {turned(c.group, c.angle, true), {c.tx, c.ty}, 0, name(c.group, c.angle, {c.tx, c.ty})}; }
     double work = 0;
     bool out() const {
         return (settings_.stopped && settings_.stopped()) || work > share_ * most_work() ||
@@ -247,10 +247,11 @@ private:
         return p;
     }
 
-    std::shared_ptr<const Turned> turned(int group, double angle) {
+    std::shared_ptr<const Turned> turned(int group, double angle, bool placed = false) {
         const std::uint64_t key = mix(static_cast<std::uint64_t>(group) + 1) ^ grid(angle * size_);
         std::shared_ptr<const Turned>& known = turned_[key];
-        if (known && known->group == group) return known;
+        // An almost equal angle will do for a part that gets its place here, not for one that has it already.
+        if (known && known->group == group && (!placed || known->angle == angle)) return known;
         const Part& p = parts_[group];
         held_ += static_cast<size_t>(p.points) + 10 * p.guide.size();
         auto q = std::make_shared<Turned>(); q->group = group; q->angle = angle;
@@ -325,17 +326,9 @@ private:
 public:
     // A sheet of another engine keeps to the sheet and the other parts as exactly as one of fill(): sound() compares areas only, and
     // a long edge a little too far out is a small area. Not counted as work.
-    // A part over the edge by a hair is pushed back first.
-    bool exact(std::vector<Pose>& placed) {
-        const double before = work, hair = 1e-5 * size_;
+    bool exact(const std::vector<Pose>& placed) {
+        const double before = work;
         bool good = true;
-        const auto back = [&](double low, double high, double from, double to) {
-            return low < from && from - low < hair ? from - low : high > to && high - to < hair ? to - high : 0.0;
-        };
-        for (Pose& p : placed) {
-            const Box& b = p.part->box;
-            p.at = p.at + Vec{back(b.x0 + p.at.x, b.x1 + p.at.x, sheet_box_.x0, sheet_box_.x1), back(b.y0 + p.at.y, b.y1 + p.at.y, sheet_box_.y0, sheet_box_.y1)};
-        }
         for (size_t k = 0; k < placed.size() && good; k++) {
             good = on_sheet(*placed[k].part, placed[k].at);
             for (size_t l = 0; l < k && good; l++) good = !overlap(*placed[k].part, placed[k].at, placed[l]);

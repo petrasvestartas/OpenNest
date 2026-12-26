@@ -39,6 +39,22 @@ def careless(*a):
 careless.calls = 0
 
 
+@SOLVE
+def noted(*a):
+    """The constructive engine with angles that differ a little from answer to answer; they are kept."""
+    code = C.cast(ENGINE, SOLVE)(*a)
+    noted.calls += 1
+    for k in range(a[18]):
+        q = a[17][k]
+        q.angle += 5e-8 * noted.calls
+        if q.sheet >= 0:
+            noted.given[round(q.tx, 9), round(q.ty, 9)] = q.angle
+    return code
+
+
+noted.calls, noted.given = 0, {}
+
+
 class Settings(C.Structure):
     _fields_ = [(n, C.c_int) for n in ("struct_size", "seed", "rotations", "input_order", "solid_parts", "reserved")] + [("seconds", D), ("work", D), ("nc_solve", P)]
 
@@ -152,6 +168,18 @@ def main():
     job = Job(cut_parts(2, 6, 0), [sheet] * 30)
     job.fewer(fill=C.cast(careless, P), work=3e7)
     check(careless.calls > 0 and not job.problem() and job.left() == 0, f"a filler that goes over the edge: {job.used()} sheets {job.problem()}")
+    same = far = 0
+    for seed in (1, 2, 3, 4):
+        parts = cut_parts(seed, 6, 0)
+        job = Job(parts, [sheet] * 30)
+        job.fewer(fill=C.cast(noted, P), work=3e7)
+        for g, s, a, b, c, d, x, y in job.result():
+            u, v = parts[g][0]                                    # the engine turns about the first point
+            angle = noted.given.get((round(a * u + b * v + x - 1000.0 * s, 9), round(c * u + d * v + y, 9)))
+            if angle is not None:
+                same += 1
+                far = max(far, abs(math.remainder(math.atan2(c, a) - angle, 2 * math.pi)))
+    check(same > 0 and far < 1e-9, f"{same} parts from the other filler keep its angles: off by {far:.1e}")
     parts = cut_parts(5, 3, 0)
     a, b = Job(parts, [sheet] * 15), Job(parts, [sheet] * 15)
     a.fewer(), b.fewer()
