@@ -845,7 +845,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     double skippedArea = 0, skippedCost = 0;   // of the empty sheets since the last one that took a part
     int totalPlaced = 0;
     long long work = 0;
-    const auto givenUp = [&] { return aborted() || (LayoutWork > 0 && work > LayoutWork); };
+    const auto givenUp = [&] { return aborted() || (LayoutWork > 0 && work > LayoutWork) || (LayoutEnd > 0 && Work > LayoutEnd); };
 
     while (!parts.empty()) {
         // open a new sheet

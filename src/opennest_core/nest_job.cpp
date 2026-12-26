@@ -18,9 +18,9 @@ namespace {
 
 constexpr double PI = 3.14159265358979323846;
 constexpr double CLOSED = 1e-9;       // closing point repeats the first one within this distance
-// NfpOptions.workLimit of exact_fit, one to four seconds of one processor. After Collision 101 parts of 40 test jobs were left out. A tenth of
-// the solver's time brought that down to 10, this to 6, half as much to 8, twice as much to 6.
-constexpr int EXACT_FIT_WORK = 4000;
+// NfpOptions.workLimit of exact_fit, two to eleven seconds of one processor. After Collision (2000 rounds, 30 searches on 15 jobs with sheets)
+// the sheets in use had 93.0 % of the area before it; with half as much work 95.1, with a quarter 95.5, with one second by the clock 96.8.
+constexpr int EXACT_FIT_WORK = 16000;
 constexpr double SAME = 1e-6;         // tolerance of the constructive engine's sheet checks
 
 [[noreturn]] void reject(const char* text) { throw std::invalid_argument(text); }
@@ -355,6 +355,7 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
     }
     // The classic search, as up to 2.110: these few generations are there to place the parts that are left.
     std::vector<Instance> other = nfp_batch(batch, settings, false, seconds, seconds > 0 ? EXACT_FIT_WORK : 0);
+    clock_ended = clock_ended || nfp_clock_ended() != 0;
     const int left_b = left_and_used(other).first;
     if (left_b > left || (left_b == left && material(other) >= material_now * (1 - 1e-9))) return false;
     // into the order of the given result (flats holds only the last run of sheets of different shape): a copy

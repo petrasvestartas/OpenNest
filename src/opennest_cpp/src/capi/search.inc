@@ -453,11 +453,12 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     // (high-vertex exact NFP) overran a 5 s budget by 10x+ and nfp_cancel() couldn't stop it.
     // The guard clears the deadline + abort flag on every return path.
     NfpWorker::Abort = g_cancel.load();    // a cancelled call stays cancelled in its further searches
-    if (g_hardEnd >= 0) NfpWorker::DeadlineSteadyMs = g_hardEnd;       // the limit by work is not asked for within a layout
+    if (g_hardEnd >= 0) NfpWorker::DeadlineSteadyMs = g_hardEnd;       // the limit by work: LayoutWork, WorkEnd
     else NfpWorker::DeadlineSteadyMs = params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
     NfpWorker::LayoutWork = g_hardEnd >= 0 ? static_cast<long long>(params->timeBudgetSecs * 1e6) : 0;
+    NfpWorker::WorkEnd = g_hardEnd >= 0 ? NfpWorker::Work + NfpWorker::LayoutWork : 0;
     struct DeadlineGuard {
-        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = 0; NfpWorker::Abort = g_cancel.load(); }
+        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = NfpWorker::WorkEnd = 0; NfpWorker::Abort = g_cancel.load(); }
     } deadlineGuard;
 
     NfpWorker::profReset();

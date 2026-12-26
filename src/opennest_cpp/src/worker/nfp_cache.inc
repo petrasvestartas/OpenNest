@@ -102,7 +102,7 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type) {
         doc2.ARotation = A.Rotation;
         doc2.BRotation = B.Rotation;
         doc2.nfp = nfp;
-        window.db->insert(doc2);
+        if (window.db->insert(doc2)) Work += pairWork(A.length(), B.length());
     }
 
     return nfps;
@@ -208,7 +208,7 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     }
     if (!nfp) return nullptr;
     key.nfp = {nfp};
-    if (window.db->insert(key)) Work += static_cast<long long>(A.length()) * B.length();     // once, whoever came first
+    if (window.db->insert(key)) Work += pairWork(A.length(), B.length());     // once, whoever came first
     // return the cached instance (another thread may have inserted first: identical content)
     hit = window.db->find(key);
     return hit.empty() ? nfp : hit.front();
@@ -287,6 +287,13 @@ void NfpWorker::prewarmSymmetric(const std::vector<PairRequest>& requests) {
         todo.push_back(bs);
     }
     if (todo.empty()) return;
+    if (WorkEnd > 0) {                                // more than the limit leaves: the layout computes the pairs it comes to
+        std::lock_guard<std::mutex> lock(*cacheMutex_);
+        const auto points = [&](int source) { auto it = sourceGeom.find(source); return it == sourceGeom.end() ? 0 : it->second->length(); };
+        long long needed = Work;
+        for (const Base& t : todo) needed += pairWork(points(t.a), points(t.b));
+        if (needed > WorkEnd) return;
+    }
     std::atomic<int> next{0};
     const int n = static_cast<int>(todo.size());
     auto worker = [&]() {

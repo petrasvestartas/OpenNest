@@ -144,6 +144,11 @@ SheetPlacement NfpWorker::evaluateCandidate(DataInfo d) {
 
     std::vector<std::shared_ptr<NFP>> localParts(parts.begin(), parts.end());
 
+    if (LayoutEnd > 0) {                              // as in prewarmSymmetric
+        long long needed = Work;
+        for (const NfpPair& pair : pairs) needed += pairWork(pair.A->length(), pair.B->length());
+        if (needed > LayoutEnd) pairs.clear();
+    }
     if (!pairs.empty()) {
         auto ret1 = pmapDeepNest(pairs);
         // thenDeepNest, but WITHOUT the trailing sync() (we return the placement instead).
@@ -218,7 +223,7 @@ void NfpWorker::thenIterate(NfpPair& processed, const std::vector<std::shared_pt
     if (processed.nfp) {
         doc.nfp = {processed.nfp};
     }
-    window.db->insert(doc);
+    if (window.db->insert(doc) && A && B) Work += pairWork(A->length(), B->length());
 }
 
 void NfpWorker::thenDeepNest(std::vector<NfpPair>& processed, const std::vector<std::shared_ptr<NFP>>& parts) {

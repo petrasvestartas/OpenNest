@@ -220,6 +220,8 @@ void NestJob::tell() {
     if (verdict.overlaps > 0)
         messages.push_back({ON_MESSAGE_OVERLAPS, -1, verdict.overlaps, std::to_string(verdict.overlaps) +
                             (verdict.overlaps == 1 ? " pair of parts overlaps." : " pairs of parts overlap.")});
+    if (clock_ended)
+        messages.push_back({ON_MESSAGE_CLOCK_ENDED, -1, 1, "The computer was too busy for the whole search after the solve: the same seed may give another layout."});
 }
 
 void NestJob::solve(const on_nest_options& options) {
@@ -227,6 +229,7 @@ void NestJob::solve(const on_nest_options& options) {
     if (options.solver < ON_SOLVER_NFP || options.solver > ON_SOLVER_CONSTRUCTIVE) throw std::invalid_argument("There is no such solver.");
     if (options.solver == ON_SOLVER_COLLISION && options.order != 0)
         throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
+    clock_ended = false;
     if (drawn()) use_drawn(options);
     const StopRepeater repeater([this] { if (stop_requested) stop(); });
     solve_once(options);

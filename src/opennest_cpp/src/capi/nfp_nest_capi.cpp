@@ -140,6 +140,7 @@ NFP_API int nfp_nest_ex(
         Call() {
             if (g_depth++ != 0) return;
             g_cancel = false;
+            nest::NfpWorker::ClockEnded = false;
             clearPolled();
         }
         ~Call() { g_depth--; }
@@ -381,6 +382,7 @@ NFP_API void nfp_cancel(void)        { g_cancel = true; NfpWorker::Abort = true;
 NFP_API void nfp_cancel_reset(void)  { g_cancel = false; NfpWorker::Abort = false; }
 NFP_API long long nfp_progress(void) { return g_progress.load(); }
 NFP_API double nfp_fitness(void)     { return g_fitness.load(); }
+NFP_API int nfp_clock_ended(void)    { return nest::NfpWorker::ClockEnded ? 1 : 0; }
 
 NFP_API int nfp_poll_layout(
     int instance_count,
