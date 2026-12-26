@@ -859,6 +859,7 @@ ON_API int on_bodies_add_mesh(on_bodies* bodies, int point_count, const double* 
     std::vector<std::array<int, 3>> triangles(triangle_count);
     for (auto& t : triangles) for (int& v : t) { v = *corners++; if (v < 0 || v >= point_count) return ON_ERR_INPUT; }
     BodyInput input;
+    input.mesh = true;
     PlateSolid solid = mesh_faces(plate_points(point_count, xyz), triangles, tolerance, input.edges);
     bodies->solids.push_back(std::move(solid));
     bodies->inputs.push_back(std::move(input));

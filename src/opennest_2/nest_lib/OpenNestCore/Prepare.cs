@@ -144,9 +144,23 @@ namespace OpenNestCore
             const double FILLED = 0.25, HIGH = 0.2;
             FlatPlates.Part part = plates.Parts.First(p => p.Solids.Contains(body));
             double height = plates.Thickness[part.Group], volume = 0;
-            if (geometry is Mesh mesh) volume = mesh.IsClosed ? Math.Abs(mesh.Volume()) : 0;
-            else using (Brep brep = FlatPlates.AsBrep(geometry)) volume = brep.IsSolid ? Math.Abs(brep.GetVolume()) : 0;
+            if (geometry is Mesh mesh) volume = mesh.IsClosed ? Volume(mesh) : 0;
+            else using (Brep brep = FlatPlates.AsBrep(geometry)) volume = brep.IsSolid ? Volume(Mesh.CreateFromBrep(brep, MeshingParameters.Coarse) ?? new Mesh[0]) : 0;
             return volume > 0 ? volume < FILLED * part.Area * height : height > HIGH * Math.Sqrt(part.Area);
+        }
+
+        // About right is enough: the exact volume of a Brep takes long.
+        private static double Volume(params Mesh[] meshes)
+        {
+            double sum = 0;
+            foreach (Mesh m in meshes)
+                foreach (MeshFace f in m.Faces)
+                {
+                    Vector3d a = m.Vertices.Point3dAt(f.A) - meshes[0].Vertices.Point3dAt(0), b = m.Vertices.Point3dAt(f.B) - meshes[0].Vertices.Point3dAt(0);
+                    Vector3d c = m.Vertices.Point3dAt(f.C) - meshes[0].Vertices.Point3dAt(0), d = m.Vertices.Point3dAt(f.D) - meshes[0].Vertices.Point3dAt(0);
+                    sum += Vector3d.CrossProduct(a, b) * c + Vector3d.CrossProduct(a, c) * d;
+                }
+            return Math.Abs(sum) / 6;
         }
 
         // The flat parts of a bent one, or null. Of a solid its larger side is unrolled: the smaller one would come out too short.

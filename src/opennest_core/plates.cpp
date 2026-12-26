@@ -75,7 +75,7 @@ struct Shape {
     int slanted_planar = 0, slanted_curved = 0;
 
     // Only for bodies, see read_body. z is 0 on the front and -thickness on the back.
-    struct Line { int edge; std::vector<Pt> points; std::vector<double> z; };
+    struct Line { int edge; std::vector<Pt> points; std::vector<double> z; double bow = 0; };    // bow: see bows
     std::vector<Line> lines, marks;             // all edges, and the ones seen from above
     Rings side[2];                              // the flat side that lies up and the one below
     double side_z[2] = {0, 0};
@@ -458,6 +458,27 @@ double handedness(const Rings& rings) {
     return (m20 * one * one).imag() + 0.7 * (m40 * std::conj(m20) * std::conj(m20)).imag() + 0.4 * (m30 * one * one * one).imag();
 }
 
+// In a mesh a round edge is a row of short lines, and the rims above each other are divided in their own ways. bow: how far the
+// round edge may bend away from its line, by the angle to the next lines. Corners of more than 35 degrees are corners.
+void bows(std::vector<Shape::Line>& lines, double tol) {
+    struct End { Pt p; double z; int line, way; };
+    std::vector<End> ends;
+    for (size_t i = 0; i < lines.size(); i++) for (int w = 0; w < 2; w++) if (lines[i].points.size() == 2) ends.push_back({lines[i].points[w], lines[i].z[w], static_cast<int>(i), w});
+    std::sort(ends.begin(), ends.end(), [](const End& a, const End& b) { return a.p[0] < b.p[0]; });
+    const auto away = [&](const End& e) {
+        const Shape::Line& l = lines[e.line];
+        return Point3a{l.points[1 - e.way][0] - l.points[e.way][0], l.points[1 - e.way][1] - l.points[e.way][1], l.z[1 - e.way] - l.z[e.way]};
+    };
+    for (size_t i = 0; i < ends.size(); i++)
+        for (size_t k = i + 1; k < ends.size() && ends[k].p[0] - ends[i].p[0] <= tol; k++) {
+            if (std::fabs(ends[k].p[1] - ends[i].p[1]) > tol || std::fabs(ends[k].z - ends[i].z) > tol || ends[k].line == ends[i].line) continue;
+            const Point3a a = away(ends[i]), b = away(ends[k]);
+            const double turn = std::acos(std::clamp(-dot(a, b) / std::sqrt(std::max(1e-300, dot(a, a) * dot(b, b))), -1.0, 1.0));
+            if (turn > 0.6) continue;
+            for (const auto& [line, d] : {std::pair{ends[i].line, a}, std::pair{ends[k].line, b}}) lines[line].bow = std::max(lines[line].bow, 0.5 * std::sqrt(dot(d, d)) * std::tan(turn / 4));
+        }
+}
+
 // A body in the plane of the side that is to lie up: outline of the whole, or of that side alone, and the edges seen from above.
 // Plain plates keep what read_plate says; only the side is chosen.
 Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool face_outline) {
@@ -578,6 +599,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
         for (const Point3a& p : in.edges[e]) { double z; l.points.push_back(put(p, z)); l.z.push_back(z); }
         s.lines.push_back(std::move(l));
     }
+    if (in.mesh) bows(s.lines, tol);
     const auto seen = [&](int way) {
         std::vector<Shape::Line> out;
         std::vector<int> order(s.lines.size());
@@ -588,25 +610,33 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
         std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return levels[a] > levels[b] + tol; });
         for (int i : order) {
             const Shape::Line& l = s.lines[i];
-            Shape::Line piece{l.edge, {}, {}};
+            Shape::Line piece{l.edge, {}, {}, l.bow};
             const auto close = [&] {
                 double size = 0;
                 for (size_t k = 1; k < piece.points.size(); k++) size += std::hypot(piece.points[k][0] - piece.points[k - 1][0], piece.points[k][1] - piece.points[k - 1][1]);
                 // The upper and the lower edge of an upright wall look the same: the upper one came first.
-                const bool twice = std::any_of(out.begin(), out.end(), [&](const Shape::Line& o) {
-                    return std::all_of(piece.points.begin(), piece.points.end(), [&](const Pt& p) {
-                        for (size_t k = 1; k < o.points.size(); k++) 
-                            if (dist_to_segment(p[0], p[1], o.points[k - 1][0], o.points[k - 1][1], o.points[k][0], o.points[k][1]) <= 2 * tol) return true;
-                        return false;
-                    });
+                const auto covers = [&](const Shape::Line& o, const Pt& p) {
+                    for (size_t k = 1; k < o.points.size(); k++)
+                        if (dist_to_segment(p[0], p[1], o.points[k - 1][0], o.points[k - 1][1], o.points[k][0], o.points[k][1]) <= 2 * tol + std::max(o.bow, l.bow)) return true;
+                    return false;
+                };
+                bool twice = std::any_of(out.begin(), out.end(), [&](const Shape::Line& o) {
+                    return std::all_of(piece.points.begin(), piece.points.end(), [&](const Pt& p) { return covers(o, p); });
                 });
+                if (l.bow > 0 && !twice && piece.points.size() == 2) {
+                    twice = true;
+                    for (int k = 0; k <= 4 && twice; k++) {
+                        const Pt p{piece.points[0][0] + 0.25 * k * (piece.points[1][0] - piece.points[0][0]), piece.points[0][1] + 0.25 * k * (piece.points[1][1] - piece.points[0][1])};
+                        twice = std::any_of(out.begin(), out.end(), [&](const Shape::Line& o) { return covers(o, p); });
+                    }
+                }
                 if (size > 2 * tol && !twice) { if (piece.points.size() != l.points.size()) piece.edge = -1; out.push_back(piece); }
-                piece = {l.edge, {}, {}};
+                piece = {l.edge, {}, {}, l.bow};
             };
             for (size_t k = 1; k < l.points.size(); k++) {
                 const Pt mid{0.5 * (l.points[k][0] + l.points[k - 1][0]), 0.5 * (l.points[k][1] + l.points[k - 1][1])};
                 const double z = way * 0.5 * (l.z[k] + l.z[k - 1]);
-                bool inside, open = edge_distance(body, mid, inside) > 2 * tol && inside;
+                bool inside, open = edge_distance(body, mid, inside) > 2 * tol + l.bow && inside;
                 for (size_t f = 0; f < solid.size() && open; f++) {
                     const Flat& c = flat[f];
                     if (!solid[f].planar || way * c.lean < 0.01 || mid[0] < c.lo[0] || mid[1] < c.lo[1] || mid[0] > c.hi[0] || mid[1] > c.hi[1]) continue;

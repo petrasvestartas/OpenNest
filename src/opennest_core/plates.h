@@ -33,6 +33,7 @@ inline bool is_plate(int state) { return state == PLATE || state == PLATE_SLANTE
 struct BodyInput {
     std::vector<std::vector<Point3a>> edges;    // open lines of points; an edge that is seen from above is a mark
     bool has_point = false, has_normal = false; // the side that is to lie up: a point on or near it, its direction, or both
+    bool mesh = false;                          // the edges are single lines of a mesh
     bool drawing = false;                       // flat curves: `normal` is up, x stays x, never a copy of another one
     Point3a point{}, normal{};
 };

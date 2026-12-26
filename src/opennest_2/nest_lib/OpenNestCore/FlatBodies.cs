@@ -149,7 +149,11 @@ namespace OpenNestCore
             private static Face Facets(BrepFace face, double tolerance)
             {
                 var settings = new MeshingParameters { Tolerance = tolerance, SimplePlanes = true, RefineGrid = true };
-                Mesh[] meshes = Mesh.CreateFromBrep(face.DuplicateFace(false), settings);
+                // Meshes hold their points in single precision: made at the origin.
+                Brep near = face.DuplicateFace(false);
+                Vector3d away = (Vector3d)near.GetBoundingBox(false).Center;
+                near.Translate(-away);
+                Mesh[] meshes = Mesh.CreateFromBrep(near, settings);
                 if (meshes == null || meshes.Length == 0) return null;
                 var made = new Face { Facets = true };
                 foreach (Mesh mesh in meshes)
@@ -160,8 +164,8 @@ namespace OpenNestCore
                         Point3d a = mesh.Vertices.Point3dAt(f.A), b = mesh.Vertices.Point3dAt(f.B), c = mesh.Vertices.Point3dAt(f.C);
                         Vector3d normal = Vector3d.CrossProduct(b - a, c - a);
                         if (!normal.Unitize()) continue;
-                        made.Loops.Add(new List<Point3d> { a, b, c });
-                        made.Points.Add(a);
+                        made.Loops.Add(new List<Point3d> { a + away, b + away, c + away });
+                        made.Points.Add(a + away);
                         made.Normals.Add(normal);
                     }
                 }

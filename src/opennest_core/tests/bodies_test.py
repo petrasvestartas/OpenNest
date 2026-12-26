@@ -77,7 +77,7 @@ def run(solids, sides=None, face=False, mesh=False, tolerance=0.01, equal=0.1, k
     h = lib.on_bodies_new()
     for k, s in enumerate(solids):
         if mesh:
-            p, c = triangles(s)
+            p, c = s if isinstance(s, tuple) else triangles(s)      # a mesh or a body
             lib.on_bodies_add_mesh(h, len(p), ptr(p.reshape(-1)), len(c), ptr(c.reshape(-1)), tolerance)
         else:
             loops, edges = [l for f in s for l in f[1]], edges_of(s)
@@ -167,6 +167,37 @@ def pockets(rng):
                 check(name + ", up", up[2] > 0.999999, up)
 
 
+def round_pocket(top, floor, step=0.0):
+    """A plate with a blind hole as triangles, its upper rim and its floor (smaller by `step`) divided in their own ways."""
+    a, b = (np.array([(100 + r * math.cos(2 * math.pi * i / n), 90 + r * math.sin(2 * math.pi * i / n)) for i in range(n)]) for n, r in ((top, 10), (floor, 10 - step)))
+    points, corners = [], []
+
+    def add(three):
+        corners.append(range(len(points), len(points) + 3))
+        points.extend(three)
+
+    box_ = np.array([(0, 0), (300, 0), (300, 200), (0, 200)], float)
+    for region, z, way in ((Polygon(box_, [a]), 18, 1), (Polygon(b), 8, 1), (Polygon(box_), 0, -1)):
+        for t in shapely.constrained_delaunay_triangles(region).geoms:
+            add([(x, y, z) for x, y in shapely.geometry.polygon.orient(t).exterior.coords[:3]][::way])
+    for p, q in zip(box_, np.roll(box_, -1, 0)):
+        add([(*p, 0), (*q, 0), (*q, 18)]); add([(*p, 0), (*q, 18), (*p, 18)])
+    i = k = 0
+    while i < top or k < floor:                 # the wall
+        if k == floor or (i < top and (i + 1) / top <= (k + 1) / floor):
+            add([(*a[(i + 1) % top], 18), (*a[i % top], 18), (*b[k % floor], 8)]); i += 1
+        else:
+            add([(*b[k % floor], 8), (*b[(k + 1) % floor], 8), (*a[i % top], 18)]); k += 1
+    return np.array(points, float), ints([list(c) for c in corners])
+
+
+def rims(rng):
+    for top, floor, step, marks in ((24, 24, 0, RING), (24, 17, 0, RING), (30, 40, 0, RING), (24, 24, 4, 1.6 * RING), (24, 17, 4, 1.6 * RING)):
+        p, c = round_pocket(top, floor, step)
+        r = run([(p, c)], mesh=True)
+        check(f"rims of {top} and {floor} lines, step {step}", abs(mark_length(r["marks"][0]) - marks) < 2.0, (mark_length(r["marks"][0]), marks))
+
+
 def depth_counts(rng):
     deep = [(f[0], [np.where(np.isclose(l[:, 2:], -10), l * [1, 1, 1.2], l) for l in f[1]], f[2], f[3]) for f in drilled("floor")]
     r = run([moved(drilled("floor"), anywhere(rng, 500)), moved(deep, anywhere(rng, 500)), moved(drilled("floor"), anywhere(rng, 500))])
@@ -254,7 +285,7 @@ def speed(rng):
 
 
 rng = random.Random(7)
-for test in (pockets, depth_counts, chosen_side, outlines, units, speed):
+for test in (pockets, rims, depth_counts, chosen_side, outlines, units, speed):
     test(rng)
 print("bodies:", "all checks passed" if T.bad == 0 else f"{T.bad} failed")
 sys.exit(1 if T.bad else 0)
