@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <exception>
 #include <condition_variable>
 #include <functional>
 #include <map>
