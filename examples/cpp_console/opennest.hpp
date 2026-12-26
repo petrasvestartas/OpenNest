@@ -715,7 +715,7 @@ public:
         stop_ = false;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
         if (engine == solver::collision && order != part_order::off) throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 15) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 16) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
         const int turns = rotations >= 0 ? rotations : engine == solver::collision ? 0 : 4;
         fill(job, turns);
@@ -739,15 +739,16 @@ public:
             finishing = true;
             const int steps = turns > 0 ? turns : engine == solver::collision ? 0 : 8;
             if (exact_fit && !stop_ && !(engine == solver::collision && fit == 1)) {
-                on_nfp_settings s = search(steps % 4 == 0 ? 4 : steps % 2 == 0 ? 2 : 1, 2);
-                s.generations = 20;
-                if (job.call("on_nest_exact_fit", 0, (const on_nfp_settings*)&s, (std::max)(0.25, (std::min)(3.0, 0.1 * took))) == 1) overlaps = 0;
+                on_nfp_settings s{};
+                nfp_sym<int (*)(int, int, int, int, on_nfp_settings*)>("on_exact_fit_settings")(steps, seed, use_holes, (int)order, &s);
+                const double time = nfp_sym<double (*)(double)>("on_exact_fit_seconds")(took);
+                if (job.call("on_nest_exact_fit", 0, (const on_nfp_settings*)&s, time) == 1) overlaps = 0;
             }
             job.call("on_nest_assemble");
             on_tidy_settings t{}; t.struct_size = (int)sizeof t; t.pairs = 1;
             // free places are filled as the order allows it; free sheets for parts left out, but not when one sheet is to be filled
             const bool one_sheet = engine == solver::collision && fit == 1;
-            t.reserved = order == part_order::off ? (one_sheet ? 6 : 14) : order == part_order::loose ? 4 : 2;
+            t.reserved = nfp_sym<int (*)(int, int)>("on_tidy_fill")((int)order, !one_sheet);
             const bool no_holes = std::all_of(parts_.begin(), parts_.end(), [](const shape& p) { return p.rings.size() == 1; });
             if (tidy && !stop_ && (use_holes || no_holes)) job.call("on_nest_tidy", (const on_tidy_settings*)&t, steps, (void*)nullptr);
         }
@@ -821,7 +822,7 @@ private:
     }
 
     void fill(const detail::core_job& job, int turns) {
-        const double half = 0.5 * (std::max)(0.0, spacing), edge = (std::max)(0.0, (margin >= 0 ? margin : spacing) - half);
+        const double half = 0.5 * (std::max)(0.0, spacing), edge = (std::max)(0.0, detail::nfp_sym<double (*)(double, double)>("on_sheet_distance")(spacing, margin));
         std::vector<int> sizes; std::vector<double> xyz;
         all_ = all_sheets(half, edge);
         for (int s : used_) {
@@ -871,21 +872,16 @@ private:
         s.struct_size = (int)sizeof s; s.rotations = turns > 0 ? turns : 8; s.mirror = mirror; s.use_holes = use_holes;
         s.extra_angles = turns == 0; s.input_order = (int)order;
         const auto nc_solve = constructive_sym<nc_solve_fn>("nc_solve");
-        const double limit = restarts > 0 ? 0.0 : (std::max)(1.0, seconds);
-        double left = limit;            // for all runs; one that ends early leaves its time to the others
+        NcParams all{};
+        nfp_sym<int (*)(const on_constructive_settings*, double, int, int, int, int, NcParams*)>("on_constructive_params")(&s, seconds, seed, threads, layout_search, restarts, &all);
+        double left = all.time_limit;   // for all runs; one that ends early leaves its time to the others
         do {
             on_constructive_batch run{};
             job.call("on_nest_constructive_run", 0, (const on_constructive_settings*)&s, &run);
             if (run.copy_count == 0) return;
             const on_constructive_input& in = run.input;
-            NcParams p{};
-            p.struct_size = (int)sizeof p; p.max_sheets = in.sheet_limit; p.beam_width = 8; p.branch_parts = 4; p.position_limit = 32;
-            p.restarts = restarts > 0 ? restarts : 1000000; p.workers = (std::max)(1, threads); p.seed = (std::max)(0, seed); p.rotations = s.rotations;
-            p.flags = 32768 | (layout_search ? 8192 : 0) | (s.extra_angles ? 16384 : 0)     // see NcParams in nest_constructive.h
-                    | (order == part_order::loose ? 131072 : order == part_order::strict ? 262144 : 0)
-                    | (run.reserved > 1 && order == part_order::off ? 512 : 0);
-            p.time_limit = limit > 0 ? (std::max)((std::min)(1.0, left), left / (std::max)(1, run.reserved)) : 0.0;
-            p.scan_step = run.scan_step; p.scale = run.scale;
+            NcParams p = all;
+            nfp_sym<int (*)(const on_constructive_batch*, double, NcParams*)>("on_constructive_run_params")(&run, left, &p);
             std::vector<NcPlacement> at(run.copy_count);
             NcStats stats{}; stats.struct_size = (int)sizeof stats;
             if (nc_solve(in.xy, in.point_count, in.ring_starts, in.ring_sizes, in.ring_groups, in.ring_holes, in.ring_count, in.quantities,

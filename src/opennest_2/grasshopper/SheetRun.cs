@@ -178,7 +178,7 @@ namespace opennest_2
             try
             {
                 if (_stop) return false;                    // Stop came between the two lines above
-                return _job.ExactFit(batch, rotations, seed, useHoles, SolverSettings.ExactFitSeconds(solverSeconds), inputOrder);
+                return _job.ExactFit(batch, rotations, seed, useHoles, CoreNative.on_exact_fit_seconds(solverSeconds), inputOrder);
             }
             finally { _fitting = false; }
         }

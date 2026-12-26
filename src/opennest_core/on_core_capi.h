@@ -387,6 +387,29 @@ ON_API int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, con
 ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                                 const int* sheet, const int* mirrored, int sheets_used);
 
+// ---- rules of a solve --------------------------------------------------------------------------------
+// What every interface has to decide the same way around the engines (since version 16).
+
+// How far the rings of a sheet are moved inwards, and its holes outwards, before parts that were grown by half the spacing
+// are nested: margin - spacing / 2. Below 0 the sheet grows, see on_sheet_ring. margin below 0: as spacing.
+ON_API double on_sheet_distance(double spacing, double margin);
+// on_tidy_settings.reserved for the order the solver kept (0 off, 1 loose, 2 strict). free_sheets 0: parts left out do not
+// go to sheets nothing lies on, for a solve that fills one sheet only.
+ON_API int on_tidy_fill(int input_order, int free_sheets);
+// Settings for on_nest_exact_fit after a solver with so many rotation steps (0 = any angle): quarter or half turns, or none,
+// so that no part gets an angle it may not have. struct_size is set too.
+ON_API int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out);
+// The time for it when the solver took so many seconds: a tenth, between 0.25 and 3.
+ON_API double on_exact_fit_seconds(double solver_seconds);
+// Parameters of nc_solve (NcParams in nest_constructive.h) that hold for all runs of a batch. seconds: for all of them, at
+// least 1. restarts above 0: so many constructions per worker and no time limit; 0: the time is the only budget.
+typedef struct NcParams NcParams;
+ON_API int on_constructive_params(const on_constructive_settings* settings, double seconds, int seed, int threads,
+                                  int layout_search, int restarts, NcParams* out);
+// Completes a copy of them for one run of on_nest_constructive_run. left: seconds the batch still has; the run gets its share
+// of them, and one that ends early leaves its time to the others. A time limit of 0 stays.
+ON_API int on_constructive_run_params(const on_constructive_batch* run, double left, NcParams* params);
+
 // ---- cutting -----------------------------------------------------------------------------------------
 
 typedef struct on_cut_report {

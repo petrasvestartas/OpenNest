@@ -19,6 +19,7 @@
 #include "part_labels.h"
 #include "ring_math.h"
 #include "sheet_layout.h"
+#include "solve_rules.h"
 #include "tidy_layout.h"
 #include "unroll.h"
 
@@ -41,7 +42,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 15; }
+ON_API int on_core_version(void) { return 16; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -525,6 +526,28 @@ ON_API int on_nest_set_run(on_nest* job, int batch, const double* tx, const doub
 ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                                 const int* sheet, const int* mirrored, int sheets_used) {
     return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used, mirrored); return 0; });
+}
+
+// ---- rules of a solve --------------------------------------------------------------------------------
+
+ON_API double on_sheet_distance(double spacing, double margin) { return sheet_distance(spacing, margin); }
+ON_API int on_tidy_fill(int input_order, int free_sheets) { return tidy_fill(input_order, free_sheets != 0); }
+ON_API int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out) {
+    if (!out) return ON_ERR_INPUT;
+    *out = exact_fit_settings(rotations, seed, use_holes != 0, input_order);
+    return 0;
+}
+ON_API double on_exact_fit_seconds(double solver_seconds) { return exact_fit_seconds(solver_seconds); }
+ON_API int on_constructive_params(const on_constructive_settings* settings, double seconds, int seed, int threads,
+                                  int layout_search, int restarts, NcParams* out) try {
+    if (!out) return ON_ERR_INPUT;
+    *out = constructive_params(complete(settings), seconds, seed, threads, layout_search != 0, restarts);
+    return 0;
+} catch (...) { return ON_ERR_INPUT; }
+ON_API int on_constructive_run_params(const on_constructive_batch* run, double left, NcParams* params) {
+    if (!run || !params) return ON_ERR_INPUT;
+    constructive_run_params(*run, left, *params);
+    return 0;
 }
 
 // ---- cutting -----------------------------------------------------------------------------------------

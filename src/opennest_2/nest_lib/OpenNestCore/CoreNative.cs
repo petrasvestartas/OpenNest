@@ -373,9 +373,8 @@ namespace OpenNestCore
         {
             public int struct_size, passes, pairs, reserved;
             public double gap, edge_gap, tolerance, work;
-            // `reserved` for the free places on_nest_tidy may fill with an order of the parts: 0 off, 1 loose, 2 strict.
-            // freeSheets: parts left out may also go to sheets nothing lies on (not when one sheet is to be filled).
-            public static int Fill(int inputOrder, bool freeSheets) { return inputOrder == 0 ? (freeSheets ? 14 : 6) : inputOrder == 1 ? 4 : 2; }
+            // `reserved` for the free places on_nest_tidy may fill.
+            public static int Fill(int inputOrder, bool freeSheets) { return on_tidy_fill(inputOrder, freeSheets ? 1 : 0); }
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -395,6 +394,22 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_pair_block(int ring_count, int[] ring_sizes, double[] xy, int rotations, double gap,
                                                int max_points, [Out] double[] out_xy, [Out] double[] out8);
+        // ---- rules of a solve ----
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern double on_sheet_distance(double spacing, double margin);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_tidy_fill(int input_order, int free_sheets);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, out NfpSettings settings);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern double on_exact_fit_seconds(double solver_seconds);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_constructive_params(ref ConstructiveSettings settings, double seconds, int seed, int threads,
+                                                        int layout_search, int restarts, out NestConstructive.Native.Parameters parameters);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_constructive_run_params(ref ConstructiveBatch run, double left, ref NestConstructive.Native.Parameters parameters);
+
         // report: IntPtr.Zero, or room for a TidyReport
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_tidy(JobHandle job, ref TidySettings settings, int rotations, IntPtr report);

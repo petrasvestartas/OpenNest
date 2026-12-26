@@ -32,7 +32,7 @@ namespace OpenNestCore
     // Solve blocks; Stop may come from another thread. Every solver runs one nest at a time in a process.
     public sealed class Nesting
     {
-        private const int CORE_VERSION = 15;       // the first on_core_version with everything used here
+        private const int CORE_VERSION = 16;       // the first on_core_version with everything used here
 
         // Distance between parts.
         public double Spacing;
@@ -141,8 +141,8 @@ namespace OpenNestCore
                             Volatile.Write(ref finishing, true);
                             int steps = Steps(solver) > 0 ? Steps(solver) : solver == Solver.Collision ? 0 : 8;
                             // parts left out, or more sheets than their area asks for: the search of NoFitPolygon is tried as well
-                            var fit = SolverSettings.ExactFit(steps == 0 ? 4 : steps, Seed, UseHoles, (int)Order);
-                            if (ExactFit && !_stop && !(solver == Solver.Collision && Fit == 1) && Require(job, CoreNative.on_nest_exact_fit(job, 0, ref fit, SolverSettings.ExactFitSeconds(clock.Elapsed.TotalSeconds))) == 1)
+                            var fit = SolverSettings.ExactFit(steps, Seed, UseHoles, (int)Order);
+                            if (ExactFit && !_stop && !(solver == Solver.Collision && Fit == 1) && Require(job, CoreNative.on_nest_exact_fit(job, 0, ref fit, CoreNative.on_exact_fit_seconds(clock.Elapsed.TotalSeconds))) == 1)
                                 overlaps = 0;
                             Require(job, CoreNative.on_nest_assemble(job));
                             var tidy = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1, reserved = CoreNative.TidySettings.Fill((int)Order, !(solver == Solver.Collision && Fit == 1)) };
@@ -165,7 +165,7 @@ namespace OpenNestCore
 
         private void Fill(CoreNative.JobHandle job, int turns)
         {
-            double half = 0.5 * Math.Max(0, Spacing), edge = Math.Max(0, (Margin >= 0 ? Margin : Spacing) - half);
+            double half = 0.5 * Math.Max(0, Spacing), edge = Math.Max(0, CoreNative.on_sheet_distance(Spacing, Margin));
             _all = AllSheets(half, edge);
             foreach (int s in _used)
             {
@@ -245,8 +245,7 @@ namespace OpenNestCore
         private void RunConstructive(CoreNative.JobHandle job, int turns)
         {
             CoreNative.ConstructiveSettings settings = SolverSettings.Constructive(turns > 0 ? turns : 8, UseHoles, Mirror, turns == 0, (int)Order);
-            Native.Parameters parameters = SolverSettings.Constructive(settings, Seconds, Seed, Threads, LayoutSearch);
-            if (Restarts > 0) { parameters.restarts = Restarts; parameters.time_limit = 0; }
+            Native.Parameters parameters = SolverSettings.Constructive(settings, Seconds, Seed, Threads, LayoutSearch, Restarts);
             double left = parameters.time_limit;
             do
             {
