@@ -70,7 +70,7 @@ OPTIONS = [
     row(N, "Tilt", "Degrees to both sides of the own edges", "intended", EXPERT, c="NfpParams.rotationTiltDeg", py="rotation_tilt=0.0"),
     row(N, "Exact voids", "", "intended", EXPERT, c="NfpParams.exactVoids", py="exact_voids=False"),
     row(N, "Simplified search", "", "intended", EXPERT, c="NfpOptions.simplifiedSearch", py="simplified_search=False"),
-    row(N, "Extended search", "On with the placement towards one side unless the order is strict, in every interface; Python can also switch it on for the others.", "intended", EXPERT, c="NfpOptions.extendedSearch", py="extended_search=False"),
+    row(N, "Extended search", "On with the placement towards one side unless the order is strict, in every interface; Python can also switch it on for the others. The short OpenNest2 search after Collision and Constructive never has it.", "intended", EXPERT, c="NfpOptions.extendedSearch", py="extended_search=False"),
     row(N, "Rotation limit", "No effect", "harmless", "Kept so that old scripts run.", c="NfpParams.rotationLimit", py="rotation_limit=360"),
 
     # ---- Collision ----
