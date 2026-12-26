@@ -18,7 +18,10 @@ namespace on_core {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double ROUND_WORK = 100;       // for a round, per part and sheet: with few places to try the lists take the time
+// Work beside the edge pairs, in their unit of about 3 ns. Without it a search in which nearly every try fails would hardly end.
+constexpr double ROUND_WORK = 200;       // a round, per part and sheet: the lists
+constexpr double TRY_WORK = 40;          // a place beside a part that is looked at for the first time, or a list of them found again
+constexpr double POINT_WORK = 50;        // a point of an outline in the last check of a sheet
 
 struct Vec { double x = 0, y = 0; };
 Vec operator+(Vec a, Vec b) { return {a.x + b.x, a.y + b.y}; }
@@ -354,6 +357,7 @@ public:
         for (const Pose& p : placed) {
             const double most = eps_ * parts_[p.part->group].perimeter;
             shapes.push_back(whole(p.part->rings, p.at));
+            work += POINT_WORK * parts_[p.part->group].points;
             if (shared(shapes.back(), stock, true) > most) return false;
             for (size_t k = 0; k + 1 < shapes.size(); k++)
                 if (GetBounds(shapes[k]).Intersects(GetBounds(shapes.back())) && shared(shapes[k], shapes.back(), false) > most) return false;
@@ -500,6 +504,7 @@ private:
                     if (std::fabs(d) > 0.1) { spots.push_back(base + f.dir * (lo / d)); spots.push_back(base + f.dir * (hi / d)); }
                 for (size_t n = 0; n < spots.size(); n++) {
                     Vec at = spots[n];
+                    work += TRY_WORK;
                     if (!tried.insert(name(group, angle, at)).second) continue;
                     bool ok = free(*m, at);
                     if (!ok && (bent || part.bent)) for (double k : {0.25, 0.5, 1.0, 2.0}) {
@@ -522,7 +527,7 @@ private:
         for (size_t g = 0; g < parts_.size() && !out(); g++) {
             if (state.left[g] <= 0 || parts_[g].area > sheet_area_ - state.area + eps_ * size_) continue;
             const auto list = places(by, static_cast<int>(g), half);
-            work += static_cast<double>(list->size());
+            work += TRY_WORK + static_cast<double>(list->size());
             for (const Place& l : *list) {
                 Pose p = l.pose;
                 bool ok = true;

@@ -7,6 +7,7 @@ Sheets of 300 x 200 are cut into a few parts each, the parts turned and mixed. T
 import math
 import random
 import sys
+import time
 
 import tidy_test as t
 from tidy_test import C, D, P, check, dbls, ints, lib, rect
@@ -98,7 +99,7 @@ class Job:
                 a = 2 * math.pi * q / (steps or 72)
                 m = affinity.rotate(Polygon(p), a, origin=(0, 0), use_radians=True)
                 b = m.bounds
-                for u, v in ((0.01, 0.01), (0.99, 0.01), (0.01, 0.99), (0.99, 0.99)):
+                for u, v in ((0.01, 0.01), (0.99, 0.01), (0.01, 0.99), (0.99, 0.99), (0, 0), (1, 1)):
                     x, y = u * (W - b[2] + b[0]) - b[0], v * (H - b[3] + b[1]) - b[1]
                     if spot is None and free.contains(affinity.translate(m, x, y)):
                         first = affinity.rotate(Polygon(p), a, origin=(0, 0), use_radians=True)
@@ -191,6 +192,28 @@ def main():
     job = Job([p for p in cut_parts(5, 6, 0) if Polygon(p).area < 13000], [holed] * 30)
     before, got = job.used(), job.fewer()
     check(got > 0 and not job.problem(), f"sheets with a hole: {before} -> {job.used()}")
+
+    # The bound by area must not be too strict: halves fill a sheet exactly, turned, and round a hole of the sheet.
+    turned = lambda p: list(affinity.rotate(Polygon(p), 35, origin=(0, 0)).exterior.coords)[:-1]
+    half = [(0, 0), (150, 0), (150, 60), (110, 60), (110, 140), (150, 140), (150, 200), (0, 200)]
+    for name, part, rings in (("halves", rect(150, 200), sheet), ("turned halves", turned(rect(150, 200)), sheet),
+                              ("halves round a hole of the sheet", half, [rect(W, H), rect(80, 80, 110, 60)[::-1]])):
+        job = Job([part] * 6, [rings] * 6)
+        job.fewer()
+        check(job.left() == 0 and job.used() == 3 and not job.problem(), f"{name}: 6 on {job.used()} sheets, {job.left()} left out {job.problem()}")
+    # Where only one part fits a sheet nearly every try fails. The search has to end by its work there too: a tenth of the usual work.
+    r = random.Random(1)
+    large = lambda: [(0, 0), (r.uniform(204, 216), r.uniform(0, 6)), (r.uniform(200, 210), r.uniform(104, 112)), (r.uniform(0, 6), r.uniform(100, 104))]
+    disc = [(85 * math.cos(math.pi * k / 500), 85 * math.sin(math.pi * k / 500)) for k in range(1000)]
+    corner = [rect(W, H), rect(100, 80, 100, 110)[::-1]]
+    for name, parts, rings in (("equal parts", [rect(205, 105)] * 130, sheet), ("two sizes", [rect(250, 150)] * 30 + [rect(205, 105)] * 100, sheet),
+                               ("different parts", [large() for _ in range(130)], sheet), ("1000 points", [disc] * 130, sheet),
+                               ("a hole in the sheet", [rect(205, 105)] * 130, corner), ("different parts, a hole in the sheet", [large() for _ in range(130)], corner)):
+        job = Job(parts, [rings] * 130)
+        before, started = job.used() + job.left(), time.process_time()
+        job.fewer(work=5e8)
+        took = time.process_time() - started
+        check(took < 12 and job.used() + job.left() <= before and not job.problem(), f"one part on every sheet, {name}: {took:.1f} s {job.problem()}")
 
     def same(name, job, order=0):
         before = job.result()
