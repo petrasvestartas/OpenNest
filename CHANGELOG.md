@@ -8,6 +8,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNestConstructive no longer takes minutes on sheets with a finely drawn round or curved edge, but two to three times as long as on a square sheet.
 - OpenNest2 and Constructive need about half the time on many jobs, most with curved or finely drawn parts. Same rules for the parts;
   layouts can differ slightly. Jobs of simple parts take as long as before.
 - OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (23 public jobs, 6 runs each; strips gain most, no sheet was
