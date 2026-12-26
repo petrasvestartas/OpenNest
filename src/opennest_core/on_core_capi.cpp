@@ -66,6 +66,11 @@ ON_API int on_offset_ring(int n, const double* xy, double distance, int shrink, 
     return emit(offset_ring({n, xy}, distance, shrink != 0, round_sagitta), 2, max_out, out_xy);
 } catch (...) { return ON_ERR_SOLVE; }
 
+ON_API int on_sheet_ring(int n, const double* xy, double distance, int hole, int max_out, double* out_xy) try {
+    if (n < 3 || !xy || !out_xy) return ON_ERR_INPUT;
+    return emit(sheet_ring({n, xy}, distance, hole != 0), 2, max_out, out_xy);
+} catch (...) { return ON_ERR_SOLVE; }
+
 ON_API int on_clearance_ring(int n, const double* xy, double distance, int shrink, double excess, int max_out,
                              double* out_xy) try {
     if (n < 3 || !xy || !out_xy) return ON_ERR_INPUT;

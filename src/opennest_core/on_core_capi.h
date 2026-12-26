@@ -53,6 +53,12 @@ ON_API double on_round_sagitta(double distance, double units_per_mm);
 ON_API int on_clearance_ring(int n, const double* xy, double distance, int shrink, double excess, int max_out,
                              double* out_xy);
 
+// A ring of a sheet for parts whose outlines are grown by half the spacing already: distance = margin - spacing / 2.
+// 0 or more: the same as on_offset_ring, inward for the outline (hole = 0), outward for a hole. Below 0, a margin smaller
+// than half the spacing: the outline grows and the hole shrinks, with corners at which no part passes the margin. Use this and
+// not on_offset_ring for sheets. Same return value as there.
+ON_API int on_sheet_ring(int n, const double* xy, double distance, int hole, int max_out, double* out_xy);
+
 // Ramer-Douglas-Peucker on a ring. `locked` (may be null) marks vertices that must stay. Writes the kept
 // indices in ascending order; needs up to n slots.
 ON_API int on_rdp_ring(int n, const double* xy, double eps, const unsigned char* locked, int max_out,
