@@ -16,7 +16,7 @@ namespace opennest_2
 
         public component_prepare()
             : base("Prepare", "Prepare",
-                "Makes nesting parts out of solids, meshes, surfaces, blocks and drawings: laid flat, holes and engravings sorted, open outlines closed, equal parts counted.",
+                PrepareText.ABOUT,
                 "Params", "OpenNest2")
         {
         }
@@ -28,8 +28,8 @@ namespace opennest_2
         {
             pManager.AddGeometryParameter("Geometry", "Geometry", PrepareText.GEOMETRY, GH_ParamAccess.tree);
             pManager.AddGenericParameter("Side Up", "Side Up", PrepareText.SIDE_UP, GH_ParamAccess.tree);
+            pManager.AddNumberParameter("Close Gaps", "Close Gaps", PrepareText.GAPS, GH_ParamAccess.item, 0.0);
             pManager.AddBooleanParameter("Face Only", "Face Only", PrepareText.FACE_ONLY, GH_ParamAccess.item, false);
-            pManager.AddNumberParameter("Gap", "Gap", PrepareText.GAP, GH_ParamAccess.item, 0.0);
             pManager.AddNumberParameter("Offset", "Offset", PrepareText.OFFSET, GH_ParamAccess.item, 0.0);
             pManager.AddIntegerParameter("Rotations", "Rotations", PrepareText.ROTATIONS, GH_ParamAccess.item, 0);
             pManager[1].Optional = true;
@@ -38,15 +38,13 @@ namespace opennest_2
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
             pManager.AddGenericParameter("Geometry", "Geometry", PrepareText.OUT_GEOMETRY, GH_ParamAccess.tree);
+            pManager.AddTextParameter("Report", "Report", PrepareText.REPORT, GH_ParamAccess.item);
+            pManager.AddGeometryParameter("Problems", "Problems", PrepareText.PROBLEMS, GH_ParamAccess.tree);
             pManager.AddCurveParameter("Borders", "Borders", PrepareText.BORDERS, GH_ParamAccess.tree);
             pManager.AddCurveParameter("Engravings", "Engravings", PrepareText.ENGRAVINGS, GH_ParamAccess.tree);
             pManager.AddNumberParameter("Thickness", "Thickness", PrepareText.THICKNESS, GH_ParamAccess.tree);
-            pManager.AddGeometryParameter("Parts", "Parts", PrepareText.PARTS, GH_ParamAccess.tree);
+            pManager.AddGeometryParameter("Objects", "Objects", PrepareText.OBJECTS, GH_ParamAccess.tree);
             pManager.AddTransformParameter("Flat", "Flat", PrepareText.FLAT, GH_ParamAccess.tree);
-            pManager.AddCurveParameter("Side Up", "Side Up", PrepareText.OUT_SIDE_UP, GH_ParamAccess.tree);
-            pManager.AddGeometryParameter("Left Out", "Left Out", PrepareText.LEFT_OUT, GH_ParamAccess.list);
-            pManager.AddPointParameter("Problems", "Problems", PrepareText.PROBLEMS, GH_ParamAccess.list);
-            pManager.AddTextParameter("Report", "Report", PrepareText.REPORT, GH_ParamAccess.item);
         }
 
         protected override void BeforeSolveInstance() { Message = ""; _made = null; }
@@ -57,21 +55,18 @@ namespace opennest_2
             bool face = false;
             double gap = 0, offset = 0;
             int rotations = 0;
-            DA.GetData(2, ref face);
-            DA.GetData(3, ref gap);
+            DA.GetData(2, ref gap);
+            DA.GetData(3, ref face);
             DA.GetData(4, ref offset);
             DA.GetData(5, ref rotations);
 
             var goos = tree.AllData(false).OfType<IGH_GeometricGoo>().ToList();
             var given = goos.Select((g, i) =>
-            {
-                Rhino.DocObjects.ObjectAttributes own = g != null && g.IsReferencedGeometry ? Rhino.RhinoDoc.ActiveDoc?.Objects.FindId(g.ReferenceID)?.Attributes : null;
-                return new Prepare.Item { Geometry = GH_Convert.ToGeometryBase(g), Name = own?.Name, Shown = string.IsNullOrWhiteSpace(own?.Name) ? i.ToString() : own.Name, Side = own?.GetUserString(Prepare.SIDE_KEY) };
-            }).ToList();
+                PrepareText.Item(GH_Convert.ToGeometryBase(g), i, g.IsReferencedGeometry ? Rhino.RhinoDoc.ActiveDoc?.Objects.FindId(g.ReferenceID)?.Attributes : null)).ToList();
             if (DA.GetDataTree(1, out GH_Structure<IGH_Goo> sides) && sides.DataCount > 0)
                 foreach (string problem in Prepare.Choose(given, sides.AllData(false).Select(PrepareText.Plain).ToList(), DocumentTolerance())) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, problem);
             List<Prepare.Item> items = Prepare.Explode(given, Rhino.RhinoDoc.ActiveDoc, out List<int> from);
-            if (items.Count == 0) { AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Nothing to prepare. Connect solids, meshes, surfaces, blocks or curves."); return; }
+            if (items.Count == 0) { AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, PrepareText.NOTHING); return; }
 
             _made = Prepare.Run(items, new Prepare.Options { Tolerance = DocumentTolerance(), Gap = gap, FaceOutline = face, Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc) });
             foreach (string text in _made.Warnings) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, text);
@@ -80,9 +75,9 @@ namespace opennest_2
 
             FlatPlates plates = _made.Plates;
             var geometry = new GH_Structure<IGH_Goo>();
-            GH_Structure<GH_Curve> borders = new GH_Structure<GH_Curve>(), engravings = new GH_Structure<GH_Curve>(), up = new GH_Structure<GH_Curve>();
+            GH_Structure<GH_Curve> borders = new GH_Structure<GH_Curve>(), engravings = new GH_Structure<GH_Curve>();
             var thickness = new GH_Structure<GH_Number>();
-            var parts = new GH_Structure<IGH_GeometricGoo>();
+            var objects = new GH_Structure<IGH_GeometricGoo>();
             var flat = new GH_Structure<GH_Transform>();
             for (int g = 0; g < plates.Thickness.Length; g++)
             {
@@ -94,28 +89,28 @@ namespace opennest_2
                     var path = new GH_Path(g, number++);
                     borders.AppendRange(p.Rings.Select(r => new GH_Curve(r)), path);
                     engravings.AppendRange(p.Engravings.Select(c => new GH_Curve(c)), path);
-                    parts.AppendRange(p.Solids.Select(b => goos[from[_made.Source[b]]]), path);
+                    objects.AppendRange(p.Solids.Select(b => goos[from[_made.Source[b]]]), path);
                     flat.AppendRange(p.Moves.Select((m, k) => _made.Bent[p.Solids[k]] ? null : new GH_Transform(m)), path);
-                    up.AppendRange(p.Solids.SelectMany(_made.SideUp).Select(c => new GH_Curve(c)), path);
                 }
             }
             DA.SetDataTree(0, geometry);
-            DA.SetDataTree(1, borders);
-            DA.SetDataTree(2, engravings);
-            DA.SetDataTree(3, thickness);
-            DA.SetDataTree(4, parts);
-            DA.SetDataTree(5, flat);
-            DA.SetDataTree(6, up);
-            DA.SetDataList(7, _made.LeftOut.Select(l => goos[from[l.Key]]));
-            DA.SetDataList(8, _made.Marks.Select(m => m.Key));
-            DA.SetData(9, _made.Report(items.Count));
+            DA.SetData(1, _made.Report(items.Count));
+            var problems = new GH_Structure<IGH_GeometricGoo>();
+            problems.AppendRange(_made.LeftOut.Select(l => goos[from[l.Key]]).Distinct(), new GH_Path(0));
+            problems.AppendRange(_made.Marks.Select(m => GH_Convert.ToGeometricGoo(new TextDot(m.Value, m.Key))), new GH_Path(1));
+            DA.SetDataTree(2, problems);
+            DA.SetDataTree(3, borders);
+            DA.SetDataTree(4, engravings);
+            DA.SetDataTree(5, thickness);
+            DA.SetDataTree(6, objects);
+            DA.SetDataTree(7, flat);
         }
 
         public override BoundingBox ClippingBox
         {
             get
             {
-                var box = BoundingBox.Empty;
+                BoundingBox box = _made?.Bounds() ?? BoundingBox.Empty;
                 if (_made != null) foreach (Curve ring in _made.Plates.Parts.SelectMany(p => p.Rings)) box.Union(ring.GetBoundingBox(false));
                 return box;
             }
@@ -134,22 +129,26 @@ namespace opennest_2
     // Texts of the inputs and outputs, the same in Grasshopper 1 and 2.
     public static class PrepareText
     {
-        public const string GEOMETRY = "Solids, meshes, surfaces, SubD, extrusions, blocks and curves as they are in the model. All of them are taken together, also from a data tree.",
-            SIDE_UP = "Optional: the side of an object that lies up on the sheet. A face, a point on or near it, or a plane.\nOne per object, empty = default; or fewer, then each goes to the object it lies on.\nDefault: the side with pockets, else the biggest flat side.",
+        public const string ABOUT = "Makes nesting parts out of solids, meshes, surfaces, blocks and drawings: laid flat, holes and engravings sorted, open outlines closed, equal parts counted.",
+            NOTHING = "Connect solids, meshes, surfaces, blocks or curves.",
+            GEOMETRY = "Solids, meshes, surfaces, SubD, extrusions, blocks and curves as they are in the model. All of them are taken together, also from a data tree.",
+            SIDE_UP = "Optional: the side of an object that lies up on the sheet. A face, a point on or near it, or a plane.\nOne per object, empty = default; or fewer, then each goes to the object it lies on.\nDefault: the side with pockets, else the biggest flat side. The preview shows it in the model: red outline and arrow.",
             FACE_ONLY = "False (default) = the outline of the whole body seen from above, so nothing is cut away.\nTrue = the outline of the flat side alone. Folded bodies are taken too.",
-            GAP = "Drawings: ends of lines closer than this are joined and marked, wider gaps are only marked. In model units.\n0 (default) = twice the tolerance of the file, or 1/10000 of the size of the drawing if that is more.",
+            GAPS = "Drawings: ends of lines closer than this are joined and marked, wider gaps are only marked. In model units.\n0 (default) = twice the tolerance of the file, or 1/10000 of the size of the drawing if that is more.",
             OFFSET = "Clearance for nesting, in model units: outlines grow and holes shrink by this value, so the gap between two parts is 2 x Offset. 0 (default) = none.",
             ROTATIONS = "Number of directions the parts may lie in. The long side of every body lies along X before nesting; drawings keep their direction.\n0 (default) = as set in the solver, 1 = no rotation, 2 = along the grain, 4 = steps of 90 degrees.",
             OUT_GEOMETRY = "Nesting parts ready for the solver, one branch per thickness, thinnest first. Drawings and single surfaces have thickness 0. Engravings go along.",
             BORDERS = "Outline and holes of every part, flat: {thickness; part}.",
             ENGRAVINGS = "Pockets, blind holes and edges on the side that lies up, and lines drawn in a part: {thickness; part}.",
             THICKNESS = "The thickness of every branch, in model units.",
-            PARTS = "The objects sorted: {thickness; part}, one item per copy. Copy 2 of a part on the sheet is item 2 here.",
-            FLAT = "Lays every object of Parts flat, onto its outline in Borders; the inverse leads back into the model. Empty for bent parts.",
-            OUT_SIDE_UP = "The side of every object that lies up on the sheet, as outline and arrow in the model.",
-            LEFT_OUT = "Objects that gave no part. The message says why.",
-            PROBLEMS = "Places to look at: closed gaps, open ends, double lines, crossings.",
+            OBJECTS = "The objects from the model, sorted as Borders: {thickness; part}, one item per copy. Copy 2 of a part on the sheet is item 2 here.",
+            FLAT = "Lays every item of Objects flat, onto its outline in Borders; the inverse leads back into the model. Empty for bent parts.",
+            PROBLEMS = "{0} = objects that gave no part, the report says why. {1} = places to look at in drawings: closed gaps, open ends, double lines, crossings.",
             REPORT = "What was done, one line per kind.";
+
+        // An object with what its attributes in the model say.
+        public static Prepare.Item Item(GeometryBase geometry, int number, Rhino.DocObjects.ObjectAttributes own)
+            => new Prepare.Item { Geometry = geometry, Name = own?.Name, Shown = string.IsNullOrWhiteSpace(own?.Name) ? number.ToString() : own.Name, Side = own?.GetUserString(Prepare.SIDE_KEY) };
 
         // The value inside of what Grasshopper 1 hands over.
         internal static object Plain(IGH_Goo goo)

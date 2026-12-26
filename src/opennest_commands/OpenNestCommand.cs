@@ -16,8 +16,8 @@ namespace opennest_commands
     //
     // CLASSIFICATION (one mixed pick): a planar SURFACE becomes a part (outer loop = border, inner loops =
     // holes); a closed CURVE becomes a part without holes; ANY object inside a part's border, closed curves too,
-    // becomes an ATTRIBUTE that travels with that part. Holes come only from surfaces and are kept empty by the
-    // solver. Closed solids are the flat plates of a model: laid flat, equal ones counted, every thickness on sheets of its own
+    // becomes an ATTRIBUTE that travels with that part. Holes come only from surfaces, and from curves that OpenNestPrepare
+    // marked as holes; the solver keeps them empty. Closed solids are the flat plates of a model: laid flat, equal ones counted, every thickness on sheets of its own
     // (Geometry (Solids) in Grasshopper). Unroll lays polysurfaces that are no plates flat, with what is drawn on them. Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes / opennest_labels, with a
     // sublayer per source layer (LaserLayers: on opennest_cut and opennest_engrave instead), preserving each object's color / material / name / groups. The solve runs on a
     // BACKGROUND thread (UI pumped) so Rhino never freezes.
@@ -117,7 +117,8 @@ namespace opennest_commands
             {
                 var outer = LargestRing(bc.Value);
                 var owner = FindOwnerPart(parts, outer);
-                if (owner != null) owner.Attrs.Add(bc.Key);
+                if (owner != null && bc.Key.Attr.GetUserString(OpenNestCore.Prepare.HOLE_KEY) != null) owner.Rings = owner.Rings.Append(outer).ToArray();
+                else if (owner != null) owner.Attrs.Add(bc.Key);
                 else parts.Add(new Part { Rings = bc.Value.ToArray(), Outer = outer, Attr = bc.Key.Attr, PickIndex = picks.IndexOf(bc.Key) });
             }
             var drawnParts = parts.ToList();
@@ -567,7 +568,7 @@ namespace opennest_commands
         private static int SafeGen(nest_lib.rhino_example n) { try { return n.CurrentGeneration; } catch { return 0; } }
 
         // ---- layers ----
-        private static int EnsureLayer(RhinoDoc doc, string name, Guid parentId, System.Drawing.Color? color)
+        internal static int EnsureLayer(RhinoDoc doc, string name, Guid parentId, System.Drawing.Color? color)
         {
             foreach (var lay in doc.Layers)
             {
@@ -581,7 +582,7 @@ namespace opennest_commands
 
         // Sublayer (under parent) that is a COPY of the source object's original layer — same name AND colour —
         // so the original layer structure and colours are preserved and by-layer objects display correctly.
-        private static int SubLayerForSource(RhinoDoc doc, int parentIndex, ObjectAttributes src)
+        internal static int SubLayerForSource(RhinoDoc doc, int parentIndex, ObjectAttributes src)
         {
             var parent = doc.Layers.FindIndex(parentIndex);
             string srcName = "Default";

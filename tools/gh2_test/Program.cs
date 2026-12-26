@@ -19,7 +19,8 @@ internal static class Program
         "a7f3d2c8-91b4-4e6a-b05d-3c8e7f2a1d96", "b2c4e8a6-3f17-4d92-8a05-1c7b9e0d2a02", "c3d5f9b7-4a28-4e03-9b16-2d8c0a1e3b03",
         "76049ede-89de-4076-bf48-414661ac4fa4", "d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e", "d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e", "e47a4beb-a459-4915-90a7-a18adc56f33c",
         "9f26532c-7e2b-4ac3-aeba-b9715f810ca3", "6846b96a-374b-45ae-ad0d-6a80b50afa65",
-        "8258b14e-4e4d-481f-85ed-1f4e70d949fc", "bcbcc447-9081-4042-97fb-12acd3641017"
+        "8258b14e-4e4d-481f-85ed-1f4e70d949fc", "bcbcc447-9081-4042-97fb-12acd3641017",
+        "6d0c7a52-3f1e-4b8e-9a54-2f7be1c90d38"
     };
 
     // Grasshopper 1 components without a Grasshopper 2 version yet.
@@ -43,7 +44,7 @@ internal static class Program
         ("GeometrySolidsComponent", 6, 7), ("GeometrySurfacesComponent", 1, 0), ("InscribeCircleComponent", 2, 1), ("LabelComponent", 6, 4),
         ("MergeComponent", 2, 1), ("NestOptionsComponent", 2, 1), ("NestReportComponent", 7, 4), ("OpenNest1Component", 10, 5),
         ("OpenNest2Component", 1, 0), ("OpenNestCollisionComponent", 1, 0), ("OpenNestConstructiveComponent", 1, 0), ("PackComponent", 5, 2),
-        ("PartsComponent", 7, 2), ("PcaComponent", 1, 3), ("ProjectComponent", 1, 2), ("RegionSlitsComponent", 3, 1),
+        ("PartsComponent", 7, 2), ("PcaComponent", 1, 3), ("PrepareComponent", 6, 8), ("ProjectComponent", 1, 2), ("RegionSlitsComponent", 3, 1),
         ("RhinoObjectsComponent", 2, 2), ("SheetsComponent", 5, 2), ("SheetsSurfacesComponent", 4, 2), ("SimplifyComponent", 2, 3),
         ("TextComponent", 4, 1), ("TransformGuidComponent", 3, 0), ("UnrollComponent", 8, 8),
     };
