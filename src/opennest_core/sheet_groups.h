@@ -28,9 +28,10 @@ std::vector<TidyCopy> fill_by_edges(const std::vector<TidyGroup>& groups, const 
 // fixed; the parts that find no place wait. One to three sheets, poor ones more often, are emptied and filled again from
 // all that waits, and the layout with the least waiting area is followed. When nothing waits, one more sheet goes.
 // Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them have a place.
-// `copies` changes only when fewer are left out or sheets are saved. Nothing happens when the area of the parts needs all
+// When no further sheet can be saved, the parts that waited last go on one narrow strip of the last sheet.
+// `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet gets larger. Nothing happens when the area of the parts needs all
 // sheets in use, or when copies are mirrored. Meant for sheets of at most some 20 parts.
-struct GroupSearchReport { int before = 0, after = 0, left_before = 0, left_after = 0, rounds = 0; double work = 0; };   // sheets; copies left out
+struct GroupSearchReport { int before = 0, after = 0, left_before = 0, left_after = 0, rounds = 0; double work = 0; bool larger_rest = false; };   // sheets; copies left out
 GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
                                const GroupSearchSettings& settings);
 

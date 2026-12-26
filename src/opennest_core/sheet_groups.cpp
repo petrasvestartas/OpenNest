@@ -182,6 +182,8 @@ public:
     }
     static bool before(const Choice& a, const Choice& b) { return a.value != b.value ? a.value > b.value : a.key < b.key; }
     double sheet_area() const { return sheet_area_; }
+    const Box& sheet_box() const { return sheet_box_; }
+    bool rectangle() const { return rect_; }
     const std::vector<Part>& parts() const { return parts_; }
     // A copy of a given layout.
     Pose pose_of(const TidyCopy& c) { return {turned(c.group, c.angle), {c.tx, c.ty}, 0, name(c.group, c.angle, {c.tx, c.ty})}; }
@@ -607,7 +609,7 @@ public:
             own.sheets.resize(now.sheets.size());
             if (waiting(own) < waiting(now)) now = std::move(own);
         }
-        filler_.share(1);
+        filler_.share(0.8);                                          // the end is for the last sheet
         Layout top = now;                                            // the best with this number of sheets
         for (int idle = 0;; rounds++) {
             while (now.pool.empty()) {
@@ -626,8 +628,11 @@ public:
             else if (++idle >= 40) { now = top; idle = 0; }
         }
         no_empty_sheet(top);
-        return top.pool.size() < best.pool.size() ? top : best;
+        if (top.pool.size() < best.pool.size()) return top;
+        if (best.pool.empty()) nearly = std::move(top);
+        return best;
     }
+    Layout nearly;                    // one sheet fewer than the result, with little left waiting
     int asked = 0, taken = 0;
     void mean(double part) { mean_ = part; }
 
@@ -717,6 +722,40 @@ private:
 
 } // namespace
 
+namespace {
+
+// The share of the sheet that a full cut from side to side has to take off for these parts, the rest stays whole.
+double used_share(const std::vector<Pose>& placed, const Box& sheet) {
+    Box b;
+    for (const Pose& p : placed) { b.add(Vec{p.part->box.x0, p.part->box.y0} + p.at); b.add(Vec{p.part->box.x1, p.part->box.y1} + p.at); }
+    return std::min(std::min(b.x1 - sheet.x0, sheet.x1 - b.x0) / (sheet.x1 - sheet.x0), std::min(b.y1 - sheet.y0, sheet.y1 - b.y0) / (sheet.y1 - sheet.y0));
+}
+
+// The parts that wait on as narrow a strip of one sheet as this finds, narrower than `most`; empty when there is none.
+std::vector<Pose> narrow_strip(const std::vector<TidyGroup>& groups, const std::vector<int>& pool, double area, double most,
+                               const Filler& whole, const GroupSearchSettings& settings, double& work) {
+    std::vector<Pose> best;
+    const Box& b = whole.sheet_box();
+    for (bool along_x : {true, false}) {
+        double low = area / whole.sheet_area();
+        for (int k = 0; k < 7 && most - low > 0.005; k++) {
+            const double t = k == 0 && best.empty() ? most - 0.005 : 0.5 * (low + most);
+            const double x1 = along_x ? b.x0 + t * (b.x1 - b.x0) : b.x1, y1 = along_x ? b.y1 : b.y0 + t * (b.y1 - b.y0);
+            GroupSearchSettings own = settings;
+            own.work = 3e8; own.seconds = settings.seconds * 0.03;
+            Filler strip(groups, TidySheet{{{b.x0, b.y0, x1, b.y0, x1, y1, b.x0, y1}}}, own);
+            State made = strip.fill(pool, 24);
+            work += strip.work;
+            if (made.placed.size() == pool.size()) { best = std::move(made.placed); most = t; }
+            else if (k == 0) break;
+            else low = t;
+        }
+    }
+    return best;
+}
+
+} // namespace
+
 GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
                                const GroupSearchSettings& settings) {
     GroupSearchReport report;
@@ -744,9 +783,22 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
     if (given.sheets.empty() || (report.before <= least && given.pool.empty())) return report;
     search.mean(area / count);
     const size_t free_before = given.pool.size();
-    const GroupSearch::Layout made = search.run(std::move(given), least, report.rounds);
-    report.work = filler.work;
-    if (made.pool.size() == free_before && static_cast<int>(made.sheets.size()) >= report.before) return report;
+    GroupSearch::Layout made = search.run(std::move(given), least, report.rounds);
+    report.work += filler.work;
+    // No further sheet can be saved: the last one may still give a larger rest.
+    if (made.pool.empty() && !search.nearly.pool.empty() && filler.rectangle() && !(settings.stopped && settings.stopped())) {
+        double now = 1, waits = 0;
+        for (const auto& s : made.sheets) now = std::min(now, used_share(s.placed, filler.sheet_box()));
+        for (int g : search.nearly.pool) waits += filler.parts()[g].area;
+        std::vector<Pose> strip = narrow_strip(groups, search.nearly.pool, waits, now, filler, settings, report.work);
+        if (!strip.empty() && filler.sound(strip)) {
+            made = search.nearly;
+            made.pool.clear();
+            made.sheets.push_back(search.sheet(std::move(strip)));
+            report.larger_rest = true;
+        }
+    }
+    if (!report.larger_rest && made.pool.size() == free_before && static_cast<int>(made.sheets.size()) >= report.before) return report;
     std::vector<std::vector<TidyCopy>> by_group(groups.size());
     for (int g : made.pool) by_group[g].push_back({g, -1, false, 0, 0, 0});
     for (size_t s = made.sheets.size(); s-- > 0;) for (const Pose& p : made.sheets[s].placed)

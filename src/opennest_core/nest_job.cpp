@@ -1081,7 +1081,7 @@ int NestJob::fewer_sheets(GroupSearchSettings settings, int rotations, const voi
         const TidySheet sheet = tidy_sheet(own[0], box_of(sheets[own[0]].rings[0]).lo);
         settings.other = constructive_fill(shapes, sheet, nc_solve);
         const GroupSearchReport report = sheet_groups(shapes, sheet, copies, settings);
-        if (report.after >= report.before && report.left_after >= report.left_before) continue;
+        if (!report.larger_rest && report.after >= report.before && report.left_after >= report.left_before) continue;
         gained += report.before - report.after + report.left_before - report.left_after;
         for (size_t k = 0; k < copies.size(); k++) {
             const TidyCopy& c = copies[k];
