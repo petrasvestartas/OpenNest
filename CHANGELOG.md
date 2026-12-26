@@ -7,6 +7,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- C API: `on_nest_solve` does a whole nest with any of the three solvers in one call; `on_nest_options`, `on_nest_options_default`,
+  `on_nest_verdict`, `on_set_engines` (core version 17). `Nesting` in C# and `nesting` in C++ use it. The layouts stay the same.
+
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
   of different sizes, one in seventy on equal sheets of which some have holes. In 2.110 too. The layouts of other jobs stay the same, except a few
