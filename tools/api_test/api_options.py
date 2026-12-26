@@ -36,7 +36,7 @@ GRASSHOPPER = "The Grasshopper components always do this; there is no input for 
 OPTIONS = [
     # ---- NFP: OpenNest1 and OpenNest2 ----
     row(N, "Rotations", "Steps of a full turn, 1 to 3600, 1 = not turned. Python: exactly these angles. Elsewhere, above 1, the directions of a part's own edges are tried as well; "
-        "`nesting`, `Nesting` and MCP then hold the number as a limit for every part. -1 in C++ and C# is 4 for NFP and Constructive, any angle for Collision. 0 or None (MCP) = the solver decides. Rhino command: 0 = no limit, 8 steps and the own edges; another number is a limit for every part.",
+        "`nesting`, `Nesting` and MCP then hold the number as a limit for every part. -1 in C++ and C# is 4 for NFP and Constructive, any angle for Collision. 0 or None (MCP) = the solver decides, 8 steps in Python. Rhino command: 0 = no limit, 8 steps and the own edges; another number is a limit for every part.",
         "harmless", "4 or 8 steps.",
         c="NfpParams.rotations", cpp="rotations=-1", small="rotations=4", cs="Rotations=-1", py="rotations=8", gh="num_of_rotations=4", gh1="Rotations=4", rhino="s_nfpRot=0", mcp="rotations=None"),
     row(N, "Placement", "0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left", "intended", "MCP and the simple C++ struct use 1.",
@@ -70,11 +70,11 @@ OPTIONS = [
     row(N, "Tilt", "Degrees to both sides of the own edges", "intended", EXPERT, c="NfpParams.rotationTiltDeg", py="rotation_tilt=0.0"),
     row(N, "Exact voids", "", "intended", EXPERT, c="NfpParams.exactVoids", py="exact_voids=False"),
     row(N, "Simplified search", "", "intended", EXPERT, c="NfpOptions.simplifiedSearch", py="simplified_search=False"),
-    row(N, "Extended search", "", "intended", EXPERT, c="NfpOptions.extendedSearch", py="extended_search=False"),
+    row(N, "Extended search", "On with the placement towards one side unless the order is strict, in every interface; Python can also switch it on for the others.", "intended", EXPERT, c="NfpOptions.extendedSearch", py="extended_search=False"),
     row(N, "Rotation limit", "No effect", "harmless", "Kept so that old scripts run.", c="NfpParams.rotationLimit", py="rotation_limit=360"),
 
     # ---- Collision ----
-    row(P, "Start angles", "Number of start angles, 1 to 3600; parts end at any angle. 1 = not turned. C# and C++ `nesting`: -1 and 0 = any angle, another number is a limit for every part. Rhino command: the same with 0.",
+    row(P, "Start angles", "Number of start angles, 1 to 3600; parts end at any angle. 1 = not turned. C# and C++ `nesting`: -1 and 0 = any angle, another number is a limit for every part. Rhino command and Python: the same with 0.",
         "harmless", "Any angle everywhere. The simple C++ struct has 64 start angles.",
         c="NpParams.num_rotations", cpp="rotations=-1", small="num_rotations=64", cs="Rotations=-1", py="num_rotations=3600", gh="num_of_rotations=3600", rhino="s_colRot=0", mcp="rotations=None"),
     row(P, "Rounds", "Rounds of pushing parts apart, at least 1. Below 500 = a quick look. Each round makes 4 attempts, 12 with Fit 1 to 3. The number of "
@@ -96,7 +96,7 @@ OPTIONS = [
     row(P, "Threads", "For Fit 3. 0 = 4.", "intended", "Without an option 4. MCP limits all threads.", c="NpParams.n_threads", py="n_threads=0", mcp="threads=2"),
 
     # ---- Constructive ----
-    row(K, "Rotations", "Steps of a full turn, 1 to 360, 1 = not turned. C++ and C#: -1 = 4, 0 = 8 steps and the extra angles, in the Rhino command too.", "harmless", "4 or 8 steps. MCP: None = 8.",
+    row(K, "Rotations", "Steps of a full turn, 1 to 360, 1 = not turned. C++ and C#: -1 = 4, 0 = 8 steps and the extra angles, in the Rhino command too; Python: 0 = 8 steps.", "harmless", "4 or 8 steps. MCP: None = 8.",
         c="NcParams.rotations", cpp="rotations=-1", cs="Rotations=-1", py="rotations=8", gh="num_of_rotations=8", rhino="s_conRot=0", mcp="rotations=None"),
     row(K, "Angles", "A list of angles in degrees instead of steps", "intended", "Python only.", py="angles=None"),
     row(K, "Extra angles", "Parts drawn at an angle also stand upright; Grasshopper, Rhino: a part that fits in no other way is tilted", "trap",
@@ -147,9 +147,9 @@ RESULTS = [
     row("all", "Place of a copy", "C++ `nesting`, C#: a matrix in the coordinates of the drawing. Python, simple C++: angle and tx, ty from the corner of the sheet. MCP: x, y from the corner of the sheet.",
         "trap", "Angles are radians in C++ and Python, degrees in C# and MCP.", c="~tx, ty, angle in radians", cpp="m00", small="placements", cs="M00", py="placements", gh="Transform", rhino="~the parts are drawn", mcp="placements"),
     row("all", "Sheet of a copy", "From 0, -1 = left out. MCP counts parts and sheets from 1.", "intended", "A person reads the answer of the MCP server.", cpp="sheet", small="sheet_id", cs="Sheet", py="sheet_id", gh="IDS", rhino="~layers", mcp="sheet"),
-    row("all", "Sheets not used", "Too small for the edge distance, or with a hole that cannot be grown by it. The other sheets keep their numbers; an error only when none is left.", "trap",
-        "Grasshopper, Rhino and MCP tell it in a message. compas_nest 0.7 stops with an error for one such sheet. The older C++ structs do not check it.",
-        c="~on_usable_sheets", cpp="not_used", cs="NotUsed", gh="~a warning", rhino="~a message", mcp="~notes"),
+    row("all", "Sheets not used", "Too small for the edge distance, or with a hole that cannot be grown by it. The other sheets keep their numbers; an error only when none is left.", "harmless",
+        "Grasshopper, Rhino and MCP tell it in a message. Python gives a warning with their numbers. The older C++ structs do not check it.",
+        c="~on_usable_sheets", cpp="not_used", cs="NotUsed", py="~a warning", gh="~a warning", rhino="~a message", mcp="~notes"),
     row("all", "Used sheets", "Simple C++: the highest used sheet + 1", "harmless", "", cpp="sheets_used", small="n_sheets", cs="SheetsUsed", py="n_sheets", gh="Sheets", rhino="~drawn", mcp="sheets_used"),
     row("all", "Parts left out", "", "same", "", cpp="placed", small="~sheet_id = -1", cs="Placed", py="unplaced", gh="LeftOut", rhino="LeftOut", mcp="not_placed"),
     row(P, "Overlaps", "Pairs of parts that still overlap", "same", "", c="np_last_quality", cpp="overlaps", small="overlaps", cs="Overlaps", py="overlaps", gh="~an error on the component", rhino="~a message", mcp="check"),
