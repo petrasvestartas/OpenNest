@@ -21,7 +21,11 @@ failed = 0
 
 
 class Options(C.Structure):
-    _fields_ = [("struct_size", C.c_int), *((n, C.c_int) for n in INTS), ("seconds", C.c_double)]
+    _fields_ = [("struct_size", C.c_int), *((n, C.c_int) for n in INTS), *((n, C.c_double) for n in ("seconds", "spacing", "margin"))]
+
+
+class Message(C.Structure):
+    _fields_ = [("struct_size", C.c_int), ("code", C.c_int), ("number", C.c_int), ("count", C.c_int), ("text", C.c_char_p)]
 
 
 class Placement(C.Structure):
@@ -59,6 +63,34 @@ class Job:
     def solve(self, options):
         return self.lib.on_nest_solve(self.job, C.byref(options))
 
+    def drawn_sheet(self, *rings, copies=0, set=0):
+        return self.lib.on_nest_add_sheet_drawn(self.job, set, *self.rings(rings), copies)
+
+    def drawn_part(self, *rings, copies=1, rotations=0, batch=0):
+        self.copies += copies
+        self.parts = getattr(self, "parts", []) + [rings]
+        return self.lib.on_nest_add_part_drawn(self.job, batch, *self.rings(rings), copies, rotations, 0)
+
+    def drawn_result(self):
+        """[(part, copy, sheet, outline where it lies)], [(sheet rings, problem)], [(code, number, count, text)]"""
+        n = self.copies
+        part, copy, sheet, at = (C.c_int * n)(), (C.c_int * n)(), (C.c_int * n)(), (Placement * n)()
+        assert self.lib.on_nest_result_drawn(self.job, n, part, copy, sheet, at) == n
+        placed = [(part[i], copy[i], sheet[i], [(at[i].m00 * x + at[i].m01 * y + at[i].tx, at[i].m10 * x + at[i].m11 * y + at[i].ty)
+                                                for x, y in self.parts[part[i]][0]]) for i in range(n)]
+        total = (C.c_int * 3)()
+        assert self.lib.on_nest_sheets_drawn(self.job, total, None, None, None, None) == 0
+        counts, sizes, xyz, problem = (C.c_int * total[0])(), (C.c_int * total[1])(), (C.c_double * (3 * total[2]))(), (C.c_int * total[0])()
+        assert self.lib.on_nest_sheets_drawn(self.job, total, counts, sizes, xyz, problem) == 0
+        points, size, sheets = iter(zip(xyz[::3], xyz[1::3])), iter(sizes), []
+        for count, bad in zip(counts, problem):
+            sheets.append(([[next(points) for _ in range(next(size))] for _ in range(count)], bad))
+        m, messages = Message(struct_size=C.sizeof(Message)), []
+        for i in range(self.lib.on_nest_message(self.job, 0, None)):
+            self.lib.on_nest_message(self.job, i, C.byref(m))
+            messages.append((m.code, m.number, m.count, m.text.decode()))
+        return placed, sheets, messages
+
     def error(self):
         return self.lib.on_nest_error(self.job).decode()
 
@@ -91,10 +123,12 @@ def load(file):
     lib = C.CDLL(file)
     lib.on_nest_create.restype = C.c_void_p
     lib.on_nest_error.restype = C.c_char_p
-    for f in "destroy error add_sheet add_group solve result stop verdict progress".split():
+    for f in "destroy error add_sheet add_group add_sheet_drawn add_part_drawn result_drawn sheets_drawn message solve result stop verdict progress".split():
         getattr(lib, "on_nest_" + f).argtypes = [C.c_void_p, *{"destroy": [], "error": [], "stop": [],
             "add_sheet": [C.c_int, C.c_int, C.c_void_p, C.c_void_p], "add_group": [C.c_int, C.c_int, C.c_void_p, C.c_void_p, C.c_int, C.c_int, C.c_int],
-            "solve": [C.c_void_p], "result": [C.c_int, C.c_void_p, C.c_void_p, C.c_void_p], "verdict": [C.c_void_p] * 2, "progress": [C.c_void_p] * 4}[f]]
+            "add_sheet_drawn": [C.c_int, C.c_int, C.c_void_p, C.c_void_p, C.c_int],
+                "add_part_drawn": [C.c_int, C.c_int, C.c_void_p, C.c_void_p, C.c_int, C.c_int, C.c_int], "result_drawn": [C.c_int] + [C.c_void_p] * 4,
+                "sheets_drawn": [C.c_void_p] * 5, "message": [C.c_int, C.c_void_p], "solve": [C.c_void_p], "result": [C.c_int, C.c_void_p, C.c_void_p, C.c_void_p], "verdict": [C.c_void_p] * 2, "progress": [C.c_void_p] * 4}[f]]
     lib.on_nest_stop.restype = lib.on_nest_destroy.restype = None
     return lib
 
@@ -114,6 +148,77 @@ def elsewhere(core, physics):
     code = job.solve(options(lib, 1))
     print("missing" if code == ERR_SOLVE and "nest_physics" in job.error() else code)
     return 0
+
+
+def box(points):
+    return min(x for x, _ in points), min(y for _, y in points), max(x for x, _ in points), max(y for _, y in points)
+
+
+def distance(a, b):
+    """Of two upright rectangles; below 0 = they overlap."""
+    return max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3])
+
+
+def drawn(lib):
+    for solver, name in enumerate(NAMES):
+        # rectangles in quarter turns: every distance can be read from the boxes
+        for spacing, margin in ((0, -1), (6, -1), (6, 20), (6, 1), (6, 0)):
+            job = Job(lib)
+            first, second = job.drawn_sheet(rectangle(400, 300), rectangle(40, 40, 180, 130), copies=2), job.drawn_sheet(rectangle(300, 300, 1000), copies=0)
+            job.drawn_part(rectangle(120, 80), copies=14)
+            job.drawn_part(rectangle(60, 50), copies=9)
+            left = job.solve(options(lib, solver, rotations=4, spacing=spacing, margin=margin))
+            placed, sheets, messages = job.drawn_result()
+            edge = spacing if margin < 0 else margin
+            boxes = [(s, box(p)) for _, _, s, p in placed]
+            near = min((distance(a, b) for i, (s, a) in enumerate(boxes) for t, b in boxes[:i] if s == t), default=9e9)
+            frame, hole = 9e9, 9e9
+            for s, b in boxes:
+                f = box(sheets[s][0][0])
+                frame = min(frame, b[0] - f[0], b[1] - f[1], f[2] - b[2], f[3] - b[3])
+                for h in sheets[s][0][1:]:
+                    hole = min(hole, distance(b, box(h)))
+            case = f"{name}, spacing {spacing}, margin {margin}"
+            check(f"{case}: all parts, as many sheets as needed", (first, second, left) == (0, 2, 0) and not messages, (first, second, left, messages, job.error()))
+            check(f"{case}: the distances are kept", near > spacing - 1e-3 and frame > edge - 1e-3 and hole > edge - 1e-3, (near, frame, hole))
+            apart = min((distance(box(a[0][0]), box(b[0][0])) for i, a in enumerate(sheets) for b in sheets[:i] if a[0] != b[0]), default=9e9)
+            check(f"{case}: no sheet lies on another one", apart > 0, apart)
+            check(f"{case}: copies are numbered", [c for p, c, _, _ in placed] == [*range(14), *range(9)])
+
+        # a sheet too small for the margin, one with a hole that fills it, one part too many
+        job = Job(lib)
+        job.drawn_sheet(rectangle(30, 30), copies=1)
+        job.drawn_sheet(rectangle(300, 200, 100), copies=1)
+        job.drawn_part(rectangle(250, 150), copies=2)
+        left = job.solve(options(lib, solver, margin=20))
+        placed, sheets, messages = job.drawn_result()
+        check(f"{name}: what a user should know", left == 1 and sorted(p[2] for p in placed) == [-1, 1] and [s[1] for s in sheets] == [1, 0] and
+              [m[:3] for m in messages] == [(1, 0, 1), (2, 0, 1)] and all(m[3].endswith(".") for m in messages), (left, messages, job.error()))
+
+        # three batches on two sets: the third one gets a copy of the last set, beside all
+        job = Job(lib)
+        for set in (0, 1):
+            job.drawn_sheet(rectangle(300, 200, 0, 1000 * set), set=set)
+        for batch in range(3):
+            job.drawn_part(rectangle(180, 150), copies=2, batch=batch)
+        left = job.solve(options(lib, solver, margin=15, spacing=4))
+        placed, sheets, messages = job.drawn_result()
+        used = [{p[2] for p in placed if p[0] == b} for b in range(3)]
+        apart = min(distance(box(a[0][0]), box(b[0][0])) for i, a in enumerate(sheets) for b in sheets[:i])
+        inside = all(0 <= p[2] < len(sheets) and distance(box(p[3]), box(sheets[p[2]][0][0])) < -100 for p in placed)
+        check(f"{name}: batches of drawn parts have their own sheets", left == 0 and [len(u) for u in used] == [2] * 3 and len(set_of(used)) == 6 and apart > 0 and inside, (left, used, apart, inside))
+
+    job = Job(lib)
+    job.drawn_sheet(rectangle(30, 30))
+    job.drawn_part(rectangle(5, 5))
+    check("no usable sheet is an error", job.solve(options(lib, 0, margin=20)) == ERR_INPUT and "No sheet can be used" in job.error(), job.error())
+    check("then with a smaller margin", job.solve(options(lib, 0, margin=2)) == 0, job.error())
+    check("drawn and other parts do not mix", lib.on_nest_add_group(job.job, 0, *job.rings([rectangle(5, 5)]), 1, 0, 0) == ERR_INPUT)
+    check("an outline of two points is refused", job.drawn_part([(0, 0), (1, 0), (0, 0)]) == ERR_INPUT)
+
+
+def set_of(sets):
+    return set().union(*sets)
 
 
 def main():
@@ -173,6 +278,7 @@ def main():
                 took = time.monotonic() - started
                 check(f"{name}: a stop {'before the solve' if wait is None else 'in the solve'} ends it soon", code >= 0 and took < 20, f"{took:.1f} s, {code}")
 
+        drawn(lib)
         empty = Job(lib)
         check("a job without parts is refused", empty.solve(options(lib, 0)) == ERR_INPUT and "Add sheets" in empty.error(), empty.error())
         job = small(lib)

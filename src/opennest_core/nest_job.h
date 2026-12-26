@@ -51,6 +51,17 @@ public:
     struct Verdict { int overlaps = 0, demoted = 0; };    // np_last_quality, for all batches
     Verdict verdict;
 
+    // Sheets and parts as drawn; solve() grows and shrinks them for the spacing and the margin. Return the number of the first
+    // sheet, of the part. copies of a sheet: 0 = as many as needed.
+    int add_drawn_sheet(SheetEntry sheet, int copies);
+    int add_drawn_part(GroupEntry part);
+    bool drawn() const { return !drawn_sheets.empty() || !drawn_parts.empty(); }
+    struct DrawnResult { std::vector<Instance> parts; std::vector<SheetEntry> sheets; };    // sheet of a part: its place in `sheets`
+    DrawnResult drawn_result() const;
+    std::vector<int> problems;                            // of the sheets as given, see sheet_problem
+    struct Message { int code, number, count; std::string text; };
+    std::vector<Message> messages;                        // of the last solve()
+
     int  solve_nfp(const on_nfp_settings& settings);
     void stop();
     bool progress(int& batch, int& attempt, long long& generation, double& fitness);
@@ -96,6 +107,8 @@ private:
     // One complete solve: engine, exact fit, result, finish. It leaves instances, used and verdict, and begins with nothing
     // of the solve before, so solve() may run it several times and keep the best.
     void solve_once(const on_nest_options& options);
+    void use_drawn(const on_nest_options& options);       // makes sheets and groups of the drawn ones
+    void tell();                                          // writes the messages
     void run_collision(int batch, const on_nest_options& options);
     void run_constructive(int batch, const on_nest_options& options);
 
@@ -121,6 +134,11 @@ private:
     std::vector<SheetEntry> sheets;
     std::vector<GroupEntry> groups;
     int batches = 0, sheet_sets = 0;
+
+    std::vector<SheetEntry> drawn_sheets, all_sheets;     // as given, then with copies in their places; spare: as many as needed
+    std::vector<GroupEntry> drawn_parts;
+    double sheet_edge = 0;                                // what was taken off at their edges
+    std::vector<int> sheet_numbers;                       // place in all_sheets, of every sheet the solvers get
 
     std::vector<Instance> instances;
     std::vector<SheetRef> used;

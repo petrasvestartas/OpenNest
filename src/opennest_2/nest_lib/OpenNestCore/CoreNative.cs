@@ -401,7 +401,7 @@ namespace OpenNestCore
         {
             public int struct_size, solver, rotations, order, use_holes, tidy, exact_fit, seed, generations, placement, mutation, population;
             public int all_rotations, rounds, starts, poles, compact, fit, threads, mirror, layout_search, restarts;
-            public double seconds;
+            public double seconds, spacing, margin;
         }
 
         // For a program that does not have the libraries nest_physics and nest_constructive next to nfp_nest.
@@ -415,6 +415,21 @@ namespace OpenNestCore
         public static extern int on_nest_solve(JobHandle job, ref NestOptions options);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_verdict(JobHandle job, out int overlaps, out int demoted);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Message { public int struct_size, code, number, count; public IntPtr text; }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_add_sheet_drawn(JobHandle job, int set, int ring_count, int[] ring_sizes, double[] xyz, int copies);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_add_part_drawn(JobHandle job, int batch, int ring_count, int[] ring_sizes, double[] xyz, int copies, int rotations, int rank);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_result_drawn(JobHandle job, int max_out, [Out] int[] out_part, [Out] int[] out_copy, [Out] int[] out_sheet, [Out] Placement[] out_at);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_sheets_drawn(JobHandle job, [Out] int[] out_counts, [Out] int[] out_ring_counts, [Out] int[] out_ring_sizes, [Out] double[] out_xyz, [Out] int[] out_problem);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_message(JobHandle job, int i, ref Message message);
+
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_set_engines(ref Engines engines);
 

@@ -165,7 +165,7 @@ Point3 NestJob::batch_move(int batch) const {
         if (sheet.set == sheet_sets - 1) { own.add(sheet.rings[0]); any = true; }
     }
     if (!any) return {0, 0, 0};
-    const double width = own.hi.x - own.lo.x, gap = 0.03 * std::hypot(width, own.hi.y - own.lo.y);
+    const double width = own.hi.x - own.lo.x, gap = 0.03 * std::hypot(width, own.hi.y - own.lo.y) + 2 * sheet_edge;
     if (rows) return {0, all.lo.y - gap - own.hi.y - (extra - 1) * (own.hi.y - own.lo.y + gap), 0};
     return {all.hi.x + gap - own.lo.x + (extra - 1) * (width + gap), 0, 0};
 }

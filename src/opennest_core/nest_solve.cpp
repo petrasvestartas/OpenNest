@@ -4,11 +4,15 @@
 #include <chrono>
 #include <condition_variable>
 #include <functional>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <thread>
 
+#include "clearance.h"
 #include "engines.h"
+#include "ring_math.h"
+#include "sheet_layout.h"
 #include "solve_rules.h"
 
 // NestJob::solve: the steps around the three engines, in one place for every interface.
@@ -39,6 +43,31 @@ private:
 int turns_of(const on_nest_options& o) { return o.rotations >= 0 ? o.rotations : o.solver == ON_SOLVER_COLLISION ? 0 : 4; }
 // The same for the finish and the exact fit, where 0 = any angle.
 int steps_of(const on_nest_options& o) { return turns_of(o) > 0 ? turns_of(o) : o.solver == ON_SOLVER_COLLISION ? 0 : 8; }
+using Ring = std::vector<Point3>;
+
+std::vector<double> flat(const Ring& ring) {
+    std::vector<double> xy;
+    for (const Point3& p : ring) { xy.push_back(p.x); xy.push_back(p.y); }
+    return xy;
+}
+RingView view(const std::vector<double>& xy) { return {static_cast<int>(xy.size() / 2), xy.data()}; }
+
+// With the first point again at the end, at the height of the ring it was made from.
+Ring closed(const std::vector<double>& xy, const Ring& from) {
+    Ring ring;
+    for (size_t i = 0; i < xy.size(); i += 2) ring.push_back({xy[i], xy[i + 1], from[0].z});
+    if (!ring.empty()) ring.push_back(ring.front());
+    return ring;
+}
+
+// Without closing points.
+void open_rings(Rings& shape) {
+    for (Ring& r : shape.rings) {
+        if (r.size() >= 2 && r.front().x == r.back().x && r.front().y == r.back().y) r.pop_back();
+        if (r.size() < 3) throw std::invalid_argument("An outline needs at least three points.");
+    }
+}
+
 bool one_sheet(const on_nest_options& o) { return o.solver == ON_SOLVER_COLLISION && o.fit == 1; }
 
 } // namespace
@@ -54,16 +83,154 @@ on_nest_options default_options(int solver) {
     o.rounds = 4000; o.starts = 1; o.compact = 1;
     o.threads = 2; o.layout_search = 1;
     o.seconds = 10;
+    o.margin = -1;
     return o;
 }
 
+int NestJob::add_drawn_sheet(SheetEntry sheet, int copies) {
+    if (sheet.set < 0 || copies < 0) throw std::invalid_argument("The set and the number of a sheet must not be negative.");
+    if (!drawn() && !sheets.empty()) throw std::invalid_argument("The job has sheets that are not as drawn.");
+    open_rings(sheet);
+    sheet.spare = copies == 0;
+    const int first = static_cast<int>(drawn_sheets.size());
+    drawn_sheets.insert(drawn_sheets.end(), std::max(1, copies), sheet);
+    return first;
+}
+
+int NestJob::add_drawn_part(GroupEntry part) {
+    if (part.copies < 1) throw std::invalid_argument("A part needs at least one copy.");
+    if (part.batch < 0 || (!drawn_parts.empty() && part.batch < drawn_parts.back().batch)) throw std::invalid_argument("Batches must be added in order.");
+    if (!drawn() && !groups.empty()) throw std::invalid_argument("The job has parts that are not as drawn.");
+    open_rings(part);
+    drawn_parts.push_back(std::move(part));
+    return static_cast<int>(drawn_parts.size()) - 1;
+}
+
+void NestJob::use_drawn(const on_nest_options& o) {
+    const double half = 0.5 * std::max(0.0, o.spacing), edge = sheet_distance(o.spacing, o.margin);
+    sheets.clear(); groups.clear(); sheet_numbers.clear(); problems.clear();
+    batches = sheet_sets = 0;
+    sheet_edge = std::max(0.0, edge);
+    all_sheets = drawn_sheets;
+
+    std::vector<std::vector<std::vector<double>>> xy;
+    int last_set = 0;
+    for (const SheetEntry& s : all_sheets) {
+        xy.emplace_back();
+        for (const Ring& r : s.rings) xy.back().push_back(flat(r));
+        problems.push_back(sheet_problem(xy.back(), edge));
+        last_set = std::max(last_set, s.set);
+    }
+    if (std::find(problems.begin(), problems.end(), 0) == problems.end())
+        throw std::invalid_argument("No sheet can be used: there is no room left inside the margin, or a hole cannot be grown by it.");
+    std::vector<char> usable;
+    for (int p : problems) usable.push_back(p == 0);
+
+    // copies of the sheets without a number, set after set, as many as the largest of its batches needs
+    for (int set = 0; set <= last_set; set++) {
+        std::vector<char> open;
+        for (size_t s = 0; s < all_sheets.size(); s++) open.push_back(all_sheets[s].set == set && all_sheets[s].spare && usable[s]);
+        if (std::find(open.begin(), open.end(), 1) == open.end()) continue;
+        std::vector<SheetCopy> most;
+        for (int batch = set; batch <= (set == last_set ? std::max(set, drawn_parts.back().batch) : set); batch++) {
+            std::vector<double> boxes;
+            std::vector<int> copies;
+            for (const GroupEntry& p : drawn_parts) {
+                if (p.batch != batch) continue;
+                const auto [x0, x1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) { return a.x < b.x; });
+                const auto [y0, y1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) { return a.y < b.y; });
+                boxes.insert(boxes.end(), {x1->x - x0->x + 2 * half, y1->y - y0->y + 2 * half});
+                copies.push_back(p.copies);
+            }
+            if (copies.empty()) continue;
+            std::vector<SheetCopy> found = sheets_as_needed(xy, open, std::vector<double>(xy.size(), -1.0), edge, static_cast<int>(copies.size()),
+                                                            boxes.data(), copies.data(), o.order == 2);
+            if (found.size() > most.size()) most = std::move(found);
+        }
+        const std::vector<SheetEntry> before = all_sheets;
+        for (size_t i = 0; i < most.size(); i++) {
+            SheetEntry copy = before[most[i].sheet];
+            for (Ring& r : copy.rings) for (Point3& p : r) { p.x += most[i].dx; p.y += most[i].dy; }
+            if (i == all_sheets.size()) { all_sheets.emplace_back(); xy.emplace_back(); usable.push_back(1); }
+            copy.spare = copy.spare && i < before.size();             // a copy is not copied again
+            all_sheets[i] = copy;
+            xy[i].clear();
+            for (const Ring& r : copy.rings) xy[i].push_back(flat(r));
+        }
+    }
+
+    for (size_t s = 0; s < all_sheets.size(); s++) {
+        if (!usable[s]) continue;
+        SheetEntry sheet{{}, all_sheets[s].set};
+        for (size_t r = 0; r < xy[s].size(); r++) sheet.rings.push_back(closed(sheet_ring(view(xy[s][r]), edge, r > 0), all_sheets[s].rings[r]));
+        add_sheet(std::move(sheet));
+        sheet_numbers.push_back(static_cast<int>(s));
+    }
+    sheet_sets = last_set + 1;        // also when no sheet of the last sets can be used
+    for (size_t p = 0; p < drawn_parts.size(); p++) {
+        const GroupEntry& given = drawn_parts[p];
+        GroupEntry part{{}, given.batch, given.copies, given.rotations > 0 ? given.rotations : turns_of(o), given.rank};
+        for (size_t r = 0; r < given.rings.size(); r++) {
+            std::vector<double> ring = flat(given.rings[r]);
+            if (half > 0) ring = clearance_ring(view(ring), half, r > 0);
+            if (ring.size() >= 6) part.rings.push_back(closed(ring, given.rings[r]));      // a hole that closes is material
+            else if (r == 0) throw std::invalid_argument("Part " + std::to_string(p) + " has no usable outline.");
+        }
+        add_group(std::move(part));
+    }
+}
+
+NestJob::DrawnResult NestJob::drawn_result() const {
+    DrawnResult out{exact_result(), {}};
+    // number of a sheet of the result, -1 for one of a batch that nests on a copy of the last set
+    const auto number = [&](int at) {
+        const SheetRef& ref = used[at];
+        return ref.batch >= sheet_sets ? -1 : sheet_numbers[sheets_of_batch(ref.set)[ref.index]];
+    };
+    int shown = static_cast<int>(drawn_sheets.size());
+    for (const Instance& p : out.parts) if (p.sheet >= 0) shown = std::max(shown, number(p.sheet) + 1);
+    out.sheets.assign(all_sheets.begin(), all_sheets.begin() + std::min<size_t>(shown, all_sheets.size()));
+    std::map<int, int> moved;
+    for (Instance& p : out.parts) {
+        if (p.sheet < 0) continue;
+        const int at = p.sheet, own = number(at);
+        if (own >= 0) { p.sheet = own; continue; }
+        const auto [found, first] = moved.try_emplace(at, static_cast<int>(out.sheets.size()));
+        if (first) {
+            SheetEntry copy = all_sheets[sheet_numbers[sheets_of_batch(used[at].set)[used[at].index]]];
+            const Point3 move = batch_move(used[at].batch);
+            for (Ring& r : copy.rings) for (Point3& q : r) { q.x += move.x; q.y += move.y; }
+            out.sheets.push_back(std::move(copy));
+        }
+        p.sheet = found->second;
+    }
+    return out;
+}
+
+void NestJob::tell() {
+    messages.clear();
+    for (size_t s = 0; s < problems.size(); s++)
+        if (problems[s]) messages.push_back({ON_MESSAGE_SHEET_NOT_USED, static_cast<int>(s), problems[s], "Sheet " + std::to_string(s) +
+            (problems[s] == 1 ? " is not used: nothing is left of it inside the margin." : " is not used: a hole cannot be grown by the margin.")});
+    std::map<int, int> left_out;
+    for (const Instance& i : instances) if (i.sheet < 0) left_out[i.group]++;
+    for (const auto& [part, count] : left_out)
+        messages.push_back({ON_MESSAGE_PART_LEFT_OUT, part, count, "Part " + std::to_string(part) + ": " + std::to_string(count) +
+                            (count == 1 ? " copy is left out." : " copies are left out.")});
+    if (verdict.overlaps > 0)
+        messages.push_back({ON_MESSAGE_OVERLAPS, -1, verdict.overlaps, std::to_string(verdict.overlaps) +
+                            (verdict.overlaps == 1 ? " pair of parts overlaps." : " pairs of parts overlap.")});
+}
+
 void NestJob::solve(const on_nest_options& options) {
-    if (sheets.empty() || groups.empty()) throw std::invalid_argument("Add sheets and parts first.");
+    if (drawn() ? drawn_sheets.empty() || drawn_parts.empty() : sheets.empty() || groups.empty()) throw std::invalid_argument("Add sheets and parts first.");
     if (options.solver < ON_SOLVER_NFP || options.solver > ON_SOLVER_CONSTRUCTIVE) throw std::invalid_argument("There is no such solver.");
     if (options.solver == ON_SOLVER_COLLISION && options.order != 0)
         throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
+    if (drawn()) use_drawn(options);
     const StopRepeater repeater([this] { if (stop_requested) stop(); });
     solve_once(options);
+    tell();
 }
 
 void NestJob::solve_once(const on_nest_options& o) {

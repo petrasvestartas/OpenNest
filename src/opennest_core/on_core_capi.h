@@ -420,6 +420,9 @@ typedef struct on_nest_options {
     int layout_search;       // 1: bool. Constructive: most of the time goes into improving whole layouts
     int restarts;            // 0. Constructive: 0 = until the seconds are over; N = so many constructions, no time limit
     double seconds;          // 10. Constructive, at least 1, for every batch
+    // Since version 18, and only for sheets and parts as drawn:
+    double spacing;          // 0. Between parts
+    double margin;           // -1: as spacing. Between parts and the edge and holes of a sheet
 } on_nest_options;
 // Writes the defaults above. struct_size has to be set before; no more than that is written.
 ON_API int on_nest_options_default(int solver, on_nest_options* options);
@@ -430,6 +433,34 @@ ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
 // After on_nest_solve with Collision, which alone can leave some. overlaps: pairs of parts that still overlap.
 // demoted: parts taken off a sheet again, because they did not really fit there. The pointers may be null.
 ON_API int on_nest_verdict(on_nest* job, int* overlaps, int* demoted);
+
+// Sheets and parts as drawn (since version 18): on_nest_solve keeps the spacing and the margin, leaves out sheets that are too
+// small, and makes copies of the sheets without a number. For a job these replace on_nest_add_sheet and on_nest_add_group.
+// xyz: outline first, then the holes; the last point of a ring may repeat the first one.
+// copies: as many as there are, all in the same place; 0 = as many as the parts need, the first where it is drawn, the others to
+// the right of everything. set and batch as in on_nest_add_sheet. Returns the number of the first copy; every copy has its own.
+ON_API int on_nest_add_sheet_drawn(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz, int copies);
+// rotations: 0 = as in the options. rank: position in the user's input. Returns the number of the part.
+ON_API int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies,
+                                  int rotations, int rank);
+// Result, one entry per copy, part after part. out_copy: number within the part. out_sheet: as in on_nest_sheets_drawn, -1 = left
+// out. out_at moves the part as drawn. Returns the number of entries, negated when max_out is too small.
+ON_API int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* out_copy, int* out_sheet, on_placement* out_at);
+// The sheets a user sees: those that were added, then the copies in use. out_counts: sheets, rings, points. Call it with the other
+// pointers null first, then with room. out_problem: 1, 2 = not used, see on_usable_sheets. Rings do not repeat their first point.
+ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_counts, int* out_ring_sizes, double* out_xyz, int* out_problem);
+
+// What a user should know about the last on_nest_solve (since version 18).
+#define ON_MESSAGE_SHEET_NOT_USED 1    // number: sheet; count: 1 = no room inside the margin, 2 = a hole cannot be grown by it
+#define ON_MESSAGE_PART_LEFT_OUT  2    // number: part; count: copies
+#define ON_MESSAGE_OVERLAPS       3    // number: -1; count: pairs of parts
+typedef struct on_message {
+    int struct_size;         // sizeof(on_message), required
+    int code, number, count; // ON_MESSAGE_...
+    const char* text;        // one English sentence, valid until the next solve
+} on_message;
+// Returns the number of messages; out receives message i when there is one. out may be null.
+ON_API int on_nest_message(on_nest* job, int i, on_message* out);
 
 // The engines of Collision and Constructive. The library nfp_nest finds them in nest_physics and nest_constructive, in its own
 // folder or where the system looks, and nothing has to be set. A program that has them linked in gives them here, for the whole process.

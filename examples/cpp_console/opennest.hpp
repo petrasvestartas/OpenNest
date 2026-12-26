@@ -574,7 +574,7 @@ struct on_placement { double m00, m01, m10, m11, tx, ty, tz; };
 struct on_nest_options {
     int    struct_size, solver, rotations, order, use_holes, tidy, exact_fit, seed, generations, placement, mutation, population,
            all_rotations, rounds, starts, poles, compact, fit, threads, mirror, layout_search, restarts;
-    double seconds;
+    double seconds, spacing, margin;
 };
 
 // A nesting job of the OpenNest core, see on_nest_create in on_core_capi.h.
@@ -634,7 +634,7 @@ struct nesting_result {
 class nesting {
 public:
     double spacing = 0;                 // between parts
-    // To the edge and the holes of a sheet, never less than half of the spacing. -1 = as spacing. A sheet that is too small for it
+    // To the edge and the holes of a sheet, -1 = as spacing. A sheet that is too small for it
     // is not used, see nesting_result::not_used.
     double margin = -1;
     // Steps of a full turn a part may take: 4 = quarter turns, 1 = not turned. 0 = the solver decides, and with collision
@@ -665,8 +665,9 @@ public:
     // to the right of everything. They are numbered after all sheets that were added, see nesting_result::sheets.
     int add_sheet(const Ring& outline, const std::vector<Ring>& holes = {}, int copies = 0) {
         if (copies < 0) throw std::invalid_argument("copies must not be negative");
-        const int first = (int)sheets_.size();
-        for (int i = 0; i < (std::max)(1, copies); ++i) { sheets_.push_back(rings(outline, holes)); open_.push_back(copies == 0); }
+        const int first = sheet_count_;
+        sheets_.push_back({rings(outline, holes), copies});
+        sheet_count_ += (std::max)(1, copies);
         return first;
     }
     // rotations: 0 = as `rotations` above. Returns the number of the part.
@@ -681,17 +682,24 @@ public:
     nesting_result solve(solver engine) {
         using namespace detail;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
-        if (engine == solver::collision && order != part_order::off) throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 17) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 18) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
         const running now(*this, job);
-        fill(job, rotations >= 0 ? rotations : engine == solver::collision ? 0 : 4);
+        std::vector<int> sizes; std::vector<double> xyz;
+        for (const sheet& s : sheets_) {
+            flat(s.rings, sizes, xyz);
+            job.call("on_nest_add_sheet_drawn", 0, (int)sizes.size(), (const int*)sizes.data(), (const double*)xyz.data(), s.copies);
+        }
+        for (size_t p = 0; p < parts_.size(); ++p) {
+            flat(parts_[p].rings, sizes, xyz);
+            job.call("on_nest_add_part_drawn", 0, (int)sizes.size(), (const int*)sizes.data(), (const double*)xyz.data(), parts_[p].copies, parts_[p].limit, (int)p);
+        }
         on_nest_options o{};
         o.struct_size = (int)sizeof o; o.solver = (int)engine; o.rotations = rotations; o.order = (int)order; o.use_holes = use_holes;
         o.tidy = tidy; o.exact_fit = exact_fit; o.seed = seed; o.generations = generations; o.placement = placement;
         o.mutation = mutation; o.population = population; o.all_rotations = all_rotations; o.rounds = rounds; o.starts = starts;
         o.poles = poles; o.compact = compact; o.fit = fit; o.threads = threads; o.mirror = mirror; o.layout_search = layout_search;
-        o.restarts = restarts; o.seconds = seconds;
+        o.restarts = restarts; o.seconds = seconds; o.spacing = spacing; o.margin = margin;
         job.call("on_nest_solve", (const on_nest_options*)&o);
         return read(job);
     }
@@ -699,9 +707,9 @@ public:
 private:
     struct shape { std::vector<Ring> rings; int copies, limit; };
     std::vector<shape> parts_;
-    std::vector<std::vector<Ring>> sheets_, all_;     // all_: the sheets of the running solve
-    std::vector<int> open_;                           // 1 = as many of this sheet as needed
-    std::vector<int> used_, not_used_;                // those of all_ the solver gets, and those given that it does not
+    struct sheet { std::vector<Ring> rings; int copies; };
+    std::vector<sheet> sheets_;
+    int sheet_count_ = 0;
     std::mutex mutex_;
     const detail::core_job* job_ = nullptr;           // of the running solve, for stop()
 
@@ -712,86 +720,30 @@ private:
         nesting& nest;
     };
 
-    // The sheets as given, then copies of those without a number.
-    std::vector<std::vector<Ring>> all_sheets(double half, double edge) {
-        std::vector<int> counts, sizes, copies, from;
-        std::vector<double> xy, boxes, moves;
-        for (const auto& sheet : sheets_) {
-            counts.push_back((int)sheet.size());
-            for (const Ring& r : sheet) detail::push_ring(sizes, xy, r);
-        }
-        std::vector<int> problem(sheets_.size()), open = open_;
-        if (detail::nfp_sym<int (*)(int, const int*, const int*, const double*, double, int*)>("on_usable_sheets")(
-                (int)counts.size(), counts.data(), sizes.data(), xy.data(), edge, problem.data()) < 1)
-            throw std::runtime_error("No sheet can be used: there is no room left inside the margin, or a hole cannot be grown by it.");
-        used_.clear(); not_used_.clear();
-        for (int s = 0; s < (int)problem.size(); ++s) { (problem[s] ? not_used_ : used_).push_back(s); if (problem[s]) open[s] = 0; }
-        if (std::find(open.begin(), open.end(), 1) == open.end()) return sheets_;
-        for (const shape& p : parts_) {
-            const auto [x0, x1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point& a, const Point& b) { return a.x < b.x; });
-            const auto [y0, y1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point& a, const Point& b) { return a.y < b.y; });
-            boxes.insert(boxes.end(), {x1->x - x0->x + 2 * half, y1->y - y0->y + 2 * half});
-            copies.push_back(p.copies);
-        }
-        int n = -(int)sheets_.size() - 100;
-        while (n < 0 && n > -2000000000) {                // minus the room it needs
-            from.resize(-n); moves.resize(2 * from.size());
-            n = detail::nfp_sym<int (*)(int, const int*, const int*, const double*, const int*, const double*, double, int, const double*, const int*, int, int, int*, double*)>("on_sheets_as_needed")(
-                (int)counts.size(), counts.data(), sizes.data(), xy.data(), open.data(), nullptr, edge, (int)copies.size(), boxes.data(), copies.data(),
-                order == part_order::strict, (int)from.size(), from.data(), moves.data());
-        }
-        if (n < 0) throw std::runtime_error("OpenNest core: unusable sheets");
-        std::vector<std::vector<Ring>> all;
-        used_.clear();
-        for (int i = 0; i < n; ++i) {
-            if (!problem[from[i]]) used_.push_back(i);
-            all.push_back(sheets_[from[i]]);
-            for (Ring& r : all.back()) for (Point& p : r) { p.x += moves[2 * i]; p.y += moves[2 * i + 1]; }
-        }
-        return all;
-    }
-
-    void fill(const detail::core_job& job, int turns) {
-        const double half = 0.5 * (std::max)(0.0, spacing), edge = (std::max)(0.0, detail::nfp_sym<double (*)(double, double)>("on_sheet_distance")(spacing, margin));
-        std::vector<int> sizes; std::vector<double> xyz;
-        all_ = all_sheets(half, edge);
-        for (int s : used_) {
-            std::vector<Ring> all;
-            for (size_t i = 0; i < all_[s].size(); ++i) all.push_back(offset(all_[s][i], edge, i == 0, false));
-            closed(all, sizes, xyz);
-            job.call("on_nest_add_sheet", 0, (int)sizes.size(), (const int*)sizes.data(), (const double*)xyz.data());
-        }
-        for (size_t p = 0; p < parts_.size(); ++p) {
-            std::vector<Ring> all;
-            for (size_t i = 0; i < parts_[p].rings.size(); ++i) {
-                Ring r = offset(parts_[p].rings[i], half, i > 0, true);
-                if (i == 0 && r.empty()) throw std::runtime_error("Part " + std::to_string(p) + " has no usable outline.");
-                if (!r.empty()) all.push_back(std::move(r));          // a hole that closes is material
-            }
-            closed(all, sizes, xyz);
-            const int limit = parts_[p].limit > 0 ? parts_[p].limit : turns;
-            job.call("on_nest_add_group", 0, (int)sizes.size(), (const int*)sizes.data(), (const double*)xyz.data(), parts_[p].copies, limit, (int)p);
-        }
-    }
-
     nesting_result read(const detail::core_job& job) const {
-        int count = 0;
+        int count = 0, total[3] = {};
         for (const shape& p : parts_) count += p.copies;
-        std::vector<int> part(count), sheet(count), sheets(2 * used_.size()), copies(parts_.size());
+        std::vector<int> part(count), copy(count), on(count);
         std::vector<detail::on_placement> at(count);
-        job.call("on_nest_result", count, part.data(), sheet.data(), at.data());
-        job.call("on_nest_result_sheets", (int)used_.size(), sheets.data());       // pairs: sheet set, position in the set
-        nesting_result out; out.not_used = not_used_;
+        job.call("on_nest_result_drawn", count, part.data(), copy.data(), on.data(), at.data());
+        nesting_result out;
         job.call("on_nest_verdict", &out.overlaps, (int*)nullptr);
         for (int i = 0; i < count; ++i) {
             nested_part p;
-            p.part = part[i]; p.copy = copies[part[i]]++; p.sheet = sheet[i] < 0 ? -1 : used_[sheets[2 * sheet[i] + 1]];
+            p.part = part[i]; p.copy = copy[i]; p.sheet = on[i];
             p.m00 = at[i].m00; p.m01 = at[i].m01; p.m10 = at[i].m10; p.m11 = at[i].m11; p.x = at[i].tx; p.y = at[i].ty;
             out.parts.push_back(p);
         }
-        size_t shown = sheets_.size();
-        for (const nested_part& p : out.parts) shown = (std::max)(shown, (size_t)(p.sheet + 1));
-        out.sheets.assign(all_.begin(), all_.begin() + shown);
+        job.call("on_nest_sheets_drawn", (int*)total, (int*)nullptr, (int*)nullptr, (double*)nullptr, (int*)nullptr);
+        std::vector<int> rings(total[0]), sizes(total[1]), problem(total[0]);
+        std::vector<double> xyz(3 * total[2]);
+        job.call("on_nest_sheets_drawn", (int*)total, rings.data(), sizes.data(), xyz.data(), problem.data());
+        const int* size = sizes.data(); const double* p = xyz.data();
+        for (int s = 0; s < total[0]; ++s) {
+            if (problem[s]) out.not_used.push_back(s);
+            out.sheets.emplace_back(rings[s]);
+            for (Ring& r : out.sheets.back()) for (int n = *size++; n > 0; --n, p += 3) r.push_back({p[0], p[1]});
+        }
         return out;
     }
 
@@ -806,27 +758,9 @@ private:
         return all;
     }
 
-    // Empty when nothing is left. Parts get round corners, sheets sharp ones.
-    static Ring offset(const Ring& ring, double distance, bool shrink, bool part) {
-        if (distance <= 0) return ring;
-        std::vector<double> xy;
-        for (const Point& p : ring) { xy.push_back(p.x); xy.push_back(p.y); }
-        const auto make = detail::nfp_sym<int (*)(int, const double*, double, int, double, int, double*)>(part ? "on_clearance_ring" : "on_offset_ring");
-        std::vector<double> out(2 * (4 * ring.size() + 64));
-        int n = make((int)ring.size(), xy.data(), distance, shrink, 0.0, (int)out.size() / 2, out.data());
-        if (n < 0 && n > -2000000000) { out.resize(2 * (size_t)-n); n = make((int)ring.size(), xy.data(), distance, shrink, 0.0, -n, out.data()); }
-        Ring result;
-        for (int i = 0; i < n && n >= 3; ++i) result.push_back({out[2 * i], out[2 * i + 1]});
-        return result;
-    }
-
-    // A job takes x, y, z with the first point again at the end.
-    static void closed(const std::vector<Ring>& all, std::vector<int>& sizes, std::vector<double>& xyz) {
+    static void flat(const std::vector<Ring>& all, std::vector<int>& sizes, std::vector<double>& xyz) {
         sizes.clear(); xyz.clear();
-        for (const Ring& r : all) {
-            sizes.push_back((int)r.size() + 1);
-            for (size_t i = 0; i <= r.size(); ++i) { const Point& p = r[i % r.size()]; xyz.insert(xyz.end(), {p.x, p.y, 0.0}); }
-        }
+        for (const Ring& r : all) { sizes.push_back((int)r.size()); for (const Point& p : r) xyz.insert(xyz.end(), {p.x, p.y, 0.0}); }
     }
 };
 

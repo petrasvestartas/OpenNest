@@ -72,6 +72,11 @@ nfp_nest: int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, co
 nfp_nest: int on_nest_options_default(int solver, on_nest_options* options)
 nfp_nest: int on_nest_solve(on_nest* job, const on_nest_options* options)
 nfp_nest: int on_nest_verdict(on_nest* job, int* overlaps, int* demoted)
+nfp_nest: int on_nest_add_sheet_drawn(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz, int copies)
+nfp_nest: int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies, int rotations, int rank)
+nfp_nest: int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* out_copy, int* out_sheet, on_placement* out_at)
+nfp_nest: int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_counts, int* out_ring_sizes, double* out_xyz, int* out_problem)
+nfp_nest: int on_nest_message(on_nest* job, int i, on_message* out)
 nfp_nest: int on_set_engines(const on_engines* engines)
 nfp_nest: double on_sheet_distance(double spacing, double margin)
 nfp_nest: int on_tidy_fill(int input_order, int free_sheets)
@@ -263,6 +268,13 @@ struct on_nest_options: int mirror
 struct on_nest_options: int layout_search
 struct on_nest_options: int restarts
 struct on_nest_options: double seconds
+struct on_nest_options: double spacing
+struct on_nest_options: double margin
+struct on_message: int struct_size
+struct on_message: int code
+struct on_message: int number
+struct on_message: int count
+struct on_message: const char* text
 struct on_engines: int struct_size
 struct on_engines: int reserved
 struct on_engines: void* np_nest

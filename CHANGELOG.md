@@ -10,6 +10,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
   functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
+- C API: `on_nest_add_sheet_drawn` and `on_nest_add_part_drawn` take sheets and parts as drawn, `on_nest_options` has `spacing` and `margin`;
+  `on_nest_message` says what a user should know, for example that a sheet was too small (core version 18).
+- Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets

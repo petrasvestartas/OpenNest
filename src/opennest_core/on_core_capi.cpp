@@ -43,7 +43,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 17; }
+ON_API int on_core_version(void) { return 18; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -338,6 +338,10 @@ Rings read_rings(int ring_count, const int* sizes, const double* xyz) {
     return r;
 }
 
+void not_drawn(on_nest* job) {
+    if (job->drawn()) throw std::invalid_argument("The job has sheets or parts as drawn.");
+}
+
 int emit_instances(const std::vector<Instance>& v, int max_out, int* group, int* sheet, on_placement* at) {
     const int n = static_cast<int>(v.size());
     if (n > max_out) return -n;
@@ -363,16 +367,17 @@ ON_API int on_batch_ranges(int branch_count, const int* groups_per_branch, int* 
 }
 
 ON_API int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz) {
-    return guarded(job, [&] { job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set}); return 0; });
+    return guarded(job, [&] { not_drawn(job); job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set}); return 0; });
 }
 
 ON_API int on_nest_add_spare_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz) {
-    return guarded(job, [&] { job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set, true}); return 0; });
+    return guarded(job, [&] { not_drawn(job); job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set, true}); return 0; });
 }
 
 ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz,
                              int copies, int rotations, int rank) {
     return guarded(job, [&] {
+        not_drawn(job);
         job->add_group({read_rings(ring_count, ring_sizes, xyz), batch, copies, rotations, rank});
         return 0;
     });
@@ -557,6 +562,56 @@ ON_API int on_nest_verdict(on_nest* job, int* overlaps, int* demoted) {
     if (overlaps) *overlaps = job->verdict.overlaps;
     if (demoted) *demoted = job->verdict.demoted;
     return 0;
+}
+
+ON_API int on_nest_add_sheet_drawn(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz, int copies) {
+    return guarded(job, [&] { return job->add_drawn_sheet({read_rings(ring_count, ring_sizes, xyz), set}, copies); });
+}
+
+ON_API int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies,
+                                  int rotations, int rank) {
+    return guarded(job, [&] { return job->add_drawn_part({read_rings(ring_count, ring_sizes, xyz), batch, copies, rotations, rank}); });
+}
+
+ON_API int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* out_copy, int* out_sheet, on_placement* out_at) {
+    return guarded(job, [&] {
+        const std::vector<Instance> parts = job->drawn_result().parts;
+        const int n = emit_instances(parts, max_out, out_part, out_sheet, out_at);
+        for (int i = 0; i < n && out_copy; i++) out_copy[i] = i > 0 && out_part[i] == out_part[i - 1] ? out_copy[i - 1] + 1 : 0;
+        return n;
+    });
+}
+
+ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_counts, int* out_ring_sizes, double* out_xyz, int* out_problem) {
+    return guarded(job, [&] {
+        if (!out_counts) throw std::invalid_argument("on_nest_sheets_drawn needs out_counts.");
+        const std::vector<SheetEntry> sheets = job->drawn_result().sheets;
+        int rings = 0, points = 0;
+        for (size_t s = 0; s < sheets.size(); s++) {
+            if (out_ring_counts) out_ring_counts[s] = static_cast<int>(sheets[s].rings.size());
+            if (out_problem) out_problem[s] = s < job->problems.size() ? job->problems[s] : 0;
+            for (const std::vector<Point3>& ring : sheets[s].rings) {
+                if (out_ring_sizes) out_ring_sizes[rings] = static_cast<int>(ring.size());
+                rings++;
+                points += static_cast<int>(ring.size());
+                if (out_xyz) for (const Point3& p : ring) { *out_xyz++ = p.x; *out_xyz++ = p.y; *out_xyz++ = p.z; }
+            }
+        }
+        out_counts[0] = static_cast<int>(sheets.size()); out_counts[1] = rings; out_counts[2] = points;
+        return 0;
+    });
+}
+
+ON_API int on_nest_message(on_nest* job, int i, on_message* out) {
+    return guarded(job, [&] {
+        const int count = static_cast<int>(job->messages.size());
+        if (out && i >= 0 && i < count) {
+            if (out->struct_size < static_cast<int>(sizeof(on_message))) throw std::invalid_argument("on_message.struct_size is not set.");
+            const NestJob::Message& m = job->messages[i];
+            *out = {out->struct_size, m.code, m.number, m.count, m.text.c_str()};
+        }
+        return count;
+    });
 }
 
 ON_API int on_set_engines(const on_engines* engines) {
