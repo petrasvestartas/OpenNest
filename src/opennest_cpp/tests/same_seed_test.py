@@ -66,6 +66,26 @@ def solve(lib, seed, work=0):
     return repr([(idx[k], sid[k], tx[k], ty[k], ang[k]) for k in range(n)])
 
 
+def frames(lib, work):
+    """Frames with small parts for their holes: the search for every hole has no limit of its own."""
+    ints, dbl = lambda v: (C.c_int * len(v))(*v), lambda v: (C.c_double * len(v))(*v)
+    parts = [rect(300, 200), [(0, 0), (120, 0), (0, 90)], [(0, 0), (100, 0), (100, 30), (30, 30), (30, 120), (0, 120)], rect(180, 25)]
+    copies, hole, sheet = [4, 14, 9, 3], rect(200, 120, 50, 40), rect(620, 210)
+    n = sum(copies)
+    p = Params(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=7, curveTolerance=0.3, clipperScale=1e5,
+               rotationLimit=360, useHoles=1, clipByRects=1, mode=1, generations=5, numSeeds=4, useParallel=1, edgeSamples=-1,
+               tryAllRotations=1, exactNfp=1, stagnationGens=30, timeBudgetSecs=60)
+    options = Options(structSize=C.sizeof(Options), workLimit=work, blocks=1, exactFit=1)
+    tx, ty, ang = (dbl([0.0] * n) for _ in range(3))
+    sid, idx, ns, fit = ints([-1] * n), ints([0] * n), C.c_int(), C.c_double()
+    rc = lib.nfp_nest_ex(len(parts), ints([len(o) for o in parts]), dbl([c for o in parts for q in o for c in q]), ints(copies),
+                         ints([0] * 4), ints([1, 0, 0, 0]), ints([4]), dbl([c for q in hole for c in q]), 3, ints([4] * 3),
+                         dbl([c for _ in range(3) for q in sheet for c in q]), ints([0] * 3), ints([0]), dbl([0]), C.byref(p), C.byref(options),
+                         tx, ty, ang, sid, idx, C.byref(ns), C.byref(fit))
+    assert rc >= 0, rc
+    return repr([(idx[k], sid[k], tx[k], ty[k], ang[k]) for k in range(n)])
+
+
 def many(lib, points, copies, work, seconds):
     """240 different parts, or few in many copies: (layout, whether the clock ended the search)."""
     parts = [blob(4 + k % 7, points + k) for k in range(240 // copies)]
@@ -94,6 +114,10 @@ LARGE = {"many different parts": (100, 1, 500), "many copies": (30, 20, 3000)}  
 def main():
     if len(sys.argv) > 2:                       # one thread count: the library reads it once
         lib = C.CDLL(sys.argv[1])
+        if sys.argv[2] == "frames":             # the first solve of the process and later ones; so large a limit changes nothing
+            found = [frames(lib, 16000) for _ in range(4)] + [frames(lib, 0)]
+            print(len(set(found)), found[0])
+            return 0
         if sys.argv[2] == "large":
             for job in LARGE.values():
                 found = [many(lib, *job, 8 if job[1] == 1 else 60) for _ in range(5)]
@@ -130,6 +154,11 @@ def main():
             print(f"{'ok  ' if fine else 'FAIL'} limited search, {name}, {threads} threads: {count} layouts in 5 runs, ended by the clock {clock} times")
         bad += told != "1"
         print(f"{'ok  ' if told == '1' else 'FAIL'} nfp_clock_ended tells it when the time was too short, {threads} threads")
+    lines = [subprocess.run([sys.executable, __file__, sys.argv[1], "frames"], stdout=subprocess.PIPE, text=True, check=True,
+                            env={**os.environ, "NFP_THREADS": str(threads)}).stdout for threads in (1, 2, 8)]
+    fine = lines[0].startswith("1 ") and len(set(lines)) == 1
+    bad += not fine
+    print(f"{'ok  ' if fine else 'FAIL'} limited search with holes in parts: the first solve of a process and every later one, as without a limit, 1, 2 and 8 threads")
     return 1 if bad else 0
 
 

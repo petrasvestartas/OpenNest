@@ -143,7 +143,8 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
             sub.tryAllRotations = 1;
             sub.exactNfp = 1;
             sub.generations = std::max(1, std::min(params->generations, 4));
-            sub.timeBudgetSecs = 0;
+            // its generations end it; a limit by work holds for it too, the exact fit in it keeps to the generations
+            sub.timeBudgetSecs = timed && g_hardEnd >= 0 ? std::max(1e-3, 0.15 * params->timeBudgetSecs - spent()) : 0;
             sub.stagnationGens = 0;
             sub.maxSheets = 0;
             sub.compactionPasses = 0;
