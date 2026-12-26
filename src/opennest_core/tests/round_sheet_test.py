@@ -9,6 +9,7 @@ less its margin, none nearer to a hole than the margin, none nearer to another p
 import ctypes as C
 import math
 import os
+import random
 import sys
 import threading
 import time
@@ -94,13 +95,12 @@ def rect(w, h, x=0.0, y=0.0):
 
 def offset(ring, distance, shrink, part):
     """As the interfaces do it: parts get round corners, sheets sharp ones. An empty list: nothing is left."""
-    if distance < 0:
-        distance, shrink = -distance, not shrink
-    if distance < 1e-12:
+    if abs(distance) < 1e-12:
         return list(ring)
     most = 8 * len(ring) + 256
-    out = dbls([0.0] * (2 * most))
-    n = (core.on_clearance_ring if part else core.on_offset_ring)(len(ring), dbls([v for q in ring for v in q]), D(distance), int(shrink), D(0.0), most, out)
+    out, xy = dbls([0.0] * (2 * most)), dbls([v for q in ring for v in q])
+    n = core.on_clearance_ring(len(ring), xy, D(distance), int(shrink), D(0.0), most, out) if part else \
+        core.on_sheet_ring(len(ring), xy, D(distance), int(not shrink), most, out)
     assert n >= 0, n
     return [(out[2 * k], out[2 * k + 1]) for k in range(n)]
 
@@ -115,7 +115,7 @@ def rings(outline):
     return len(closed), ints([len(r) for r in closed]), dbls([c for r in closed for x, y in r for c in (x, y, 0.0)])
 
 
-def nest(solver, sheets, parts, margin=0.0, spacing=0.0, work=None):
+def nest(solver, sheets, parts, margin=0.0, spacing=0.0, work=None, tolerance=TOLERANCE):
     """sheets: [[outline, hole, ...]], parts: [([outline, hole, ...], copies)]. Returns [(part, sheet or -1, polygon)]."""
     job = P(core.on_nest_create())
     for sheet in sheets:
@@ -166,11 +166,38 @@ def nest(solver, sheets, parts, margin=0.0, spacing=0.0, work=None):
         move = lambda r: [(m.m00 * x + m.m01 * y + m.tx, m.m10 * x + m.m11 * y + m.ty) for x, y in r]
         placed.append((g, pairs[2 * s + 1] if s >= 0 else -1, Polygon(move(parts[g][0][0]), [move(h) for h in parts[g][0][1:]])))
     core.on_nest_destroy(job)
-    check(placed, sheets, margin, spacing)
+    check(placed, sheets, margin, spacing, tolerance)
     return placed
 
 
-def check(placed, sheets, margin, spacing):
+class EngineParams(C.Structure):
+    _fields_ = fields(I, "placementType rotations mutationRate populationSize seed") + fields(D, "curveTolerance clipperScale spacing sheetSpacing rotationLimit") + \
+        fields(I, "useHoles exploreConcave clipByHull clipByRects simplify mode generations numSeeds useParallel") + fields(D, "timeBudgetSecs") + \
+        fields(I, "maxSheets edgeSamples compactionPasses tryAllRotations exactNfp stagnationGens exactVoids smartRotations") + fields(D, "rotationTiltDeg")
+
+
+def nest_by_engine(sheets, parts, margin, spacing, tolerance):
+    """The NFP engine alone, which gets the outlines as drawn and makes room for spacing and margin itself."""
+    low = [(min(p[0] for p in s[0]), min(p[1] for p in s[0])) for s in sheets]          # it wants them at the origin
+    sheets = [[[(x - u, y - v) for x, y in ring] for ring in s] for s, (u, v) in zip(sheets, low)]
+    outer, holes = [ring for (ring,), copies in parts for _ in range(copies)], [h for s in sheets for h in s[1:]]
+    n, flat, size = len(outer), lambda rings: dbls([v for r in rings for q in r for v in q]), lambda rings: ints([len(r) for r in rings])
+    p = EngineParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, clipperScale=1e5, spacing=spacing, sheetSpacing=margin, rotationLimit=360,
+                     clipByRects=1, mode=1, generations=2, useParallel=1, edgeSamples=-1, tryAllRotations=1, exactNfp=1, stagnationGens=30)
+    tx, ty, angle, sheet, index, used, fitness = dbls([0.0] * n), dbls([0.0] * n), dbls([0.0] * n), ints([0] * n), ints([0] * n), I(), D()
+    code = core.nfp_nest(n, size(outer), flat(outer), ints([1] * n), ints([0] * n), ints([0] * n), ints([]), dbls([]), len(sheets), size([s[0] for s in sheets]),
+                         flat([s[0] for s in sheets]), ints([len(s) - 1 for s in sheets]), size(holes), flat(holes), C.byref(p), tx, ty, angle, sheet, index,
+                         C.byref(used), C.byref(fitness))
+    assert code >= 0, code
+    placed = []
+    for k in range(n):
+        c, s = math.cos(math.radians(angle[k])), math.sin(math.radians(angle[k]))
+        placed.append((index[k], sheet[k], Polygon([(c * x - s * y + tx[k], s * x + c * y + ty[k]) for x, y in outer[index[k]]])))
+    check(placed, sheets, margin, spacing, tolerance)
+    return placed
+
+
+def check(placed, sheets, margin, spacing, tolerance):
     """Against the outlines as given. A sheet less its margin is taken with round corners, which asks for less than the
     sharp corners the solvers get, never for more."""
     room = [Polygon(s[0]).buffer(-margin, 64).difference(unary_union([Polygon(h).buffer(margin, 64) for h in s[1:]])) for s in sheets]
@@ -178,13 +205,13 @@ def check(placed, sheets, margin, spacing):
         if s < 0:
             continue
         assert shape.is_valid
-        assert shape.difference(room[s].buffer(TOLERANCE)).area < 1e-9, f"a part is nearer than {margin} to the edge of its sheet or to a hole"
+        assert shape.difference(room[s].buffer(tolerance)).area < 1e-9, f"a part is nearer than {margin} to the edge of its sheet or to a hole"
         for _, other_sheet, other in placed[:i]:
             if other_sheet != s:
                 continue
             assert shape.intersection(other).area < 1e-2, "two parts overlap"
             if spacing > 0:
-                assert shape.distance(other) > spacing - TOLERANCE, f"two parts are {shape.distance(other)} apart, not {spacing}"
+                assert shape.distance(other) > spacing - tolerance, f"two parts are {shape.distance(other)} apart, not {spacing}"
 
 
 def on_sheets(placed):
@@ -255,6 +282,52 @@ def test_round_sheet_with_holes():
             sheet = [circle(0, 0, 600, 256, 3e-7), circle(-150, 60, 60, 256, 3e-7), circle(230, -120, 25, 256, 3e-7)]
             placed = nest(solver, [sheet], parts, margin, spacing)
             assert on_sheets(placed) == 12, (solver, margin, spacing, on_sheets(placed))
+
+
+def star(rng, x, y, r, n, low):
+    """n points around x, y: with a small `low` a jagged outline with inward corners."""
+    return [(x + d * math.cos(2 * math.pi * k / n), y + d * math.sin(2 * math.pi * k / n)) for k in range(n) for d in [r * rng.uniform(low, 1)]]
+
+
+def small_margin_job(seed):
+    """A straight or curved sheet with corners inward and outward, holes of all kinds, and parts of which some must touch them."""
+    rng = random.Random(seed)
+    waves, low = rng.choice([(2, 0.12), (3, 0.1), (5, 0.06)]), rng.uniform(0, 7)
+    n = rng.choice([48, 64, 256])
+    outline = rng.choice([rect(700, 520, -350, -260), [(x - 400, y - 400) for x, y in ELL], star(rng, 0, 0, 430, rng.choice([7, 11]), 0.6),
+                          circle(0, 0, 380, n, 0.1),
+                          [(x * (1 + waves[1] * math.sin(waves[0] * math.atan2(y, x) + low)), y * (1 + waves[1] * math.sin(waves[0] * math.atan2(y, x) + low)))
+                           for x, y in circle(0, 0, 370, n, 0.1)]])
+    x, y, r = rng.uniform(-180, -120), rng.uniform(-150, -100), rng.uniform(15, 60)
+    neck = [(-r, -r), (-r / 3, -r), (-r / 3, -2), (r / 3, -2), (r / 3, -r), (r, -r), (r, r), (r / 3, r), (r / 3, 2), (-r / 3, 2), (-r / 3, r), (-r, r)]
+    hole = rng.choice([rect(2 * r, r, x, y), circle(x, y, r, rng.choice([5, 12, 64, 256]), rng.random()), star(rng, x, y, r, 9, 0.4), [(x + u, y + v) for u, v in neck],
+                       rect(2 * r, 3, x, y)])
+    inside = Polygon(outline).buffer(-1)
+    holes = [hole] if inside.contains(Polygon(hole)) and rng.random() < 0.85 else []
+    parts = []
+    for _ in range(rng.randint(3, 5)):
+        q = rng.uniform(25, 90)
+        parts.append(([rng.choice([rect(2 * q, q), [(0, 0), (1.8 * q, 0), (0.6 * q, 1.5 * q)], star(rng, 0, 0, q, 8, 0.5), circle(0, 0, q, 32),
+                                   [(0, 0), (2 * q, 0), (2 * q, q / 2), (q / 2, q / 2), (q / 2, 1.6 * q), (0, 1.6 * q)]])], rng.randint(2, 6)))
+    return [[outline] + holes], parts, rng.choice([4, 10, 30])
+
+
+def test_small_margins():
+    """A margin below half the spacing: the sheet grows and its holes shrink before the solvers get them. Parts ended up to 0.4 of
+    the difference beyond the corners of a hole and the inward corners of an outline, with all solvers."""
+    first, last = (int(v) for v in os.environ.get("SMALL_MARGIN_SEEDS", "0-4" if QUICK else "0-14").split("-"))
+    os.environ["NC_LS_MOVES"] = "20"        # the layout search of Constructive, which takes most of the time
+    for seed in range(first, last):
+        sheets, parts, spacing = small_margin_job(seed)
+        for share in (0, 0.25, 0.5):
+            for solver in SOLVERS if seed < first + 4 or "SMALL_MARGIN_SEEDS" in os.environ else SOLVERS[:2]:
+                try:
+                    assert on_sheets(nest(solver, sheets, parts, share * spacing, spacing, tolerance=1e-3)) > 0
+                    if solver == "OpenNest2":
+                        assert on_sheets(nest_by_engine(sheets, parts, share * spacing, spacing, 1e-3)) > 0, "the engine alone"
+                except AssertionError as e:
+                    raise AssertionError(f"seed {seed}, {solver}, margin {share} of the spacing {spacing}: {e}") from None
+    del os.environ["NC_LS_MOVES"]
 
 
 def test_other_shapes():

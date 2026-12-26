@@ -1304,6 +1304,19 @@ namespace nest_rhino_lib
         private static Polyline clipper_offset_closed_polyline(Polyline src, double distance, bool isHole,
                                                                bool round = false)
         {
+            // isHole means "this ring has to SHRINK" (a part's hole, or — from nest_sheets — a sheet's outer).
+            return offset_by_core(src, (x, y, n) => round ? polygon_offset.clearance_ring(x, y, n, distance, isHole)
+                                                          : polygon_offset.offset_ring(x, y, n, distance, isHole));
+        }
+
+        // A ring of a sheet with a margin below half the spacing: distance < 0, see on_sheet_ring.
+        internal static Polyline wider_sheet_ring(Polyline src, double distance, bool hole)
+        {
+            return offset_by_core(src, (x, y, n) => polygon_offset.sheet_ring(x, y, n, distance, hole));
+        }
+
+        private static Polyline offset_by_core(Polyline src, Func<double[], double[], int, double[][]> offset)
+        {
             if (src == null) return null;
             int n = src.Count;
             if (n > 1 && src[0].DistanceTo(src[n - 1]) < 1e-9) n--;   // drop the closing duplicate
@@ -1313,9 +1326,7 @@ namespace nest_rhino_lib
             double[] x = new double[n], y = new double[n];
             for (int i = 0; i < n; i++) { x[i] = src[i].X; y[i] = src[i].Y; }
 
-            // isHole means "this ring has to SHRINK" (a part's hole, or — from nest_sheets — a sheet's outer).
-            double[][] off = round ? polygon_offset.clearance_ring(x, y, n, distance, isHole)
-                                   : polygon_offset.offset_ring(x, y, n, distance, isHole);
+            double[][] off = offset(x, y, n);
             if (off == null) return null;
 
             var res = new Polyline(off[0].Length + 1);

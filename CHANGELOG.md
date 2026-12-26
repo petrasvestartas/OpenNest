@@ -10,6 +10,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - OpenNestConstructive no longer takes minutes on sheets with a finely drawn round or curved edge, but two to three times as long as on a square sheet.
 - The tidy finish no longer takes seconds on such sheets, or on sheets with a finely drawn round hole.
+- Fixed: when the distance to the sheet edge was set to less than half the distance between parts, parts could lie over the corners or the narrow
+  places of a sheet hole and over the inward corners of a sheet such as an L. All solvers were affected: the Rhino command with `Margin`, Sheets with
+  a negative `Offset`, and the NFP engine with `spacing` above twice `sheet_spacing` (compas_nest, in all versions so far). Such a part now stays a
+  little further away near these corners, so one that is exactly as wide as the strip beside a hole or the arm of an L may no longer fit there with
+  a margin of 0. From half the spacing on, as in OpenNest1, nothing changes. C API: `on_sheet_ring` offsets the rings of a sheet.
 - OpenNest2 and Constructive need about half the time on many jobs, most with curved or finely drawn parts. Same rules for the parts;
   layouts can differ slightly. Jobs of simple parts take as long as before.
 - The finish of OpenNest1 and OpenNest2 without an order of the parts, OpenNestCollision and OpenNestConstructive now fills free places: parts of the

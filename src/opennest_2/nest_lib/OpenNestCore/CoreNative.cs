@@ -47,6 +47,8 @@ namespace OpenNestCore
         public static extern int on_offset_ring(int n, double[] xy, double distance, int shrink,
                                                 double round_sagitta, int max_out, double[] out_xy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_ring(int n, double[] xy, double distance, int hole, int max_out, double[] out_xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern double on_round_sagitta(double distance, double units_per_mm);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_rdp_ring(int n, double[] xy, double eps, byte[] locked, int max_out,
