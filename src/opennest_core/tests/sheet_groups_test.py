@@ -15,7 +15,28 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import split
 
 W, H = 300.0, 200.0
-FILL = C.cast(C.CDLL(sys.argv[2]).nc_solve, P)
+ENGINE = C.CDLL(sys.argv[2]).nc_solve
+FILL = C.cast(ENGINE, P)
+
+
+class NcPlacement(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("part", "copy", "sheet", "mirrored")] + [(n, D) for n in ("tx", "ty", "angle")]
+
+
+SOLVE = C.CFUNCTYPE(C.c_int, P, C.c_int, P, P, P, P, C.c_int, P, P, C.c_int, P, P, P, C.c_int, D, D, P, C.POINTER(NcPlacement), C.c_int, P)
+
+
+@SOLVE
+def careless(*a):
+    """The constructive engine with every part 0.00008 too far to the left: a sliver of little area."""
+    code = C.cast(ENGINE, SOLVE)(*a)
+    careless.calls += 1
+    for k in range(a[18]):
+        a[17][k].tx -= 0.00008
+    return code
+
+
+careless.calls = 0
 
 
 class Settings(C.Structure):
@@ -102,6 +123,9 @@ class Job:
                 return "rotation limit"
             if p.difference(Polygon(self.sheets[s][0], self.sheets[s][1:])).area > 1e-2:
                 return "outside of the sheet"
+            low, high = Polygon(self.sheets[s][0]).bounds, p.bounds
+            if max(low[0] - high[0], low[1] - high[1], high[2] - low[2], high[3] - low[3]) > 5e-5:
+                return "over the edge of the sheet"
             if any(p.intersection(q).area > 1e-2 for q in on.get(s, [])):
                 return "overlap"
             on.setdefault(s, []).append(p)
@@ -125,6 +149,9 @@ def main():
                 text = job.problem(steps)
                 check(few == 1 and not text and got == before - job.used() + left - job.left() and job.left() == 0 and job.used() <= 5,
                       f"3 full sheets, {steps or 'free'} turns, seed {seed}, {'two fillers' if fill else 'alone'}: {before} -> {job.used()} sheets {text}")
+    job = Job(cut_parts(2, 6, 0), [sheet] * 30)
+    job.fewer(fill=C.cast(careless, P), work=3e7)
+    check(careless.calls > 0 and not job.problem() and job.left() == 0, f"a filler that goes over the edge: {job.used()} sheets {job.problem()}")
     parts = cut_parts(5, 3, 0)
     a, b = Job(parts, [sheet] * 15), Job(parts, [sheet] * 15)
     a.fewer(), b.fewer()

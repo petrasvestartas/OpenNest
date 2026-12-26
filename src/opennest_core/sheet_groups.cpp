@@ -323,6 +323,26 @@ private:
                deep_inside(p.probes, by * -1, m.rings, m.box);
     }
 public:
+    // A sheet of another engine keeps to the sheet and the other parts as exactly as one of fill(): sound() compares areas only, and
+    // a long edge a little too far out is a small area. Not counted as work.
+    // A part over the edge by a hair is pushed back first.
+    bool exact(std::vector<Pose>& placed) {
+        const double before = work, hair = 1e-5 * size_;
+        bool good = true;
+        const auto back = [&](double low, double high, double from, double to) {
+            return low < from && from - low < hair ? from - low : high > to && high - to < hair ? to - high : 0.0;
+        };
+        for (Pose& p : placed) {
+            const Box& b = p.part->box;
+            p.at = p.at + Vec{back(b.x0 + p.at.x, b.x1 + p.at.x, sheet_box_.x0, sheet_box_.x1), back(b.y0 + p.at.y, b.y1 + p.at.y, sheet_box_.y0, sheet_box_.y1)};
+        }
+        for (size_t k = 0; k < placed.size() && good; k++) {
+            good = on_sheet(*placed[k].part, placed[k].at);
+            for (size_t l = 0; l < k && good; l++) good = !overlap(*placed[k].part, placed[k].at, placed[l]);
+        }
+        work = before;
+        return good && sound(placed);
+    }
     // The last word on a sheet, with code of its own: no two parts share more area than eps along their outline.
     bool sound(const std::vector<Pose>& placed) {
         using namespace Clipper2Lib;
@@ -683,7 +703,7 @@ private:
             other_work_ += std::max(work, filler_.work - start);
             second = sheet(std::move(second.placed));
             asked++;
-            if (second.area > made.area + 1e-9 && filler_.sound(second.placed)) { made.placed = std::move(second.placed); taken++; }
+            if (second.area > made.area + 1e-9 && filler_.exact(second.placed)) { made.placed = std::move(second.placed); taken++; }
         }
         for (size_t k = kept.size(); k < made.placed.size(); k++) pool.erase(std::find(pool.begin(), pool.end(), made.placed[k].part->group));
         return sheet(made.placed);
@@ -811,7 +831,7 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
         for (const auto& s : made.sheets) now = std::min(now, used_share(s.placed, filler.sheet_box()));
         for (int g : search.nearly.pool) waits += filler.parts()[g].area;
         std::vector<Pose> strip = narrow_strip(groups, search.nearly.pool, waits, now, filler, settings, report.work);
-        if (!strip.empty() && filler.sound(strip)) {
+        if (!strip.empty() && filler.exact(strip)) {
             made = search.nearly;
             made.pool.clear();
             made.sheets.push_back(search.sheet(std::move(strip)));
