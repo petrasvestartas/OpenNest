@@ -49,7 +49,7 @@
             <chunk name="Projection">
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
-                  <X>82</X>
+                  <X>80</X>
                   <Y>95</Y>
                 </item>
                 <item name="Zoom" type_name="gh_single" type_code="5">1</item>
@@ -117,13 +117,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>90</X>
-                          <Y>189</Y>
+                          <Y>187</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>115</X>
-                          <Y>199</Y>
+                          <Y>197</Y>
                         </item>
                       </items>
                     </chunk>
@@ -662,13 +662,13 @@
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>216</X>
+                          <X>220</X>
                           <Y>184</Y>
                           <W>169</W>
                           <H>164</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>300</X>
+                          <X>304</X>
                           <Y>266</Y>
                         </item>
                       </items>
@@ -688,13 +688,13 @@
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>218</X>
+                              <X>222</X>
                               <Y>186</Y>
                               <W>67</W>
                               <H>22</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>253</X>
+                              <X>257</X>
                               <Y>197.42857</Y>
                             </item>
                           </items>
@@ -717,13 +717,13 @@ Default: the side with pockets, else the biggest flat side. The preview shows it
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>218</X>
+                              <X>222</X>
                               <Y>208</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>253</X>
+                              <X>257</X>
                               <Y>220.28572</Y>
                             </item>
                           </items>
@@ -744,13 +744,13 @@ Default: the side with pockets, else the biggest flat side. The preview shows it
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>218</X>
+                              <X>222</X>
                               <Y>231</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>253</X>
+                              <X>257</X>
                               <Y>243.14287</Y>
                             </item>
                           </items>
@@ -791,13 +791,13 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>218</X>
+                              <X>222</X>
                               <Y>254</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>253</X>
+                              <X>257</X>
                               <Y>266</Y>
                             </item>
                           </items>
@@ -837,13 +837,13 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>218</X>
+                              <X>222</X>
                               <Y>277</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>253</X>
+                              <X>257</X>
                               <Y>288.85715</Y>
                             </item>
                           </items>
@@ -884,13 +884,13 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>218</X>
+                              <X>222</X>
                               <Y>300</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>253</X>
+                              <X>257</X>
                               <Y>311.71426</Y>
                             </item>
                           </items>
@@ -931,13 +931,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>218</X>
+                              <X>222</X>
                               <Y>323</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>253</X>
+                              <X>257</X>
                               <Y>334.5714</Y>
                             </item>
                           </items>
@@ -978,13 +978,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>315</X>
+                              <X>319</X>
                               <Y>186</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>349</X>
+                              <X>353</X>
                               <Y>196</Y>
                             </item>
                           </items>
@@ -1004,13 +1004,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>315</X>
+                              <X>319</X>
                               <Y>206</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>349</X>
+                              <X>353</X>
                               <Y>216</Y>
                             </item>
                           </items>
@@ -1031,13 +1031,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>315</X>
+                              <X>319</X>
                               <Y>226</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>349</X>
+                              <X>353</X>
                               <Y>236</Y>
                             </item>
                           </items>
@@ -1058,13 +1058,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>315</X>
+                              <X>319</X>
                               <Y>246</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>349</X>
+                              <X>353</X>
                               <Y>256</Y>
                             </item>
                           </items>
@@ -1085,13 +1085,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>315</X>
+                              <X>319</X>
                               <Y>266</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>349</X>
+                              <X>353</X>
                               <Y>276</Y>
                             </item>
                           </items>
@@ -1112,13 +1112,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>315</X>
+                              <X>319</X>
                               <Y>286</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>349</X>
+                              <X>353</X>
                               <Y>296</Y>
                             </item>
                           </items>
@@ -1139,13 +1139,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>315</X>
+                              <X>319</X>
                               <Y>306</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>349</X>
+                              <X>353</X>
                               <Y>316</Y>
                             </item>
                           </items>
@@ -1166,13 +1166,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>315</X>
+                              <X>319</X>
                               <Y>326</Y>
                               <W>68</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>349</X>
+                              <X>353</X>
                               <Y>336</Y>
                             </item>
                           </items>
@@ -1203,7 +1203,7 @@ True = they are sorted as parts and engravings like everything else.</item>
                     <chunk name="Attributes">
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>294</X>
+                          <X>298</X>
                           <Y>368</Y>
                           <W>91</W>
                           <H>22</H>
@@ -1243,13 +1243,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>465</X>
+                          <X>469</X>
                           <Y>56</Y>
                           <W>167</W>
                           <H>168</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>540</X>
+                          <X>544</X>
                           <Y>128</Y>
                         </item>
                       </items>
@@ -1269,13 +1269,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>467</X>
+                              <X>471</X>
                               <Y>58</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>497.5</X>
+                              <X>501.5</X>
                               <Y>72</Y>
                             </item>
                           </items>
@@ -1297,13 +1297,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>467</X>
+                              <X>471</X>
                               <Y>86</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>497.5</X>
+                              <X>501.5</X>
                               <Y>100</Y>
                             </item>
                           </items>
@@ -1324,13 +1324,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>467</X>
+                              <X>471</X>
                               <Y>114</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>497.5</X>
+                              <X>501.5</X>
                               <Y>128</Y>
                             </item>
                           </items>
@@ -1350,13 +1350,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>467</X>
+                              <X>471</X>
                               <Y>142</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>497.5</X>
+                              <X>501.5</X>
                               <Y>156</Y>
                             </item>
                           </items>
@@ -1397,13 +1397,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>467</X>
+                              <X>471</X>
                               <Y>170</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>497.5</X>
+                              <X>501.5</X>
                               <Y>184</Y>
                             </item>
                           </items>
@@ -1445,13 +1445,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>555</X>
+                              <X>559</X>
                               <Y>58</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>592.5</X>
+                              <X>596.5</X>
                               <Y>68</Y>
                             </item>
                           </items>
@@ -1473,13 +1473,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>555</X>
+                              <X>559</X>
                               <Y>78</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>592.5</X>
+                              <X>596.5</X>
                               <Y>88</Y>
                             </item>
                           </items>
@@ -1501,13 +1501,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>555</X>
+                              <X>559</X>
                               <Y>98</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>592.5</X>
+                              <X>596.5</X>
                               <Y>108</Y>
                             </item>
                           </items>
@@ -1528,13 +1528,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>555</X>
+                              <X>559</X>
                               <Y>118</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>592.5</X>
+                              <X>596.5</X>
                               <Y>128</Y>
                             </item>
                           </items>
@@ -1555,13 +1555,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>555</X>
+                              <X>559</X>
                               <Y>138</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>592.5</X>
+                              <X>596.5</X>
                               <Y>148</Y>
                             </item>
                           </items>
@@ -1583,13 +1583,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>555</X>
+                              <X>559</X>
                               <Y>158</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>592.5</X>
+                              <X>596.5</X>
                               <Y>168</Y>
                             </item>
                           </items>
@@ -1611,13 +1611,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>555</X>
+                              <X>559</X>
                               <Y>178</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>592.5</X>
+                              <X>596.5</X>
                               <Y>188</Y>
                             </item>
                           </items>
@@ -1650,7 +1650,7 @@ True = they are sorted as parts and engravings like everything else.</item>
                     <chunk name="Attributes">
                       <items count="4">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>465</X>
+                          <X>469</X>
                           <Y>244</Y>
                           <W>430</W>
                           <H>110</H>
