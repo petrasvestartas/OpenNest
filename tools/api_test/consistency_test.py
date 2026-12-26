@@ -282,9 +282,8 @@ def compare_copies(header):
     """The structs and calls that opennest.hpp and the C# files write down again."""
     faults, hpp = [], re.sub(r"//[^\n]*", "", read(HPP))
     plain = lambda text: text.lower().replace("_", "").replace("std::", "").replace("int64t", "longlong").replace(" ", "")
-    pairs = {"NfpParams": "NfpParams", "NfpOptions": "NfpOptions", "NpParams": "NpParams", "NcParams": "NcParams", "NcPlacement": "NcPlacement", "NcStats": "NcStats",
-             "on_placement": "on_placement", "on_nfp_settings": "on_nfp_settings", "on_flat": "on_flat", "on_constructive_input": "on_constructive_input",
-             "on_constructive_settings": "on_constructive_settings", "on_constructive_batch": "on_constructive_batch", "on_tidy_settings": "on_tidy_settings"}
+    pairs = {"NfpParams": "NfpParams", "NfpOptions": "NfpOptions", "NpParams": "NpParams",
+             "on_placement": "on_placement", "on_nest_options": "on_nest_options"}
     for name, mine in pairs.items():
         found = re.search(rf"struct {mine}\s*\{{([^}}]*)\}}", hpp)
         if not found:

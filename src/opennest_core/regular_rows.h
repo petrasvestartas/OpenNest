@@ -188,7 +188,7 @@ private:
                 if (Area(p) < 0) std::reverse(p.begin(), p.end());
                 Paths64 moved{p};
                 if (edge > 0) moved = InflatePaths(moved, (k ? edge : -edge) * scale_, JoinType::Round, EndType::Polygon, 2.0, 1e-4 * of.size_ * scale_);
-                for (Path64& m : moved) (k ? holes_ : outer_).push_back(std::move(m));
+                for (Path64& m : moved) (k ? holes_ : outer_).push_back(fewer(std::move(m), k > 0));
             }
         }
 
@@ -234,6 +234,19 @@ private:
         }
 
     private:
+        // An outline with many points, as a finely drawn round sheet has them, with about 100: never larger, a hole never
+        // smaller. The work grows with the points: 30 s for one filling at 1000 points, 0.2 s at 72.
+        Clipper2Lib::Path64 fewer(Clipper2Lib::Path64 ring, bool hole) const {
+            using namespace Clipper2Lib;
+            for (double tol = 2e-4 * rows_.size_ * scale_; ring.size() > 100 && tol < 6e-3 * rows_.size_ * scale_; tol *= 2) {
+                const Paths64 moved = InflatePaths({ring}, hole ? 1.05 * tol : -1.05 * tol, JoinType::Round, EndType::Polygon, 2.0, 0.25 * tol);
+                if (moved.size() != 1) break;
+                Path64 few = RamerDouglasPeucker(moved[0], tol);
+                if (few.size() <= 100 || tol > 3e-3 * rows_.size_ * scale_) return few;
+            }
+            return ring;
+        }
+
         struct Places { std::vector<Line> lines; double along = 0, up = 0; };       // borders of the places; reach of the part from its place
         const Places& places(double angle) {
             using namespace Clipper2Lib;
@@ -254,12 +267,15 @@ private:
             // its first point lies on the sheet, its border crosses no border, and it covers no hole
             const Point64 to(-std::llround(first.x * scale_), -std::llround(first.y * scale_));
             Paths64 free, taken;
+            std::vector<Paths64> covered;                    // by each hole; they have pockets, so one after another
             for (const Path64& p : outer_) {
                 free.push_back(TranslatePath(p, to.x, to.y));
                 const Paths64 band = MinkowskiSum(back, p, true);
                 taken.insert(taken.end(), band.begin(), band.end());
             }
             for (const Path64& p : holes_) {
+                Paths64 filled;
+                if (nest::clipfast::minkowskiFilled(p, back, filled)) { covered.push_back(std::move(filled)); continue; }
                 const Paths64 band = MinkowskiSum(back, p, true);
                 taken.insert(taken.end(), band.begin(), band.end());
                 taken.push_back(TranslatePath(p, to.x, to.y));
@@ -268,6 +284,7 @@ private:
                 taken.push_back(std::move(whole));
             }
             free = Difference(free, Union(taken, FillRule::NonZero), FillRule::NonZero);
+            for (const Paths64& p : covered) free = Difference(free, p, FillRule::NonZero);
             for (const Path64& p : free)
                 for (size_t k = 0; k < p.size(); k++) {
                     const Point64 &a = p[k], &b = p[(k + 1) % p.size()];

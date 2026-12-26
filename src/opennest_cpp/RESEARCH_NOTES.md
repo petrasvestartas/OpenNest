@@ -471,6 +471,7 @@ On rectangles the fixed rows were worse with mixed parts (up to -9.8 points), so
 - Fixed rows on 8 and 6 tenths of a sheet were never the best try on 15 jobs, so they went: the same layouts in up to 30 % less time. Then 7 new
   mixed jobs, run once: 0.0 to +6.2 in the median, mean +1.8, none worse. The two that lost are at -1.1 and -1.3 (2.111 had 18 % more time there;
   with equal generations they are not worse).
+- A round sheet of 1000 points took 30 s for one filling of rows. The free area now has at most about 100 points, always to the inside: 0.15 s.
 
 Parts in the holes of parts that lie in rows. The stage that fills holes made a part of its own of every different filling, so 40 equal frames came
 as many kinds of few copies and got no rows; and it compared lengths only, so a layout that saves height was refused. Now all copies of a frame

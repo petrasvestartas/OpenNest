@@ -202,6 +202,56 @@ namespace OpenNestCore
         public static extern int on_plates_parts(PlatesHandle plates, [Out] int[] groups, [Out] int[] twins, [Out] int[] ring_counts, [Out] int[] ring_sizes,
                                                    [Out] int[] ring_faces, [Out] int[] ring_loops, [Out] double[] xy, [Out] double[] group_thickness);
 
+        // ---- bodies with pockets, meshes and drawings, see FlatPlates.Body ----
+
+        public sealed class BodiesHandle : SafeHandle
+        {
+            private BodiesHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_bodies_destroy(handle); return true; }
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern BodiesHandle on_bodies_new();
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_bodies_destroy(IntPtr bodies);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_add(BodiesHandle bodies, int face_count, int[] face_kinds, int[] loop_counts, int[] loop_sizes, double[] loop_xyz,
+                                               int[] normal_counts, double[] normal_points, double[] normals, int edge_count, int[] edge_sizes, double[] edge_xyz);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_add_mesh(BodiesHandle bodies, int point_count, double[] xyz, int triangle_count, int[] corners, double tolerance);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_side_up(BodiesHandle bodies, int body, int flags, double[] point3, double[] normal3);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern PlatesHandle on_bodies_solve(BodiesHandle bodies, int[] kinds, double tolerance, double equal, int face_outline, double x, double y, double gap);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_counts(PlatesHandle plates, [Out] int[] out4);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_marks(PlatesHandle plates, [Out] int[] mark_counts, [Out] int[] sizes, [Out] int[] edges, [Out] double[] xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_sides(PlatesHandle plates, [Out] int[] flags, [Out] double[] normals, [Out] int[] loop_counts, [Out] int[] loop_sizes, [Out] double[] xyz);
+
+        // ---- drawings, see Prepare ----
+
+        public sealed class DrawingHandle : SafeHandle
+        {
+            public DrawingHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_drawing_destroy(handle); return true; }
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern DrawingHandle on_drawing_create(int piece_count, int[] kinds, int[] closed, int[] sizes, double[] xy, double tolerance, double gap, int keep_notes);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_drawing_destroy(IntPtr drawing);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern double on_drawing_dashes(DrawingHandle drawing);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_drawing_counts(DrawingHandle drawing, [Out] int[] out3);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_drawing_result(DrawingHandle drawing, [Out] int[] roles, [Out] int[] outlines, [Out] int[] sizes, [Out] int[] kinds, [Out] int[] sources,
+                                                   [Out] double[] xy6, [Out] int[] marks, [Out] double[] places);
+
         // ---- unrolling curved faces, see Unroll ----
 
         public sealed class UnrollHandle : SafeHandle
@@ -373,9 +423,8 @@ namespace OpenNestCore
         {
             public int struct_size, passes, pairs, reserved;
             public double gap, edge_gap, tolerance, work;
-            // `reserved` for the free places on_nest_tidy may fill with an order of the parts: 0 off, 1 loose, 2 strict.
-            // freeSheets: parts left out may also go to sheets nothing lies on (not when one sheet is to be filled).
-            public static int Fill(int inputOrder, bool freeSheets) { return inputOrder == 0 ? (freeSheets ? 14 : 6) : inputOrder == 1 ? 4 : 2; }
+            // `reserved` for the free places on_nest_tidy may fill.
+            public static int Fill(int inputOrder, bool freeSheets) { return on_tidy_fill(inputOrder, freeSheets ? 1 : 0); }
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -395,6 +444,61 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_pair_block(int ring_count, int[] ring_sizes, double[] xy, int rotations, double gap,
                                                int max_points, [Out] double[] out_xy, [Out] double[] out8);
+        // ---- a whole solve ----
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct NestOptions
+        {
+            public int struct_size, solver, rotations, order, use_holes, tidy, exact_fit, seed, generations, placement, mutation, population;
+            public int all_rotations, rounds, starts, poles, compact, fit, threads, mirror, layout_search, restarts;
+            public double seconds, spacing, margin;
+        }
+
+        // For a program that does not have the libraries nest_physics and nest_constructive next to nfp_nest.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Engines { public int struct_size, reserved; public IntPtr np_nest, np_cancel, np_last_quality, nc_solve, nc_cancel, nc_last_error; }
+
+        // struct_size has to be set before.
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_options_default(int solver, ref NestOptions options);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_solve(JobHandle job, ref NestOptions options);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_verdict(JobHandle job, out int overlaps, out int demoted);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Message { public int struct_size, code, number, count; public IntPtr text; }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_add_sheet_drawn(JobHandle job, int set, int ring_count, int[] ring_sizes, double[] xyz, int copies);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_add_part_drawn(JobHandle job, int batch, int ring_count, int[] ring_sizes, double[] xyz, int copies, int rotations, int rank);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_result_drawn(JobHandle job, int max_out, [Out] int[] out_part, [Out] int[] out_copy, [Out] int[] out_sheet, [Out] Placement[] out_at);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_sheets_drawn(JobHandle job, [Out] int[] out_counts, [Out] int[] out_ring_counts, [Out] int[] out_ring_sizes, [Out] double[] out_xyz, [Out] int[] out_problem);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_message(JobHandle job, int i, ref Message message);
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_set_engines(ref Engines engines);
+
+        // ---- rules of a solve ----
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern double on_sheet_distance(double spacing, double margin);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_tidy_fill(int input_order, int free_sheets);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, out NfpSettings settings);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern double on_exact_fit_seconds(double solver_seconds);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_constructive_params(ref ConstructiveSettings settings, double seconds, int seed, int threads,
+                                                        int layout_search, int restarts, out NestConstructive.Native.Parameters parameters);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_constructive_run_params(ref ConstructiveBatch run, double left, ref NestConstructive.Native.Parameters parameters);
+
         // report: IntPtr.Zero, or room for a TidyReport
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_tidy(JobHandle job, ref TidySettings settings, int rotations, IntPtr report);

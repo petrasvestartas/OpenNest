@@ -46,6 +46,22 @@ public:
     void add_sheet(SheetEntry sheet);
     void add_group(GroupEntry group);
 
+    // Every step of a nest, with any of the solvers, for all batches (nest_solve.cpp). Can be called again.
+    void solve(const on_nest_options& options);
+    struct Verdict { int overlaps = 0, demoted = 0; };    // np_last_quality, for all batches
+    Verdict verdict;
+
+    // Sheets and parts as drawn; solve() grows and shrinks them for the spacing and the margin. Return the number of the first
+    // sheet, of the part. copies of a sheet: 0 = as many as needed.
+    int add_drawn_sheet(SheetEntry sheet, int copies);
+    int add_drawn_part(GroupEntry part);
+    bool drawn() const { return !drawn_sheets.empty() || !drawn_parts.empty(); }
+    struct DrawnResult { std::vector<Instance> parts; std::vector<SheetEntry> sheets; };    // sheet of a part: its place in `sheets`
+    DrawnResult drawn_result() const;
+    std::vector<int> problems;                            // of the sheets as given, see sheet_problem
+    struct Message { int code, number, count; std::string text; };
+    std::vector<Message> messages;                        // of the last solve()
+
     int  solve_nfp(const on_nfp_settings& settings);
     void stop();
     bool progress(int& batch, int& attempt, long long& generation, double& fitness);
@@ -59,7 +75,7 @@ public:
     // After set_result: when the batch has copies without a sheet, or uses more sheets than the area of its parts asks
     // for, the NFP engine nests it with these settings (its exact-fit searches included). That result replaces the
     // given one only with more copies placed or, with as many, fewer sheets. True when it was taken.
-    // seconds > 0: the search ends after that time. Not after stop().
+    // seconds > 0: a fixed amount of work ends the search, or that time. Not after stop().
     bool exact_fit(int batch, const on_nfp_settings& settings, double seconds);
     void assemble();
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
@@ -88,6 +104,14 @@ public:
     std::string error;
 
 private:
+    // One complete solve: engine, exact fit, result, finish. It leaves instances, used and verdict, and begins with nothing
+    // of the solve before, so solve() may run it several times and keep the best.
+    void solve_once(const on_nest_options& options);
+    void use_drawn(const on_nest_options& options);       // makes sheets and groups of the drawn ones
+    void tell();                                          // writes the messages
+    void run_collision(int batch, const on_nest_options& options);
+    void run_constructive(int batch, const on_nest_options& options);
+
     struct NfpRun {                    // one batch as nfp_nest sees it
         std::vector<int> order;        // group of every engine part
         std::vector<int> sheets;       // sheets[] index of every engine sheet
@@ -105,11 +129,16 @@ private:
                                    const std::vector<int>& part) const;
     void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset);
     // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
-    std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0);
+    std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0, int work = 0);
 
     std::vector<SheetEntry> sheets;
     std::vector<GroupEntry> groups;
     int batches = 0, sheet_sets = 0;
+
+    std::vector<SheetEntry> drawn_sheets, all_sheets;     // as given, then with copies in their places; spare: as many as needed
+    std::vector<GroupEntry> drawn_parts;
+    double sheet_edge = 0;                                // what was taken off at their edges
+    std::vector<int> sheet_numbers;                       // place in all_sheets, of every sheet the solvers get
 
     std::vector<Instance> instances;
     std::vector<SheetRef> used;
@@ -117,10 +146,19 @@ private:
     double best_fitness = 0.0;
 
     std::atomic<bool> stop_requested{false};
-    std::mutex live_mutex;             // guards the four below
-    bool running = false;
+    std::mutex live_mutex;             // guards the five below
+    void (*cancel_engine)() = nullptr; // of the Collision or Constructive solve that runs
+    bool running = false;              // the NFP engine
     int live_batch = 0, live_attempt = 0;
     NfpRun live_run;
+
+    // While it lives, stop() cancels this engine, and never the solve of another job.
+    struct Running {
+        Running(NestJob& of, void (*cancel)()) : job(of) { set(cancel); }
+        ~Running() { set(nullptr); }
+        void set(void (*cancel)()) { std::lock_guard<std::mutex> lock(job.live_mutex); job.cancel_engine = cancel; }
+        NestJob& job;
+    };
 
     struct EngineResult { std::vector<Instance> parts; int sheets_used; bool given; };
     std::vector<EngineResult> engine_results;
@@ -141,6 +179,9 @@ private:
     int keep_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored);
     std::vector<Runs> runs;
 };
+
+// The options every interface starts from.
+on_nest_options default_options(int solver);
 
 // Gives every branch with at least one group a batch number and every group its place within the batch.
 // Returns the number of batches, or 0 when there are fewer than two and one common nest is meant.

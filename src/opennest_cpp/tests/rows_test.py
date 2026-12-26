@@ -9,6 +9,7 @@ import ctypes as C
 import math
 import random
 import sys
+import time
 
 from strict_order_test import job, placed, rect, solve, unsound
 
@@ -47,6 +48,17 @@ def main():
     alone, both = (run(parts, sheet, spacing=3, sheetSpacing=3) for parts in ([frame], [frame, small]))
     check(both["rc"] == 80 and reach(frame, both) <= reach(frame, alone) + 1e-6,
           f"40 triangles reach {reach(frame, alone):.0f}, with a small part in each {reach(frame, both):.0f}")
+    # A round sheet drawn with 1000 points: the rows stay on it and take no more than some times the work of one with 72.
+    work, over = [], dict(spacing=3, sheetSpacing=3, rotations=8)
+    for points in (72, 1000):
+        turn = [2 * math.pi * i / points for i in range(points)]
+        sheets, parts = [dict(outer=[(520 + 520 * math.cos(t), 520 + 520 * math.sin(t)) for t in turn])] * 3, [dict(outer=L, qty=40)]
+        start = time.process_time()
+        r = run(parts, sheets, **over)
+        work.append(time.process_time() - start)
+        found = unsound(parts, sheets, r, dict(over, seed=0))
+        check(r["rc"] == 40 and not found, f"40 L on a round sheet of {points} points: {used(r)} sheet(s) {found[:2]}")
+    check(work[1] < 12 * work[0], f"1000 points take {work[1] / work[0]:.1f} times the work of 72")
     bad = []
     for k in range(60):
         rng = random.Random(f"rows {k}")

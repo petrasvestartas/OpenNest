@@ -208,7 +208,7 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     }
     if (!nfp) return nullptr;
     key.nfp = {nfp};
-    window.db->insert(key);
+    if (window.db->insert(key)) Work += static_cast<long long>(A.length()) * B.length();     // once, whoever came first
     // return the cached instance (another thread may have inserted first: identical content)
     hit = window.db->find(key);
     return hit.empty() ? nfp : hit.front();
@@ -695,12 +695,12 @@ bool dbCache::has(const DbCacheKey& obj) {
     return window->nfpCache.count(key) > 0;
 }
 
-void dbCache::insert(const DbCacheKey& obj, bool inner) {
+bool dbCache::insert(const DbCacheKey& obj, bool inner) {
     auto key = getKey(obj);
     std::unique_lock<std::shared_mutex> lock(lockobj);
-    if (!window->nfpCache.count(key)) {
-        window->nfpCache[key] = NfpWorker::cloneNfp(obj.nfp, inner);
-    }
+    if (window->nfpCache.count(key)) return false;
+    window->nfpCache[key] = NfpWorker::cloneNfp(obj.nfp, inner);
+    return true;
 }
 
 std::vector<std::shared_ptr<NFP>> dbCache::find(const DbCacheKey& obj, bool inner) {

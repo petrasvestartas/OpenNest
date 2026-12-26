@@ -104,6 +104,8 @@ bool NfpWorker::EnableCaches = true;
 bool NfpWorker::UseParallel = false;
 std::atomic<bool> NfpWorker::Abort{false};
 std::atomic<long long> NfpWorker::DeadlineSteadyMs{0};
+std::atomic<long long> NfpWorker::Work{0};
+std::atomic<long long> NfpWorker::LayoutWork{0};
 
 int NfpWorker::maxThreads() {
     // One cap for every thread fan-out of the engine. NFP_THREADS (>0) limits it, e.g. on a shared

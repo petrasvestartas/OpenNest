@@ -54,6 +54,22 @@ std::vector<double> blockOutline(const std::vector<double>& ring, const std::vec
     return {};
 }
 
+// What the rows cost, as NfpWorker::Work (about a microsecond each), so that a limit by work holds for them too. Measured:
+// the preparation grows with the square of the points, a filled sheet takes half a second when any angle is tried.
+void countRows(int points) { NfpWorker::Work += 5LL * points * points; }
+on_core::RowLayout filled(on_core::RegularRows& rows, bool any_angle, double length, double height, int count, bool upwards) {
+    NfpWorker::Work += any_angle ? 500000 : 10000;
+    return rows.fill(length, height, count, upwards);
+}
+// On another sheet the points of the part times those of the sheet count, of which an outline keeps about 100.
+on_core::RowLayout filled(on_core::RegularRows& rows, bool any_angle, const std::vector<std::vector<double>>& sheet, int part_points,
+                          double edge, int count, bool upwards) {
+    long long points = 0;
+    for (const auto& ring : sheet) points += std::min<long long>(100, static_cast<long long>(ring.size()) / 2);
+    NfpWorker::Work += (any_angle ? 10 : 1) * (10000 + 30 * std::min(60, part_points) * points);
+    return rows.fill(sheet, edge, count, upwards);
+}
+
 } // namespace
 
 // The job as it is, then the job with blocks on top of it with a third of the generations, and the better layout.
@@ -94,8 +110,8 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
     NfpOptions inner = fullOptions(options);
     inner.blocks = 0;
     inner.tidy = 0;
-    const auto started = std::chrono::steady_clock::now();
-    const auto spent = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
+    const double started = seconds();
+    const auto spent = [&] { return seconds() - started; };
     const bool timed = params->timeBudgetSecs > 0;
     const int rc_a = solve(job, params, &inner, out);
     if (rc_a < 0 || g_cancel.load()) return rc_a;
@@ -279,6 +295,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
         }
     }
     std::vector<std::optional<on_core::RegularRows>> repeats(job.part_count);
+    const auto any_angle = [&](int i) { return !(job.part_rotations && job.part_rotations[i] > 0) && params->rotations > 1; };
     int many = 0;
     for (int i = 0; i < job.part_count; i++) {
         if (timed && spent() > 0.9 * params->timeBudgetSecs) return rc;
@@ -287,7 +304,8 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
         const Extent box = boxOf(outlines[i].data(), job.part_vertex_counts[i]);
         if (box.area > 0.999 * box.width * box.height) continue;
         if (box.area * job.part_quantities[i] < kCover * first_area * std::min(1.0, usual.used())) continue;
-        repeats[i].emplace(outlines[i], own > 0 ? own : std::max(1, params->rotations), own <= 0 && params->rotations > 1, params->spacing);
+        countRows(job.part_vertex_counts[i]);
+        repeats[i].emplace(outlines[i], own > 0 ? own : std::max(1, params->rotations), any_angle(i), params->spacing);
         if (repeats[i]->ok()) many++; else repeats[i].reset();
     }
     if (many == 0) return rc;
@@ -316,7 +334,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
                     if (g_cancel.load() || (timed && spent() > 0.9 * params->timeBudgetSecs)) return rc;
                     const int left = job.part_quantities[i] - laid[i];
                     if (left < 4 || here == 2) continue;
-                    on_core::RowLayout found = repeats[i]->fill(rest[s], params->sheetSpacing, left, upwards);
+                    on_core::RowLayout found = filled(*repeats[i], any_angle(i), rest[s], job.part_vertex_counts[i], params->sheetSpacing, left, upwards);
                     if (found.seats.size() < 4) continue;
                     for (const auto& seat : found.seats) {
                         const int to = first[i] + laid[i]++;
@@ -382,11 +400,14 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
     const double length = (boxes[0].width - 2 * params->sheetSpacing) * (1 - 1e-6), height = (boxes[0].height - 2 * params->sheetSpacing) * (1 - 1e-6);
     std::vector<on_core::RowLayout> full(job.part_count);    // as many copies as a sheet takes
     const auto block = [&](int i, int count, bool upwards) {
-        return rectangles ? repeats[i]->fill(length, height, count, upwards) : repeats[i]->fill(sheets[0], params->sheetSpacing, count, upwards);
+        return rectangles ? filled(*repeats[i], any_angle(i), length, height, count, upwards) : filled(*repeats[i], any_angle(i), sheets[0], job.part_vertex_counts[i], params->sheetSpacing, count, upwards);
     };
     for (int upwards = 0; upwards < 2; upwards++) {
         for (int i = 0; i < job.part_count; i++)
-            if (repeats[i]) full[i] = block(i, job.part_quantities[i], upwards);
+            if (repeats[i]) {
+                if (timed && spent() > 0.9 * params->timeBudgetSecs) return rc;
+                full[i] = block(i, job.part_quantities[i], upwards);
+            }
         for (int parts_of_ten : {0, 10, 8, 6}) {              // 0: whole sheets, and the rest as a block too
             if (g_cancel.load() || (timed && spent() > 0.9 * params->timeBudgetSecs)) return rc;
             Offer rows;

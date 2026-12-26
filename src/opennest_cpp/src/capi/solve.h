@@ -8,9 +8,11 @@
 #pragma once
 
 #include "capi/nfp_nest_capi.h"
+#include "NfpWorker.h"
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
@@ -59,6 +61,17 @@ inline bool g_quiet = false;                  // true while the job with blocks 
                                        // so the live preview keeps the layout before it
 inline bool g_inStage = false;                // true while simplifiedSearch runs its two solves
 inline bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
+
+inline long long g_hardEnd = -1;              // NfpOptions::workLimit: end by the clock in ms, 0 = none. -1 = limits are times
+
+// Seconds for the limits of a call: of the clock or, with workLimit, a million steps of work each.
+inline long long clockMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+inline double seconds() {
+    if (g_hardEnd >= 0) return 1e-6 * static_cast<double>(nest::NfpWorker::Work.load());
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 inline thread_local bool g_inHoles = false;   // true while the stage for the holes of parts runs its searches
 

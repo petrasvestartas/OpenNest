@@ -181,7 +181,7 @@ namespace nest_rhino_lib
             var parts = plates.Parts.Where(p => p.Group == group).ToList();
             GeometryBase Flat(GeometryBase mark, Transform move) { var copy = mark.Duplicate(); copy.Transform(move); return copy; }
             var geometry = geo_to_nest_geo(parts.Select(p => p.Rings).ToList(), parts.Select(p => p.Solids.Length).ToList(), null,
-                parts.Select(p => marks == null ? new GeometryBase[0] : marks[p.Solids[0]].Select(m => Flat(m, p.Moves[0])).ToArray()).ToList(),
+                parts.Select(p => (marks == null ? new GeometryBase[0] : marks[p.Solids[0]].Select(m => Flat(m, p.Moves[0]))).Concat(p.Engravings).ToArray()).ToList(),
                 rotations: new List<int> { rotations });
             geometry.by_thickness = true;
             if (offset != 0) geometry.offset_nesting_boundary(offset);

@@ -8,12 +8,23 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- New: component Prepare (Grasshopper 1 and 2) and Rhino command OpenNestPrepare. Solids, meshes, surfaces, blocks and drawings become
+  nesting parts: laid flat, pockets as engravings, small gaps closed, double lines removed, and marks where something needs a look.
+  In drawings the frame and title block of the paper, pointer lines and centre marks are left out; Keep Notes keeps them.
+- C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
+  functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
 - OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more), alone or with a half turn between two copies, on
   sheets of any shape and with holes, and keeps them only where the layout gets better. Only for parts that cover a quarter of a sheet or more,
   not with a given order of parts. Such jobs take up to four times as long, most about twice.
 - OpenNest2: parts with other parts in their holes are laid in rows and pairs like solid ones, and a layout with filled holes is no longer
   refused when it saves height instead of length.
 - OpenNestConstructive starts its search from regular rows too when a job has many equal parts, within the same time limit.
+- C API: `on_nest_add_sheet_drawn` and `on_nest_add_part_drawn` take sheets and parts as drawn, `on_nest_options` has `spacing` and `margin`;
+  `on_nest_message` says what a user should know, for example that a sheet was too small (core version 19).
+- Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
+- Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
+  OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and can take a second longer.
+- C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
