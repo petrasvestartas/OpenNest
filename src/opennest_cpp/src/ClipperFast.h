@@ -70,8 +70,9 @@ inline bool simpleOutline(Path64& p, bool& convex) {
     return true;
 }
 
-/// The convolution of two outlines from simpleOutline, as closed lines.
-inline Paths64 convolution(const Path64& A, const Path64& B) {
+/// The convolution of two outlines from simpleOutline, as closed lines. With `dense`: when a union of the lines would be
+/// slow, for outlines that are notches all over, only their number is put there and nothing returned.
+inline Paths64 convolution(const Path64& A, const Path64& B, size_t* dense = nullptr) {
     const size_t n = A.size(), m = B.size();
     // All edges in the order of their directions. Of equal directions those of A come second.
     std::vector<Point64> dir(n + m);
@@ -116,6 +117,12 @@ inline Paths64 convolution(const Path64& A, const Path64& B) {
     };
     turns(m, n, 0, [&](size_t j, size_t i) { return Line(i * m + j, (i + 1) % n * m + j); });
     turns(n, 0, 1, [&](size_t i, size_t e) { return Line(i * m + (e - n), i * m + (e - n + 1) % m); });
+    if (dense) {        // the union walks over all lines at a height for each of their ends
+        double climb = 0;
+        for (const Line& l : lines) climb += std::fabs(static_cast<double>(A[l.first / m].y + B[l.first % m].y - A[l.second / m].y - B[l.second % m].y));
+        const double height = static_cast<double>(Clipper2Lib::GetBounds(A).Height() + Clipper2Lib::GetBounds(B).Height());
+        if (climb / height * static_cast<double>(lines.size()) > 1e6) { *dense = lines.size(); return {}; }
+    }
     std::sort(lines.begin(), lines.end());
     // As many lines leave a pair as arrive: follow them until each is used
     Paths64 loops;
@@ -254,11 +261,10 @@ inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
         addVertexSumsOnBoundary(sum, A, B);
         return true;
     }
-    const Paths64 loops = convolution(A, B);
-    size_t lines = 0;
-    for (const Path64& loop : loops) lines += loop.size();
-    Paths64 out;                                    // outlines that are notches all over cross themselves too often
-    if (lines < 6000 || !sumOfPieces(A, B, lines, out)) out = Clipper2Lib::Union(loops, Clipper2Lib::FillRule::NonZero);
+    size_t dense = 0;
+    Paths64 out = convolution(A, B, &dense);
+    if (dense == 0) out = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
+    else if (!sumOfPieces(A, B, dense, out)) out = Clipper2Lib::Union(convolution(A, B), Clipper2Lib::FillRule::NonZero);
     addVertexSumsOnBoundary(out, A, B);
     sum = std::move(out);
     return true;
