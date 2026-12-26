@@ -10,6 +10,7 @@
 #include "capi/nfp_nest_capi.h"
 #include "NfpStore.h"
 #include "NfpWorker.h"
+#include "../../../opennest_core/layout_value.h"
 
 #include <algorithm>
 #include <atomic>
@@ -80,13 +81,14 @@ inline thread_local bool g_inStage = false;                // true while simplif
 inline thread_local bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
 
 inline thread_local long long g_hardEnd = -1;              // NfpOptions::workLimit: end by the clock in ms, 0 = none. -1 = limits are times
+inline thread_local long long g_workBegan = 0;             // NfpWorker::Work when that call began: every solve computes with the same numbers
 
 // Seconds for the limits of a call: of the clock or, with workLimit, a million steps of work each.
 inline long long clockMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 inline double seconds() {
-    if (g_hardEnd >= 0) return 1e-6 * static_cast<double>(nest::NfpWorker::Work.load());
+    if (g_hardEnd >= 0) return 1e-6 * static_cast<double>(nest::NfpWorker::Work.load() - g_workBegan);
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
@@ -130,6 +132,56 @@ struct Layout {
     int* n_sheets;
     double* fitness;
 };
+
+inline constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
+
+struct Extent { double width, height, area; };
+inline Extent boxOf(const double* ring, int n) {
+    double x0 = ring[0], x1 = x0, y0 = ring[1], y1 = y0, twice = 0;
+    for (int k = 0, j = n - 1; k < n; j = k++) {
+        twice += ring[2 * j] * ring[2 * k + 1] - ring[2 * k] * ring[2 * j + 1];
+        x0 = std::min(x0, ring[2 * k]); x1 = std::max(x1, ring[2 * k]);
+        y0 = std::min(y0, ring[2 * k + 1]); y1 = std::max(y1, ring[2 * k + 1]);
+    }
+    return {x1 - x0, y1 - y0, std::fabs(0.5 * twice)};
+}
+
+// The value of a layout, how many sheets it uses, and the same with the emptiest one counted up to its best straight cut.
+struct Worth : on_core::LayoutValue { int sheets = 0; double used = 0; };
+inline Worth worth(const Job& job, const double* tx, const double* ty, const double* angle, const int* sheet) {
+    struct Load { double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; };       // from the lowest corner of the box of the sheet
+    Worth r;
+    std::vector<Load> loads(job.sheet_count);
+    const double* ring = job.part_xy;
+    for (int i = 0, k = 0; i < job.part_count; ring += 2 * job.part_vertex_counts[i], i++)
+        for (int c = 0; c < job.part_quantities[i]; c++, k++) {
+            if (sheet[k] < 0) { r.left++; continue; }
+            Load& on = loads[sheet[k]];
+            const double co = std::cos(angle[k] * kRadPerDegree), si = std::sin(angle[k] * kRadPerDegree);
+            for (int v = 0; v < job.part_vertex_counts[i]; v++) {
+                const double x = co * ring[2 * v] - si * ring[2 * v + 1] + tx[k], y = si * ring[2 * v] + co * ring[2 * v + 1] + ty[k];
+                on.x0 = std::min(on.x0, x); on.x1 = std::max(on.x1, x);
+                on.y0 = std::min(on.y0, y); on.y1 = std::max(on.y1, y);
+            }
+        }
+    double most = 0;
+    const double *outline = job.sheet_xy, *hole = job.sheet_hole_xy;
+    const int* hole_size = job.sheet_hole_vertex_counts;
+    for (int s = 0; s < job.sheet_count; outline += 2 * job.sheet_vertex_counts[s], s++) {
+        const Extent box = boxOf(outline, job.sheet_vertex_counts[s]);
+        double area = box.area;
+        for (int h = 0; job.sheet_hole_counts && h < job.sheet_hole_counts[s]; hole += 2 * *hole_size++, h++) area -= boxOf(hole, *hole_size).area;
+        const Load& on = loads[s];
+        if (on.x1 < on.x0) continue;
+        const double free = std::max({0.0, on.x0 / box.width, 1 - on.x1 / box.width, on.y0 / box.height, 1 - on.y1 / box.height});
+        r.area += area;
+        r.rest = std::max(r.rest, area * free);
+        most = std::max(most, free);
+        r.sheets++;
+    }
+    r.used = r.sheets - most;
+    return r;
+}
 
 // nfp_nest_ex without its bookkeeping per call (nfp_nest_capi.cpp): the stages call it for the searches they run
 // within themselves.
@@ -175,7 +227,6 @@ struct Quiet {
 // What a stage returns when it has nothing to do for this job: the caller goes on as if the option were off.
 inline constexpr int kStageSkipped = -2;
 
-inline constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
 
 // The smallest width of a ring: the least distance between two parallel lines that hold it. It does not change when
 // the ring is turned, and what lies inside another ring is never wider than that ring: a sure test for "cannot fit".

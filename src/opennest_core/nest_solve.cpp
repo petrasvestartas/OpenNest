@@ -331,7 +331,7 @@ void NestJob::try_attempts(const std::vector<Attempt>& plan, double seconds, con
     const size_t at_once = seconds > 0 ? 1 : attempts_at_once();
     for (size_t a = 0, end; a < plan.size(); a = end) {
         const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
-        const double left = seconds > 0 ? seconds - spent.count() : 0.0;
+        const double left = seconds > 0 ? std::max(1e-3, seconds - spent.count()) : 0.0;      // 0 would be no limit
         if (a > 0 && (stop_requested || (seconds > 0 && left < 0.05 * seconds))) break;
         // the attempts that go on with the better order of the sheets wait until it is known
         bool open = plan[a].sheets == SheetOrder::largest_first;

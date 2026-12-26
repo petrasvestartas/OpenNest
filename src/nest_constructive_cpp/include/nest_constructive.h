@@ -36,6 +36,7 @@ typedef struct NcParams {
           2048  strip along x: positions column by column, the used length along x is the measure
           4096  strip along y (2048 and 4096 together are rejected)
           8192  layout search: a local search over whole layouts in the last three quarters of time_limit
+                (many equal parts are tried in regular rows first; not on a strip or with an order)
           16384 aligned rotations: a part drawn tilted also gets the uniform rotations that start where its
                 minimum-area bounding rectangle is axis-parallel (explicit angle lists are not changed)
           32768 one-sided NFP proxies: the simplified outline leaves the exact one to the outside only,

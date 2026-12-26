@@ -108,6 +108,7 @@ std::atomic<long long> NfpWorker::Work{0};
 std::atomic<long long> NfpWorker::LayoutWork{0};
 std::atomic<long long> NfpWorker::WorkEnd{0};
 std::atomic<long long> NfpWorker::LayoutEnd{0};
+std::atomic<bool> NfpWorker::CountsWork{false};
 std::atomic<bool> NfpWorker::ClockEnded{false};
 
 int NfpWorker::maxThreads() {
@@ -132,7 +133,7 @@ bool NfpWorker::aborted() {
     long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
                         std::chrono::steady_clock::now().time_since_epoch()).count();
     if (now < dl) return false;
-    if (WorkEnd.load(std::memory_order_relaxed) > 0) ClockEnded = true;
+    if (CountsWork.load(std::memory_order_relaxed)) ClockEnded = true;
     return true;
 }
 

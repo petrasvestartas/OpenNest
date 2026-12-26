@@ -98,6 +98,7 @@ public:
     static std::atomic<long long> LayoutWork;      // a layout that takes more is given up; 0 = no limit
     static std::atomic<long long> WorkEnd;         // at so much Work a generation begins no further layout; 0 = no limit
     static std::atomic<long long> LayoutEnd;       // the same for a layout computed alone: it is given up there, pairs included
+    static std::atomic<bool> CountsWork;           // the call is limited by work, so the deadline is only its end by the clock
     static std::atomic<bool> ClockEnded;           // the deadline came before the limit by work: the layout depends on the computer
     static std::atomic<long long> ProfNs[8];   // NFP_PROFILE section timers (ns)
     // NFP_PROFILE work counters (see ProfCounter). Timers and counters cost one branch when the

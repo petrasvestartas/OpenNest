@@ -429,6 +429,22 @@ int main() {
             p.parts={rectangle(3,3),rectangle(9.5,6),rectangle(9,9)};p.quantities={2,1,1};
             require(sheets(2)==std::vector<int>{0,0,0,1},"strict order closed a sheet with room");
         }
+        {
+            // Regular rows: a sheet takes more U in rows of a part and its half turn than the constructions place, beside a
+            // keep-out too. A part that may not turn stays as it is, and few copies get no rows.
+            Problem p;p.width=1000;p.height=700;p.parts={{{{0,0},{163,0},{163,113},{127,113},{127,31},{36,31},{36,113},{0,113}},{}},rectangle(90,40)};
+            p.quantities={60,4};
+            auto c=cfg();c.max_sheets=1;c.restarts=1;c.rotations=4;c.scan_step=33;c.beam_width=1;c.branch_parts=1;
+            const auto placed=[&](bool rows){c.rows=rows;auto r=solve(p,c,cancel);verify(p,c,r);return static_cast<int>(r.placements.size());};
+            const int plain=placed(false),rows=placed(true);
+            require(rows>plain,"no gain from regular rows");
+            auto again=solve(p,c,cancel);require(static_cast<int>(again.placements.size())==rows,"rows are not repeatable");
+            p.defects={{{{400,300},{500,300},{500,380},{400,380}},{}}};
+            require(placed(true)>=placed(false),"rows beside a keep-out");
+            p.angles={{0},{0}};
+            c.rows=true;auto upright=solve(p,c,cancel);verify(p,c,upright);
+            for(const auto& v:upright.placements)require(v.variant==0||v.part==1,"a part that may not turn was turned");
+        }
         std::cout<<"constructive search contracts passed\n";
     } catch(const std::exception& e) { std::cerr<<e.what()<<"\n";return 1; }
 }

@@ -10,6 +10,7 @@ import math
 import os
 import sys
 
+from shapely import intersection
 from shapely.geometry import Polygon
 
 core, engine = C.CDLL(sys.argv[1]), C.CDLL(sys.argv[2])
@@ -136,7 +137,8 @@ def check(placed, used):
             assert all(shape.intersection(u).area < 1e-3 for u in used), "a left out part lies on a sheet"
             continue
         assert shape.difference(used[s].buffer(1e-3)).area < 1e-9, "a part leaves its sheet"
-        assert all(shape.intersection(q[2]).area < 1e-2 for q in placed[:i] if q[1] == s), "two parts overlap"
+        # on a grid: without one GEOS 3.14 gives the whole area of a part for some pairs that share an edge
+        assert all(intersection(shape, q[2], grid_size=1e-7).area < 1e-2 for q in placed[:i] if q[1] == s), "two parts overlap"
 
 
 def on_steps(turn, n):

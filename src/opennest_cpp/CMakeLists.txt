@@ -8,6 +8,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # library on Linux (ld: "final link failed: bad value" otherwise). No-op on MSVC; harmless on macOS.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# GCC on Linux shares inline variables between all libraries of a process: two versions of the engine in one program, as in the
+# tests against an older version, then wrote into each other's state and crashed.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND NOT WIN32)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-gnu-unique>)
+endif()
+
 # Static-link the MSVC runtime across ALL targets so nfp_nest.dll is self-contained
 # (the Rhino/.gha host then needs no extra VC++ redistributable). CMP0091 (NEW by
 # default on CMake >= 3.15) makes this property authoritative.

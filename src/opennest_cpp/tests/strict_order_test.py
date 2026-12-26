@@ -271,9 +271,31 @@ def not_worse(parts, sheets, old, new, over):
     return True
 
 
+def value(parts, sheets, r):
+    """What on_core::better compares, lower is better: parts left out, area of the sheets in use, the largest rest behind a straight cut."""
+    which, box, area, rest = [i for i, p in enumerate(parts) for _ in range(p["qty"])], {}, 0, 0
+    for k, s in enumerate(r["sheet"]):
+        if s >= 0:
+            b, c = placed(parts[which[k]], r["at"][k]).bounds, box.get(s, (1e9, 1e9, -1e9, -1e9))
+            box[s] = (min(b[0], c[0]), min(b[1], c[1]), max(b[2], c[2]), max(b[3], c[3]))
+    for s, (x0, y0, x1, y1) in box.items():
+        outer = Polygon(sheets[s]["outer"])
+        u0, v0, u1, v1 = outer.bounds
+        net = outer.area - sum(Polygon(h).area for h in sheets[s].get("holes", []))
+        area += net
+        rest = max(rest, net * max(0, (x0 - u0) / (u1 - u0), (u1 - x1) / (u1 - u0), (y0 - v0) / (v1 - v0), (v1 - y1) / (v1 - v0)))
+    return len(r["sheet"]) - r["rc"], round(area, 1), -round(rest, 1)
+
+
 def test_base(lib, base, count):
     for order, word in ((0, "off"), (1, "loose")):
-        bad, other = [], 0
+        bad, other, better = [], 0, 0
+
+        def chosen_better(parts, sheets, options, over):
+            """Pairs or not: the largest rest on any sheet decides since 2.111, before the tidy finish, and without pairs all is as before."""
+            new, old = ([solve(l, parts, sheets, 0, {**options, **o}, **over) for o in (dict(tidy=0), dict(blocks=0))] for l in (lib, base))
+            return new[1] == old[1] and value(parts, sheets, new[0]) < value(parts, sheets, old[0])
+
         for kind in KINDS:
             for k in range(count):
                 rng = random.Random(f"{kind} {k}")
@@ -289,9 +311,11 @@ def test_base(lib, base, count):
                     continue
                 if order == 0 and any(p.get("holes") for p in parts) and not_worse(parts, sheets, old, new, over):
                     other += 1
+                elif order == 0 and options.get("blocks") and chosen_better(parts, sheets, options, over):
+                    better += 1
                 else:
                     bad.append(f"{kind} {k}")
-        check(not bad, f"{word}: up to {count * len(KINDS)} layouts as in the base" + (f" ({other} with parts in holes differ and are not worse)" if other else "")
+        check(not bad, f"{word}: up to {count * len(KINDS)} layouts as in the base" + (f" ({other} with parts in holes differ and are not worse)" if other else "") + (f" ({better} where the choice of pairs is better)" if better else "")
               + (f"; not {bad}" if bad else ""))
 
 

@@ -149,13 +149,14 @@ NFP_API int nfp_nest_ex(
     } call;
     // with workLimit every limit inside the call is work, and the time of the caller only the end by the clock
     struct Counted {
-        long long before = g_hardEnd;
-        ~Counted() { g_hardEnd = before; }
+        long long before = g_hardEnd, began = g_workBegan;
+        ~Counted() { g_hardEnd = before; g_workBegan = began; }
     } counted;
     NfpParams limited;
     if (params && NFP_HAS_OPTION(options, workLimit) && options->workLimit > 0) {
         limited = *params;
         g_hardEnd = params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
+        g_workBegan = nest::NfpWorker::Work;
         limited.timeBudgetSecs = 1e-3 * options->workLimit;
         params = &limited;
     }

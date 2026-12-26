@@ -6,6 +6,7 @@
 #include "search_extensions.hpp"
 #include "layout_search.hpp"
 #include "ordered_search.hpp"
+#include "row_starts.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -345,6 +346,25 @@ struct Search {
             if (state.placed.size() == static_cast<std::size_t>(requested)) break;
         }
     }
+    // Whole layouts whose sheets start with regular rows of the parts of which there are many: a full sheet of rows, 8 and 6
+    // tenths of one, along both sides. The other parts, and the copies that are left, go around them.
+    void construct_rows() {
+        detail::RowStarts rows(problem, config, geometry, quantities);
+        for (int tenths : {10, 8, 6})
+            for (const bool upwards : {false, true}) {
+                if (!rows.any() || stop()) return;
+                State state; state.used.assign(quantities.size(), 0);
+                for (int sheet = 0; sheet < config.max_sheets && !stop(); ++sheet) {
+                    const std::size_t before = state.placed.size();
+                    rows.lay(state.placed, state.used, sheet, tenths, upwards);
+                    state.blocked.assign(quantities.size(), 0);
+                    state = complete_greedily(std::move(state), sheet);
+                    if (state.placed.size() == before) break;
+                    publish(state);
+                    if (state.placed.size() == static_cast<std::size_t>(requested)) break;
+                }
+            }
+    }
     void compact(State& state, int immutable_sheets) {
         if (state.placed.empty() || stop()) return;
         int last = 0;
@@ -644,6 +664,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                 if (config.priority_feedback > 0) { std::lock_guard<std::mutex> lock(best_mutex); search.blame = blame; }
                 search.initialize_rank();
                 if (config.quick_start && iteration == 0) search.construct_quickly(show_quick);
+                if (config.rows && iteration == 0) search.construct_rows();
                 search.publish_prefix=publish_prefix;
                 State seed; seed.used.assign(quantities.size(), 0);
                 int first_sheet = 0;

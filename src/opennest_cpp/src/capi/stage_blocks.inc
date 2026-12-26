@@ -15,35 +15,13 @@ using namespace nest;
 
 namespace {
 
-struct Extent { double width, height, area; };
-Extent boxOf(const double* ring, int n) {
-    double x0 = ring[0], x1 = x0, y0 = ring[1], y1 = y0, twice = 0;
-    for (int k = 0, j = n - 1; k < n; j = k++) {
-        twice += ring[2 * j] * ring[2 * k + 1] - ring[2 * k] * ring[2 * j + 1];
-        x0 = std::min(x0, ring[2 * k]); x1 = std::max(x1, ring[2 * k]);
-        y0 = std::min(y0, ring[2 * k + 1]); y1 = std::max(y1, ring[2 * k + 1]);
-    }
-    return {x1 - x0, y1 - y0, std::fabs(0.5 * twice)};
-}
-
 // The outline of a block: the copies of `ring` at their seats as one solid part. Gaps between them that are narrow
 // against the part are closed. Empty when they do not hang together. Never smaller than the copies, never larger than
 // their box.
 std::vector<double> blockOutline(const std::vector<double>& ring, const std::vector<on_core::RowSeat>& seats, double gap) {
     using namespace Clipper2Lib;
-    double size = 0, reach = 0;
-    for (size_t v = 0; v + 1 < ring.size(); v += 2) size = std::max(size, std::hypot(ring[v] - ring[0], ring[v + 1] - ring[1]));
-    for (const auto& s : seats) reach = std::max({reach, std::fabs(s.x), std::fabs(s.y)});
-    const double scale = 1e9 / (reach + size + std::hypot(ring[0], ring[1]));
-    Paths64 copies;
-    for (const auto& s : seats) {
-        const double co = std::cos(s.angle), si = std::sin(s.angle);
-        Path64 p;
-        for (size_t v = 0; v + 1 < ring.size(); v += 2)
-            p.emplace_back(std::llround((co * ring[v] - si * ring[v + 1] + s.x) * scale), std::llround((si * ring[v] + co * ring[v + 1] + s.y) * scale));
-        if (Area(p) < 0) std::reverse(p.begin(), p.end());
-        copies.push_back(std::move(p));
-    }
+    const double size = on_core::extent(ring), scale = on_core::gridOf(ring, seats);
+    Paths64 copies = on_core::copiesAt(ring, seats, scale);
     copies = Union(copies, FillRule::NonZero);
     const Path64 box = GetBounds(copies).AsPath();
     for (double close = 0.5 * gap + 0.01 * size; close < 0.5 * gap + 0.1 * size; close *= 1.6) {
@@ -72,6 +50,14 @@ void countRows(int points) { NfpWorker::Work += 5LL * points * points; }
 on_core::RowLayout filled(on_core::RegularRows& rows, bool any_angle, double length, double height, int count, bool upwards) {
     NfpWorker::Work += any_angle ? 500000 : 10000;
     return rows.fill(length, height, count, upwards);
+}
+// On another sheet the points of the part times those of the sheet count, of which an outline keeps about 100.
+on_core::RowLayout filled(on_core::RegularRows& rows, bool any_angle, const std::vector<std::vector<double>>& sheet, int part_points,
+                          double edge, int count, bool upwards) {
+    long long points = 0;
+    for (const auto& ring : sheet) points += std::min<long long>(100, static_cast<long long>(ring.size()) / 2);
+    NfpWorker::Work += (any_angle ? 10 : 1) * (10000 + 30 * std::min(60, part_points) * points);
+    return rows.fill(sheet, edge, count, upwards);
 }
 
 } // namespace
@@ -170,53 +156,37 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
             hole_at += 2 * n;
         }
     }
-    // The value of a layout, and the sheets it uses, the last one up to the best straight cut.
-    struct Rank : on_core::LayoutValue { double used = 0; };
     std::vector<Extent> boxes;
-    std::vector<double> areas;
-    {
-        const double *sheet_at = job.sheet_xy, *cut_at = job.sheet_hole_xy;
-        const int* cut_size = job.sheet_hole_vertex_counts;
-        for (int s = 0; s < job.sheet_count; sheet_at += 2 * job.sheet_vertex_counts[s], s++) {
-            boxes.push_back(boxOf(sheet_at, job.sheet_vertex_counts[s]));
-            areas.push_back(boxes[s].area);
-            for (int h = 0; job.sheet_hole_counts && h < job.sheet_hole_counts[s]; cut_at += 2 * *cut_size++, h++) areas[s] -= boxOf(cut_at, *cut_size).area;
-        }
-    }
-    const auto rank = [&](const double* tx, const double* ty, const double* angle, const int* sheet) {
-        struct Load { double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; };       // from the lowest corner of the box of the sheet
-        Rank r;
-        std::vector<Load> loads(job.sheet_count);
-        for (int i = 0, k = 0; i < job.part_count; i++)
-            for (int c = 0; c < job.part_quantities[i]; c++, k++) {
-                if (sheet[k] < 0) { r.left++; continue; }
-                Load& on = loads[sheet[k]];
-                const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
-                for (size_t v = 0; v + 1 < outlines[i].size(); v += 2) {
-                    const double x = co * outlines[i][v] - si * outlines[i][v + 1] + tx[k], y = si * outlines[i][v] + co * outlines[i][v + 1] + ty[k];
-                    on.x0 = std::min(on.x0, x); on.x1 = std::max(on.x1, x);
-                    on.y0 = std::min(on.y0, y); on.y1 = std::max(on.y1, y);
-                }
-            }
-        double most = 0;
-        for (int s = 0; s < job.sheet_count; s++) {
-            if (loads[s].x1 < loads[s].x0) continue;
-            const double w = boxes[s].width, h = boxes[s].height;
-            const double free = std::max({0.0, loads[s].x0 / w, 1 - loads[s].x1 / w, loads[s].y0 / h, 1 - loads[s].y1 / h});
-            r.area += areas[s];
-            r.rest = std::max(r.rest, areas[s] * free);
-            most = std::max(most, free);
-            r.used += 1;
-        }
-        r.used -= most;
-        return r;
-    };
-    Rank best = rank(out.tx, out.ty, out.angle, out.sheet_id);
+    const double* sheet_at = job.sheet_xy;
+    for (int s = 0; s < job.sheet_count; sheet_at += 2 * job.sheet_vertex_counts[s], s++) boxes.push_back(boxOf(sheet_at, job.sheet_vertex_counts[s]));
+    Worth best = worth(job, out.tx, out.ty, out.angle, out.sheet_id);
     int rc = rc_a;
 
     // The job with blocks runs on top of the usual search with a third of its generations. It has about half the
     // parts, so that is about a sixth more time. The generation counter stays where the usual search left it.
-    std::optional<Rank> last;                                // the last job with blocks that was solved
+    // Takes a layout, one entry per copy, when it is better.
+    std::optional<Worth> last;                                // the last layout compared
+    struct Copies { std::vector<double> x, y, angle; std::vector<int> sheet; };
+    const auto compare = [&](const Copies& c, bool rows) {
+        const Worth now = worth(job, c.x.data(), c.y.data(), c.angle.data(), c.sheet.data());
+        last = now;
+        // equal: the pairs, but not the rows
+        if (rows ? !on_core::better(now, best) : on_core::better(best, now)) return false;
+        best = now;
+        rc = total - now.left;
+        int k = 0;
+        for (int i = 0; i < job.part_count; i++)
+            for (int n = 0; n < job.part_quantities[i]; n++, k++) {
+                out.tx[k] = c.x[k]; out.ty[k] = c.y[k]; out.angle[k] = c.angle[k]; out.sheet_id[k] = c.sheet[k];
+                if (out.part_index) out.part_index[k] = i;
+            }
+        if (out.n_sheets) *out.n_sheets = now.sheets;
+        return true;
+    };
+    const auto noCopies = [&] { return Copies{std::vector<double>(total), std::vector<double>(total), std::vector<double>(total), std::vector<int>(total, -1)}; };
+    std::vector<int> first(job.part_count, 0);
+    for (int i = 1; i < job.part_count; i++) first[i] = first[i - 1] + job.part_quantities[i - 1];
+
     const auto offer = [&](const Offer& o, bool rows) {
         NfpParams third = *params;
         third.generations = std::max(1, params->generations / 3);
@@ -235,11 +205,9 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
                   &third, &inner, Layout{tx.data(), ty.data(), angle.data(), sheet.data(), index.data(), &sheets, &fitness}) < 0) return;
 
         // one entry per copy again, part after part
-        std::vector<double> bx(total), by(total), ba(total);
-        std::vector<int> bs(total, -1);
-        std::vector<int> first(job.part_count, 0), filled(job.part_count, 0);
-        for (int i = 1; i < job.part_count; i++) first[i] = first[i - 1] + job.part_quantities[i - 1];
-        int k = 0, placed = 0;
+        Copies all = noCopies();
+        std::vector<int> filled(job.part_count, 0);
+        int k = 0;
         for (size_t j = 0; j < o.stands.size(); j++)
             for (int c = 0; c < o.qty[j]; c++, k++) {
                 const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
@@ -247,25 +215,11 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
                     const int to = first[o.stands[j].part] + filled[o.stands[j].part]++;
                     double a = std::fmod(angle[k] + seat.angle / kRad, 360.0);
                     if (a < 0) a += 360.0;
-                    ba[to] = a; bs[to] = sheet[k];
-                    bx[to] = tx[k] + co * seat.x - si * seat.y; by[to] = ty[k] + si * seat.x + co * seat.y;
-                    placed += sheet[k] >= 0;
+                    all.angle[to] = a; all.sheet[to] = sheet[k];
+                    all.x[to] = tx[k] + co * seat.x - si * seat.y; all.y[to] = ty[k] + si * seat.x + co * seat.y;
                 }
             }
-        const Rank now = rank(bx.data(), by.data(), ba.data(), bs.data());
-        last = now;
-        // equal: the pairs, but not the rows
-        if (rows ? !on_core::better(now, best) : on_core::better(best, now)) return;
-        best = now;
-        rc = placed;
-        k = 0;
-        for (int i = 0; i < job.part_count; i++)
-            for (int c = 0; c < job.part_quantities[i]; c++, k++) {
-                out.tx[k] = bx[k]; out.ty[k] = by[k]; out.angle[k] = ba[k]; out.sheet_id[k] = bs[k];
-                if (out.part_index) out.part_index[k] = i;
-            }
-        if (out.n_sheets) *out.n_sheets = sheets;
-        if (out.fitness) *out.fitness = fitness;
+        if (compare(all, rows) && out.fitness) *out.fitness = fitness;
     };
     if (pairs.blocks > 0) offer(pairs, false);
     if (options->blocks == 2) return rc;
@@ -275,32 +229,144 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
     // They pay where a part covers much of a sheet, or of what is used of a single one: swim, 10 kinds of 6 copies or
     // less, needed four times the time for nothing. Where the first two tries are both behind, the others are too.
     constexpr double kCover = 0.25, kBehind = 1.01;
-    const Rank usual = best;
-    const bool plain_sheet = job.sheet_vertex_counts[0] == 4 && !(job.sheet_hole_counts && job.sheet_hole_counts[0] > 0);
+    const Worth usual = best;
+    // The sheets, each from the lowest corner of its box, as positions count.
+    std::vector<std::vector<std::vector<double>>> sheets(params->maxSheets > 0 ? std::min(params->maxSheets, job.sheet_count) : job.sheet_count);
+    bool rectangles = true;
+    double first_area = 0;
+    {
+        const double *ring = job.sheet_xy, *hole = job.sheet_hole_xy;
+        const int* hole_size_at = job.sheet_hole_vertex_counts;
+        for (size_t s = 0; s < sheets.size(); s++) {
+            const int n = job.sheet_vertex_counts[s], holes = job.sheet_hole_counts ? job.sheet_hole_counts[s] : 0;
+            sheets[s].emplace_back(ring, ring + 2 * n);
+            double area = boxes[s].area;
+            for (int h = 0; h < holes; h++) {
+                sheets[s].emplace_back(hole, hole + 2 * *hole_size_at);
+                area -= boxOf(hole, *hole_size_at).area;
+                hole += 2 * *hole_size_at++;
+            }
+            double x0 = ring[0], y0 = ring[1];
+            for (int k = 1; k < n; k++) { x0 = std::min(x0, ring[2 * k]); y0 = std::min(y0, ring[2 * k + 1]); }
+            for (auto& r : sheets[s]) for (size_t k = 0; k < r.size(); k += 2) { r[k] -= x0; r[k + 1] -= y0; }
+            ring += 2 * n;
+            if (s == 0) first_area = area;
+            if (holes > 0 || boxes[s].area < (1 - 1e-6) * boxes[s].width * boxes[s].height) rectangles = false;
+        }
+    }
     std::vector<std::optional<on_core::RegularRows>> repeats(job.part_count);
     const auto any_angle = [&](int i) { return !(job.part_rotations && job.part_rotations[i] > 0) && params->rotations > 1; };
     int many = 0;
-    for (int i = 0; i < job.part_count && plain_sheet; i++) {
+    for (int i = 0; i < job.part_count; i++) {
         if (timed && spent() > 0.9 * params->timeBudgetSecs) return rc;
         const int own = job.part_rotations ? job.part_rotations[i] : 0;
         if (job.part_quantities[i] < kMany || job.part_vertex_counts[i] > 400) continue;
         const Extent box = boxOf(outlines[i].data(), job.part_vertex_counts[i]);
         if (box.area > 0.999 * box.width * box.height) continue;
-        if (box.area * job.part_quantities[i] < kCover * boxes[0].area * std::min(1.0, usual.used)) continue;
+        if (box.area * job.part_quantities[i] < kCover * first_area * std::min(1.0, usual.used)) continue;
         countRows(job.part_vertex_counts[i]);
         repeats[i].emplace(outlines[i], own > 0 ? own : std::max(1, params->rotations), any_angle(i), params->spacing);
         if (repeats[i]->ok()) many++; else repeats[i].reset();
     }
     if (many == 0) return rc;
-    const double length = (boxes[0].width - 2 * params->sheetSpacing) * (1 - 1e-6), height = (boxes[0].height - 2 * params->sheetSpacing) * (1 - 1e-6);
-    std::vector<on_core::RowLayout> full(job.part_count);    // as many copies as a sheet takes
     int tries = 0;
     double least = std::numeric_limits<double>::infinity();
+    const auto behind = [&] {                                // counts a try
+        if (last && last->left <= usual.left) least = std::min(least, last->used);
+        return ++tries == 2 && least > kBehind * usual.used;
+    };
+
+    // Other sheets than rectangles: the rows are laid over the sheet and stay there, the copies that fit. The search gets
+    // the sheets with these copies as holes, and the other parts.
+    if (!rectangles) {
+        std::vector<int> order;                              // the part that covers most first
+        for (int i = 0; i < job.part_count; i++) if (repeats[i]) order.push_back(i);
+        const auto cover = [&](int i) { return boxOf(outlines[i].data(), job.part_vertex_counts[i]).area * job.part_quantities[i]; };
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return cover(a) > cover(b); });
+        for (int upwards = 0; upwards < 2; upwards++) {
+            Copies all = noCopies();
+            auto rest = sheets;
+            std::vector<int> laid(job.part_count, 0);
+            int blocks = 0;
+            for (size_t s = 0; s < sheets.size(); s++) {
+                int here = 0;
+                for (int i : order) {
+                    if (g_cancel.load() || (timed && spent() > 0.9 * params->timeBudgetSecs)) return rc;
+                    const int left = job.part_quantities[i] - laid[i];
+                    if (left < 4 || here == 2) continue;
+                    on_core::RowLayout found = filled(*repeats[i], any_angle(i), rest[s], job.part_vertex_counts[i], params->sheetSpacing, left, upwards);
+                    if (found.seats.size() < 4) continue;
+                    for (const auto& seat : found.seats) {
+                        const int to = first[i] + laid[i]++;
+                        double a = std::fmod(seat.angle / kRad, 360.0);
+                        if (a < 0) a += 360.0;
+                        all.angle[to] = a; all.x[to] = seat.x; all.y[to] = seat.y; all.sheet[to] = static_cast<int>(s);
+                    }
+                    for (auto& ring : on_core::asHoles(outlines[i], found.seats, params->spacing, params->spacing - params->sheetSpacing)) rest[s].push_back(std::move(ring));
+                    here++;
+                    blocks++;
+                }
+                if (here == 0 && std::all_of(order.begin(), order.end(), [&](int i) { return job.part_quantities[i] - laid[i] < 4; })) break;
+            }
+            if (blocks == 0) continue;
+            Offer others;
+            for (int i = 0; i < job.part_count; i++) {
+                if (job.part_quantities[i] <= laid[i]) continue;
+                others.add(outlines[i], job.part_quantities[i] - laid[i], job.part_rotations ? job.part_rotations[i] : 0,
+                           static_cast<int>(hole_sizes[i].size()), {i, {{0.0, 0.0, 0.0}}});
+                others.hvc.insert(others.hvc.end(), hole_sizes[i].begin(), hole_sizes[i].end());
+                others.hxy.insert(others.hxy.end(), hole_rings[i].begin(), hole_rings[i].end());
+            }
+            double fitness = 0;
+            if (!others.vc.empty()) {
+                std::vector<int> size, holes, hole_size_of;
+                std::vector<double> xy, hole_xy;
+                for (const auto& sheet : rest) {
+                    size.push_back(static_cast<int>(sheet[0].size() / 2));
+                    xy.insert(xy.end(), sheet[0].begin(), sheet[0].end());
+                    holes.push_back(static_cast<int>(sheet.size()) - 1);
+                    for (size_t h = 1; h < sheet.size(); h++) {
+                        hole_size_of.push_back(static_cast<int>(sheet[h].size() / 2));
+                        hole_xy.insert(hole_xy.end(), sheet[h].begin(), sheet[h].end());
+                    }
+                }
+                Job on = job.withParts(static_cast<int>(others.vc.size()), others.vc.data(), others.xy.data(), others.qty.data(), others.rot.data(),
+                                       others.hvc.empty() ? nullptr : others.hc.data(), others.hvc.empty() ? nullptr : others.hvc.data(), others.hvc.empty() ? nullptr : others.hxy.data());
+                on.sheet_count = static_cast<int>(rest.size());
+                on.sheet_vertex_counts = size.data(); on.sheet_xy = xy.data();
+                on.sheet_hole_counts = holes.data(); on.sheet_hole_vertex_counts = hole_size_of.data(); on.sheet_hole_xy = hole_xy.data();
+                NfpParams third = *params;
+                third.generations = std::max(1, params->generations / 3);
+                third.timeBudgetSecs = timed ? params->timeBudgetSecs - spent() : 0.0;
+                if (timed && third.timeBudgetSecs < 0.05 * params->timeBudgetSecs) return rc;
+                int n = 0, used = 0;
+                for (int q : others.qty) n += q;
+                std::vector<double> tx(n), ty(n), angle(n);
+                std::vector<int> sheet(n, -1), index(n, -1);
+                Quiet quiet;
+                if (solve(on, &third, &inner, Layout{tx.data(), ty.data(), angle.data(), sheet.data(), index.data(), &used, &fitness}) < 0) continue;
+                int k = 0;
+                for (size_t j = 0; j < others.stands.size(); j++)
+                    for (int c = 0; c < others.qty[j]; c++, k++) {
+                        const int i = others.stands[j].part, to = first[i] + laid[i] + c;
+                        all.x[to] = tx[k]; all.y[to] = ty[k]; all.angle[to] = angle[k]; all.sheet[to] = sheet[k];
+                    }
+            }
+            if (compare(all, true) && out.fitness) *out.fitness = fitness;
+            if (behind()) return rc;
+        }
+        if (many == job.part_count) return rc;               // blocks that can move help the parts beside them, none here
+    }
+    const double length = (boxes[0].width - 2 * params->sheetSpacing) * (1 - 1e-6), height = (boxes[0].height - 2 * params->sheetSpacing) * (1 - 1e-6);
+    std::vector<on_core::RowLayout> full(job.part_count);    // as many copies as a sheet takes
+    const auto block = [&](int i, int count, bool upwards) {
+        return rectangles ? filled(*repeats[i], any_angle(i), length, height, count, upwards) : filled(*repeats[i], any_angle(i), sheets[0], job.part_vertex_counts[i], params->sheetSpacing, count, upwards);
+    };
     for (int upwards = 0; upwards < 2; upwards++) {
         for (int i = 0; i < job.part_count; i++)
             if (repeats[i]) {
                 if (timed && spent() > 0.9 * params->timeBudgetSecs) return rc;
-                full[i] = filled(*repeats[i], any_angle(i), length, height, job.part_quantities[i], upwards);
+                full[i] = block(i, job.part_quantities[i], upwards);
             }
         for (int parts_of_ten : {0, 10, 8, 6}) {              // 0: whole sheets, and the rest as a block too
             if (g_cancel.load() || (timed && spent() > 0.9 * params->timeBudgetSecs)) return rc;
@@ -309,10 +375,10 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
                 const int own = job.part_rotations ? job.part_rotations[i] : 0;
                 int left = job.part_quantities[i];
                 while (repeats[i] && left >= 4) {
-                    on_core::RowLayout found = left == job.part_quantities[i] ? full[i] : filled(*repeats[i], any_angle(i), length, height, left, upwards);
+                    on_core::RowLayout found = left == job.part_quantities[i] ? full[i] : block(i, left, upwards);
                     const int most = static_cast<int>(found.seats.size());
                     if (parts_of_ten == 10 && most == left) break;
-                    if (parts_of_ten > 0 && parts_of_ten < 10) found = filled(*repeats[i], any_angle(i), length, height, most * parts_of_ten / 10, upwards);
+                    if (parts_of_ten > 0 && parts_of_ten < 10) found = block(i, most * parts_of_ten / 10, upwards);
                     const int count = static_cast<int>(found.seats.size());
                     if (count < 4) break;
                     const std::vector<double> ring = blockOutline(outlines[i], found.seats, params->spacing);
@@ -331,8 +397,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
             if (rows.blocks == 0) continue;
             last.reset();
             offer(rows, true);
-            if (last && last->left <= usual.left) least = std::min(least, last->used);
-            if (++tries == 2 && least > kBehind * usual.used) return rc;
+            if (behind()) return rc;
         }
     }
     return rc;

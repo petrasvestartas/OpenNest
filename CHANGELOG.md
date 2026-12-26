@@ -13,9 +13,13 @@ GitHub Releases. Each entry describes what the release actually changed.
   In drawings the frame and title block of the paper, pointer lines and centre marks are left out; Keep Notes keeps them.
 - C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
   functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
-- OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more, rectangular sheets), alone or with a half
-  turn between two copies, and keeps them only where the layout gets better. Only for parts that cover a quarter of a sheet or more, not with a given order of
-  parts. Such jobs take up to four times as long, most about twice. Several attempts try the rows only once.
+- OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more), alone or with a half turn between two copies, on
+  sheets of any shape and with holes, and keeps them only where the layout gets better. Only for parts that cover a quarter of a sheet or more,
+  not with a given order of parts. Such jobs take up to four times as long, most about twice. Several attempts
+  try the rows only once.
+- OpenNest2: parts with other parts in their holes are laid in rows and pairs like solid ones, and a layout with filled holes is no longer
+  refused when it saves height instead of length.
+- OpenNestConstructive starts its search from regular rows too when a job has many equal parts, within the same time limit.
 - C API: `on_nest_add_sheet_drawn` and `on_nest_add_part_drawn` take sheets and parts as drawn, `on_nest_options` has `spacing` and `margin`;
   `on_nest_message` says what a user should know, for example that a sheet was too small (core version 19).
 - Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
@@ -23,6 +27,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and uses fewer sheets; the search takes a few seconds longer, up to about ten.
 - C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds. `nfp_clock_ended` tells when the time ended the search after all,
   and `on_nest_message` says so too.
+- Fixed: on Linux two versions of the engine loaded in one program could crash it.
 - `on_nest_solve` with OpenNest2 makes three attempts from different orders of the parts and keeps the best layout of every batch: more parts
   placed, then less sheet area, then the larger rest. They run at the same time where there are processor cores, and the layout does not depend
   on it. Jobs of more than 1000 copies have one attempt; `attempts` 1 makes one search as before. The preview shows the best layout so far,

@@ -114,8 +114,14 @@ LARGE = {"many different parts": (100, 1, 500), "many copies": (30, 20, 3000)}  
 def main():
     if len(sys.argv) > 2:                       # one thread count: the library reads it once
         lib = C.CDLL(sys.argv[1])
-        if sys.argv[2] == "frames":             # the first solve of the process and later ones; so large a limit changes nothing
-            found = [frames(lib, 16000) for _ in range(4)] + [frames(lib, 0)]
+        if sys.argv[2] == "frames":             # the first solve of the process, later ones, and after other jobs with other limits
+            found = [frames(lib, 16000), frames(lib, 16000)]
+            others = [lambda: solve(lib, 1, 100), lambda: many(lib, 100, 1, 100000, 0.2), lambda: many(lib, 30, 20, 700, 60),
+                      lambda: many(lib, 30, 20, 0, 0.3), lambda: solve(lib, 2), lambda: frames(lib, 30)]
+            for other in others:
+                other()
+                found.append(frames(lib, 16000))
+            found.append(frames(lib, 0))        # so large a limit changes nothing
             print(len(set(found)), found[0])
             return 0
         if sys.argv[2] == "large":
@@ -158,7 +164,8 @@ def main():
                             env={**os.environ, "NFP_THREADS": str(threads)}).stdout for threads in (1, 2, 8)]
     fine = lines[0].startswith("1 ") and len(set(lines)) == 1
     bad += not fine
-    print(f"{'ok  ' if fine else 'FAIL'} limited search with holes in parts: the first solve of a process and every later one, as without a limit, 1, 2 and 8 threads")
+    print(f"{'ok  ' if fine else 'FAIL'} limited search with holes in parts: the same as first solve of a process, later, after jobs with other limits "
+          "and without a limit; 1, 2 and 8 threads")
     return 1 if bad else 0
 
 
