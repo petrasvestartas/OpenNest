@@ -453,6 +453,11 @@ two of three seeds. At equal generations a job takes two to four times as long.
   one sheet instead of two on one job. No gain on long wedges (-0.5, worst run -2.3) and drops (+0.1).
 - 24 development and 9 few-parts jobs, 5 seeds, the same generations: no job worse, 145 of 165 layouts the same, bins_trousers 3 sheets instead of
   4, stool_x10 +6.0. Nine jobs have rows and take 2 to 5 times as long. Give 2.111 that time as well and six of the nine are
-  better without rows: swim -1.8, bins_swim -1.2, shirts -0.8, trousers -0.7, three_sheet_sizes -0.6 (4 seeds), shapes1 -0.1. bins_trousers (+13.8) and stool_x10 (+5.2) stay. Few copies per
-  part, curved: the eight searches are better spent on the usual one there. Open: leave the later offers out where the first ones are far behind.
+  better without rows: swim -1.8, bins_swim -1.2, shirts -0.8, trousers -0.7, three_sheet_sizes -0.6 (4 seeds), shapes1 -0.1. bins_trousers (+13.8) and stool_x10 (+5.2) stay.
+- So three rules, chosen on these jobs and the 24 above, by work and quality, never by the clock: rows only for a part whose copies cover a quarter
+  of a sheet (of the used part of it when one sheet is enough); no further tries when the first two are both more than 1 % behind the usual
+  layout; the fill of a whole sheet is computed once (it took more time than the searches). At about equal processor time, 5 seeds, median: bins_trousers
+  +13.8, stool_x10 +5.4, shirts +0.6, three_sheet_sizes +0.3 (4 seeds), swim, shapes1 and bins_shirts 0.0, bins_swim -0.2, trousers -0.2.
+- 12 more jobs, written before the rules and run once after them: 8 of equal parts +0.3 to +13.0 in the median, two of them on one sheet instead of two; of
+  4 with many kinds three take the time and give the layout of 2.111, one takes 3.5 times as long for nothing (4 kinds of 10 curved parts).
 - Not done: sheets of other shapes or with holes, a given order, parts in the holes of parts that lie in rows, rows in Constructive.
