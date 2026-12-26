@@ -434,3 +434,30 @@ fill), also between two runs of the old engine: an older defect, not looked into
   with every `JoinType::Round` (`tidy_layout.cpp` does now, the others did).
 - Boost.Polygon 1.78 is the same as 1.93 but for two `const`. It runs in mode 0 (sheets and parts with holes) and in
   `nest_constructive` for the convex pieces of parts with holes; never in OpenNest2's normal mode.
+
+## Session 2026-12-26: regular rows of many equal parts (branch regular-rows)
+
+`regular_rows.h` finds the densest repeat of one part, or of a part and its half turn, from the no-fit polygons and fills a rectangle with it.
+`stage_blocks.inc` offers such fills as blocks after the usual search and the pairs: whole sheets with the rest as a block too, then one full
+sheet, 8 and 6 tenths of one, each for the least length and the least height. The search places the other parts and the single copies around them.
+
+12 jobs with 24 to 96 equal parts, seeds 1 to 3, the present search with FOUR times the generations (as much processor time or more) against
+rows with 10 generations. Fill of the used sheets, the last one up to a straight cut, in points: +5.6 in the mean of the jobs, 34 runs
+better, 2 worse (at most 0.5, 24 brackets beside 16 other parts). 96 stool legs: 2 sheets instead of 3; 45 U with half turns: 1 instead of 2 in
+two of three seeds. At equal generations a job takes two to four times as long.
+
+- The density of the endless repeat says little about a sheet: stool legs 92 % in the plane, 64 % on the sheet, lost at the slanted ends.
+- Each kind of offer was the best one on some job. The tidy finish made no layout longer.
+- The sizes 7 and 4 tenths, tried first, were replaced after looking at these same jobs. So 12 fresh jobs (other shapes, sheets, distances; 36 to
+  100 equal parts), 5 seeds, against 2.111 with about the same processor time or more: +4.8 points [2.8, 7.1], 51 of 60 runs better, 4 worse,
+  one sheet instead of two on one job. No gain on long wedges (-0.5, worst run -2.3) and drops (+0.1).
+- 24 development and 9 few-parts jobs, 5 seeds, the same generations: no job worse, 145 of 165 layouts the same, bins_trousers 3 sheets instead of
+  4, stool_x10 +6.0. Nine jobs have rows and take 2 to 5 times as long. Give 2.111 that time as well and six of the nine are
+  better without rows: swim -1.8, bins_swim -1.2, shirts -0.8, trousers -0.7, three_sheet_sizes -0.6 (4 seeds), shapes1 -0.1. bins_trousers (+13.8) and stool_x10 (+5.2) stay.
+- So three rules, chosen on these jobs and the 24 above, by work and quality, never by the clock: rows only for a part whose copies cover a quarter
+  of a sheet (of the used part of it when one sheet is enough); no further tries when the first two are both more than 1 % behind the usual
+  layout; the fill of a whole sheet is computed once (it took more time than the searches). At about equal processor time, 5 seeds, median: bins_trousers
+  +13.8, stool_x10 +5.4, shirts +0.6, three_sheet_sizes +0.3 (4 seeds), swim, shapes1 and bins_shirts 0.0, bins_swim -0.2, trousers -0.2.
+- 12 more jobs, written before the rules and run once after them: 8 of equal parts +0.3 to +13.0 in the median, two of them on one sheet instead of two; of
+  4 with many kinds three take the time and give the layout of 2.111, one takes 3.5 times as long for nothing (4 kinds of 10 curved parts).
+- Not done: sheets of other shapes or with holes, a given order, parts in the holes of parts that lie in rows, rows in Constructive.

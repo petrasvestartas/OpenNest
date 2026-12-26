@@ -13,6 +13,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   In drawings the frame and title block of the paper, pointer lines and centre marks are left out; Keep Notes keeps them.
 - C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
   functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
+- OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more, rectangular sheets), alone or with a half
+  turn between two copies, and keeps them only where the layout gets better. Only for parts that cover a quarter of a sheet or more, not with a given order of
+  parts. Such jobs take up to four times as long, most about twice.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets

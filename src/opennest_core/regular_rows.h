@@ -1,0 +1,418 @@
+#pragma once
+// Many equal parts in regular rows, as a person lays them: the densest repeat of one part, or of a part and a copy
+// turned by half, and as many of them as wanted on a rectangle.
+//
+// A repeat is a cell (one part, or two with the second moved by q) moved by all whole multiples of two steps v and w.
+// Two parts meet when their distance lies in the no-fit polygon, so a cell moved by t is free when t is in none of
+// three polygons: part on part, part on turned part, and the reverse. For a given v (the step in a row) the row above
+// may come down until it touches: the lowest free height over all shifts along the row gives w. The steps v and the
+// places q are taken along the borders of the polygons, the best ones are then moved in smaller and smaller steps.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <utility>
+#include <vector>
+
+#include "ClipperFast.h"
+#include "OuterSimplify.h"
+
+namespace on_core {
+
+// A copy: x' = R(angle) x + (x, y), radians.
+struct RowSeat { double angle, x, y; };
+
+struct RowLayout {
+    std::vector<RowSeat> seats;      // from left to right; the box of all of them stands at 0, 0 or above
+    double length = 0;               // how far they reach along the length (upwards: the height) of the rectangle
+    double density = 0;              // share of the plane the repeat fills
+};
+
+class RegularRows {
+public:
+    // ring: x,y without holes. rotations: the part turns by steps of 360 / rotations; any_angle: by any angle as well.
+    RegularRows(const std::vector<double>& ring, int rotations, bool any_angle, double gap)
+        : rotations_(std::max(1, rotations)), any_(any_angle), gap_(std::max(0.0, gap)) {
+        using namespace Clipper2Lib;
+        const int n = static_cast<int>(ring.size() / 2);
+        if (n < 3) return;
+        double x0 = ring[0], x1 = x0, y0 = ring[1], y1 = y0;
+        for (int k = 1; k < n; k++) {
+            x0 = std::min(x0, ring[2 * k]); x1 = std::max(x1, ring[2 * k]);
+            y0 = std::min(y0, ring[2 * k + 1]); y1 = std::max(y1, ring[2 * k + 1]);
+        }
+        size_ = std::hypot(x1 - x0, y1 - y0);
+        if (!(size_ > 0)) return;
+        const double scale = 1e8 / (size_ + gap_);
+        Path64 drawn;
+        for (int k = 0; k < n; k++) drawn.emplace_back(std::llround(ring[2 * k] * scale), std::llround(ring[2 * k + 1] * scale));
+        if (Area(drawn) < 0) std::reverse(drawn.begin(), drawn.end());
+        area_ = Area(drawn) / (scale * scale);
+        // Grown by half the distance, by what the chords of a round corner cut off (2000), and by a little more than the
+        // tolerance of the tests below.
+        const Paths64 grown = InflatePaths({drawn}, 0.5 * gap_ * scale + (gap_ > 0 ? 2200 : 200), JoinType::Round, EndType::Polygon, 2.0, 2000);
+        const Path64* outer = nullptr;
+        for (const Path64& p : grown) if (!outer || Area(p) > Area(*outer)) outer = &p;
+        if (!outer) return;
+        std::vector<nest::Point> few;
+        for (const Point64& p : *outer) few.emplace_back(p.x / scale, p.y / scale);
+        for (double tol = 0.001 * size_; ; tol *= 2) {       // never smaller than the part; at most about 60 points
+            shape_ = nest::outersimplify::simplify(few, tol);
+            if (shape_.size() <= 60 || tol > 0.007 * size_) break;
+        }
+        Path64 a, minus, turned;
+        for (const nest::Point& p : shape_) {
+            a.emplace_back(std::llround(p.x * scale), std::llround(p.y * scale));
+            minus.emplace_back(-a.back().x, -a.back().y);
+        }
+        turned = a;                                          // minus the part turned by half is the part itself
+        ok_ = sum(a, minus, scale, same_) && sum(a, turned, scale, other_);
+        eps_ = 1e-6 * size_;
+    }
+
+    bool ok() const { return ok_; }
+
+    // The best layout of at most `count` copies on length x height: all of them on the least length, or as many as fit.
+    // upwards: on the least height.
+    RowLayout fill(double length, double height, int count, bool upwards = false) {
+        RowLayout best;
+        if (!ok_ || count < 1) return best;
+        if (pool_.empty()) search();
+        const double grow = 0.5 * gap_;                      // the grown parts may reach over the edge by this much
+        const int steps = std::min(rotations_, 24);
+        for (const Repeat& r : pool_) {
+            std::vector<double> turns;
+            for (int k = 0; k < steps; k++) {
+                const double a = 2 * kPi * (static_cast<long long>(k) * rotations_ / steps) / rotations_;
+                if (!r.pair || a < kPi - 1e-9) turns.push_back(a);
+            }
+            if (any_)
+                for (const Vec& s : {r.v, r.w})
+                    for (double to : {0.0, 0.5 * kPi, kPi, 1.5 * kPi}) turns.push_back(to - std::atan2(s.y, s.x));
+            for (double a : turns) place(r, a, length + 2 * grow, height + 2 * grow, count, upwards, best);
+        }
+        for (RowSeat& s : best.seats) { s.x -= grow; s.y -= grow; }
+        best.length = std::max(0.0, best.length - 2 * grow);
+        return best;
+    }
+
+private:
+    static constexpr size_t kStraight = 60, kMore = 200;
+    static constexpr double kPi = 3.14159265358979323846;
+    struct Vec { double x, y; };
+    struct Line { double x0, y0, x1, y1; };                  // material on the left
+    struct Repeat { Vec v, w, q; bool pair; double cell; };  // cell: area per part
+    struct Try { double q; int curve; double v; };           // places along the borders
+
+    static double cross(const Vec& a, const Vec& b) { return a.x * b.y - a.y * b.x; }
+
+    static bool sum(const Clipper2Lib::Path64& a, const Clipper2Lib::Path64& b, double scale, std::vector<Line>& out) {
+        using namespace Clipper2Lib;
+        Paths64 rings;
+        if (!nest::clipfast::minkowskiFilled(a, b, rings)) return false;
+        for (const Path64& p : rings)
+            for (size_t k = 0; k < p.size(); k++) {
+                const Point64 &u = p[k], &v = p[(k + 1) % p.size()];
+                if (!(u == v)) out.push_back({u.x / scale, u.y / scale, v.x / scale, v.y / scale});
+            }
+        return out.size() >= 3;
+    }
+
+    // t lies deeper than the tolerance inside the polygon
+    bool inside(const std::vector<Line>& polygon, double x, double y) const {
+        int winding = 0;
+        for (const Line& l : polygon) {
+            const double side = (l.x1 - l.x0) * (y - l.y0) - (x - l.x0) * (l.y1 - l.y0);
+            if (l.y0 <= y) { if (l.y1 > y && side > 0) winding++; }
+            else if (l.y1 <= y && side < 0) winding--;
+        }
+        if (winding == 0) return false;
+        for (const Line& l : polygon) {
+            const double dx = l.x1 - l.x0, dy = l.y1 - l.y0;
+            const double t = std::clamp(((x - l.x0) * dx + (y - l.y0) * dy) / (dx * dx + dy * dy), 0.0, 1.0);
+            if (std::hypot(l.x0 + t * dx - x, l.y0 + t * dy - y) <= eps_) return false;
+        }
+        return true;
+    }
+
+    // The cell moved by t meets the cell. t and -t give the same answer.
+    bool meets(const Vec& t, const Vec& q, bool pair) const {
+        return inside(same_, t.x, t.y) || (pair && (inside(other_, q.x + t.x, q.y + t.y) || inside(other_, q.x - t.x, q.y - t.y)));
+    }
+
+    bool valid(Vec v, Vec w, const Vec& q, bool pair) const {
+        // the shortest steps of the same repeat, then every multiple within reach
+        for (int k = 0; k < 60; k++) {
+            if (v.x * v.x + v.y * v.y > w.x * w.x + w.y * w.y) std::swap(v, w);
+            const double m = std::round((v.x * w.x + v.y * w.y) / (v.x * v.x + v.y * v.y));
+            if (m == 0) break;
+            w.x -= m * v.x; w.y -= m * v.y;
+        }
+        const double reach = 2.2 * size_ + 2 * gap_ + (pair ? std::hypot(q.x, q.y) : 0.0), len = std::hypot(v.x, v.y);
+        const double high = std::fabs(cross(v, w)) / len, along = (v.x * w.x + v.y * w.y) / (len * len);
+        if (!(reach < 60 * high && reach < 60 * len)) return false;
+        const int rows = static_cast<int>(reach / high), cols = static_cast<int>(reach / len) + 1;
+        for (int n = 0; n <= rows; n++) {
+            const int middle = static_cast<int>(std::lround(-n * along));
+            for (int m = middle - cols; m <= middle + cols; m++)
+                if ((n > 0 || m > 0) && meets({m * v.x + n * w.x, m * v.y + n * w.y}, q, pair)) return false;
+        }
+        return true;
+    }
+
+    // The borders around which a cell may not lie, for the place q of the second part.
+    void borders(const Vec& q, bool pair, std::vector<Line>& out) const {
+        out = same_;
+        if (!pair) return;
+        for (const Line& l : other_) out.push_back({l.x0 - q.x, l.y0 - q.y, l.x1 - q.x, l.y1 - q.y});
+        for (const Line& l : other_) out.push_back({q.x - l.x0, q.y - l.y0, q.x - l.x1, q.y - l.y1});
+    }
+
+    // The lowest valid row above the row with step v: w with the least height, below `limit`. The shifts from + k * width / n
+    // along the row are tried. Along each the borders are crossed one after another; where as many were left as entered
+    // the row is free.
+    bool lowest(const std::vector<Line>& lines, const Vec& v, const Vec& q, bool pair, double from, double width, int n,
+                double limit, Vec& w, double& at) const {
+        const double len = std::hypot(v.x, v.y), ux = v.x / len, uy = v.y / len, floor = 0.999 * (pair ? 2 : 1) * area_ / len;
+        std::vector<std::vector<std::pair<double, int>>> hits(n);
+        const double step = width / n;
+        for (const Line& l : lines) {
+            double a0 = l.x0 * ux + l.y0 * uy - from, a1 = l.x1 * ux + l.y1 * uy - from;
+            double h0 = l.y0 * ux - l.x0 * uy, h1 = l.y1 * ux - l.x1 * uy;
+            if (std::max(h0, h1) <= 0 || a0 == a1) continue;
+            const int sign = a1 > a0 ? 1 : -1;
+            if (sign < 0) { std::swap(a0, a1); std::swap(h0, h1); }
+            for (long long k = std::llround(std::floor(a0 / len)); k * len < a1; k++)
+                for (int j = std::max(0, static_cast<int>(std::ceil((a0 - k * len) / step))); j < n && k * len + j * step < a1; j++)
+                    hits[j].emplace_back(h0 + (h1 - h0) * (k * len + j * step - a0) / (a1 - a0), sign);
+        }
+        std::vector<std::pair<double, int>> order;           // height, shift
+        for (int j = 0; j < n; j++) {
+            auto& h = hits[j];
+            std::sort(h.begin(), h.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+            int depth = 0;                                   // from above: free, then down to the first border and on
+            double top = std::numeric_limits<double>::infinity();
+            for (const auto& [height, sign] : h) {
+                if (depth == 0) { if (height < limit && height >= floor && height < top) order.emplace_back(height, j); }
+                depth -= sign;
+                if (height < floor) break;
+                top = height;
+            }
+        }
+        std::sort(order.begin(), order.end());
+        int tried = 0;
+        for (const auto& [height, j] : order) {
+            if (++tried > 24) break;
+            const double a = from + j * step;
+            const Vec up{a * ux - height * uy, a * uy + height * ux};
+            if (!valid(v, up, q, pair)) continue;
+            w = up; at = a;
+            return true;
+        }
+        return false;
+    }
+
+    static Vec along(const std::vector<Line>& lines, double t) {
+        const double n = static_cast<double>(lines.size());
+        t = std::fmod(t, n);
+        if (t < 0) t += n;
+        const size_t k = std::min(lines.size() - 1, static_cast<size_t>(t));
+        const Line& l = lines[k];
+        const double f = t - static_cast<double>(k);
+        return {l.x0 + f * (l.x1 - l.x0), l.y0 + f * (l.y1 - l.y0)};
+    }
+
+    // Places along a border, by its length, with every corner as well. In units of along().
+    static std::vector<double> samples(const std::vector<Line>& lines, int count) {
+        double total = 0, walked = 0;
+        for (const Line& l : lines) total += std::hypot(l.x1 - l.x0, l.y1 - l.y0);
+        std::vector<double> out;
+        for (size_t k = 0; k < lines.size(); k++) {
+            const double len = std::hypot(lines[k].x1 - lines[k].x0, lines[k].y1 - lines[k].y0), before = walked;
+            walked += len;
+            const long long first = static_cast<long long>(before / total * count) + 1, last = static_cast<long long>(walked / total * count);
+            if (len > 0.3 * total / count) out.push_back(static_cast<double>(k));
+            for (long long s = first; s <= last; s++) out.push_back(static_cast<double>(k) + std::min(0.999999, (s * total / count - before) / len));
+        }
+        return out;
+    }
+
+    bool repeat(const std::vector<Line>& lines, const Vec& v, const Vec& q, bool pair, int n, double limit, Repeat& out) const {
+        const double len = std::hypot(v.x, v.y);
+        if (!(len > 0.05 * size_)) return false;
+        for (int k = 1; k <= 3; k++) if (meets({k * v.x, k * v.y}, q, pair)) return false;
+        Vec w{};
+        double at = 0;
+        if (!lowest(lines, v, q, pair, 0, len, n, limit / len, w, at)) return false;
+        for (double wide = 2 * len / n; wide > 1e-3 * len; wide /= 6) {
+            Vec closer{};
+            const double height = std::fabs(cross(v, w)) / len;
+            lowest(lines, v, q, pair, at - 0.5 * wide, wide, 12, height, closer, at) ? void(w = closer) : void();
+        }
+        out = {v, w, q, pair, std::fabs(cross(v, w)) / (pair ? 2 : 1)};
+        return true;
+    }
+
+    void search() {
+        std::vector<Line> lines;
+        for (int two = 0; two < (rotations_ % 2 == 0 || any_ ? 2 : 1); two++) {
+            const bool pair = two == 1;
+            std::vector<std::pair<Repeat, Try>> found;
+            std::vector<double> places = pair ? samples(other_, 40) : std::vector<double>{0.0};
+            double best = std::numeric_limits<double>::infinity();
+            for (double t : places) {
+                const Vec q = pair ? along(other_, t) : Vec{0, 0};
+                borders(q, pair, lines);
+                const auto steps = samples(lines, pair ? 60 : 160);
+                for (double s : steps) {
+                    const Vec v = along(lines, s);
+                    if (v.y < 0) continue;                   // v and -v give the same row
+                    Repeat r;
+                    if (!repeat(lines, v, q, pair, 24, 1.4 * best * (pair ? 2 : 1), r)) continue;
+                    best = std::min(best, r.cell);
+                    found.push_back({r, {t, 0, s}});
+                }
+                // rows along the edges of the sheet
+                const int turns = std::min(rotations_, 8);
+                for (int k = 0; k < std::max(2, turns); k++) {
+                    const double a = kPi * k / std::max(2, turns);
+                    Vec v{};
+                    if (!first_free(lines, a, v)) continue;
+                    Repeat r;
+                    if (repeat(lines, v, q, pair, 24, 1.5 * best * (pair ? 2 : 1), r)) straight_.push_back(r);
+                }
+            }
+            std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first.cell < b.first.cell; });
+            // the best ones, not all from the same place, in smaller steps
+            std::vector<std::pair<Repeat, Try>> chosen;
+            for (const auto& f : found) {
+                const bool near = std::any_of(chosen.begin(), chosen.end(), [&](const auto& c) {
+                    return std::hypot(c.first.v.x - f.first.v.x, c.first.v.y - f.first.v.y) + std::hypot(c.first.q.x - f.first.q.x, c.first.q.y - f.first.q.y) < 0.05 * size_; });
+                if (!near) chosen.push_back(f);
+                if (chosen.size() >= 12) break;
+            }
+            for (auto& [r, t] : chosen) {
+                for (double step = 0.5; step > 0.002; step *= 0.5)
+                    for (int move = 0; move < 4; move++) {
+                        Try next = t;
+                        (move < 2 ? next.v : next.q) += move % 2 ? step : -step;
+                        if (move >= 2 && !pair) break;
+                        const Vec q = pair ? along(other_, next.q) : Vec{0, 0};
+                        borders(q, pair, lines);
+                        Repeat better;
+                        if (repeat(lines, along(lines, next.v), q, pair, 24, r.cell * (pair ? 2 : 1) * (1 - 1e-9), better)) { r = better; t = next; }
+                    }
+                pool_.push_back(r);
+            }
+            std::sort(straight_.begin(), straight_.end(), [](const Repeat& a, const Repeat& b) { return a.cell < b.cell; });
+            for (size_t k = 0; k < std::min<size_t>(kStraight, straight_.size()); k++) pool_.push_back(straight_[k]);
+            size_t more = 0;
+            for (size_t k = 0; k < found.size() && more < kMore; k++) {
+                const Repeat& f = found[k].first;
+                if (std::any_of(pool_.begin(), pool_.end(), [&](const Repeat& c) { return c.pair == f.pair &&
+                    std::hypot(c.v.x - f.v.x, c.v.y - f.v.y) + std::hypot(c.q.x - f.q.x, c.q.y - f.q.y) < 0.05 * size_; })) continue;
+                pool_.push_back(f);
+                more++;
+            }
+            straight_.clear();
+        }
+    }
+
+    // The shortest free step in one direction.
+    static bool first_free(const std::vector<Line>& lines, double angle, Vec& v) {
+        const double ux = std::cos(angle), uy = std::sin(angle);
+        double far = 0;                                      // beyond the last border nothing is met any more
+        for (const Line& l : lines) {
+            const double s0 = l.y0 * ux - l.x0 * uy, s1 = l.y1 * ux - l.x1 * uy;
+            if ((s0 > 0) == (s1 > 0)) continue;
+            const double f = s0 / (s0 - s1);
+            far = std::max(far, (l.x0 + f * (l.x1 - l.x0)) * ux + (l.y0 + f * (l.y1 - l.y0)) * uy);
+        }
+        v = {far * ux, far * uy};
+        return far > 0;
+    }
+
+    void place(const Repeat& r, double turn, double length, double height, int count, bool upwards, RowLayout& best) const {
+        const auto turned = [&](const Vec& p, double a) { return Vec{std::cos(a) * p.x - std::sin(a) * p.y, std::sin(a) * p.x + std::cos(a) * p.y}; };
+        struct Member { Vec at; double angle, x0, y0, x1, y1; };
+        std::vector<Member> members;
+        for (int k = 0; k < (r.pair ? 2 : 1); k++) {
+            Member m{k ? turned(r.q, turn) : Vec{0, 0}, turn + k * kPi, 1e300, 1e300, -1e300, -1e300};
+            for (const nest::Point& p : shape_) {
+                const Vec c = turned({p.x, p.y}, m.angle);
+                m.x0 = std::min(m.x0, c.x + m.at.x); m.x1 = std::max(m.x1, c.x + m.at.x);
+                m.y0 = std::min(m.y0, c.y + m.at.y); m.y1 = std::max(m.y1, c.y + m.at.y);
+            }
+            if (m.x1 - m.x0 > length || m.y1 - m.y0 > height) return;
+            members.push_back(m);
+        }
+        Vec v = turned(r.v, turn), w = turned(r.w, turn);
+        for (int k = 0; k < 60; k++) {
+            if (v.x * v.x + v.y * v.y > w.x * w.x + w.y * w.y) std::swap(v, w);
+            const double m = std::round((v.x * w.x + v.y * w.y) / (v.x * v.x + v.y * v.y));
+            if (m == 0) break;
+            w.x -= m * v.x; w.y -= m * v.y;
+        }
+        const double det = cross(v, w), cell = std::fabs(det);
+        const double room = std::hypot(length, height) + std::hypot(r.q.x, r.q.y) + size_;
+        const double most_v = room * std::hypot(w.x, w.y) / cell + 1, most_w = room * std::hypot(v.x, v.y) / cell + 1;
+        if (!(most_v * most_w < 2e5)) return;
+        const int far_v = static_cast<int>(most_v), far_w = static_cast<int>(most_w);
+        const double slack = 1e-9 * (length + height);
+        // One copy stands at the left edge, one at the lower edge: every such choice is a layout.
+        std::vector<double> lows;
+        const int near = 6;
+        for (const Member& left : members)
+            for (const Member& low : members)
+                for (int m = -near; m <= near; m++)
+                    for (int n = -near; n <= near; n++) {
+                        // (m, n) of `low` stands on the lower edge, (0, 0) of `left` at the left edge
+                        const double ox = -left.x0, oy = -(low.y0 + m * v.y + n * w.y);
+                        const double lx = low.x0 + m * v.x + n * w.x + ox;
+                        if (lx < -slack || lx > length || left.y0 + oy < -slack || left.y1 + oy > height + slack) continue;
+                        const double key = ox * 1.7 + oy;
+                        if (std::any_of(lows.begin(), lows.end(), [&](double k) { return std::fabs(k - key) < 1e-6 * size_; })) continue;
+                        lows.push_back(key);
+                        if (lows.size() > 60) return;
+                        seats_.clear();
+                        for (const Member& c : members)
+                            for (int j = -far_w; j <= far_w; j++) {
+                                // the multiples of v within the rectangle
+                                double lo = -far_v, hi = far_v;
+                                const auto clip = [&](double at, double by, double least, double most) {
+                                    if (std::fabs(by) < 1e-12 * size_) { if (at < least || at > most) hi = lo - 1; return; }
+                                    double a = (least - at) / by, b = (most - at) / by;
+                                    if (a > b) std::swap(a, b);
+                                    lo = std::max(lo, a); hi = std::min(hi, b);
+                                };
+                                clip(c.x0 + ox + j * w.x, v.x, -slack, length - (c.x1 - c.x0) + slack);
+                                clip(c.y0 + oy + j * w.y, v.y, -slack, height - (c.y1 - c.y0) + slack);
+                                if (lo > hi) continue;       // with a v nearly along an edge lo can be beyond the range of int
+                                for (int i = static_cast<int>(std::ceil(lo)); i <= hi; i++) {
+                                    const double dx = i * v.x + j * w.x + ox, dy = i * v.y + j * w.y + oy;
+                                    seats_.push_back({upwards ? c.y1 + dy : c.x1 + dx, {c.angle, c.at.x + dx, c.at.y + dy}});
+                                }
+                            }
+                        const size_t take = std::min<size_t>(count, seats_.size());
+                        if (take == 0 || take < best.seats.size()) continue;
+                        std::nth_element(seats_.begin(), seats_.begin() + (take - 1), seats_.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                        const double reach = seats_[take - 1].first;
+                        if (take == best.seats.size() && reach >= best.length - 1e-9 * size_) continue;
+                        std::sort(seats_.begin(), seats_.begin() + take, [](const auto& a, const auto& b) { return a.first < b.first; });
+                        best.seats.clear();
+                        for (size_t k = 0; k < take; k++) best.seats.push_back(seats_[k].second);
+                        best.length = reach;
+                        best.density = area_ / r.cell;
+                    }
+    }
+
+    int rotations_;
+    bool any_, ok_ = false;
+    double gap_, size_ = 0, area_ = 0, eps_ = 0;
+    std::vector<nest::Point> shape_;                         // the part grown by half the distance, with few points
+    std::vector<Line> same_, other_;                         // borders of the no-fit polygons: part on part, turned part on part
+    std::vector<Repeat> pool_, straight_;
+    mutable std::vector<std::pair<double, RowSeat>> seats_;
+};
+
+} // namespace on_core
