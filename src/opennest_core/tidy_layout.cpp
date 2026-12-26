@@ -32,6 +32,9 @@ constexpr double kReach = 8.0;       // grid units a part may be moved when it i
 constexpr size_t kCorners = 3000;    // corners rated per orientation
 constexpr double kWork = 4e6;        // usual limit of the work, see TidySettings
 
+constexpr size_t kFine = 128;        // a sheet edge of more points is curved: one quad per pair of edges takes seconds
+constexpr int64_t kBig = int64_t(1) << 40;      // beyond every sheet
+
 struct Edge { double x0, y0, x1, y1; };
 
 struct Shape {
@@ -680,8 +683,19 @@ private:
         if (hiy < loy) hiy = loy = 0.5 * (loy + hiy);
         auto bands = sheet_bands_.find(shape);
         if (bands == sheet_bands_.end()) {
-            Paths64 all;
+            Paths64 all, sum;
+            const bool whole = std::count_if(sheet_.begin(), sheet_.end(), [](const Path64& r) { return Area(r) > 0; }) == 1;
             for (const Path64& ring : sheet_) {
+                if (whole && ring.size() > kFine && (Area(ring) > 0 ? nest::clipfast::minkowskiInside(ring, B.pattern, sum)
+                                                           : nest::clipfast::minkowskiFilled(ring, B.pattern, sum))) {
+                    if (Area(ring) > 0) {       // all but the places inside the outline
+                        for (Path64& p : sum) std::reverse(p.begin(), p.end());
+                        sum.push_back(Path64{{-kBig, -kBig}, {kBig, -kBig}, {kBig, kBig}, {-kBig, kBig}});
+                    }
+                    work_ += 40.0 * double(ring.size() + B.pattern.size());
+                    all.insert(all.end(), sum.begin(), sum.end());
+                    continue;
+                }
                 work_ += sum_work(ring.size(), B.pattern.size());
                 for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
             }
@@ -691,6 +705,7 @@ private:
         c.AddSubject(TranslatePaths(sheet_, -B.inner.x, -B.inner.y));
         c.AddClip(bands->second);
         size_t points = 0;
+        for (const Path64& ring : sheet_) if (ring.size() > kFine) points += ring.size();
         for (size_t k = 0; k < items_.size(); k++) {
             if (int(k) == skip1 || int(k) == skip2 || out_[k]) continue;
             const Item& q = items_[k];
@@ -701,9 +716,8 @@ private:
             for (const Path64& p : f) points += p.size();
             c.AddClip(TranslatePaths(f, std::llround(q.px), std::llround(q.py)));
         }
-        const int64_t big = int64_t(1) << 40;
         const int64_t l = int64_t(std::floor(lox)) - 1, r = int64_t(std::ceil(hix)) + 1, t = int64_t(std::floor(loy)) - 1, b = int64_t(std::ceil(hiy)) + 1;
-        c.AddClip(Paths64{Path64{{-big, -big}, {big, -big}, {big, big}, {-big, big}}, Path64{{l, t}, {l, b}, {r, b}, {r, t}}});
+        c.AddClip(Paths64{Path64{{-kBig, -kBig}, {kBig, -kBig}, {kBig, kBig}, {-kBig, kBig}}, Path64{{l, t}, {l, b}, {r, b}, {r, t}}});
         Paths64 open;
         c.Execute(ClipType::Difference, FillRule::NonZero, open);
         work_ += double(points) * 8;
