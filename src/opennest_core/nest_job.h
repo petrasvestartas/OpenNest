@@ -26,7 +26,9 @@ struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 struct Instance { int group, sheet; on_placement at; };
 
 struct Solved;                         // attempts.h
-using CompleteSolve = std::function<Solved(double seconds)>;
+// A solve for `seconds`. `whole`: the time of the solve and the search after it. The exact fit in it goes by that one, see
+// on_exact_fit_seconds: after a short solve it is what places the parts left out.
+using CompleteSolve = std::function<Solved(double seconds, double whole)>;
 struct FewPartsSettings {
     GroupSearchSettings search;        // `other` and `stopped` are set by the job
     int rotations = 0;                 // of the groups without their own number, 0 = any angle

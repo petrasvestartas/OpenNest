@@ -75,7 +75,7 @@ std::vector<Instance> NestJob::solve_few_parts(int batch, const CompleteSolve& s
     double fitness = 0;
     const auto attempt = [&](const Attempt& a, int, const std::vector<Instance>& best) -> std::optional<Solved> {
         if (a.solver == 0) {
-            Solved first = solve(few_parts(batch, false) ? SOLVER_SHARE * all : all);
+            Solved first = solve(few_parts(batch, false) ? SOLVER_SHARE * all : all, all);
             fitness = first.fitness;
             return first;
         }
@@ -111,7 +111,7 @@ int NestJob::fewer_sheets(FewPartsSettings settings) {
             given.push_back(instances[k]);
             if (given.back().sheet >= 0) given.back().sheet = used[given.back().sheet].index;
         }
-        const std::vector<Instance> made = solve_few_parts(b, [&](double) { return Solved{given}; }, settings);
+        const std::vector<Instance> made = solve_few_parts(b, [&](double, double) { return Solved{given}; }, settings);
         std::set<int> had, has;
         for (const Instance& i : given) had.insert(i.sheet);
         for (const Instance& i : made) has.insert(i.sheet);
