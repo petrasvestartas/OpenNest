@@ -264,7 +264,7 @@ def few(lib, solver, seed=1, **changed):
 def few_parts(lib):
     for solver, name in enumerate(NAMES):
         # the limit by work counts from the beginning of every solve
-        alone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--few", str(solver), *sys.argv[1:4]], capture_output=True, text=True)
+        alone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--few", str(solver), lib._name], capture_output=True, text=True)
         job, o, first = few(lib, solver)
         found = [first, repr(job.result()) if job.solve(o) == 0 else ""]
         few(lib, (solver + 1) % 3, 2)
