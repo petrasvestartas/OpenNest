@@ -209,6 +209,10 @@ def known_cases():
     a, b = ring(300, 0), ring(700, 0.001)
     c, m = run(loose(a + a[:1]) + loose(b + b[:1]))
     check("a circle drawn twice with different corners", roles(c) == [OUTLINE] and abs(Polygon(c[0][2]).area - math.pi * 2500) < 5, (roles(c), len(m)))
+    mixed = loose(a + a[:1]) + loose(b + b[:1])
+    random.Random(3).shuffle(mixed)
+    c, m = run([p if k % 3 else [p[0], p[1], p[2][::-1].copy()] for k, p in enumerate(mixed)])
+    check("the same in any order", roles(c) == [OUTLINE] and count(m, DOUBLE) < 10 and abs(Polygon(c[0][2]).area - math.pi * 2500) < 5, (roles(c), len(m)))
     c, m = run(loose(a + a[:1]) + loose(b[50:200]))
     check("a part of a circle drawn twice", roles(c) == [OUTLINE] and abs(Polygon(c[0][2]).area - math.pi * 2500) < 5, (roles(c), len(m)))
     c, m = run([line((0, 0), (100, 0)), line((0, 0), (40, 0)), line((40.5, 0), (100, 0)), line((100, 0), (100, 100)), line((100, 100), (0, 100)), line((0, 100), (0, 0))])
@@ -217,6 +221,19 @@ def known_cases():
     plate[0][2][-1] = plate[0][2][0]
     c, m = run(plate + [arc((0, 0), 110, -math.pi / 2, math.pi / 2, 0.01), line((0, 110), (168, 110)), line((168, 110), (168, -110)), line((168, -110), (0, -110)), arc((60, 0), 10, 0, math.pi, 0.01), arc((60, 0), 10, math.pi, 2 * math.pi, 0.01)])
     check("a loop that reaches out of its part", roles(c) == [OUTLINE, HOLE, CROSSING] and count(m, CROSS) == 2 and [x[1] for x in c if x[0] == HOLE] == [[x[0] for x in c].index(OUTLINE)], (roles(c), m))
+    hole = lambda x, y, r, number: [1, number, np.vstack([(q := arc((x, y), r, 0, 2 * math.pi, 0.01)[2])[:-1], q[:1]])]
+    turn = [(100 + 40 * math.cos(k * math.pi / 3), 100 + 40 * math.sin(k * math.pi / 3)) for k in range(6)]
+    c, m = run(square(0, 0, 200) + [hole(100, 100, 40, 4)] + [hole(x, y, 4, 5 + k) for k, (x, y) in enumerate(turn)] + [hole(100, 100, 10, 11)])
+    check("drill holes on a circle", roles(c) == [OUTLINE] + [HOLE] * 7 + [ENGRAVING] and count(m, CROSS) == 12, (roles(c), m))
+    c, m = run(square(0, 0, 100) + [line((50, 50), (50, 120))])
+    ends = lambda role: sorted((round(x, 6), round(y, 6)) for v in c if v[0] == role for x, y in (v[2][0], v[2][-1]))
+    check("an engraving that leaves its part", roles(c) == [OUTLINE, ENGRAVING, OPEN] and ends(ENGRAVING) == [(50, 50), (50, 100)] and ends(OPEN) == [(50, 100), (50, 120)]
+          and count(m, CROSS) == 1 and not count(m, LOOSE_END), (roles(c), m))
+    c, m = run([arc((0, 0), 50, 0, 3, 0.01), arc((0, 0), 50, 3, 2 * math.pi, 0.01), arc((40, 0), 30, math.pi / 2 - 0.3, 3 * math.pi / 2 + 0.3, 0.01)])
+    far = [np.linalg.norm(v[2], axis=1).max() for v in c if v[0] == ENGRAVING]
+    check("an arc that leaves its part twice", roles(c) == [OUTLINE, ENGRAVING, OPEN, OPEN] and max(far) < 50.02 and count(m, CROSS) == 2, (roles(c), far, m))
+    c, m = run(square(0, 0, 100) + square(60, 40, 20) + [line((10, 50), (90, 50)), line((0, 20), (100, 20))])
+    check("engravings that stay whole", roles(c) == [OUTLINE, HOLE, ENGRAVING, ENGRAVING] and not count(m, CROSS), (roles(c), m))
     check("nothing", run([]) == ([], []))
     check("a dot", run([line((0, 0), (0, 0))]) == ([], []))
     check("not a number", run([line((0, 0), (math.nan, 0))]) is None)

@@ -160,7 +160,7 @@ namespace OpenNestCore
                     owner[c] = pieces[own.Select(k => from[k]).First(f => f >= 0)].Item;
                     if (role[c] >= 3)
                     {
-                        string why = role[c] == 3 ? "open lines outside of every closed outline" : "outline crosses itself";
+                        string why = role[c] == 3 ? "open lines outside of every closed outline" : "outline crosses itself or the outline around it";
                         foreach (int item in own.Where(k => from[k] >= 0).Select(k => pieces[from[k]].Item).Distinct())
                             if (!LeftOut.Contains(new KeyValuePair<int, string>(item, why))) LeftOut.Add(new KeyValuePair<int, string>(item, why));
                         continue;
