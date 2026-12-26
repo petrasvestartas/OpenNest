@@ -433,6 +433,7 @@ MEMBER OpenNestCore.CoreNative :: Field Int32 ERR_INPUT = -2000000000
 MEMBER OpenNestCore.CoreNative :: Field Int32 ERR_SOLVE = -2000000001
 MEMBER OpenNestCore.CoreNative :: Method BodiesHandle on_bodies_new()
 MEMBER OpenNestCore.CoreNative :: Method Double on_drawing_dashes(DrawingHandle)
+MEMBER OpenNestCore.CoreNative :: Method Double on_exact_fit_seconds(Double)
 MEMBER OpenNestCore.CoreNative :: Method Double on_max_escape(Int32, Double[], CurvePoint, IntPtr, Int32, Double[], Int32, Int32, Int32, Int32 ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Double on_nest_batch_shift(JobHandle, Int32)
 MEMBER OpenNestCore.CoreNative :: Method Double on_nest_fitness(JobHandle)
@@ -441,6 +442,7 @@ MEMBER OpenNestCore.CoreNative :: Method Double on_ring_area(Int32, Double[])
 MEMBER OpenNestCore.CoreNative :: Method Double on_ring_distance(Int32, Double[], Double, Double, Double ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Double on_round_sagitta(Double, Double)
 MEMBER OpenNestCore.CoreNative :: Method Double on_sagitta_budget(Double, Double, Double, Double, Double)
+MEMBER OpenNestCore.CoreNative :: Method Double on_sheet_distance(Double, Double)
 MEMBER OpenNestCore.CoreNative :: Method Double on_worst_sagitta(CurvePoint, IntPtr, Int32, Double[], Double, Int32)
 MEMBER OpenNestCore.CoreNative :: Method Double[] Interleave(Double[], Double[], Int32)
 MEMBER OpenNestCore.CoreNative :: Method DrawingHandle on_drawing_create(Int32, Int32[], Int32[], Int32[], Double[], Double, Double, Int32)
@@ -452,6 +454,8 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_bodies_marks(PlatesHandle, Int
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_bodies_side_up(BodiesHandle, Int32, Int32, Double[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_bodies_sides(PlatesHandle, Int32[], Double[], Int32[], Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_clearance_ring(Int32, Double[], Double, Int32, Double, Int32, Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_constructive_params(ConstructiveSettings ByRef, Double, Int32, Int32, Int32, Int32, Parameters ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_constructive_run_params(ConstructiveBatch ByRef, Double, Parameters ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_convex_hull(Int32, Double[], Int32, Int32[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_core_version()
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_cut_lines(Int32, Int32[], Double[], Int32[], Int32[], Double, Int32, Int32, Int32[], Int32[], Int32[], Int32, Int32[], Int32, Int32[], CutReport ByRef)
@@ -459,6 +463,7 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_divisions_for_sagitta(CurvePoi
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_divisions_for_turn(Double, Double, Int32)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_drawing_counts(DrawingHandle, Int32[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_drawing_result(DrawingHandle, Int32[], Int32[], Int32[], Int32[], Int32[], Double[], Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_exact_fit_settings(Int32, Int32, Int32, Int32, NfpSettings ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_frame_keepouts(Int32, Double[], Int32, Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_inscribed_circle(Int32, Int32[], Double[], Double, Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_labels_beside(Int32, Int32[], Int32[], Double[], Int32, Int32[], Double[], Label[])
@@ -475,6 +480,7 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_constructive_run(JobHandl
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_exact_fit(JobHandle, Int32, NfpSettings ByRef, Double)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_flatten(JobHandle, Int32, Flat ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_live(JobHandle, Int32, Int32[], Placement[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_options_default(Int32, NestOptions ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_place(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32, Int32[], Placement[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_place_constructive(JobHandle, Int32, Int32, Double, Double, Double, Int32, Placement ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_place_mirrored(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32[], Int32, Int32[], Placement[])
@@ -486,8 +492,10 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_result_sheets(JobHandle, 
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_set_mirrored(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32[], Int32)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_set_result(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_set_run(JobHandle, Int32, Double[], Double[], Double[], Int32[], Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_solve(JobHandle, NestOptions ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_solve_nfp(JobHandle, NfpSettings ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_tidy(JobHandle, TidySettings ByRef, Int32, IntPtr)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_verdict(JobHandle, Int32 ByRef, Int32 ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_offset_ring(Int32, Double[], Double, Int32, Double, Int32, Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_oriented_box(Int32, Double[], Double[], Int32, Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_overflow_row(Double[], Int32, Double[], Double[])
@@ -499,6 +507,7 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_plates_parts(PlatesHandle, Int
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_plates_solids(PlatesHandle, Int32[], Int32[], Double[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_rdp_ring(Int32, Double[], Double, Byte[], Int32, Int32[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_report_text(Int32, Int32, SheetReport[], Int32, Int32[], Int32[], Int32, Byte[], Int32, Int32, Byte[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_set_engines(Engines ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_copies(Double, Double)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_grid(Int32, Double[], Double[], Double, Int32, Int32[], Int32, Double[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheet_grid_clear(Int32, Double[], Double[], Double, Int32, Int32[], Int32, Double[], Double[])
@@ -510,6 +519,7 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheets_as_needed(Int32, Int32[
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_sheets_of_rings(Int32, Int32[], Double[], Int32[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_simplify_outline(Int32, Double[], Double, Int32, Double[], Double ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_slit_cuts(Double, Double, Double, Double, Int32 ByRef, Int32 ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_tidy_fill(Int32, Int32)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_tidy_layout(Int32, Int32[], Int32[], Double[], Int32[], Int32, Int32[], Int32[], Double[], Int32, Int32[], Int32[], Int32[], Double[], Double[], Double[], TidySettings ByRef, TidyReport ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_carried(UnrollHandle, Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_carried_all(UnrollHandle, Int32[], Double[])
@@ -534,9 +544,11 @@ MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+CurveDivide
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+CurvePoint
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+CutReport
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+DrawingHandle
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Engines
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Flat
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+JobHandle
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Label
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+NestOptions
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+NfpSettings
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Placement
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+PlatesHandle
@@ -599,6 +611,14 @@ MEMBER OpenNestCore.CoreNative+CutReport :: Field Int32 starts_before
 MEMBER OpenNestCore.CoreNative+DrawingHandle :: Constructor Void .ctor()
 MEMBER OpenNestCore.CoreNative+DrawingHandle :: Method Boolean get_IsInvalid()
 MEMBER OpenNestCore.CoreNative+DrawingHandle :: Property Boolean IsInvalid
+MEMBER OpenNestCore.CoreNative+Engines :: Field Int32 reserved
+MEMBER OpenNestCore.CoreNative+Engines :: Field Int32 struct_size
+MEMBER OpenNestCore.CoreNative+Engines :: Field IntPtr nc_cancel
+MEMBER OpenNestCore.CoreNative+Engines :: Field IntPtr nc_last_error
+MEMBER OpenNestCore.CoreNative+Engines :: Field IntPtr nc_solve
+MEMBER OpenNestCore.CoreNative+Engines :: Field IntPtr np_cancel
+MEMBER OpenNestCore.CoreNative+Engines :: Field IntPtr np_last_quality
+MEMBER OpenNestCore.CoreNative+Engines :: Field IntPtr np_nest
 MEMBER OpenNestCore.CoreNative+Flat :: Field Int32 part_count
 MEMBER OpenNestCore.CoreNative+Flat :: Field Int32 sheet_count
 MEMBER OpenNestCore.CoreNative+Flat :: Field IntPtr part_hole_counts
@@ -621,6 +641,29 @@ MEMBER OpenNestCore.CoreNative+Label :: Field Double x
 MEMBER OpenNestCore.CoreNative+Label :: Field Double y
 MEMBER OpenNestCore.CoreNative+Label :: Field Int32 reserved
 MEMBER OpenNestCore.CoreNative+Label :: Field Int32 state
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Double seconds
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 all_rotations
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 compact
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 exact_fit
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 fit
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 generations
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 layout_search
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 mirror
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 mutation
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 order
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 placement
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 poles
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 population
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 restarts
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 rotations
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 rounds
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 seed
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 solver
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 starts
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 struct_size
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 threads
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 tidy
+MEMBER OpenNestCore.CoreNative+NestOptions :: Field Int32 use_holes
 MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Double curve_tolerance
 MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Double rotation_limit
 MEMBER OpenNestCore.CoreNative+NfpSettings :: Field Double spacing
@@ -1749,9 +1792,11 @@ TYPE OpenNestCore.CoreNative+CurveDivide
 TYPE OpenNestCore.CoreNative+CurvePoint
 TYPE OpenNestCore.CoreNative+CutReport
 TYPE OpenNestCore.CoreNative+DrawingHandle
+TYPE OpenNestCore.CoreNative+Engines
 TYPE OpenNestCore.CoreNative+Flat
 TYPE OpenNestCore.CoreNative+JobHandle
 TYPE OpenNestCore.CoreNative+Label
+TYPE OpenNestCore.CoreNative+NestOptions
 TYPE OpenNestCore.CoreNative+NfpSettings
 TYPE OpenNestCore.CoreNative+Placement
 TYPE OpenNestCore.CoreNative+PlatesHandle

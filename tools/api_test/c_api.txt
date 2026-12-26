@@ -69,6 +69,16 @@ nfp_nest: int on_nest_constructive_run(on_nest* job, int batch, const on_constru
 nfp_nest: int on_nest_set_run(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored)
 nfp_nest: int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored, int max_out, int* out_group, on_placement* out_at)
 nfp_nest: int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored, int sheets_used)
+nfp_nest: int on_nest_options_default(int solver, on_nest_options* options)
+nfp_nest: int on_nest_solve(on_nest* job, const on_nest_options* options)
+nfp_nest: int on_nest_verdict(on_nest* job, int* overlaps, int* demoted)
+nfp_nest: int on_set_engines(const on_engines* engines)
+nfp_nest: double on_sheet_distance(double spacing, double margin)
+nfp_nest: int on_tidy_fill(int input_order, int free_sheets)
+nfp_nest: int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out)
+nfp_nest: double on_exact_fit_seconds(double solver_seconds)
+nfp_nest: int on_constructive_params(const on_constructive_settings* settings, double seconds, int seed, int threads, int layout_search, int restarts, NcParams* out)
+nfp_nest: int on_constructive_run_params(const on_constructive_batch* run, double left, NcParams* params)
 nfp_nest: int on_cut_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets, double tolerance, int order, int max_lines, int* out_sizes, int* out_sheets, int* out_sources, int max_points, int* out_points, int max_shared, int* out_shared, on_cut_report* report)
 nfp_nest: int on_place_labels(int part_count, const int* line_counts, const int* sizes, const double* xy, const int* kinds, const double* text_boxes, double height, double min_height, on_label* out, double* out_heights)
 nfp_nest: int on_move_label(const on_label* label, const on_placement* move, on_label* out)
@@ -244,6 +254,37 @@ struct on_constructive_batch: int copy_count
 struct on_constructive_batch: int reserved
 struct on_constructive_batch: double scan_step
 struct on_constructive_batch: double scale
+struct on_nest_options: int struct_size
+struct on_nest_options: int solver
+struct on_nest_options: int rotations
+struct on_nest_options: int order
+struct on_nest_options: int use_holes
+struct on_nest_options: int tidy
+struct on_nest_options: int exact_fit
+struct on_nest_options: int seed
+struct on_nest_options: int generations
+struct on_nest_options: int placement
+struct on_nest_options: int mutation
+struct on_nest_options: int population
+struct on_nest_options: int all_rotations
+struct on_nest_options: int rounds
+struct on_nest_options: int starts
+struct on_nest_options: int poles
+struct on_nest_options: int compact
+struct on_nest_options: int fit
+struct on_nest_options: int threads
+struct on_nest_options: int mirror
+struct on_nest_options: int layout_search
+struct on_nest_options: int restarts
+struct on_nest_options: double seconds
+struct on_engines: int struct_size
+struct on_engines: int reserved
+struct on_engines: void* np_nest
+struct on_engines: void* np_cancel
+struct on_engines: void* np_last_quality
+struct on_engines: void* nc_solve
+struct on_engines: void* nc_cancel
+struct on_engines: void* nc_last_error
 struct on_cut_report: double length_before
 struct on_cut_report: double length_after
 struct on_cut_report: double sheet_edge

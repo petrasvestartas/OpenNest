@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "opennest-mcp"
-version = "0.6.0"
+version = "0.7.0"
 description = "MCP server for OpenNest: nest parts on sheets from AI assistants. DXF, SVG, three solvers, checked layouts."
 readme = "README.md"
 license = "MIT"
@@ -25,7 +25,7 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 dependencies = [
-    "compas_nest>=0.7.0,<0.8",
+    "compas_nest>=0.8.0,<0.9",
     "cryptography<49 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",  # of mcp; newer ones have no wheel for Mac with Intel
     "ezdxf>=1.4,<2",
     "mcp>=2.1,<3",

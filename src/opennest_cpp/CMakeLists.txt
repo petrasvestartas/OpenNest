@@ -82,7 +82,9 @@ set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/box_packing.cpp
     ${ON_CORE_DIR}/cut_lines.cpp
     ${ON_CORE_DIR}/inscribed_circle.cpp
+    ${ON_CORE_DIR}/engines.cpp
     ${ON_CORE_DIR}/nest_job.cpp
+    ${ON_CORE_DIR}/nest_solve.cpp
     ${ON_CORE_DIR}/nest_report.cpp
     ${ON_CORE_DIR}/plates.cpp
     ${ON_CORE_DIR}/mesh_faces.cpp
@@ -101,7 +103,7 @@ if(NOT MSVC)
     set_source_files_properties(${ON_CORE_SOURCES} ${ON_CORE_RINGS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")
 endif()
 add_library(nfp_nest SHARED src/capi/nfp_nest_capi.h src/capi/nfp_nest_capi.cpp ${ON_CORE_SOURCES})
-target_link_libraries(nfp_nest PRIVATE nest_lib)
+target_link_libraries(nfp_nest PRIVATE nest_lib ${CMAKE_DL_LIBS})    # engines.cpp opens the other two
 target_include_directories(nfp_nest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # Emit exactly nfp_nest.dll / nfp_nest.dylib (no "lib" prefix on macOS) to match the P/Invoke name.
 set_target_properties(nfp_nest PROPERTIES PREFIX "")
