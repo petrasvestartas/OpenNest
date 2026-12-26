@@ -246,6 +246,7 @@ def test_base(lib, base, count):
                 if over["mode"] == 0:       # its no-fit polygons are built in another way since 2.110
                     continue
                 over["useParallel"] = 0
+                over["sheetSpacing"] = over["spacing"] / 2      # with less, parts could lie over the corners of a sheet hole up to 2.110
                 new, old = solve(lib, parts, sheets, order, options, **over), solve(base, parts, sheets, order, options, **over)
                 if new == old:
                     continue
