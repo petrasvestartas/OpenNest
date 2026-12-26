@@ -5,11 +5,12 @@
 // as a small sheet of its own first (smallest holes first, large parts first, every allowed angle tried, exact
 // fit included), and a part with its filled holes is then offered to the search as one solid block. The usual
 // search runs as well; the layout with blocks is taken only when it leaves fewer parts out, needs fewer sheets
-// or, with as many, is not longer.
+// or, with as many, does not use more of the last one.
 
 #include "solve.h"
 #include "../../../opennest_core/unit_scale.h"
 #include <chrono>
+#include <map>
 
 namespace nfp_capi {
 using namespace nest;
@@ -176,13 +177,15 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
     const int rc_a = solve(job, &usual, options, out);
     if (rc_a < 0 || g_cancel.load()) return rc_a;
 
-    // Parts left out, sheets, how far the parts reach on the last sheet, and the area that lies in holes.
-    struct Rank { int left = 0, sheets = 0; double length = 0, in_holes = 0; };
+    // Parts left out, sheets, the share of the last sheet up to a straight cut along either side, and the area that lies
+    // in holes.
+    struct Rank { int left = 0, sheets = 0; double share = 0, in_holes = 0; };
     const auto rank = [&](const double* tx, const double* ty, const double* angle, const int* sheet) {
         Rank r;
         int last = -1;
         for (int k = 0; k < total; k++) { if (sheet[k] < 0) r.left++; last = std::max(last, sheet[k]); }
         std::vector<char> used(static_cast<size_t>(std::max(0, last + 1)), 0);
+        double length = 0, height = 0;
         std::vector<int> first(static_cast<size_t>(job.part_count), 0);
         for (int i = 1; i < job.part_count; i++) first[i] = first[i - 1] + std::max(0, job.part_quantities[i - 1]);
         int k = 0;
@@ -192,8 +195,10 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
                 used[sheet[k]] = 1;
                 const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
                 if (sheet[k] == last)
-                    for (size_t v = 0; v + 1 < parts[i].outer.size(); v += 2)
-                        r.length = std::max(r.length, co * parts[i].outer[v] - si * parts[i].outer[v + 1] + tx[k]);
+                    for (size_t v = 0; v + 1 < parts[i].outer.size(); v += 2) {
+                        length = std::max(length, co * parts[i].outer[v] - si * parts[i].outer[v + 1] + tx[k]);
+                        height = std::max(height, si * parts[i].outer[v] + co * parts[i].outer[v + 1] + ty[k]);
+                    }
                 if (!parts[i].holes.empty()) continue;
                 // in a hole: the middle of its points lies in a hole of a part on the same sheet
                 double mx = 0, my = 0;
@@ -217,6 +222,16 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
                 if (inside) r.in_holes += parts[i].area;
             }
         for (char u : used) r.sheets += u;
+        if (last >= 0) {
+            const double* ring = job.sheet_xy;
+            for (int s = 0; s < last; s++) ring += 2 * job.sheet_vertex_counts[s];
+            double x0 = ring[0], x1 = x0, y0 = ring[1], y1 = y0;
+            for (int v = 1; v < job.sheet_vertex_counts[last]; v++) {
+                x0 = std::min(x0, ring[2 * v]); x1 = std::max(x1, ring[2 * v]);
+                y0 = std::min(y0, ring[2 * v + 1]); y1 = std::max(y1, ring[2 * v + 1]);
+            }
+            r.share = std::min(length / (x1 - x0), height / (y1 - y0));
+        }
         return r;
     };
     const Rank plain = rank(out.tx, out.ty, out.angle, out.sheet_id);
@@ -225,19 +240,20 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
     if (timed && params->timeBudgetSecs - spent() < 0.05 * params->timeBudgetSecs) return rc_a;
 
     // The job with blocks: every copy of a part with filled holes is one solid part; the holes that stayed empty
-    // stay holes. Copies with the same filling are one part with that many copies.
+    // stay holes while a part is left that may fit into them. Copies with the same outline and the same open holes are
+    // one part with that many copies, whatever lies in their holes: pairs and rows need many copies of one part.
     struct Seat { int part; double angle, x, y; };
-    std::vector<std::vector<Seat>> stands;
+    std::vector<std::vector<std::vector<Seat>>> stands;   // per part of the job with blocks, per copy
     std::vector<int> vc, qty, rot, hc, hvc;
     std::vector<double> xy, hxy;
-    const auto add = [&](const Part& p, int count, const std::vector<char>* filled, std::vector<Seat> seats) {
+    const auto add = [&](const Part& p, const std::vector<char>* solid, std::vector<std::vector<Seat>> seats) {
         vc.push_back(static_cast<int>(p.outer.size() / 2));
         xy.insert(xy.end(), p.outer.begin(), p.outer.end());
-        qty.push_back(count);
+        qty.push_back(static_cast<int>(seats.size()));
         rot.push_back(p.own);
         int open = 0;
         for (size_t h = 0; h < p.holes.size(); h++) {
-            if (filled && (*filled)[h]) continue;
+            if (solid && (*solid)[h]) continue;
             open++;
             hvc.push_back(static_cast<int>(p.holes[h].size() / 2));
             hxy.insert(hxy.end(), p.holes[h].begin(), p.holes[h].end());
@@ -245,28 +261,29 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
         hc.push_back(open);
         stands.push_back(std::move(seats));
     };
-    const auto same = [](const Copy& a, const Copy& b) {
-        if (a.filled != b.filled || a.members.size() != b.members.size()) return false;
-        for (size_t m = 0; m < a.members.size(); m++)
-            if (a.members[m].part != b.members[m].part || a.members[m].angle != b.members[m].angle ||
-                a.members[m].x != b.members[m].x || a.members[m].y != b.members[m].y) return false;
-        return true;
+    const auto mayTake = [&](int host, const std::vector<double>& ring) {
+        const int rn = static_cast<int>(ring.size() / 2);
+        const double area = std::fabs(ringArea(ring.data(), rn)), width = leastWidth(ring.data(), rn);
+        for (int j = 0; j < job.part_count; j++)
+            if (j != host && remaining[j] > 0 && parts[j].area <= area * (1.0 + 1e-9) && parts[j].width <= width * (1.0 + 1e-9)) return true;
+        return false;
     };
     for (int i = 0; i < job.part_count; i++) {
         if (copies[i].empty()) {
-            if (remaining[i] > 0) add(parts[i], remaining[i], nullptr, {{i, 0.0, 0.0, 0.0}});
+            if (remaining[i] > 0) add(parts[i], nullptr, std::vector<std::vector<Seat>>(remaining[i], {{i, 0.0, 0.0, 0.0}}));
             continue;
         }
-        std::vector<char> done(copies[i].size(), 0);
-        for (size_t c = 0; c < copies[i].size(); c++) {
-            if (done[c]) continue;
-            int count = 0;
-            for (size_t d = c; d < copies[i].size(); d++)
-                if (!done[d] && same(copies[i][c], copies[i][d])) { done[d] = 1; count++; }
+        std::vector<char> useless;
+        for (const auto& ring : parts[i].holes) useless.push_back(!mayTake(i, ring));
+        std::map<std::vector<char>, std::vector<std::vector<Seat>>> kinds;   // by the holes that count as solid
+        for (const Copy& c : copies[i]) {
+            std::vector<char> solid = c.filled;
+            for (size_t h = 0; h < solid.size(); h++) solid[h] = solid[h] || useless[h];
             std::vector<Seat> seats = {{i, 0.0, 0.0, 0.0}};
-            for (const Member& m : copies[i][c].members) seats.push_back({m.part, m.angle, m.x, m.y});
-            add(parts[i], count, &copies[i][c].filled, std::move(seats));
+            for (const Member& m : c.members) seats.push_back({m.part, m.angle, m.x, m.y});
+            kinds[solid].push_back(std::move(seats));
         }
+        for (auto& kind : kinds) add(parts[i], &kind.first, std::move(kind.second));
     }
     int n = 0;
     for (int q : qty) n += q;
@@ -298,7 +315,7 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
     for (size_t j = 0; j < stands.size(); j++)
         for (int c = 0; c < qty[j]; c++, k++) {
             const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
-            for (const Seat& seat : stands[j]) {
+            for (const Seat& seat : stands[j][c]) {
                 const int to = first[seat.part] + filled[seat.part]++;
                 double a = std::fmod(angle[k] + seat.angle, 360.0);
                 if (a < 0) a += 360.0;
@@ -312,7 +329,7 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
     const Rank both = rank(bx.data(), by.data(), ba.data(), bs.data());
     const bool better = both.left != plain.left ? both.left < plain.left
                       : both.sheets != plain.sheets ? both.sheets < plain.sheets
-                      : both.length <= plain.length + 1e-6 * (1.0 + plain.length);
+                      : both.share <= plain.share * (1.0 + 1e-6);
     if (!better) return rc_a;
     k = 0;
     for (int i = 0; i < job.part_count; i++)

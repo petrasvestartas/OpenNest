@@ -1,4 +1,4 @@
-"""Tests the regular rows of NfpOptions.blocks: many equal parts. Needs shapely.
+"""Tests the regular rows of NfpOptions.blocks: many equal parts, also with parts in their holes. Needs shapely.
 
     python rows_test.py NFP_LIB
 
@@ -10,7 +10,7 @@ import math
 import random
 import sys
 
-from strict_order_test import job, rect, solve, unsound
+from strict_order_test import job, placed, rect, solve, unsound
 
 LIB = C.CDLL(sys.argv[1])
 FAILS = []
@@ -29,11 +29,24 @@ def run(parts, sheets, blocks=1, order=0, **over):
     return solve(LIB, parts, sheets, order, dict(thinOutlines=1, exactFit=1, blocks=blocks), **{**dict(generations=4, compactionPasses=0), **over})
 
 
+def reach(part, r):
+    """How far the copies of the first part go: sheets before the last one, and the smaller share of its length and height."""
+    last = max(r["sheet"])
+    ends = [placed(part, at).bounds for at, on in zip(r["at"][:part["qty"]], r["sheet"]) if on == last]
+    return 100 * (last + min(max(e[2] for e in ends) / 1400, max(e[3] for e in ends) / 900))
+
+
 def main():
     stock = [dict(outer=rect(1000, 700))] * 8
     used = lambda r: len({s for s in r["sheet"] if s >= 0})
     r = run([dict(outer=U, qty=45, rotations=2)], stock, spacing=3, sheetSpacing=3)
     check(used(r) == 1 and r["rc"] == 45, f"45 U with half turns on one sheet: {used(r)}")
+    # Parts for the holes of parts in rows: with them the frames need no more of the sheet than alone.
+    frame = dict(outer=[[0, 0], [260, 0], [60, 200]], holes=[[[45, 25], [65, 120], [165, 25]]], qty=40, rotations=4)
+    small, sheet = dict(outer=rect(48, 42), qty=40, rotations=4), [dict(outer=rect(1400, 900))] * 4
+    alone, both = (run(parts, sheet, spacing=3, sheetSpacing=3) for parts in ([frame], [frame, small]))
+    check(both["rc"] == 80 and reach(frame, both) <= reach(frame, alone) + 1e-6,
+          f"40 triangles reach {reach(frame, alone):.0f}, with a small part in each {reach(frame, both):.0f}")
     bad = []
     for k in range(60):
         rng = random.Random(f"rows {k}")
