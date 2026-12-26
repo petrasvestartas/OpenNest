@@ -26,6 +26,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
   OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and can take a second longer.
 - C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds.
+- Fixed: on Linux two versions of the engine loaded in one program could crash it.
 - `on_nest_solve` with OpenNest2 makes three attempts from different orders of the parts and keeps the best layout of every batch: more parts
   placed, then less sheet area, then the larger rest. They run at the same time where there are processor cores, and the layout does not depend
   on it. Jobs of more than 1000 copies have one attempt; `attempts` 1 makes one search as before. The preview shows the best layout so far,
