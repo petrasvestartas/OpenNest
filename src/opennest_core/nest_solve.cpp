@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <tuple>
 
 #include "attempts.h"
 #include "clearance.h"
@@ -195,20 +196,18 @@ NestJob::DrawnResult NestJob::drawn_result() const {
     int shown = static_cast<int>(drawn_sheets.size());
     for (const Instance& p : out.parts) if (p.sheet >= 0) shown = std::max(shown, number(p.sheet) + 1);
     out.sheets.assign(all_sheets.begin(), all_sheets.begin() + std::min<size_t>(shown, all_sheets.size()));
-    std::map<int, int> moved;
-    for (Instance& p : out.parts) {
-        if (p.sheet < 0) continue;
-        const int at = p.sheet, own = number(at);
-        if (own >= 0) { p.sheet = own; continue; }
-        const auto [found, first] = moved.try_emplace(at, static_cast<int>(out.sheets.size()));
-        if (first) {
-            SheetEntry copy = all_sheets[sheet_numbers[sheets_of_batch(used[at].set)[used[at].index]]];
-            const Point3 move = batch_move(used[at].batch);
-            for (Ring& r : copy.rings) for (Point3& q : r) { q.x += move.x; q.y += move.y; }
-            out.sheets.push_back(std::move(copy));
-        }
-        p.sheet = found->second;
+    // the copies batch after batch, and in a batch in the order the sheets are filled, whatever the order of the parts
+    std::vector<int> places(used.size(), -1), copies;
+    for (const Instance& p : out.parts) if (p.sheet >= 0 && number(p.sheet) < 0 && places[p.sheet] < 0) { places[p.sheet] = 0; copies.push_back(p.sheet); }
+    std::sort(copies.begin(), copies.end(), [&](int a, int b) { return std::tie(used[a].batch, used[a].index) < std::tie(used[b].batch, used[b].index); });
+    for (int at : copies) {
+        places[at] = static_cast<int>(out.sheets.size());
+        SheetEntry sheet = all_sheets[sheet_numbers[sheets_of_batch(used[at].set)[used[at].index]]];
+        const Point3 move = batch_move(used[at].batch);
+        for (Ring& r : sheet.rings) for (Point3& q : r) { q.x += move.x; q.y += move.y; }
+        out.sheets.push_back(std::move(sheet));
     }
+    for (Instance& p : out.parts) if (p.sheet >= 0) p.sheet = places[p.sheet] >= 0 ? places[p.sheet] : number(p.sheet);
     return out;
 }
 

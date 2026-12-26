@@ -61,8 +61,35 @@ struct ConstructiveArrays {
     std::vector<int> ring_starts, ring_sizes, ring_groups, ring_holes, quantities, mirrors, angle_starts, angle_counts;
 };
 
-class NestJob {
+// All that a search reads. The attempts that run at the same time get a copy, made by the compiler: a new member of this kind
+// belongs here, and the functions here can use no other.
+struct SearchInput {
+    // The best layout of a batch, its sheets numbered as in the batch.
+    struct Kept {
+        std::vector<Instance> parts;
+        std::vector<int> sheets;       // in use
+        LayoutValue value;
+        SheetOrder order = SheetOrder::given;
+    };
+
+    std::vector<SheetEntry> sheets;
+    std::vector<GroupEntry> groups;
+    int batches = 0, sheet_sets = 0;
+    double sheet_edge = 0;             // what was taken off at the edges of drawn sheets
+    // With rows the copies of further batches go below all sheets, one row per batch, and only sheets with parts are listed.
+    bool rows = false;
+    std::vector<Kept> kept;            // of the attempts before, per batch
+
+    std::vector<int> sheets_of_batch(int batch) const;
+    Point3 batch_move(int batch) const;
+    // The sheets of the parts are numbered as in the batch, the places are those of the result.
+    LayoutValue value(int batch, const std::vector<Instance>& parts) const;
+};
+
+class NestJob : private SearchInput {
 public:
+    using SearchInput::rows;
+    using SearchInput::batch_move;
     NestJob() = default;
     void add_sheet(SheetEntry sheet);
     void add_group(GroupEntry group);
@@ -122,9 +149,6 @@ public:
     // How far the sheets of a batch are moved in x: 0 for a batch with its own set. Further batches get copies of the
     // last set, side by side to the right of all sheets.
     double batch_shift(int batch) const { return batch_move(batch).x; }
-    // With rows the copies go below all sheets instead, one row per batch, and only sheets with parts are listed.
-    bool rows = false;
-    Point3 batch_move(int batch) const;
 
     int batch_count() const { return batches; }
     const std::vector<Instance>& result() const { return instances; }
@@ -154,7 +178,6 @@ private:
         int instance_count = 0;
         double enlarged = 1.0;         // how much larger than the model the engine sees it
     };
-    std::vector<int> sheets_of_batch(int batch) const;
     const char* unequal_sheets(const std::vector<int>& which) const;
     bool same_sheet(int a, int b) const;
     std::vector<TidyGroup> tidy_groups(int rotations) const;
@@ -169,34 +192,19 @@ private:
     std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,
                                    const std::vector<double>& angle, const std::vector<int>& sheet,
                                    const std::vector<int>& part) const;
-    // The best layout of a batch, its sheets numbered as in the batch.
-    struct Kept {
-        std::vector<Instance> parts;
-        std::vector<int> sheets;       // in use
-        LayoutValue value;
-        SheetOrder order = SheetOrder::given;
-    };
     // Runs once(job, seconds left) for every attempt of the plan, several at the same time where there are processor cores and no
     // time limit: then job is a copy of this one. It leaves instances and used; here they end as the best of every batch.
     void try_attempts(const std::vector<Attempt>& plan, double seconds, const std::function<void(NestJob&, double)>& once);
-    NestJob(const NestJob& of, const Attempt& own) : sheets(of.sheets), groups(of.groups), batches(of.batches), sheet_sets(of.sheet_sets),
-        kept(of.kept), attempt(own), copy(true) { rows = of.rows; }
+    NestJob(const NestJob& of, const Attempt& own) : SearchInput(of), attempt(own), copy(true) {}
     Kept kept_of(int batch) const;
     void nfp_all_batches(const on_nfp_settings& settings, double seconds);
     void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset, double seconds);
     std::vector<int> sheet_order(int batch) const;     // numbers within the batch, in the order of the attempt
     // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
     std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0, int work = 0);
-    // The sheets of the parts are numbered as in the batch, the places are those of the result.
-    LayoutValue value(int batch, const std::vector<Instance>& parts) const;
-
-    std::vector<SheetEntry> sheets;
-    std::vector<GroupEntry> groups;
-    int batches = 0, sheet_sets = 0;
 
     std::vector<SheetEntry> drawn_sheets, all_sheets;     // as given, then with copies in their places; spare: as many as needed
     std::vector<GroupEntry> drawn_parts;
-    double sheet_edge = 0;                                // what was taken off at their edges
     std::vector<int> sheet_numbers;                       // place in all_sheets, of every sheet the solvers get
 
     std::vector<Instance> instances;
@@ -205,12 +213,11 @@ private:
     double best_fitness = 0.0;
 
     std::atomic<bool> stop_requested{false};
-    std::mutex live_mutex;             // guards the eight below
+    std::mutex live_mutex;             // guards the seven below, and kept
     void (*cancel_engine)() = nullptr; // of the Collision or Constructive solve that runs
     bool running = false;              // the NFP engine
     int live_batch = 0, live_attempt = 0;
     NfpRun live_run;
-    std::vector<Kept> kept;            // of the attempts before, per batch
     std::vector<Instance> searched;    // the layout that fewer_sheets() starts from
     Attempt attempt;                   // the one that runs
     std::vector<std::unique_ptr<NestJob>> beside;      // the attempts that run at the same time

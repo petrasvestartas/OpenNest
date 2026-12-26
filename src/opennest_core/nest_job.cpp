@@ -155,14 +155,14 @@ void NestJob::add_group(GroupEntry group) {
     groups.push_back(std::move(group));
 }
 
-std::vector<int> NestJob::sheets_of_batch(int batch) const {
+std::vector<int> SearchInput::sheets_of_batch(int batch) const {
     const int set = std::min(batch, sheet_sets - 1);
     std::vector<int> found;
     for (int i = 0; i < static_cast<int>(sheets.size()); i++) if (sheets[i].set == set) found.push_back(i);
     return found;
 }
 
-Point3 NestJob::batch_move(int batch) const {
+Point3 SearchInput::batch_move(int batch) const {
     const int extra = batch - (sheet_sets - 1);
     if (sheet_sets == 0 || extra <= 0) return {0, 0, 0};
     Box all, own;
@@ -242,7 +242,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     instances.insert(instances.end(), best.begin(), best.end());
 }
 
-LayoutValue NestJob::value(int batch, const std::vector<Instance>& parts) const {
+LayoutValue SearchInput::value(int batch, const std::vector<Instance>& parts) const {
     std::vector<const SheetEntry*> own;
     for (int s : sheets_of_batch(batch)) own.push_back(&sheets[s]);
     return layout_value(parts, groups, own, batch_move(batch));
