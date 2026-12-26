@@ -9,6 +9,7 @@ namespace OpenNestCore
     public sealed partial class Prepare
     {
         private const string FLATTENED = "curve(s) at another height or not flat, seen from above";
+        private const int REPAIRED = 3;                     // the first marks are done, the others need a look
         private static readonly string[] MARK_TEXTS = { "double line, left away", "lines on each other, joined to one", "gap closed", "open end, the gap is too wide", "outlines or lines cross", "more than two lines meet" };
 
         private sealed class DrawnPiece { public int Item, Closed; public Curve Curve; }

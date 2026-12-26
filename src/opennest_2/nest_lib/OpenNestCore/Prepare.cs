@@ -226,8 +226,8 @@ namespace OpenNestCore
                 int[] found = Enumerable.Range(0, Source.Length).Where(which).ToArray();
                 if (found.Length > 0) to.Add(string.Format(text, found.Length, Shown(found)));
             }
-            foreach (var reason in LeftOut.GroupBy(l => l.Value, l => l.Key)) Warnings.Add("Left out, " + reason.Key + ": " + FlatPlates.List(reason.ToList(), i => items[i].Shown) + ".");
-            foreach (var kind in Marks.GroupBy(m => m.Value)) Warnings.Add(kind.Count() + " x " + kind.Key + ".");
+            foreach (var reason in LeftOut.GroupBy(l => l.Value, l => l.Key)) Warnings.Add("Left out, " + reason.Key + ": " + FlatPlates.List(reason.OrderBy(i => i).ToList(), i => items[i].Shown) + ".");
+            foreach (var kind in Marks.GroupBy(m => m.Value)) (Array.IndexOf(MARK_TEXTS, kind.Key) is int k && k >= 0 && k < REPAIRED ? Remarks : Warnings).Add(kind.Count() + " x " + kind.Key + ".");
             Say(Warnings, b => Plates.Sides[b].Turned, "{0} part(s) equal another one only when turned over: {1}. Mark the side that is up if it matters.");
             Say(Warnings, b => Plates.Sides[b].MarksBelow, "Pockets on both sides, only the upper side is engraved: {1}.");
             Say(Warnings, b => Plates.Sides[b].NotFound, "No flat side where one was chosen, the default is used: {1}.");
