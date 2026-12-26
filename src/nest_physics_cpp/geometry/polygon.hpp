@@ -244,14 +244,18 @@ constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
 //     does not come near, they are inside or outside like the square itself.
 // Bounds and distances are rounded; `slack` is far above that. Where the smallest squares are not larger than it (very
 // deep trees, small outlines far from the origin), the search goes level by level and asks all edges, but keeps its
-// squares as well.
+// squares as well. So does a single search in a rectangle, such as the strip after each change of its width: many squares
+// along its middle are equally good, and sorting them costs more than it saves.
 class PoleSearch {
 public:
-    PoleSearch(const Polygon& shape_, usize depth_) : shape(shape_), depth(depth_), root(shape_.bbox.inflate_to_square()) {
+    // once: `next` is called a single time, so squares that cannot win any more are not kept.
+    PoleSearch(const Polygon& shape_, usize depth_, bool once_ = false) : shape(shape_), depth(depth_), once(once_), root(shape_.bbox.inflate_to_square()) {
         const f32 radius = root.diameter() / 2.0f;
         const f32 reach = max_f(max_f(-root.x_min, root.x_max), max_f(-root.y_min, root.y_max)) + radius;
         slack = 64.0f * std::numeric_limits<f32>::epsilon() * reach;
-        plain = !(std::ldexp(radius, -(int)depth) > slack);
+        rounded = !(std::ldexp(radius, -(int)depth) > slack);
+        by_level = rounded || (once && shape.n_vertices() <= 4);
+        nodes.reserve(256);
     }
 
     // The widest circle that keeps clear of the outline and of `poles`. From call to call circles may only be added.
@@ -260,7 +264,7 @@ public:
             for (uint32_t i = 0; i < shape.n_vertices(); ++i) edges.push_back(i);
             add(root, depth, 1, 0, (uint32_t)edges.size(), 0, poles);
         }
-        if (plain) return level_by_level(poles);
+        if (by_level) return level_by_level(poles);
         while (true) {
             const uint32_t winner = widest_so_far(poles);
             const f32 best = winner == NONE ? 0.0f : nodes[winner].width();
@@ -272,7 +276,7 @@ public:
                 else push(bounds, {nodes[i].bound(), nodes[i].path, i});
             }
             if (open == NONE) return winner == NONE ? std::nullopt : std::optional<Circle>(Circle::try_new(nodes[winner].box.centroid(), best));
-            split(open, poles);
+            split(Node(nodes[open]), poles);
         }
     }
 
@@ -299,9 +303,11 @@ private:
     };
     const Polygon& shape;
     usize depth;
+    bool once;
+    f32 least = 0.0f;                     // once: the widest circle so far, else zero
     Rect root;
     f32 slack = 0.0f;
-    bool plain = false;
+    bool rounded = false, by_level = false;  // rounded: squares as small as the rounding
     std::vector<Node> nodes;
     std::vector<uint32_t> edges, queue;
     std::vector<f32> sq_dist;
@@ -339,25 +345,37 @@ private:
 
     std::optional<Circle> level_by_level(const std::vector<Circle>& poles) {
         std::optional<Circle> best;
+        // The centre of a square may be the new best; can one of its quadrants be better?
+        auto look = [&](const Node& n) {
+            const Point m = n.box.centroid();
+            if (n.width() > (best ? best->radius : 0.0f)) best = Circle::try_new(m, n.width());
+            // far from the origin the midpoint can round onto a side: no area left to split
+            return n.level > 0 && n.bound() > (best ? best->radius : 0.0f) &&
+                   n.box.x_min < m.x && m.x < n.box.x_max && n.box.y_min < m.y && m.y < n.box.y_max;
+        };
+        if (once) {                       // no later search: one level at a time is enough
+            for (std::vector<Node> level; !nodes.empty();) {
+                level.swap(nodes);
+                nodes.clear();
+                for (const Node& n : level) if (look(n)) split(n, poles);
+            }
+            return best;
+        }
         queue.assign(1, 0);
         for (usize k = 0; k < queue.size(); ++k) {
             const uint32_t i = queue[k];
             see(i, poles);
-            const Point m = nodes[i].box.centroid();
-            if (nodes[i].width() > (best ? best->radius : 0.0f)) best = Circle::try_new(m, nodes[i].width());
-            if (nodes[i].level == 0 || !(nodes[i].bound() > (best ? best->radius : 0.0f))) continue;
-            // far from the origin the midpoint can round onto a side: no area left to split
-            const Rect& b = nodes[i].box;
-            if (!(b.x_min < m.x && m.x < b.x_max && b.y_min < m.y && m.y < b.y_max)) continue;
-            if (nodes[i].first == NONE) split(i, poles);
+            if (!look(nodes[i])) continue;
+            if (nodes[i].first == NONE) {
+                nodes[i].first = (uint32_t)nodes.size();
+                split(Node(nodes[i]), poles);
+            }
             for (uint32_t q = 0; q < 4; ++q) queue.push_back(nodes[i].first + q);
         }
         return best;
     }
 
-    void split(uint32_t i, const std::vector<Circle>& poles) {
-        nodes[i].first = (uint32_t)nodes.size();
-        const Node n = nodes[i];          // a copy: `nodes` grows
+    void split(const Node& n, const std::vector<Circle>& poles) {   // n: not in `nodes`, which grows
         const auto quadrants = n.box.quadrants();
         for (uint32_t q = 0; q < 4; ++q) add(quadrants[q], n.level - 1, 4 * n.path + q, n.edges_at, n.n_edges, n.side, poles);
     }
@@ -380,10 +398,10 @@ private:
         n.dist = std::sqrt(sq_best);
         const bool inside = side != 0 ? side > 0 : collides(shape, ctr);
         n.free = inside;
-        n.side = side != 0 || plain ? side : n.dist > 1.001f * n.radius + slack ? (inside ? 1 : -1) : 0;
+        n.side = side != 0 || rounded ? side : n.dist > 1.001f * n.radius + slack ? (inside ? 1 : -1) : 0;
         n.edges_at = edges_at;
         n.n_edges = n_edges;
-        if (level > 0 && n_edges > 4 && !plain) {
+        if (level > 0 && n_edges > 4 && !rounded) {
             n.edges_at = (uint32_t)edges.size();
             const f32 sq_far = sq(1.001f * (n.dist + 2.0f * n.radius) + slack);
             for (uint32_t k = 0; k < n_edges; ++k)
@@ -393,15 +411,17 @@ private:
         const uint32_t i = (uint32_t)nodes.size();
         nodes.push_back(n);
         see(i, poles);
-        if (plain) return;
-        if (nodes[i].width() > 0.0f) push(widths, {nodes[i].width(), path, i});
-        if (level > 0) push(bounds, {nodes[i].bound(), path, i});
+        if (by_level) return;
+        const f32 width = nodes[i].width(), bound = nodes[i].bound();
+        if (width > 0.0f && width >= least) push(widths, {width, path, i});
+        if (once) least = max_f(least, width);
+        if (level > 0 && bound > least) push(bounds, {bound, path, i});
     }
 };
 
 inline Circle compute_pole(const Polygon& shape, const std::vector<Circle>& poles) {
     for (usize depth : POI_TREE_DEPTHS)
-        if (auto pole = PoleSearch(shape, depth).next(poles)) return *pole;
+        if (auto pole = PoleSearch(shape, depth, true).next(poles)) return *pole;
     throw std::runtime_error("no pole found");
 }
 
