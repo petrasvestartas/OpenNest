@@ -30,6 +30,7 @@ struct NestConfig {
     // Test hook only: true restores the absolute 4 x curveTolerance of earlier versions.
     bool absoluteSimplifyTolerance = false;
     int seed = -1;
+    int startOrder = 0;             // see sortParts
 
     // Faithful mode (C-API mode 0): mirror the canonical C# GeneticAlgorithm.cs + Background.placeParts
     // fitness EXACTLY (same RNG call order, single elitism, canonical fitness) for parity verification.

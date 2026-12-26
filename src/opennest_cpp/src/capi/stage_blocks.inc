@@ -268,6 +268,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
         if (out.fitness) *out.fitness = fitness;
     };
     if (pairs.blocks > 0) offer(pairs, false);
+    if (options->blocks == 2) return rc;
 
     // Regular rows. On a job of one part a block fills whole sheets. With other parts beside it, or for the slanted ends
     // of the rows, a smaller block leaves more to the search: a full sheet, 8 and 6 tenths of it, along both directions of the sheet.

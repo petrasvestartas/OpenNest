@@ -393,7 +393,8 @@ NestingContext NestingContext::RunParallelSeeds(
     std::vector<std::thread> threads;
     for (int s = 0; s < numSeeds; s++) {
         threads.emplace_back([&contexts, s, iterationsPerSeed, &progressCallback, &progressMutex,
-                              &shouldStop, stagnationGens]() {
+                              &shouldStop, stagnationGens, &baseConfig]() {
+            NestingEngine::Config = baseConfig;
             double bestFit = std::numeric_limits<double>::infinity();
             int stagnant = 0;
             const int total = static_cast<int>(contexts[s]->Polygons.size());

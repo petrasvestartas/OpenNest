@@ -33,6 +33,8 @@ def main():
     used = lambda r: len({s for s in r["sheet"] if s >= 0})
     r = run([dict(outer=U, qty=45, rotations=2)], stock, spacing=3, sheetSpacing=3)
     check(used(r) == 1 and r["rc"] == 45, f"45 U with half turns on one sheet: {used(r)}")
+    r = run([dict(outer=U, qty=45, rotations=2)], stock, 2, spacing=3, sheetSpacing=3)
+    check(used(r) == 2 and r["rc"] == 45, f"blocks 2, without the rows: {used(r)}")
     bad = []
     for k in range(40):
         rng = random.Random(f"rows {k}")

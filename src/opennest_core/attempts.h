@@ -4,10 +4,9 @@
 #include <map>
 #include <vector>
 
-#include "layout_value.h"
 #include "nest_job.h"
 
-// How the layout of a batch is measured, whichever solver made it.
+// How two layouts are compared, whichever solver made them, and which attempts a solve makes.
 namespace on_core {
 
 inline double ring_area(const std::vector<Point3>& ring) {
@@ -47,6 +46,20 @@ inline LayoutValue layout_value(const std::vector<Instance>& parts, const std::v
         v.rest = std::max(v.rest, area * std::max(0.0, free));
     }
     return v;
+}
+
+// Attempts when the caller names no number: three, but one for a very large job, where one search is long already. By the
+// number of copies and not by the clock, so that the same seed gives the same layout on every computer.
+inline int automatic_attempts(int copies) { return copies > 1000 ? 1 : 3; }
+
+// The first attempt is the solve as set, so no job gets a worse layout than from one attempt. The others are as long: shorter
+// ones, or going on only with the one that starts best, gain less for the same time. Starting from different orders of the
+// parts gains more than other seeds alone.
+inline std::vector<Attempt> plan_attempts(int seed, int count, bool any_sheet_order) {
+    std::vector<Attempt> plan{{seed}};
+    if (any_sheet_order) plan.push_back({seed, SheetOrder::largest_first});
+    for (int a = 1; a < count; a++) plan.push_back({seed + a, SheetOrder::as_best, a % 3});
+    return plan;
 }
 
 } // namespace on_core

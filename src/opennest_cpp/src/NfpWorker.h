@@ -79,7 +79,7 @@ public:
 
     // --- Configuration flags (shared, not mutable per-instance) ---
     static bool EnableCaches;
-    static bool UseParallel;
+    static thread_local bool UseParallel;     // of the search on this thread; its helper threads start no more of them
 
     // --- Cooperative abort for the heavy loops (shared; the C API serializes solves) ---
     // `Abort` mirrors the C API's nfp_cancel(); `DeadlineSteadyMs` (steady_clock time in ms, 0 = none)
@@ -179,15 +179,15 @@ public:
     // usual N, and every own / tilt / fit angle, which normalizeOwnAngle snaps to that lattice),
     // so b-a is exact in float and the base entry is the same whoever asks first (deterministic
     // under any thread count). The swap is used only when neither part has holes.
-    static bool SymmetricNfp;
+    static std::atomic<bool> SymmetricNfp;
     static bool latticeAngle(float degrees);
     void registerSources(const std::vector<std::shared_ptr<NFP>>& unrotatedParts);
     // NFP of rotated A (holes = children) and rotated B, in the cache's frame (locus of B[0]).
     std::shared_ptr<NFP> computeOuterNfp(NFP& A, NFP& B);
     // Test hook only: false sweeps the outlines edge pair by edge pair instead (ClipperFast.h). Same region either way.
-    static bool ConvolutionNfp;
+    static std::atomic<bool> ConvolutionNfp;
     // Test hook only: false restores the bare boundary sweep (the defect fixed by minkowskiNfpLoops).
-    static bool SweepFill;
+    static std::atomic<bool> SweepFill;
     std::shared_ptr<NFP> baseOuterNfp(int sourceA, int sourceB, float relDegrees);
     std::shared_ptr<NFP> symmetricOuterNfp(NFP& A, NFP& B, bool& handled);
     // Compute, on up to maxThreads() threads, every base entry these (A@a, B@b) requests need.
@@ -227,7 +227,7 @@ public:
 
     void BackgroundStart(DataInfo data);
     // Evaluate one candidate end-to-end using ONLY local transient state (no this->data/parts_vec/index)
-    // and the shared thread-safe caches (cacheProcess, window.db). Safe to call concurrently for the
+    // and the shared thread-safe caches (cacheProcess, window->db). Safe to call concurrently for the
     // parallel-population path. Returns the placement (does NOT invoke ResponseAction).
     // Precondition: d.individual.placements are deep-cloned (caller owns them) and d.sheets already have
     // Id/source/children assigned (set once by the caller, read-only here).

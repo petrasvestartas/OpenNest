@@ -22,7 +22,8 @@ failed = 0
 
 
 class Options(C.Structure):
-    _fields_ = [("struct_size", C.c_int), *((n, C.c_int) for n in INTS), *((n, C.c_double) for n in ("seconds", "spacing", "margin"))]
+    _fields_ = [("struct_size", C.c_int), *((n, C.c_int) for n in INTS), *((n, C.c_double) for n in ("seconds", "spacing", "margin")),
+                ("attempts", C.c_int), ("sheet_order", C.c_int), ("time_limit", C.c_double)]
 
 
 class Message(C.Structure):
