@@ -61,6 +61,10 @@ OPTIONS = [
         c="NfpOptions.thinOutlines", py="thin_outlines=False"),
     row(N, "Angles of the own edges", "The directions of the edges of a part are tried as well", "harmless", "On everywhere but in Python and the simple C++ struct, there without an option. Never with Rotations 1.",
         c="NfpParams.smartRotations", py="smart_rotations=False"),
+    row(N, "Attempts", "Complete searches from different orders of the parts; every batch keeps the best layout: more parts placed, then less sheet area, then the larger rest", "intended",
+        "0 = 3, and 1 for more than 1000 copies. OpenNest1: 1. Grasshopper and the Rhino command have no option. Not in Python yet.", c="on_nest_options.attempts", cpp="attempts=0", cs="Attempts=0"),
+    row(N, "Any sheet order", "The largest sheets first are tried as well. Off: the sheets are filled in the given order.", "intended", "No effect with an input order. Not in Python yet.",
+        c="on_nest_options.sheet_order", cpp="any_sheet_order=false", cs="AnySheetOrder=false"),
     row(N, "Threads", "Mode 0: one thread, mode 1: several", "intended", "MCP sets the number of threads. The number does not change the layout.",
         c="NfpParams.useParallel", py="use_parallel=True", mcp="threads=2"),
     row(N, "Mode", "0 = one greedy pass, 1 = search", "intended", EXPERT, c="NfpParams.mode", small="mode=1", py="mode=1"),
@@ -133,8 +137,8 @@ OPTIONS = [
         c="~NfpOptions.tidy and blocks, on_nest_tidy", cpp="tidy=true", cs="Tidy=true", py="tidy=True"),
     row("all", "Exact fit", "Also search for parts that fill a sheet exactly. C++ and C#: always with NFP.", "intended", GRASSHOPPER + " Not in the simple C++ structs.",
         c="~NfpOptions.exactFit, on_nest_exact_fit", cpp="exact_fit=true", cs="ExactFit=true", py="exact_fit=True"),
-    row(N + ", " + P, "Time limit", "Seconds, 0 = none", "intended", "The rounds are the limit, so that a seed gives the same layout; every interface can stop a solve. MCP must answer in time.",
-        c="~NfpParams.timeBudgetSecs, NpParams.time_budget_secs", py="time_budget_secs=0.0", mcp="time_limit=20"),
+    row(N + ", " + P, "Time limit", "Seconds, 0 = none", "intended", "The rounds are the limit, so that a seed gives the same layout; every interface can stop a solve. C++ and C#: for NFP only, all attempts together. MCP must answer in time.",
+        c="~NfpParams.timeBudgetSecs, NpParams.time_budget_secs, on_nest_options.time_limit", cpp="time_limit=0", cs="TimeLimit=0", py="time_budget_secs=0.0", mcp="time_limit=20"),
     row("all", "Sheets to use", "At most this many, 0 = all that are given", "intended", "Elsewhere the sheets that are given are the limit. The C function np_nest takes 0 for 6 sheets.",
         c="~maxSheets, max_sheets", small="max_sheets=0", py="max_sheets=0"),
     row("all", "Number of sheets, none given", "0, None or no number = as many as the parts need; a number is a limit. The copies stand to the right and are numbered after the sheets that were given.", "intended",
@@ -175,7 +179,7 @@ NO_OPTION = {
 NO_FIELD = {
     "NfpParams": {"spacing": "the outlines are grown instead", "sheetSpacing": "the same", "maxSheets": "see Sheets to use", "timeBudgetSecs": "see Time limit",
                   "edgeSamples": "fixed", "compactionPasses": "fixed"},
-    "NfpOptions": {"structSize": "size", "skipHoles": "see Fill holes", "tidy": "see Tidy", "blocks": "see Tidy", "exactFit": "see Exact fit", "workLimit": "of the search behind Exact fit, fixed"},
+    "NfpOptions": {"structSize": "size", "skipHoles": "see Fill holes", "tidy": "see Tidy", "blocks": "see Tidy", "exactFit": "see Exact fit", "workLimit": "of the search behind Exact fit, fixed", "startOrder": "the attempts of the core use it"},
     "NpParams": {"spacing": "the engine ignores it", "iter_mode": "1 = rounds, 0 = seconds", "time_budget_secs": "see Time limit", "max_sheets": "see Sheets to use, 0 = 6",
                  "part_holes_mode": "see Fill holes"},
     "NcParams": {"struct_size": "size", "max_sheets": "the core sets it", "beam_width": "fixed at 8", "branch_parts": "fixed at 4", "position_limit": "fixed at 32", "flags": "see the options",
@@ -186,7 +190,7 @@ NO_FIELD = {
 # Fields of the C structs that the Python modules of compas_nest do not offer.
 NOT_BOUND = {
     "NfpParams": {"spacing": "the outlines are grown instead", "sheetSpacing": "the same", "rotationLimit": "no effect"},
-    "NfpOptions": {"structSize": "set by the module", "workLimit": "the core sets it"},
+    "NfpOptions": {"structSize": "set by the module", "workLimit": "the core sets it", "startOrder": "the attempts of the core use it"},
     "NpParams": {"spacing": "the engine ignores it"},
     "NcParams": {"struct_size": "set by the module", "scan_step": "the core sets it", "scale": "the core sets it"},
 }

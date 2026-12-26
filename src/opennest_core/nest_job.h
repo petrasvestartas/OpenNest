@@ -1,9 +1,12 @@
 #pragma once
 #include <atomic>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
+#include "layout_value.h"
 #include "on_core_capi.h"
 #include "tidy_layout.h"
 
@@ -24,6 +27,13 @@ struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 
 struct Instance { int group, sheet; on_placement at; };
 
+enum class SheetOrder { given, largest_first, as_best };       // as_best: as in the best attempt so far
+struct Attempt {
+    int seed = 0;
+    SheetOrder sheets = SheetOrder::given;
+    int parts = 0;           // order the search starts from: 0 largest area, 1 longest part, 2 longest outline first
+};
+
 // A sheet of the result: position in its set, which set, and the batch that nests on it.
 struct SheetRef { int set, index, batch; };
 
@@ -43,6 +53,7 @@ struct ConstructiveArrays {
 
 class NestJob {
 public:
+    NestJob() = default;
     void add_sheet(SheetEntry sheet);
     void add_group(GroupEntry group);
 
@@ -62,7 +73,8 @@ public:
     struct Message { int code, number, count; std::string text; };
     std::vector<Message> messages;                        // of the last solve()
 
-    int  solve_nfp(const on_nfp_settings& settings);
+    // Several attempts, see plan_attempts. seconds > 0: they all end after that time.
+    int  solve_nfp(const on_nfp_settings& settings, bool any_sheet_order = false, double seconds = 0.0);
     void stop();
     bool progress(int& batch, int& attempt, long long& generation, double& fitness);
     int  live(int max_out, int* groups, on_placement* at);
@@ -74,7 +86,7 @@ public:
                     const int* mirrored = nullptr);
     // After set_result: when the batch has copies without a sheet, or uses more sheets than the area of its parts asks
     // for, the NFP engine nests it with these settings (its exact-fit searches included). That result replaces the
-    // given one only with more copies placed or, with as many, fewer sheets. True when it was taken.
+    // given one only when better() says so. True when it was taken.
     // seconds > 0: a fixed amount of work ends the search, or that time. Not after stop().
     bool exact_fit(int batch, const on_nfp_settings& settings, double seconds);
     void assemble();
@@ -114,7 +126,7 @@ private:
 
     struct NfpRun {                    // one batch as nfp_nest sees it
         std::vector<int> order;        // group of every engine part
-        std::vector<int> sheets;       // sheets[] index of every engine sheet
+        std::vector<int> sheets;       // number of every engine sheet within the batch
         std::vector<Point3> corner;    // lowest corner of every engine sheet
         int instance_count = 0;
         double enlarged = 1.0;         // how much larger than the model the engine sees it
@@ -127,9 +139,26 @@ private:
     std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,
                                    const std::vector<double>& angle, const std::vector<int>& sheet,
                                    const std::vector<int>& part) const;
-    void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset);
+    // The best layout of a batch, its sheets numbered as in the batch.
+    struct Kept {
+        std::vector<Instance> parts;
+        std::vector<int> sheets;       // in use
+        LayoutValue value;
+        SheetOrder order = SheetOrder::given;
+    };
+    // Runs once(job, seconds left) for every attempt of the plan, several at the same time where there are processor cores and no
+    // time limit: then job is a copy of this one. It leaves instances and used; here they end as the best of every batch.
+    void try_attempts(const std::vector<Attempt>& plan, double seconds, const std::function<void(NestJob&, double)>& once);
+    NestJob(const NestJob& of, const Attempt& own) : sheets(of.sheets), groups(of.groups), batches(of.batches), sheet_sets(of.sheet_sets),
+        kept(of.kept), attempt(own), copy(true) { rows = of.rows; }
+    Kept kept_of(int batch) const;
+    void nfp_all_batches(const on_nfp_settings& settings, double seconds);
+    void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset, double seconds);
+    std::vector<int> sheet_order(int batch) const;     // numbers within the batch, in the order of the attempt
     // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
     std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0, int work = 0);
+    // The sheets of the parts are numbered as in the batch, the places are those of the result.
+    LayoutValue value(int batch, const std::vector<Instance>& parts) const;
 
     std::vector<SheetEntry> sheets;
     std::vector<GroupEntry> groups;
@@ -146,11 +175,15 @@ private:
     double best_fitness = 0.0;
 
     std::atomic<bool> stop_requested{false};
-    std::mutex live_mutex;             // guards the five below
+    std::mutex live_mutex;             // guards the seven below
     void (*cancel_engine)() = nullptr; // of the Collision or Constructive solve that runs
     bool running = false;              // the NFP engine
     int live_batch = 0, live_attempt = 0;
     NfpRun live_run;
+    std::vector<Kept> kept;            // of the attempts before, per batch
+    Attempt attempt;                   // the one that runs
+    std::vector<std::unique_ptr<NestJob>> beside;      // the attempts that run at the same time
+    const bool copy = false;           // this is one of them
 
     // While it lives, stop() cancels this engine, and never the solve of another job.
     struct Running {

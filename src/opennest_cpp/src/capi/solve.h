@@ -8,7 +8,9 @@
 #pragma once
 
 #include "capi/nfp_nest_capi.h"
+#include "NfpStore.h"
 #include "NfpWorker.h"
+#include "../../../opennest_core/layout_value.h"
 
 #include <algorithm>
 #include <atomic>
@@ -30,8 +32,6 @@ namespace nfp_capi {
 // ---- cross-thread state for cancel / progress / live preview ----------------
 inline std::atomic<bool>       g_cancel{false};
 inline thread_local int       g_depth = 0;            // nfp_nest_ex within nfp_nest_ex
-inline std::atomic<long long>  g_progress{0};
-inline std::atomic<double>     g_fitness{0.0};
 inline std::atomic<long long>  g_searches{0};          // searches run since the library was loaded (search()), for tests
 
 struct Snapshot {
@@ -41,7 +41,25 @@ struct Snapshot {
     std::vector<double> tx, ty, angle;
     std::vector<int>    sheetId, partIndex;
 };
-inline Snapshot g_snap;
+// What a caller may poll while a call runs. A call beside another one (struct Beside) has its own, which nobody sees.
+struct Polled {
+    std::atomic<long long> progress{0};
+    std::atomic<double> fitness{0.0};
+    Snapshot snap;
+};
+inline Polled g_shown;
+inline thread_local Polled* g_poll = &g_shown;
+
+// While it lives, calls of this thread may run at the same time as one of another thread: they are not shown, and do not
+// clear a cancel. For calls without a time limit, which is one for the whole process.
+struct Beside {
+    Beside() { g_poll = &own; g_depth++; }
+    ~Beside() { g_poll = &g_shown; g_depth--; }
+    Beside(const Beside&) = delete;
+    Beside& operator=(const Beside&) = delete;
+private:
+    Polled own;
+};
 
 // Research switches without an ABI field: NFP_X_<NAME> in the environment (what tools/nfp_job.py
 // --set <name>=<value> writes for keys that are not NfpParams fields). Unset = the default.
@@ -54,15 +72,15 @@ inline double envNumber(const char* name, double fallback) {
 }
 
 // ---- what one search hands to the next within a call ----
-inline std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
-inline std::vector<int> g_lastOrder;          // see readOutputs
-inline std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
-inline bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
+inline thread_local std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
+inline thread_local std::vector<int> g_lastOrder;          // see readOutputs
+inline thread_local std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
+inline thread_local bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
                                        // so the live preview keeps the layout before it
-inline bool g_inStage = false;                // true while simplifiedSearch runs its two solves
-inline bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
+inline thread_local bool g_inStage = false;                // true while simplifiedSearch runs its two solves
+inline thread_local bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
 
-inline long long g_hardEnd = -1;              // NfpOptions::workLimit: end by the clock in ms, 0 = none. -1 = limits are times
+inline thread_local long long g_hardEnd = -1;              // NfpOptions::workLimit: end by the clock in ms, 0 = none. -1 = limits are times
 
 // Seconds for the limits of a call: of the clock or, with workLimit, a million steps of work each.
 inline long long clockMs() {
@@ -114,6 +132,56 @@ struct Layout {
     double* fitness;
 };
 
+inline constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
+
+struct Extent { double width, height, area; };
+inline Extent boxOf(const double* ring, int n) {
+    double x0 = ring[0], x1 = x0, y0 = ring[1], y1 = y0, twice = 0;
+    for (int k = 0, j = n - 1; k < n; j = k++) {
+        twice += ring[2 * j] * ring[2 * k + 1] - ring[2 * k] * ring[2 * j + 1];
+        x0 = std::min(x0, ring[2 * k]); x1 = std::max(x1, ring[2 * k]);
+        y0 = std::min(y0, ring[2 * k + 1]); y1 = std::max(y1, ring[2 * k + 1]);
+    }
+    return {x1 - x0, y1 - y0, std::fabs(0.5 * twice)};
+}
+
+// The value of a layout, how many sheets it uses, and the same with the emptiest one counted up to its best straight cut.
+struct Worth : on_core::LayoutValue { int sheets = 0; double used = 0; };
+inline Worth worth(const Job& job, const double* tx, const double* ty, const double* angle, const int* sheet) {
+    struct Load { double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; };       // from the lowest corner of the box of the sheet
+    Worth r;
+    std::vector<Load> loads(job.sheet_count);
+    const double* ring = job.part_xy;
+    for (int i = 0, k = 0; i < job.part_count; ring += 2 * job.part_vertex_counts[i], i++)
+        for (int c = 0; c < job.part_quantities[i]; c++, k++) {
+            if (sheet[k] < 0) { r.left++; continue; }
+            Load& on = loads[sheet[k]];
+            const double co = std::cos(angle[k] * kRadPerDegree), si = std::sin(angle[k] * kRadPerDegree);
+            for (int v = 0; v < job.part_vertex_counts[i]; v++) {
+                const double x = co * ring[2 * v] - si * ring[2 * v + 1] + tx[k], y = si * ring[2 * v] + co * ring[2 * v + 1] + ty[k];
+                on.x0 = std::min(on.x0, x); on.x1 = std::max(on.x1, x);
+                on.y0 = std::min(on.y0, y); on.y1 = std::max(on.y1, y);
+            }
+        }
+    double most = 0;
+    const double *outline = job.sheet_xy, *hole = job.sheet_hole_xy;
+    const int* hole_size = job.sheet_hole_vertex_counts;
+    for (int s = 0; s < job.sheet_count; outline += 2 * job.sheet_vertex_counts[s], s++) {
+        const Extent box = boxOf(outline, job.sheet_vertex_counts[s]);
+        double area = box.area;
+        for (int h = 0; job.sheet_hole_counts && h < job.sheet_hole_counts[s]; hole += 2 * *hole_size++, h++) area -= boxOf(hole, *hole_size).area;
+        const Load& on = loads[s];
+        if (on.x1 < on.x0) continue;
+        const double free = std::max({0.0, on.x0 / box.width, 1 - on.x1 / box.width, on.y0 / box.height, 1 - on.y1 / box.height});
+        r.area += area;
+        r.rest = std::max(r.rest, area * free);
+        most = std::max(most, free);
+        r.sheets++;
+    }
+    r.used = r.sheets - most;
+    return r;
+}
+
 // nfp_nest_ex without its bookkeeping per call (nfp_nest_capi.cpp): the stages call it for the searches they run
 // within themselves.
 int solve(const Job& given, const NfpParams* params, const NfpOptions* options, const Layout& out);
@@ -147,18 +215,17 @@ inline NfpOptions fullOptions(const NfpOptions* options) {
 // While it lives, the searches do not touch the layout, fitness and (if asked) progress a caller may poll: their
 // parts are not those of the caller.
 struct Quiet {
-    double fitness = g_fitness;
-    long long progress = g_progress;
+    double fitness = g_poll->fitness;
+    long long progress = g_poll->progress;
     bool was = g_quiet;
     bool keepProgress;
     explicit Quiet(bool keep_progress = false) : keepProgress(keep_progress) { g_quiet = true; }
-    ~Quiet() { g_quiet = was; g_fitness = fitness; if (keepProgress) g_progress = progress; }
+    ~Quiet() { g_quiet = was; g_poll->fitness = fitness; if (keepProgress) g_poll->progress = progress; }
 };
 
 // What a stage returns when it has nothing to do for this job: the caller goes on as if the option were off.
 inline constexpr int kStageSkipped = -2;
 
-inline constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
 
 // The smallest width of a ring: the least distance between two parallel lines that hold it. It does not change when
 // the ring is turned, and what lies inside another ring is never wider than that ring: a sure test for "cannot fit".

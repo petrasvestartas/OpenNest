@@ -73,7 +73,7 @@ void NfpWorker::BackgroundStart(DataInfo d) {
             // Symmetric cache: these pairs are served (and computed on demand) from base entries.
             if (SymmetricNfp && latticeAngle(key.ARotation) && latticeAngle(key.BRotation)) continue;
             uint64_t pk = makeProcessKey(key.Asource, key.Bsource, key.ARotation, key.BRotation);
-            if (pairKeys.insert(pk).second && !window.db->has(doc)) {
+            if (pairKeys.insert(pk).second && !window->db->has(doc)) {
                 pairs.push_back(key);
             }
         }
@@ -136,7 +136,7 @@ SheetPlacement NfpWorker::evaluateCandidate(DataInfo d) {
             // Symmetric cache: these pairs are served (and computed on demand) from base entries.
             if (SymmetricNfp && latticeAngle(key.ARotation) && latticeAngle(key.BRotation)) continue;
             uint64_t pk = makeProcessKey(key.Asource, key.Bsource, key.ARotation, key.BRotation);
-            if (pairKeys.insert(pk).second && !window.db->has(doc)) {
+            if (pairKeys.insert(pk).second && !window->db->has(doc)) {
                 pairs.push_back(key);
             }
         }
@@ -218,7 +218,7 @@ void NfpWorker::thenIterate(NfpPair& processed, const std::vector<std::shared_pt
     if (processed.nfp) {
         doc.nfp = {processed.nfp};
     }
-    window.db->insert(doc);
+    window->db->insert(doc);
 }
 
 void NfpWorker::thenDeepNest(std::vector<NfpPair>& processed, const std::vector<std::shared_ptr<NFP>>& parts) {

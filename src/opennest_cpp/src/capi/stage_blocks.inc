@@ -3,6 +3,7 @@
 // Many equal parts are offered in regular rows (on_core::RegularRows), as many as a sheet takes in one block.
 
 #include "solve.h"
+#include "../../../opennest_core/layout_value.h"
 #include "../../../opennest_core/regular_rows.h"
 #include "../../../opennest_core/tidy_layout.h"
 #include <chrono>
@@ -13,17 +14,6 @@ namespace nfp_capi {
 using namespace nest;
 
 namespace {
-
-struct Extent { double width, height, area; };
-Extent boxOf(const double* ring, int n) {
-    double x0 = ring[0], x1 = x0, y0 = ring[1], y1 = y0, twice = 0;
-    for (int k = 0, j = n - 1; k < n; j = k++) {
-        twice += ring[2 * j] * ring[2 * k + 1] - ring[2 * k] * ring[2 * j + 1];
-        x0 = std::min(x0, ring[2 * k]); x1 = std::max(x1, ring[2 * k]);
-        y0 = std::min(y0, ring[2 * k + 1]); y1 = std::max(y1, ring[2 * k + 1]);
-    }
-    return {x1 - x0, y1 - y0, std::fabs(0.5 * twice)};
-}
 
 // The outline of a block: the copies of `ring` at their seats as one solid part. Gaps between them that are narrow
 // against the part are closed. Empty when they do not hang together. Never smaller than the copies, never larger than
@@ -166,53 +156,22 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
             hole_at += 2 * n;
         }
     }
-    // Parts left out, sheets, how far the parts reach on the last sheet, and the share of it up to a straight cut.
-    struct Rank {
-        int left = 0, sheets = 0;
-        double length = 0, share = 0;
-        double used() const { return sheets - 1 + share; }
-    };
     std::vector<Extent> boxes;
     const double* sheet_at = job.sheet_xy;
     for (int s = 0; s < job.sheet_count; sheet_at += 2 * job.sheet_vertex_counts[s], s++) boxes.push_back(boxOf(sheet_at, job.sheet_vertex_counts[s]));
-    const auto rank = [&](const double* tx, const double* ty, const double* angle, const int* sheet) {
-        Rank r;
-        int last = -1;
-        for (int k = 0; k < total; k++) { if (sheet[k] < 0) r.left++; last = std::max(last, sheet[k]); }
-        std::vector<char> used(static_cast<size_t>(std::max(0, last + 1)), 0);
-        double height = 0;
-        int k = 0;
-        for (int i = 0; i < job.part_count; i++)
-            for (int c = 0; c < job.part_quantities[i]; c++, k++) {
-                if (sheet[k] < 0) continue;
-                used[sheet[k]] = 1;
-                if (sheet[k] != last) continue;
-                const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
-                for (size_t v = 0; v + 1 < outlines[i].size(); v += 2) {
-                    r.length = std::max(r.length, co * outlines[i][v] - si * outlines[i][v + 1] + tx[k]);
-                    height = std::max(height, si * outlines[i][v] + co * outlines[i][v + 1] + ty[k]);
-                }
-            }
-        for (char u : used) r.sheets += u;
-        if (last >= 0) r.share = std::min(r.length / boxes[last].width, height / boxes[last].height);
-        return r;
-    };
-    Rank best = rank(out.tx, out.ty, out.angle, out.sheet_id);
+    Worth best = worth(job, out.tx, out.ty, out.angle, out.sheet_id);
     int rc = rc_a;
 
     // The job with blocks runs on top of the usual search with a third of its generations. It has about half the
     // parts, so that is about a sixth more time. The generation counter stays where the usual search left it.
     // Takes a layout, one entry per copy, when it is better.
-    std::optional<Rank> last;                                // the last layout compared
+    std::optional<Worth> last;                                // the last layout compared
     struct Copies { std::vector<double> x, y, angle; std::vector<int> sheet; };
     const auto compare = [&](const Copies& c, bool rows) {
-        const Rank now = rank(c.x.data(), c.y.data(), c.angle.data(), c.sheet.data());
+        const Worth now = worth(job, c.x.data(), c.y.data(), c.angle.data(), c.sheet.data());
         last = now;
-        const bool better = now.left != best.left ? now.left < best.left
-                          : now.sheets != best.sheets ? now.sheets < best.sheets
-                          : rows ? now.share < best.share * (1.0 - 1e-9)
-                          : now.length <= best.length + 1e-6 * (1.0 + best.length);
-        if (!better) return false;
+        // equal: the pairs, but not the rows
+        if (rows ? !on_core::better(now, best) : on_core::better(best, now)) return false;
         best = now;
         rc = total - now.left;
         int k = 0;
@@ -263,13 +222,14 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
         if (compare(all, rows) && out.fitness) *out.fitness = fitness;
     };
     if (pairs.blocks > 0) offer(pairs, false);
+    if (options->blocks == 2) return rc;
 
     // Regular rows. On a job of one part a block fills whole sheets. With other parts beside it, or for the slanted ends
     // of the rows, a smaller block leaves more to the search: a full sheet, 8 and 6 tenths of it, along both directions of the sheet.
     // They pay where a part covers much of a sheet, or of what is used of a single one: swim, 10 kinds of 6 copies or
     // less, needed four times the time for nothing. Where the first two tries are both behind, the others are too.
     constexpr double kCover = 0.25, kBehind = 1.01;
-    const Rank usual = best;
+    const Worth usual = best;
     // The sheets, each from the lowest corner of its box, as positions count.
     std::vector<std::vector<std::vector<double>>> sheets(params->maxSheets > 0 ? std::min(params->maxSheets, job.sheet_count) : job.sheet_count);
     bool rectangles = true;
@@ -303,7 +263,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
         if (job.part_quantities[i] < kMany || job.part_vertex_counts[i] > 400) continue;
         const Extent box = boxOf(outlines[i].data(), job.part_vertex_counts[i]);
         if (box.area > 0.999 * box.width * box.height) continue;
-        if (box.area * job.part_quantities[i] < kCover * first_area * std::min(1.0, usual.used())) continue;
+        if (box.area * job.part_quantities[i] < kCover * first_area * std::min(1.0, usual.used)) continue;
         countRows(job.part_vertex_counts[i]);
         repeats[i].emplace(outlines[i], own > 0 ? own : std::max(1, params->rotations), any_angle(i), params->spacing);
         if (repeats[i]->ok()) many++; else repeats[i].reset();
@@ -312,8 +272,8 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
     int tries = 0;
     double least = std::numeric_limits<double>::infinity();
     const auto behind = [&] {                                // counts a try
-        if (last && last->left <= usual.left) least = std::min(least, last->used());
-        return ++tries == 2 && least > kBehind * usual.used();
+        if (last && last->left <= usual.left) least = std::min(least, last->used);
+        return ++tries == 2 && least > kBehind * usual.used;
     };
 
     // Other sheets than rectangles: the rows are laid over the sheet and stay there, the copies that fit. The search gets

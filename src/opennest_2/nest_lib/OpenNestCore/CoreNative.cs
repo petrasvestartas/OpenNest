@@ -452,6 +452,8 @@ namespace OpenNestCore
             public int struct_size, solver, rotations, order, use_holes, tidy, exact_fit, seed, generations, placement, mutation, population;
             public int all_rotations, rounds, starts, poles, compact, fit, threads, mirror, layout_search, restarts;
             public double seconds, spacing, margin;
+            public int attempts, sheet_order;
+            public double time_limit;
         }
 
         // For a program that does not have the libraries nest_physics and nest_constructive next to nfp_nest.

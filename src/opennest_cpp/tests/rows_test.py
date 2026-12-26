@@ -3,7 +3,7 @@
     python rows_test.py NFP_LIB
 
 Every layout is sound (no overlap, distance, sheet, rotation limits), the same seed gives the same one, and with blocks
-no part more is left out and no sheet more is needed than without. One job on a single sheet that the search alone does not reach.
+no part more is left out and no more sheet area is needed than without. One job on a single sheet that the search alone does not reach.
 """
 import ctypes as C
 import math
@@ -42,6 +42,8 @@ def main():
     used = lambda r: len({s for s in r["sheet"] if s >= 0})
     r = run([dict(outer=U, qty=45, rotations=2)], stock, spacing=3, sheetSpacing=3)
     check(used(r) == 1 and r["rc"] == 45, f"45 U with half turns on one sheet: {used(r)}")
+    r = run([dict(outer=U, qty=45, rotations=2)], stock, 2, spacing=3, sheetSpacing=3)
+    check(used(r) == 2 and r["rc"] == 45, f"blocks 2, without the rows: {used(r)}")
     # Parts for the holes of parts in rows: with them the frames need no more of the sheet than alone.
     frame = dict(outer=[[0, 0], [260, 0], [60, 200]], holes=[[[45, 25], [65, 120], [165, 25]]], qty=40, rotations=4)
     small, sheet = dict(outer=rect(48, 42), qty=40, rotations=4), [dict(outer=rect(1400, 900))] * 4
@@ -78,9 +80,11 @@ def main():
         gap = rng.choice((0, 0, 4))
         over = dict(seed=k, spacing=gap, sheetSpacing=rng.choice((gap / 2, gap)), rotations=rng.choice((1, 4, 8)))
         r, plain = run(parts, sheets, **over), run(parts, sheets, 0, **over)
+        area = lambda r: sum(max(x for x, _ in sheets[s]["outer"]) * max(y for _, y in sheets[s]["outer"]) - 7200 * ("holes" in sheets[s]) for s in {s for s in r["sheet"] if s >= 0})
         found = unsound(parts, sheets, r, over)
-        if (len(r["sheet"]) - r["rc"], used(r)) > (len(r["sheet"]) - plain["rc"], used(plain)):
-            found.append(f"{r['rc']} parts on {used(r)} sheets, without blocks {plain['rc']} on {used(plain)}")
+        # fewer sheets with more area are right too: the search for an exact fit ends at the fewest sheets the parts can need
+        if r["rc"] < plain["rc"] or (r["rc"] == plain["rc"] and area(r) > area(plain) and used(r) >= used(plain)):
+            found.append(f"{r['rc']} parts on {used(r)} sheets ({area(r)}), without blocks {plain['rc']} on {used(plain)} ({area(plain)})")
         if run(parts, sheets, **over) != r:
             found.append("another layout for the same seed")
         if any(run(parts, sheets, 1, order, **over) != run(parts, sheets, 0, order, **over) for order in (1, 2)):

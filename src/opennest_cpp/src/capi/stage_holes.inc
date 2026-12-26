@@ -4,8 +4,7 @@
 // the rest of the hole cut up, and what does not fit any more takes room on the sheet. Here every hole is nested
 // as a small sheet of its own first (smallest holes first, large parts first, every allowed angle tried, exact
 // fit included), and a part with its filled holes is then offered to the search as one solid block. The usual
-// search runs as well; the layout with blocks is taken only when it leaves fewer parts out, needs fewer sheets
-// or, with as many, does not use more of the last one.
+// search runs as well; the layout with blocks is taken unless the usual one is better (on_core::better).
 
 #include "solve.h"
 #include "../../../opennest_core/unit_scale.h"
@@ -177,28 +176,16 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
     const int rc_a = solve(job, &usual, options, out);
     if (rc_a < 0 || g_cancel.load()) return rc_a;
 
-    // Parts left out, sheets, the share of the last sheet up to a straight cut along either side, and the area that lies
-    // in holes.
-    struct Rank { int left = 0, sheets = 0; double share = 0, in_holes = 0; };
-    const auto rank = [&](const double* tx, const double* ty, const double* angle, const int* sheet) {
-        Rank r;
-        int last = -1;
-        for (int k = 0; k < total; k++) { if (sheet[k] < 0) r.left++; last = std::max(last, sheet[k]); }
-        std::vector<char> used(static_cast<size_t>(std::max(0, last + 1)), 0);
-        double length = 0, height = 0;
+    // The area of the parts that lie in holes.
+    const auto inHoles = [&](const double* tx, const double* ty, const double* angle, const int* sheet) {
+        double sum = 0;
         std::vector<int> first(static_cast<size_t>(job.part_count), 0);
         for (int i = 1; i < job.part_count; i++) first[i] = first[i - 1] + std::max(0, job.part_quantities[i - 1]);
         int k = 0;
         for (int i = 0; i < job.part_count; i++)
             for (int c = 0; c < std::max(0, job.part_quantities[i]); c++, k++) {
                 if (sheet[k] < 0) continue;
-                used[sheet[k]] = 1;
                 const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
-                if (sheet[k] == last)
-                    for (size_t v = 0; v + 1 < parts[i].outer.size(); v += 2) {
-                        length = std::max(length, co * parts[i].outer[v] - si * parts[i].outer[v + 1] + tx[k]);
-                        height = std::max(height, si * parts[i].outer[v] + co * parts[i].outer[v + 1] + ty[k]);
-                    }
                 if (!parts[i].holes.empty()) continue;
                 // in a hole: the middle of its points lies in a hole of a part on the same sheet
                 double mx = 0, my = 0;
@@ -219,24 +206,13 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
                             if (pointInRing(ring, lx, ly)) { inside = true; break; }
                     }
                 }
-                if (inside) r.in_holes += parts[i].area;
+                if (inside) sum += parts[i].area;
             }
-        for (char u : used) r.sheets += u;
-        if (last >= 0) {
-            const double* ring = job.sheet_xy;
-            for (int s = 0; s < last; s++) ring += 2 * job.sheet_vertex_counts[s];
-            double x0 = ring[0], x1 = x0, y0 = ring[1], y1 = y0;
-            for (int v = 1; v < job.sheet_vertex_counts[last]; v++) {
-                x0 = std::min(x0, ring[2 * v]); x1 = std::max(x1, ring[2 * v]);
-                y0 = std::min(y0, ring[2 * v + 1]); y1 = std::max(y1, ring[2 * v + 1]);
-            }
-            r.share = std::min(length / (x1 - x0), height / (y1 - y0));
-        }
-        return r;
+        return sum;
     };
-    const Rank plain = rank(out.tx, out.ty, out.angle, out.sheet_id);
+    const Worth plain = worth(job, out.tx, out.ty, out.angle, out.sheet_id);
     // the search has filled the holes as well as they can be filled: nothing to gain
-    if (plain.left == 0 && plain.in_holes >= planned * (1.0 - 1e-9)) return rc_a;
+    if (plain.left == 0 && inHoles(out.tx, out.ty, out.angle, out.sheet_id) >= planned * (1.0 - 1e-9)) return rc_a;
     if (timed && params->timeBudgetSecs - spent() < 0.05 * params->timeBudgetSecs) return rc_a;
 
     // The job with blocks: every copy of a part with filled holes is one solid part; the holes that stayed empty
@@ -326,11 +302,7 @@ int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* option
                 placed += sheet[k] >= 0;
             }
         }
-    const Rank both = rank(bx.data(), by.data(), ba.data(), bs.data());
-    const bool better = both.left != plain.left ? both.left < plain.left
-                      : both.sheets != plain.sheets ? both.sheets < plain.sheets
-                      : both.share <= plain.share * (1.0 + 1e-6);
-    if (!better) return rc_a;
+    if (on_core::better(plain, worth(job, bx.data(), by.data(), ba.data(), bs.data()))) return rc_a;     // equal: the blocks
     k = 0;
     for (int i = 0; i < job.part_count; i++)
         for (int c = 0; c < std::max(0, job.part_quantities[i]); c++, k++) {
