@@ -239,14 +239,30 @@ namespace OpenNestCore
                 return solid;
             }
 
+            // Equal steps along an arc: DivideByCount takes a hundred times as long. Null when the arc runs another way than the curve.
+            public static List<Point3d> OnArc(Curve curve, Arc arc, int n)
+            {
+                if (arc.StartPoint.DistanceTo(curve.PointAtStart) + arc.EndPoint.DistanceTo(curve.PointAtEnd) > 1e-6 * arc.Radius || arc.TangentAt(0) * curve.TangentAtStart < 0.9) return null;
+                var points = Enumerable.Range(0, n + 1).Select(i => arc.PointAt(i * arc.Angle / n)).ToList();
+                points[0] = curve.PointAtStart;
+                points[n] = curve.PointAtEnd;
+                return points;
+            }
+
             // Both ends and as many points between them that no chord is farther from the curve than `sag`.
             public static List<Point3d> Divided(Curve curve, double sag)
             {
                 var ends = new List<Point3d> { curve.PointAtStart, curve.PointAtEnd };
                 if (curve.IsLinear(sag / 10)) return ends;
+                if (curve is PolylineCurve line) return line.ToPolyline().ToList();
+                if (curve is PolyCurve chain)
+                    return Enumerable.Range(0, chain.SegmentCount).SelectMany(i => Divided(chain.SegmentCurve(i), sag).Skip(i == 0 ? 0 : 1)).ToList();
                 int n = 8;
                 if (curve.TryGetArc(out Arc arc, sag / 10))
+                {
                     n = Math.Max(4, (int)Math.Ceiling(arc.Angle / (2 * Math.Acos(1 - Math.Min(0.05, sag / arc.Radius)))));
+                    if (OnArc(curve, arc, n) is List<Point3d> points) return points;
+                }
                 else
                     for (; n < 1024; n *= 2)
                     {

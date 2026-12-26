@@ -32,14 +32,25 @@ Box box_of(const std::vector<Pt>& line, double grow = 0) {
 }
 bool meet(const Box& a, const Box& b) { return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1; }
 
-// Calls pair(i, j) once for every two boxes that meet.
+// Calls pair(i, j) once for every two boxes that meet. Looks from left to right in level strips about as high as a box.
 void pairs(const std::vector<Box>& boxes, const std::function<void(int, int)>& pair) {
-    std::vector<int> order(boxes.size());
-    std::iota(order.begin(), order.end(), 0);
-    std::sort(order.begin(), order.end(), [&](int a, int b) { return boxes[a].x0 < boxes[b].x0; });
-    for (size_t i = 0; i < order.size(); i++)
-        for (size_t k = i + 1; k < order.size() && boxes[order[k]].x0 <= boxes[order[i]].x1; k++)
-            if (meet(boxes[order[i]], boxes[order[k]])) pair(order[i], order[k]);
+    if (boxes.empty()) return;
+    double low = boxes[0].y0, high = boxes[0].y1, sum = 0;
+    for (const Box& b : boxes) { low = std::min(low, b.y0); high = std::max(high, b.y1); sum += b.y1 - b.y0; }
+    const double n = static_cast<double>(boxes.size()), height = std::max((high - low) / (n / 8 + 1), sum / n);
+    const auto strip = [&](double y) { return height > 0 ? static_cast<size_t>((y - low) / height) : 0; };
+    std::vector<std::vector<int>> strips(strip(high) + 1);
+    for (size_t i = 0; i < boxes.size(); i++)
+        for (size_t s = strip(boxes[i].y0); s <= strip(boxes[i].y1); s++) strips[s].push_back(static_cast<int>(i));
+    for (size_t s = 0; s < strips.size(); s++) {
+        std::vector<int>& order = strips[s];
+        std::sort(order.begin(), order.end(), [&](int a, int b) { return boxes[a].x0 != boxes[b].x0 ? boxes[a].x0 < boxes[b].x0 : a < b; });
+        for (size_t i = 0; i < order.size(); i++)
+            for (size_t k = i + 1; k < order.size() && boxes[order[k]].x0 <= boxes[order[i]].x1; k++) {
+                const Box &a = boxes[order[i]], &b = boxes[order[k]];
+                if (meet(a, b) && strip(std::max(a.y0, b.y0)) == s) pair(order[i], order[k]);     // two boxes can share several strips
+            }
+    }
 }
 
 struct Circle { Pt middle; double radius = 0, from = 0, sweep = 0; };
@@ -116,10 +127,11 @@ private:
     // A closed chain, unless the same one is there already.
     void add_loop(const std::vector<int>& pieces) {
         std::vector<Pt> line = line_of(pieces);
-        const Box box = box_of(line, tol_);
-        for (const std::vector<Pt>& other : loops_)
-            if (box.holds(box_of(other)) && box_of(other, tol_).holds(box_of(line)) && same(line, other)) { mark(MARK_DOUBLE, line[0]); return; }
+        const Box own = box_of(line), wide = box_of(line, tol_);
+        for (size_t l = 0; l < loops_.size(); l++)
+            if (wide.holds(loop_boxes_[l]) && box_of(loops_[l], tol_).holds(own) && same(line, loops_[l])) { mark(MARK_DOUBLE, line[0]); return; }
         loops_.push_back(std::move(line));
+        loop_boxes_.push_back(own);
         chains_.push_back(pieces);
     }
     bool on(const std::vector<Pt>& a, const std::vector<Pt>& b) const {
@@ -432,6 +444,7 @@ private:
     double tol_, gap_;
     Drawing out_;
     std::vector<std::vector<Pt>> loops_;        // closed chains as lines, like chains_
+    std::vector<Box> loop_boxes_;
     std::vector<std::vector<int>> chains_, open_;
     std::vector<char> crossing_;
     std::vector<int> node_;

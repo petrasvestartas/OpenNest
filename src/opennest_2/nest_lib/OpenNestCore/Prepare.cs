@@ -37,6 +37,7 @@ namespace OpenNestCore
         public List<string> Remarks { get; } = new List<string>();
 
         public const string SIDE_KEY = "opennest_base";     // user text of an object: the side that lies up, see SideText
+        public const string HOLE_KEY = "opennest_hole";     // user text of a closed curve that is a hole of the part around it
         private const string FOLDED = "folded or hollow, not flat", OTHER = "no solid, surface, mesh or curve";
 
         private readonly List<int> _source = new List<int>();
@@ -73,10 +74,13 @@ namespace OpenNestCore
             int[] source = result._source.ToArray();
             bodies.Clear(); result._source.Clear(); result._bent.Clear();
             bool changed = false;
+            var part = new int[given.Count];
+            for (int k = 0; k < result.Plates.Parts.Count; k++) foreach (int b in result.Plates.Parts[k].Solids) part[b] = k;
+            var tested = new Dictionary<string, bool>();
             for (int b = 0; b < given.Count; b++)
             {
                 string why = result.Plates.Problems[b];
-                if (why == null && !options.FaceOutline && !given[b].Up.IsValid && !given[b].On.IsValid && Folded(result.Plates, b, given[b].Geometry)) why = FOLDED;
+                if (why == null && !options.FaceOutline && !given[b].Up.IsValid && !given[b].On.IsValid && Folded(result.Plates, b, part[b], given[b].Geometry, tested)) why = FOLDED;
                 if (why == null) { result.Add(bodies, given[b], source[b], false); continue; }
                 changed = true;
                 List<FlatPlates.Body> flat = given[b].Geometry == null ? null : Unrolled(given[b], tolerance, options.Unit, ref why);
@@ -138,15 +142,22 @@ namespace OpenNestCore
         }
 
         // A sheet folded or bent out of its plane fills little of its height. An open body has no volume: then its height decides.
-        private static bool Folded(FlatPlates plates, int body, GeometryBase geometry)
+        // Equal parts built the same way are tested once.
+        private static bool Folded(FlatPlates plates, int body, int number, GeometryBase geometry, Dictionary<string, bool> tested)
         {
             if (plates.States[body] != FlatPlates.READ_FROM_ABOVE || geometry == null) return false;
             const double FILLED = 0.25, HIGH = 0.2;
-            FlatPlates.Part part = plates.Parts.First(p => p.Solids.Contains(body));
-            double height = plates.Thickness[part.Group], volume = 0;
-            if (geometry is Mesh mesh) volume = mesh.IsClosed ? Volume(mesh) : 0;
-            else using (Brep brep = FlatPlates.AsBrep(geometry)) volume = brep.IsSolid ? Volume(Mesh.CreateFromBrep(brep, MeshingParameters.Coarse) ?? new Mesh[0]) : 0;
-            return volume > 0 ? volume < FILLED * part.Area * height : height > HIGH * Math.Sqrt(part.Area);
+            FlatPlates.Part part = plates.Parts[number];
+            var mesh = geometry as Mesh;
+            using (Brep brep = FlatPlates.AsBrep(geometry))
+            {
+                string kind = number + (mesh != null ? " mesh " + mesh.Vertices.Count + " " + mesh.Faces.Count : " " + brep.Vertices.Count + " " + brep.Edges.Count + " " + brep.Faces.Count);
+                if (tested.TryGetValue(kind, out bool folded)) return folded;
+                double height = plates.Thickness[part.Group], volume = 0;
+                if (mesh != null) volume = mesh.IsClosed ? Volume(mesh) : 0;
+                else if (brep.IsSolid) volume = Volume(Mesh.CreateFromBrep(brep, MeshingParameters.Coarse) ?? new Mesh[0]);
+                return tested[kind] = volume > 0 ? volume < FILLED * part.Area * height : height > HIGH * Math.Sqrt(part.Area);
+            }
         }
 
         // About right is enough: the exact volume of a Brep takes long.
@@ -241,10 +252,16 @@ namespace OpenNestCore
         // Preview of Grasshopper 1 and the command: the sides that lie up, and the places to look at.
         public void Draw(Rhino.Display.DisplayPipeline display)
         {
-            if (_shown == null) _shown = Enumerable.Range(0, Source.Length).SelectMany(SideUp).ToArray();
-            foreach (Curve c in _shown) display.DrawCurve(c, MARK_COLOUR, 2);
+            foreach (Curve c in Shown()) display.DrawCurve(c, MARK_COLOUR, 2);
             foreach (var mark in Marks) display.DrawPoint(mark.Key, Rhino.Display.PointStyle.X, 5, MARK_COLOUR);
         }
+        public BoundingBox Bounds()
+        {
+            var box = new BoundingBox(Marks.Select(m => m.Key));
+            foreach (Curve c in Shown()) box.Union(c.GetBoundingBox(false));
+            return box;
+        }
+        private Curve[] Shown() => _shown ?? (_shown = Enumerable.Range(0, Source.Length).SelectMany(SideUp).ToArray());
         private Curve[] _shown;
         public static readonly System.Drawing.Color MARK_COLOUR = System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60);     // on dark and on light views
 
@@ -275,6 +292,15 @@ namespace OpenNestCore
                 && Math.Abs((at - there) * thereUp) + (1 - normal * thereUp) * at.DistanceTo(there) > 10 * tolerance)
                 return "the marked side was found, but another side lies where it was. Mark it again if this is wrong";
             return null;
+        }
+
+        public static bool PointOn(Brep face, out Point3d at) => Sides(face, 0, Point3d.Unset, out _, out _, out at, out _);
+
+        public static bool SameSide(GeometryBase geometry, string a, string b, double tolerance)
+        {
+            ReadSide(geometry, a, tolerance, out Point3d p, out Vector3d up);
+            ReadSide(geometry, b, tolerance, out Point3d q, out Vector3d other);
+            return up.IsValid && other.IsValid && up * other > 0.999 && Math.Abs((p - q) * up) <= 10 * tolerance;
         }
 
         // The face with this number, or the flat one nearest to a point: its share of the area, a point on it and the way it looks.

@@ -194,6 +194,8 @@ namespace OpenNestCore
             }
         }
 
+        internal static List<Point3d> OnArc(Curve curve, Arc arc, int n) => Solid.OnArc(curve, arc, n);
+
         // An own copy: see surface_loops in outline_input.
         internal static Brep AsBrep(GeometryBase geometry)
             => geometry is Brep b ? b.DuplicateBrep() : geometry is Extrusion e ? e.ToBrep(true) : geometry is SubD d ? d.ToBrep(SubDToBrepOptions.Default)

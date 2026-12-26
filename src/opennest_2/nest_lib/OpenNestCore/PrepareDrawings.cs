@@ -124,10 +124,11 @@ namespace OpenNestCore
         private static List<Point3d> Divided(Curve curve, double tolerance)
         {
             if (curve.IsLinear(0.1 * tolerance)) return new List<Point3d> { curve.PointAtStart, curve.PointAtEnd };
-            double length = curve.GetLength(), radius = curve.TryGetArc(out Arc arc, 0.1 * tolerance) ? arc.Radius : 0;
-            int count = radius > 0 ? (int)Math.Ceiling(length / Math.Sqrt(2 * tolerance * radius))
-                                   : curve.ToPolyline(0.25 * tolerance, 0.05, 0, 0)?.PointCount ?? 64;
+            bool round = curve.TryGetArc(out Arc arc, 0.1 * tolerance);
+            int count = round ? (int)Math.Ceiling(arc.Length / Math.Sqrt(2 * tolerance * arc.Radius))
+                              : curve.ToPolyline(0.25 * tolerance, 0.05, 0, 0)?.PointCount ?? 64;
             count = 2 * Math.Max(4, Math.Min(count, 2000));
+            if (round && FlatPlates.OnArc(curve, arc, count) is List<Point3d> even) return even;
             double[] at = curve.DivideByCount(count, true);
             if (at == null) return new List<Point3d> { curve.PointAtStart, curve.PointAtEnd };
             var points = at.Select(curve.PointAt).ToList();

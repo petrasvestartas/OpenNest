@@ -1,11 +1,14 @@
 #include "plates.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <complex>
+#include <future>
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <thread>
 #include <utility>
 
 #include "clipper2/clipper.h"
@@ -120,10 +123,11 @@ double edge_distance(const Rings& rings, const Pt& p, bool& inside) {
             const Pt &a = r[j], &b = r[i];
             const double dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
             const double t = l > 0 ? std::clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l, 0.0, 1.0) : 0.0;
-            best = std::min(best, std::hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]));
+            const double x = a[0] + t * dx - p[0], y = a[1] + t * dy - p[1];
+            best = std::min(best, x * x + y * y);
             if ((a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) inside = !inside;
         }
-    return best;
+    return std::sqrt(best);
 }
 
 std::vector<Pt> hull(std::vector<Pt> p) {
@@ -479,6 +483,75 @@ void bows(std::vector<Shape::Line>& lines, double tol) {
         }
 }
 
+// Whether p lies within d of a line. Most lines are far away, which their box shows at once.
+bool within(const Pt& p, const Pt& a, const Pt& b, double d) {
+    if (std::min(a[0], b[0]) - p[0] > d || p[0] - std::max(a[0], b[0]) > d || std::min(a[1], b[1]) - p[1] > d || p[1] - std::max(a[1], b[1]) > d) return false;
+    const double ux = b[0] - a[0], uy = b[1] - a[1], vx = p[0] - a[0], vy = p[1] - a[1], w = ux * ux + uy * uy;
+    const double f = w > 0 ? std::clamp((vx * ux + vy * uy) / w, 0.0, 1.0) : 0.0, x = vx - f * ux, y = vy - f * uy;
+    return x * x + y * y <= d * d;
+}
+
+// The edges of rings in rows by their height, for many points.
+class Rows {
+public:
+    explicit Rows(const Rings& rings) {
+        double hi = -BIG;
+        size_t n = 0;
+        for (const Ring& r : rings) for (const Pt& p : r) { lo_ = std::min(lo_, p[1]); hi = std::max(hi, p[1]); n++; }
+        begin_.assign(std::clamp<size_t>(n / 2, 1, 4096) + 1, 0);
+        step_ = std::max((hi - lo_) / static_cast<double>(begin_.size() - 1), 1e-300);
+        const auto each = [&](const auto& put) {
+            for (const Ring& r : rings)
+                for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++)
+                    for (size_t k = row(std::min(r[i][1], r[j][1])), last = row(std::max(r[i][1], r[j][1])); k <= last; k++) put(k, r[j], r[i]);
+        };
+        each([&](size_t k, const Pt&, const Pt&) { begin_[k + 1]++; });
+        std::partial_sum(begin_.begin(), begin_.end(), begin_.begin());
+        edges_.resize(begin_.back());
+        std::vector<size_t> next(begin_.begin(), begin_.end() - 1);
+        each([&](size_t k, const Pt& a, const Pt& b) { edges_[next[k]++] = {a, b}; });
+    }
+    // Inside, and farther than d from every edge.
+    bool deep(const Pt& p, double d) const {
+        bool inside = false;
+        for (size_t k = row(p[1] - d), last = row(p[1] + d), own = row(p[1]); k <= last; k++)
+            for (size_t e = begin_[k]; e < begin_[k + 1]; e++) {
+                const auto& [a, b] = edges_[e];
+                if (within(p, a, b, d)) return false;
+                if (k == own && (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) inside = !inside;
+            }
+        return inside;
+    }
+private:
+    size_t row(double y) const { return static_cast<size_t>(std::clamp(std::floor((y - lo_) / step_), 0.0, static_cast<double>(begin_.size() - 2))); }
+    std::vector<std::pair<Pt, Pt>> edges_;
+    std::vector<size_t> begin_;         // row k holds the edges begin_[k] to begin_[k + 1]
+    double lo_ = BIG, step_ = 1;
+};
+
+// Tests the segments 1 to n - 1 of a line, first the one that fitted last and its neighbours: points of a curve come one after the other.
+template <class F>
+bool walk(size_t n, size_t& last, const F& fits) {
+    if (n < 2) return false;
+    last = std::clamp<size_t>(last, 1, n - 1);
+    for (size_t d = 0; d < n; d++) {
+        if (last + d < n && fits(last + d)) { last += d; return true; }
+        if (d > 0 && d < last && fits(last - d)) { last -= d; return true; }
+    }
+    return false;
+}
+
+// work(0) to work(n - 1) on at most three threads. The first exception reaches the caller.
+template <class F>
+void in_parallel(int n, const F& work) {
+    std::atomic<int> next{0};
+    const auto run = [&] { for (int i = next++; i < n; i = next++) work(i); };
+    std::vector<std::future<void>> others;
+    for (unsigned t = 1; t < std::min(3u, std::thread::hardware_concurrency()) && n > 8; t++) others.push_back(std::async(std::launch::async, run));
+    run();
+    for (auto& o : others) o.get();
+}
+
 // A body in the plane of the side that is to lie up: outline of the whole, or of that side alone, and the edges seen from above.
 // Plain plates keep what read_plate says; only the side is chosen.
 Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool face_outline) {
@@ -544,6 +617,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     for (size_t f = 0; f < solid.size(); f++) {
         for (const auto& loop : solid[f].loops) {
             Ring r;
+            r.reserve(loop.size());
             for (const Point3a& p : loop) {
                 double z;
                 r.push_back(put(p, z));
@@ -596,10 +670,13 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     // The edges seen from above, or with way = -1 from below: not on the outline and not under a higher flat face.
     for (size_t e = 0; e < in.edges.size(); e++) {
         Shape::Line l{static_cast<int>(e), {}, {}};
+        l.points.reserve(in.edges[e].size()); l.z.reserve(in.edges[e].size());
         for (const Point3a& p : in.edges[e]) { double z; l.points.push_back(put(p, z)); l.z.push_back(z); }
         s.lines.push_back(std::move(l));
     }
     if (in.mesh) bows(s.lines, tol);
+    const Rows outline(body);
+    std::vector<std::unique_ptr<Rows>> faces(solid.size());
     const auto seen = [&](int way) {
         std::vector<Shape::Line> out;
         std::vector<int> order(s.lines.size());
@@ -615,10 +692,10 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
                 double size = 0;
                 for (size_t k = 1; k < piece.points.size(); k++) size += std::hypot(piece.points[k][0] - piece.points[k - 1][0], piece.points[k][1] - piece.points[k - 1][1]);
                 // The upper and the lower edge of an upright wall look the same: the upper one came first.
+                size_t last = 1;
                 const auto covers = [&](const Shape::Line& o, const Pt& p) {
-                    for (size_t k = 1; k < o.points.size(); k++)
-                        if (dist_to_segment(p[0], p[1], o.points[k - 1][0], o.points[k - 1][1], o.points[k][0], o.points[k][1]) <= 2 * tol + std::max(o.bow, l.bow)) return true;
-                    return false;
+                    return walk(o.points.size(), last, [&](size_t k) {
+                        return within(p, o.points[k - 1], o.points[k], 2 * tol + std::max(o.bow, l.bow)); });
                 };
                 bool twice = std::any_of(out.begin(), out.end(), [&](const Shape::Line& o) {
                     return std::all_of(piece.points.begin(), piece.points.end(), [&](const Pt& p) { return covers(o, p); });
@@ -636,7 +713,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
             for (size_t k = 1; k < l.points.size(); k++) {
                 const Pt mid{0.5 * (l.points[k][0] + l.points[k - 1][0]), 0.5 * (l.points[k][1] + l.points[k - 1][1])};
                 const double z = way * 0.5 * (l.z[k] + l.z[k - 1]);
-                bool inside, open = edge_distance(body, mid, inside) > 2 * tol + l.bow && inside;
+                bool open = outline.deep(mid, 2 * tol + l.bow);
                 for (size_t f = 0; f < solid.size() && open; f++) {
                     const Flat& c = flat[f];
                     if (!solid[f].planar || way * c.lean < 0.01 || mid[0] < c.lo[0] || mid[1] < c.lo[1] || mid[0] > c.hi[0] || mid[1] > c.hi[1]) continue;
@@ -646,8 +723,8 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
                     unitize(n);
                     at -= (dot(n, s.x) * (mid[0] - o[0]) + dot(n, s.y) * (mid[1] - o[1])) / dot(n, s.z);
                     if (way * at <= z + tol) continue;
-                    bool under;
-                    if (edge_distance(c.loops, mid, under) > 2 * tol && under) open = false;
+                    if (!faces[f]) faces[f] = std::make_unique<Rows>(c.loops);
+                    if (faces[f]->deep(mid, 2 * tol)) open = false;
                 }
                 if (!open) { close(); continue; }
                 if (piece.points.empty()) { piece.points.push_back(l.points[k - 1]); piece.z.push_back(l.z[k - 1]); }
@@ -791,22 +868,26 @@ bool same_lines(const Shape& a, const Shape& b, const Turn& t, double equal) {
     if (a.lines.size() != b.lines.size()) return false;
     const Turn back = t.inverse();
     for (int way = 0; way < 2; way++)
-        for (const Shape::Line& l : (way ? a : b).lines)
+        for (const Shape::Line& l : (way ? a : b).lines) {
+            const auto& others = (way ? b : a).lines;
+            size_t other = static_cast<size_t>(&l - (way ? a : b).lines.data()), last = 1;   // equal bodies often have their edges in the same order
             for (size_t i = 0; i < l.points.size(); i++) {
                 const Pt p = (way ? back : t)(l.points[i]);
                 const auto on = [&](const Shape::Line& o) {
-                    for (size_t k = 1; k < o.points.size(); k++) {
+                    return walk(o.points.size(), last, [&](size_t k) {
                         const Pt &u = o.points[k - 1], &v = o.points[k];
                         const double dx = v[0] - u[0], dy = v[1] - u[1], dz = o.z[k] - o.z[k - 1], w = dx * dx + dy * dy + dz * dz;
                         const double f = w > 0 ? std::clamp(((p[0] - u[0]) * dx + (p[1] - u[1]) * dy + (l.z[i] - o.z[k - 1]) * dz) / w, 0.0, 1.0) : 0.0;
-                        if (std::hypot(u[0] + f * dx - p[0], u[1] + f * dy - p[1], o.z[k - 1] + f * dz - l.z[i]) <= 1.5 * equal) return true;
-                    }
-                    return false;
+                        const double x = u[0] + f * dx - p[0], y = u[1] + f * dy - p[1], z = o.z[k - 1] + f * dz - l.z[i];
+                        return x * x + y * y + z * z <= 2.25 * equal * equal;
+                    });
                 };
-                const auto& others = (way ? b : a).lines;
-                const size_t same = static_cast<size_t>(&l - (way ? a : b).lines.data());   // equal bodies often have their edges in the same order
-                if (!on(others[same]) && std::none_of(others.begin(), others.end(), on)) return false;
+                if (on(others[other])) continue;
+                const auto found = std::find_if(others.begin(), others.end(), on);
+                if (found == others.end()) return false;
+                other = static_cast<size_t>(found - others.begin());
             }
+        }
     return true;
 }
 
@@ -962,8 +1043,9 @@ Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, doub
     out.move.assign(n, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1});
     std::vector<Shape> shapes(n);
     std::vector<int> order;
+    if (options) in_parallel(n, [&](int i) { shapes[i] = read_body(solids[i], (*options->bodies)[i], tolerance, options->face_outline); });
     for (int i = 0; i < n; i++) {
-        shapes[i] = options ? read_body(solids[i], (*options->bodies)[i], tolerance, options->face_outline) : read_plate(solids[i], tolerance);
+        if (!options) shapes[i] = read_plate(solids[i], tolerance);
         out.state[i] = shapes[i].state;
         if (!is_plate(shapes[i].state)) continue;
         out.thickness[i] = shapes[i].thickness;
