@@ -20,8 +20,9 @@ namespace {
 
 constexpr double PI = 3.14159265358979323846;
 constexpr double CLOSED = 1e-9;       // closing point repeats the first one within this distance
-// NfpOptions.workLimit of exact_fit, two to eleven seconds of one processor. After Collision (2000 rounds, 30 searches on 15 jobs with sheets)
-// the sheets in use had 93.0 % of the area before it; with half as much work 95.1, with a quarter 95.5, with one second by the clock 96.8.
+// NfpOptions.workLimit of exact_fit, two to eleven seconds of one processor. After Collision (4000 rounds, 30 searches on 15 jobs with
+// sheets) the sheets in use had 93.6 % of the area before it; with half as much work 94.4, with a quarter or an eighth 96.1. All parts
+// were placed with each. It takes 7 % of the time of the solver (median of 44 solves), at most 22 % on one job.
 constexpr int EXACT_FIT_WORK = 16000;
 constexpr double SAME = 1e-6;         // tolerance of the constructive engine's sheet checks
 
