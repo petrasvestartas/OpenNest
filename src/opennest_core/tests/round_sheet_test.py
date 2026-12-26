@@ -170,6 +170,33 @@ def nest(solver, sheets, parts, margin=0.0, spacing=0.0, work=None, tolerance=TO
     return placed
 
 
+class EngineParams(C.Structure):
+    _fields_ = fields(I, "placementType rotations mutationRate populationSize seed") + fields(D, "curveTolerance clipperScale spacing sheetSpacing rotationLimit") + \
+        fields(I, "useHoles exploreConcave clipByHull clipByRects simplify mode generations numSeeds useParallel") + fields(D, "timeBudgetSecs") + \
+        fields(I, "maxSheets edgeSamples compactionPasses tryAllRotations exactNfp stagnationGens exactVoids smartRotations") + fields(D, "rotationTiltDeg")
+
+
+def nest_by_engine(sheets, parts, margin, spacing, tolerance):
+    """The NFP engine alone, which gets the outlines as drawn and makes room for spacing and margin itself."""
+    low = [(min(p[0] for p in s[0]), min(p[1] for p in s[0])) for s in sheets]          # it wants them at the origin
+    sheets = [[[(x - u, y - v) for x, y in ring] for ring in s] for s, (u, v) in zip(sheets, low)]
+    outer, holes = [ring for (ring,), copies in parts for _ in range(copies)], [h for s in sheets for h in s[1:]]
+    n, flat, size = len(outer), lambda rings: dbls([v for r in rings for q in r for v in q]), lambda rings: ints([len(r) for r in rings])
+    p = EngineParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, clipperScale=1e5, spacing=spacing, sheetSpacing=margin, rotationLimit=360,
+                     clipByRects=1, mode=1, generations=2, useParallel=1, edgeSamples=-1, tryAllRotations=1, exactNfp=1, stagnationGens=30)
+    tx, ty, angle, sheet, index, used, fitness = dbls([0.0] * n), dbls([0.0] * n), dbls([0.0] * n), ints([0] * n), ints([0] * n), I(), D()
+    code = core.nfp_nest(n, size(outer), flat(outer), ints([1] * n), ints([0] * n), ints([0] * n), ints([]), dbls([]), len(sheets), size([s[0] for s in sheets]),
+                         flat([s[0] for s in sheets]), ints([len(s) - 1 for s in sheets]), size(holes), flat(holes), C.byref(p), tx, ty, angle, sheet, index,
+                         C.byref(used), C.byref(fitness))
+    assert code >= 0, code
+    placed = []
+    for k in range(n):
+        c, s = math.cos(math.radians(angle[k])), math.sin(math.radians(angle[k]))
+        placed.append((index[k], sheet[k], Polygon([(c * x - s * y + tx[k], s * x + c * y + ty[k]) for x, y in outer[index[k]]])))
+    check(placed, sheets, margin, spacing, tolerance)
+    return placed
+
+
 def check(placed, sheets, margin, spacing, tolerance):
     """Against the outlines as given. A sheet less its margin is taken with round corners, which asks for less than the
     sharp corners the solvers get, never for more."""
@@ -296,6 +323,8 @@ def test_small_margins():
             for solver in SOLVERS if seed < first + 4 or "SMALL_MARGIN_SEEDS" in os.environ else SOLVERS[:2]:
                 try:
                     assert on_sheets(nest(solver, sheets, parts, share * spacing, spacing, tolerance=1e-3)) > 0
+                    if solver == "OpenNest2":
+                        assert on_sheets(nest_by_engine(sheets, parts, share * spacing, spacing, 1e-3)) > 0, "the engine alone"
                 except AssertionError as e:
                     raise AssertionError(f"seed {seed}, {solver}, margin {share} of the spacing {spacing}: {e}") from None
     del os.environ["NC_LS_MOVES"]
