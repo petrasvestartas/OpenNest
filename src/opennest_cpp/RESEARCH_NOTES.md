@@ -461,3 +461,39 @@ two of three seeds. At equal generations a job takes two to four times as long.
 - 12 more jobs, written before the rules and run once after them: 8 of equal parts +0.3 to +13.0 in the median, two of them on one sheet instead of two; of
   4 with many kinds three take the time and give the layout of 2.111, one takes 3.5 times as long for nothing (4 kinds of 10 curved parts).
 - Not done: sheets of other shapes or with holes, a given order, parts in the holes of parts that lie in rows, rows in Constructive.
+
+## Several attempts (2026-12-26, `src/opennest_core/attempts.h`)
+
+OpenNest2 as Grasshopper calls it, 32 development and few-parts jobs, points = filled share of the material used, against one solve of 10
+generations with the same seed. Splits read off a table of single runs (8 seeds; starting orders 4 seeds):
+
+| Work | Points | Processor time |
+|---|---|---|
+| 10 and 3 x 3, 10 and 4 x 5, 4 x 5 generations | +0.29, +0.44, +0.16 | 2.6, 3.6, 2.6 |
+| 20 generations; 2 x 10 | +0.49; +0.45 | 1.7; 2.0 |
+| 40 generations; 4 x 10 | +0.94; +0.84 | 3.2; 4.1 |
+| 4 seeds of 5 generations, the best goes on to 20 | +0.94 | 5.3 |
+| 3 x 10 from different orders of the parts instead of 3 seeds | +1.00 instead of +0.67 | 3.2 |
+
+- Short attempts lose: the start of a solve costs as much as 2 to 8 generations, and the search is not done after 5.
+- `attempts` 4 in the core, seeds 5 to 8: +1.31 [0.70, 2.19], 0 of 122 runs worse. 40 generations: +1.08, single runs up to 3.8 points worse
+  (the reason is below). Without `few_strips_straight` (+12) both are equal: +0.96 and +0.91.
+- Collision with 3 x 500 rounds against 1 x 1500 (21 jobs, 5 seeds): +0.85 at 3.1 times the time, +0.74 at 2.3 times. No difference.
+- The same comparison in `on_nest_exact_fit` (the rest counts too): Collision +0.68 points in the mean of 105 runs (21 jobs, 5 seeds, 500 rounds), 25
+  layouts changed, none worse. Constructive: 17 runs with 4 restarts, no layout changed.
+- Three attempts, the default, against 2.111, seeds 1 to 5: +0.96 [+0.45, +1.69], 0 of 159 runs worse, 2.9 times the processor time.
+- The no-fit polygons are shared by all searches of a solve (`NfpStore.h`): the same layouts, 10 % less time on jobs with several sheets (up to 23 %),
+  2 to 4 % on most others. Computing them is only 3 to 15 % of a solve now; the rest is unions, differences and scores of the placement steps.
+- Attempts at the same time, 4 cores of a busy computer, 7 jobs, 6 repeats: 1.7 times the clock time of one attempt, one after the other 2.5 times.
+- Tried and left out: the fitness of the search by the largest rest on any sheet instead of the last one (15 jobs with several sheets, 8 seeds): +0.07
+  [-0.31, +0.40] with 10 and +0.14 [-0.08, +0.38] with 40 generations, `few_strips_straight` 2 points worse. 40 generations were worse than 10
+  in 8 of 120 runs, before in 10. The reason is the finish after the search: without it (`tidy` 0) 3 of 66 are worse, by 0.4 points at most. The best layout of the search
+  is not always the best after the finish, and attempts are compared after it.
+- The choice between the usual layout, the one with pairs and those with rows follows the same rule now (`layout_value.h`), before it was the length on the
+  last sheet: 159 of 160 layouts the same, one 0.2 points better. Taken for one rule everywhere, not for the gain.
+- With regular rows in the engine (core version 20), 32 jobs, seeds 1 to 5, three attempts against one: +0.84 [+0.33, +1.60], 0 of 160 runs worse, 2.4 times the
+  processor time in total. The rows are tried only in the first attempt with a given order of the sheets (`NfpOptions.blocks` 2 in the others): 160 of 160 layouts the same
+  as with rows in every attempt; `stool_x10` takes 8.6 instead of 14.2 s, `bins_shirts` 5.1 instead of 10.2 (one attempt: 5.4 and 3.6).
+- Clock time there on 4 cores, 10 jobs, 5 repeats: 1.75 times that of one attempt, 2.2 one after the other. Jobs with rows 1.0 to 1.3, `gardeyn2` 2.9: there one attempt
+  keeps the cores busy already.
+- The short search after Collision, which ends by work now, with the comparison above: +0.76 points [+0.21, +1.51], 21 jobs, 5 seeds, 23 layouts changed, none worse.
