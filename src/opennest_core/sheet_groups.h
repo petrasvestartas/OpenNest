@@ -14,9 +14,11 @@ namespace on_core {
 // after that time. It adds what it did to `work`.
 using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& pool, int seed, double seconds, double& work)>;
 
+constexpr double GROUP_WORK = 2e9;
+
 struct GroupSearchSettings {
-    double work = 0;         // limit of the geometry work, about the number of edge pairs looked at; 0 = 2e9, or none with `seconds`
-    double seconds = 0;      // > 0: also ends after this time
+    double work = 0;         // the end of the search: geometry work, about the number of edge pairs looked at; 0 = GROUP_WORK
+    double seconds = 0;      // > 0: the end by the clock, when that comes first; only then the computer decides about the layout
     int seed = 1;
     SheetFill other;         // asked beside the filler below; the one that places more area is taken
     std::function<bool()> stopped;

@@ -779,8 +779,8 @@ typedef struct on_groups_settings {
     int input_order;         // not 0: the order of the parts matters, nothing happens
     int solid_parts;         // 1: the holes of parts stay empty
     int reserved;            // 0
-    double seconds;          // > 0: ends after that time (then the same seed need not give the same layout)
-    double work;             // limit of the geometry work, 0 = default, about ten seconds
+    double seconds;          // > 0: the end by the clock when that comes first (then the same seed need not give the same layout)
+    double work;             // where the search ends: geometry work, 0 = default, about 15 seconds. Also with a time limit
     const void* nc_solve;    // address of nc_solve of nest_constructive, used as a second filler, or null
 } on_groups_settings;
 

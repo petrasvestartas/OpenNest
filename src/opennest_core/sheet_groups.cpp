@@ -192,12 +192,12 @@ public:
         return (settings_.stopped && settings_.stopped()) || work > share_ * most_work() ||
                (settings_.seconds > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count() > share_ * settings_.seconds);
     }
-    double most_work() const { return settings_.work > 0 ? settings_.work : settings_.seconds > 0 ? 1e300 : 2e9; }
+    double most_work() const { return settings_.work > 0 ? settings_.work : GROUP_WORK; }
     void share(double part) { share_ = part; }     // of the limits, from now on
-    // A tenth of the work; with a time limit of what is done in that time, about 1e8 a second.
-    double most_for_one() const { return 0.1 * (settings_.work > 0 ? settings_.work : settings_.seconds > 0 ? 1e8 * settings_.seconds : 2e9); }
+    // A tenth of the work, or of what is done in the time when that is less, about 1e8 a second.
+    double most_for_one() const { return 0.1 * (settings_.seconds > 0 ? std::min(most_work(), 1e8 * settings_.seconds) : most_work()); }
     double seconds_left() const {
-        if (settings_.seconds <= 0) return 0;
+        if (settings_.seconds <= 0) return 0;                        // no limit
         return std::max(0.05, share_ * settings_.seconds - std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count());
     }
 
@@ -748,20 +748,23 @@ double used_share(const std::vector<Pose>& placed, const Box& sheet) {
 }
 
 // The parts that wait on as narrow a strip of one sheet as this finds, narrower than `most`; empty when there is none.
+// It uses what `whole` has left of its work and time.
 std::vector<Pose> narrow_strip(const std::vector<TidyGroup>& groups, const std::vector<int>& pool, double area, double most,
                                const Filler& whole, const GroupSearchSettings& settings, double& work) {
     std::vector<Pose> best;
     const Box& b = whole.sheet_box();
+    double left = whole.most_work() - whole.work;
     for (bool along_x : {true, false}) {
         double low = area / whole.sheet_area();
-        for (int k = 0; k < 7 && most - low > 0.005; k++) {
+        for (int k = 0; k < 7 && most - low > 0.005 && left > 0; k++) {
             const double t = k == 0 && best.empty() ? most - 0.005 : 0.5 * (low + most);
             const double x1 = along_x ? b.x0 + t * (b.x1 - b.x0) : b.x1, y1 = along_x ? b.y1 : b.y0 + t * (b.y1 - b.y0);
             GroupSearchSettings own = settings;
-            own.work = 3e8; own.seconds = settings.seconds * 0.03;
+            own.work = std::min(left, 0.15 * whole.most_work());
+            if (settings.seconds > 0 && (own.seconds = std::min(whole.seconds_left(), 0.03 * settings.seconds)) <= 0.05) return best;
             Filler strip(groups, TidySheet{{{b.x0, b.y0, x1, b.y0, x1, y1, b.x0, y1}}}, own);
             State made = strip.fill(pool, 24);
-            work += strip.work;
+            work += strip.work; left -= strip.work;
             if (made.placed.size() == pool.size()) { best = std::move(made.placed); most = t; }
             else if (k == 0) break;
             else low = t;
@@ -801,6 +804,7 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
     const size_t free_before = given.pool.size();
     GroupSearch::Layout made = search.run(std::move(given), least, report.rounds);
     report.work += filler.work;
+    filler.share(1);
     // No further sheet can be saved: the last one may still give a larger rest.
     if (made.pool.empty() && !search.nearly.pool.empty() && filler.rectangle() && !(settings.stopped && settings.stopped())) {
         double now = 1, waits = 0;
