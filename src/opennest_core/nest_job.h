@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "on_core_capi.h"
+#include "sheet_groups.h"
 #include "tidy_layout.h"
 
 // One nesting task: sheets and part groups as the interface gives them, in world coordinates, and the
@@ -64,6 +65,9 @@ public:
     void assemble();
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
     TidyReport tidy(const TidySettings& settings, int rotations);
+    // The search of sheet_groups.h on the result, batch by batch, where a sheet holds only a few parts. Returns the sheets saved.
+    int fewer_sheets(GroupSearchSettings settings, int rotations, const void* nc_solve);
+    bool few_parts() const;            // whether a batch is of that kind
 
     void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);
     void constructive_batch(int batch, const on_constructive_settings& settings, on_constructive_batch& out);
@@ -98,6 +102,10 @@ private:
     std::vector<int> sheets_of_batch(int batch) const;
     const char* unequal_sheets(const std::vector<int>& which) const;
     bool same_sheet(int a, int b) const;
+    std::vector<TidyGroup> tidy_groups(int rotations) const;
+    TidySheet tidy_sheet(int sheet, Point3 corner) const;
+    TidyCopy tidy_copy(const Instance& i, Point3 corner) const;
+    bool few_parts(int batch) const;
     void build_constructive(int batch, const std::vector<int>& on, const std::vector<int>& copies,
                             const on_constructive_settings& settings, on_constructive_batch& out);
     std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,

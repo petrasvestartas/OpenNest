@@ -883,6 +883,21 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
     });
 }
 
+ON_API int on_nest_few_parts(on_nest* job, int input_order) {
+    return guarded(job, [&] { return input_order == 0 && job->few_parts() ? 1 : 0; });
+}
+
+ON_API int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings) {
+    return guarded(job, [&] {
+        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_groups_settings)))
+            throw std::invalid_argument("on_groups_settings.struct_size is not set.");
+        if (settings->input_order) return 0;
+        GroupSearchSettings s;
+        s.seed = settings->seed; s.seconds = settings->seconds; s.work = settings->work;
+        return job->fewer_sheets(s, settings->rotations, settings->nc_solve);
+    });
+}
+
 ON_API int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap,
                          int max_points, double* out_xy, double* out8) try {
     if (ring_count <= 0 || !ring_sizes || !xy || !out8 || max_points < 0 || (max_points > 0 && !out_xy)) return ON_ERR_INPUT;

@@ -710,7 +710,7 @@ private:
 
 } // namespace
 
-GroupSearchReport fewer_sheets(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
+GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
                                const GroupSearchSettings& settings) {
     GroupSearchReport report;
     int last = -1, count = 0;
