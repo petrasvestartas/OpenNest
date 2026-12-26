@@ -584,7 +584,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                     if (!seen.insert(key).second) continue;
                     DbCacheKey doc;
                     doc.A = as; doc.B = bs; doc.ARotation = ar; doc.BRotation = br;
-                    if (background.window.db->has(doc)) continue;  // already cached from a previous generation
+                    if (background.window->db->has(doc)) continue;  // already cached from a previous generation
                     NfpPair np;
                     np.A = d.individual.placements[j].get();  // unrotated clone; process() rotates by ARotation
                     np.B = d.individual.placements[i].get();
@@ -605,7 +605,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 doc.A = pr.Asource; doc.B = pr.Bsource;
                 doc.ARotation = pr.ARotation; doc.BRotation = pr.BRotation;
                 if (pr.nfp) doc.nfp = { pr.nfp };
-                background.window.db->insert(doc);
+                background.window->db->insert(doc);
             }
         }
         if (prof) {

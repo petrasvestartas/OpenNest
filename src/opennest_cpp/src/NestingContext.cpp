@@ -1,4 +1,5 @@
 #include "NestingContext.h"
+#include "NfpStore.h"
 #include "../../opennest_core/ring_math.h"
 #include <iostream>
 #include <limits>
@@ -14,7 +15,6 @@ void NestingContext::StartNest() {
     Nest.nests.clear();
     Nest.background.sourceGeom.clear();
     Nest.background.sourceSymmetry.clear();
-    Nest.background.window = NfpCache();
     Nest.background.callCounter = 0;
     Iterations = 0;
 }
@@ -161,6 +161,20 @@ void NestingContext::init() {
     for (auto& item : partsLocal) {
         item.Polygon->source = srcc++;
     }
+
+    // what the no-fit polygons depend on: the outlines by source, and how they are computed
+    std::vector<double> outlines{config.clipperScale, config.spacing, double(config.exactVoids), double(config.faithful),
+                                 double(NfpWorker::SymmetricNfp), double(NfpWorker::ConvolutionNfp), double(NfpWorker::SweepFill)};
+    const auto add = [&](const NFP& ring) {
+        outlines.push_back(static_cast<double>(ring.Points.size()));
+        for (const auto& p : ring.Points) { outlines.push_back(p.x); outlines.push_back(p.y); }
+    };
+    for (const auto& item : partsLocal) {
+        outlines.push_back(item.IsSheet ? -1.0 - item.Polygon->children.size() : 1.0 + item.Polygon->children.size());
+        add(*item.Polygon);
+        for (const auto& hole : item.Polygon->children) add(*hole);
+    }
+    Nest.background.window = NfpStore::of(std::move(outlines));
 }
 
 // A sheet, already simplified, for parts grown by half the spacing with an edge distance below that (gap < 0).

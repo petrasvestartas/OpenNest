@@ -143,6 +143,7 @@ NFP_API int nfp_nest_ex(
             clearPolled();
         }
         ~Call() { g_depth--; }
+        const NfpStore::Keep keep;         // the searches of the call share their no-fit polygons
     } call;
     // with workLimit every limit inside the call is work, and the time of the caller only the end by the clock
     struct Counted {

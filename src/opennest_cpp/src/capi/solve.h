@@ -8,6 +8,7 @@
 #pragma once
 
 #include "capi/nfp_nest_capi.h"
+#include "NfpStore.h"
 #include "NfpWorker.h"
 
 #include <algorithm>

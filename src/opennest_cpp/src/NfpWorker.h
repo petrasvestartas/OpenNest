@@ -56,7 +56,6 @@ public:
     // Copy constructor/assignment — copy data, fresh mutex & window
     NfpWorker(const NfpWorker& o)
         : cacheMutex_(std::make_unique<std::mutex>()),
-          window(),  // fresh NfpCache (non-copyable due to unique_ptr<dbCache>)
           callCounter(o.callCounter.load()),
           LastPlacePartTime(o.LastPlacePartTime),
           data(o.data),
@@ -67,7 +66,7 @@ public:
     NfpWorker& operator=(const NfpWorker& o) {
         if (this != &o) {
             cacheMutex_ = std::make_unique<std::mutex>();
-            window = NfpCache();  // fresh
+            window = std::make_shared<NfpCache>();
             callCounter = o.callCounter.load();
             LastPlacePartTime = o.LastPlacePartTime;
             data = o.data;
@@ -125,7 +124,7 @@ public:
 
     // --- Instance caches (per-NfpWorker, protected by cacheMutex_) ---
     std::unique_ptr<std::mutex> cacheMutex_ = std::make_unique<std::mutex>();
-    NfpCache window;
+    std::shared_ptr<NfpCache> window = std::make_shared<NfpCache>();     // NfpStore: other searches may use it as well
     std::atomic<int> callCounter{0};
     long long LastPlacePartTime = 0;
 
