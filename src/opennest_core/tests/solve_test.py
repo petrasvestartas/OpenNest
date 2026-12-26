@@ -302,6 +302,16 @@ def few_parts(lib):
             job, left, took = nest(**limit)
             check(f"{name}, few parts a sheet: 4 seconds hold", left == 0 and took < 8, f"{took:.1f} s, {left} left out")
 
+    # nothing can be saved: by area two never share a sheet, or only their shape forbids it
+    for w, h in ((500, 300), (410, 210)):
+        job = Job(lib)
+        job.drawn_sheet(rectangle(600, 400), copies=130)
+        job.drawn_part(rectangle(w, h), copies=130)
+        started = time.process_time()
+        left = job.solve(options(lib, 2, rotations=4))
+        took = time.process_time() - started
+        check(f"130 parts of {w} x {h}, one a sheet: the search ends soon", left == 0 and took < 30, f"{took:.1f} s, {left} left out")
+
 
 def one_sheet_less(lib):
     """Twelve parts with round corners fill three sheets exactly; the search has to be asked for it."""

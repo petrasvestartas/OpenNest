@@ -18,6 +18,7 @@ namespace on_core {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+constexpr double ROUND_WORK = 100;       // for a round, per part and sheet: with few places to try the lists take the time
 
 struct Vec { double x = 0, y = 0; };
 Vec operator+(Vec a, Vec b) { return {a.x + b.x, a.y + b.y}; }
@@ -639,6 +640,7 @@ public:
             }
             if (filler_.out()) break;
             rounds_ = rounds + 1;
+            filler_.work += ROUND_WORK * static_cast<double>(now.sheets.size() + all.pool.size());
             Layout next = change(now);
             if (filler_.out()) break;
             const double gain = waiting(now) - waiting(next);
@@ -811,7 +813,15 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
     for (auto& s : on) if (!s.empty()) given.sheets.push_back(search.sheet(std::move(s)));
     report.before = report.after = static_cast<int>(given.sheets.size());
     report.left_before = report.left_after = static_cast<int>(given.pool.size());
-    const int least = std::max(1, static_cast<int>(std::ceil(area / filler.sheet_area() - 1e-6)));
+    // The fewest sheets by area: all parts together, those larger than half a sheet, and as many as fit when they are the smallest ones.
+    std::vector<double> areas;
+    for (const TidyCopy& c : copies) if (c.sheet >= 0 || fits[c.group]) areas.push_back(filler.parts()[c.group].area);
+    std::sort(areas.begin(), areas.end());
+    const double full = filler.sheet_area() * (1 + 1e-6);
+    int least = std::max(1, static_cast<int>(std::ceil(area / filler.sheet_area() - 1e-6))), together = 0;
+    least = std::max(least, static_cast<int>(std::count_if(areas.begin(), areas.end(), [&](double a) { return 2 * a > full; })));
+    for (double sum = 0; together < count && (sum += areas[together]) <= full; together++) {}
+    if (together > 0) least = std::max(least, (count + together - 1) / together);
     if (given.sheets.empty() || (report.before <= least && given.pool.empty())) return report;
     search.mean(area / count);
     const size_t free_before = given.pool.size();
