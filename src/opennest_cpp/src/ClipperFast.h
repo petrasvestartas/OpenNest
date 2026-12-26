@@ -70,8 +70,9 @@ inline bool simpleOutline(Path64& p, bool& convex) {
     return true;
 }
 
-/// The convolution of two outlines from simpleOutline, as closed lines.
-inline Paths64 convolution(const Path64& A, const Path64& B) {
+/// The convolution of two outlines from simpleOutline, as closed lines. With `dense`: when a union of the lines would be
+/// slow, for outlines that are notches all over, only their number is put there and nothing returned.
+inline Paths64 convolution(const Path64& A, const Path64& B, size_t* dense = nullptr) {
     const size_t n = A.size(), m = B.size();
     // All edges in the order of their directions. Of equal directions those of A come second.
     std::vector<Point64> dir(n + m);
@@ -116,6 +117,12 @@ inline Paths64 convolution(const Path64& A, const Path64& B) {
     };
     turns(m, n, 0, [&](size_t j, size_t i) { return Line(i * m + j, (i + 1) % n * m + j); });
     turns(n, 0, 1, [&](size_t i, size_t e) { return Line(i * m + (e - n), i * m + (e - n + 1) % m); });
+    if (dense) {        // the union walks over all lines at a height for each of their ends
+        double climb = 0;
+        for (const Line& l : lines) climb += std::fabs(static_cast<double>(A[l.first / m].y + B[l.first % m].y - A[l.second / m].y - B[l.second % m].y));
+        const double height = static_cast<double>(Clipper2Lib::GetBounds(A).Height() + Clipper2Lib::GetBounds(B).Height());
+        if (climb / height * static_cast<double>(lines.size()) > 1e6) { *dense = lines.size(); return {}; }
+    }
     std::sort(lines.begin(), lines.end());
     // As many lines leave a pair as arrive: follow them until each is used
     Paths64 loops;
@@ -208,18 +215,21 @@ inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path
 }
 
 /// The same sum from the sums of convex pieces. They are united in two steps, one piece of A with all of B first: all
-/// at once they cross each other too often. It rounds at every step: up to four grid units, not two. False when the pieces have more than four edges per edge of the convolution.
+/// at once they cross each other too often. Every step rounds, so it works on a grid 16 times as fine. False when the
+/// pieces have more than four edges per edge of the convolution.
 inline bool sumOfPieces(const Path64& A, const Path64& B, size_t lines, Paths64& sum) {
+    constexpr int64_t FINE = 16;
     std::vector<Path64> pieces[2];
     size_t points[2] = {0, 0};
     for (int s : {0, 1}) {
-        std::vector<Point> outline;
+        const Path64& ring = s ? B : A;
+        std::vector<Point> outline;                 // from its first point, the tolerance of decompose grows with the distance
         std::vector<std::vector<int>> parts;
-        for (const Point64& p : s ? B : A) outline.push_back({static_cast<double>(p.x), static_cast<double>(p.y)});
+        for (const Point64& p : ring) outline.push_back({static_cast<double>(p.x - ring[0].x), static_cast<double>(p.y - ring[0].y)});
         if (!convexdecomp::decompose(outline, parts)) return false;
         for (const auto& part : parts) {
             Path64 q;
-            for (int i : part) q.push_back((s ? B : A)[i]);
+            for (int i : part) q.push_back(Point64((ring[i].x - ring[0].x) * FINE, (ring[i].y - ring[0].y) * FINE));
             pieces[s].push_back(convexdecomp::hull(std::move(q)));
             points[s] += part.size();
         }
@@ -234,7 +244,10 @@ inline bool sumOfPieces(const Path64& A, const Path64& B, size_t lines, Paths64&
     for (size_t step = 1; step < regions.size(); step *= 2)
         for (size_t i = 0; i + step < regions.size(); i += 2 * step)
             regions[i] = Clipper2Lib::Union(regions[i], regions[i + step], Clipper2Lib::FillRule::NonZero);
+    auto near = [](int64_t v) { return (v + FINE / 2 - (v + FINE / 2 < 0 ? FINE - 1 : 0)) / FINE; };
     sum = std::move(regions[0]);
+    for (Path64& p : sum) for (Point64& q : p) q = Point64(near(q.x), near(q.y)) + A[0] + B[0];
+    sum = Clipper2Lib::Union(sum, Clipper2Lib::FillRule::NonZero);
     return true;
 }
 
@@ -248,11 +261,10 @@ inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
         addVertexSumsOnBoundary(sum, A, B);
         return true;
     }
-    const Paths64 loops = convolution(A, B);
-    size_t lines = 0;
-    for (const Path64& loop : loops) lines += loop.size();
-    Paths64 out;                                    // outlines that are notches all over cross themselves too often
-    if (lines < 6000 || !sumOfPieces(A, B, lines, out)) out = Clipper2Lib::Union(loops, Clipper2Lib::FillRule::NonZero);
+    size_t dense = 0;
+    Paths64 out = convolution(A, B, &dense);
+    if (dense == 0) out = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
+    else if (!sumOfPieces(A, B, dense, out)) out = Clipper2Lib::Union(convolution(A, B), Clipper2Lib::FillRule::NonZero);
     addVertexSumsOnBoundary(out, A, B);
     sum = std::move(out);
     return true;
