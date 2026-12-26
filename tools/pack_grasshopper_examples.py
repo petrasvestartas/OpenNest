@@ -10,8 +10,8 @@ import zipfile
 import ghx_version
 
 FILES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "components", "files")
-VERSION = "2.109.2"
-DATE = (2026, 12, 24, 0, 0, 0)
+VERSION = "2.112"
+DATE = (2026, 12, 26, 0, 0, 0)
 
 # name in the zip, Grasshopper 1 file (.ghx), Grasshopper 2 file (.ghz in examples_gh2), Rhino model, one line for the README.
 # None = there is no such file, "=" = same name as in Grasshopper 1. Only the key examples: at most 20 files in a zip.
@@ -23,7 +23,7 @@ EXAMPLES = [
     ("04_nest_options", "nest_options/small_nest_options", "=", None, "Solver settings from the canvas."),
     ("05_sheets_from_surfaces", "sheets_surfaces/small_sheet_surface", "=", None, "Surfaces as sheets, holes stay free."),
     ("06_parts_from_surfaces", "geometry_srf/small_geometry_surface", "=", None, "Flat surfaces as parts."),
-    ("07_parts_from_solids", "geometry_solids/geometry_solids", "=", None, "Plates of a 3D model, sorted by thickness."),
+    ("07_prepare", "prepare/prepare", "=", None, "Solids and a drawing with small faults become parts."),
     ("08_parts_from_rhino_objects", "geometry_rhino/small_geometry_rhino", "=", "geometry_rhino/rhino_objects",
      "Open the Rhino model of the same name first."),
     ("09_rotations_per_group", "geometry_srf/rotation_per_part", "geometry_srf/small_rotation_per_part", None, "Fixed, quarter turns or free."),

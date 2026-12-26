@@ -23,6 +23,7 @@ Sheets and Geometry go into a solver, the solver gives the layout. Start with [O
 [![](../assets/icons/element_surface.svg)Geometry (Surfaces)](geometry_srf.md)
 [![](../assets/icons/nest_rhino_geo.svg)Geometry (Rhino)](geometry_rhino.md)
 [![](../assets/icons/element_solid.svg)Geometry (Solids)](geometry_solids.md)
+[![](../assets/icons/prepare.svg)Prepare](prepare.md)
 [![](../assets/icons/merge.svg)Merge](merge.md)
 [![](../assets/icons/sheet.svg)Sheets](sheets.md)
 [![](../assets/icons/sheet_surface.svg)Sheets (Surfaces)](sheets_surfaces.md)

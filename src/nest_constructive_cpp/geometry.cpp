@@ -821,13 +821,13 @@ struct Geometry::Impl {
         if(joined) {
             // The convolution of the outline, walked backwards, with the turned shape winds -1 times round the positions
             // where the shape lies inside the outline, and round a hole of the sheet once or more where it meets the hole.
-            Path64 turned=bulk.front();
-            for(auto& p:turned){p.x=-p.x;p.y=-p.y;}
+            Path64 reflected=bulk.front();
+            for(auto& p:reflected){p.x=-p.x;p.y=-p.y;}
             Paths64 inside,holes;
             for(auto ring:ground) {
                 const bool outer=Area(ring)>0;
                 std::reverse(ring.begin(),ring.end());
-                const auto loops=nest::clipfast::convolution(ring,turned);
+                const auto loops=nest::clipfast::convolution(ring,reflected);
                 const auto part=Union(loops,outer?FillRule::Negative:FillRule::NonZero);
                 (outer?inside:holes).insert((outer?inside:holes).end(),part.begin(),part.end());
             }

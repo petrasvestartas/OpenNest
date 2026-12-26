@@ -420,7 +420,7 @@ typedef struct on_nest_options {
     int layout_search;       // 1: bool. Constructive: most of the time goes into improving whole layouts
     int restarts;            // 0. Constructive: 0 = until the seconds are over; N = so many constructions, no time limit
     double seconds;          // 10. Constructive, at least 1, for every batch
-    // Since version 18, and only for sheets and parts as drawn:
+    // Since version 19, and only for sheets and parts as drawn:
     double spacing;          // 0. Between parts
     double margin;           // -1: as spacing. Between parts and the edge and holes of a sheet
 } on_nest_options;
@@ -434,7 +434,7 @@ ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
 // demoted: parts taken off a sheet again, because they did not really fit there. The pointers may be null.
 ON_API int on_nest_verdict(on_nest* job, int* overlaps, int* demoted);
 
-// Sheets and parts as drawn (since version 18): on_nest_solve keeps the spacing and the margin, leaves out sheets that are too
+// Sheets and parts as drawn (since version 19): on_nest_solve keeps the spacing and the margin, leaves out sheets that are too
 // small, and makes copies of the sheets without a number. For a job these replace on_nest_add_sheet and on_nest_add_group.
 // xyz: outline first, then the holes; the last point of a ring may repeat the first one.
 // copies: as many as there are, all in the same place; 0 = as many as the parts need, the first where it is drawn, the others to
@@ -450,7 +450,7 @@ ON_API int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* o
 // pointers null first, then with room. out_problem: 1, 2 = not used, see on_usable_sheets. Rings do not repeat their first point.
 ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_counts, int* out_ring_sizes, double* out_xyz, int* out_problem);
 
-// What a user should know about the last on_nest_solve (since version 18).
+// What a user should know about the last on_nest_solve (since version 19).
 #define ON_MESSAGE_SHEET_NOT_USED 1    // number: sheet; count: 1 = no room inside the margin, 2 = a hole cannot be grown by it
 #define ON_MESSAGE_PART_LEFT_OUT  2    // number: part; count: copies
 #define ON_MESSAGE_OVERLAPS       3    // number: -1; count: pairs of parts
@@ -652,6 +652,75 @@ ON_API int on_plates_solids(const on_plates* plates, int* out_state, int* out_pa
 // Points x,y after each other where the part lies. out_group_thickness: one per group. Null = not wanted.
 ON_API int on_plates_parts(const on_plates* plates, int* out_groups, int* out_twins, int* out_ring_counts, int* out_ring_sizes,
                            int* out_ring_faces, int* out_ring_loops, double* out_xy, double* out_group_thickness);
+
+// ---- bodies: plates with pockets, meshes, drawings ------------------------------------------------------
+
+typedef struct on_bodies on_bodies;
+
+// Lays any body with a flat side down. Fill a list, solve it, read the result with on_plates_counts, _solids and _parts, then what
+// only bodies have with the functions below. States besides those of on_plates_solids: 7 = read from above, 8 = a curved face
+// reaches beyond its edges, add the body again with this face as facets.
+ON_API on_bodies* on_bodies_new(void);
+ON_API void on_bodies_destroy(on_bodies* bodies);
+
+// Adds a body and returns its number. Faces as for on_plates_create; face_kinds: 1 = flat, 0 = curved, 2 = curved, given as triangles,
+// one loop each. edges: open lines of points; the ones that can be seen from above become marks.
+ON_API int on_bodies_add(on_bodies* bodies, int face_count, const int* face_kinds, const int* loop_counts, const int* loop_sizes, const double* loop_xyz,
+                         const int* normal_counts, const double* normal_points, const double* normals, int edge_count, const int* edge_sizes,
+                         const double* edge_xyz);
+
+// A mesh: triangles beside each other that lie in one plane within the tolerance are one face.
+ON_API int on_bodies_add_mesh(on_bodies* bodies, int point_count, const double* xyz, int triangle_count, const int* corners, double tolerance);
+
+// The side that is to lie up. flags: 1 = point (on or near the side), 2 = normal, 4 = flat curves with their normal: they keep the
+// direction they are drawn in and are no copies of each other. Without this call: the side with more marks, else the biggest one.
+ON_API int on_bodies_side_up(on_bodies* bodies, int body, int flags, const double* point3, const double* normal3);
+
+// face_outline: 1 = the outline of the flat side alone, 0 = of the whole body seen from above. The rest as on_plates_create.
+ON_API on_plates* on_bodies_solve(const on_bodies* bodies, const int* kinds, double tolerance, double equal, int face_outline,
+                                  double x, double y, double gap);
+
+// Counts: marks of all parts, their points, loops of all sides that lie up, their points.
+ON_API int on_bodies_counts(const on_plates* plates, int* out4);
+// Marks per part; per mark its points and the edge of the first body of the part it is, -1 = a piece of one. x,y where the part lies.
+ON_API int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* out_sizes, int* out_edges, double* out_xy);
+// Per body: flags 1 = marks on the side below too, 2 = no flat side where one was asked for, 4 = equal to the first of its part only
+// when turned over; the direction that is up; loops of that side in the model.
+ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz);
+
+// ---- drawings -----------------------------------------------------------------------------------------
+
+typedef struct on_drawing on_drawing;
+
+// Joins loose lines and arcs to closed outlines, removes double ones, closes small gaps, sorts outlines, holes and engravings.
+//   kinds    per piece: 0 = line, 1 = arc or circle, 2 = other curve
+//   closed   per piece: pieces with the same number, one after the other, are one closed curve; -1 = loose
+//   sizes    points per piece, along it: 2 for a line, for the others so many that the chords stay well inside the tolerance.
+//            An arc has its middle in the middle. xy: all points after each other
+//   tolerance  ends this close are together, lines this close are the same; gap: ends not farther apart are joined
+//   keep_notes 0 = paper frames with their title block, pointer lines and centre marks get roles of their own; 1 = they are sorted
+//            as outlines and engravings like everything else
+// Null when the input is wrong. Free the result with on_drawing_destroy.
+ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap, int keep_notes);
+ON_API void on_drawing_destroy(on_drawing* drawing);
+
+// Counts: chains, pieces of all chains, marks.
+ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
+// Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses itself,
+//                           5 frame or title block of the paper, 6 pointer line or centre mark
+//             out_outlines  the outline it belongs to, as number of its chain, -1 = none; out_sizes: pieces
+// Per piece:  out_kinds     as kinds, plus 4 when it runs the other way round
+//                           and plus 8 when it was made longer, shorter or was divided: a line or an arc
+//             out_sources   the piece it comes from, -1 = a line that closes a gap
+//             out_xy6       start, middle and end in the direction of the chain
+// Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5 more than two lines at a point,
+//                           6 one rectangle holds everything, with parts in holes of it: the paper?
+//                           7 corner of a frame that was left out, 8 dashed outline, see on_drawing_dashes
+//             out_places    x, y
+ON_API int on_drawing_result(const on_drawing* drawing, int* out_roles, int* out_outlines, int* out_sizes, int* out_kinds, int* out_sources,
+                             double* out_xy6, int* out_marks, double* out_places);
+// The gap that closes the dashed outlines of the drawing, a round number; 0 = there are none.
+ON_API double on_drawing_dashes(const on_drawing* drawing);
 
 // ---- tidy layouts ------------------------------------------------------------------------------------
 

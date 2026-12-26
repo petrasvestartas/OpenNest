@@ -28,7 +28,7 @@ namespace OpenNestCore
     // Solve blocks; Stop may come from another thread. Every solver runs one nest at a time in a process.
     public sealed class Nesting
     {
-        private const int CORE_VERSION = 18;       // the first on_core_version with everything used here
+        private const int CORE_VERSION = 19;       // the first on_core_version with everything used here
 
         // Distance between parts.
         public double Spacing;

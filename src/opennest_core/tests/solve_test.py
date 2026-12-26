@@ -5,6 +5,7 @@
 The core looks for the two other libraries in the folder of the first one, so all three are copied into one folder.
 """
 import ctypes as C
+import math
 import shutil
 import subprocess
 import sys
@@ -155,8 +156,9 @@ def box(points):
 
 
 def distance(a, b):
-    """Of two upright rectangles; below 0 = they overlap."""
-    return max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3])
+    """Of two upright rectangles, over the corner too; below 0 = they overlap."""
+    x, y = max(a[0] - b[2], b[0] - a[2]), max(a[1] - b[3], b[1] - a[3])
+    return math.hypot(x, y) if x > 0 and y > 0 else max(x, y)
 
 
 def drawn(lib):

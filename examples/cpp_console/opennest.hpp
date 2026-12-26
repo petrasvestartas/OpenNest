@@ -682,7 +682,7 @@ public:
     nesting_result solve(solver engine) {
         using namespace detail;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 18) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 19) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
         const running now(*this, job);
         std::vector<int> sizes; std::vector<double> xyz;
