@@ -185,9 +185,10 @@ public:
     Pose pose_of(const TidyCopy& c) { return {turned(c.group, c.angle), {c.tx, c.ty}, 0, name(c.group, c.angle, {c.tx, c.ty})}; }
     double work = 0;
     bool out() const {
-        return (settings_.stopped && settings_.stopped()) || work > (settings_.work > 0 ? settings_.work : 2e9) ||
-               (settings_.seconds > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count() > settings_.seconds);
+        return (settings_.stopped && settings_.stopped()) || work > share_ * (settings_.work > 0 ? settings_.work : 2e9) ||
+               (settings_.seconds > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count() > share_ * settings_.seconds);
     }
+    void share(double part) { share_ = part; }     // of the limits, from now on
 
 private:
 
@@ -526,6 +527,7 @@ private:
     GroupSearchSettings settings_;
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
     std::vector<double> cost_;
+    double share_ = 1;
     std::vector<std::pair<Vec, Vec>> near_a_, near_b_;
     std::vector<std::vector<Vec>> sheet_;
     std::vector<Edge> sheet_edges_;
@@ -550,8 +552,10 @@ public:
         Layout own;                                                  // the same number of sheets, filled one after the other
         for (const Sheet& s : now.sheets) for (const Pose& p : s.placed) own.pool.push_back(p.part->group);
         own.pool.insert(own.pool.end(), now.pool.begin(), now.pool.end());
+        filler_.share(0.3);                                          // on many different parts this takes long
         for (size_t k = 0; k < now.sheets.size() && !own.pool.empty() && !filler_.out(); k++) own.sheets.push_back(refill({}, own.pool, plain(12)));
-        if (!filler_.out() && waiting(own) < waiting(now)) { own.sheets.resize(now.sheets.size()); now = std::move(own); }
+        filler_.share(1);
+        if (waiting(own) < waiting(now)) { own.sheets.resize(now.sheets.size()); now = std::move(own); }
         Layout top = now;                                            // the best with this number of sheets
         for (int idle = 0;; rounds++) {
             while (now.pool.empty()) {
