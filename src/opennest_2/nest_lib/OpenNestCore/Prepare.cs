@@ -42,6 +42,7 @@ namespace OpenNestCore
 
         private readonly List<int> _source = new List<int>();
         private readonly List<bool> _bent = new List<bool>();
+        private bool[] _drawn;                              // drawings are always seen from above: no side to show
 
         public static Prepare Run(IList<Item> items, Options options)
         {
@@ -90,6 +91,7 @@ namespace OpenNestCore
             if (changed) result.Plates = FlatPlates.Run(bodies, tolerance, 0, options.FaceOutline);
             result.Source = result._source.ToArray();
             result.Bent = result._bent.ToArray();
+            result._drawn = bodies.Select(b => b.Drawing).ToArray();
             result.Tell(items);
             return result;
         }
@@ -240,7 +242,7 @@ namespace OpenNestCore
         public Curve[] SideUp(int body)
         {
             FlatPlates.Part part = Plates.Parts.FirstOrDefault(p => p.Solids.Contains(body));
-            if (part == null || Bent[body] || Plates.Sides[body].Loops.Length == 0) return new Curve[0];
+            if (part == null || Bent[body] || _drawn[body] || Plates.Sides[body].Loops.Length == 0) return new Curve[0];
             Vector3d up = Plates.Sides[body].Up, across = part.Moves[Array.IndexOf(part.Solids, body)].TryGetInverse(out Transform back) ? back * Vector3d.XAxis : Vector3d.XAxis;
             Point3d from = back * (part.Spot + Plates.Thickness[part.Group] * Vector3d.ZAxis);
             double size = 0.2 * Math.Sqrt(part.Area);

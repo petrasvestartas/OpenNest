@@ -19,7 +19,7 @@ namespace opennest_commands
     {
         public override string EnglishName => "OpenNestPrepare";
 
-        private const string OUTLINES = "opennest_prepared_outlines", ENGRAVINGS = "opennest_prepared_engravings", MARKS = "opennest_prepared_marks";
+        private const string RESULTS = "opennest_prepared_", OUTLINES = RESULTS + "outlines", ENGRAVINGS = RESULTS + "engravings", MARKS = RESULTS + "marks";
         private static double s_gap;
         private static bool s_faceOnly, s_keepSides;
 
@@ -30,11 +30,12 @@ namespace opennest_commands
         {
             public Prepare Prepared;
             public List<Made> Flat = new List<Made>();
-            public List<TextDot> Dots = new List<TextDot>();
+            public List<TextDot> Dots = new List<TextDot>(), Labels = new List<TextDot>();
             protected override void CalculateBoundingBox(CalculateBoundingBoxEventArgs e) { foreach (Made m in Flat) e.IncludeBoundingBox(m.Curve.GetBoundingBox(false)); }
             protected override void DrawForeground(DrawEventArgs e)
             {
                 foreach (Made m in Flat) e.Display.DrawCurve(m.Curve, m.Layer == OUTLINES ? System.Drawing.Color.Black : System.Drawing.Color.Gray, 2);
+                foreach (TextDot d in Labels) e.Display.DrawDot(d.Point, d.Text, System.Drawing.Color.Black, System.Drawing.Color.White);
                 foreach (TextDot d in Dots) e.Display.DrawDot(d.Point, d.Text, Prepare.MARK_COLOUR, System.Drawing.Color.White);
                 Prepared?.Draw(e.Display);
             }
@@ -90,9 +91,10 @@ namespace opennest_commands
         // Every copy by itself, in rows beside the model, a new row for every thickness.
         private static void LayOut(RhinoDoc doc, List<RhinoObject> objects, Prepare made, Preview preview)
         {
-            preview.Flat.Clear(); preview.Dots.Clear();
+            preview.Flat.Clear(); preview.Dots.Clear(); preview.Labels.Clear();
             var model = BoundingBox.Empty;
-            foreach (RhinoObject o in objects) model.Union(o.Geometry.GetBoundingBox(true));
+            // Beside the results of earlier runs too.
+            foreach (RhinoObject o in objects.Concat(doc.Objects.Where(o => doc.Layers[o.Attributes.LayerIndex].FullPath.StartsWith(RESULTS)))) model.Union(o.Geometry.GetBoundingBox(true));
             var boxes = made.Plates.Parts.Select(p => p.Rings[0].GetBoundingBox(true)).ToList();
             double all = made.Plates.Parts.Select((p, i) => p.Solids.Length * boxes[i].Diagonal.X * boxes[i].Diagonal.Y).Sum(), gap = 0.05 * Math.Sqrt(all / Math.Max(1, made.Source.Length));
             double width = Math.Max(1.5 * Math.Sqrt(all), boxes.Select(b => b.Diagonal.X).DefaultIfEmpty(0).Max()), left = model.Max.X + 6 * gap, x = left, y = model.Max.Y, row = 0;
@@ -100,7 +102,7 @@ namespace opennest_commands
             {
                 if (g > 0) { y -= row + 6 * gap; x = left; row = 0; }
                 int count = made.Plates.Parts.Where(p => p.Group == g).Sum(p => p.Solids.Length);
-                if (made.Plates.Thickness[g] > 0) preview.Dots.Add(new TextDot(doc.FormatNumber(made.Plates.Thickness[g]) + ", " + count + " x", new Point3d(left - 2 * gap, y, 0)));
+                if (made.Plates.Thickness[g] > 0) preview.Labels.Add(new TextDot(made.Plates.Thickness[g].ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " " + UnrollRhino.UnitName(doc) + ", " + count + " x", new Point3d(left - 2 * gap, y, 0)));
                 for (int i = 0; i < boxes.Count; i++)
                 {
                     FlatPlates.Part part = made.Plates.Parts[i];
@@ -143,11 +145,14 @@ namespace opennest_commands
                 }).ToList();
                 if (ids.Count > 1) doc.Groups.Add(ids);
             }
-            if (preview.Dots.Count > 0 || s_keepSides)
+            if (preview.Dots.Count + preview.Labels.Count > 0 || s_keepSides)
             {
                 var at = new ObjectAttributes { LayerIndex = Layer(MARKS) };
                 foreach (TextDot d in preview.Dots) doc.Objects.AddTextDot(d, at);
                 if (s_keepSides) foreach (Curve c in Enumerable.Range(0, made.Source.Length).SelectMany(made.SideUp)) doc.Objects.AddCurve(c, at);
+                at.ColorSource = ObjectColorSource.ColorFromObject;
+                at.ObjectColor = System.Drawing.Color.Black;
+                foreach (TextDot d in preview.Labels) doc.Objects.AddTextDot(d, at);
             }
             RhinoApp.WriteLine("OpenNestPrepare: the flat parts lie beside the model. Pick them as parts in the command OpenNest.");
         }
