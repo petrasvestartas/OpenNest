@@ -468,6 +468,7 @@ ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_cou
 #define ON_MESSAGE_SHEET_NOT_USED 1    // number: sheet; count: 1 = no room inside the margin, 2 = a hole cannot be grown by it
 #define ON_MESSAGE_PART_LEFT_OUT  2    // number: part; count: copies
 #define ON_MESSAGE_OVERLAPS       3    // number: -1; count: pairs of parts
+#define ON_MESSAGE_CLOCK_ENDED    4    // number: -1; count: 1. The clock ended the search with NFP after Collision or Constructive
 typedef struct on_message {
     int struct_size;         // sizeof(on_message), required
     int code, number, count; // ON_MESSAGE_...
@@ -499,7 +500,8 @@ ON_API int on_tidy_fill(int input_order, int free_sheets);
 // Settings for on_nest_exact_fit after a solver with so many rotation steps (0 = any angle): quarter or half turns, or none,
 // so that no part gets an angle it may not have. struct_size is set too.
 ON_API int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out);
-// When the clock ends it, for a solver that took so many seconds: a tenth of them, at least 10. The work ends it before.
+// When the clock ends it, for a solver that took so many seconds: a tenth of them, at least 120. The work ends it
+// long before, unless the computer is very slow or busy; then on_nest_message and nfp_clock_ended say so.
 ON_API double on_exact_fit_seconds(double solver_seconds);
 // Parameters of nc_solve (NcParams in nest_constructive.h) that hold for all runs of a batch. seconds: for all of them, at
 // least 1. restarts above 0: so many constructions per worker and no time limit; 0: the time is the only budget.

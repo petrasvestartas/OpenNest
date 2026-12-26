@@ -90,10 +90,16 @@ public:
     // parts end up unplaced, never overlapping.
     static std::atomic<bool> Abort;
     static std::atomic<long long> DeadlineSteadyMs;
-    // Work done, in points handed to the unions of no-fit polygons and to their sums: where nearly all time goes, about a
-    // microsecond each. The same on every computer and with any number of threads. Counted by the thread that joins them.
+    // Work done, in points handed to the unions of no-fit polygons and pairWork of the pairs: where nearly all time goes, at
+    // most a microsecond or two each. The same on every computer and with any number of threads.
     static std::atomic<long long> Work;
+    // A pair of outlines with so many points: from half of its microseconds to three times as many as it takes, on twelve jobs.
+    static long long pairWork(long long a, long long b) { return a + b + a * b / 40; }
     static std::atomic<long long> LayoutWork;      // a layout that takes more is given up; 0 = no limit
+    static std::atomic<long long> WorkEnd;         // at so much Work a generation begins no further layout; 0 = no limit
+    static std::atomic<long long> LayoutEnd;       // the same for a layout computed alone: it is given up there, pairs included
+    static std::atomic<bool> CountsWork;           // the call is limited by work, so the deadline is only its end by the clock
+    static std::atomic<bool> ClockEnded;           // the deadline came before the limit by work: the layout depends on the computer
     static std::atomic<long long> ProfNs[8];   // NFP_PROFILE section timers (ns)
     // NFP_PROFILE work counters (see ProfCounter). Timers and counters cost one branch when the
     // variable is not set; both are cleared by profReset() at the start of a solve.

@@ -266,6 +266,8 @@ NFP_API void      nfp_cancel(void);
 NFP_API void      nfp_cancel_reset(void);
 NFP_API long long nfp_progress(void);   // GA generation reached so far
 NFP_API double    nfp_fitness(void);    // best fitness so far
+// 1: timeBudgetSecs ended the last nfp_nest_ex before its workLimit did, so that the same seed may give another layout.
+NFP_API int       nfp_clock_ended(void);
 
 // Snapshot the current best layout mid-solve. Caller preallocates buffers of
 // instance_count. Returns number of placed instances (0 if idle). UI-thread safe.

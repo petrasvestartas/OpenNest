@@ -44,6 +44,7 @@ The functions of the four engines. The headers in the source have every detail.
 | `on_unroll_create` | Lays surfaces flat: NURBS surfaces with trim loops, flat faces, joints between faces, and curves and points that go along. `on_unroll_counts`, `on_unroll_faces`, `on_unroll_parts` and `on_unroll_carried` read the result, `on_unroll_destroy` frees it. From C#: the class `Unroll`; from Python: `src/opennest_core/tests/unroll_io.py` shows every call. |
 | `nfp_poll_layout` | Best layout so far, while a solve runs on another thread | [03](cpp/03_live.md) |
 | `nfp_progress`, `nfp_fitness` | Generation and fitness reached so far | [03](cpp/03_live.md) |
+| `nfp_clock_ended` | 1 = the clock ended the last call before `workLimit` did: the same seed may give another layout |
 | `nfp_cancel`, `nfp_cancel_reset` | Stop a running solve; clear the stop request before the next one | [03](cpp/03_live.md) |
 
 Main fields of `NfpParams`:

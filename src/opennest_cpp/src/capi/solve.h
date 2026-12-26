@@ -81,13 +81,14 @@ inline thread_local bool g_inStage = false;                // true while simplif
 inline thread_local bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
 
 inline thread_local long long g_hardEnd = -1;              // NfpOptions::workLimit: end by the clock in ms, 0 = none. -1 = limits are times
+inline thread_local long long g_workBegan = 0;             // NfpWorker::Work when that call began: every solve computes with the same numbers
 
 // Seconds for the limits of a call: of the clock or, with workLimit, a million steps of work each.
 inline long long clockMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 inline double seconds() {
-    if (g_hardEnd >= 0) return 1e-6 * static_cast<double>(nest::NfpWorker::Work.load());
+    if (g_hardEnd >= 0) return 1e-6 * static_cast<double>(nest::NfpWorker::Work.load() - g_workBegan);
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 

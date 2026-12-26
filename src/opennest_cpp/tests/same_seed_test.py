@@ -66,9 +66,70 @@ def solve(lib, seed, work=0):
     return repr([(idx[k], sid[k], tx[k], ty[k], ang[k]) for k in range(n)])
 
 
+def frames(lib, work):
+    """Frames with small parts for their holes: the search for every hole has no limit of its own."""
+    ints, dbl = lambda v: (C.c_int * len(v))(*v), lambda v: (C.c_double * len(v))(*v)
+    parts = [rect(300, 200), [(0, 0), (120, 0), (0, 90)], [(0, 0), (100, 0), (100, 30), (30, 30), (30, 120), (0, 120)], rect(180, 25)]
+    copies, hole, sheet = [4, 14, 9, 3], rect(200, 120, 50, 40), rect(620, 210)
+    n = sum(copies)
+    p = Params(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=7, curveTolerance=0.3, clipperScale=1e5,
+               rotationLimit=360, useHoles=1, clipByRects=1, mode=1, generations=5, numSeeds=4, useParallel=1, edgeSamples=-1,
+               tryAllRotations=1, exactNfp=1, stagnationGens=30, timeBudgetSecs=60)
+    options = Options(structSize=C.sizeof(Options), workLimit=work, blocks=1, exactFit=1)
+    tx, ty, ang = (dbl([0.0] * n) for _ in range(3))
+    sid, idx, ns, fit = ints([-1] * n), ints([0] * n), C.c_int(), C.c_double()
+    rc = lib.nfp_nest_ex(len(parts), ints([len(o) for o in parts]), dbl([c for o in parts for q in o for c in q]), ints(copies),
+                         ints([0] * 4), ints([1, 0, 0, 0]), ints([4]), dbl([c for q in hole for c in q]), 3, ints([4] * 3),
+                         dbl([c for _ in range(3) for q in sheet for c in q]), ints([0] * 3), ints([0]), dbl([0]), C.byref(p), C.byref(options),
+                         tx, ty, ang, sid, idx, C.byref(ns), C.byref(fit))
+    assert rc >= 0, rc
+    return repr([(idx[k], sid[k], tx[k], ty[k], ang[k]) for k in range(n)])
+
+
+def many(lib, points, copies, work, seconds):
+    """240 different parts, or few in many copies: (layout, whether the clock ended the search)."""
+    parts = [blob(4 + k % 7, points + k) for k in range(240 // copies)]
+    n = len(parts) * copies
+    ints = lambda v: (C.c_int * max(1, len(v)))(*v)
+    dbl = lambda v: (C.c_double * max(1, len(v)))(*v)
+    p = Params(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, curveTolerance=0.3, clipperScale=1e5,
+               rotationLimit=360, useHoles=1, clipByRects=1, mode=1, generations=100000, numSeeds=4, useParallel=1, edgeSamples=-1,
+               tryAllRotations=1, exactNfp=1, stagnationGens=-1, timeBudgetSecs=seconds)
+    options = Options(structSize=C.sizeof(Options), workLimit=work, exactFit=1)
+    tx, ty, ang = (dbl([0.0] * n) for _ in range(3))
+    sid, idx, ns, fit = ints([-1] * n), ints([0] * n), C.c_int(), C.c_double()
+    sheet = rect(120, 100)
+    rc = lib.nfp_nest_ex(len(parts), ints([len(o) for o in parts]), dbl([c for o in parts for q in o for c in q]), ints([copies] * len(parts)),
+                         ints([0] * len(parts)), ints([0] * len(parts)), ints([]), dbl([]), 4, ints([4] * 4),
+                         dbl([c for _ in range(4) for q in sheet for c in q]), ints([0] * 4), ints([]), dbl([]), C.byref(p), C.byref(options),
+                         tx, ty, ang, sid, idx, C.byref(ns), C.byref(fit))
+    assert rc >= 0, rc
+    return repr([(idx[k], sid[k], tx[k], ty[k], ang[k]) for k in range(n)]), lib.nfp_clock_ended()
+
+
+# Large jobs, where one generation takes far more than the limit: the pairs of many different parts, the layouts of many copies.
+LARGE = {"many different parts": (100, 1, 500), "many copies": (30, 20, 3000)}      # points, copies, limit
+
+
 def main():
     if len(sys.argv) > 2:                       # one thread count: the library reads it once
         lib = C.CDLL(sys.argv[1])
+        if sys.argv[2] == "frames":             # the first solve of the process, later ones, and after other jobs with other limits
+            found = [frames(lib, 16000), frames(lib, 16000)]
+            others = [lambda: solve(lib, 1, 100), lambda: many(lib, 100, 1, 100000, 0.2), lambda: many(lib, 30, 20, 700, 60),
+                      lambda: many(lib, 30, 20, 0, 0.3), lambda: solve(lib, 2), lambda: frames(lib, 30)]
+            for other in others:
+                other()
+                found.append(frames(lib, 16000))
+            found.append(frames(lib, 0))        # so large a limit changes nothing
+            print(len(set(found)), found[0])
+            return 0
+        if sys.argv[2] == "large":
+            for job in LARGE.values():
+                found = [many(lib, *job, 8 if job[1] == 1 else 60) for _ in range(5)]
+                print(len({layout for layout, _ in found}), sum(clock for _, clock in found), found[0][0])
+            print(many(lib, 100, 1, 100000, 0.2)[1])
+            return 0
         for seed in SEEDS:
             found = {solve(lib, seed, int(os.environ["WORK"])) for _ in range(RUNS if os.environ["NFP_THREADS"] != "1" else 2)}
             print(len(found), min(found))
@@ -87,6 +148,24 @@ def main():
             bad += different
             print(f"{'FAIL' if different else 'ok  '} {name} search, {threads} threads: "
                   f"{different} of {len(SEEDS)} seeds not repeatable")
+    first = {}
+    for threads in (1, 2, 8):
+        run = subprocess.run([sys.executable, __file__, sys.argv[1], "large"], stdout=subprocess.PIPE, text=True, check=True,
+                             env={**os.environ, "NFP_THREADS": str(threads)})
+        *lines, told = run.stdout.splitlines()
+        for name, line in zip(LARGE, lines, strict=True):
+            count, clock, layout = line.split(" ", 2)
+            fine = count == "1" and clock == "0" and first.setdefault(name, layout) == layout
+            bad += not fine
+            print(f"{'ok  ' if fine else 'FAIL'} limited search, {name}, {threads} threads: {count} layouts in 5 runs, ended by the clock {clock} times")
+        bad += told != "1"
+        print(f"{'ok  ' if told == '1' else 'FAIL'} nfp_clock_ended tells it when the time was too short, {threads} threads")
+    lines = [subprocess.run([sys.executable, __file__, sys.argv[1], "frames"], stdout=subprocess.PIPE, text=True, check=True,
+                            env={**os.environ, "NFP_THREADS": str(threads)}).stdout for threads in (1, 2, 8)]
+    fine = lines[0].startswith("1 ") and len(set(lines)) == 1
+    bad += not fine
+    print(f"{'ok  ' if fine else 'FAIL'} limited search with holes in parts: the same as first solve of a process, later, after jobs with other limits "
+          "and without a limit; 1, 2 and 8 threads")
     return 1 if bad else 0
 
 

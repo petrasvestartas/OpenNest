@@ -24,8 +24,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   `on_nest_message` says what a user should know, for example that a sheet was too small (core version 19).
 - Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
 - Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
-  OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and can take a second longer.
-- C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds.
+  OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and uses fewer sheets; the search takes a few seconds longer, up to about ten.
+- C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds. `nfp_clock_ended` tells when the time ended the search after all,
+  and `on_nest_message` says so too.
 - Fixed: on Linux two versions of the engine loaded in one program could crash it.
 - `on_nest_solve` with OpenNest2 makes three attempts from different orders of the parts and keeps the best layout of every batch: more parts
   placed, then less sheet area, then the larger rest. They run at the same time where there are processor cores, and the layout does not depend

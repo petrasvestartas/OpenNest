@@ -141,6 +141,7 @@ NFP_API int nfp_nest_ex(
         Call() {
             if (g_depth++ != 0) return;
             g_cancel = false;
+            nest::NfpWorker::ClockEnded = false;
             clearPolled();
         }
         ~Call() { g_depth--; }
@@ -148,13 +149,14 @@ NFP_API int nfp_nest_ex(
     } call;
     // with workLimit every limit inside the call is work, and the time of the caller only the end by the clock
     struct Counted {
-        long long before = g_hardEnd;
-        ~Counted() { g_hardEnd = before; }
+        long long before = g_hardEnd, began = g_workBegan;
+        ~Counted() { g_hardEnd = before; g_workBegan = began; }
     } counted;
     NfpParams limited;
     if (params && NFP_HAS_OPTION(options, workLimit) && options->workLimit > 0) {
         limited = *params;
         g_hardEnd = params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
+        g_workBegan = nest::NfpWorker::Work;
         limited.timeBudgetSecs = 1e-3 * options->workLimit;
         params = &limited;
     }
@@ -383,6 +385,7 @@ NFP_API void nfp_cancel(void)        { g_cancel = true; NfpWorker::Abort = true;
 NFP_API void nfp_cancel_reset(void)  { g_cancel = false; NfpWorker::Abort = false; }
 NFP_API long long nfp_progress(void) { return g_shown.progress.load(); }
 NFP_API double nfp_fitness(void)     { return g_shown.fitness.load(); }
+NFP_API int nfp_clock_ended(void)    { return nest::NfpWorker::ClockEnded ? 1 : 0; }
 
 NFP_API int nfp_poll_layout(
     int instance_count,

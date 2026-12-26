@@ -566,8 +566,8 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
     // candidate would otherwise recompute its own permuted-order pairs serially. Computing the union once
     // (in parallel) means every candidate's placeParts then reads a warm cache. process() is the same
     // function the serial path uses, so the cache — and the final result — are identical to serial. ----
-    auto ptw = std::chrono::steady_clock::now();
-    {
+    const auto prewarm = [&](int from, int to) {
+        auto ptw = std::chrono::steady_clock::now();
         std::vector<NfpPair> unionPairs;
         std::unordered_set<uint64_t> seen;
         auto mkKey = [](int as, int bs, float ar, float br) -> uint64_t {
@@ -582,7 +582,8 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         std::vector<NfpWorker::PairRequest> symRequests;
         if (NfpWorker::SymmetricNfp && !config.faithful && !datas.empty())
             background.registerSources(datas[0].individual.placements);
-        for (auto& d : datas) {
+        for (int k = from; k < to; k++) {
+            auto& d = datas[k];
             int n = static_cast<int>(d.individual.placements.size());
             for (int i = 0; i < n; i++) {
                 for (int j = 0; j < i; j++) {
@@ -611,7 +612,11 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         }
 
         if (!symRequests.empty()) background.prewarmSymmetric(symRequests);
-        if (!unionPairs.empty()) {
+        long long needed = 0;
+        for (const NfpPair& p : unionPairs) needed += NfpWorker::pairWork(p.A->length(), p.B->length());
+        // more than the limit by work leaves: the layouts compute the pairs they come to
+        if (!unionPairs.empty() && (NfpWorker::WorkEnd == 0 || NfpWorker::Work + needed <= NfpWorker::WorkEnd)) {
+            NfpWorker::Work += needed;
             NfpWorker::UseParallel = true;                 // saturate all cores for the batch
             auto computed = background.pmapDeepNest(unionPairs);
             for (auto& pr : computed) {
@@ -628,29 +633,43 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             std::fprintf(stderr, "  [gen] prewarm(%zu union pairs)=%.0fms  pending=%zu\n",
                          unionPairs.size(), ms, datas.size());
         }
-    }
+    };
 
     // ---- Evaluate all candidates' placeParts concurrently. Outer NFPs are warm (cache reads); the few
     //      inner sheet-NFPs are computed lazily but distributed across candidate threads. ----
     auto ptp = std::chrono::steady_clock::now();
     {
-        NfpWorker::UseParallel = false;                   // no nested threads inside a candidate
-        int total = static_cast<int>(datas.size());
-        std::atomic<int> nextIdx{0};
-        int nthreads = std::min(NfpWorker::maxThreads(), total);
-        if (nthreads < 1) nthreads = 1;
-
-        auto worker = [&]() {
-            for (;;) {
-                int k = nextIdx.fetch_add(1);
-                if (k >= total) break;
-                results[k] = background.evaluateCandidate(datas[k]);
+        const int all = static_cast<int>(datas.size());
+        const long long begun = NfpWorker::Work, end = NfpWorker::WorkEnd;
+        // All at once. With a limit by work first one, then as many as the rest is likely to hold: the ten layouts of a
+        // generation can be five times the whole limit. Work alone decides, so the number of threads does not matter.
+        for (int done = 0; done < all;) {
+            int total = all;
+            if (end > 0) {
+                const long long now = NfpWorker::Work;
+                if (done > 0 && now >= end) { results.resize(done); break; }
+                const long long each = done > 0 ? std::max(1LL, (now - begun) / done) : end;
+                total = done + static_cast<int>(std::clamp((end - now) / each, 1LL, static_cast<long long>(all - done)));
             }
-        };
-        std::vector<std::thread> threads;
-        for (int t = 1; t < nthreads; t++) threads.emplace_back(worker);
-        worker();
-        for (auto& th : threads) th.join();
+            prewarm(done, total);
+            NfpWorker::UseParallel = false;               // no nested threads inside a candidate
+            NfpWorker::LayoutEnd = total - done == 1 ? end : 0;
+            std::atomic<int> nextIdx{done};
+            const int nthreads = std::max(1, std::min(NfpWorker::maxThreads(), total - done));
+            auto worker = [&]() {
+                for (;;) {
+                    int k = nextIdx.fetch_add(1);
+                    if (k >= total) break;
+                    results[k] = background.evaluateCandidate(datas[k]);
+                }
+            };
+            std::vector<std::thread> threads;
+            for (int t = 1; t < nthreads; t++) threads.emplace_back(worker);
+            worker();
+            for (auto& th : threads) th.join();
+            done = total;
+        }
+        NfpWorker::LayoutEnd = 0;
     }
     NfpWorker::UseParallel = savedParallel;
     if (prof) {

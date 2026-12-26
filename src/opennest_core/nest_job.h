@@ -82,6 +82,7 @@ public:
     std::vector<int> problems;                            // of the sheets as given, see sheet_problem
     struct Message { int code, number, count; std::string text; };
     std::vector<Message> messages;                        // of the last solve()
+    bool clock_ended = false;                             // the clock ended the search for parts left over, not the work
 
     // Several attempts, see plan_attempts. seconds > 0: they all end after that time.
     int  solve_nfp(const on_nfp_settings& settings, bool any_sheet_order = false, double seconds = 0.0);
