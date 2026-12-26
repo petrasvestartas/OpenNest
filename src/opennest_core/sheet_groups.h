@@ -7,11 +7,15 @@
 // Which parts share a sheet, as a search of its own, for jobs in which a sheet holds only a few parts.
 namespace on_core {
 
+// Another way to fill an empty sheet from the same pool; the same seed gives the same copies.
+using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& pool, int seed)>;
+
 struct GroupSearchSettings {
     double work = 0;         // limit of the geometry work, about the number of edge pairs looked at; 0 = 2e9
     double seconds = 0;      // > 0: also ends after this time
     int seed = 1;
     int beam = 24;           // layouts of a sheet kept side by side while it is filled
+    SheetFill other;         // asked beside the filler below; the one that places more area is taken
     std::function<bool()> stopped;
 };
 

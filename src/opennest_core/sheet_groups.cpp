@@ -582,7 +582,7 @@ private:
 // The division of the parts into sheets.
 class GroupSearch {
 public:
-    GroupSearch(Filler& filler, int seed) : filler_(filler), random_(static_cast<std::uint64_t>(seed) * 0x9e3779b97f4a7c15ULL + 1) {}
+    GroupSearch(Filler& filler, int seed, const SheetFill& other) : filler_(filler), other_(other), random_(static_cast<std::uint64_t>(seed) * 0x9e3779b97f4a7c15ULL + 1) {}
 
     // A layout on fewer sheets than `given`, or `given` itself.
     std::vector<std::vector<Pose>> run(std::vector<std::vector<Pose>> given, int least, int& rounds) {
@@ -607,6 +607,7 @@ public:
                 drop(now); top = now; idle = 0;
             }
             if (filler_.out()) return best;
+            rounds_ = rounds + 1;
             Layout next = change(now);
             if (filler_.out()) return best;
             const double gain = waiting(now) - waiting(next);
@@ -615,6 +616,7 @@ public:
             else if (++idle >= 40) { now = top; idle = 0; }
         }
     }
+    int asked = 0, taken = 0;
     void mean(double part) { mean_ = part; }
 
 private:
@@ -638,8 +640,23 @@ private:
     Filler::Rule plain(int beam) const { return {beam, -1, filler_.even_cost()}; }
     // Fills a sheet from the pool and takes the placed parts out of it.
     Sheet refill(const std::vector<Pose>& kept, std::vector<int>& pool, const Filler::Rule& rule) {
-        const State made = filler_.fill(kept, pool, rule);
-        if (!filler_.sound(made.placed)) return sheet(kept);
+        State made = filler_.fill(kept, pool, rule);
+        if (!filler_.sound(made.placed)) { made = {}; made.placed = kept; }
+        // The other filler takes about five times as long: it gets a few of the parts, and is asked the less the less often it
+        // was the better one.
+        const double hope = (taken + 1.0) / (asked + 2.0);
+        if (other_ && rounds_ > 0 && kept.empty() && made.placed.size() < pool.size() && !filler_.out() && chance() < hope * hope) {
+            Sheet second;
+            std::vector<int> some = pool;
+            for (size_t k = some.size(); k > 1; k--) std::swap(some[k - 1], some[below(k)]);
+            size_t n = 0;
+            for (double a = 0; n < some.size() && a < 1.5 * filler_.sheet_area(); n++) a += filler_.parts()[some[n]].area;
+            some.resize(n);
+            for (const TidyCopy& c : other_(some, static_cast<int>(random_() >> 34))) second.placed.push_back(filler_.pose_of(c));
+            second = sheet(std::move(second.placed));
+            asked++;
+            if (second.area > made.area + 1e-9 && filler_.sound(second.placed)) { made.placed = std::move(second.placed); taken++; }
+        }
         for (size_t k = kept.size(); k < made.placed.size(); k++) pool.erase(std::find(pool.begin(), pool.end(), made.placed[k].part->group));
         return sheet(made.placed);
     }
@@ -685,8 +702,10 @@ private:
     }
 
     Filler& filler_;
+    const SheetFill& other_;
     std::mt19937_64 random_;
     double mean_ = 1;
+    int rounds_ = 0;
 };
 
 } // namespace
@@ -704,7 +723,7 @@ GroupSearchReport fewer_sheets(const std::vector<TidyGroup>& groups, const TidyS
     report.before = report.after = static_cast<int>(layout.size());
     const int least = std::max(1, static_cast<int>(std::ceil(area / filler.sheet_area() - 1e-6)));
     if (report.before <= least) return report;
-    GroupSearch search(filler, settings.seed);
+    GroupSearch search(filler, settings.seed, settings.other);
     search.mean(area / count);
     const std::vector<std::vector<Pose>> made = search.run(layout, least, report.rounds);
     report.work = filler.work;
