@@ -250,8 +250,29 @@ def apart(p, q):
     return max(gaps)
 
 
+def few(lib, solver, seed=1, **changed):
+    """A job with four parts to a sheet and its layout."""
+    job = Job(lib)
+    job.drawn_sheet(rectangle(600, 400), copies=12)
+    for p in quarters(seed, 4, 0):
+        job.drawn_part(p)
+    o = options(lib, solver, rotations=0, attempts=2, **changed)
+    assert job.solve(o) == 0, job.error()
+    return job, o, repr(job.result())
+
+
 def few_parts(lib):
     for solver, name in enumerate(NAMES):
+        # the limit by work counts from the beginning of every solve
+        alone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--few", str(solver), *sys.argv[1:4]], capture_output=True, text=True)
+        job, o, first = few(lib, solver)
+        found = [first, repr(job.result()) if job.solve(o) == 0 else ""]
+        few(lib, (solver + 1) % 3, 2)
+        found.append(few(lib, solver)[2])
+        few(lib, solver, 3, **({"restarts": 0, "seconds": 2} if solver == 2 else {"time_limit": 2}))
+        found.append(few(lib, solver)[2])
+        check(f"{name}, few parts a sheet: the first solve of a process, the same job again, and after other jobs with other limits",
+              set(found) == {alone.stdout.strip()}, (len(set(found)), alone.stderr[-300:]))
         for seed, steps in ((1, 0), (2, 0), (3, 4)):
             def nest(**changed):
                 job = Job(lib)
@@ -307,12 +328,12 @@ def main():
             # a struct that ends after `solver` leaves everything to the defaults
             short, whole = Options(struct_size=8, solver=solver, rotations=1, rounds=-7), Options(struct_size=C.sizeof(Options))
             lib.on_nest_options_default(solver, C.byref(whole))
-            few = [Job(lib), Job(lib)]
-            for j in few:
+            two = [Job(lib), Job(lib)]
+            for j in two:
                 j.sheet(rectangle(300, 200))
                 j.part(rectangle(100, 90), copies=2)
-            check(f"{name}: a shorter struct has the defaults", few[0].solve(short) == few[1].solve(whole) == 0 and
-                  (solver == 2 or few[0].result() == few[1].result()), few[0].error())
+            check(f"{name}: a shorter struct has the defaults", two[0].solve(short) == two[1].solve(whole) == 0 and
+                  (solver == 2 or two[0].result() == two[1].result()), two[0].error())
 
             # batches: the second one gets a copy of the sheets
             job = Job(lib)
@@ -366,4 +387,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--few":
+        print(few(load(sys.argv[3]), int(sys.argv[2]))[2])
+        sys.exit()
     sys.exit(elsewhere(*sys.argv[2:4]) if sys.argv[1] == "--elsewhere" else main())
