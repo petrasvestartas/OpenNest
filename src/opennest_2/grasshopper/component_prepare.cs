@@ -71,7 +71,7 @@ namespace opennest_2
             _made = Prepare.Run(items, new Prepare.Options { Tolerance = DocumentTolerance(), Gap = gap, FaceOutline = face, Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc) });
             foreach (string text in _made.Warnings) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, text);
             foreach (string text in _made.Remarks) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, text);
-            Message = _made.Source.Length + " parts, " + _made.Plates.Parts.Count + " different";
+            Message = Prepare.Number(_made.Source.Length, "part") + ", " + _made.Plates.Parts.Count + " different";
 
             FlatPlates plates = _made.Plates;
             var geometry = new GH_Structure<IGH_Goo>();
@@ -97,7 +97,7 @@ namespace opennest_2
             DA.SetData(1, _made.Report(items.Count));
             var problems = new GH_Structure<IGH_GeometricGoo>();
             problems.AppendRange(_made.LeftOut.Select(l => goos[from[l.Key]]).Distinct(), new GH_Path(0));
-            problems.AppendRange(_made.Marks.Select(m => GH_Convert.ToGeometricGoo(new TextDot(m.Value, m.Key))), new GH_Path(1));
+            problems.AppendRange(_made.Labels().Select(GH_Convert.ToGeometricGoo), new GH_Path(1));
             DA.SetDataTree(2, problems);
             DA.SetDataTree(3, borders);
             DA.SetDataTree(4, engravings);

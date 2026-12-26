@@ -119,7 +119,7 @@ namespace opennest_commands
                     }
                 }
             }
-            preview.Dots.AddRange(made.Marks.Select(m => new TextDot(m.Value, m.Key)));
+            preview.Dots.AddRange(made.Labels());
         }
 
         private static void Add(RhinoDoc doc, List<RhinoObject> objects, List<int> from, Dictionary<Guid, string> sides, Prepare made, Preview preview)

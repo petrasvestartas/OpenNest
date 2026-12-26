@@ -229,19 +229,21 @@ namespace OpenNestCore
             void Say(List<string> to, Func<int, bool> which, string text)
             {
                 int[] found = Enumerable.Range(0, Source.Length).Where(which).ToArray();
-                if (found.Length > 0) to.Add(string.Format(text, found.Length, FlatPlates.List(found.Select(b => Source[b]).Distinct().ToList(), i => items[i].Shown)));
+                if (found.Length > 0) to.Add(string.Format(text, Number(found.Length, "part"), FlatPlates.List(found.Select(b => Source[b]).Distinct().ToList(), i => items[i].Shown)));
             }
             foreach (var reason in LeftOut.GroupBy(l => l.Value, l => l.Key)) Warnings.Add("Left out, " + reason.Key + ": " + FlatPlates.List(reason.OrderBy(i => i).ToList(), i => items[i].Shown) + ".");
-            foreach (var kind in Marks.GroupBy(m => m.Value)) (Array.IndexOf(MARK_TEXTS, kind.Key) is int k && k >= 0 && k < REPAIRED ? Remarks : Warnings).Add(kind.Count() + " x " + kind.Key + ".");
-            Say(Warnings, b => Plates.Sides[b].Turned, "{0} part(s) equal another one only when turned over: {1}. Mark the side that is up if it matters.");
+            foreach (var kind in Marks.GroupBy(m => m.Value)) (Array.IndexOf(MARK_TEXTS, kind.Key) < REPAIRED ? Remarks : Warnings).Add(kind.Count() + " x " + kind.Key + ".");
+            Say(Warnings, b => Plates.Sides[b].Turned, "Copies only when turned over, {0}: {1}. Mark the side that is up if it matters.");
             Say(Warnings, b => Plates.Sides[b].MarksBelow, "Pockets on both sides, only the upper side is engraved: {1}.");
             Say(Warnings, b => Plates.Sides[b].NotFound, "No flat side where one was chosen, the default is used: {1}.");
             Say(Remarks, b => Bent[b], "Laid flat by Unroll, without an allowance for bending: {1}.");
             Say(Remarks, b => Plates.Slanted.Contains(b), "Slanted or rounded edges, the larger outline is used: {1}.");
         }
 
+        public static string Number(int n, string what) => n + " " + what + (n == 1 ? "" : "s");
+
         public string Report(int items)
-            => string.Join("\n", new[] { Source.Length + " part(s) out of " + items + " object(s), " + Plates.Parts.Count + " different." }.Concat(Warnings).Concat(Remarks));
+            => string.Join("\n", new[] { Number(Source.Length, "part") + " from " + Number(items, "object") + ", " + Plates.Parts.Count + " different." }.Concat(Warnings).Concat(Remarks));
 
         // The side of a body that lies up, in the model: its outline and an arrow. Empty for bent parts.
         private Curve[] SideUp(int body)

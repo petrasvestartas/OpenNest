@@ -72,7 +72,7 @@ namespace opennest_gh2.components
             int rotations = NestGh2Util.First(access, 5, 0);
             FlatPlates plates = made.Plates;
             var parts = plates.Parts.Select((p, i) => (Part: p, Path: new Path(p.Group, plates.Parts.Take(i).Count(q => q.Group == p.Group)))).ToList();
-            var problems = made.LeftOut.Select(l => geometry[from[l.Key]]).Distinct().Select(g => (new Path(0), g)).Concat(made.Marks.Select(m => (new Path(1), (GeometryBase)new TextDot(m.Value, m.Key))));
+            var problems = made.LeftOut.Select(l => geometry[from[l.Key]]).Distinct().Select(g => (new Path(0), g)).Concat(made.Labels().Select(d => (new Path(1), (GeometryBase)d)));
             NestGh2Util.SetTree(access, 0, NestGh2Util.ByPath(plates.Thickness.Select((t, g) => (new Path(g), nest_geo_util.plates_to_nest_geo(plates, g, null, offset, rotations)))));
             NestGh2Util.SetTree(access, 1, NestGh2Util.ByPath(new[] { (new Path(0), made.Report(items.Count)) }));
             NestGh2Util.SetTree(access, 2, NestGh2Util.ByPath(problems));

@@ -30,7 +30,7 @@ Type `OpenNestPrepare`, pick everything, press Enter twice. The flat parts lie b
 [![Screenshot of Rhino: the same with red labels at gaps, a double line, open ends and a crossing, and two repaired parts in black](img/prepare/drawing_after.webp)](img/prepare/drawing_after.webp){ target=_blank }
 </figure>
 
-Small gaps are closed and double lines left away. Wide gaps and crossing outlines are only marked: repair those yourself.
+Small gaps are closed and double lines removed. Wide gaps and crossing outlines are only marked: repair those yourself.
 
 ## Inputs
 

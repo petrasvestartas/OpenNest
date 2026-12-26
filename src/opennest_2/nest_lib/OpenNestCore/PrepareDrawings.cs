@@ -8,9 +8,13 @@ namespace OpenNestCore
     // Drawings: curves are laid into planes here. Joining, doubles, gaps and sorting are done by the C++ core (src/opennest_core/drawing.cpp).
     public sealed partial class Prepare
     {
-        private const string FLATTENED = "curve(s) at another height or not flat, seen from above";
+        private const string FLATTENED = "curve at another height or not flat, seen from above";
         private const int REPAIRED = 3;                     // the first marks are done, the others need a look
-        private static readonly string[] MARK_TEXTS = { "double line, left away", "lines on each other, joined to one", "gap closed", "open end, the gap is too wide", "outlines or lines cross", "more than two lines meet" };
+        private static readonly string[] MARK_TEXTS = { "double line removed", "lines on each other, joined to one", "gap closed", "open end, the gap is too wide", "outlines or lines cross", "more than two lines meet", FLATTENED };
+        private static readonly string[] MARK_LABELS = { "double", "joined", "gap closed", "open", "crossing", "branch", "height" };
+
+        // The marks as labels in the model, short so that they do not hide the place.
+        public IEnumerable<TextDot> Labels() => Marks.Select(m => new TextDot(MARK_LABELS[Array.IndexOf(MARK_TEXTS, m.Value)], m.Key));
 
         private sealed class DrawnPiece { public int Item, Closed; public Curve Curve; }
         private sealed class DrawnPlane { public Plane Plane; public List<DrawnPiece> Pieces = new List<DrawnPiece>(); }
