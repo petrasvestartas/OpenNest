@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "ClipperFast.h"
 #include "ring_math.h"
 
 namespace on_core {
@@ -259,7 +260,8 @@ private:
     // The edges of `rings`, moved by `by`, that reach into the box.
     void reaching(const std::vector<std::vector<Vec>>& rings, Vec by, const Box& box, std::vector<std::pair<Vec, Vec>>& out) {
         out.clear();
-        const double x0 = box.x0 - by.x, x1 = box.x1 - by.x, y0 = box.y0 - by.y, y1 = box.y1 - by.y;
+        // eps to all sides: an edge on the side of the box may not be lost by rounding
+        const double x0 = box.x0 - by.x - eps_, x1 = box.x1 - by.x + eps_, y0 = box.y0 - by.y - eps_, y1 = box.y1 - by.y + eps_;
         for (const auto& r : rings) {
             work += static_cast<double>(r.size());
             Vec u = r.back();
@@ -310,17 +312,26 @@ private:
                deep_inside(p.probes, by * -1, m.rings, m.box);
     }
 public:
-    // The last word on a sheet: the same test with every corner and every middle of an edge.
+    // The last word on a sheet, with code of its own: no two parts share more area than eps along their outline.
     bool sound(const std::vector<Pose>& placed) {
-        std::vector<std::vector<Vec>> all(placed.size());
-        for (size_t k = 0; k < placed.size(); k++) for (const auto& r : placed[k].part->rings)
-            for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) { all[k].push_back(r[i]); all[k].push_back((r[i] + r[j]) * 0.5); }
-        for (size_t k = 0; k < placed.size(); k++) {
-            if (!on_sheet(*placed[k].part, placed[k].at)) return false;
-            for (size_t i = 0; i < placed.size(); i++) if (i != k) {
-                if (i < k && overlap(*placed[k].part, placed[k].at, placed[i])) return false;
-                if (deep_inside(all[k], placed[k].at - placed[i].at, placed[i].part->rings, placed[i].part->box)) return false;
-            }
+        using namespace Clipper2Lib;
+        const double scale = 16 / eps_;
+        std::vector<Paths64> shapes;
+        const auto whole = [&](const std::vector<std::vector<Vec>>& rings, Vec at) {
+            Paths64 paths;
+            for (const auto& r : rings) { paths.emplace_back(); for (Vec v : r) paths.back().emplace_back(std::llround((v.x + at.x) * scale), std::llround((v.y + at.y) * scale)); }
+            return paths;
+        };
+        const auto shared = [&](const Paths64& a, const Paths64& b, bool rest) {
+            return std::fabs(Area(rest ? Difference(a, b, FillRule::NonZero) : Intersect(a, b, FillRule::NonZero))) / (scale * scale);
+        };
+        const Paths64 stock = whole(sheet_, {});
+        for (const Pose& p : placed) {
+            const double most = eps_ * parts_[p.part->group].perimeter;
+            shapes.push_back(whole(p.part->rings, p.at));
+            if (shared(shapes.back(), stock, true) > most) return false;
+            for (size_t k = 0; k + 1 < shapes.size(); k++)
+                if (GetBounds(shapes[k]).Intersects(GetBounds(shapes.back())) && shared(shapes[k], shapes.back(), false) > most) return false;
         }
         return true;
     }
