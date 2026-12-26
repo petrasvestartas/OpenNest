@@ -239,7 +239,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     const std::vector<int> order = sheet_order(batch);
     const bool again = attempt.sheets == SheetOrder::largest_first && std::is_sorted(order.begin(), order.end());
     std::vector<Instance> best;
-    if (!again) best = nfp_batch(batch, settings, true, seconds);
+    if (!again) best = nfp_batch(batch, settings, true, seconds, nfp_work);
     else for (int g = 0; g < static_cast<int>(groups.size()); g++)
         if (groups[g].batch == batch) best.insert(best.end(), std::max(1, groups[g].copies), Instance{g, -1, IDENTITY});
 
@@ -493,6 +493,7 @@ void NestJob::stop() {
     for (const auto& job : beside) job->stop_requested = true;
     if (running || !beside.empty()) nfp_cancel();   // never cancels a solve of another job
     if (cancel_engine) cancel_engine();
+    if (inner) inner->stop();
 }
 
 bool NestJob::progress(int& batch, int& attempt, long long& generation, double& fitness) {

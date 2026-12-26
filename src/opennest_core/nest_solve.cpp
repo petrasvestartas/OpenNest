@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <exception>
 #include <condition_variable>
 #include <functional>
@@ -14,6 +15,7 @@
 #include <tuple>
 
 #include "attempts.h"
+#include "automatic.h"
 #include "capi/nfp_nest_capi.h"
 #include "clearance.h"
 #include "engines.h"
@@ -249,7 +251,7 @@ NestJob::DrawnResult NestJob::drawn_result() const {
 }
 
 void NestJob::tell() {
-    messages.clear();
+    messages = choices;
     for (size_t s = 0; s < problems.size(); s++)
         if (problems[s]) messages.push_back({ON_MESSAGE_SHEET_NOT_USED, static_cast<int>(s), problems[s], "Sheet " + std::to_string(s) +
             (problems[s] == 1 ? " is not used: nothing is left of it inside the margin." : " is not used: a hole cannot be grown by the margin.")});
@@ -268,7 +270,7 @@ void NestJob::tell() {
 
 void NestJob::solve(const on_nest_options& options) {
     if (drawn() ? drawn_sheets.empty() || drawn_parts.empty() : sheets.empty() || groups.empty()) throw std::invalid_argument("Add sheets and parts first.");
-    if (options.solver < ON_SOLVER_NFP || options.solver > ON_SOLVER_CONSTRUCTIVE) throw std::invalid_argument("There is no such solver.");
+    if (options.solver < ON_SOLVER_NFP || options.solver > ON_SOLVER_AUTOMATIC) throw std::invalid_argument("There is no such solver.");
     if (options.solver == ON_SOLVER_COLLISION && options.order != 0)
         throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
     if (options.strip < 0 || options.strip > 2 || options.angle_count < 0 || (options.angle_count > 0 && !options.angles))
@@ -289,12 +291,13 @@ void NestJob::solve(const on_nest_options& options) {
         solving = true;
         counts_rounds = options.solver != ON_SOLVER_NFP;
         allowed_angles.clear();
-        if (options.solver == ON_SOLVER_CONSTRUCTIVE)
+        if (options.solver >= ON_SOLVER_CONSTRUCTIVE)
             for (int k = 0; k < options.angle_count; k++) allowed_angles.push_back(options.angles[k] * TURN / 360.0);
         if (drawn()) use_drawn(options);
     }
     const StopRepeater repeater([this] { if (stop_requested) stop(); });
-    solve_once(options);
+    choices.clear();
+    if (options.solver == ON_SOLVER_AUTOMATIC) solve_automatic(options); else solve_once(options);
     tell();
 }
 
@@ -446,6 +449,10 @@ void NestJob::show(std::vector<Instance> parts) {
 std::vector<Instance> NestJob::layout_now() {
     if (!searched.empty()) return searched;
     std::vector<Instance> now;
+    if (!running && !kept.empty()) {                     // solve_automatic: the best so far
+        for (const Kept& k : kept) now.insert(now.end(), k.parts.begin(), k.parts.end());
+        return now;
+    }
     if (running) {
         // of the search after another engine only the end tells whether it is taken
         if (!live_after || !solving) now = nfp_layout();
@@ -468,6 +475,115 @@ std::vector<Instance> NestJob::live_drawn() {
         out.back().sheet = sheet_numbers[on[i.sheet]];
     }
     return out;
+}
+
+NestJob::NestJob(const NestJob& of, int batch) {
+    batches = sheet_sets = 1;
+    sheet_edge = of.sheet_edge;
+    const Point3 move = of.batch_move(batch);
+    for (int s : of.sheets_of_batch(batch)) {
+        SheetEntry sheet = of.sheets[s];
+        sheet.set = 0;
+        for (std::vector<Point3>& ring : sheet.rings) for (Point3& p : ring) { p.x += move.x; p.y += move.y; }
+        sheets.push_back(std::move(sheet));
+    }
+    for (const GroupEntry& g : of.groups)
+        if (g.batch == batch) { groups.push_back(g); groups.back().batch = 0; }
+}
+
+void NestJob::solve_automatic(const on_nest_options& options) {
+    const auto start = std::chrono::steady_clock::now();
+    const double all = std::max(0.0, options.time_limit);
+    const auto spent = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
+    const char* const names[] = {"OpenNest2", "OpenNestCollision", "OpenNestConstructive"};
+    struct Clear {
+        NestJob& job;
+        ~Clear() { std::lock_guard<std::mutex> lock(job.live_mutex); job.kept.clear(); job.inner = nullptr; job.nfp_work = 0; }
+    } clear{*this};
+
+    // only Constructive knows a list of angles and the direction of a strip
+    if (options.angle_count > 0 || options.strip) {
+        on_nest_options own = options;
+        own.solver = ON_SOLVER_CONSTRUCTIVE;
+        own.seconds = all;
+        solve_once(own);
+        const int sheets_used = static_cast<int>(used.size());
+        choices.push_back({ON_MESSAGE_SOLVER, -1, ON_SOLVER_CONSTRUCTIVE, std::string(names[ON_SOLVER_CONSTRUCTIVE]) + ", " +
+                           std::to_string(sheets_used) + (sheets_used == 1 ? " sheet." : " sheets.")});
+        return;
+    }
+
+    // a quick layout: something to see, to compare with, and it says how many sheets a batch needs
+    on_nest_options quick = options;
+    quick.solver = ON_SOLVER_NFP;
+    quick.attempts = 1;
+    quick.generations = 10;
+    quick.fewer_sheets = 0;
+    quick.time_limit = QUICK_SHARE * all;
+    if (all == 0) nfp_work = QUICK_WORK;
+    solve_once(quick);
+    const int count = std::max(1, batches);
+    {
+        std::lock_guard<std::mutex> lock(live_mutex);
+        kept.clear();
+        for (int b = 0; b < count; b++) kept.push_back(kept_of(b));
+    }
+
+    for (int b = 0; b < count; b++) {
+        const double before = spent(), until = all > 0 ? before + (all - before) / (count - b) : 0;
+        std::vector<int> mine;                       // the groups of the batch
+        double parts = 0, sheet = 0;
+        for (int g = 0; g < static_cast<int>(groups.size()); g++)
+            if (groups[g].batch == b) { mine.push_back(g); parts += groups[g].copies * net_area(groups[g]); }
+        for (int s : sheets_of_batch(b)) sheet = std::max(sheet, net_area(sheets[s]));
+        if (mine.empty() || sheet <= 0) continue;
+        int made_by = ON_SOLVER_NFP;
+        AutomaticJob job;
+        job.one_sheet = kept[b].value.left == 0 ? kept[b].sheets.size() == 1 : parts <= 0.6 * sheet;
+        job.order = options.order != 0;
+        job.mirror = options.mirror != 0;
+        std::vector<int> solvers = automatic_solvers(job);
+        if (all == 0) solvers.resize(1);
+        const bool halves = (until - before) * std::max(1, options.threads) >= (1 - QUICK_SHARE) * SECOND_SOLVER;
+
+        for (size_t k = 0; k < solvers.size() && !stop_requested; k++) {
+            // a solver after the first gets what is left: its half of a long time, or because the first ended early
+            const double rest = until - spent(), left = all == 0 ? 0 : halves && k + 1 < solvers.size() ? 0.5 * rest : rest;
+            if (all > 0 && k > 0 && rest < std::max(1.0, 0.3 * (until - before))) break;
+            NestJob one(*this, b);
+            on_nest_options own = options;
+            own.solver = solvers[k];
+            own.exact_fit = 0;                       // the quick search was that already
+            own.seconds = own.time_limit = left;
+            one.collision_by_time = true;
+            {
+                std::lock_guard<std::mutex> lock(live_mutex);
+                live_batch = b;
+                inner = &one;
+            }
+            struct Leave {
+                NestJob& job;
+                ~Leave() { std::lock_guard<std::mutex> lock(job.live_mutex); job.inner = nullptr; }
+            } leave{*this};
+            stage = ON_STAGE_ENGINE;
+            one.solve_once(own);
+            Kept now = one.kept_of(0);
+            if (all == 0) clock_ended = clock_ended || one.clock_ended;
+            if (one.verdict.overlaps > 0 || !better(now.value, kept[b].value)) continue;
+            for (Instance& i : now.parts) i.group = mine[i.group];
+            std::lock_guard<std::mutex> lock(live_mutex);
+            kept[b] = std::move(now);
+            made_by = own.solver;
+        }
+        const int used_here = static_cast<int>(kept[b].sheets.size());
+        char took[32];
+        std::snprintf(took, sizeof took, "%.0f s", spent() - before + (b == 0 ? before : 0));
+        choices.push_back({ON_MESSAGE_SOLVER, count > 1 ? b : -1, made_by, (count > 1 ? "Batch " + std::to_string(b) + ": " : std::string()) +
+                           names[made_by] + ", " + std::to_string(used_here) + (used_here == 1 ? " sheet, " : " sheets, ") + took + "."});
+    }
+    verdict = {};
+    take_kept();
+    solved = count;
 }
 
 NestJob::Kept NestJob::kept_of(int batch) const {
@@ -549,9 +665,15 @@ void NestJob::try_attempts(const std::vector<Attempt>& plan, double seconds, con
         keep_best(*this);
         for (const auto& job : beside) keep_best(*job);
     }
+    take_kept();
+    solved = most;
+    best_fitness = fitness;
+}
+
+void NestJob::take_kept() {
     instances.clear();
     used.clear();
-    for (int b = 0; b < count; b++) {
+    for (int b = 0; b < static_cast<int>(kept.size()); b++) {
         std::map<int, int> position;
         for (int s : kept[b].sheets) {
             position[s] = static_cast<int>(used.size());
@@ -562,8 +684,6 @@ void NestJob::try_attempts(const std::vector<Attempt>& plan, double seconds, con
             instances.push_back(i);
         }
     }
-    solved = most;
-    best_fitness = fitness;
 }
 
 void NestJob::run_collision(int batch, const on_nest_options& o) {
@@ -576,6 +696,7 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
     p.n_starts = std::max(1, o.starts);
     p.iter_mode = 1;
     p.iter_budget = std::max(1, o.rounds);
+    if (collision_by_time && o.time_limit > 0) { p.iter_mode = 2; p.time_budget_secs = o.time_limit; }
     p.max_sheets = f.sheet_count;
     p.part_holes_mode = std::clamp(o.use_holes, 0, 2);
     p.pole_max = std::max(0, o.poles);

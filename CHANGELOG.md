@@ -63,6 +63,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `max_sheets`, `edge_angles`, `strip`, a list of `angles` and `start_angles`; `on_nest_stage` tells what a solve does now (core version 23). Structs of
   older programs are still accepted, and `on_nest_solve` keeps quarter turns as its default.
 - `NfpOptions.workLimit` limits a search by work instead of seconds. `nfp_clock_ended` and `on_nest_message` tell when the time ended it.
+- `ON_SOLVER_AUTOMATIC`, a prototype: a quick OpenNest2 search, then OpenNestCollision where one sheet is enough and OpenNestConstructive
+  where it is not. The better layout stays, `time_limit` holds for everything, and `on_nest_message` says which solver made it.
 - `on_bodies_slants` names the slanted edges that Prepare did not engrave (core version 22).
 
 ## [2.111.0.0] - 2026-12-26

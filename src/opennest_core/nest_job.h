@@ -196,6 +196,9 @@ private:
     void run_collision(int batch, const on_nest_options& options);
     // go_on: the layout of the last run of the engine, in its own order; with one in it the engine goes on from it.
     void run_constructive(int batch, const on_nest_options& options, std::vector<NcPlacement>* go_on = nullptr);
+    void solve_automatic(const on_nest_options& options);
+    NestJob(const NestJob& of, int batch);                          // this batch alone, its sheets where it nests on them
+    void take_kept();                                               // the best layouts become the result
 
     struct NfpRun {                    // one batch as nfp_nest sees it
         std::vector<int> order;        // group of every engine part
@@ -255,6 +258,10 @@ private:
     long long rounds_before = 0;                           // of the batches that are done
     bool solving = false, counts_rounds = false;           // solve() runs, and with another engine than NFP
     std::vector<Instance> live_before, live_parts;         // of the batches that are done, of this one
+    NestJob* inner = nullptr;          // solve_automatic: the job of the batch that is solved
+    bool collision_by_time = false;    // time_limit in place of the rounds
+    int nfp_work = 0;                  // NfpOptions.workLimit of the searches of solve_nfp
+    std::vector<Message> choices;      // of solve_automatic
 
     // While it lives, stop() cancels this engine, and never the solve of another job.
     struct Running {

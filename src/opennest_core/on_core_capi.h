@@ -399,6 +399,10 @@ ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const
 #define ON_SOLVER_NFP          0       // OpenNest1 and OpenNest2
 #define ON_SOLVER_COLLISION    1
 #define ON_SOLVER_CONSTRUCTIVE 2
+// A quick search of NFP, then the solver that suits every batch: Collision where one sheet is enough, else Constructive. The
+// better layout stays. time_limit holds for everything together. Without one, the quick search ends by work, and the solver has
+// its own default. on_nest_message says which solver made the layout.
+#define ON_SOLVER_AUTOMATIC    3
 
 typedef struct on_nest_options {
     int struct_size;         // sizeof(on_nest_options), required. Fields a shorter struct does not have keep their default
@@ -435,6 +439,7 @@ typedef struct on_nest_options {
     int sheet_order;         // 0: the sheets are filled in the given order. 1: any order. Then the largest sheets first are tried as well,
                              // in one more search when sheets differ in size. NFP, without an order of the parts
     double time_limit;       // 0 = none. NFP: seconds for all attempts and batches together. The first attempt is always made.
+                             // Automatic: seconds for everything.
                              // A time that is given, here or in seconds of Constructive, also holds for the search for exact rows and
                              // for one sheet less: it takes at most as long again, and on_nest_message says when the time ended it
     // Since version 21:
@@ -496,6 +501,7 @@ ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_cou
 #define ON_MESSAGE_PART_LEFT_OUT  2    // number: part; count: copies
 #define ON_MESSAGE_OVERLAPS       3    // number: -1; count: pairs of parts
 #define ON_MESSAGE_CLOCK_ENDED    4    // number: -1; count: 1. The clock ended a search after the solve
+#define ON_MESSAGE_SOLVER         5    // number: batch, -1 with one; count: the ON_SOLVER_ whose layout was kept. Only with ON_SOLVER_AUTOMATIC
 typedef struct on_message {
     int struct_size;         // sizeof(on_message), required
     int code, number, count; // ON_MESSAGE_...
