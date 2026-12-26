@@ -217,6 +217,7 @@ ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt
 //   NFP engine:          add sheets and groups, on_nest_solve_nfp, read the result.
 //   Collision engine:    on_nest_flatten, np_nest, on_nest_set_result for every batch, on_nest_assemble.
 //   Constructive engine: on_nest_constructive, nc_solve, on_nest_place_constructive.
+//   All of them, with every step around the engine: on_nest_solve.
 // Rings are handed over as they are: xyz, closing point included. Only on_nest_stop, on_nest_progress and
 // on_nest_live may be called while another thread is solving.
 
@@ -317,8 +318,8 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
 // equal).
 // Returns 1 when it was taken, 0 when the given result stays, below 0 on an error. Costs nothing when nothing is
 // left out and the sheets are as few as the area allows.
-// seconds > 0: the search ends after that time (then the same seed need not give the same layout); 0: its generations
-// end it. on_nest_stop ends it at once, and after on_nest_stop it does not start.
+// seconds > 0: a fixed amount of work ends the search, about one to four seconds of one processor, so the same seed gives the
+// same layout; the clock ends it after `seconds` only on a job far larger than that. 0: its generations end it. on_nest_stop ends it at once, and after on_nest_stop it does not start.
 // The job holds, and the search keeps: the sheets of the batch with their holes, the rotation number of every group,
 // and with settings.input_order (1 loose, 2 strict) the order of the groups: give the order the other engine had. It
 // knows nothing of what only the other engine was told: priorities (np_nest_prio) and "one sheet only" (fit mode 1). A
@@ -386,6 +387,114 @@ ON_API int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, con
                                   on_placement* out_at);
 ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                                 const int* sheet, const int* mirrored, int sheets_used);
+
+// ---- a whole solve -----------------------------------------------------------------------------------
+// Add sheets and groups, then one call does every step, with any of the solvers and for all batches (since version 17):
+//   on_nest_options o; o.struct_size = sizeof o; on_nest_options_default(ON_SOLVER_COLLISION, &o); on_nest_solve(job, &o);
+// Read the result with on_nest_result and on_nest_result_sheets.
+
+#define ON_SOLVER_NFP          0       // OpenNest1 and OpenNest2
+#define ON_SOLVER_COLLISION    1
+#define ON_SOLVER_CONSTRUCTIVE 2
+
+typedef struct on_nest_options {
+    int struct_size;         // sizeof(on_nest_options), required. Fields a shorter struct does not have keep their default
+    int solver;              // ON_SOLVER_...
+    int rotations;           // -1: steps of a full turn for groups without their own number: 4, and any angle with Collision. 0 = the solver
+                             // decides, and with Collision parts end at any angle. 1 = not turned
+    int order;               // 0: off. 1 loose: the groups by rank, gaps on earlier sheets may still be filled. 2 strict: no part
+                             // goes back to an earlier sheet. Not with Collision
+    int use_holes, tidy;     // 1, 1: bool. Small parts may lie in holes of others; loose parts are put where they touch most
+    int exact_fit;           // 1: bool. Collision, Constructive: also try the search of NFP when parts or sheets are left over
+    int seed;                // 1
+    int generations;         // 10. NFP
+    int placement;           // 1. NFP: 0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left
+    int mutation, population;    // 10, 10. NFP: percent, layouts per generation
+    int all_rotations;       // 1: bool. NFP: several angles are compared at every placement
+    int rounds;              // 4000. Collision, below 500 = a quick look
+    int starts, poles;       // 1, 0. Collision: runs with other seeds; inscribed circles per part, 0 = 48
+    int compact;             // 1. Collision: 0 off, 1 down and left, 2 in several directions
+    int fit;                 // 0. Collision: 0 fewest sheets, 1 one sheet, 2 all sheets at once, 3 group and fill
+    int threads;             // 2. Constructive
+    int mirror;              // 0: bool. Constructive: parts may be turned over
+    int layout_search;       // 1: bool. Constructive: most of the time goes into improving whole layouts
+    int restarts;            // 0. Constructive: 0 = until the seconds are over; N = so many constructions, no time limit
+    double seconds;          // 10. Constructive, at least 1, for every batch
+    // Since version 19, and only for sheets and parts as drawn:
+    double spacing;          // 0. Between parts
+    double margin;           // -1: as spacing. Between parts and the edge and holes of a sheet
+} on_nest_options;
+// Writes the defaults above. struct_size has to be set before; no more than that is written.
+ON_API int on_nest_options_default(int solver, on_nest_options* options);
+// Blocks until done or stopped by on_nest_stop, and may be called again, also with another solver. Every solver runs one nest
+// at a time in a process: Collision and Constructive use the search of NFP as well. Arrays of on_nest_flatten and
+// on_nest_constructive_run end with it. Returns the number of copies left out.
+ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
+// After on_nest_solve with Collision, which alone can leave some. overlaps: pairs of parts that still overlap.
+// demoted: parts taken off a sheet again, because they did not really fit there. The pointers may be null.
+ON_API int on_nest_verdict(on_nest* job, int* overlaps, int* demoted);
+
+// Sheets and parts as drawn (since version 19): on_nest_solve keeps the spacing and the margin, leaves out sheets that are too
+// small, and makes copies of the sheets without a number. For a job these replace on_nest_add_sheet and on_nest_add_group.
+// xyz: outline first, then the holes; the last point of a ring may repeat the first one.
+// copies: as many as there are, all in the same place; 0 = as many as the parts need, the first where it is drawn, the others to
+// the right of everything. set and batch as in on_nest_add_sheet. Returns the number of the first copy; every copy has its own.
+ON_API int on_nest_add_sheet_drawn(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz, int copies);
+// rotations: 0 = as in the options. rank: position in the user's input. Returns the number of the part.
+ON_API int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies,
+                                  int rotations, int rank);
+// Result, one entry per copy, part after part. out_copy: number within the part. out_sheet: as in on_nest_sheets_drawn, -1 = left
+// out. out_at moves the part as drawn. Returns the number of entries, negated when max_out is too small.
+ON_API int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* out_copy, int* out_sheet, on_placement* out_at);
+// The sheets a user sees: those that were added, then the copies in use. out_counts: sheets, rings, points. Call it with the other
+// pointers null first, then with room. out_problem: 1, 2 = not used, see on_usable_sheets. Rings do not repeat their first point.
+ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_counts, int* out_ring_sizes, double* out_xyz, int* out_problem);
+
+// What a user should know about the last on_nest_solve (since version 19).
+#define ON_MESSAGE_SHEET_NOT_USED 1    // number: sheet; count: 1 = no room inside the margin, 2 = a hole cannot be grown by it
+#define ON_MESSAGE_PART_LEFT_OUT  2    // number: part; count: copies
+#define ON_MESSAGE_OVERLAPS       3    // number: -1; count: pairs of parts
+typedef struct on_message {
+    int struct_size;         // sizeof(on_message), required
+    int code, number, count; // ON_MESSAGE_...
+    const char* text;        // one English sentence, valid until the next solve
+} on_message;
+// Returns the number of messages; out receives message i when there is one. out may be null.
+ON_API int on_nest_message(on_nest* job, int i, on_message* out);
+
+// The engines of Collision and Constructive. The library nfp_nest finds them in nest_physics and nest_constructive, in its own
+// folder or where the system looks, and nothing has to be set. A program that has them linked in gives them here, for the whole process.
+// Null = as before.
+typedef struct on_engines {
+    int struct_size;         // sizeof(on_engines), required
+    int reserved;            // 0
+    void* np_nest; void* np_cancel; void* np_last_quality;       // nest_physics_capi.h
+    void* nc_solve; void* nc_cancel; void* nc_last_error;        // nest_constructive.h
+} on_engines;
+ON_API int on_set_engines(const on_engines* engines);
+
+// ---- rules of a solve --------------------------------------------------------------------------------
+// What every interface has to decide the same way around the engines (since version 16).
+
+// How far the rings of a sheet are moved inwards, and its holes outwards, before parts that were grown by half the spacing
+// are nested: margin - spacing / 2. Below 0 the sheet grows, see on_sheet_ring. margin below 0: as spacing.
+ON_API double on_sheet_distance(double spacing, double margin);
+// on_tidy_settings.reserved for the order the solver kept (0 off, 1 loose, 2 strict). free_sheets 0: parts left out do not
+// go to sheets nothing lies on, for a solve that fills one sheet only.
+ON_API int on_tidy_fill(int input_order, int free_sheets);
+// Settings for on_nest_exact_fit after a solver with so many rotation steps (0 = any angle): quarter or half turns, or none,
+// so that no part gets an angle it may not have. struct_size is set too.
+ON_API int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out);
+// When the clock ends it, for a solver that took so many seconds: a tenth of them, at least 10. The work ends it before.
+ON_API double on_exact_fit_seconds(double solver_seconds);
+// Parameters of nc_solve (NcParams in nest_constructive.h) that hold for all runs of a batch. seconds: for all of them, at
+// least 1. restarts above 0: so many constructions per worker and no time limit; 0: the time is the only budget.
+typedef struct NcParams NcParams;
+ON_API int on_constructive_params(const on_constructive_settings* settings, double seconds, int seed, int threads,
+                                  int layout_search, int restarts, NcParams* out);
+// Completes a copy of them for one run of on_nest_constructive_run. left: seconds the batch still has; the run gets its share
+// of them, and one that ends early leaves its time to the others. A time limit of 0 stays.
+ON_API int on_constructive_run_params(const on_constructive_batch* run, double left, NcParams* params);
 
 // ---- cutting -----------------------------------------------------------------------------------------
 
@@ -543,6 +652,75 @@ ON_API int on_plates_solids(const on_plates* plates, int* out_state, int* out_pa
 // Points x,y after each other where the part lies. out_group_thickness: one per group. Null = not wanted.
 ON_API int on_plates_parts(const on_plates* plates, int* out_groups, int* out_twins, int* out_ring_counts, int* out_ring_sizes,
                            int* out_ring_faces, int* out_ring_loops, double* out_xy, double* out_group_thickness);
+
+// ---- bodies: plates with pockets, meshes, drawings ------------------------------------------------------
+
+typedef struct on_bodies on_bodies;
+
+// Lays any body with a flat side down. Fill a list, solve it, read the result with on_plates_counts, _solids and _parts, then what
+// only bodies have with the functions below. States besides those of on_plates_solids: 7 = read from above, 8 = a curved face
+// reaches beyond its edges, add the body again with this face as facets.
+ON_API on_bodies* on_bodies_new(void);
+ON_API void on_bodies_destroy(on_bodies* bodies);
+
+// Adds a body and returns its number. Faces as for on_plates_create; face_kinds: 1 = flat, 0 = curved, 2 = curved, given as triangles,
+// one loop each. edges: open lines of points; the ones that can be seen from above become marks.
+ON_API int on_bodies_add(on_bodies* bodies, int face_count, const int* face_kinds, const int* loop_counts, const int* loop_sizes, const double* loop_xyz,
+                         const int* normal_counts, const double* normal_points, const double* normals, int edge_count, const int* edge_sizes,
+                         const double* edge_xyz);
+
+// A mesh: triangles beside each other that lie in one plane within the tolerance are one face.
+ON_API int on_bodies_add_mesh(on_bodies* bodies, int point_count, const double* xyz, int triangle_count, const int* corners, double tolerance);
+
+// The side that is to lie up. flags: 1 = point (on or near the side), 2 = normal, 4 = flat curves with their normal: they keep the
+// direction they are drawn in and are no copies of each other. Without this call: the side with more marks, else the biggest one.
+ON_API int on_bodies_side_up(on_bodies* bodies, int body, int flags, const double* point3, const double* normal3);
+
+// face_outline: 1 = the outline of the flat side alone, 0 = of the whole body seen from above. The rest as on_plates_create.
+ON_API on_plates* on_bodies_solve(const on_bodies* bodies, const int* kinds, double tolerance, double equal, int face_outline,
+                                  double x, double y, double gap);
+
+// Counts: marks of all parts, their points, loops of all sides that lie up, their points.
+ON_API int on_bodies_counts(const on_plates* plates, int* out4);
+// Marks per part; per mark its points and the edge of the first body of the part it is, -1 = a piece of one. x,y where the part lies.
+ON_API int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* out_sizes, int* out_edges, double* out_xy);
+// Per body: flags 1 = marks on the side below too, 2 = no flat side where one was asked for, 4 = equal to the first of its part only
+// when turned over; the direction that is up; loops of that side in the model.
+ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz);
+
+// ---- drawings -----------------------------------------------------------------------------------------
+
+typedef struct on_drawing on_drawing;
+
+// Joins loose lines and arcs to closed outlines, removes double ones, closes small gaps, sorts outlines, holes and engravings.
+//   kinds    per piece: 0 = line, 1 = arc or circle, 2 = other curve
+//   closed   per piece: pieces with the same number, one after the other, are one closed curve; -1 = loose
+//   sizes    points per piece, along it: 2 for a line, for the others so many that the chords stay well inside the tolerance.
+//            An arc has its middle in the middle. xy: all points after each other
+//   tolerance  ends this close are together, lines this close are the same; gap: ends not farther apart are joined
+//   keep_notes 0 = paper frames with their title block, pointer lines and centre marks get roles of their own; 1 = they are sorted
+//            as outlines and engravings like everything else
+// Null when the input is wrong. Free the result with on_drawing_destroy.
+ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap, int keep_notes);
+ON_API void on_drawing_destroy(on_drawing* drawing);
+
+// Counts: chains, pieces of all chains, marks.
+ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
+// Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses itself,
+//                           5 frame or title block of the paper, 6 pointer line or centre mark
+//             out_outlines  the outline it belongs to, as number of its chain, -1 = none; out_sizes: pieces
+// Per piece:  out_kinds     as kinds, plus 4 when it runs the other way round
+//                           and plus 8 when it was made longer, shorter or was divided: a line or an arc
+//             out_sources   the piece it comes from, -1 = a line that closes a gap
+//             out_xy6       start, middle and end in the direction of the chain
+// Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5 more than two lines at a point,
+//                           6 one rectangle holds everything, with parts in holes of it: the paper?
+//                           7 corner of a frame that was left out, 8 dashed outline, see on_drawing_dashes
+//             out_places    x, y
+ON_API int on_drawing_result(const on_drawing* drawing, int* out_roles, int* out_outlines, int* out_sizes, int* out_kinds, int* out_sources,
+                             double* out_xy6, int* out_marks, double* out_places);
+// The gap that closes the dashed outlines of the drawing, a round number; 0 = there are none.
+ON_API double on_drawing_dashes(const on_drawing* drawing);
 
 // ---- tidy layouts ------------------------------------------------------------------------------------
 

@@ -408,6 +408,7 @@ LayoutSoFar measureLayout(const OpenSheet& on, const NestConfig& config, NFP& al
 struct CandResult {
     bool valid = false;
     bool noRoom = false;      // the free region of this orientation is empty
+    long long work = 0;       // see NfpWorker::Work
     double bestArea = 0;
     double bestWidth = 0;
     double bestX = 0;
@@ -462,7 +463,7 @@ bool freeRegion(const Step& step, const std::shared_ptr<NFP>& candPart, CandResu
             clipperOp.AddSubject(itc->second.nfpp);
             startIndex = itc->second.index;
             profCount(NfpWorker::kUnionSeeded);
-            if (profOn()) unionIn += pointCount(itc->second.nfpp);
+            unionIn += pointCount(itc->second.nfpp);
         }
     }
 
@@ -471,10 +472,11 @@ bool freeRegion(const Step& step, const std::shared_ptr<NFP>& candPart, CandResu
         auto nfpRaw = step.all.worker.getOuterNfp(*on.placed[jj], *candPart, 0);
         if (!nfpRaw) return false;      // the pair was not computed (stopped): no position at this angle
         auto clipperNfpPaths = NfpWorker::nfpToClipperWithShift(*nfpRaw, config.clipperScale, on.placements[jj].x, on.placements[jj].y);
-        if (profOn()) unionIn += pointCount(clipperNfpPaths);
+        unionIn += pointCount(clipperNfpPaths);
         clipperOp.AddSubject(clipperNfpPaths);
     }
 
+    result.work = unionIn;
     {
         ProfTimer ptU(prof(1));
         if (!clipperOp.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, unionResult)) {
@@ -842,6 +844,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     double sheetarea = -1;
     double skippedArea = 0, skippedCost = 0;   // of the empty sheets since the last one that took a part
     int totalPlaced = 0;
+    long long work = 0;
+    const auto givenUp = [&] { return aborted() || (LayoutWork > 0 && work > LayoutWork); };
 
     while (!parts.empty()) {
         // open a new sheet
@@ -899,7 +903,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         };
 
         for (i = 0; i < static_cast<int>(parts.size()); i++) {
-            if (aborted()) break;   // cooperative budget/cancel: return the partial placement
+            if (givenUp()) break;   // cooperative budget/cancel: return the partial placement
             auto part = parts[i];
 
             // === Phase A: Collect all valid rotation candidates ===
@@ -911,7 +915,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             // part unplaceable at any rotation: leave it unplaced (fitness penalty below)
             // and keep nesting the remaining parts.
             if (rotationCandidates.empty()) {
-                if (config.strictOrder && !aborted() && fitsLaterSheet()) { sheetClosed = true; break; }
+                if (config.strictOrder && !givenUp() && fitsLaterSheet()) { sheetClosed = true; break; }
                 continue;
             }
 
@@ -957,6 +961,10 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             evaluateCandidates(step, rotationCandidates, candResults, geneFirst);
 
             profCount(kSteps);
+            long long step_work = 0;
+            for (const CandResult& r : candResults) step_work += r.work;
+            work += step_work;
+            Work += step_work;
             // written here, after the candidate threads have joined (they only read the set)
             for (int ci = 0; ci < numCands; ci++) {
                 if (!candResults[ci].noRoom) continue;
@@ -1000,7 +1008,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 totalPlaced++;
                 if (config.exactFit) snapOntoSheet(*sheet, *part, position.x, position.y, 1.0 / config.clipperScale);
                 on.add(part, position);
-            } else if (config.strictOrder && !aborted()) {
+            } else if (config.strictOrder && !givenUp()) {
                 const double area = std::fabs(GeometryUtil::polygonArea(*part));
                 if (area < refusedArea && placeTogether(i)) continue;
                 refusedArea = std::min(refusedArea, area);
@@ -1066,7 +1074,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             item.sheetSource = sheet->source.value();
             item.sheetplacements = on.placements;
             allplacements.push_back(item);
-        } else if (aborted()) {
+        } else if (givenUp()) {
             break;
         } else if (config.strictOrder) {
             if (!sheetClosed) break;       // no sheet from here on takes any of the parts left

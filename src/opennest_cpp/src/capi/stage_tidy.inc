@@ -79,14 +79,15 @@ int tidyOutputs(const Job& job, const NfpParams* params, const Layout& out, doub
 int tidySolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
     NfpOptions plain = fullOptions(options);
     plain.tidy = 0;
-    const auto started = std::chrono::steady_clock::now();
+    const double started = nfp_capi::seconds();
     const int rc = solve(job, params, &plain, out);
     // under a time limit the finish ends half a second after it at the latest
     double seconds = 0;
-    if (params->timeBudgetSecs > 0)
-        seconds = std::min(1.0, params->timeBudgetSecs + 0.5 - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+    const bool timed = params->timeBudgetSecs > 0 && g_hardEnd < 0;      // the finish counts its own work
+    if (timed)
+        seconds = std::min(1.0, params->timeBudgetSecs + 0.5 - (nfp_capi::seconds() - started));
     if (rc > 0 && !g_cancel.load() && params->mode != 0 && plain.inputOrder == 0 && job.part_quantities && out.tx && out.ty && out.angle && out.sheet_id &&
-        (params->timeBudgetSecs <= 0 || seconds > 0.05))
+        (!timed || seconds > 0.05))
         return tidyOutputs(job, params, out, seconds);
     return rc;
 }

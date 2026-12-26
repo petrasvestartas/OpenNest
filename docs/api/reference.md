@@ -71,6 +71,7 @@ Fields of `NfpOptions` (0 = off):
 | `tidy`, `blocks` | Loose parts are put where they touch most; equal parts are also tried in pairs |
 | `exactFit` | 1 = also search for parts that fill a sheet exactly |
 | `thinOutlines` | 1 = search with fewer points on circles and free curves |
+| `workLimit` | More than 0 = `timeBudgetSecs` becomes a limit in steps of work, so that the same seed gives the same layout on every computer |
 | `simplifiedSearch`, `extendedSearch` | For experiments |
 
 ## nest_physics

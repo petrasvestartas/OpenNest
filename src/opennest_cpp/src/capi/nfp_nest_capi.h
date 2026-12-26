@@ -138,6 +138,10 @@ typedef struct NfpOptions {
     // then the shorter last sheet is returned. A time budget is shared: five sixths and one sixth. The output is
     // one position per copy as always. Rotation limits hold. Parts with holes are not paired. Without such parts
     // only the usual search runs. Not with inputOrder and not in mode 0.
+    // Six or more copies of a part that is no rectangle (at most 400 points, first sheet with four corners and no holes)
+    // are also tried in regular rows: up to eight more searches with a third of the generations each. A layout with rows
+    // is returned when it leaves fewer parts out, then uses fewer sheets, then less of the last sheet up to a straight
+    // cut across its length or its width. In these tries the holes of parts that lie in rows stay empty.
     int blocks;
     // bool. Fewer points for the search (default: false). True: outlines with many points (circles, free curves)
     // are nested in a form with fewer points that is never smaller than the part; holes never larger. Parts can
@@ -151,6 +155,10 @@ typedef struct NfpOptions {
     // result is taken only with fewer parts left out or fewer sheets; otherwise the layout is the one without the
     // option. No part lies off the sheet for it: positions are moved back onto the sheet in full precision.
     int exactFit;
+    // Thousands of steps of work (default: 0 = off). > 0: the limits that timeBudgetSecs sets are counted in work instead of
+    // time, so that the same seed gives the same layout on every computer, however busy. A thousand steps take about a
+    // millisecond of one processor. timeBudgetSecs, if it is set, stays the end by the clock, for a job far larger than thought.
+    int workLimit;
 } NfpOptions;
 
 // nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`

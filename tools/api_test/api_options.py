@@ -123,10 +123,10 @@ OPTIONS = [
         py="~use_holes = True, part_holes_mode = 1", gh="element_holes=1", rhino="~s_nfpHoles, s_colHoles, s_conHoles = 1", mcp="use_holes=True"),
     row("all", "Spacing", "Whole gap between two parts, model units, at least this. Grasshopper: Offset of Geometry is HALF the gap.", "trap",
         "Grasshopper has Offset because the component grows the outline. OpenNest1 starts with 1.",
-        c="~the caller grows the outlines", cpp="spacing=0", small="spacing=0.0", cs="Spacing=0", py="spacing=0.0", gh="~Offset of Geometry = 0", gh1="Spacing=1", rhino="s_spacing=0", mcp="spacing=None"),
-    row("all", "Edge distance", "From the parts to the sheet edge and its holes. -1 (C++, C#) and None = the spacing. C++ and C#: never less than half of the spacing; the Rhino command keeps what is given, 0 = parts may touch the edge.", "intended",
+        c="~on_nest_options.spacing = 0, or the caller grows the outlines", cpp="spacing=0", small="spacing=0.0", cs="Spacing=0", py="spacing=0.0", gh="~Offset of Geometry = 0", gh1="Spacing=1", rhino="s_spacing=0", mcp="spacing=None"),
+    row("all", "Edge distance", "From the parts to the sheet edge and its holes. -1 (C++, C#) and None = the spacing. 0 = parts may touch the edge.", "intended",
         "If only the spacing is given, all of it everywhere. A sheet too small for it is not used, see Sheets not used. Grasshopper: Offset of Sheets, plus Offset of Geometry.",
-        c="~the caller shrinks the sheets", cpp="margin=-1", cs="Margin=-1", py="sheet_spacing=None", small="~= spacing", gh="~Offset of Sheets = 0", gh1="~= Spacing", rhino="s_margin=-1", mcp="sheet_margin=None"),
+        c="~on_nest_options.margin = -1, or the caller shrinks the sheets", cpp="margin=-1", cs="Margin=-1", py="sheet_spacing=None", small="~= spacing", gh="~Offset of Sheets = 0", gh1="~= Spacing", rhino="s_margin=-1", mcp="sheet_margin=None"),
     row("all", "Rotations of one part", "0 = the setting of the solver, 1 = not turned, 2 = half turns, N = steps of 360 / N", "intended", "OpenNest1 has no list of parts. In the Rhino command the option Rotations is the limit of every part.",
         c="~part_rotations", cpp="~add_part(limit) = 0", small="~add_part(rotations) = 0", cs="~AddPart(rotations) = 0", py="~add_part(rotations) = 0", gh="~Rotations of Geometry", mcp="~parts[].rotations"),
     row("all", "Tidy", "Loose parts are put where they touch most, equal parts in pairs", "intended", GRASSHOPPER + " MCP leaves it out for very many kinds of parts. Not in the simple C++ structs.",
@@ -175,7 +175,7 @@ NO_OPTION = {
 NO_FIELD = {
     "NfpParams": {"spacing": "the outlines are grown instead", "sheetSpacing": "the same", "maxSheets": "see Sheets to use", "timeBudgetSecs": "see Time limit",
                   "edgeSamples": "fixed", "compactionPasses": "fixed"},
-    "NfpOptions": {"structSize": "size", "skipHoles": "see Fill holes", "tidy": "see Tidy", "blocks": "see Tidy", "exactFit": "see Exact fit"},
+    "NfpOptions": {"structSize": "size", "skipHoles": "see Fill holes", "tidy": "see Tidy", "blocks": "see Tidy", "exactFit": "see Exact fit", "workLimit": "of the search behind Exact fit, fixed"},
     "NpParams": {"spacing": "the engine ignores it", "iter_mode": "1 = rounds, 0 = seconds", "time_budget_secs": "see Time limit", "max_sheets": "see Sheets to use, 0 = 6",
                  "part_holes_mode": "see Fill holes"},
     "NcParams": {"struct_size": "size", "max_sheets": "the core sets it", "beam_width": "fixed at 8", "branch_parts": "fixed at 4", "position_limit": "fixed at 32", "flags": "see the options",
@@ -186,7 +186,7 @@ NO_FIELD = {
 # Fields of the C structs that the Python modules of compas_nest do not offer.
 NOT_BOUND = {
     "NfpParams": {"spacing": "the outlines are grown instead", "sheetSpacing": "the same", "rotationLimit": "no effect"},
-    "NfpOptions": {"structSize": "set by the module"},
+    "NfpOptions": {"structSize": "set by the module", "workLimit": "the core sets it"},
     "NpParams": {"spacing": "the engine ignores it"},
     "NcParams": {"struct_size": "set by the module", "scan_step": "the core sets it", "scale": "the core sets it"},
 }

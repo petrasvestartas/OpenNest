@@ -19,6 +19,9 @@ namespace {
 
 constexpr double PI = 3.14159265358979323846;
 constexpr double CLOSED = 1e-9;       // closing point repeats the first one within this distance
+// NfpOptions.workLimit of exact_fit, one to four seconds of one processor. After Collision 101 parts of 40 test jobs were left out. A tenth of
+// the solver's time brought that down to 10, this to 6, half as much to 8, twice as much to 6.
+constexpr int EXACT_FIT_WORK = 4000;
 constexpr double SAME = 1e-6;         // tolerance of the constructive engine's sheet checks
 
 [[noreturn]] void reject(const char* text) { throw std::invalid_argument(text); }
@@ -166,7 +169,7 @@ Point3 NestJob::batch_move(int batch) const {
         if (sheet.set == sheet_sets - 1) { own.add(sheet.rings[0]); any = true; }
     }
     if (!any) return {0, 0, 0};
-    const double width = own.hi.x - own.lo.x, gap = 0.03 * std::hypot(width, own.hi.y - own.lo.y);
+    const double width = own.hi.x - own.lo.x, gap = 0.03 * std::hypot(width, own.hi.y - own.lo.y) + 2 * sheet_edge;
     if (rows) return {0, all.lo.y - gap - own.hi.y - (extra - 1) * (own.hi.y - own.lo.y + gap), 0};
     return {all.hi.x + gap - own.lo.x + (extra - 1) * (width + gap), 0, 0};
 }
@@ -209,7 +212,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
 }
 
 // One batch through the NFP engine: an entry per copy, group after group, on the sheets of the batch as numbered there.
-std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds) {
+std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds, int work) {
     NfpRun run;
     NfpInput in;
     for (int g = 0; g < static_cast<int>(groups.size()); g++)
@@ -263,6 +266,7 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     // (RESEARCH_NOTES.md, "extendedSearch in the interfaces"). The engine leaves it out with a strict order.
     options.extendedSearch = wide && std::clamp(settings.placement, 0, 3) == 1;
     options.exactFit = 1;                       // parts that fill the sheet exactly are placed
+    options.workLimit = work;
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
         if (attempt > 0 && stop_requested) break;
@@ -352,7 +356,7 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
         if (used_now <= needed) return false;
     }
     // The classic search, as up to 2.110: these few generations are there to place the parts that are left.
-    std::vector<Instance> other = nfp_batch(batch, settings, false, seconds);
+    std::vector<Instance> other = nfp_batch(batch, settings, false, seconds, seconds > 0 ? EXACT_FIT_WORK : 0);
     const int left_b = left_and_used(other).first;
     if (left_b > left || (left_b == left && material(other) >= material_now * (1 - 1e-9))) return false;
     // into the order of the given result (flats holds only the last run of sheets of different shape): a copy
@@ -406,6 +410,7 @@ void NestJob::stop() {
     stop_requested = true;
     std::lock_guard<std::mutex> lock(live_mutex);
     if (running) nfp_cancel();   // never cancels a solve of another job
+    if (cancel_engine) cancel_engine();
 }
 
 bool NestJob::progress(int& batch, int& attempt, long long& generation, double& fitness) {

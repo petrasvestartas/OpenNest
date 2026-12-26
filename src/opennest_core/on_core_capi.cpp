@@ -10,15 +10,18 @@
 #include "box_packing.h"
 #include "clearance.h"
 #include "cut_lines.h"
+#include "engines.h"
 #include "inscribed_circle.h"
 #include "nest_job.h"
 #include "nest_report.h"
+#include "drawing.h"
 #include "plates.h"
 #include "oriented_box.h"
 #include "outline_simplify.h"
 #include "part_labels.h"
 #include "ring_math.h"
 #include "sheet_layout.h"
+#include "solve_rules.h"
 #include "tidy_layout.h"
 #include "unroll.h"
 
@@ -41,7 +44,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 15; }
+ON_API int on_core_version(void) { return 19; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -336,6 +339,10 @@ Rings read_rings(int ring_count, const int* sizes, const double* xyz) {
     return r;
 }
 
+void not_drawn(on_nest* job) {
+    if (job->drawn()) throw std::invalid_argument("The job has sheets or parts as drawn.");
+}
+
 int emit_instances(const std::vector<Instance>& v, int max_out, int* group, int* sheet, on_placement* at) {
     const int n = static_cast<int>(v.size());
     if (n > max_out) return -n;
@@ -361,16 +368,17 @@ ON_API int on_batch_ranges(int branch_count, const int* groups_per_branch, int* 
 }
 
 ON_API int on_nest_add_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz) {
-    return guarded(job, [&] { job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set}); return 0; });
+    return guarded(job, [&] { not_drawn(job); job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set}); return 0; });
 }
 
 ON_API int on_nest_add_spare_sheet(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz) {
-    return guarded(job, [&] { job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set, true}); return 0; });
+    return guarded(job, [&] { not_drawn(job); job->add_sheet({read_rings(ring_count, ring_sizes, xyz), set, true}); return 0; });
 }
 
 ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz,
                              int copies, int rotations, int rank) {
     return guarded(job, [&] {
+        not_drawn(job);
         job->add_group({read_rings(ring_count, ring_sizes, xyz), batch, copies, rotations, rank});
         return 0;
     });
@@ -525,6 +533,114 @@ ON_API int on_nest_set_run(on_nest* job, int batch, const double* tx, const doub
 ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                                 const int* sheet, const int* mirrored, int sheets_used) {
     return guarded(job, [&] { job->set_result(batch, tx, ty, angle, sheet, sheets_used, mirrored); return 0; });
+}
+
+// ---- a whole solve -----------------------------------------------------------------------------------
+
+ON_API int on_nest_options_default(int solver, on_nest_options* options) {
+    if (!options || options->struct_size < static_cast<int>(sizeof(int))) return ON_ERR_INPUT;
+    on_nest_options o = default_options(solver);
+    o.struct_size = options->struct_size;
+    std::memcpy(options, &o, std::min(sizeof(o), static_cast<size_t>(options->struct_size)));
+    return 0;
+}
+
+ON_API int on_nest_solve(on_nest* job, const on_nest_options* options) {
+    return guarded(job, [&] {
+        if (!options || options->struct_size < static_cast<int>(offsetof(on_nest_options, rotations)))
+            throw std::invalid_argument("on_nest_options.struct_size is not set.");
+        on_nest_options o = default_options(options->solver);
+        std::memcpy(&o, options, std::min(sizeof(o), static_cast<size_t>(options->struct_size)));
+        job->solve(o);
+        int left_out = 0;
+        for (const Instance& i : job->result()) if (i.sheet < 0) left_out++;
+        return left_out;
+    });
+}
+
+ON_API int on_nest_verdict(on_nest* job, int* overlaps, int* demoted) {
+    if (!job) return ON_ERR_INPUT;
+    if (overlaps) *overlaps = job->verdict.overlaps;
+    if (demoted) *demoted = job->verdict.demoted;
+    return 0;
+}
+
+ON_API int on_nest_add_sheet_drawn(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz, int copies) {
+    return guarded(job, [&] { return job->add_drawn_sheet({read_rings(ring_count, ring_sizes, xyz), set}, copies); });
+}
+
+ON_API int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies,
+                                  int rotations, int rank) {
+    return guarded(job, [&] { return job->add_drawn_part({read_rings(ring_count, ring_sizes, xyz), batch, copies, rotations, rank}); });
+}
+
+ON_API int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* out_copy, int* out_sheet, on_placement* out_at) {
+    return guarded(job, [&] {
+        const std::vector<Instance> parts = job->drawn_result().parts;
+        const int n = emit_instances(parts, max_out, out_part, out_sheet, out_at);
+        for (int i = 0; i < n && out_copy; i++) out_copy[i] = i > 0 && out_part[i] == out_part[i - 1] ? out_copy[i - 1] + 1 : 0;
+        return n;
+    });
+}
+
+ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_counts, int* out_ring_sizes, double* out_xyz, int* out_problem) {
+    return guarded(job, [&] {
+        if (!out_counts) throw std::invalid_argument("on_nest_sheets_drawn needs out_counts.");
+        const std::vector<SheetEntry> sheets = job->drawn_result().sheets;
+        int rings = 0, points = 0;
+        for (size_t s = 0; s < sheets.size(); s++) {
+            if (out_ring_counts) out_ring_counts[s] = static_cast<int>(sheets[s].rings.size());
+            if (out_problem) out_problem[s] = s < job->problems.size() ? job->problems[s] : 0;
+            for (const std::vector<Point3>& ring : sheets[s].rings) {
+                if (out_ring_sizes) out_ring_sizes[rings] = static_cast<int>(ring.size());
+                rings++;
+                points += static_cast<int>(ring.size());
+                if (out_xyz) for (const Point3& p : ring) { *out_xyz++ = p.x; *out_xyz++ = p.y; *out_xyz++ = p.z; }
+            }
+        }
+        out_counts[0] = static_cast<int>(sheets.size()); out_counts[1] = rings; out_counts[2] = points;
+        return 0;
+    });
+}
+
+ON_API int on_nest_message(on_nest* job, int i, on_message* out) {
+    return guarded(job, [&] {
+        const int count = static_cast<int>(job->messages.size());
+        if (out && i >= 0 && i < count) {
+            if (out->struct_size < static_cast<int>(sizeof(on_message))) throw std::invalid_argument("on_message.struct_size is not set.");
+            const NestJob::Message& m = job->messages[i];
+            *out = {out->struct_size, m.code, m.number, m.count, m.text.c_str()};
+        }
+        return count;
+    });
+}
+
+ON_API int on_set_engines(const on_engines* engines) {
+    if (!engines || engines->struct_size < static_cast<int>(sizeof(on_engines))) return ON_ERR_INPUT;
+    set_engines(*engines);
+    return 0;
+}
+
+// ---- rules of a solve --------------------------------------------------------------------------------
+
+ON_API double on_sheet_distance(double spacing, double margin) { return sheet_distance(spacing, margin); }
+ON_API int on_tidy_fill(int input_order, int free_sheets) { return tidy_fill(input_order, free_sheets != 0); }
+ON_API int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out) {
+    if (!out) return ON_ERR_INPUT;
+    *out = exact_fit_settings(rotations, seed, use_holes != 0, input_order);
+    return 0;
+}
+ON_API double on_exact_fit_seconds(double solver_seconds) { return exact_fit_seconds(solver_seconds); }
+ON_API int on_constructive_params(const on_constructive_settings* settings, double seconds, int seed, int threads,
+                                  int layout_search, int restarts, NcParams* out) try {
+    if (!out) return ON_ERR_INPUT;
+    *out = constructive_params(complete(settings), seconds, seed, threads, layout_search != 0, restarts);
+    return 0;
+} catch (...) { return ON_ERR_INPUT; }
+ON_API int on_constructive_run_params(const on_constructive_batch* run, double left, NcParams* params) {
+    if (!run || !params) return ON_ERR_INPUT;
+    constructive_run_params(*run, left, *params);
+    return 0;
 }
 
 // ---- cutting -----------------------------------------------------------------------------------------
@@ -755,6 +871,25 @@ ON_API int on_report_text(int kind, int sheet_count, const on_sheet_report* shee
 
 struct on_plates { Plates plates; };
 
+static std::vector<Point3a> plate_points(int count, const double*& from) {
+    if (count < 0) throw std::invalid_argument("count");
+    std::vector<Point3a> out(count);
+    for (Point3a& p : out) for (double& v : p) { v = *from++; if (!std::isfinite(v)) throw std::invalid_argument("number"); }
+    return out;
+}
+
+static PlateFace read_face(bool planar, int loops, const int*& sizes, const double*& xyz, int count, const double*& points, const double*& normals) {
+    PlateFace face;
+    face.planar = planar;
+    for (; loops > 0; loops--) {
+        if (*sizes < 1) throw std::invalid_argument("loop");
+        face.loops.push_back(plate_points(*sizes++, xyz));
+    }
+    face.points = plate_points(count, points);
+    face.normals = plate_points(count, normals);
+    return face;
+}
+
 ON_API on_plates* on_plates_create(int solid_count, const int* face_counts, const int* face_planar, const int* loop_counts,
                                    const int* loop_sizes, const double* loop_xyz, const int* normal_counts,
                                    const double* normal_points, const double* normals, const int* kinds, double tolerance, double equal, int turn,
@@ -762,26 +897,10 @@ ON_API on_plates* on_plates_create(int solid_count, const int* face_counts, cons
     if (solid_count < 0 || !(tolerance > 0) || !(equal > 0) || !(gap >= 0) || !std::isfinite(x + y + gap + equal + tolerance)) return nullptr;
     if (solid_count > 0 && (!face_counts || !face_planar || !loop_counts || !loop_sizes || !loop_xyz || !normal_counts || !normal_points || !normals)) return nullptr;
     std::vector<PlateSolid> solids(solid_count);
-    const auto points = [](int count, const double*& from) {
-        if (count < 0) throw std::invalid_argument("count");
-        std::vector<Point3a> out(count);
-        for (Point3a& p : out) for (double& v : p) { v = *from++; if (!std::isfinite(v)) throw std::invalid_argument("number"); }
-        return out;
-    };
     for (int s = 0; s < solid_count; s++) {
         if (face_counts[s] < 0) return nullptr;
-        for (int f = 0; f < face_counts[s]; f++) {
-            PlateFace face;
-            face.planar = *face_planar++ != 0;
-            for (int l = *loop_counts++; l > 0; l--) {
-                if (*loop_sizes < 1) return nullptr;
-                face.loops.push_back(points(*loop_sizes++, loop_xyz));
-            }
-            const int count = *normal_counts++;
-            face.points = points(count, normal_points);
-            face.normals = points(count, normals);
-            solids[s].push_back(std::move(face));
-        }
+        for (int f = 0; f < face_counts[s]; f++)
+            solids[s].push_back(read_face(*face_planar++ != 0, *loop_counts++, loop_sizes, loop_xyz, *normal_counts++, normal_points, normals));
     }
     return new on_plates{find_plates(solids, kinds, tolerance, equal, turn != 0, x, y, gap)};
 } catch (...) { return nullptr; }
@@ -828,6 +947,144 @@ ON_API int on_plates_parts(const on_plates* plates, int* out_groups, int* out_tw
         }
     }
     if (out_group_thickness) std::copy(p.groups.begin(), p.groups.end(), out_group_thickness);
+    return 0;
+}
+
+// ---- bodies ------------------------------------------------------------------------------------------
+
+struct on_bodies { std::vector<PlateSolid> solids; std::vector<BodyInput> inputs; };
+
+ON_API on_bodies* on_bodies_new(void) try { return new on_bodies; } catch (...) { return nullptr; }
+ON_API void on_bodies_destroy(on_bodies* bodies) { delete bodies; }
+
+ON_API int on_bodies_add(on_bodies* bodies, int face_count, const int* face_kinds, const int* loop_counts, const int* loop_sizes, const double* loop_xyz,
+                         const int* normal_counts, const double* normal_points, const double* normals, int edge_count, const int* edge_sizes,
+                         const double* edge_xyz) try {
+    if (!bodies || face_count < 0 || edge_count < 0 || (edge_count > 0 && (!edge_sizes || !edge_xyz)) ||
+        (face_count > 0 && (!face_kinds || !loop_counts || !loop_sizes || !loop_xyz || !normal_counts || !normal_points || !normals))) return ON_ERR_INPUT;
+    PlateSolid solid;
+    BodyInput input;
+    for (int f = 0; f < face_count; f++) {
+        solid.push_back(read_face(face_kinds[f] == 1, loop_counts[f], loop_sizes, loop_xyz, normal_counts[f], normal_points, normals));
+        solid.back().facets = face_kinds[f] == 2;
+    }
+    for (int e = 0; e < edge_count; e++) input.edges.push_back(plate_points(edge_sizes[e], edge_xyz));
+    bodies->solids.push_back(std::move(solid));
+    bodies->inputs.push_back(std::move(input));
+    return static_cast<int>(bodies->solids.size()) - 1;
+} catch (...) { return ON_ERR_INPUT; }
+
+ON_API int on_bodies_add_mesh(on_bodies* bodies, int point_count, const double* xyz, int triangle_count, const int* corners, double tolerance) try {
+    if (!bodies || point_count < 0 || triangle_count < 0 || !(tolerance > 0) || (point_count > 0 && !xyz) || (triangle_count > 0 && !corners)) return ON_ERR_INPUT;
+    std::vector<std::array<int, 3>> triangles(triangle_count);
+    for (auto& t : triangles) for (int& v : t) { v = *corners++; if (v < 0 || v >= point_count) return ON_ERR_INPUT; }
+    BodyInput input;
+    input.mesh = true;
+    PlateSolid solid = mesh_faces(plate_points(point_count, xyz), triangles, tolerance, input.edges);
+    bodies->solids.push_back(std::move(solid));
+    bodies->inputs.push_back(std::move(input));
+    return static_cast<int>(bodies->solids.size()) - 1;
+} catch (...) { return ON_ERR_INPUT; }
+
+ON_API int on_bodies_side_up(on_bodies* bodies, int body, int flags, const double* point3, const double* normal3) {
+    if (!bodies || body < 0 || body >= static_cast<int>(bodies->inputs.size()) || ((flags & 1) && !point3) || ((flags & 6) && !normal3)) return ON_ERR_INPUT;
+    BodyInput& input = bodies->inputs[body];
+    input.has_point = (flags & 1) != 0; input.has_normal = (flags & 6) != 0; input.drawing = (flags & 4) != 0;
+    if (input.has_point) std::copy(point3, point3 + 3, input.point.begin());
+    if (!input.has_normal) return 0;
+    const double l = std::sqrt(normal3[0] * normal3[0] + normal3[1] * normal3[1] + normal3[2] * normal3[2]);
+    if (!(l > 0) || !std::isfinite(l)) return ON_ERR_INPUT;
+    for (int k = 0; k < 3; k++) input.normal[k] = normal3[k] / l;
+    return 0;
+}
+
+ON_API on_plates* on_bodies_solve(const on_bodies* bodies, const int* kinds, double tolerance, double equal, int face_outline,
+                                  double x, double y, double gap) try {
+    if (!bodies || !(tolerance > 0) || !(equal > 0) || !(gap >= 0) || !std::isfinite(x + y + gap + equal + tolerance)) return nullptr;
+    const BodyOptions options{&bodies->inputs, face_outline != 0};
+    return new on_plates{find_plates(bodies->solids, kinds, tolerance, equal, false, x, y, gap, &options)};
+} catch (...) { return nullptr; }
+
+ON_API int on_bodies_counts(const on_plates* plates, int* out4) {
+    if (!plates || !out4) return ON_ERR_INPUT;
+    std::fill(out4, out4 + 4, 0);
+    for (const PlatePart& part : plates->plates.parts) for (const PlateMark& m : part.marks) { out4[0]++; out4[1] += static_cast<int>(m.points.size()); }
+    for (const BodySide& side : plates->plates.sides) for (const auto& loop : side.loops) { out4[2]++; out4[3] += static_cast<int>(loop.size()); }
+    return 0;
+}
+
+ON_API int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* out_sizes, int* out_edges, double* out_xy) {
+    if (!plates || !out_mark_counts || !out_sizes || !out_edges || !out_xy) return ON_ERR_INPUT;
+    for (const PlatePart& part : plates->plates.parts) {
+        *out_mark_counts++ = static_cast<int>(part.marks.size());
+        for (const PlateMark& m : part.marks) {
+            *out_sizes++ = static_cast<int>(m.points.size());
+            *out_edges++ = m.edge;
+            for (const auto& p : m.points) out_xy = std::copy(p.begin(), p.end(), out_xy);
+        }
+    }
+    return 0;
+}
+
+ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz) {
+    if (!plates || !out_flags || !out_normals || !out_loop_counts || !out_loop_sizes || !out_xyz) return ON_ERR_INPUT;
+    for (const BodySide& side : plates->plates.sides) {
+        *out_flags++ = side.flags;
+        out_normals = std::copy(side.normal.begin(), side.normal.end(), out_normals);
+        *out_loop_counts++ = static_cast<int>(side.loops.size());
+        for (const auto& loop : side.loops) { *out_loop_sizes++ = static_cast<int>(loop.size()); for (const Point3a& p : loop) out_xyz = std::copy(p.begin(), p.end(), out_xyz); }
+    }
+    return 0;
+}
+
+// ---- drawings -----------------------------------------------------------------------------------------
+
+struct on_drawing { Drawing drawing; Pt origin; };
+
+ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap, int keep_notes) try {
+    if (piece_count < 0 || !(tolerance > 0) || !(gap >= 0) || !std::isfinite(tolerance + gap) || (piece_count > 0 && (!kinds || !closed || !sizes || !xy))) return nullptr;
+    // Far from the origin the products of coordinates lose digits.
+    const Pt origin = piece_count > 0 && sizes[0] > 0 ? Pt{xy[0], xy[1]} : Pt{};
+    std::vector<DrawingPiece> pieces(piece_count);
+    for (int i = 0; i < piece_count; i++) {
+        if (sizes[i] < 0 || kinds[i] < 0 || kinds[i] > 2 || (kinds[i] == 0 && sizes[i] != 2) || (kinds[i] == 1 && sizes[i] < 3)) return nullptr;
+        pieces[i].kind = kinds[i]; pieces[i].source = i; pieces[i].closed_curve = closed[i];
+        for (int k = 0; k < sizes[i]; k++, xy += 2) {
+            if (!std::isfinite(xy[0] + xy[1])) return nullptr;
+            pieces[i].points.push_back(Pt{xy[0], xy[1]} - origin);
+        }
+    }
+    return new on_drawing{repair_drawing(pieces, tolerance, gap, keep_notes != 0), origin};
+} catch (...) { return nullptr; }
+
+ON_API void on_drawing_destroy(on_drawing* drawing) { delete drawing; }
+
+ON_API double on_drawing_dashes(const on_drawing* drawing) { return drawing ? drawing->drawing.dashes : 0; }
+
+ON_API int on_drawing_counts(const on_drawing* drawing, int* out3) {
+    if (!drawing || !out3) return ON_ERR_INPUT;
+    out3[0] = static_cast<int>(drawing->drawing.chains.size());
+    out3[1] = 0;
+    for (const DrawingChain& c : drawing->drawing.chains) out3[1] += static_cast<int>(c.pieces.size());
+    out3[2] = static_cast<int>(drawing->drawing.marks.size());
+    return 0;
+}
+
+ON_API int on_drawing_result(const on_drawing* drawing, int* out_roles, int* out_outlines, int* out_sizes, int* out_kinds, int* out_sources,
+                             double* out_xy6, int* out_marks, double* out_places) {
+    if (!drawing || !out_roles || !out_outlines || !out_sizes || !out_kinds || !out_sources || !out_xy6 || !out_marks || !out_places) return ON_ERR_INPUT;
+    const auto put = [&](double*& to, Pt p) { *to++ = p.x + drawing->origin.x; *to++ = p.y + drawing->origin.y; };
+    for (const DrawingChain& c : drawing->drawing.chains) {
+        *out_roles++ = c.role; *out_outlines++ = c.outline; *out_sizes++ = static_cast<int>(c.pieces.size());
+        for (int i : c.pieces) {
+            const DrawingPiece& p = drawing->drawing.pieces[i < 0 ? ~i : i];
+            const Pt middle = p.points.size() == 2 ? Pt{0.5 * (p.points[0].x + p.points[1].x), 0.5 * (p.points[0].y + p.points[1].y)} : p.points[p.points.size() / 2];
+            *out_kinds++ = p.kind + (i < 0 ? 4 : 0) + (p.changed ? 8 : 0);
+            *out_sources++ = p.source;
+            put(out_xy6, i < 0 ? p.points.back() : p.points.front()); put(out_xy6, middle); put(out_xy6, i < 0 ? p.points.front() : p.points.back());
+        }
+    }
+    for (const DrawingMark& m : drawing->drawing.marks) { *out_marks++ = m.kind; put(out_places, m.at); }
     return 0;
 }
 

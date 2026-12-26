@@ -53,6 +53,8 @@ def tests(full, base):
         ["nfp", "physics"], ["numpy", "shapely"]
     yield "labels", [[*PY, "src/opennest_core/tests/labels_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "plates", [[*PY, "src/opennest_core/tests/plates_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
+    yield "bodies", [[*PY, "src/opennest_core/tests/bodies_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
+    yield "drawings", [[*PY, "src/opennest_core/tests/drawing_test.py", nfp]], ["nfp"], ["numpy", "shapely"]
     yield "unroll", [[*PY, "src/opennest_core/tests/unroll_test.py", nfp, *quick]], ["nfp"], ["numpy"]
     yield "offcuts", [[*PY, "src/opennest_core/tests/offcuts_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
                        str(built("physics", "nest_physics" + LIB)), *quick]], ["nfp", "constructive", "physics"], ["shapely"]
@@ -69,6 +71,7 @@ def tests(full, base):
     for part in ("sequence", "trace", "repeat"):
         yield "input order, " + part, [[*order, "--only", part]], ["nfp"], []
     yield "extended search", [[*PY, "src/opennest_cpp/tests/extended_search_test.py", nfp, *quick]], ["nfp"], ["shapely"]
+    yield "regular rows", [[*PY, "src/opennest_cpp/tests/rows_test.py", nfp]], ["nfp"], ["shapely"]
     yield "input order, strict", [[*PY, "src/opennest_cpp/tests/strict_order_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "nfp layouts are valid", [[*sweep, *(("60", "3") if full else ("20", "2"))],
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
@@ -86,6 +89,7 @@ def tests(full, base):
                                  str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
     constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))
     api = ["nfp", "physics", "constructive"]
+    yield "whole solve", [[*PY, "src/opennest_core/tests/solve_test.py", nfp, physics, constructive]], api, []
     yield "round sheets", [[*PY, "src/opennest_core/tests/round_sheet_test.py", nfp, constructive, physics, *quick]], api, ["shapely"]
     yield "API in step", [[*PY, "tools/api_test/consistency_test.py"]], [], []
     # one command after the other: they share build folders

@@ -1,12 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading;
-using NestConstructive;
-using NestPhysics;
 using opennest_2;
 
 namespace opennest_2
@@ -32,12 +28,12 @@ namespace OpenNestCore
     // Solve blocks; Stop may come from another thread. Every solver runs one nest at a time in a process.
     public sealed class Nesting
     {
-        private const int CORE_VERSION = 15;       // the first on_core_version with everything used here
+        private const int CORE_VERSION = 19;       // the first on_core_version with everything used here
 
         // Distance between parts.
         public double Spacing;
-        // Distance to the edge and the holes of the sheet, never less than half of the spacing. -1 = as Spacing. A sheet that is
-        // too small for it is not used, see NestingResult.NotUsed.
+        // Distance to the edge and the holes of the sheet. -1 = as Spacing. A sheet that is too small for it
+        // is not used, see NestingResult.NotUsed.
         public double Margin = -1;
         // Steps of a full turn a part may take: 4 = quarter turns, 1 = not turned. 0 = the solver decides, and with Collision
         // parts end at any angle. -1 = 4 steps, and 0 with Collision. AddPart can set another number for a part.
@@ -78,11 +74,10 @@ namespace OpenNestCore
 
         internal sealed class Shape { public double[][] Rings; public int Copies, Rotations; }
         private readonly List<Shape> _parts = new List<Shape>();
-        private readonly List<double[][]> _sheets = new List<double[][]>();
-        private readonly List<bool> _open = new List<bool>();      // as many of this sheet as needed
-        private double[][][] _all;                                 // the sheets of the running solve
-        private int[] _used, _notUsed;                             // those of them the solver gets, and those given that it does not
-        private volatile bool _stop;
+        private readonly List<Shape> _sheets = new List<Shape>();
+        private int _sheetCount;                                   // every copy counts
+        private readonly object _running = new object();
+        private CoreNative.JobHandle _job;                         // of the running solve, for Stop
 
         // Any closed shape, with holes that stay empty. Returns the number of the first copy.
         // copies: as many as you have, all in the same place. 0 = as many as the parts need: the first where it is drawn, the others
@@ -91,8 +86,9 @@ namespace OpenNestCore
         {
             if (copies < 0) throw new ArgumentOutOfRangeException(nameof(copies));
             double[][] rings = Rings(outline, holes);
-            int first = _sheets.Count;
-            for (int i = 0; i < Math.Max(1, copies); i++) { _sheets.Add(rings); _open.Add(copies == 0); }
+            int first = _sheetCount;
+            _sheets.Add(new Shape { Rings = rings, Copies = copies });
+            _sheetCount += Math.Max(1, copies);
             return first;
         }
 
@@ -105,12 +101,11 @@ namespace OpenNestCore
         }
 
         // Ends the running solve soon; it returns the best layout so far.
-        public void Stop() { _stop = true; }
+        public void Stop() { lock (_running) if (_job != null) CoreNative.on_nest_stop(_job); }
 
         // Parts that are left out have Sheet -1. Can be called again, also with another solver.
         public NestingResult Solve(Solver solver)
         {
-            _stop = false;
             if (_sheets.Count == 0 || _parts.Count == 0) throw new InvalidOperationException("Add sheets and parts first.");
             if (solver == Solver.Collision && Order != PartOrder.Off) throw new ArgumentException("OpenNestCollision cannot keep an order of the parts.");
             if (CoreNative.on_core_version() < CORE_VERSION) throw new InvalidOperationException("The library nfp_nest is older than this program.");
@@ -118,160 +113,67 @@ namespace OpenNestCore
             if (!gate.TryAcquire(null)) throw new InvalidOperationException("This solver is busy with another nest.");
             try
             {
+                LoadEngine(solver);
                 using (CoreNative.JobHandle job = CoreNative.on_nest_create())
                 {
-                    bool finishing = false;
-                    // The engines clear a stop when they start, so it is repeated until the solve has ended.
-                    var stopper = new Timer(_ =>
-                    {
-                        if (!_stop) return;
-                        if (solver == Solver.Collision) NestPhysicsWrapper.np_cancel();
-                        if (solver == Solver.Constructive) Native.nc_cancel();
-                        if (solver == Solver.NoFitPolygon || Volatile.Read(ref finishing)) CoreNative.on_nest_stop(job);
-                    }, null, 20, 20);
+                    lock (_running) _job = job;
                     try
                     {
-                        Fill(job, Steps(solver));
-                        int overlaps = 0;
-                        if (solver == Solver.NoFitPolygon) RunNfp(job);
-                        else
+                        foreach (Shape s in _sheets)
+                            Require(job, CoreNative.on_nest_add_sheet_drawn(job, 0, s.Rings.Length, Sizes(s.Rings), Flat(s.Rings), s.Copies));
+                        for (int p = 0; p < _parts.Count; p++)
+                            Require(job, CoreNative.on_nest_add_part_drawn(job, 0, _parts[p].Rings.Length, Sizes(_parts[p].Rings), Flat(_parts[p].Rings),
+                                                                           _parts[p].Copies, _parts[p].Rotations, p));
+                        var options = new CoreNative.NestOptions
                         {
-                            var clock = Stopwatch.StartNew();
-                            if (solver == Solver.Collision) overlaps = RunCollision(job); else RunConstructive(job, Steps(solver));
-                            Volatile.Write(ref finishing, true);
-                            int steps = Steps(solver) > 0 ? Steps(solver) : solver == Solver.Collision ? 0 : 8;
-                            // parts left out, or more sheets than their area asks for: the search of NoFitPolygon is tried as well
-                            var fit = SolverSettings.ExactFit(steps == 0 ? 4 : steps, Seed, UseHoles, (int)Order);
-                            if (ExactFit && !_stop && !(solver == Solver.Collision && Fit == 1) && Require(job, CoreNative.on_nest_exact_fit(job, 0, ref fit, SolverSettings.ExactFitSeconds(clock.Elapsed.TotalSeconds))) == 1)
-                                overlaps = 0;
-                            Require(job, CoreNative.on_nest_assemble(job));
-                            var tidy = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1, reserved = CoreNative.TidySettings.Fill((int)Order, !(solver == Solver.Collision && Fit == 1)) };
-                            // on_nest_tidy knows no "leave holes empty"
-                            if (Tidy && !_stop && (UseHoles || _parts.All(p => p.Rings.Length == 1))) Require(job, CoreNative.on_nest_tidy(job, ref tidy, steps, IntPtr.Zero));
-                        }
-                        return Read(job, overlaps);
+                            struct_size = Marshal.SizeOf(typeof(CoreNative.NestOptions)), solver = (int)solver, rotations = Rotations, order = (int)Order,
+                            use_holes = UseHoles ? 1 : 0, tidy = Tidy ? 1 : 0, exact_fit = ExactFit ? 1 : 0, seed = Seed, generations = Generations,
+                            placement = Placement, mutation = Mutation, population = Population, all_rotations = AllRotations ? 1 : 0, rounds = Rounds,
+                            starts = Starts, poles = Poles, compact = Compact, fit = Fit, threads = Threads, mirror = Mirror ? 1 : 0,
+                            layout_search = LayoutSearch ? 1 : 0, restarts = Restarts, seconds = Seconds, spacing = Spacing, margin = Margin
+                        };
+                        Require(job, CoreNative.on_nest_solve(job, ref options));
+                        return Read(job);
                     }
-                    finally
-                    {
-                        using (var ended = new ManualResetEvent(false))
-                            if (stopper.Dispose(ended)) ended.WaitOne();      // it must not use the job any more
-                    }
+                    finally { lock (_running) _job = null; }
                 }
             }
             finally { gate.Release(); }
         }
 
-        private int Steps(Solver solver) { return Rotations >= 0 ? Rotations : solver == Solver.Collision ? 0 : 4; }
-
-        private void Fill(CoreNative.JobHandle job, int turns)
+        // .NET also looks in places the core does not know; the core finds a library that is loaded.
+        private static void LoadEngine(Solver solver)
         {
-            double half = 0.5 * Math.Max(0, Spacing), edge = Math.Max(0, (Margin >= 0 ? Margin : Spacing) - half);
-            _all = AllSheets(half, edge);
-            foreach (int s in _used)
+            try
             {
-                double[][] rings = _all[s].Select((ring, i) => Offset(ring, edge, i == 0, false)).ToArray();
-                double[] xyz = Closed(rings, out int[] sizes);
-                Require(job, CoreNative.on_nest_add_sheet(job, 0, sizes.Length, sizes, xyz));
+                if (solver == Solver.Collision) NestPhysics.NestPhysicsWrapper.np_cancel();
+                if (solver == Solver.Constructive) NestConstructive.Native.nc_cancel();
             }
-            for (int p = 0; p < _parts.Count; p++)
-            {
-                Shape part = _parts[p];
-                double[][] rings = part.Rings.Select((ring, i) => Offset(ring, half, i > 0, true)).ToArray();
-                if (rings[0] == null) throw new InvalidOperationException("Part " + p + " has no usable outline.");
-                double[] xyz = Closed(rings.Where(r => r != null).ToArray(), out int[] sizes);    // a hole that closes is material
-                Require(job, CoreNative.on_nest_add_group(job, 0, sizes.Length, sizes, xyz, part.Copies, part.Rotations > 0 ? part.Rotations : turns, p));
-            }
+            catch (DllNotFoundException) { }        // the solve says what is missing
         }
 
-        // The sheets as given, then copies of those without a number.
-        private double[][][] AllSheets(double half, double edge)
+        private NestingResult Read(CoreNative.JobHandle job)
         {
-            int[] counts = _sheets.Select(s => s.Length).ToArray(), sizes = _sheets.SelectMany(s => s).Select(r => r.Length / 2).ToArray(), problem = new int[counts.Length];
-            double[] xy = _sheets.SelectMany(s => s).SelectMany(r => r).ToArray();
-            if (CoreNative.on_usable_sheets(counts.Length, counts, sizes, xy, edge, problem) < 1)
-                throw new InvalidOperationException("No sheet can be used: there is no room left inside the margin, or a hole cannot be grown by it.");
-            _notUsed = Enumerable.Range(0, problem.Length).Where(s => problem[s] != 0).ToArray();
-            _used = Enumerable.Range(0, problem.Length).Where(s => problem[s] == 0).ToArray();
-            int[] open = _open.Select((o, s) => o && problem[s] == 0 ? 1 : 0).ToArray();
-            if (!open.Contains(1)) return _sheets.ToArray();
-            double[] boxes = _parts.SelectMany(p => new[] { 0, 1 }.Select(k =>
-            {
-                double[] side = p.Rings[0].Where((_, i) => i % 2 == k).ToArray();
-                return side.Max() - side.Min() + 2 * half;
-            })).ToArray();
-            int[] copies = _parts.Select(p => p.Copies).ToArray(), from = null;
-            double[] moves = CoreNative.Buffer<double>(_sheets.Count + 100, 2, (max, room) => CoreNative.on_sheets_as_needed(counts.Length, counts, sizes, xy, open,
-                null, edge, copies.Length, boxes, copies, Order == PartOrder.Strict ? 1 : 0, max, from = new int[max], room));
-            if (moves == null) throw new InvalidOperationException("OpenNest core: unusable sheets");
-            _used = Enumerable.Range(0, moves.Length / 2).Where(i => problem[from[i]] == 0).ToArray();
-            return Enumerable.Range(0, moves.Length / 2).Select(i => _sheets[from[i]].Select(ring =>
-                ring.Select((v, k) => v + moves[2 * i + k % 2]).ToArray()).ToArray()).ToArray();
-        }
-
-        private void RunNfp(CoreNative.JobHandle job)
-        {
-            var settings = new CoreNative.NfpSettings
-            {
-                struct_size = Marshal.SizeOf(typeof(CoreNative.NfpSettings)),
-                rotations = Steps(Solver.NoFitPolygon) > 0 ? Steps(Solver.NoFitPolygon) : 4, placement = Placement, seed = Seed, mutation = Mutation, population = Population,
-                generations = Math.Max(1, Generations), attempts = 1, all_rotations = AllRotations ? 1 : 0, exact_nfp = 1, use_holes = UseHoles ? 1 : 0,
-                input_order = (int)Order, tidy = Tidy && Order == PartOrder.Off ? 3 : 0, rotation_limit = 360
-            };
-            Require(job, CoreNative.on_nest_solve_nfp(job, ref settings));
-        }
-
-        // Returns the number of overlaps the solver could not remove.
-        private int RunCollision(CoreNative.JobHandle job)
-        {
-            Require(job, CoreNative.on_nest_flatten(job, 0, out CoreNative.Flat f));
-            var settings = new NpParams
-            {
-                num_rotations = Rotations > 0 ? Rotations : 3600, seed = Seed, n_starts = Math.Max(1, Starts), iter_mode = 1, iter_budget = Math.Max(1, Rounds),
-                max_sheets = f.sheet_count, part_holes_mode = UseHoles ? 1 : 0, pole_max = Math.Max(0, Poles),
-                final_compact = Compact, fit_mode = Fit
-            };
-            int n = f.part_count;
-            double[] tx = new double[n], ty = new double[n], angle = new double[n];
-            var sheet = new int[n];
-            int code = NestPhysicsWrapper.np_nest(n, f.part_sizes, f.part_xy, f.part_rotations, f.sheet_count, f.sheet_sizes, f.sheet_xy,
-                f.sheet_hole_counts, f.sheet_hole_sizes, f.sheet_hole_xy, f.part_hole_counts, f.part_hole_sizes, f.part_hole_xy, ref settings,
-                tx, ty, angle, sheet, out int used);
-            if (code != 0) throw new InvalidOperationException("The solver could not use the outlines (code " + code + ").");
-            NestPhysicsWrapper.np_last_quality(out int overlaps, out _, out _, out _, out _);
-            Require(job, CoreNative.on_nest_set_result(job, 0, tx, ty, angle, sheet, used));
-            return overlaps;
-        }
-
-        private void RunConstructive(CoreNative.JobHandle job, int turns)
-        {
-            CoreNative.ConstructiveSettings settings = SolverSettings.Constructive(turns > 0 ? turns : 8, UseHoles, Mirror, turns == 0, (int)Order);
-            Native.Parameters parameters = SolverSettings.Constructive(settings, Seconds, Seed, Threads, LayoutSearch);
-            if (Restarts > 0) { parameters.restarts = Restarts; parameters.time_limit = 0; }
-            double left = parameters.time_limit;
-            do
-            {
-                Require(job, CoreNative.on_nest_constructive_run(job, 0, ref settings, out CoreNative.ConstructiveBatch run));
-                if (run.copy_count == 0) return;
-                var output = new Native.Placement[run.copy_count];
-                SolverSettings.SolveRun(run, parameters, output, ref left);
-                Require(job, CoreNative.on_nest_set_run(job, 0, Array.ConvertAll(output, p => p.tx), Array.ConvertAll(output, p => p.ty),
-                    Array.ConvertAll(output, p => p.angle), Array.ConvertAll(output, p => p.sheet), Array.ConvertAll(output, p => p.mirrored)));
-            } while (!_stop);
-        }
-
-        private NestingResult Read(CoreNative.JobHandle job, int overlaps)
-        {
+            Require(job, CoreNative.on_nest_verdict(job, out int overlaps, out _));
             int count = _parts.Sum(p => p.Copies);
-            int[] part = new int[count], sheet = new int[count];
+            int[] part = new int[count], copy = new int[count], on = new int[count], total = new int[3];
             var at = new CoreNative.Placement[count];
-            Require(job, CoreNative.on_nest_result(job, count, part, sheet, at));
-            int[] sheets = CoreNative.Buffer<int>(_used.Length, 2, (max, pairs) => CoreNative.on_nest_result_sheets(job, max, pairs));
-            var copies = new int[_parts.Count];
-            var placed = new NestedPart[count];
-            for (int i = 0; i < count; i++)
-                placed[i] = new NestedPart(part[i], copies[part[i]]++, sheet[i] < 0 ? -1 : _used[sheets[2 * sheet[i] + 1]], at[i]);
-            int shown = Math.Max(_sheets.Count, placed.Max(p => p.Sheet) + 1);
-            return new NestingResult(placed, overlaps, _parts.ToArray(), _all.Take(shown).ToArray(), _notUsed);
+            Require(job, CoreNative.on_nest_result_drawn(job, count, part, copy, on, at));
+            NestedPart[] placed = Enumerable.Range(0, count).Select(i => new NestedPart(part[i], copy[i], on[i], at[i])).ToArray();
+
+            Require(job, CoreNative.on_nest_sheets_drawn(job, total, null, null, null, null));
+            int[] rings = new int[total[0]], sizes = new int[total[1]], problem = new int[total[0]];
+            var xyz = new double[3 * total[2]];
+            Require(job, CoreNative.on_nest_sheets_drawn(job, total, rings, sizes, xyz, problem));
+            int ring = 0, point = 0;
+            double[] Next()
+            {
+                var xy = new double[2 * sizes[ring++]];
+                for (int i = 0; i < xy.Length; i += 2, point++) { xy[i] = xyz[3 * point]; xy[i + 1] = xyz[3 * point + 1]; }
+                return xy;
+            }
+            double[][][] sheets = rings.Select(n => Enumerable.Range(0, n).Select(_ => Next()).ToArray()).ToArray();
+            return new NestingResult(placed, overlaps, _parts.ToArray(), sheets, Enumerable.Range(0, problem.Length).Where(s => problem[s] != 0).ToArray());
         }
 
         private static int Require(CoreNative.JobHandle job, int code)
@@ -292,25 +194,11 @@ namespace OpenNestCore
             }).ToArray();
         }
 
-        // Null when nothing is left. Parts get round corners, sheets sharp ones.
-        private static double[] Offset(double[] ring, double distance, bool shrink, bool part)
-        {
-            if (distance <= 0) return ring;
-            int n = ring.Length / 2, inward = shrink ? 1 : 0;
-            double[] result = CoreNative.Buffer<double>(4 * n + 64, 2, (max, xy) => part
-                ? CoreNative.on_clearance_ring(n, ring, distance, inward, 0, max, xy)
-                : CoreNative.on_offset_ring(n, ring, distance, inward, 0, max, xy));
-            return result == null || result.Length < 6 ? null : result;
-        }
+        private static int[] Sizes(double[][] rings) { return rings.Select(r => r.Length / 2).ToArray(); }
 
-        // A job takes x, y, z with the first point again at the end.
-        private static double[] Closed(double[][] rings, out int[] sizes)
+        private static double[] Flat(double[][] rings)
         {
-            sizes = rings.Select(r => r.Length / 2 + 1).ToArray();
-            var xyz = new List<double>();
-            foreach (double[] ring in rings)
-                for (int i = 0; i <= ring.Length; i += 2) xyz.AddRange(new[] { ring[i % ring.Length], ring[(i + 1) % ring.Length], 0.0 });
-            return xyz.ToArray();
+            return rings.SelectMany(r => Enumerable.Range(0, r.Length / 2).SelectMany(i => new[] { r[2 * i], r[2 * i + 1], 0.0 })).ToArray();
         }
     }
 

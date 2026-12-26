@@ -168,8 +168,8 @@ namespace opennest_2
 
         private volatile bool _fitting;
         // BACKGROUND THREAD, after SetResult of a batch of OpenNestCollision or OpenNestConstructive: parts left out, or
-        // more sheets than their area asks for, and the search of OpenNest2 is tried as well (NestJob.ExactFit). It gets
-        // a tenth of the time the solver took for the batch, between 0.25 and 3 seconds. True when its layout was taken.
+        // more sheets than their area asks for, and the search of OpenNest2 is tried as well (NestJob.ExactFit). A
+        // fixed amount of work ends it, so the same seed gives the same layout. True when its layout was taken.
         // inputOrder (0 off, 1 loose, 2 strict) is kept by that search. Not called by a run that fills one sheet only.
         protected bool ExactFit(int batch, int rotations, int seed, bool useHoles, double solverSeconds, int inputOrder)
         {
@@ -178,7 +178,7 @@ namespace opennest_2
             try
             {
                 if (_stop) return false;                    // Stop came between the two lines above
-                return _job.ExactFit(batch, rotations, seed, useHoles, SolverSettings.ExactFitSeconds(solverSeconds), inputOrder);
+                return _job.ExactFit(batch, rotations, seed, useHoles, CoreNative.on_exact_fit_seconds(solverSeconds), inputOrder);
             }
             finally { _fitting = false; }
         }
