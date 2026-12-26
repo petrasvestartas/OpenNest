@@ -87,7 +87,6 @@ on_nest_options default_options(int solver) {
     o.generations = 10; o.placement = 1; o.mutation = 10; o.population = 10; o.all_rotations = 1;
     o.rounds = 4000; o.starts = 1; o.compact = 1;
     o.threads = 2; o.layout_search = 1;
-    o.seconds = 10;
     o.margin = -1;
     o.fewer_sheets = 1;
     return o;
@@ -253,7 +252,10 @@ bool NestJob::few_parts_settings(const on_nest_options& o, FewPartsSettings& set
     return true;
 }
 
-void NestJob::solve_once(const on_nest_options& o) {
+void NestJob::solve_once(const on_nest_options& options) {
+    on_nest_options o = options;
+    const bool typed = o.seconds > 0;         // then the search after Constructive has to stay within it
+    if (!typed) o.seconds = 10;
     // nothing of a solve before
     engine_results.clear();
     flats.clear();
@@ -304,7 +306,7 @@ void NestJob::solve_once(const on_nest_options& o) {
         std::vector<Instance> parts;
         if (!search) once(0);
         else if (o.solver == ON_SOLVER_CONSTRUCTIVE) {
-            few.search.seconds = o.restarts > 0 ? 0 : std::max(1.0, o.seconds);
+            few.search.seconds = o.restarts > 0 || !typed ? 0 : std::max(1.0, o.seconds);
             parts = solve_few_parts(b, once, few);
         } else {
             const std::vector<Instance> made = once(0);

@@ -273,7 +273,7 @@ def few_parts(lib):
             check(f"{case}: turned as allowed", not steps or all(abs(t * 2 / math.pi - round(t * 2 / math.pi)) < 1e-6 for t in turned))
             if seed == 1:
                 check(f"{case}: the same layout again", nest()[0].result() == job.result())
-        # the search is part of a time limit
+        # a given time limit holds for the search too
         limit = {"restarts": 0, "seconds": 4} if solver == 2 else {"time_limit": 4, "generations": 100000}
         if solver != 1:
             job, left, took = nest(**limit)

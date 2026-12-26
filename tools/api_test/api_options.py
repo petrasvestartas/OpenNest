@@ -106,7 +106,7 @@ OPTIONS = [
     row(K, "Extra angles", "Parts drawn at an angle also stand upright; Grasshopper, Rhino: a part that fits in no other way is tilted", "trap",
         "Off in Python and MCP. C++ and C#: on when Rotations is 0. Rhino command: only with Rotations 0.", c="on_constructive_settings.extra_angles", cpp="~rotations = 0", cs="~Rotations = 0", py="align_rotations=False", gh="extra_angles=1", rhino="s_conExtraAngles=true"),
     row(K, "Seconds", "Time limit, all of it is used, also for a small job. Python: 0 = none. MCP 1 to 600, the others at least 1.", "harmless",
-        "MCP: 20 s for every solver.", c="NcParams.time_limit", cpp="seconds=10", cs="Seconds=10", py="time_budget_secs=10.0", gh="Seconds=10", rhino="s_conSeconds=10", mcp="time_limit=20"),
+        "MCP: 20 s for every solver. C, C++ and C#: 0 = 10 seconds and Fewer sheets on top; above 0 a limit for both.", c="NcParams.time_limit", cpp="seconds=0", cs="Seconds=0", py="time_budget_secs=10.0", gh="Seconds=10", rhino="s_conSeconds=10", mcp="time_limit=20"),
     row(K, "Constructions", "Per thread. 0 = until the time is over. Above 0 C++ and C# have no time limit; Python then needs time_budget_secs = 0 for that, and has 4 where both are 0. "
         "Without a time limit and with one thread the same seed gives the same layout.", "intended",
         "For scripts and tests. MCP has 4, which ends only jobs with an order before the time.", c="NcParams.restarts", cpp="restarts=0", cs="Restarts=0", py="restarts=0"),
@@ -138,7 +138,7 @@ OPTIONS = [
     row("all", "Exact fit", "Also search for parts that fill a sheet exactly. C++ and C#: always with NFP.", "intended", GRASSHOPPER + " Not in the simple C++ structs.",
         c="~NfpOptions.exactFit, on_nest_exact_fit", cpp="exact_fit=true", cs="ExactFit=true", py="exact_fit=True"),
     row("all", "Fewer sheets", "Up to about 13 parts a sheet, equal sheets: after the solve a search over which parts share a sheet", "intended",
-        "Up to 15 s more, ends by work. Off with an input order. Turns parts only as far as Rotations allows: 0 gains most. Not in Grasshopper, the Rhino command and Python yet.",
+        "Typically 15, at most 50 s more, ends by work. Off with an input order. Turns parts only as far as Rotations allows: 0 gains most. Not in Grasshopper, the Rhino command and Python yet.",
         c="on_nest_options.fewer_sheets", cpp="fewer_sheets=true", cs="FewerSheets=true"),
     row(N + ", " + P, "Time limit", "Seconds, 0 = none", "intended", "The rounds are the limit, so that a seed gives the same layout; every interface can stop a solve. C++ and C#: for NFP only, all attempts together. MCP must answer in time.",
         c="~NfpParams.timeBudgetSecs, NpParams.time_budget_secs, on_nest_options.time_limit", cpp="time_limit=0", cs="TimeLimit=0", py="time_budget_secs=0.0", mcp="time_limit=20"),

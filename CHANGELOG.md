@@ -29,7 +29,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `on_nest_options.sheet_order` 1 (`AnySheetOrder` in C#, `any_sheet_order` in C++): the sheets may be used in any order, so OpenNest2 also tries
   the largest first. Off by default: the sheets are filled in the given order.
 - Jobs with few parts per sheet (up to about 13, equal sheets) need fewer sheets: after any of the three solvers `on_nest_solve` searches which
-  parts share a sheet and turns them edge against edge. It takes up to 15 seconds more, ends by work, and gains most with Rotations 0.
+  parts share a sheet and turns them edge against edge. It takes typically 15, at most about 50 seconds more, ends by work, and gains most with Rotations 0.
+  `seconds` 0 is the default of Constructive now: 10 seconds, the search comes on top. A time that is given holds for both.
   `on_nest_options.fewer_sheets` 0 (`FewerSheets` in C#, `fewer_sheets` in C++) leaves it out (core version 21).
 - OpenNestCollision and OpenNestConstructive: the short OpenNest2 search after them is also taken when it leaves a larger rest with the same sheet
   area. About one Collision layout in four gets a larger rest.

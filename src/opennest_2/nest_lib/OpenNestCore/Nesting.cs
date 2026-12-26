@@ -46,15 +46,16 @@ namespace OpenNestCore
         public int Seed = 1;
         // How long: generations for NoFitPolygon, rounds for Collision (below 500 = a quick look), seconds and threads for Constructive.
         public int Generations = 10, Rounds = 4000;
-        public double Seconds = 10;
+        // Seconds: 0 = 10; above 0 it is a limit for FewerSheets too.
+        public double Seconds = 0;
         public int Threads = 2;
         // Constructive only: parts may be turned over.
         public bool Mirror;
         // When parts are left out, or more sheets are used than their area asks for, Collision and Constructive also try the
         // search of NoFitPolygon. That one always looks for parts that fill a sheet exactly.
         public bool ExactFit = true;
-        // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, up to 15 seconds more.
-        // Within Seconds of Constructive and TimeLimit.
+        // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 15 seconds more, at most 50.
+        // Within Seconds of Constructive, when set, and within TimeLimit.
         public bool FewerSheets = true;
 
         // The other options of the Grasshopper components, with the same meaning.

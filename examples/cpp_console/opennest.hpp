@@ -650,7 +650,7 @@ public:
     int    seed = 1;
     int    generations = 10;            // nfp
     int    rounds = 4000;               // collision, below 500 = a quick look
-    double seconds = 10;                // constructive, at least 1
+    double seconds = 0;                 // constructive, 0 = 10, at least 1; above 0 a limit for fewer_sheets too
     int    threads = 2;                 // constructive
     bool   mirror = false;              // constructive: parts may be turned over
     bool   exact_fit = true;            // collision, constructive: also try the search of nfp when parts or sheets are left over
@@ -660,7 +660,7 @@ public:
     // nfp: complete searches from different orders of the parts, the best layout is kept. 0 = 3, and 1 for more than 1000 copies
     int    attempts = 0;
     double time_limit = 0;              // nfp: seconds for all attempts, 0 = none
-    // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, up to 15 seconds more
+    // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 15 seconds more, at most 50
     bool   fewer_sheets = true;
     bool   any_sheet_order = false;     // nfp: the largest sheets first are tried as well. false: in the order they were added
     int    starts = 1, poles = 0;       // collision: runs with other seeds; inscribed circles per part, 0 = 48
