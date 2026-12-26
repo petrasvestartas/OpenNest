@@ -22,7 +22,7 @@ struct DrawingChain {
     std::vector<int> pieces;                // of the result; ~i = piece i the other way round
 };
 
-enum DrawingMarkKind { MARK_DOUBLE = 0, MARK_MERGED = 1, MARK_CLOSED = 2, MARK_OPEN = 3, MARK_CROSSING = 4, MARK_BRANCH = 5 };
+enum DrawingMarkKind { MARK_DOUBLE = 0, MARK_MERGED = 1, MARK_CLOSED = 2, MARK_OPEN = 3, MARK_CROSSING = 4, MARK_BRANCH = 5, MARK_PAPER = 6 };
 struct DrawingMark { int kind = 0; Pt at; };
 
 struct Drawing {

@@ -563,6 +563,22 @@ private:
         close();
     }
 
+    // One rectangle holds every other closed chain and has parts in its holes: maybe the border of the paper. Only a question.
+    void ask_paper(const std::vector<int>& order, const std::vector<int>& depth) {
+        int outer = -1, within = 0;
+        for (int l : order) {
+            if (depth[l] >= 2) within++;
+            if (crossing_[l] || depth[l] > 0) continue;
+            if (outer >= 0) return;
+            outer = l;
+        }
+        if (outer < 0 || within == 0) return;
+        const std::vector<Pt>& r = loops_[outer];
+        const Box box = box_of(r);
+        const double area = std::fabs(ring_area({static_cast<int>(r.size()) - 1, &r[0].x})), all = (box.x1 - box.x0) * (box.y1 - box.y0);
+        if (area > 0.999 * all) mark(MARK_PAPER, r[0]);
+    }
+
     void sort() {
         static_assert(sizeof(Pt) == 2 * sizeof(double), "points are read as x, y");
         std::vector<int> order(loops_.size()), place(loops_.size(), -1), depth(loops_.size(), 0);
@@ -594,6 +610,7 @@ private:
             else if (!crossing_[l]) chain.outline = place[l];
             out_.chains.push_back(chain);
         }
+        ask_paper(order, depth);
         for (const std::vector<int>& pieces : open_) {
             const std::vector<Pt> line = line_of(pieces);
             const int in = around(line, order.size());

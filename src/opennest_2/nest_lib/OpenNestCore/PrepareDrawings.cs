@@ -9,9 +9,10 @@ namespace OpenNestCore
     public sealed partial class Prepare
     {
         private const string FLATTENED = "curve at another height or not flat, seen from above";
+        private const string PAPER = "One outline surrounds everything: is it the paper?";
         private const int REPAIRED = 3;                     // the first marks are done, the others need a look
-        private static readonly string[] MARK_TEXTS = { "double line removed", "lines on each other, joined to one", "gap closed", "open end, the gap is too wide", "outlines or lines cross", "more than two lines meet", FLATTENED };
-        private static readonly string[] MARK_LABELS = { "double", "joined", "gap closed", "open", "crossing", "branch", "height" };
+        private static readonly string[] MARK_TEXTS = { "double line removed", "lines on each other, joined to one", "gap closed", "open end, the gap is too wide", "outlines or lines cross", "more than two lines meet", PAPER, FLATTENED };
+        private static readonly string[] MARK_LABELS = { "double", "joined", "gap closed", "open", "crossing", "branch", "paper?", "height" };
 
         // The marks as labels in the model, short so that they do not hide the place.
         public IEnumerable<TextDot> Labels() => Marks.Select(m => new TextDot(MARK_LABELS[Array.IndexOf(MARK_TEXTS, m.Value)], m.Key));

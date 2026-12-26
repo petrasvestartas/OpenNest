@@ -595,7 +595,8 @@ ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
 //                           and plus 8 when it was made longer, shorter or was divided: a line or an arc
 //             out_sources   the piece it comes from, -1 = a line that closes a gap
 //             out_xy6       start, middle and end in the direction of the chain
-// Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5 more than two lines at a point
+// Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5 more than two lines at a point,
+//                           6 one rectangle holds everything, with parts in holes of it: the paper?
 //             out_places    x, y
 ON_API int on_drawing_result(const on_drawing* drawing, int* out_roles, int* out_outlines, int* out_sizes, int* out_kinds, int* out_sources,
                              double* out_xy6, int* out_marks, double* out_places);

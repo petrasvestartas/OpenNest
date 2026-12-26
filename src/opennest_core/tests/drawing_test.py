@@ -20,7 +20,7 @@ lib.on_drawing_create.restype = P
 lib.on_drawing_create.argtypes = [C.c_int, P, P, P, P, C.c_double, C.c_double]
 lib.on_drawing_destroy.argtypes, lib.on_drawing_counts.argtypes, lib.on_drawing_result.argtypes = [P], [P, P], [P] * 9
 OUTLINE, HOLE, ENGRAVING, OPEN, CROSSING = range(5)
-DOUBLE, MERGED, CLOSED, LOOSE_END, CROSS, BRANCH = range(6)
+DOUBLE, MERGED, CLOSED, LOOSE_END, CROSS, BRANCH, PAPER = range(7)
 bad = 0
 
 
@@ -234,6 +234,14 @@ def known_cases():
     check("an arc that leaves its part twice", roles(c) == [OUTLINE, ENGRAVING, OPEN, OPEN] and max(far) < 50.02 and count(m, CROSS) == 2, (roles(c), far, m))
     c, m = run(square(0, 0, 100) + square(60, 40, 20) + [line((10, 50), (90, 50)), line((0, 20), (100, 20))])
     check("engravings that stay whole", roles(c) == [OUTLINE, HOLE, ENGRAVING, ENGRAVING] and not count(m, CROSS), (roles(c), m))
+    plate = square(100, 100, 50) + [hole(125, 125, 5, 20)]
+    c, m = run(square(0, 0, 300) + plate)
+    check("a border of the paper", roles(c) == [OUTLINE, OUTLINE, HOLE] and [x[0] for x in m] == [PAPER], (roles(c), m))
+    for name, more in (("a plate with holes", plate[:4]), ("a part beside the border", plate + square(400, 0, 50))):
+        c, m = run(square(0, 0, 300) + more)
+        check(name + " is no paper", not count(m, PAPER), (roles(c), m))
+    c, m = run([hole(125, 125, 150, 21)] + plate)
+    check("a round frame is no paper", not count(m, PAPER), (roles(c), m))
     check("nothing", run([]) == ([], []))
     check("a dot", run([line((0, 0), (0, 0))]) == ([], []))
     check("not a number", run([line((0, 0), (math.nan, 0))]) is None)
