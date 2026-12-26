@@ -956,6 +956,10 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         }
         shapes[g].rotations = groups[g].rotations > 0 ? groups[g].rotations : std::max(0, rotations);
     }
+    // parts left out may also go to sheets that are still free; those stay hidden if they remain empty
+    const bool one = batches <= 1 && settings.free_sheets && std::any_of(instances.begin(), instances.end(), [](const Instance& i) { return i.sheet < 0; });
+    for (int s = 0; one && s < static_cast<int>(sheets_of_batch(0).size()); s++)
+        if (std::none_of(used.begin(), used.end(), [&](const SheetRef& u) { return u.index == s; })) used.push_back({0, s, 0});
     // the sheets of the result, each from its lowest corner
     std::vector<TidySheet> on(used.size());
     std::vector<Point3> corner(used.size());
@@ -968,6 +972,7 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
             if (distance(ring.front(), ring.back()) >= CLOSED) { xy.push_back(ring.back().x - corner[u].x); xy.push_back(ring.back().y - corner[u].y); }
             on[u].rings.push_back(std::move(xy));
         }
+        on[u].batch = used[u].batch;
         const Point3 move = batch_move(used[u].batch);
         corner[u].x += move.x;
         corner[u].y += move.y;
@@ -977,6 +982,7 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         const Instance& i = instances[k];
         TidyCopy& c = copies[k];
         c.group = i.group;
+        c.batch = groups[i.group].batch;
         c.sheet = i.sheet >= 0 && i.sheet < static_cast<int>(used.size()) ? i.sheet : -1;
         if (c.sheet < 0) continue;
         const Point3& first = groups[i.group].rings[0][0];
@@ -991,10 +997,21 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
     const TidyReport report = stop_requested ? TidyReport{} : tidy_layout(shapes, on, copies, with_stop);
     for (size_t k = 0; k < copies.size(); k++) {
         const TidyCopy &c = copies[k], &b = before[k];
-        if (c.sheet < 0 || (c.angle == b.angle && c.tx == b.tx && c.ty == b.ty)) continue;
+        if (c.sheet < 0 || (c.sheet == b.sheet && c.angle == b.angle && c.tx == b.tx && c.ty == b.ty)) continue;
         Instance& i = instances[k];
         const Point3& first = groups[i.group].rings[0][0];
-        i.at = turn_about_first(first, c.angle, c.mirrored, c.tx + corner[c.sheet].x, c.ty + corner[c.sheet].y, i.at.tz + first.z);
+        const double z = c.sheet == b.sheet ? i.at.tz + first.z : corner[c.sheet].z;
+        i.at = turn_about_first(first, c.angle, c.mirrored, c.tx + corner[c.sheet].x, c.ty + corner[c.sheet].y, z);
+        i.sheet = c.sheet;
+    }
+    // last sheets that stayed empty or gave all their parts away are not used any more
+    const auto in_use = [&](int u) { return std::any_of(instances.begin(), instances.end(), [&](const Instance& i) { return i.sheet == u; }); };
+    const auto was_used = [&](int u) { return one || std::any_of(before.begin(), before.end(), [&](const TidyCopy& c) { return c.sheet == u; }); };
+    for (int u = static_cast<int>(used.size()) - 1; u > 0; u--) {
+        const bool last = u + 1 == static_cast<int>(used.size()) || used[u + 1].batch != used[u].batch;
+        if (!last || in_use(u) || !was_used(u)) continue;
+        used.erase(used.begin() + u);
+        for (Instance& i : instances) if (i.sheet > u) i.sheet--;
     }
     return report;
 }

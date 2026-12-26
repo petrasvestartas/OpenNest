@@ -352,6 +352,93 @@ def jobs():
     check(code == 0 and same, f"stopped job: the finish moves nothing (code {code})")
 
 
+def free_places():
+    """on_nest_tidy with free places filled (reserved 2, 4, 6, 14): parts go to other sheets, the sheet with the rest is closed up."""
+    big, part, small = [rect(1000, 600)], [rect(400, 300)], [rect(200, 150)]
+
+    def finish(sheets, groups, copies, mode, turns=4):
+        """copies: (sheet, x, y), sheet -1 = left out. Returns the placed parts before and after, and what is wrong."""
+        job, flat = Job(sheets, groups), (C.c_void_p * 16)()
+        assert lib.on_nest_flatten(job.p, 0, flat) >= 0
+        sheet, tx, ty = zip(*copies)
+        assert lib.on_nest_set_result(job.p, 0, dbls(tx), dbls(ty), dbls([0.0] * len(tx)), ints(sheet), max(sheet) + 1) >= 0
+        lib.on_nest_assemble(job.p)
+        read = lambda: [(g, s, p, a) for g, s, p, a in job.polygons()]
+        a = read()
+        settings = Tidy(C.sizeof(Tidy), 0, 1, mode, 0.0, 0.0, 0.0, 0.0)
+        assert lib.on_nest_tidy(job.p, C.byref(settings), turns, None) >= 0
+        b, pairs = read(), ints([0] * (2 * len(sheets) + 2))
+        lib.on_nest_result_sheets.restype = C.c_int
+        used = lib.on_nest_result_sheets(job.p, len(sheets), pairs)
+        wrong = ""
+        for s in range(used):
+            on, area = [p for _, t, p, _ in b if t == s], Polygon(sheets[pairs[2 * s + 1]][0], sheets[pairs[2 * s + 1]][1:])
+            if any(not area.buffer(0.01).covers(p) for p in on):
+                wrong = "a part leaves its sheet"
+            if any(overlap(p, q) > 0.05 for i, p in enumerate(on) for q in on[:i]):
+                wrong = "parts overlap"
+        if [p[0] for p in a] != [p[0] for p in b] or any(abs(p[3] / 90 - round(p[3] / 90)) > 1e-6 for p in b):
+            wrong = "groups or angles"
+        return a, b, used, wrong
+    on = lambda parts: [p[1] for p in parts]
+
+    # a free corner on the first sheet and one part alone on the second
+    groups, copies = [(part, 3, 0), (small, 3, 0)], [(0, 0, 0), (0, 400, 0), (0, 0, 300), (0, 800, 0), (0, 800, 150), (1, 300, 200)]
+    a, b, used, wrong = finish([big, big], groups, copies, 6)
+    check(not wrong and used == 1 and on(b) == [0] * 6, f"free places: the part alone on the last sheet goes to the first, sheets {on(b)}, {used} used {wrong}")
+    a, b, used, wrong = finish([big, big], groups, copies, 0)
+    check(not wrong and used == 2 and on(b) == on(a), f"free places not wanted: no part changes its sheet {wrong}")
+    a, b, used, wrong = finish([big, big], groups, copies, 2)
+    check(not wrong and used == 2 and on(b) == on(a), f"strict order: no part changes its sheet {wrong}")
+    # the sheet with the rest is the first one
+    first = [(1, 0, 0), (1, 400, 0), (1, 0, 300), (1, 800, 0), (1, 800, 150), (0, 300, 200)]
+    a, b, used, wrong = finish([big, big], groups, first, 4)
+    check(not wrong and on(b) == on(a), f"loose order: nothing goes to a later sheet {wrong}")
+    a, b, used, wrong = finish([big, big], groups, first, 6)
+    check(not wrong and used == 1 and on(b) == [0] * 6, f"free places: equal sheets close up when the first gets empty, sheets {on(b)}, {used} used {wrong}")
+    a, b, used, wrong = finish([[rect(500, 400)], big], groups, first, 6)
+    check(not wrong and set(on(b)) == {1} and used == 2, f"free places: of different sheets the empty one stays in its place {wrong}")
+    # a part that would fit only turned, with and without leave to turn
+    tight = [([rect(1000, 500)], 1, 0), ([rect(90, 900)], 1, 0)]
+    a, b, used, wrong = finish([big, [rect(1000, 1000)]], tight, [(0, 0, 0), (1, 0, 0)], 6)
+    check(not wrong and used == 1, f"free places: a part is turned to fit {wrong}")
+    a, b, used, wrong = finish([big, [rect(1000, 1000)]], [tight[0], ([rect(90, 900)], 1, 1)], [(0, 0, 0), (1, 0, 0)], 6)
+    check(not wrong and used == 2 and on(b) == [0, 1], f"free places: a part that may not turn stays {wrong}")
+    # parts left out
+    out = [(0, 0, 0), (0, 400, 0), (-1, 0, 0), (0, 800, 0), (-1, 0, 0), (-1, 0, 0)]
+    a, b, used, wrong = finish([big], groups, out, 6)
+    check(not wrong and on(b) == [0] * 6, f"free places: parts left out find a place {on(b)} {wrong}")
+    many = [(part, 6, 0)]
+    left = [(0, 0, 0), (0, 400, 0), (0, 0, 300), (0, 400, 300), (-1, 0, 0), (-1, 0, 0)]
+    got = {mode: finish([big, big, big], many, left, mode) for mode in (2, 6, 14)}
+    check(not any(g[3] for g in got.values()) and [on(got[m][1]).count(-1) for m in (2, 6, 14)] == [2, 2, 0] and got[14][2] == 2,
+          f"free places: a free sheet is opened for parts left out only when wanted, sheets used {[g[2] for g in got.values()]}")
+    # closing up one sheet behind a straight cut
+    a, b, used, wrong = finish([[rect(3000, 600)]], [(part, 5, 0)], [(0, 0, 0), (0, 400, 0), (0, 0, 300), (0, 800, 0), (0, 1500, 0)], 2)
+    length = lambda parts: max(p[2].bounds[2] for p in parts) - min(p[2].bounds[0] for p in parts)
+    check(not wrong and length(b) < 1201, f"free places: the front part goes back, length {length(a):.0f} -> {length(b):.0f} {wrong}")
+    # random layouts never get worse
+    rnd, worse = random.Random(5), []
+    for case in range(12):
+        shapes_ = [([rect(rnd.randint(80, 300), rnd.randint(60, 250))], rnd.randint(1, 4), 0) for _ in range(5)] + \
+                  [([[(0, 0), (rnd.randint(100, 300), 0), (0, rnd.randint(100, 300))]], rnd.randint(1, 4), 0) for _ in range(3)]
+        spots, x, y, row, s = [], 0, 0, 0, 0
+        for rings, n, _ in shapes_:
+            w, h = max(p[0] for p in rings[0]), max(p[1] for p in rings[0])
+            for _ in range(n):
+                if x + w > 1000: x, y, row = 0, y + row, 0
+                if y + h > 600: s, x, y, row = s + 1, 0, 0, 0
+                spots.append((s if rnd.random() > 0.1 else -1, x, y))
+                x, row = x + w + 5, max(row, h + 5)
+        for mode in (2, 4, 6, 14):
+            a, b, used, wrong = finish([big] * 8, shapes_, spots, mode)
+            before, after = on(a), on(b)
+            if wrong or after.count(-1) > before.count(-1) or (mode < 14 and max(after) > max(before)) or \
+               (mode == 2 and after != before) or (mode == 4 and any(q > p >= 0 for p, q in zip(before, after))):
+                worse.append((case, mode, wrong))
+    check(not worse, f"free places: 48 random layouts are valid, use no more sheets and keep the order {worse}")
+
+
 class NfpParams(C.Structure):
     _fields_ = [(n, C.c_int) for n in "placementType rotations mutationRate populationSize seed".split()] + \
                [(n, D) for n in "curveTolerance clipperScale spacing sheetSpacing rotationLimit".split()] + \
@@ -1306,6 +1393,7 @@ def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
     direct()
     jobs()
+    free_places()
     sheet_holes(engines)
     long_parts()
     rotation_limits()

@@ -4,7 +4,8 @@
 
 // Makes a finished layout tidy: loose parts are taken out and put back where they touch other parts and the sheet
 // edge along the greatest length, alone or two equal parts as one block (two right triangles as a rectangle).
-// No part leaves the box around the parts of its sheet, so sheets and used length stay as they are.
+// No part leaves the box around the parts of its sheet, so sheets and used length stay as they are. With
+// TidySettings::fill they may only get less: parts go into free places of other sheets.
 namespace on_core {
 
 struct TidyGroup {
@@ -17,10 +18,21 @@ struct TidyCopy {
     int group = 0, sheet = -1;                // sheet < 0: not placed, left alone
     bool mirrored = false;
     double angle = 0, tx = 0, ty = 0;         // radians
+    int batch = 0;                            // it may only go to sheets of its batch
 };
 
 struct TidySheet {
     std::vector<std::vector<double>> rings;   // outer ring first, then holes
+    int batch = 0;
+};
+
+// Which free places the finish may fill at its end. The sheet that keeps the largest rest gives its parts to the others
+// and is closed up behind a straight cut; parts left out are placed where they fit.
+enum class TidyFill {
+    none,       // sheets and used length stay
+    own,        // no part changes its sheet (strict order of parts): the sheet with the rest is closed up only
+    earlier,    // parts go to earlier sheets only (loose order)
+    any
 };
 
 struct TidySettings {
@@ -30,6 +42,8 @@ struct TidySettings {
     int passes = 0;          // rounds over all parts; 0 = 3
     bool pairs = true;       // also move two equal parts as one block
     bool solid_parts = false;   // parts count as filled: no copy is put into a hole of another part
+    TidyFill fill = TidyFill::none;
+    bool free_sheets = false;   // NestJob::tidy only: parts left out may also go to sheets nothing lies on
     double work = 0;         // limit of the geometry work over all sheets, about the number of edge pairs looked at;
                              // 0 = 4e6, some tenths of a second. It decides when the finish ends, so the same input
                              // gives the same output.
@@ -43,7 +57,7 @@ struct TidyReport {
     int moved = 0, paired = 0;                      // copies that were moved; of them, copies moved as blocks of two
 };
 
-// Changes angle, tx and ty of the copies it moves. The same input gives the same output.
+// Changes angle, tx and ty of the copies it moves, with `fill` also their sheet. The same input gives the same output.
 TidyReport tidy_layout(const std::vector<TidyGroup>& groups, const std::vector<TidySheet>& sheets,
                        std::vector<TidyCopy>& copies, const TidySettings& settings);
 

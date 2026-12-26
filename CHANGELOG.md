@@ -10,6 +10,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - OpenNest2 and Constructive need about half the time on many jobs, most with curved or finely drawn parts. Same rules for the parts;
   layouts can differ slightly. Jobs of simple parts take as long as before.
+- The finish of OpenNest1 and OpenNest2 without an order of the parts, OpenNestCollision and OpenNestConstructive now fills free places: parts of the
+  sheet with the largest rest and parts left out go where they fit on other sheets, and that sheet is closed up behind a straight cut. No layout
+  needs more material than before. With a loose order parts only go to earlier sheets, with a strict order none changes its sheet.
+  C API: `on_tidy_settings.reserved`, values 2, 4, 6 and 8 (core version 15).
 - OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (23 public jobs, 6 runs each; strips gain most, no sheet was
   saved). Not with the placements box and squeeze and not with a strict order of parts: there nothing changes. The same seed gives another layout
   than before.
