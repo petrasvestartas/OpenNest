@@ -91,7 +91,9 @@ def tests(full, base):
                      [*PY, "tools/api_test/same_layout_test.py", nfp, physics, constructive],
                      *([[*PY, "tools/api_test/examples_test.py", nfp, physics, constructive, spectral]] if full else [])], \
         api + (["spectral"] if full else []), [".NET SDK", "shapely"]
-    yield "plug-in, older callers and files", [[*PY, "tools/plugin_test/plugin_test.py", nfp, physics, constructive, *quick]], \
+    dotnet = os.environ.get("DOTNET_ROOT") and str(Path(os.environ["DOTNET_ROOT"], "dotnet" + EXE)) or "dotnet"
+    yield "plug-in, older callers and files", [[*PY, "tools/plugin_test/plugin_test.py", nfp, physics, constructive, *quick],
+                                               [dotnet, "run", "-c", "Release", "--project", "tools/gh2_test/gh2_test.csproj"]], \
         api, [".NET SDK", "cc"]
     validation = ROOT / "tools" / "validation"
     if validation.exists():
