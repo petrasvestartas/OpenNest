@@ -1,4 +1,5 @@
 #include "nest_job.h"
+#include "attempts.h"
 #include "clearance.h"
 
 #include <algorithm>
@@ -209,6 +210,12 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
     instances.insert(instances.end(), best.begin(), best.end());
 }
 
+LayoutValue NestJob::value(int batch, const std::vector<Instance>& parts) const {
+    std::vector<const SheetEntry*> own;
+    for (int s : sheets_of_batch(batch)) own.push_back(&sheets[s]);
+    return layout_value(parts, groups, own, batch_move(batch));
+}
+
 // One batch through the NFP engine: an entry per copy, group after group, on the sheets of the batch as numbered there.
 std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds, int work) {
     NfpRun run;
@@ -323,40 +330,19 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
     if (stop_requested) return false;
     EngineResult& r = engine_results[batch];
     const auto [left, used_now] = left_and_used(r.parts);
-    const auto area = [](const std::vector<Point3>& ring) {
-        double twice = 0.0;
-        for (size_t k = 0; k + 1 < ring.size(); k++) twice += ring[k].x * ring[k + 1].y - ring[k + 1].x * ring[k].y;
-        return std::fabs(0.5 * twice);
-    };
-    const std::vector<int> own = sheets_of_batch(batch);
-    std::vector<double> room;
-    for (int s : own) {
-        double a = area(sheets[s].rings[0]);
-        for (size_t h = 1; h < sheets[s].rings.size(); h++) a -= area(sheets[s].rings[h]);
-        room.push_back(a);
-    }
-    // Sheets of different size count by their area: a few offcuts are better than one more full sheet.
-    const auto material = [&](const std::vector<Instance>& parts) {
-        std::vector<char> on(room.size(), 0);
-        double sum = 0.0;
-        for (const Instance& i : parts)
-            if (i.sheet >= 0 && i.sheet < static_cast<int>(on.size()) && !on[i.sheet]) { on[i.sheet] = 1; sum += room[i.sheet]; }
-        return sum;
-    };
-    const double material_now = material(r.parts);
     int needed = 0;                                 // the fewest sheets whose area holds the parts
     if (left == 0) {
         double parts_area = 0.0;
-        for (const Instance& i : r.parts) parts_area += area(groups[i.group].rings[0]);
-        std::vector<double> largest = room;
+        for (const Instance& i : r.parts) parts_area += ring_area(groups[i.group].rings[0]);
+        std::vector<double> largest;
+        for (int s : sheets_of_batch(batch)) largest.push_back(net_area(sheets[s]));
         std::sort(largest.rbegin(), largest.rend());
         for (double sum = 0.0; needed < static_cast<int>(largest.size()) && sum < parts_area; needed++) sum += largest[needed];
         if (used_now <= needed) return false;
     }
     // The classic search, as up to 2.110: these few generations are there to place the parts that are left.
     std::vector<Instance> other = nfp_batch(batch, settings, false, seconds, seconds > 0 ? EXACT_FIT_WORK : 0);
-    const int left_b = left_and_used(other).first;
-    if (left_b > left || (left_b == left && material(other) >= material_now * (1 - 1e-9))) return false;
+    if (!better(value(batch, other), value(batch, r.parts))) return false;
     // into the order of the given result (flats holds only the last run of sheets of different shape): a copy
     // per entry, the copies of a group as the engine gave them
     std::map<int, std::vector<Instance>> by_group;
@@ -768,15 +754,6 @@ int NestJob::constructive_run(int batch, const on_constructive_settings& setting
     }
     out = {};
     double left = 0;
-    const auto area = [](const Rings& r) {
-        double sum = 0;
-        for (size_t k = 0; k < r.rings.size(); k++) {
-            double twice = 0;
-            for (size_t i = 1; i < r.rings[k].size(); i++) twice += r.rings[k][i - 1].x * r.rings[k][i].y - r.rings[k][i].x * r.rings[k][i - 1].y;
-            sum += (k ? -0.5 : 0.5) * std::fabs(twice);
-        }
-        return std::max(0.0, sum);
-    };
     run.strict = settings.input_order == 2;
     if (run.ask.open) {
         std::vector<int> one(groups.size(), 0);
@@ -788,7 +765,7 @@ int NestJob::constructive_run(int batch, const on_constructive_settings& setting
         return out.copy_count;
     }
     int copies = 0;
-    for (size_t g = 0; g < groups.size(); g++) { copies += run.left[g]; left += run.left[g] * area(groups[g]); }
+    for (size_t g = 0; g < groups.size(); g++) { copies += run.left[g]; left += run.left[g] * net_area(groups[g]); }
     if (copies == 0 || run.next >= static_cast<int>(own.size())) return 0;
 
     // Runs until the sheets hold the parts, when they get four fifths full.
@@ -801,7 +778,7 @@ int NestJob::constructive_run(int batch, const on_constructive_settings& setting
             expected++;
         }
         if (expected == 1) on.push_back(own[s]);
-        room += area(sheets[own[s]]);
+        room += net_area(sheets[own[s]]);
     }
     build_constructive(batch, on, run.left, settings, out);
     flats[batch].first_sheet = run.next;

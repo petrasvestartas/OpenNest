@@ -23,6 +23,7 @@ struct SheetEntry : Rings { int set; bool spare = false; };   // spare: only in 
 struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 
 struct Instance { int group, sheet; on_placement at; };
+struct LayoutValue;                    // attempts.h
 
 // A sheet of the result: position in its set, which set, and the batch that nests on it.
 struct SheetRef { int set, index, batch; };
@@ -74,7 +75,7 @@ public:
                     const int* mirrored = nullptr);
     // After set_result: when the batch has copies without a sheet, or uses more sheets than the area of its parts asks
     // for, the NFP engine nests it with these settings (its exact-fit searches included). That result replaces the
-    // given one only with more copies placed or, with as many, fewer sheets. True when it was taken.
+    // given one only when better() says so. True when it was taken.
     // seconds > 0: a fixed amount of work ends the search, or that time. Not after stop().
     bool exact_fit(int batch, const on_nfp_settings& settings, double seconds);
     void assemble();
@@ -130,6 +131,8 @@ private:
     void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset);
     // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
     std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0, int work = 0);
+    // The sheets of the parts are numbered as in the batch, the places are those of the result.
+    LayoutValue value(int batch, const std::vector<Instance>& parts) const;
 
     std::vector<SheetEntry> sheets;
     std::vector<GroupEntry> groups;

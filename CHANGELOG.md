@@ -22,6 +22,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
   OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and can take a second longer.
 - C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds.
+- OpenNestCollision and OpenNestConstructive: the short OpenNest2 search after them is also taken when it leaves a larger rest with the same sheet
+  area. About one Collision layout in four gets a larger rest.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets

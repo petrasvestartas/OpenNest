@@ -314,8 +314,8 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
 // For the collision and the part-by-part engine, after on_nest_set_result or on_nest_set_mirrored of the batch: when
 // copies are left without a sheet, or more sheets are used than the area of the parts asks for, OpenNest1/2 nests the
 // batch with `settings` (rotations as the other engine had them; its searches for parts that fill a sheet exactly
-// included). Its result replaces the given one only with more copies placed or, with as many, less sheet area (that is fewer sheets, when all are
-// equal).
+// included). Its result replaces the given one only when it is better: more copies placed, then less sheet area (that is
+// fewer sheets, when all are equal), then a larger rest behind one straight cut.
 // Returns 1 when it was taken, 0 when the given result stays, below 0 on an error. Costs nothing when nothing is
 // left out and the sheets are as few as the area allows.
 // seconds > 0: a fixed amount of work ends the search, about one to four seconds of one processor, so the same seed gives the
