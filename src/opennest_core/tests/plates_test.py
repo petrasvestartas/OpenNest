@@ -355,15 +355,26 @@ def odd_input():
     check("the same twice", np.array_equal(r1["move"], r2["move"]))
 
 
+def processor_time(solids, runs):
+    """Least of some runs: other programs on the computer slow it down, but never make it faster."""
+    least = math.inf
+    for _ in range(runs):
+        start = time.process_time()
+        r = run(solids)
+        least = min(least, time.process_time() - start)
+    return least, r
+
+
 def speed(rng):
-    n = 100 if QUICK else 500
+    """Four times the plates may take about four times as long; a quadratic step takes sixteen times. Both are measured in the same
+    run, so neither the computer nor what else runs on it decides."""
+    n = 200 if QUICK else 500
     kinds = [Polygon(box(0, 0, 300 + 7 * i, 200).exterior, [ring(20 + 12 * k, 30 + 20 * (k % 5), 5) for k in range(i % 20)]) for i in range(50)]
     solids = [moved(plate(kinds[i % 50], 18 if i % 3 else 12, rng), anywhere(rng, 5000)) for i in range(n)]
-    start = time.perf_counter()
-    r = run(solids)
-    took = time.perf_counter() - start
-    check("time", took < 3, f"{took:.2f} s")
-    print(f"  {n} plates, {len(r['polygons'])} parts: {took:.2f} s")
+    quarter = processor_time(solids[::4], 3)[0]
+    took, r = processor_time(solids, 2)
+    check("time", took < 8 * quarter and took < 12, f"four times the plates take {took / quarter:.1f} times as long, {took:.2f} s")
+    print(f"  {n} plates, {len(r['polygons'])} parts: {took:.2f} s, {took / quarter:.1f} times a quarter of them")
     sieve = Polygon(box(0, 0, 1010, 1010).exterior, [ring(10 + 20 * i, 10 + 20 * j, 5, 32) for i in range(50) for j in range(50)])
     start = time.perf_counter()
     r = run([moved(plate(sieve, 3, rng), anywhere(rng, 100)) for _ in range(2)])

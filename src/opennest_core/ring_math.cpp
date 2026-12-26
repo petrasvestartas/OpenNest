@@ -237,6 +237,76 @@ std::vector<double> offset_ring(RingView r, double distance, bool shrink, double
     return out;
 }
 
+// Below 0 what is forbidden, a hole or the outside of the outline, is made smaller by e = -distance, and the parts' own
+// growth has to bring it back. At its corners it does not: the corner of the smaller region lies further than e from the
+// real one (0.41 e further at a right angle), and a part could end that much inside the hole. So the smaller region gets
+// a spike at every such corner, up to e from it. The straight edges stay where they are and parts still fit exactly.
+// Then the result is checked. If growing it again leaves anything of the region open, as where a narrow neck closed,
+// everything moves less, at last not at all.
+std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
+    using namespace Clipper2Lib;
+    if (!(distance < 0.0)) return distance > 0.0 ? offset_ring(r, distance, !hole, 0.0) : std::vector<double>(r.xy, r.xy + 2 * std::max(0, r.n));
+    double cx, cy, ext;
+    if (!ring_frame(r, cx, cy, ext)) return {};
+    const std::vector<double> same(r.xy, r.xy + 2 * r.n);
+    const double scale = grid_scale(ext, -distance), e = -distance * scale, tol = 2e-5 * e + 3.0;
+    Path64 ring;
+    for (int i = 0; i < r.n; i++) ring.emplace_back(std::llround((r.x(i) - cx) * scale), std::llround((r.y(i) - cy) * scale));
+    ring = TrimCollinear(ring);
+    if (ring.size() < 3) return same;
+    const bool ccw = Area(ring) >= 0.0;
+    if (!ccw) std::reverse(ring.begin(), ring.end());
+    const Paths64 drawn{ring};
+    const double side = hole ? 1.0 : -1.0;   // the forbidden region is on the left of a hole's ring, on the right of an outline
+
+    struct Corner { double x, y, ux, uy, ax, ay, edge, far; };   // point, direction into the region, direction and length of the edge before
+    const size_t n = ring.size();
+    std::vector<Corner> corners(n);
+    for (size_t i = 0; i < n; i++) {
+        const Point64 &p = ring[(i + n - 1) % n], &v = ring[i], &q = ring[(i + 1) % n];
+        const double px = double(v.x - p.x), py = double(v.y - p.y), qx = double(q.x - v.x), qy = double(q.y - v.y);
+        const double la = std::hypot(px, py), lb = std::hypot(qx, qy);
+        const double nx = -(py / la + qy / lb) * side, ny = (px / la + qx / lb) * side, len = std::hypot(nx, ny);   // len / 2 = sine of half the angle
+        const bool spike = (px * qy - py * qx) * side > 0.0 && len > 1e-3 && (2.0 / len - 1.0) * e > 0.5 * tol;
+        corners[i] = {double(v.x), double(v.y), spike ? nx / len : 0.0, spike ? ny / len : 0.0, px / la, py / la, la, spike ? 2.0 / len : 0.0};
+    }
+
+    for (double by = e; by > 0.03 * e; by *= 0.85) {
+        Paths64 spikes;
+        const auto add = [&](Path64 spike) {
+            if (Area(spike) < 0.0) std::reverse(spike.begin(), spike.end());
+            spikes.push_back(std::move(spike));
+        };
+        // from the corner: `along` its direction, and `dx`, `dy` aside
+        const auto at = [](const Corner& c, double along, double dx = 0.0, double dy = 0.0) {
+            return Point64(std::llround(c.x + c.ux * along + dx), std::llround(c.y + c.uy * along + dy)); };
+        // On a round edge, with short sides and shallow corners, the spikes run together.
+        const auto joined = [&](const Corner& c, const Corner& d) { return d.edge < 2.0 * by && c.far > 0.0 && d.far > 0.0 && std::max(c.far, d.far) < 1.02; };
+        for (size_t i = 0; i < n; i++) {
+            const Corner &c = corners[i], &next = corners[(i + 1) % n], &last = corners[(i + n - 1) % n];
+            if (!(c.far > 0.0)) continue;
+            const double far = by * c.far, w = 0.5 * (far - by), root = far + w + 4.0;
+            if (joined(c, next)) add({at(c, by), at(c, root), at(next, by * (1.5 * next.far - 0.5) + 4.0), at(next, by)});
+            else add({at(c, by), at(c, root), at(c, far + 3.0, next.ax * w, next.ay * w)});
+            if (!joined(last, c)) add({at(c, by), at(c, root), at(c, far + 3.0, -c.ax * w, -c.ay * w)});
+        }
+        Paths64 made = InflatePaths(hole ? shrinkable(ring) : drawn, -side * by, JoinType::Miter, EndType::Polygon);
+        if (hole) made = Union(made, Intersect(spikes, drawn, FillRule::NonZero), FillRule::NonZero);
+        else made = Difference(made, Difference(spikes, drawn, FillRule::NonZero), FillRule::NonZero);
+        const auto largest = std::max_element(made.begin(), made.end(), [](const Path64& a, const Path64& b) { return Area(a) < Area(b); });
+        if (largest == made.end() || largest->size() < 3) continue;
+        Path64 best = *largest;
+        const Paths64 back = InflatePaths(Paths64{best}, side * (e + tol), JoinType::Round, EndType::Polygon, 2.0, std::max(0.25, 0.25 * tol));
+        const Paths64 open = hole ? Difference(drawn, back, FillRule::NonZero) : Difference(back, drawn, FillRule::NonZero);
+        if (!open.empty() && !InflatePaths(open, -1.0, JoinType::Miter, EndType::Polygon).empty()) continue;
+        if (!ccw) std::reverse(best.begin(), best.end());
+        std::vector<double> out;
+        for (const Point64& p : best) { out.push_back(double(p.x) / scale + cx); out.push_back(double(p.y) / scale + cy); }
+        return out;
+    }
+    return same;
+}
+
 std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {
     const int n = std::max(0, r.n);
     std::vector<int> all(n);

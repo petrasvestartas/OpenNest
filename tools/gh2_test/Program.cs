@@ -22,8 +22,8 @@ internal static class Program
         "8258b14e-4e4d-481f-85ed-1f4e70d949fc", "bcbcc447-9081-4042-97fb-12acd3641017"
     };
 
-    // Grasshopper 1 components without a Grasshopper 2 version yet.
-    private static readonly string[] OnlyGrasshopper1 = { "OpenNest3DComponent", "BBoxEdges" };
+    // Grasshopper 1 components without a Grasshopper 2 version yet, and the hidden Options of 2.12: its inputs have no place in NestOptions.
+    private static readonly string[] OnlyGrasshopper1 = { "OpenNest3DComponent", "BBoxEdges", "component_options_2_12" };
 
     // Components that are migrated by input name: every Grasshopper 1 name but the first must exist here too. New: the
     // files that register the inputs. SheetSolverComponent holds the inputs OpenNestCollision and OpenNestConstructive share.

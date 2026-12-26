@@ -24,6 +24,10 @@ double offset_grid_step(RingView r, double distance);
 double round_sagitta_target(double distance, double units_per_mm);
 std::vector<double> offset_ring(RingView r, double distance, bool shrink, double round_sagitta);
 
+// A ring of a sheet for parts that are already grown by half the spacing: distance = margin - spacing / 2. From 0 on it is
+// offset_ring; below 0 an outline grows and a hole shrinks, but nowhere so far that a part can pass the margin.
+std::vector<double> sheet_ring(RingView r, double distance, bool hole);
+
 std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked);
 
 double sagitta_budget(double seg_diag, double ring_diag, double seg_fraction, double ring_fraction, double tol);

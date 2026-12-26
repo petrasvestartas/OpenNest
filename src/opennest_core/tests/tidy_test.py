@@ -16,6 +16,8 @@ from shapely import affinity
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
+from fair_time import Clock, load
+
 lib = C.CDLL(sys.argv[1])
 lib.on_nest_create.restype = C.c_void_p
 D, P = C.c_double, C.c_void_p
@@ -350,6 +352,93 @@ def jobs():
     code = lib.on_nest_tidy(job.p, C.byref(settings), 4, C.byref(report))
     same = all(p[2].equals(q[2]) for p, q in zip(a, job.polygons()))
     check(code == 0 and same, f"stopped job: the finish moves nothing (code {code})")
+
+
+def free_places():
+    """on_nest_tidy with free places filled (reserved 2, 4, 6, 14): parts go to other sheets, the sheet with the rest is closed up."""
+    big, part, small = [rect(1000, 600)], [rect(400, 300)], [rect(200, 150)]
+
+    def finish(sheets, groups, copies, mode, turns=4):
+        """copies: (sheet, x, y), sheet -1 = left out. Returns the placed parts before and after, and what is wrong."""
+        job, flat = Job(sheets, groups), (C.c_void_p * 16)()
+        assert lib.on_nest_flatten(job.p, 0, flat) >= 0
+        sheet, tx, ty = zip(*copies)
+        assert lib.on_nest_set_result(job.p, 0, dbls(tx), dbls(ty), dbls([0.0] * len(tx)), ints(sheet), max(sheet) + 1) >= 0
+        lib.on_nest_assemble(job.p)
+        read = lambda: [(g, s, p, a) for g, s, p, a in job.polygons()]
+        a = read()
+        settings = Tidy(C.sizeof(Tidy), 0, 1, mode, 0.0, 0.0, 0.0, 0.0)
+        assert lib.on_nest_tidy(job.p, C.byref(settings), turns, None) >= 0
+        b, pairs = read(), ints([0] * (2 * len(sheets) + 2))
+        lib.on_nest_result_sheets.restype = C.c_int
+        used = lib.on_nest_result_sheets(job.p, len(sheets), pairs)
+        wrong = ""
+        for s in range(used):
+            on, area = [p for _, t, p, _ in b if t == s], Polygon(sheets[pairs[2 * s + 1]][0], sheets[pairs[2 * s + 1]][1:])
+            if any(not area.buffer(0.01).covers(p) for p in on):
+                wrong = "a part leaves its sheet"
+            if any(overlap(p, q) > 0.05 for i, p in enumerate(on) for q in on[:i]):
+                wrong = "parts overlap"
+        if [p[0] for p in a] != [p[0] for p in b] or any(abs(p[3] / 90 - round(p[3] / 90)) > 1e-6 for p in b):
+            wrong = "groups or angles"
+        return a, b, used, wrong
+    on = lambda parts: [p[1] for p in parts]
+
+    # a free corner on the first sheet and one part alone on the second
+    groups, copies = [(part, 3, 0), (small, 3, 0)], [(0, 0, 0), (0, 400, 0), (0, 0, 300), (0, 800, 0), (0, 800, 150), (1, 300, 200)]
+    a, b, used, wrong = finish([big, big], groups, copies, 6)
+    check(not wrong and used == 1 and on(b) == [0] * 6, f"free places: the part alone on the last sheet goes to the first, sheets {on(b)}, {used} used {wrong}")
+    a, b, used, wrong = finish([big, big], groups, copies, 0)
+    check(not wrong and used == 2 and on(b) == on(a), f"free places not wanted: no part changes its sheet {wrong}")
+    a, b, used, wrong = finish([big, big], groups, copies, 2)
+    check(not wrong and used == 2 and on(b) == on(a), f"strict order: no part changes its sheet {wrong}")
+    # the sheet with the rest is the first one
+    first = [(1, 0, 0), (1, 400, 0), (1, 0, 300), (1, 800, 0), (1, 800, 150), (0, 300, 200)]
+    a, b, used, wrong = finish([big, big], groups, first, 4)
+    check(not wrong and on(b) == on(a), f"loose order: nothing goes to a later sheet {wrong}")
+    a, b, used, wrong = finish([big, big], groups, first, 6)
+    check(not wrong and used == 1 and on(b) == [0] * 6, f"free places: equal sheets close up when the first gets empty, sheets {on(b)}, {used} used {wrong}")
+    a, b, used, wrong = finish([[rect(500, 400)], big], groups, first, 6)
+    check(not wrong and set(on(b)) == {1} and used == 2, f"free places: of different sheets the empty one stays in its place {wrong}")
+    # a part that would fit only turned, with and without leave to turn
+    tight = [([rect(1000, 500)], 1, 0), ([rect(90, 900)], 1, 0)]
+    a, b, used, wrong = finish([big, [rect(1000, 1000)]], tight, [(0, 0, 0), (1, 0, 0)], 6)
+    check(not wrong and used == 1, f"free places: a part is turned to fit {wrong}")
+    a, b, used, wrong = finish([big, [rect(1000, 1000)]], [tight[0], ([rect(90, 900)], 1, 1)], [(0, 0, 0), (1, 0, 0)], 6)
+    check(not wrong and used == 2 and on(b) == [0, 1], f"free places: a part that may not turn stays {wrong}")
+    # parts left out
+    out = [(0, 0, 0), (0, 400, 0), (-1, 0, 0), (0, 800, 0), (-1, 0, 0), (-1, 0, 0)]
+    a, b, used, wrong = finish([big], groups, out, 6)
+    check(not wrong and on(b) == [0] * 6, f"free places: parts left out find a place {on(b)} {wrong}")
+    many = [(part, 6, 0)]
+    left = [(0, 0, 0), (0, 400, 0), (0, 0, 300), (0, 400, 300), (-1, 0, 0), (-1, 0, 0)]
+    got = {mode: finish([big, big, big], many, left, mode) for mode in (2, 6, 14)}
+    check(not any(g[3] for g in got.values()) and [on(got[m][1]).count(-1) for m in (2, 6, 14)] == [2, 2, 0] and got[14][2] == 2,
+          f"free places: a free sheet is opened for parts left out only when wanted, sheets used {[g[2] for g in got.values()]}")
+    # closing up one sheet behind a straight cut
+    a, b, used, wrong = finish([[rect(3000, 600)]], [(part, 5, 0)], [(0, 0, 0), (0, 400, 0), (0, 0, 300), (0, 800, 0), (0, 1500, 0)], 2)
+    length = lambda parts: max(p[2].bounds[2] for p in parts) - min(p[2].bounds[0] for p in parts)
+    check(not wrong and length(b) < 1201, f"free places: the front part goes back, length {length(a):.0f} -> {length(b):.0f} {wrong}")
+    # random layouts never get worse
+    rnd, worse = random.Random(5), []
+    for case in range(12):
+        shapes_ = [([rect(rnd.randint(80, 300), rnd.randint(60, 250))], rnd.randint(1, 4), 0) for _ in range(5)] + \
+                  [([[(0, 0), (rnd.randint(100, 300), 0), (0, rnd.randint(100, 300))]], rnd.randint(1, 4), 0) for _ in range(3)]
+        spots, x, y, row, s = [], 0, 0, 0, 0
+        for rings, n, _ in shapes_:
+            w, h = max(p[0] for p in rings[0]), max(p[1] for p in rings[0])
+            for _ in range(n):
+                if x + w > 1000: x, y, row = 0, y + row, 0
+                if y + h > 600: s, x, y, row = s + 1, 0, 0, 0
+                spots.append((s if rnd.random() > 0.1 else -1, x, y))
+                x, row = x + w + 5, max(row, h + 5)
+        for mode in (2, 4, 6, 14):
+            a, b, used, wrong = finish([big] * 8, shapes_, spots, mode)
+            before, after = on(a), on(b)
+            if wrong or after.count(-1) > before.count(-1) or (mode < 14 and max(after) > max(before)) or \
+               (mode == 2 and after != before) or (mode == 4 and any(q > p >= 0 for p, q in zip(before, after))):
+                worse.append((case, mode, wrong))
+    check(not worse, f"free places: 48 random layouts are valid, use no more sheets and keep the order {worse}")
 
 
 class NfpParams(C.Structure):
@@ -713,10 +802,11 @@ def exact_fit():
         n, a, b = rng.randint(5, 9), rng.uniform(60, 220), rng.uniform(40, 160)
         many.append(([(a * math.cos(t) * rng.uniform(0.6, 1.0), b * math.sin(t) * rng.uniform(0.6, 1.0)) for t in sorted(rng.uniform(0, 2 * math.pi) for _ in range(n))], 2))
     for seconds in (2.0, 6.0, 8.0):
-        without = len(nest(many, rect(2500, 1250), seconds=seconds, sheets=12, generations=100000)[0])
+        plain, usual = nest(many, rect(2500, 1250), seconds=seconds, sheets=12, generations=100000)
+        without = len(plain)
         placed, took = nest(many, rect(2500, 1250), seconds=seconds, tidy=1, sheets=12, generations=100000)
-        check(len(placed) >= without - 8 and took <= seconds + 0.8,
-              f"limit {seconds:g} s, 400 parts: {len(placed)} placed with pairs and finish, {without} without, in {took:.2f} s")
+        check(len(placed) >= without - 8 and took <= max(seconds, usual) + 0.8 * load(),
+              f"limit {seconds:g} s, 400 parts: {len(placed)} placed with pairs and finish, {without} without, in {took:.2f} s and {usual:.2f} s")
 
 
 def other_solvers(engines):
@@ -839,13 +929,13 @@ def other_solvers(engines):
     took = time.time() - start
     lib.on_nest_assemble(job.p)
     count = sum(q[1] >= 0 for q in job.polygons())
-    check(taken == 1 and count > 0 and took < 1.2, f"on_nest_exact_fit with a limit of 0.5 s on 240 parts: {count} placed in {took:.2f} s")
+    check(taken == 1 and count > 0 and took < 0.5 + 0.7 * load(), f"on_nest_exact_fit with a limit of 0.5 s on 240 parts: {count} placed in {took:.2f} s")
     job = nothing_placed()
     threading.Timer(0.3, lambda: lib.on_nest_stop(job.p)).start()
     start = time.time()
     exact(job)
     took = time.time() - start
-    check(took < 1.0, f"on_nest_stop 0.3 s into on_nest_exact_fit without a limit: back after {took:.2f} s")
+    check(took < 0.3 + 0.7 * load(), f"on_nest_stop 0.3 s into on_nest_exact_fit without a limit: back after {took:.2f} s")
     check(exact(job) == 0, "on_nest_exact_fit after on_nest_stop: does not start")
 
 
@@ -920,9 +1010,9 @@ def round_parts():
                 copies.append((3, s, 0, 0.0, x0 + 20 + 300 * i, 620.0 + 7 * i))
                 copies.append((4, s, 0, math.pi if i % 2 else 0.0, x0 + (190 if i % 2 else 20) + 300 * i, 950.0 if i % 2 else 780.0))
         check(len(copies) == 100, "round parts: 100 parts")
-        start = time.time()
+        clock = Clock()
         code, after, report = tidy(groups, sheets, copies, rotations=[4] * len(groups))
-        seconds = time.time() - start
+        seconds = clock.work()
         check(code >= 0, f"{points} points per circle: the finish runs (code {code})")
         check(seconds < 1.0, f"{points} points per circle, 100 parts on 4 sheets: {seconds:.2f} s, less than 1 s")
         still = all(a == b for a, b in zip(copies, after) if a[0] < 2)
@@ -937,9 +1027,9 @@ def round_parts():
             wrong = problem(groups, sheets, copies, after)
             check(not wrong, f"{points} points per circle: the layout is valid {wrong}")
         # with a work limit far too high it still ends: by itself or by the clock
-        start = time.time()
+        clock = Clock()
         code, late, _ = tidy(groups, sheets, copies, rotations=[4] * len(groups), work=1e15)
-        seconds = time.time() - start
+        seconds = clock.work()
         check(code >= 0 and seconds < 2.0, f"{points} points per circle, work limit far too high: ends after {seconds:.2f} s")
     # the clock: combs of 80 points, loose, and a work limit that never ends the finish
     comb = [(0.0, 0.0), (200.0, 0.0), (200.0, 60.0)]
@@ -952,19 +1042,19 @@ def round_parts():
     code, after, _ = tidy(groups, sheets, copies, rotations=[4], work=1e15)
     seconds = time.time() - start
     wrong = problem(groups, sheets, copies, after)
-    check(code >= 0 and 0.9 < seconds < 1.6 and not wrong, f"work limit far too high: the clock ends the finish after {seconds:.2f} s, {code} moved {wrong}")
-    start = time.time()
+    check(code >= 0 and 0.9 < seconds < 1 + 0.6 * load() and not wrong, f"work limit far too high: the clock ends the finish after {seconds:.2f} s, {code} moved {wrong}")
+    clock = Clock()
     code, after, _ = tidy(groups, sheets, copies, rotations=[4])
-    seconds = time.time() - start
+    seconds = clock.work()
     check(code >= 0 and seconds < 0.6 and not problem(groups, sheets, copies, after), f"the same with the usual work limit: {seconds:.2f} s")
 
     # only round parts: nothing to do, and no time spent
     points = 2000
     disc = [(60 * math.cos(2 * math.pi * i / points), 60 * math.sin(2 * math.pi * i / points)) for i in range(points)]
     copies = [(0, 0, 0, 0.0, 80 + 140.0 * (k % 10), 80 + 140.0 * (k // 10)) for k in range(100)]
-    start = time.time()
+    clock = Clock()
     code, after, report = tidy([[disc]], [[rect(1500, 1500)]], copies)
-    seconds = time.time() - start
+    seconds = clock.work()
     check(code == 0 and after == copies and seconds < 0.2, f"100 discs of 2000 points: nothing moved, {seconds:.3f} s")
 
 
@@ -1306,6 +1396,7 @@ def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
     direct()
     jobs()
+    free_places()
     sheet_holes(engines)
     long_parts()
     rotation_limits()

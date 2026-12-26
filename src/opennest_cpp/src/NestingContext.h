@@ -34,6 +34,7 @@ public:
     void StartNest();
     void init();
     void NestIterate(int max_iterations);
+    static void widenSheet(NFP& sheet, double gap);
     // Advance a WHOLE GA generation, evaluating its candidates concurrently (shared NFP cache).
     // Call once per generation (vs NestIterate which evaluates one candidate per call).
     void NestIterateGeneration();

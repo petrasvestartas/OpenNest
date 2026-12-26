@@ -63,6 +63,9 @@ struct NestConfig {
     // Height weight used for the FITNESS of a finished sheet (NaN = heightWeight). Lets individuals
     // placed with different heightWeight values be compared on one scale.
     double fitnessHeightWeight = std::numeric_limits<double>::quiet_NaN();
+    // The FITNESS counts the last used sheet only, by the share of it that one straight cut, along or across, has to
+    // leave to the parts. For a strip that is its length.
+    bool fitnessRest = false;
     // The GA also searches over the placement criterion: each individual carries one of
     // policyHeightWeights() as its heightWeight, inherited and occasionally mutated. Which
     // criterion packs best depends on the part mix (strip-like jobs want 0, blocky ones 1).

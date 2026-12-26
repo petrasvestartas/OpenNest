@@ -715,7 +715,7 @@ public:
         stop_ = false;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
         if (engine == solver::collision && order != part_order::off) throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 14) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 15) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
         const int turns = rotations >= 0 ? rotations : engine == solver::collision ? 0 : 4;
         fill(job, turns);
@@ -745,6 +745,9 @@ public:
             }
             job.call("on_nest_assemble");
             on_tidy_settings t{}; t.struct_size = (int)sizeof t; t.pairs = 1;
+            // free places are filled as the order allows it; free sheets for parts left out, but not when one sheet is to be filled
+            const bool one_sheet = engine == solver::collision && fit == 1;
+            t.reserved = order == part_order::off ? (one_sheet ? 6 : 14) : order == part_order::loose ? 4 : 2;
             const bool no_holes = std::all_of(parts_.begin(), parts_.end(), [](const shape& p) { return p.rings.size() == 1; });
             if (tidy && !stop_ && (use_holes || no_holes)) job.call("on_nest_tidy", (const on_tidy_settings*)&t, steps, (void*)nullptr);
         }

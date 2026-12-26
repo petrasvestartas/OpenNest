@@ -18,6 +18,9 @@ from shapely import affinity
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import split
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "opennest_core", "tests"))
+from fair_time import load  # noqa: E402
+
 SIZE, PIECES, FILL = 100.0, 14, 0.80
 
 
@@ -80,12 +83,14 @@ def main():
     results.append((f"{lib.np_progress()} rounds of 500 iterations, two sheets included", lib.np_progress() <= 750))
     begin = time.time()
     nest(lib, hard, 1, 0, seconds=3.0)
-    results.append((f"a limit of 3 s ends after {time.time() - begin:.1f} s", time.time() - begin < 5.0))
+    took = time.time() - begin
+    results.append((f"a limit of 3 s ends after {took:.1f} s", took < 3 + 2 * load()))
     stop = threading.Timer(1.0, lib.np_cancel)
     begin = time.time()
     stop.start()
     nest(lib, hard, 1, 10_000_000)
-    results.append((f"Stop after 1 s ends after {time.time() - begin:.1f} s", time.time() - begin < 4.0))
+    took = time.time() - begin
+    results.append((f"Stop after 1 s ends after {took:.1f} s", took < 1 + 3 * load()))
     poses = [subprocess.run([sys.executable, "-B", __file__, sys.argv[1], "--poses"], capture_output=True, text=True, check=True,
                             env={**os.environ, "NP_THREADS": threads}).stdout for threads in ("1", "5")]
     results.append(("one thread and five give the same layout", poses[0] == poses[1]))

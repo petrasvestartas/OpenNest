@@ -75,14 +75,13 @@ internal static class SheetMarginTest
             && alone.sheets.All(s => Inset(s[0], 280, 180) && s[0].BoundingBox.Max.X <= 0) && other.sheets.Length == 2 && other.offcuts == 2 || Fail("offcuts alone: " + alone.sheets.Length);
     }
 
-    // Below 0 the sheet grows and its holes shrink. The offset of Rhino has no sign: it must be told the direction.
+    // Below 0 the sheet grows and its holes shrink, by less at the corners of a hole: no corner lies further than that from the drawn one.
     public static bool BelowZero()
     {
-        bool positive = true;
-        nest_sheets.offset_ring = (ring, distance, inwards) => { positive &= distance > 0; return CoreOffset(ring, distance, inwards); };
         List<List<Polyline>> sheets = All(Large().Concat(new[] { Box(100, 100, 50, 50) }).ToList());
         nest_sheets.less_margin(sheets, -5);
-        return positive && Inset(sheets[0][0], 410, 310) && Inset(sheets[0][1], 40, 40) || Fail("sheet or hole");
+        double inset = 5 * Math.Sqrt(0.5);
+        return Inset(sheets[0][0], 410, 310) && Inset(sheets[0][1], 50 - 2 * inset, 50 - 2 * inset) || Fail("sheet or hole");
     }
 
     // Grasshopper 2 Sheets, OpenNest1 and the Rhino command: the finished list, with offcuts and with sheets that were not counted.

@@ -7,6 +7,7 @@ Checks the world layout against the outlines as given, with shapely.
 """
 import ctypes as C
 import math
+import os
 import sys
 
 from shapely.geometry import Polygon
@@ -253,6 +254,43 @@ def test_order():
     assert len(set(fitted(0))) == 2, "without the order the search of OpenNest2 saves a sheet"
 
 
+def test_wider_search_only_for_opennest2():
+    """NFP_X_POLICYGENE=0 takes one part out of the wider search and means nothing to the classic one. So it changes the
+    layouts of on_nest_solve_nfp, and must not change those of on_nest_exact_fit, which runs after the other two solvers."""
+    import random
+    settings = lambda seed: C.byref(NfpSettings(C.sizeof(NfpSettings), 4, 1, seed, 10, 10, 3, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0))
+
+    def layout(seed, exact):
+        rng = random.Random(seed)
+        parts = [(0, [[(0, 0), (w, 0), (w, t), (t, t), (0, h)]], 2, 0)
+                 for w, h, t in ((rng.uniform(20, 60), rng.uniform(20, 60), rng.uniform(6, 15)) for _ in range(8))]
+        job, batch, code = prepare([[[rect(0, 0, 100, 90)]] * 8], parts)
+        assert code >= 0, core.on_nest_error(job)
+        n = 16
+        if exact:                  # all parts are left out, so any layout is better
+            zero, flags = (D * n)(), (I * n)()
+            assert core.on_nest_set_mirrored(job, 0, zero, zero, zero, (I * n)(*[-1] * n), flags, 0) >= 0
+            assert core.on_nest_exact_fit(job, 0, settings(seed), D(0.0)) == 1
+            assert core.on_nest_assemble(job) == 0
+        else:
+            assert core.on_nest_solve_nfp(job, settings(seed)) >= 0, core.on_nest_error(job)
+        group, sheet, at = (I * n)(), (I * n)(), (Placement * n)()
+        assert core.on_nest_result(job, n, group, sheet, at) == n
+        core.on_nest_destroy(job)
+        return [(g, s, t.m00, t.m01, t.tx, t.ty) for g, s, t in zip(group, sheet, at)]
+
+    def changed(exact):
+        plain = [layout(seed, exact) for seed in range(6)]
+        os.environ["NFP_X_POLICYGENE"] = "0"
+        try:
+            return sum(layout(seed, exact) != old for seed, old in enumerate(plain))
+        finally:
+            del os.environ["NFP_X_POLICYGENE"]
+
+    assert changed(exact=False) > 0, "OpenNest2 has the wider search"
+    assert changed(exact=True) == 0, "the search after the other solvers is the classic one"
+
+
 def test_order_random():
     import random
     sheets = [0, 0, 0]
@@ -282,6 +320,7 @@ def test_order_random():
             sheets[order] += len(used)
             line = [s for s in in_order(placed, ranks) if s >= 0]
             assert order != 2 or line == sorted(line), (k, line)
+            assert order != 2 or sorted(set(line)) == list(range(len(set(line)))), (k, line, "an empty sheet is passed")
     print(f"   sheets of 24 random jobs: off {sheets[0]}, loose {sheets[1]}, strict {sheets[2]}")
 
 

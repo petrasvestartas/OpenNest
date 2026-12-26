@@ -28,6 +28,13 @@ namespace nest_rhino_lib
             return run(x, y, n, (xy, max, buf) => CoreNative.on_clearance_ring(n, xy, distance, shrink ? 1 : 0, 0.0, max, buf));
         }
 
+        // A ring of a sheet, distance = margin - half the spacing. Below 0 the outline grows and a hole shrinks, with corners
+        // at which no part passes the margin.
+        public static double[][] sheet_ring(double[] x, double[] y, int n, double distance, bool hole)
+        {
+            return run(x, y, n, (xy, max, buf) => CoreNative.on_sheet_ring(n, xy, distance, hole ? 1 : 0, max, buf));
+        }
+
         private static double[][] run(double[] x, double[] y, int n, Func<double[], int, double[], int> offset)
         {
             if (!usable(x, y, n)) return null;

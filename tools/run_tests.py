@@ -93,7 +93,9 @@ def tests(full, base):
                      [*PY, "tools/api_test/same_layout_test.py", nfp, physics, constructive],
                      *([[*PY, "tools/api_test/examples_test.py", nfp, physics, constructive, spectral]] if full else [])], \
         api + (["spectral"] if full else []), [".NET SDK", "shapely"]
-    yield "plug-in, older callers and files", [[*PY, "tools/plugin_test/plugin_test.py", nfp, physics, constructive, *quick]], \
+    dotnet = os.environ.get("DOTNET_ROOT") and str(Path(os.environ["DOTNET_ROOT"], "dotnet" + EXE)) or "dotnet"
+    yield "plug-in, older callers and files", [[*PY, "tools/plugin_test/plugin_test.py", nfp, physics, constructive, *quick],
+                                               [dotnet, "run", "-c", "Release", "--project", "tools/gh2_test/gh2_test.csproj"]], \
         api, [".NET SDK", "cc"]
     validation = ROOT / "tools" / "validation"
     if validation.exists():
@@ -105,7 +107,7 @@ def tests(full, base):
         needs = [m for m in ("numpy", "shapely") if m in source]
         needs += ["rhino3dm"] if file.stem == "test_bench_geom" else []
         yield "bench3dm, " + file.stem[5:], [[*PY, str(file)]], \
-            {"test_engines": ["nfp", "physics"], "test_multisheet": ["physics"], "test_np_failures": ["physics"]}.get(file.stem, []), needs
+            {"test_engines": ["nfp", "physics"], "test_bench": ["nfp", "physics", "constructive"], "test_multisheet": ["physics"], "test_np_failures": ["physics"]}.get(file.stem, []), needs
     if base:
         yield "nfp layouts as in the base", [[*order, "--only", "off", "--base", str(built("nfp", "nfp_nest" + LIB, True))]], \
             ["nfp"], []

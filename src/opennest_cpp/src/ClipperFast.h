@@ -218,7 +218,7 @@ inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path
 /// at once they cross each other too often. Every step rounds, so it works on a grid 16 times as fine. False when the
 /// pieces have more than four edges per edge of the convolution.
 inline bool sumOfPieces(const Path64& A, const Path64& B, size_t lines, Paths64& sum) {
-    constexpr int64_t FINE = 16;
+    static constexpr int64_t FINE = 16;          // static: MSVC does not let the lambda below read it otherwise
     std::vector<Path64> pieces[2];
     size_t points[2] = {0, 0};
     for (int s : {0, 1}) {

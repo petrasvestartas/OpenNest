@@ -1,4 +1,5 @@
 #include "NestingContext.h"
+#include "../../opennest_core/ring_math.h"
 #include <iostream>
 #include <limits>
 
@@ -91,7 +92,8 @@ void NestingContext::init() {
 
         for (auto& item : lsheets) {
             double gap = config.sheetSpacing - config.spacing / 2;
-            NestingEngine::offsetTree(*item, -gap, config, true);
+            NestingEngine::offsetTree(*item, gap < 0 ? 0.0 : -gap, config, true);
+            if (gap < 0) widenSheet(*item, gap);
         }
     }
 
@@ -159,6 +161,29 @@ void NestingContext::init() {
     for (auto& item : partsLocal) {
         item.Polygon->source = srcc++;
     }
+}
+
+// A sheet, already simplified, for parts grown by half the spacing with an edge distance below that (gap < 0).
+void NestingContext::widenSheet(NFP& sheet, double gap) {
+    const auto widen = [&](NFP& ring, bool hole) {
+        std::vector<double> xy;
+        for (const auto& p : ring.Points) { xy.push_back(p.x); xy.push_back(p.y); }
+        const std::vector<double> made = on_core::sheet_ring({static_cast<int>(ring.Points.size()), xy.data()}, gap, hole);
+        if (made.size() < 6) return;
+        ring.Points.clear();
+        for (size_t i = 0; i < made.size(); i += 2) ring.Points.emplace_back(made[i], made[i + 1]);
+    };
+    // An outline without inward corners only has to grow.
+    int left = 0, right = 0;
+    for (size_t i = 0, n = sheet.Points.size(); i < n; i++) {
+        const auto &a = sheet.Points[i], &b = sheet.Points[(i + 1) % n], &c = sheet.Points[(i + 2) % n];
+        const double turn = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+        left += turn > 0;
+        right += turn < 0;
+    }
+    if (left && right) widen(sheet, false);
+    else if (auto grown = NestingEngine::polygonOffsetDeepNest(sheet, -gap); !grown.empty()) sheet.Points = grown[0].Points;
+    for (auto& hole : sheet.children) widen(*hole, true);
 }
 
 void NestingContext::NestIterate(int max_iterations) {

@@ -19,6 +19,7 @@ target_compile_definitions(nest_constructive PRIVATE NC_BUILD)
 target_link_libraries(nest_constructive PRIVATE constructive_core)
 set_target_properties(nest_constructive PROPERTIES PREFIX "")
 if(MSVC)
+  target_compile_definitions(constructive_core PUBLIC _CRT_SECURE_NO_WARNINGS)   # getenv is standard C
   target_compile_options(constructive_core PRIVATE /W4 /permissive- /bigobj)
   target_compile_options(nest_constructive PRIVATE /W4 /permissive-)
 else()

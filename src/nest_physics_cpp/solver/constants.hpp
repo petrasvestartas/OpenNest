@@ -10,7 +10,7 @@ using nest_physics::PI_F;
 inline constexpr f32 to_radians(f32 deg) { return deg * (PI_F / 180.0f); }
 
 // The values are sparrow's (solver/src/consts.rs); they were tuned there on the public strip instances, and a
-// change here is a change of the search that has to be measured (tools/bench3dm/strip_bench.py, paired seeds).
+// change here is a change of the search that has to be measured (tools/bench3dm/bench.py, paired seeds).
 // Constants that belong to one driver only stay in that driver's file, beside the code that uses them.
 
 // Pair weights of the guided local search (OverlapTracker, solver/overlap.hpp). After a round the weight of a

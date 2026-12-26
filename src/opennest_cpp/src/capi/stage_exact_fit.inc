@@ -7,10 +7,13 @@
 // and every fifth layout is built with the plain angles only. The usual search gives each part the angle that
 // looks best at its own step, so a sheet that only fills as a plain grid (four rounded 300 x 200 as 2 x 2 on
 // 600 x 400) or two long frames that only fit side by side were out of reach. Then, if parts are still left out,
-// every part as its box, and short searches in which all parts stand at the same quarter turn.
+// every part as its box, and short searches in which all parts stand at the same quarter turn. With a strict order a
+// layout is also refused when it passes a sheet that can take the part: such a search asks for the box or for one
+// angle, not for the part.
 
 #include "solve.h"
 #include <chrono>
+#include <optional>
 
 namespace nfp_capi {
 using namespace nest;
@@ -44,6 +47,100 @@ bool fitsABox(const double* ring, int n, int steps, const std::vector<Box>& boxe
     }
     return false;
 }
+
+// Strict order: which empty sheet takes which part, asked with the part as drawn at all its angles. The answer is
+// kept per part and shape of sheet.
+class EmptySheets {
+    const Job& job;
+    NfpParams params;
+    const int usable;                                // sheets the job may use
+    std::vector<const double*> partAt, partHoleAt, sheetAt, holeAt;
+    std::vector<int> firstPartHole;
+    std::vector<int> firstHole, shape;               // of each sheet; shape: the first sheet with the same rings
+    std::vector<signed char> known;                  // per part and shape: -1 not asked yet
+
+    // Each from its own origin: the sheets of a job may stand side by side.
+    static bool sameRing(const double* a, const double* a0, const double* b, const double* b0, int n) {
+        for (int k = 0; k < 2 * n; k++) {
+            const double u = a[k] - a0[k % 2], v = b[k] - b0[k % 2];
+            if (std::fabs(u - v) > 1e-12 * (std::fabs(a[k]) + std::fabs(b[k]))) return false;
+        }
+        return true;
+    }
+    bool sameSheet(int a, int b) const {
+        const int holes = job.sheet_hole_counts ? job.sheet_hole_counts[a] : 0;
+        if (job.sheet_vertex_counts[a] != job.sheet_vertex_counts[b] || !sameRing(sheetAt[a], sheetAt[a], sheetAt[b], sheetAt[b], job.sheet_vertex_counts[a]) ||
+            holes != (job.sheet_hole_counts ? job.sheet_hole_counts[b] : 0)) return false;
+        int points = 0;
+        for (int h = 0; h < holes; h++) {
+            const int n = job.sheet_hole_vertex_counts[firstHole[a] + h];
+            if (n != job.sheet_hole_vertex_counts[firstHole[b] + h]) return false;
+            points += n;
+        }
+        return holes == 0 || sameRing(holeAt[a], sheetAt[a], holeAt[b], sheetAt[b], points);
+    }
+
+public:
+    EmptySheets(const Job& of, const NfpParams& given) : job(of), params(given),
+        usable(given.maxSheets > 0 ? std::min(given.maxSheets, of.sheet_count) : of.sheet_count),
+        known(static_cast<size_t>(of.part_count) * of.sheet_count, -1) {
+        params.populationSize = params.generations = params.numSeeds = 1;      // one part: one placement says it
+        params.compactionPasses = params.useParallel = params.maxSheets = 0;
+        params.stagnationGens = -1;
+        params.timeBudgetSecs = 0;
+        const double *part = job.part_xy, *part_hole = job.part_hole_xy, *sheet = job.sheet_xy, *hole = job.sheet_hole_xy;
+        for (int i = 0, h = 0; i < job.part_count; part += 2 * job.part_vertex_counts[i], i++) {
+            partAt.push_back(part);
+            partHoleAt.push_back(part_hole);
+            firstPartHole.push_back(h);
+            for (int end = h + (job.part_hole_counts ? job.part_hole_counts[i] : 0); h < end; h++) part_hole += 2 * job.part_hole_vertex_counts[h];
+        }
+        for (int s = 0, h = 0; s < job.sheet_count; sheet += 2 * job.sheet_vertex_counts[s], s++) {
+            sheetAt.push_back(sheet);
+            holeAt.push_back(hole);
+            firstHole.push_back(h);
+            for (int end = h + (job.sheet_hole_counts ? job.sheet_hole_counts[s] : 0); h < end; h++) hole += 2 * job.sheet_hole_vertex_counts[h];
+            int same = 0;
+            while (same < s && !(shape[same] == same && sameSheet(same, s))) same++;
+            shape.push_back(same);
+        }
+    }
+
+    bool takes(int part, int sheet) {
+        signed char& answer = known[static_cast<size_t>(part) * job.sheet_count + shape[sheet]];
+        if (answer < 0) {
+            const std::vector<int> order = g_lastOrder;      // the simplified search reads it after its searches
+            NfpOptions options{};
+            options.structSize = static_cast<int>(sizeof(NfpOptions));
+            options.exactFit = 2;
+            options.inputOrder = 2;
+            const int one = 1, own = job.part_rotations ? job.part_rotations[part] : 0;
+            const bool holes = job.sheet_hole_counts && job.sheet_hole_counts[sheet] > 0;
+            const bool cut = job.part_hole_counts && job.part_hole_counts[part] > 0;
+            const Job alone{1, job.part_vertex_counts + part, partAt[part], &one, &own, cut ? job.part_hole_counts + part : nullptr,
+                            cut ? job.part_hole_vertex_counts + firstPartHole[part] : nullptr, cut ? partHoleAt[part] : nullptr,
+                            1, job.sheet_vertex_counts + sheet, sheetAt[sheet], holes ? job.sheet_hole_counts + sheet : nullptr,
+                            holes ? job.sheet_hole_vertex_counts + firstHole[sheet] : nullptr, holes ? holeAt[sheet] : nullptr};
+            double x = 0, y = 0, angle = 0, fitness = 0;
+            int id = -1, index = 0, sheets = 0;
+            answer = solve(alone, &params, &options, Layout{&x, &y, &angle, &id, &index, &sheets, &fitness}) > 0;
+            g_lastOrder = order;
+        }
+        return answer != 0;
+    }
+
+    // True when a part of the layout passes, or is left out before, a sheet that can take it.
+    bool passed(const int* sheet_id) {
+        int now = -1;
+        for (int i = 0, k = 0; i < job.part_count; i++)
+            for (int c = 0; c < std::max(0, job.part_quantities[i]); c++, k++) {
+                for (int s = now + 1; s < (sheet_id[k] < 0 ? usable : sheet_id[k]); s++)
+                    if (g_cancel.load() || takes(i, s)) return true;
+                now = std::max(now, sheet_id[k]);
+            }
+        return false;
+    }
+};
 
 } // namespace
 
@@ -129,11 +226,14 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
     std::vector<int> sheet(total, -1), index(total, -1);
     Quiet quiet;
     const Layout trial{tx.data(), ty.data(), angle.data(), sheet.data(), index.data(), nullptr, nullptr};
+    std::optional<EmptySheets> empty;
+    if (inner.inputOrder == 2) empty.emplace(job, *params);
     const auto take = [&](int rc_b, int sheets, double fitness, int quarter) {
         int left_b = 0;
         for (int k = 0; k < total; k++) left_b += sheet[k] < 0;
         const int used_b = sheetsOf(sheet.data());
         if (rc_b < 0 || left_b > left || (left_b == left && used_b >= used)) return;
+        if (empty && empty->passed(sheet.data())) return;
         int k = 0;
         for (int i = 0; i < job.part_count; i++)
             for (int c = 0; c < std::max(0, job.part_quantities[i]); c++, k++) {

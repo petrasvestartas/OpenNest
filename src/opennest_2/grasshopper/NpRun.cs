@@ -75,6 +75,7 @@ namespace opennest_2
         private readonly List<Batch> _batches = new List<Batch>();
         private NpParams _np;
         protected override int TidyRotations { get { return _np.num_rotations == 1 ? 1 : 0; } }   // 1: parts are not turned
+        protected override bool OneSheet { get { return _np.fit_mode == 1; } }
         protected override bool FillHoles { get { return _np.part_holes_mode != 0; } }
         private long _finishedRounds = 0;
 

@@ -12,10 +12,13 @@ Checked in all three modes, with Input Order off and on, and for sheets with hol
 - thousands of copies of a sheet that takes nothing are decided once.
 """
 import ctypes as C
+import os
 import sys
-import time
 
 from part_rotations_test import L, RECT, TRI, Params
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "opennest_core", "tests"))
+from fair_time import Clock  # noqa: E402
 
 SMALL, BIG = (15, 15), (300, 200)
 HUGE = [(0, 0), (500, 0), (500, 400), (0, 400)]          # fits no sheet here
@@ -99,9 +102,9 @@ def main():
                 same = all(abs(u - v) < 1e-9 for p, q in zip(places, places2) for u, v in zip(p, q))   # sheets lie elsewhere
                 check(same and fit2 == fit, where, "skipped sheets change the result /", name, "fitness", fit, fit2)
             # thousands of sheets that take nothing: decided once for the shape, not sheet by sheet
-            start = time.perf_counter()
+            clock = Clock()
             ids, used, _, _ = solve(lib, [L, TRI], [4, 4], [SMALL] * 1500 + [BIG] + [SMALL] * 1500, mode=mode, order=order)
-            seconds = time.perf_counter() - start
+            seconds = clock.work()
             check(set(ids) == {1500} and used == 1 and seconds < 2.0, where, f"3000 small sheets: {seconds:.1f} s, sheet ids", set(ids))
             ids, used, _, _ = solve(lib, [HUGE, L], [1, 4], [BIG] * 3000, mode=mode, order=order)
             check(ids == [-1, 0, 0, 0, 0] and used == 1, where, "3000 equal sheets, one part too large:", ids)

@@ -80,9 +80,11 @@ internal static class TidyTest
             while (!run.Finishing && !solve.IsCompleted) System.Threading.Thread.Yield();
             if (!run.Finishing) continue;                    // the finish was over before it was seen
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            TimeSpan before = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
             run.Stop();
             solve.Wait();
-            double seconds = clock.Elapsed.TotalSeconds;
+            // the work, when the computer is busy with something else
+            double seconds = Math.Min(clock.Elapsed.TotalSeconds, (System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - before).TotalSeconds);
             run.Assemble();
             Console.WriteLine("finish alone moves " + whole.TidyMoved + " copies; stopped: " + run.TidyMoved + ", back after "
                               + seconds.ToString("0.000") + " s, " + run.output_transforms.Sum(t => t.Count) + " positions");
