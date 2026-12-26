@@ -160,11 +160,14 @@ namespace OpenNestCore
 
         // Puts loose parts where they touch most, after Assemble. The outlines of the job are those the solver nested, so
         // a distance between parts is already in them. rotations: steps of parts without their own number, 0 = any angle.
-        // At its end free places are filled as the order of the parts (0 off, 1 loose, 2 strict) allows it; Result and
+        public int Tidy(int rotations) { return TidyWith(rotations, 0); }
+        // The same, and at its end free places are filled as inputOrder (0 off, 1 loose, 2 strict) allows it; Result and
         // ResultSheets change with it, and parts left out may have found a place.
-        public int Tidy(int rotations, int inputOrder, bool freeSheets)
+        public int Tidy(int rotations, int inputOrder, bool freeSheets) { return TidyWith(rotations, CoreNative.TidySettings.Fill(inputOrder, freeSheets)); }
+
+        private int TidyWith(int rotations, int reserved)
         {
-            var settings = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1, reserved = CoreNative.TidySettings.Fill(inputOrder, freeSheets) };
+            var settings = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1, reserved = reserved };
             return Require(CoreNative.on_nest_tidy(handle, ref settings, rotations, IntPtr.Zero));
         }
 
