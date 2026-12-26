@@ -8,6 +8,7 @@
 
 #include "layout_value.h"
 #include "on_core_capi.h"
+#include "sheet_groups.h"
 #include "tidy_layout.h"
 
 // One nesting task: sheets and part groups as the interface gives them, in world coordinates, and the
@@ -26,6 +27,15 @@ struct SheetEntry : Rings { int set; bool spare = false; };   // spare: only in 
 struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 
 struct Instance { int group, sheet; on_placement at; };
+
+using CompleteSolve = std::function<std::vector<Instance>(double seconds)>;
+struct FewPartsSettings {
+    GroupSearchSettings search;        // `other` and `stopped` are set by the job
+    int rotations = 0;                 // of the groups without their own number, 0 = any angle
+    bool solid_parts = false;          // the holes of parts stay empty
+    const void* nc_solve = nullptr;    // the constructive engine, see constructive_fill.h,
+    void (*nc_cancel)() = nullptr;     // and how a stop ends it
+};
 
 enum class SheetOrder { given, largest_first, as_best };       // as_best: as in the best attempt so far
 struct Attempt {
@@ -72,6 +82,7 @@ public:
     std::vector<int> problems;                            // of the sheets as given, see sheet_problem
     struct Message { int code, number, count; std::string text; };
     std::vector<Message> messages;                        // of the last solve()
+    bool clock_ended = false;                             // the clock ended the search for parts left over, not the work
 
     // Several attempts, see plan_attempts. seconds > 0: they all end after that time.
     int  solve_nfp(const on_nfp_settings& settings, bool any_sheet_order = false, double seconds = 0.0);
@@ -92,6 +103,15 @@ public:
     void assemble();
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
     TidyReport tidy(const TidySettings& settings, int rotations);
+    // Where a sheet holds only a few parts, a solve of a batch is one complete solve by any solver and then the search of
+    // sheet_groups.h; elsewhere it is the solver's alone. settings.search.seconds 0: the solver is asked for 0 seconds, that is
+    // its own full solve, and the search ends by its work. Above 0 it is the time for both: a quarter for the solve, then the
+    // search, and what that leaves goes to the solver once more. The best layout is kept (attempts.h). `solve` numbers the
+    // sheets as in the batch.
+    std::vector<Instance> solve_few_parts(int batch, const CompleteSolve& solve, FewPartsSettings settings);
+    // The same with the result as the solve, batch by batch. Returns the sheets saved and the copies that found a place.
+    int fewer_sheets(FewPartsSettings settings);
+    bool few_parts() const;            // whether a batch is of that kind
 
     void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);
     void constructive_batch(int batch, const on_constructive_settings& settings, on_constructive_batch& out);
@@ -121,6 +141,9 @@ private:
     void solve_once(const on_nest_options& options);
     void use_drawn(const on_nest_options& options);       // makes sheets and groups of the drawn ones
     void tell();                                          // writes the messages
+    // The search of solve_few_parts for these options; false when they leave no room for it, or no batch has few parts.
+    bool few_parts_settings(const on_nest_options& options, FewPartsSettings& settings) const;
+    void finish(const on_nest_options& options, int rotations);     // the tidy finish
     void run_collision(int batch, const on_nest_options& options);
     void run_constructive(int batch, const on_nest_options& options);
 
@@ -134,6 +157,13 @@ private:
     std::vector<int> sheets_of_batch(int batch) const;
     const char* unequal_sheets(const std::vector<int>& which) const;
     bool same_sheet(int a, int b) const;
+    std::vector<TidyGroup> tidy_groups(int rotations) const;
+    TidySheet tidy_sheet(int sheet, Point3 corner) const;
+    TidyCopy tidy_copy(const Instance& i, Point3 corner) const;
+    on_placement placement(const TidyCopy& c, Point3 corner) const;
+    Point3 sheet_corner(int sheet) const;
+    bool few_parts(int batch, bool solved_already) const;
+    std::vector<Instance> regroup(int batch, std::vector<Instance> parts, const FewPartsSettings& settings);
     void build_constructive(int batch, const std::vector<int>& on, const std::vector<int>& copies,
                             const on_constructive_settings& settings, on_constructive_batch& out);
     std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,
@@ -175,12 +205,13 @@ private:
     double best_fitness = 0.0;
 
     std::atomic<bool> stop_requested{false};
-    std::mutex live_mutex;             // guards the seven below
+    std::mutex live_mutex;             // guards the eight below
     void (*cancel_engine)() = nullptr; // of the Collision or Constructive solve that runs
     bool running = false;              // the NFP engine
     int live_batch = 0, live_attempt = 0;
     NfpRun live_run;
     std::vector<Kept> kept;            // of the attempts before, per batch
+    std::vector<Instance> searched;    // the layout that fewer_sheets() starts from
     Attempt attempt;                   // the one that runs
     std::vector<std::unique_ptr<NestJob>> beside;      // the attempts that run at the same time
     const bool copy = false;           // this is one of them
@@ -195,6 +226,9 @@ private:
 
     struct EngineResult { std::vector<Instance> parts; int sheets_used; bool given; };
     std::vector<EngineResult> engine_results;
+    void park_left_out();
+    bool assembled = false;            // the result comes from assemble()
+    std::vector<double> shown_box;     // box around the sheets shown then, lowest and highest corner
     std::vector<FlatBatch> flats;
     ConstructiveArrays built;
     std::vector<ConstructiveArrays> built_batches;

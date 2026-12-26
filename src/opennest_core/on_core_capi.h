@@ -419,7 +419,7 @@ typedef struct on_nest_options {
     int mirror;              // 0: bool. Constructive: parts may be turned over
     int layout_search;       // 1: bool. Constructive: most of the time goes into improving whole layouts
     int restarts;            // 0. Constructive: 0 = until the seconds are over; N = so many constructions, no time limit
-    double seconds;          // 10. Constructive, at least 1, for every batch
+    double seconds;          // 0 = 10. Constructive, at least 1, for every batch. Above 0 it is a limit for fewer_sheets too
     // Since version 19, and only for sheets and parts as drawn:
     double spacing;          // 0. Between parts
     double margin;           // -1: as spacing. Between parts and the edge and holes of a sheet
@@ -430,11 +430,18 @@ typedef struct on_nest_options {
     int sheet_order;         // 0: the sheets are filled in the given order. 1: any order. Then the largest sheets first are tried as well,
                              // in one more search when sheets differ in size. NFP, without an order of the parts
     double time_limit;       // 0 = none. NFP: seconds for all attempts and batches together. The first attempt is always made
+    // Since version 21:
+    int fewer_sheets;        // 1: bool. When all sheets are equal and hold up to about 13 parts each, a search over which parts share a sheet
+                             // comes after the whole solve: typically 15, at most about 50 seconds of one processor more. It ends by
+                             // work, so the same seed gives the same layout. Only a time limit that is given (seconds above 0 of
+                             // Constructive, time_limit) is divided between the solve and the search. Not with an order of the
+                             // parts, nor with fit 1 and 2 of Collision
+    int reserved;            // 0
 } on_nest_options;
 // Writes the defaults above. struct_size has to be set before; no more than that is written.
 ON_API int on_nest_options_default(int solver, on_nest_options* options);
 // Blocks until done or stopped by on_nest_stop, and may be called again, also with another solver. Every solver runs one nest
-// at a time in a process: Collision and Constructive use the search of NFP as well. Arrays of on_nest_flatten and
+// at a time in a process: Collision and Constructive use the search of NFP as well, and fewer_sheets Constructive. Arrays of on_nest_flatten and
 // on_nest_constructive_run end with it. Returns the number of copies left out.
 ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
 // After on_nest_solve with Collision, which alone can leave some. overlaps: pairs of parts that still overlap.
@@ -461,6 +468,7 @@ ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_cou
 #define ON_MESSAGE_SHEET_NOT_USED 1    // number: sheet; count: 1 = no room inside the margin, 2 = a hole cannot be grown by it
 #define ON_MESSAGE_PART_LEFT_OUT  2    // number: part; count: copies
 #define ON_MESSAGE_OVERLAPS       3    // number: -1; count: pairs of parts
+#define ON_MESSAGE_CLOCK_ENDED    4    // number: -1; count: 1. The clock ended the search with NFP after Collision or Constructive
 typedef struct on_message {
     int struct_size;         // sizeof(on_message), required
     int code, number, count; // ON_MESSAGE_...
@@ -492,7 +500,8 @@ ON_API int on_tidy_fill(int input_order, int free_sheets);
 // Settings for on_nest_exact_fit after a solver with so many rotation steps (0 = any angle): quarter or half turns, or none,
 // so that no part gets an angle it may not have. struct_size is set too.
 ON_API int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out);
-// When the clock ends it, for a solver that took so many seconds: a tenth of them, at least 10. The work ends it before.
+// When the clock ends it, for a solver that took so many seconds: a tenth of them, at least 120. The work ends it
+// long before, unless the computer is very slow or busy; then on_nest_message and nfp_clock_ended say so.
 ON_API double on_exact_fit_seconds(double solver_seconds);
 // Parameters of nc_solve (NcParams in nest_constructive.h) that hold for all runs of a batch. seconds: for all of them, at
 // least 1. restarts above 0: so many constructions per worker and no time limit; 0: the time is the only budget.
@@ -694,7 +703,7 @@ ON_API int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* o
 // Per body: flags 1 = marks on the side below too, 2 = no flat side where one was asked for, 4 = equal to the first of its part only
 // when turned over; the direction that is up; loops of that side in the model.
 ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz);
-// Per body: the largest angle of its slanted edges from upright, in degrees, 0 = none (since version 21). Cut upright along the
+// Per body: the largest angle of its slanted edges from upright, in degrees, 0 = none (since version 22). Cut upright along the
 // outline such an edge is too large. Rounded edges and chamfers lower than half the thickness are not counted.
 ON_API int on_bodies_slants(const on_plates* plates, double* out_degrees);
 
@@ -780,6 +789,30 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
 // among the used ones. The material used never gets more.
 // Returns the number of copies moved. on_nest_stop ends it at once; a stopped job is not tidied.
 ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report);
+
+// ---- parts of few per sheet -------------------------------------------------------------------------
+typedef struct on_groups_settings {
+    int struct_size;         // sizeof(on_groups_settings), required
+    int seed;
+    int rotations;           // steps of the groups without their own number, 0 = any angle
+    int input_order;         // not 0: the order of the parts matters, nothing happens
+    int solid_parts;         // 1: the holes of parts stay empty
+    int reserved;            // 0
+    double seconds;          // > 0: the end by the clock when that comes first (then the same seed need not give the same layout)
+    double work;             // where the search ends: geometry work, 0 = default, typically 15, at most about 50 seconds. Also with a time limit
+    const void* nc_solve;    // address of nc_solve of nest_constructive, used as a second filler, or null
+} on_groups_settings;
+
+// Whether on_nest_fewer_sheets has something to do for a job, before it is solved: some batch needs two sheets or more, all
+// equal, and a sheet holds about 13 parts or fewer. The solver then gets a part of the time only. 1 or 0.
+ON_API int on_nest_few_parts(on_nest* job, int input_order);
+// Looks for a layout on fewer sheets, on the result of any solver (after on_nest_assemble or on_nest_solve_nfp, before
+// on_nest_tidy): some sheets are emptied and filled again with other selections of parts, see sheet_groups.h. Copies the
+// solver left out are placed first, as far as they find room on the sheets in use. The result changes only when a sheet is
+// saved, a copy placed or the rest of the last sheet gets larger. Nothing happens for a batch with mirrored copies, sheets
+// of different shape, more than about 13 parts per sheet, or as few sheets as the area of the parts asks for. Rotation numbers, holes and distances are kept: the
+// groups must be the outlines the engine nested. on_nest_stop ends it. Returns the sheets saved plus the copies placed.
+ON_API int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings);
 
 // Two copies of a part as one block that a search can place as one part: two right triangles as a rectangle, two L
 // shapes or trapezoids as a tighter block. rotations: N > 0 = the part may only turn by steps of 360 / N degrees.

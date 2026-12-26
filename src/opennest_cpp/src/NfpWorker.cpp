@@ -106,6 +106,10 @@ std::atomic<bool> NfpWorker::Abort{false};
 std::atomic<long long> NfpWorker::DeadlineSteadyMs{0};
 std::atomic<long long> NfpWorker::Work{0};
 std::atomic<long long> NfpWorker::LayoutWork{0};
+std::atomic<long long> NfpWorker::WorkEnd{0};
+std::atomic<long long> NfpWorker::LayoutEnd{0};
+std::atomic<bool> NfpWorker::CountsWork{false};
+std::atomic<bool> NfpWorker::ClockEnded{false};
 
 int NfpWorker::maxThreads() {
     // One cap for every thread fan-out of the engine. NFP_THREADS (>0) limits it, e.g. on a shared
@@ -128,7 +132,9 @@ bool NfpWorker::aborted() {
     if (dl == 0) return false;
     long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
                         std::chrono::steady_clock::now().time_since_epoch()).count();
-    return now >= dl;
+    if (now < dl) return false;
+    if (CountsWork.load(std::memory_order_relaxed)) ClockEnded = true;
+    return true;
 }
 
 // =============================================================================

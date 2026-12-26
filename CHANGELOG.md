@@ -12,7 +12,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   nesting parts: laid flat, pockets as engravings, small gaps closed, double lines removed, and marks where something needs a look.
   In drawings the frame and title block of the paper, pointer lines and centre marks are left out; Keep Notes keeps them.
   Pockets, blind holes, countersinks and steps are engraved, slanted, chamfered and rounded edges are not: a message names the parts and
-  the largest angle (`on_bodies_slants`, core version 21).
+  the largest angle (`on_bodies_slants`, core version 22).
 - C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
   functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
 - OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more), alone or with a half turn between two copies, on
@@ -26,8 +26,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   `on_nest_message` says what a user should know, for example that a sheet was too small (core version 19).
 - Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
 - Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
-  OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and can take a second longer.
-- C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds.
+  OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and uses fewer sheets; the search takes a few seconds longer, up to about ten.
+- C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds. `nfp_clock_ended` tells when the time ended the search after all,
+  and `on_nest_message` says so too.
 - Fixed: on Linux two versions of the engine loaded in one program could crash it.
 - `on_nest_solve` with OpenNest2 makes three attempts from different orders of the parts and keeps the best layout of every batch: more parts
   placed, then less sheet area, then the larger rest. They run at the same time where there are processor cores, and the layout does not depend
@@ -35,6 +36,10 @@ GitHub Releases. Each entry describes what the release actually changed.
   `time_limit` holds for all attempts together. OpenNest2 in Grasshopper and in the Rhino command makes three attempts too.
 - `on_nest_options.sheet_order` 1 (`AnySheetOrder` in C#, `any_sheet_order` in C++): the sheets may be used in any order, so OpenNest2 also tries
   the largest first. Off by default: the sheets are filled in the given order.
+- Jobs with few parts per sheet (up to about 13, equal sheets) need fewer sheets: after any of the three solvers `on_nest_solve` searches which
+  parts share a sheet and turns them edge against edge. It takes typically 15, at most about 50 seconds more, ends by work, and gains most with Rotations 0.
+  `seconds` 0 is the default of Constructive now: 10 seconds, the search comes on top. A time that is given holds for both.
+  `on_nest_options.fewer_sheets` 0 (`FewerSheets` in C#, `fewer_sheets` in C++) leaves it out (core version 21).
 - OpenNestCollision and OpenNestConstructive: the short OpenNest2 search after them is also taken when it leaves a larger rest with the same sheet
   area. About one Collision layout in four gets a larger rest.
 

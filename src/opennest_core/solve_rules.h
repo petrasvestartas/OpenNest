@@ -32,7 +32,7 @@ inline on_nfp_settings exact_fit_settings(int rotations, int seed, bool use_hole
     return s;
 }
 
-inline double exact_fit_seconds(double solver_seconds) { return std::max(10.0, 0.1 * solver_seconds); }
+inline double exact_fit_seconds(double solver_seconds) { return std::max(120.0, 0.1 * solver_seconds); }
 
 // Values of NcParams.flags, see nest_constructive.h.
 enum : int { NC_AREA_FIRST = 512, NC_LAYOUT_SEARCH = 8192, NC_ALIGNED = 16384, NC_ONE_SIDED = 32768, NC_LOOSE = 131072, NC_STRICT = 262144 };

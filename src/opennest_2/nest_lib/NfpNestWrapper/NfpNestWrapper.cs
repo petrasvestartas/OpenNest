@@ -190,6 +190,9 @@ namespace NfpNest
         public static extern double nfp_fitness();
 
         [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int nfp_clock_ended();
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
         public static extern int nfp_poll_layout(
             int      instance_count,
             double[] out_tx,

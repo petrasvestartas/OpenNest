@@ -8,6 +8,7 @@ nfp_nest: void nfp_cancel()
 nfp_nest: void nfp_cancel_reset()
 nfp_nest: long long nfp_progress()
 nfp_nest: double nfp_fitness()
+nfp_nest: int nfp_clock_ended()
 nfp_nest: int nfp_poll_layout(int instance_count, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_part_index, int* out_n_sheets)
 nfp_nest: int on_core_version()
 nfp_nest: double on_ring_area(int n, const double* xy)
@@ -114,6 +115,8 @@ nfp_nest: int on_drawing_result(const on_drawing* drawing, int* out_roles, int* 
 nfp_nest: double on_drawing_dashes(const on_drawing* drawing)
 nfp_nest: int on_tidy_layout(int group_count, const int* group_ring_counts, const int* ring_sizes, const double* xy, const int* group_rotations, int sheet_count, const int* sheet_ring_counts, const int* sheet_ring_sizes, const double* sheet_xy, int copy_count, const int* copy_groups, const int* copy_sheets, const int* copy_mirrored, double* angle, double* tx, double* ty, const on_tidy_settings* settings, on_tidy_report* report)
 nfp_nest: int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report)
+nfp_nest: int on_nest_few_parts(on_nest* job, int input_order)
+nfp_nest: int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings)
 nfp_nest: int on_pair_block(int ring_count, const int* ring_sizes, const double* xy, int rotations, double gap, int max_points, double* out_xy, double* out8)
 nfp_nest: on_unroll* on_unroll_create(int face_count, const int* degrees, const int* counts, const double* knots, const double* control_points, const int* loop_counts, const int* loop_sizes, const double* loop_points, int joint_count, const int* joints, int carried_count, const int* carried_faces, const int* carried_sizes, const double* carried_xyz, const on_unroll_settings* settings)
 nfp_nest: void on_unroll_destroy(on_unroll* unrolled)
@@ -290,6 +293,8 @@ struct on_nest_options: double margin
 struct on_nest_options: int attempts
 struct on_nest_options: int sheet_order
 struct on_nest_options: double time_limit
+struct on_nest_options: int fewer_sheets
+struct on_nest_options: int reserved
 struct on_message: int struct_size
 struct on_message: int code
 struct on_message: int number
@@ -342,6 +347,15 @@ struct on_tidy_report: double contact_before
 struct on_tidy_report: double contact_after
 struct on_tidy_report: int moved
 struct on_tidy_report: int paired
+struct on_groups_settings: int struct_size
+struct on_groups_settings: int seed
+struct on_groups_settings: int rotations
+struct on_groups_settings: int input_order
+struct on_groups_settings: int solid_parts
+struct on_groups_settings: int reserved
+struct on_groups_settings: double seconds
+struct on_groups_settings: double work
+struct on_groups_settings: const void* nc_solve
 struct on_unroll_settings: int struct_size
 struct on_unroll_settings: int separate
 struct on_unroll_settings: int rulings

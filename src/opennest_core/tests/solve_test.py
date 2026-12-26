@@ -6,6 +6,7 @@ The core looks for the two other libraries in the folder of the first one, so al
 """
 import ctypes as C
 import math
+import random
 import shutil
 import subprocess
 import sys
@@ -23,7 +24,8 @@ failed = 0
 
 class Options(C.Structure):
     _fields_ = [("struct_size", C.c_int), *((n, C.c_int) for n in INTS), *((n, C.c_double) for n in ("seconds", "spacing", "margin")),
-                ("attempts", C.c_int), ("sheet_order", C.c_int), ("time_limit", C.c_double)]
+                ("attempts", C.c_int), ("sheet_order", C.c_int), ("time_limit", C.c_double),
+                ("fewer_sheets", C.c_int), ("reserved", C.c_int)]
 
 
 class Message(C.Structure):
@@ -220,6 +222,87 @@ def drawn(lib):
     check("an outline of two points is refused", job.drawn_part([(0, 0), (1, 0), (0, 0)]) == ERR_INPUT)
 
 
+def quarters(seed, sheets, steps):
+    """Four convex parts of every full sheet of 600 x 400, turned: by any angle or in steps."""
+    r, parts = random.Random(seed), []
+    for _ in range(sheets):
+        a, b, c, d = [r.uniform(0.3, 0.7) for _ in range(4)]
+        x, y = 600 * (a + c) / 2, 400 * (b + d) / 2
+        for p in ([(0, 0), (600 * a, 0), (x, y), (0, 400 * d)], [(600 * a, 0), (600, 0), (600, 400 * b), (x, y)],
+                  [(x, y), (600, 400 * b), (600, 400), (600 * c, 400)], [(0, 400 * d), (x, y), (600 * c, 400), (0, 400)]):
+            turn = 2 * math.pi * r.randrange(steps) / steps if steps else r.uniform(0, 2 * math.pi)
+            m = [sum(v) / 4 for v in zip(*p)]
+            p = [((u - m[0]) * 0.998 + m[0], (v - m[1]) * 0.998 + m[1]) for u, v in p]
+            p = [(u * math.cos(turn) - v * math.sin(turn), u * math.sin(turn) + v * math.cos(turn)) for u, v in p]
+            parts.append([*p, p[0]])
+    r.shuffle(parts)
+    return parts
+
+
+def apart(p, q):
+    """The largest gap of two convex outlines over the directions of their edges; below 0 = they overlap by that."""
+    gaps = []
+    for ring in (p, q):
+        for (ax, ay), (bx, by) in zip(ring, ring[1:]):
+            n = math.hypot(bx - ax, by - ay)
+            u, v = [[((by - ay) * x - (bx - ax) * y) / n for x, y in o] for o in (p, q)]
+            gaps.append(max(min(v) - max(u), min(u) - max(v)))
+    return max(gaps)
+
+
+def few(lib, solver, seed=1, **changed):
+    """A job with four parts to a sheet and its layout."""
+    job = Job(lib)
+    job.drawn_sheet(rectangle(600, 400), copies=12)
+    for p in quarters(seed, 4, 0):
+        job.drawn_part(p)
+    o = options(lib, solver, rotations=0, attempts=2, **changed)
+    assert job.solve(o) == 0, job.error()
+    return job, o, repr(job.result())
+
+
+def few_parts(lib):
+    for solver, name in enumerate(NAMES):
+        # the limit by work counts from the beginning of every solve
+        alone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--few", str(solver), lib._name], capture_output=True, text=True)
+        job, o, first = few(lib, solver)
+        found = [first, repr(job.result()) if job.solve(o) == 0 else ""]
+        few(lib, (solver + 1) % 3, 2)
+        found.append(few(lib, solver)[2])
+        few(lib, solver, 3, **({"restarts": 0, "seconds": 2} if solver == 2 else {"time_limit": 2}))
+        found.append(few(lib, solver)[2])
+        check(f"{name}, few parts a sheet: the first solve of a process, the same job again, and after other jobs with other limits",
+              set(found) == {alone.stdout.strip()}, (len(set(found)), alone.stderr[-300:]))
+        for seed, steps in ((1, 0), (2, 0), (3, 4)):
+            def nest(**changed):
+                job = Job(lib)
+                job.drawn_sheet(rectangle(600, 400), copies=12)
+                for p in quarters(seed, 4, steps):
+                    job.drawn_part(p)
+                started = time.monotonic()
+                left = job.solve(options(lib, solver, rotations=steps, attempts=2, **changed))
+                return job, left, time.monotonic() - started
+            (plain, left_plain, _), (job, left, _) = nest(fewer_sheets=0), nest()
+            before, placed = plain.drawn_result()[0], job.drawn_result()[0]
+            used = [len({p[2] for p in l if p[2] >= 0}) for l in (before, placed)]
+            case = f"{name}, few parts a sheet, {'steps of 90' if steps else 'any angle'}, seed {seed}"
+            check(f"{case}: {used[0]} -> {used[1]} sheets", left == 0 and used[1] <= used[0] and used[1] <= 5, (left_plain, left, used, job.error()))
+            inside = all(-1e-3 <= x <= 600.001 and -1e-3 <= y <= 400.001 for p in placed for x, y in p[3])
+            near = min(apart(a[3], b[3]) for i, a in enumerate(placed) for b in placed[:i] if a[2] == b[2])
+            check(f"{case}: a valid layout", inside and near > -1e-3 and not job.drawn_result()[2], (inside, near))
+            turned = [math.atan2(b[1] - a[1], b[0] - a[0]) - math.atan2(d[1] - c[1], d[0] - c[0]) for part, _, _, (a, b, *_) in placed for c, d, *_ in job.parts[part]]
+            check(f"{case}: turned as allowed", not steps or all(abs(t * 2 / math.pi - round(t * 2 / math.pi)) < 1e-6 for t in turned))
+            if seed == 1:
+                check(f"{case}: the same layout again", nest()[0].result() == job.result())
+        if solver == 2:
+            check("Constructive: by default it keeps its 10 seconds, the search comes on top", options(lib, 2).seconds == 0 and nest(restarts=0)[2] > 9.5)
+        # a given time limit holds for the search too
+        limit = {"restarts": 0, "seconds": 4} if solver == 2 else {"time_limit": 4, "generations": 100000}
+        if solver != 1:
+            job, left, took = nest(**limit)
+            check(f"{name}, few parts a sheet: 4 seconds hold", left == 0 and took < 8, f"{took:.1f} s, {left} left out")
+
+
 def set_of(sets):
     return set().union(*sets)
 
@@ -245,12 +328,12 @@ def main():
             # a struct that ends after `solver` leaves everything to the defaults
             short, whole = Options(struct_size=8, solver=solver, rotations=1, rounds=-7), Options(struct_size=C.sizeof(Options))
             lib.on_nest_options_default(solver, C.byref(whole))
-            few = [Job(lib), Job(lib)]
-            for j in few:
+            two = [Job(lib), Job(lib)]
+            for j in two:
                 j.sheet(rectangle(300, 200))
                 j.part(rectangle(100, 90), copies=2)
-            check(f"{name}: a shorter struct has the defaults", few[0].solve(short) == few[1].solve(whole) == 0 and
-                  (solver == 2 or few[0].result() == few[1].result()), few[0].error())
+            check(f"{name}: a shorter struct has the defaults", two[0].solve(short) == two[1].solve(whole) == 0 and
+                  (solver == 2 or two[0].result() == two[1].result()), two[0].error())
 
             # batches: the second one gets a copy of the sheets
             job = Job(lib)
@@ -282,6 +365,7 @@ def main():
                 check(f"{name}: a stop {'before the solve' if wait is None else 'in the solve'} ends it soon", code >= 0 and took < 20, f"{took:.1f} s, {code}")
 
         drawn(lib)
+        few_parts(lib)
         empty = Job(lib)
         check("a job without parts is refused", empty.solve(options(lib, 0)) == ERR_INPUT and "Add sheets" in empty.error(), empty.error())
         job = small(lib)
@@ -303,4 +387,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--few":
+        print(few(load(sys.argv[3]), int(sys.argv[2]))[2])
+        sys.exit()
     sys.exit(elsewhere(*sys.argv[2:4]) if sys.argv[1] == "--elsewhere" else main())

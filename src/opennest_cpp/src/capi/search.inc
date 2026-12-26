@@ -447,6 +447,7 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
 int search(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
     g_searches++;
     if (!g_quiet) clearPolled();
+    g_lastOrder.clear();                    // the rectangle packer writes none
 
     // In-generation budget/cancel enforcement: arm NfpWorker's deadline so the heavy loops
     // (NFP pair precompute, placeParts, compaction) can stop MID-generation. Previously the
@@ -454,11 +455,14 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     // (high-vertex exact NFP) overran a 5 s budget by 10x+ and nfp_cancel() couldn't stop it.
     // The guard clears the deadline + abort flag on every return path.
     NfpWorker::Abort = g_cancel.load();    // a cancelled call stays cancelled in its further searches
-    if (g_hardEnd >= 0) NfpWorker::DeadlineSteadyMs = g_hardEnd;       // the limit by work is not asked for within a layout
+    if (g_hardEnd >= 0) NfpWorker::DeadlineSteadyMs = g_hardEnd;       // the limit by work: LayoutWork, WorkEnd
     else NfpWorker::DeadlineSteadyMs = params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
-    NfpWorker::LayoutWork = g_hardEnd >= 0 ? static_cast<long long>(params->timeBudgetSecs * 1e6) : 0;
+    const bool counted = g_hardEnd >= 0 && params->timeBudgetSecs > 0;      // a stage may ask for a search without a limit
+    NfpWorker::LayoutWork = counted ? static_cast<long long>(params->timeBudgetSecs * 1e6) : 0;
+    NfpWorker::WorkEnd = counted ? NfpWorker::Work + NfpWorker::LayoutWork : 0;
+    NfpWorker::CountsWork = g_hardEnd >= 0;
     struct DeadlineGuard {
-        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = 0; NfpWorker::Abort = g_cancel.load(); }
+        ~DeadlineGuard() { NfpWorker::CountsWork = false; NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = NfpWorker::WorkEnd = 0; NfpWorker::Abort = g_cancel.load(); }
     } deadlineGuard;
 
     NfpWorker::profReset();
@@ -516,8 +520,9 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
         int numSeeds = params->numSeeds > 0 ? params->numSeeds : 4;
         const double tStart = seconds();
         const double budget = params->timeBudgetSecs;
-        auto shouldStop = [tStart, budget, end = g_hardEnd]() -> bool {      // on other threads
+        auto shouldStop = [tStart, budget, end = g_hardEnd, began = g_workBegan]() -> bool {      // on other threads
             g_hardEnd = end;
+            g_workBegan = began;
             if (g_cancel.load()) return true;
             if (budget > 0) {
                 if (seconds() - tStart >= budget) return true;

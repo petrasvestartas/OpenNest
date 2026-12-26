@@ -44,7 +44,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 21; }
+ON_API int on_core_version(void) { return 22; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -1150,6 +1150,22 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
         const TidyReport r = job->tidy(s, rotations);
         if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
         return r.moved;
+    });
+}
+
+ON_API int on_nest_few_parts(on_nest* job, int input_order) {
+    return guarded(job, [&] { return input_order == 0 && job->few_parts() ? 1 : 0; });
+}
+
+ON_API int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings) {
+    return guarded(job, [&] {
+        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_groups_settings)))
+            throw std::invalid_argument("on_groups_settings.struct_size is not set.");
+        if (settings->input_order) return 0;
+        FewPartsSettings s;
+        s.search.seed = settings->seed; s.search.seconds = settings->seconds; s.search.work = settings->work;
+        s.rotations = settings->rotations; s.solid_parts = settings->solid_parts != 0; s.nc_solve = settings->nc_solve;
+        return job->fewer_sheets(s);
     });
 }
 

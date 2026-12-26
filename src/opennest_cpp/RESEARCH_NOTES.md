@@ -524,3 +524,23 @@ generations with the same seed. Splits read off a table of single runs (8 seeds;
 - Clock time there on 4 cores, 10 jobs, 5 repeats: 1.75 times that of one attempt, 2.2 one after the other. Jobs with rows 1.0 to 1.3, `gardeyn2` 2.9: there one attempt
   keeps the cores busy already.
 - The short search after Collision, which ends by work now, with the comparison above: +0.76 points [+0.21, +1.51], 21 jobs, 5 seeds, 23 layouts changed, none worse.
+
+## Few parts per sheet: which parts share a sheet (2026-12-26, `src/opennest_core/sheet_groups.h`)
+
+`on_nest_solve` with `rotations` 0, 14 jobs (9 with few parts, 5 real ones), seeds 1 and 2, the same solve without and with the search:
+
+| Solver | Sheets | Parts left out | Processor time |
+|---|---|---|---|
+| OpenNest2 | 222 -> 191 | 0 -> 0 | 29 -> 44 s |
+| Collision | 226 -> 192 | 3 -> 0 | 80 -> 97 s |
+| Constructive, default time | 216 -> 193 | 4 -> 0 | 24 -> 39 s |
+| Constructive, 10 s given | 216 -> 198 | 4 -> 0 | 24 -> 14 s |
+
+- The search ends by work (`GROUP_WORK`): in the median 15 s of one processor after OpenNest2 and Collision, one run in ten above 37 s, the longest 48 s. With 2e9
+  instead of 5e9: 6 s, 192 and 198 sheets.
+- OpenNest2 and Collision: no run of 56 worse than without. Constructive ends by the clock, so two solves differ: with the default time 2 of 42 runs had the
+  same sheets and a rest up to 0.5 points smaller.
+- A given time, Constructive, seeds 1 to 3: a quarter of it for the solve 298 sheets, a half 303, without the search 325. With the quarter 1 of 42 runs needed one
+  sheet more (`few_marques`, 5 instead of 4), with the half none.
+- Giving the second half of the search back to the solver when the first half saved nothing: no difference on these jobs, left out.
+- With `rotations` -1 (steps of 90 degrees) parts are turned only so far, edges seldom meet and little is gained.
