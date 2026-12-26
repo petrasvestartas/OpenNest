@@ -245,17 +245,14 @@ def test_turned_circles():
 
 
 def test_round_sheet_with_holes():
-    """A round sheet with two round holes, rings, bars and discs; with a margin, with a spacing, with both. Constructive needs
-    about a minute for each with the 256 keep-outs of such a sheet, so the quick run gives it one, with fewer points."""
+    """A round sheet with two round holes, rings, bars and discs; with a margin, with a spacing, with both."""
     parts = [([circle(0, 0, 70, 64), circle(0, 0, 45, 64)], 3), ([rect(110, 45)], 5), ([circle(0, 0, 30, 64)], 4)]
     for margin, spacing in ((120, 4), (120, 0), (0, 30)):
         for solver in SOLVERS:
-            coarse = QUICK and solver == "Constructive"
-            if coarse and spacing != 4:
+            if QUICK and solver == "Constructive" and spacing != 4:
                 continue
-            n = 96 if coarse else 256
             # turned a little, as a circle from Rhino is: its points do not lie mirrored
-            sheet = [circle(0, 0, 600, n, 3e-7), circle(-150, 60, 60, n, 3e-7), circle(230, -120, 25, n, 3e-7)]
+            sheet = [circle(0, 0, 600, 256, 3e-7), circle(-150, 60, 60, 256, 3e-7), circle(230, -120, 25, 256, 3e-7)]
             placed = nest(solver, [sheet], parts, margin, spacing)
             assert on_sheets(placed) == 12, (solver, margin, spacing, on_sheets(placed))
 

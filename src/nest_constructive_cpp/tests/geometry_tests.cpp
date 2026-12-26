@@ -174,5 +174,42 @@ int main(){try {
     auto low=fair_cavities.positions(1,{solid_frame},0,0,1,[]{return false;});
     auto high=fair_cavities.positions(1,{solid_frame},0,3,1,[]{return false;});
     require(!low.empty()&&!high.empty()&&low[0].x<40&&high[0].x>60,"complex first cavity starved another eligible hole");
+    {
+        // Round sheet of 1000 points with a round hole, as the interfaces pass it: one keep-out per point. The answer needs no
+        // no-fit polygon per keep-out (a count, so a busy computer cannot fail it), the first position is as low as on the
+        // true circle, and nothing leaves the sheet. A sheet of 12 edges keeps its keep-outs one by one.
+        auto round_sheet=[&](int n){
+            Problem q;q.width=q.height=100;
+            for(int i=0;i<n/2;++i)for(int side:{-1,1}) {
+                const double a=6.283185307179586*i/n,b=6.283185307179586*(i+1)/n,x=50+side*50;
+                q.defects.push_back({{{x,50-50*std::cos(a)},{50+side*50*std::sin(a),50-50*std::cos(a)},{50+side*50*std::sin(b),50-50*std::cos(b)},{x,50-50*std::cos(b)}},{}});
+            }
+            for(auto& d:q.defects) {
+                auto& r=d.outer;
+                if(near(r[0],r[1].x,r[1].y))r.erase(r.begin());
+                if(near(r[r.size()-2],r.back().x,r.back().y))r.pop_back();
+            }
+            q.defects.push_back({circle(50,50,15,64),{}});
+            q.parts={Shape{{{0,0},{12,0},{12,5},{5,5},{5,14},{0,14}},{}},Shape{circle(0,0,6,100),{}}};
+            return q;
+        };
+        Config rc=c;rc.tight_proxies=true;rc.scan_step=3;
+        Geometry fine(round_sheet(1000),rc);
+        std::vector<Placement> on;
+        for(int i=0;i<16;++i) {
+            const int vi=i%2;
+            const auto at=fine.positions(vi,on,0,i%4,6,[]{return false;});
+            require(!at.empty(),"no position on a round sheet");
+            if(i==0)require(std::abs(at[0].y-(50-std::sqrt(2500-36.)))<.02&&std::abs(at[0].x-44)<1,"first position is not the lowest of the circle");
+            for(auto corner:fine.variants()[vi].shape.outer) {
+                const double r=std::hypot(corner.x+at[0].x-50,corner.y+at[0].y-50);
+                require(r<50+1e-4&&r>15*std::cos(3.15/64)-1e-4,"a part leaves the round sheet or lies in its hole");
+            }
+            on.push_back({vi,0,0,vi,at[0].x,at[0].y});
+        }
+        require(fine.stats().misses<=4,"no-fit polygons with the keep-outs of a round sheet");
+        Geometry few(round_sheet(12),rc);
+        require(!few.positions(0,{},0,0,1,[]{return false;}).empty()&&few.stats().misses>=10,"a sheet of few edges was joined");
+    }
     std::cout<<"geometry tests passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}}

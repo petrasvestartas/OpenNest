@@ -1,5 +1,6 @@
 #include "constructive.hpp"
 #include "clipper2/clipper.h"
+#include "ClipperFast.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -374,6 +375,45 @@ Path64 simplify_outward(const Path64& ring,double tolerance) {
     while(out.size()>1&&out.front()==out.back())out.pop_back();
     return out;
 }
+// A ring of the free area of a sheet (free ground on its left) with fewer points and never more ground: first chords past
+// points that lie on the far side of them, within `tolerance`, then the stretches that bulge into the sheet as simplify_outward
+// does it. The first step also takes out the points that lie a grid unit off an edge where keep-out pieces meet.
+Path64 simplify_inward(const Path64& ring,double tolerance) {
+    const size_t n=ring.size(),start=static_cast<size_t>(std::min_element(ring.begin(),ring.end(),
+        [](auto a,auto b){return std::tie(a.x,a.y)<std::tie(b.x,b.y);})-ring.begin());
+    const auto point=[&](size_t i){return ring[(start+i)%n];};
+    Path64 out;
+    for(size_t a=0,next;a<n;a=next) {
+        out.push_back(point(a));
+        next=a+1;
+        for(size_t b=a+2;b<=n;++b) {
+            const Point64 p=point(a),q=point(b);
+            const double length=std::hypot(static_cast<double>(q.x-p.x),static_cast<double>(q.y-p.y));
+            bool flat=true,behind=true;
+            for(size_t i=a+1;i<b&&flat;++i) {
+                const double side=CrossProduct(p,q,point(i));
+                flat=std::abs(side)<=tolerance*length;
+                behind=behind&&orient(p,q,point(i))<=0;
+            }
+            if(!flat)break;
+            if(behind)next=b;
+        }
+    }
+    std::reverse(out.begin(),out.end());
+    auto smooth=simplify_outward(out,tolerance);
+    if(smooth.size()>=3&&smooth.size()<out.size())out=std::move(smooth);
+    std::reverse(out.begin(),out.end());
+    return out;
+}
+// The points where a curve just goes on: it turns by less than a fifth of a radian and is not at its lowest, highest,
+// leftmost or rightmost point.
+void smooth_points(const Path64& ring,std::vector<std::pair<I,I>>& out) {
+    for(size_t i=0,n=ring.size();i<n;++i) {
+        const Point64 b=ring[i],u=b-ring[(i+n-1)%n],v=ring[(i+1)%n]-b;
+        const bool onward=u.x&&u.y&&v.x&&v.y&&(u.x>0)==(v.x>0)&&(u.y>0)==(v.y>0);
+        if(onward&&std::abs(CrossProduct(u,v))<0.2*DotProduct(u,v))out.emplace_back(b.x,b.y);
+    }
+}
 struct IntegerShape {
     Paths64 material;
     Paths64 bulk;
@@ -560,6 +600,15 @@ struct Geometry::Impl {
     std::mutex mutex;
     std::map<std::pair<int,int>,std::shared_ptr<const Paths64>> cache;
     std::atomic<uint64_t> hits{0},misses{0};
+    // The free area of a sheet whose outline has many points, slightly smaller (simplify_inward); empty: the keep-outs are
+    // taken one by one. `islands`: the keep-outs inside it, which are holes of the sheet.
+    Paths64 ground;
+    std::vector<size_t> islands;
+    // Where a shape meets the first `covered` keep-outs of the sheet. `smooth`, sorted: its smooth_points; a scan row
+    // through each would only repeat its neighbours.
+    struct StockRegion {Paths64 region;size_t covered=0;std::vector<std::pair<I,I>> smooth;};
+    std::map<int,std::shared_ptr<const StockRegion>> stock_regions; // guarded by mutex
+    std::vector<std::array<I,4>> stock_boxes;
     Impl(const Problem& p,const Config& c):config(c),width(quantize(p.width,c.scale)),height(quantize(p.height,c.scale)),source_width(p.width),source_height(p.height) {
         if(!std::isfinite(c.scale)||c.scale<=0||width<=0||height<=0||c.rotations<1)
             throw std::invalid_argument("invalid geometry scale, stock, or rotations");
@@ -715,17 +764,89 @@ struct Geometry::Impl {
             holder.hole_tolerance=proxy_tolerance;
         }
         for(const auto& d:p.defects)shapes.push_back(std::make_shared<IntegerShape>(material(d,c.scale),proxy_tolerance,c.tight_proxies));
+        for(size_t d=variants.size();d<shapes.size();++d)stock_boxes.push_back({shapes[d]->min_x,shapes[d]->min_y,shapes[d]->max_x,shapes[d]->max_y});
+        merge_stock(std::max(2.0,proxy_tolerance/4));
         if(std::getenv("NC_TRACE")) {
-            size_t exact=0,proxy=0,same=0;
+            size_t exact=0,proxy=0,same=0,joined=0;
+            for(const auto& ring:ground)joined+=ring.size();
             for(size_t i=0;i<variants.size();++i) {
                 size_t e=0,b=0;
                 for(const auto& r:shapes[i]->material)if(twice_area(r)>0)e+=r.size();
                 for(const auto& r:shapes[i]->bulk)b+=r.size();
                 exact+=e;proxy+=b;if(e==b)++same;
             }
-            std::fprintf(stderr,"[nc-geo] variants=%zu outline_vertices=%zu proxy_vertices=%zu unsimplified=%zu proxy_tolerance=%.6f tight=%d\n",
-                variants.size(),exact,proxy,same,proxy_tolerance/c.scale,c.tight_proxies?1:0);
+            std::fprintf(stderr,"[nc-geo] variants=%zu outline_vertices=%zu proxy_vertices=%zu unsimplified=%zu proxy_tolerance=%.6f tight=%d keep_outs=%zu joined_points=%zu\n",
+                variants.size(),exact,proxy,same,proxy_tolerance/c.scale,c.tight_proxies?1:0,stock_count(),joined);
         }
+    }
+    size_t stock_count()const{return shapes.size()-variants.size();}
+    // A round sheet arrives as one keep-out per point of its outline. When FINE_OUTLINE points lie on curves they are joined
+    // again. An outline of few edges, or a ragged one, stays as it is.
+    static constexpr size_t FINE_OUTLINE=40,GROUP=8;
+    void merge_stock(double tolerance) {
+        if(stock_count()<FINE_OUTLINE)return;
+        Paths64 pieces;
+        for(size_t d=variants.size();d<shapes.size();++d)pieces.insert(pieces.end(),shapes[d]->material.begin(),shapes[d]->material.end());
+        const Paths64 exact=Difference(Paths64{Rect64(0,0,width,height).AsPath()},pieces,FillRule::NonZero);
+        std::vector<std::pair<I,I>> curved;
+        for(const auto& ring:exact)smooth_points(RamerDouglasPeucker(ring,2.0),curved);
+        if(curved.size()<FINE_OUTLINE)return;
+        // The largest tolerance that costs less than a ten thousandth of the sheet.
+        const double area=Area(exact);
+        for(;tolerance>=2&&ground.empty();tolerance/=2) {
+            Paths64 simple;bool convex;
+            for(const auto& ring:exact) {
+                simple.push_back(simplify_inward(ring,tolerance));
+                auto checked=simple.back();
+                if(!nest::clipfast::simpleOutline(checked,convex)){simple.clear();break;}
+            }
+            if(!simple.empty()&&Area(simple)>=area*(1-1e-4)&&!has_area(Difference(simple,exact,FillRule::NonZero)))ground=std::move(simple);
+        }
+        const I rim=std::max(width,height)/100000; // the outside of the outline ends this near to the box, or on it
+        for(const auto& ring:exact) {
+            const auto box=GetBounds(ring);
+            if(Area(ring)>0||box.left<rim||box.top<rim||box.right>width-rim||box.bottom>height-rim)continue;
+            for(size_t d=variants.size();d<shapes.size();++d)
+                if(PointInPolygon(shapes[d]->material.front().front(),ring)!=PointInPolygonResult::IsOutside)islands.push_back(d);
+        }
+    }
+    // The same for every query and every sheet.
+    std::shared_ptr<const StockRegion> stock_region(int moving,const Stop& stop) {
+        {std::lock_guard<std::mutex> lock(mutex);auto i=stock_regions.find(moving);if(i!=stock_regions.end())return i->second;}
+        const auto& bulk=shapes[moving]->bulk;
+        const bool joined=!ground.empty()&&bulk.size()==1;
+        StockRegion result;
+        auto& region=result.region;
+        result.covered=joined?stock_count():stock_count()>=2*GROUP?stock_count()/GROUP*GROUP:0;
+        if(joined) {
+            // The convolution of the outline, walked backwards, with the turned shape winds -1 times round the positions
+            // where the shape lies inside the outline, and round a hole of the sheet once or more where it meets the hole.
+            Path64 turned=bulk.front();
+            for(auto& p:turned){p.x=-p.x;p.y=-p.y;}
+            Paths64 inside,holes;
+            for(auto ring:ground) {
+                const bool outer=Area(ring)>0;
+                std::reverse(ring.begin(),ring.end());
+                const auto loops=nest::clipfast::convolution(ring,turned);
+                const auto part=Union(loops,outer?FillRule::Negative:FillRule::NonZero);
+                (outer?inside:holes).insert((outer?inside:holes).end(),part.begin(),part.end());
+            }
+            region=Difference(Paths64{Rect64(-2*width,-2*height,3*width,3*height).AsPath()},inside,FillRule::NonZero);
+            region.insert(region.end(),holes.begin(),holes.end());
+            region=Union(region,FillRule::NonZero);
+            for(const auto& ring:region)smooth_points(ring,result.smooth);
+            std::sort(result.smooth.begin(),result.smooth.end());
+        }
+        else for(size_t i=0;i<result.covered;) {
+            for(const size_t end=i+GROUP;i<end;++i) {
+                auto pair=nfp(static_cast<int>(variants.size()+i),moving,stop);if(!pair)return {};
+                region.insert(region.end(),pair->begin(),pair->end());
+            }
+            region=Union(region,FillRule::NonZero);
+        }
+        if(stopped(stop))return {};
+        std::lock_guard<std::mutex> lock(mutex);
+        return stock_regions.emplace(moving,std::make_shared<const StockRegion>(std::move(result))).first->second;
     }
     std::shared_ptr<const Paths64> nfp(int fixed,int moving,const Stop& stop) {
         auto key=std::make_pair(fixed,moving);
@@ -783,13 +904,14 @@ struct Geometry::Impl {
         {std::lock_guard<std::mutex> lock(mutex);auto inserted=cache.emplace(key,result);if(inserted.second)++misses;else{++hits;result=inserted.first->second;}}
         return result;
     }
-    // Where the moving shape meets one of the obstacles, as one region. Queries that follow each other share most of
-    // their obstacles, so the region of every full group of the first ones is kept. The groups are cut by number alone:
+    // Where the moving shape meets one of the obstacles, added to `region`. Queries that follow each other share most of their obstacles,
+    // so the region of every full group of the first ones is kept. The groups are cut by number alone:
     // the result depends on the obstacles and their order, not on the queries before.
-    static constexpr size_t GROUP=8,KEPT_POINTS=1000000;
+    static constexpr size_t KEPT_POINTS=1000000;
     struct Regions {std::unordered_map<std::uint64_t,Paths64> kept;size_t points=0;};
     std::map<std::thread::id,Regions> regions; // guarded by mutex; the entry of a thread is used by that thread only
     bool forbidden(int moving,const std::vector<std::pair<int,Point64>>& obstacles,Paths64& region,const Stop& stop) {
+        const bool alone=region.empty()&&obstacles.size()<2*GROUP;
         Regions* mine;
         {std::lock_guard<std::mutex> lock(mutex);mine=&regions[std::this_thread::get_id()];}
         std::uint64_t key=static_cast<std::uint64_t>(moving)+1;
@@ -798,7 +920,7 @@ struct Geometry::Impl {
         for(size_t i=0;i<obstacles.size();++i) {
             mix(static_cast<std::uint64_t>(obstacles[i].first));mix(static_cast<std::uint64_t>(obstacles[i].second.x));
             mix(static_cast<std::uint64_t>(obstacles[i].second.y));
-            if((i+1)%GROUP==0&&obstacles.size()>=2*GROUP)keys.push_back(key); // a few are united at once
+            if((i+1)%GROUP==0&&!alone)keys.push_back(key); // a few are united at once
         }
         size_t done=keys.size();
         while(done>0&&!mine->kept.count(keys[done-1]))--done;
@@ -836,8 +958,15 @@ struct Geometry::Impl {
             return has_area(Intersect(candidate,translate(obstacle.material,ox,oy),FillRule::NonZero));
         };
         for(const auto& p:placed)if(p.sheet==sheet&&collides(p.variant,quantize(p.x,config.scale),quantize(p.y,config.scale)))return false;
-        for(size_t d=variants.size();d<shapes.size();++d)if(collides(static_cast<int>(d),0,0))return false;
-        return true;
+        Paths64 touched; // of a fine outline many pieces are near: all at once
+        for(size_t d=0;d<stock_boxes.size();++d) {
+            const auto& box=stock_boxes[d];
+            if(shape.max_x+x<=box[0]||shape.min_x+x>=box[2]||shape.max_y+y<=box[1]||shape.min_y+y>=box[3])continue;
+            const auto& piece=shapes[variants.size()+d]->material;
+            if(!ground.empty())touched.insert(touched.end(),piece.begin(),piece.end());
+            else if(has_area(Intersect(candidate,piece,FillRule::NonZero)))return false;
+        }
+        return touched.empty()||!has_area(Intersect(candidate,touched,FillRule::NonZero));
     }
 };
 
@@ -866,13 +995,16 @@ void propose_corners(const Paths64& forbidden,Proposals& out) {
     }
 }
 // Vertices of the free and of the forbidden region, and the points where scan rows meet their boundaries. The rows
-// are the heights of all vertices and an even grid of `step`. False when stopped.
-bool propose_scan_rows(const Paths64& feasible,const Paths64& forbidden,I step,const Stop& stop,Proposals& out) {
+// are the heights of all vertices but the `smooth` ones and an even grid of `step`. False when stopped.
+bool propose_scan_rows(const Paths64& feasible,const Paths64& forbidden,I step,const std::vector<std::pair<I,I>>& smooth,const Stop& stop,Proposals& out) {
     const I bottom=out.bottom,top=out.top;
     // Closed-set contacts survive even when feasible polygon area is zero.
-    for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto v:ring)out.add(v.x,v.y);
     std::vector<I> rows{bottom,top};
-    for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto p:ring)if(p.y>=bottom&&p.y<=top)rows.push_back(p.y);
+    for(const auto* paths:{&feasible,&forbidden})for(const auto& ring:*paths)for(auto v:ring) {
+        if(!smooth.empty()&&std::binary_search(smooth.begin(),smooth.end(),std::make_pair(v.x,v.y)))continue;
+        out.add(v.x,v.y);
+        if(v.y>=bottom&&v.y<=top)rows.push_back(v.y);
+    }
     // Bound scan work independently of coordinate scale; critical boundary rows remain included.
     step=std::max<I>(step,(top-bottom)/MAX_GRID_ROWS+1);
     for(I y=bottom;y<top;y+=step)rows.push_back(y);
@@ -1021,9 +1153,13 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
         }
         return rooms.size();
     };
-    for(size_t d=g.variants.size();d<g.shapes.size();++d)obstacles.push_back({static_cast<int>(d),{0,0}});
-    auto fixed_first=obstacles;
-    std::rotate(fixed_first.begin(),fixed_first.end()-static_cast<std::ptrdiff_t>(g.shapes.size()-g.variants.size()),fixed_first.end());
+    const auto stock=g.stock_region(moving,stop);if(!stock)return {};
+    forbidden=stock->region;
+    std::vector<std::pair<int,Point64>> fixed_first;
+    for(size_t d=g.variants.size()+stock->covered;d<g.shapes.size();++d)fixed_first.push_back({static_cast<int>(d),{0,0}});
+    fixed_first.insert(fixed_first.end(),obstacles.begin(),obstacles.end());
+    if(!g.ground.empty())for(size_t d:g.islands)obstacles.push_back({static_cast<int>(d),{0,0}});
+    else for(size_t d=g.variants.size();d<g.shapes.size();++d)obstacles.push_back({static_cast<int>(d),{0,0}});
     if(!g.forbidden(moving,fixed_first,forbidden,stop))return {};
     if(stopped(stop))return {};
     Proposals proposals{left,right,bottom,top,{}};
@@ -1033,7 +1169,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     else {
         const Paths64 feasible=Difference(Paths64{{{left,bottom},{right,bottom},{right,top},{left,top}}},forbidden,FillRule::NonZero);
         const I step=std::max<I>(1,quantize(std::max(g.config.scan_step,1/g.config.scale),g.config.scale));
-        if(!propose_scan_rows(feasible,forbidden,step,stop,proposals))return {};
+        if(!propose_scan_rows(feasible,forbidden,step,stock->smooth,stop,proposals))return {};
     }
     // Include alignment with material-hole vertices for zero-width cavities that
     // boolean polygon output cannot represent. Every proposal is independently checked.
