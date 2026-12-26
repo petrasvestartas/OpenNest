@@ -6,16 +6,6 @@
 #include <numeric>
 
 namespace on_core {
-namespace {
-
-Point3a minus(const Point3a& a, const Point3a& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
-double dot(const Point3a& a, const Point3a& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-Point3a cross(const Point3a& a, const Point3a& b) {
-    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
-}
-
-} // namespace
-
 PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std::array<int, 3>>& triangles, double tolerance,
                       std::vector<std::vector<Point3a>>& edges) {
     // Corners at the same place are one corner.
@@ -35,12 +25,12 @@ PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std:
     for (const auto& t : triangles) {
         const std::array<int, 3> v{corner[t[0]], corner[t[1]], corner[t[2]]};
         if (v[0] == v[1] || v[1] == v[2] || v[2] == v[0]) continue;
-        Point3a n = cross(minus(at[v[1]], at[v[0]]), minus(at[v[2]], at[v[0]]));
+        Point3a n = cross(sub(at[v[1]], at[v[0]]), sub(at[v[2]], at[v[0]]));
         const double twice = std::sqrt(dot(n, n));
         double longest = 0;
-        for (int k = 0; k < 3; k++) { const Point3a d = minus(at[v[k]], at[v[(k + 1) % 3]]); longest = std::max(longest, std::sqrt(dot(d, d))); }
+        for (int k = 0; k < 3; k++) { const Point3a d = sub(at[v[k]], at[v[(k + 1) % 3]]); longest = std::max(longest, std::sqrt(dot(d, d))); }
         if (!(twice > 0)) continue;
-        volume += dot(minus(at[v[0]], at[0]), n);
+        volume += dot(sub(at[v[0]], at[0]), n);
         for (double& c : n) c /= twice;
         all.push_back({v, n, 0.5 * twice, twice / longest});
     }
@@ -65,7 +55,7 @@ PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std:
                 for (int t : beside[std::minmax(all[own[i]].v[k], all[own[i]].v[(k + 1) % 3])]) {
                     const Triangle& next = all[t];
                     if (face_of[t] >= 0 || dot(next.normal, first.normal) < (next.height > 20 * tolerance ? 0.9999 : 0.0)) continue;
-                    if (std::any_of(next.v.begin(), next.v.end(), [&](int v) { return std::fabs(dot(minus(at[v], at[first.v[0]]), first.normal)) > tolerance; })) continue;
+                    if (std::any_of(next.v.begin(), next.v.end(), [&](int v) { return std::fabs(dot(sub(at[v], at[first.v[0]]), first.normal)) > tolerance; })) continue;
                     face_of[t] = f;
                     own.push_back(t);
                 }

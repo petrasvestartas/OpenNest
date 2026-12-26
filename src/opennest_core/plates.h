@@ -7,6 +7,12 @@ namespace on_core {
 
 using Point3a = std::array<double, 3>;
 
+inline Point3a sub(const Point3a& a, const Point3a& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
+inline double dot(const Point3a& a, const Point3a& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+inline Point3a cross(const Point3a& a, const Point3a& b) {
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+
 struct PlateFace {
     bool planar = true;
     std::vector<std::vector<Point3a>> loops;    // closed implicitly, any order and direction

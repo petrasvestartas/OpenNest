@@ -15,7 +15,7 @@ namespace OpenNestCore
         private sealed class DrawnPiece { public int Item, Closed; public Curve Curve; }
         private sealed class DrawnPlane { public Plane Plane; public List<DrawnPiece> Pieces = new List<DrawnPiece>(); }
 
-        private void AddDrawings(IList<Item> items, List<int> curves, List<string> kinds, List<FlatPlates.Body> bodies, Options options)
+        private void AddDrawings(IList<Item> items, List<int> curves, List<FlatPlates.Body> bodies, Options options)
         {
             if (curves.Count == 0) return;
             foreach (DrawnPlane drawn in Planes(items, curves, options))
@@ -23,7 +23,7 @@ namespace OpenNestCore
                 Transform flat = Transform.PlaneToPlane(drawn.Plane, Plane.WorldXY), back = Transform.PlaneToPlane(Plane.WorldXY, drawn.Plane);
                 foreach (DrawnPiece p in drawn.Pieces) p.Curve = Laid(p.Curve, flat, options.Tolerance);
                 drawn.Pieces.RemoveAll(p => p.Curve == null);
-                Repair(items, drawn.Pieces, back, kinds, bodies, options);
+                Repair(items, drawn.Pieces, back, bodies, options);
             }
         }
 
@@ -31,9 +31,7 @@ namespace OpenNestCore
         {
             curve = curve.DuplicateCurve();
             curve.Transform(flat);
-            BoundingBox box = curve.GetBoundingBox(true);
-            if (box.Max.Z - box.Min.Z <= Rhino.RhinoMath.ZeroTolerance * Math.Max(1, box.Diagonal.Length)) { curve.Translate(0, 0, -box.Min.Z); return curve; }
-            return Curve.ProjectToPlane(curve, Plane.WorldXY);
+            return FlatPlates.Flattened(curve, tolerance);
         }
 
         // Level curves belong together at any height. What hangs together in space and lies in another plane is laid flat in that plane.
@@ -121,23 +119,11 @@ namespace OpenNestCore
             return points.All(p => Math.Abs(found.DistanceTo(p)) <= tolerance);
         }
 
-        // Points along a curve, an even number of equal steps.
+        // Points along a curve, an even number of steps.
         private static List<Point3d> Divided(Curve curve, double tolerance)
-        {
-            if (curve.IsLinear(0.1 * tolerance)) return new List<Point3d> { curve.PointAtStart, curve.PointAtEnd };
-            bool round = curve.TryGetArc(out Arc arc, 0.1 * tolerance);
-            int count = round ? (int)Math.Ceiling(arc.Length / Math.Sqrt(2 * tolerance * arc.Radius))
-                              : curve.ToPolyline(0.25 * tolerance, 0.05, 0, 0)?.PointCount ?? 64;
-            count = 2 * Math.Max(4, Math.Min(count, 2000));
-            if (round && FlatPlates.OnArc(curve, arc, count) is List<Point3d> even) return even;
-            double[] at = curve.DivideByCount(count, true);
-            if (at == null) return new List<Point3d> { curve.PointAtStart, curve.PointAtEnd };
-            var points = at.Select(curve.PointAt).ToList();
-            if (points.Count == count) points.Add(curve.PointAtEnd);     // a closed curve
-            return points;
-        }
+            => curve.IsLinear(0.1 * tolerance) ? new List<Point3d> { curve.PointAtStart, curve.PointAtEnd } : FlatPlates.Divided(curve, 0.25 * tolerance);
 
-        private void Repair(IList<Item> items, List<DrawnPiece> pieces, Transform back, List<string> kinds, List<FlatPlates.Body> bodies, Options options)
+        private void Repair(IList<Item> items, List<DrawnPiece> pieces, Transform back, List<FlatPlates.Body> bodies, Options options)
         {
             double tolerance = options.Tolerance;
             var kind = new int[pieces.Count];
@@ -190,10 +176,8 @@ namespace OpenNestCore
                 {
                     if (role[c] != 0) continue;
                     var inside = Enumerable.Range(0, n[0]).Where(k => outline[k] == c).ToLookup(k => role[k], k => chains[k]);
-                    string name = items[owner[c]].Name;
-                    if (!string.IsNullOrWhiteSpace(name) && !kinds.Contains(name)) kinds.Add(name);
                     Add(bodies, new FlatPlates.Body { Rings = chains[c].Concat(inside[1].SelectMany(l => l)).ToArray(), Engravings = inside[2].SelectMany(l => l).ToArray(),
-                                                      Up = up, Drawing = true, Kind = string.IsNullOrWhiteSpace(name) ? 0 : kinds.IndexOf(name) }, owner[c], false);
+                                                      Up = up, Drawing = true, Kind = Kind(items[owner[c]].Name) }, owner[c], false);
                 }
             }
         }

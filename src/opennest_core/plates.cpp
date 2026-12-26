@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "clipper2/clipper.h"
-#include "ring_math.h"
+#include "ring_index.h"
 
 namespace on_core {
 namespace {
@@ -26,11 +26,6 @@ using Rings = std::vector<Ring>;
 
 constexpr double BIG = std::numeric_limits<double>::max(), PI = 3.14159265358979323846;
 
-Point3a sub(const Point3a& a, const Point3a& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
-double dot(const Point3a& a, const Point3a& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-Point3a cross(const Point3a& a, const Point3a& b) {
-    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
-}
 bool unitize(Point3a& a) {
     const double l = std::sqrt(dot(a, a));
     if (!(l > 0) || !std::isfinite(l)) return false;
@@ -49,6 +44,8 @@ double length(const Ring& r) {
     for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) l += std::hypot(r[i][0] - r[j][0], r[i][1] - r[j][1]);
     return l;
 }
+
+double open_length(const std::vector<Pt>& line) { return line.empty() ? 0 : length(line) - std::hypot(line[0][0] - line.back()[0], line[0][1] - line.back()[1]); }
 
 // Centroid of the area of all rings with their signs.
 Pt centroid(const Rings& rings) {
@@ -491,42 +488,25 @@ bool within(const Pt& p, const Pt& a, const Pt& b, double d) {
     return x * x + y * y <= d * d;
 }
 
-// The edges of rings in rows by their height, for many points.
-class Rows {
+// Whether points lie inside of rings and farther than d from every edge, for many points.
+class Inner {
 public:
-    explicit Rows(const Rings& rings) {
-        double hi = -BIG;
-        size_t n = 0;
-        for (const Ring& r : rings) for (const Pt& p : r) { lo_ = std::min(lo_, p[1]); hi = std::max(hi, p[1]); n++; }
-        begin_.assign(std::clamp<size_t>(n / 2, 1, 4096) + 1, 0);
-        step_ = std::max((hi - lo_) / static_cast<double>(begin_.size() - 1), 1e-300);
-        const auto each = [&](const auto& put) {
-            for (const Ring& r : rings)
-                for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++)
-                    for (size_t k = row(std::min(r[i][1], r[j][1])), last = row(std::max(r[i][1], r[j][1])); k <= last; k++) put(k, r[j], r[i]);
-        };
-        each([&](size_t k, const Pt&, const Pt&) { begin_[k + 1]++; });
-        std::partial_sum(begin_.begin(), begin_.end(), begin_.begin());
-        edges_.resize(begin_.back());
-        std::vector<size_t> next(begin_.begin(), begin_.end() - 1);
-        each([&](size_t k, const Pt& a, const Pt& b) { edges_[next[k]++] = {a, b}; });
+    explicit Inner(const Rings& rings) {
+        for (const Ring& r : rings) { Pt lo{BIG, BIG}, hi{-BIG, -BIG}; for (const Pt& p : r) for (int k = 0; k < 2; k++) { lo[k] = std::min(lo[k], p[k]); hi[k] = std::max(hi[k], p[k]); } all_.push_back({RingIndex({static_cast<int>(r.size()), r[0].data()}), lo, hi}); }
     }
-    // Inside, and farther than d from every edge.
-    bool deep(const Pt& p, double d) const {
+    bool deep(const Pt& p, double d) {
         bool inside = false;
-        for (size_t k = row(p[1] - d), last = row(p[1] + d), own = row(p[1]); k <= last; k++)
-            for (size_t e = begin_[k]; e < begin_[k + 1]; e++) {
-                const auto& [a, b] = edges_[e];
-                if (within(p, a, b, d)) return false;
-                if (k == own && (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) inside = !inside;
-            }
+        double edge;
+        for (One& o : all_) {
+            if (p[0] < o.lo[0] - d || p[1] < o.lo[1] - d || p[0] > o.hi[0] + d || p[1] > o.hi[1] + d) continue;
+            if (o.ring.distance(p[0], p[1], edge) <= d) return false;
+            if (o.ring.inside(p[0], p[1])) inside = !inside;
+        }
         return inside;
     }
 private:
-    size_t row(double y) const { return static_cast<size_t>(std::clamp(std::floor((y - lo_) / step_), 0.0, static_cast<double>(begin_.size() - 2))); }
-    std::vector<std::pair<Pt, Pt>> edges_;
-    std::vector<size_t> begin_;         // row k holds the edges begin_[k] to begin_[k + 1]
-    double lo_ = BIG, step_ = 1;
+    struct One { RingIndex ring; Pt lo, hi; };
+    std::vector<One> all_;
 };
 
 // Tests the segments 1 to n - 1 of a line, first the one that fitted last and its neighbours: points of a curve come one after the other.
@@ -559,7 +539,6 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     const std::vector<Side> sides = flat_sides(solid, tol, areas);
     Shape plate = read_plate(solid, tol);
     if (sides.empty()) return plate;
-    const auto scale_of = [&](double reach) { return std::ldexp(1.0, static_cast<int>(std::floor(std::log2(1e12 / std::max(reach, tol))))); };
 
     // The side that was asked for: the direction fits, and the point is nearest to it.
     const Side* wanted = nullptr;
@@ -632,7 +611,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     if (s.thickness <= tol) s.thickness = 0;
     for (int k = 0; k < 3; k++) s.origin[k] += top * s.z[k];
 
-    const double scale = scale_of(reach);
+    const double scale = std::ldexp(1.0, static_cast<int>(std::floor(std::log2(1e12 / std::max(reach, tol)))));
     const auto tidy = [&](Paths64 u) {
         Paths64 out;
         for (Path64& p : u) drop_spikes(p, 0.01 * tol * scale);
@@ -675,8 +654,8 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
         s.lines.push_back(std::move(l));
     }
     if (in.mesh) bows(s.lines, tol);
-    const Rows outline(body);
-    std::vector<std::unique_ptr<Rows>> faces(solid.size());
+    Inner outline(body);
+    std::vector<std::unique_ptr<Inner>> faces(solid.size());
     const auto seen = [&](int way) {
         std::vector<Shape::Line> out;
         std::vector<int> order(s.lines.size());
@@ -689,8 +668,6 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
             const Shape::Line& l = s.lines[i];
             Shape::Line piece{l.edge, {}, {}, l.bow};
             const auto close = [&] {
-                double size = 0;
-                for (size_t k = 1; k < piece.points.size(); k++) size += std::hypot(piece.points[k][0] - piece.points[k - 1][0], piece.points[k][1] - piece.points[k - 1][1]);
                 // The upper and the lower edge of an upright wall look the same: the upper one came first.
                 size_t last = 1;
                 const auto covers = [&](const Shape::Line& o, const Pt& p) {
@@ -707,7 +684,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
                         twice = std::any_of(out.begin(), out.end(), [&](const Shape::Line& o) { return covers(o, p); });
                     }
                 }
-                if (size > 2 * tol && !twice) { if (piece.points.size() != l.points.size()) piece.edge = -1; out.push_back(piece); }
+                if (open_length(piece.points) > 2 * tol && !twice) { if (piece.points.size() != l.points.size()) piece.edge = -1; out.push_back(piece); }
                 piece = {l.edge, {}, {}, l.bow};
             };
             for (size_t k = 1; k < l.points.size(); k++) {
@@ -723,7 +700,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
                     unitize(n);
                     at -= (dot(n, s.x) * (mid[0] - o[0]) + dot(n, s.y) * (mid[1] - o[1])) / dot(n, s.z);
                     if (way * at <= z + tol) continue;
-                    if (!faces[f]) faces[f] = std::make_unique<Rows>(c.loops);
+                    if (!faces[f]) faces[f] = std::make_unique<Inner>(c.loops);
                     if (faces[f]->deep(mid, 2 * tol)) open = false;
                 }
                 if (!open) { close(); continue; }
@@ -736,7 +713,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     };
     const auto total = [](const std::vector<Shape::Line>& lines) {
         double sum = 0;
-        for (const Shape::Line& l : lines) for (size_t k = 1; k < l.points.size(); k++) sum += std::hypot(l.points[k][0] - l.points[k - 1][0], l.points[k][1] - l.points[k - 1][1]);
+        for (const Shape::Line& l : lines) sum += open_length(l.points);
         return sum;
     };
     s.marks = seen(1);

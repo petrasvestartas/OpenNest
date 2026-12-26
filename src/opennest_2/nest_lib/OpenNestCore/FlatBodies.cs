@@ -81,13 +81,7 @@ namespace OpenNestCore
                 {
                     var curves = read[Parts[p].Solids[0]].EdgeCurves;
                     Curve whole = edge[m] >= 0 && edge[m] < curves.Count ? curves[edge[m]].DuplicateCurve() : null;
-                    if (whole != null && whole.Transform(Parts[p].Moves[0]))
-                    {
-                        // An edge in a level plane keeps its arcs.
-                        BoundingBox box = whole.GetBoundingBox(true);
-                        if (box.Max.Z - box.Min.Z <= tolerance) whole.Translate(0, 0, -whole.PointAtStart.Z);
-                        else whole = Rhino.Geometry.Curve.ProjectToPlane(whole, Plane.WorldXY);
-                    }
+                    whole = whole != null && whole.Transform(Parts[p].Moves[0]) ? Flattened(whole, tolerance) : null;
                     lines.Add(whole ?? new PolylineCurve(Enumerable.Range(at, size[m]).Select(j => new Point3d(xy[2 * j], xy[2 * j + 1], 0))));
                 }
                 Parts[p].Engravings = lines.Count == 0 ? new Curve[0] : Rhino.Geometry.Curve.JoinCurves(lines, 2.1 * tolerance)
@@ -194,7 +188,17 @@ namespace OpenNestCore
             }
         }
 
-        internal static List<Point3d> OnArc(Curve curve, Arc arc, int n) => Solid.OnArc(curve, arc, n);
+        internal static List<Point3d> Divided(Curve curve, double sag) => Solid.Divided(curve, sag, true);
+        internal static Curve[] Loops(BrepFace face) => new[] { face.OuterLoop }.Concat(face.Loops.Where(l => l.LoopType == BrepLoopType.Inner)).Select(l => l?.To3dCurve()).ToArray();
+
+        // Into the plane z = 0. What lies level already keeps its arcs.
+        internal static Curve Flattened(Curve curve, double tolerance)
+        {
+            BoundingBox box = curve.GetBoundingBox(true);
+            if (box.Max.Z - box.Min.Z > 0.01 * tolerance) return Curve.ProjectToPlane(curve, Plane.WorldXY);
+            curve.Translate(0, 0, -box.Min.Z);
+            return curve;
+        }
 
         // An own copy: see surface_loops in outline_input.
         internal static Brep AsBrep(GeometryBase geometry)

@@ -41,6 +41,7 @@ namespace OpenNestCore
         private const string FOLDED = "folded or hollow, not flat", OTHER = "no solid, surface, mesh or curve";
 
         private readonly List<int> _source = new List<int>();
+        private readonly Dictionary<string, int> _kinds = new Dictionary<string, int>();
         private readonly List<bool> _bent = new List<bool>();
         private bool[] _drawn;                              // drawings are always seen from above: no side to show
 
@@ -48,7 +49,6 @@ namespace OpenNestCore
         {
             var result = new Prepare();
             double tolerance = options.Tolerance;
-            var kinds = new List<string> { null };
             var bodies = new List<FlatPlates.Body>();
             var curves = new List<int>();
             for (int i = 0; i < items.Count; i++)
@@ -60,14 +60,13 @@ namespace OpenNestCore
                     result.LeftOut.Add(new KeyValuePair<int, string>(i, OTHER));
                     continue;
                 }
-                if (!string.IsNullOrWhiteSpace(item.Name) && !kinds.Contains(item.Name)) kinds.Add(item.Name);
-                var body = new FlatPlates.Body { Geometry = item.Geometry, On = item.On, Up = item.Up, Kind = string.IsNullOrWhiteSpace(item.Name) ? 0 : kinds.IndexOf(item.Name) };
+                var body = new FlatPlates.Body { Geometry = item.Geometry, On = item.On, Up = item.Up, Kind = result.Kind(item.Name) };
                 if (!body.On.IsValid && !body.Up.IsValid && item.Side != null && ReadSide(item.Geometry, item.Side, tolerance, out body.On, out body.Up) is string problem)
                     result.Warnings.Add(item.Shown + ": " + problem);
                 Surface(body, tolerance);
                 result.Add(bodies, body, i, false);
             }
-            result.AddDrawings(items, curves, kinds, bodies, options);
+            result.AddDrawings(items, curves, bodies, options);
 
             // What is bent shows only after the first reading; then its flat parts take its place.
             result.Plates = FlatPlates.Run(bodies, tolerance, 0, options.FaceOutline);
@@ -123,6 +122,14 @@ namespace OpenNestCore
             return problems;
         }
 
+        // Every name is a kind of its own, 0 = without a name.
+        private int Kind(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return 0;
+            if (!_kinds.TryGetValue(name, out int kind)) _kinds.Add(name, kind = _kinds.Count + 1);
+            return kind;
+        }
+
         private void Add(List<FlatPlates.Body> bodies, FlatPlates.Body body, int source, bool bent) { bodies.Add(body); _source.Add(source); _bent.Add(bent); }
 
         // One flat surface has only one side. Seen from above when it lies level and nobody chose.
@@ -132,7 +139,7 @@ namespace OpenNestCore
             using (Brep brep = FlatPlates.AsBrep(body.Geometry))
             {
                 if (brep == null || brep.Faces.Count != 1 || !brep.Faces[0].IsPlanar(tolerance)) return;
-                Curve[] loops = new[] { brep.Faces[0].OuterLoop }.Concat(brep.Loops.Where(l => l.LoopType == BrepLoopType.Inner)).Select(l => l?.To3dCurve()).ToArray();
+                Curve[] loops = FlatPlates.Loops(brep.Faces[0]);
                 if (loops.Any(l => l == null || !l.IsClosed)) return;
                 Vector3d normal = brep.Faces[0].NormalAt(brep.Faces[0].Domain(0).Mid, brep.Faces[0].Domain(1).Mid);
                 if (body.Up.IsValid ? normal * body.Up < 0 : !body.On.IsValid && normal.Z < -0.5) normal = -normal;
@@ -196,8 +203,7 @@ namespace OpenNestCore
             }
             UnrollRhino made = UnrollRhino.Run(skin, null, null, null, null, new UnrollRhino.Options { FileTolerance = tolerance, Unit = unit });
             if (made == null || made.Breps.Count == 0 || made.Problems.Count > 0) { why = made?.Problems.FirstOrDefault() ?? why; return null; }
-            var parts = made.Breps.Select(b => new FlatPlates.Body { Rings = new[] { b.Faces[0].OuterLoop }.Concat(b.Loops.Where(l => l.LoopType == BrepLoopType.Inner)).Select(l => l.To3dCurve()).ToArray(),
-                                                                     Up = Vector3d.ZAxis, Thickness = thickness, Kind = body.Kind }).ToList();
+            var parts = made.Breps.Select(b => new FlatPlates.Body { Rings = FlatPlates.Loops(b.Faces[0]), Up = Vector3d.ZAxis, Thickness = thickness, Kind = body.Kind }).ToList();
             for (int k = 0; k < parts.Count; k++)
                 parts[k].Engravings = made.Creases.Where(c => made.Breps[k].ClosestPoint(c.PointAtNormalizedLength(0.5)).DistanceTo(c.PointAtNormalizedLength(0.5)) <= tolerance).ToArray();
             return parts;
@@ -220,11 +226,10 @@ namespace OpenNestCore
 
         private void Tell(IList<Item> items)
         {
-            string Shown(IEnumerable<int> bodies) => string.Join(", ", bodies.Select(b => items[Source[b]].Shown).Distinct().Take(12)) + (bodies.Count() > 12 ? ", ..." : "");
             void Say(List<string> to, Func<int, bool> which, string text)
             {
                 int[] found = Enumerable.Range(0, Source.Length).Where(which).ToArray();
-                if (found.Length > 0) to.Add(string.Format(text, found.Length, Shown(found)));
+                if (found.Length > 0) to.Add(string.Format(text, found.Length, FlatPlates.List(found.Select(b => Source[b]).Distinct().ToList(), i => items[i].Shown)));
             }
             foreach (var reason in LeftOut.GroupBy(l => l.Value, l => l.Key)) Warnings.Add("Left out, " + reason.Key + ": " + FlatPlates.List(reason.OrderBy(i => i).ToList(), i => items[i].Shown) + ".");
             foreach (var kind in Marks.GroupBy(m => m.Value)) (Array.IndexOf(MARK_TEXTS, kind.Key) is int k && k >= 0 && k < REPAIRED ? Remarks : Warnings).Add(kind.Count() + " x " + kind.Key + ".");
@@ -239,7 +244,7 @@ namespace OpenNestCore
             => string.Join("\n", new[] { Source.Length + " part(s) out of " + items + " object(s), " + Plates.Parts.Count + " different." }.Concat(Warnings).Concat(Remarks));
 
         // The side of a body that lies up, in the model: its outline and an arrow. Empty for bent parts.
-        public Curve[] SideUp(int body)
+        private Curve[] SideUp(int body)
         {
             FlatPlates.Part part = Plates.Parts.FirstOrDefault(p => p.Solids.Contains(body));
             if (part == null || Bent[body] || _drawn[body] || Plates.Sides[body].Loops.Length == 0) return new Curve[0];
@@ -254,16 +259,16 @@ namespace OpenNestCore
         // Preview of Grasshopper 1 and the command: the sides that lie up, and the places to look at.
         public void Draw(Rhino.Display.DisplayPipeline display)
         {
-            foreach (Curve c in Shown()) display.DrawCurve(c, MARK_COLOUR, 2);
+            foreach (Curve c in SidesUp()) display.DrawCurve(c, MARK_COLOUR, 2);
             foreach (var mark in Marks) display.DrawPoint(mark.Key, Rhino.Display.PointStyle.X, 5, MARK_COLOUR);
         }
         public BoundingBox Bounds()
         {
             var box = new BoundingBox(Marks.Select(m => m.Key));
-            foreach (Curve c in Shown()) box.Union(c.GetBoundingBox(false));
+            foreach (Curve c in SidesUp()) box.Union(c.GetBoundingBox(false));
             return box;
         }
-        private Curve[] Shown() => _shown ?? (_shown = Enumerable.Range(0, Source.Length).SelectMany(SideUp).ToArray());
+        public Curve[] SidesUp() => _shown ?? (_shown = Enumerable.Range(0, Source.Length).SelectMany(SideUp).ToArray());
         private Curve[] _shown;
         public static readonly System.Drawing.Color MARK_COLOUR = System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60);     // on dark and on light views
 
@@ -331,14 +336,9 @@ namespace OpenNestCore
                 if (number < 0)
                 {
                     // On an edge two faces are equally near: the first one.
-                    double best = double.MaxValue;
-                    foreach (BrepFace f in brep.Faces)
-                        if (f.ClosestPoint(near, out double a, out double b))
-                        {
-                            double away = f.IsPointOnFace(a, b) != PointFaceRelation.Exterior ? f.PointAt(a, b).DistanceTo(near)
-                                        : f.OuterLoop.Trims.Where(t => t.Edge != null && t.Edge.ClosestPoint(near, out _)).Select(t => { t.Edge.ClosestPoint(near, out double s); return t.Edge.PointAt(s).DistanceTo(near); }).DefaultIfEmpty(double.MaxValue).Min();
-                            if (away < best - Rhino.RhinoMath.ZeroTolerance) { best = away; face = f.FaceIndex; }
-                        }
+                    if (!brep.ClosestPoint(near, out _, out ComponentIndex on, out _, out _, 0, out _)) return false;
+                    face = on.ComponentIndexType == ComponentIndexType.BrepFace ? on.Index
+                         : (on.ComponentIndexType == ComponentIndexType.BrepEdge ? new[] { on.Index } : brep.Vertices[on.Index].EdgeIndices()).SelectMany(e => brep.Edges[e].AdjacentFaces()).DefaultIfEmpty(-1).Min();
                 }
                 if (face < 0 || face >= brep.Faces.Count) return false;
                 BrepFace own = brep.Faces[face];

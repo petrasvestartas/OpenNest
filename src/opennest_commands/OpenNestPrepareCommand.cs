@@ -149,7 +149,7 @@ namespace opennest_commands
             {
                 var at = new ObjectAttributes { LayerIndex = Layer(MARKS) };
                 foreach (TextDot d in preview.Dots) doc.Objects.AddTextDot(d, at);
-                if (s_keepSides) foreach (Curve c in Enumerable.Range(0, made.Source.Length).SelectMany(made.SideUp)) doc.Objects.AddCurve(c, at);
+                if (s_keepSides) foreach (Curve c in made.SidesUp()) doc.Objects.AddCurve(c, at);
                 at.ColorSource = ObjectColorSource.ColorFromObject;
                 at.ObjectColor = System.Drawing.Color.Black;
                 foreach (TextDot d in preview.Labels) doc.Objects.AddTextDot(d, at);
