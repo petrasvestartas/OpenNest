@@ -10,10 +10,11 @@ import ctypes as C
 import math
 import random
 import sys
-import time
 
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
+
+from fair_time import Clock
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 QUICK = "--quick" in sys.argv
@@ -234,12 +235,12 @@ def main():
     # Time
     many = [affinity.rotate(SHAPES[k], 17 * i, origin=(0, 0)) for i in range(4 if QUICK else 20) for k in SHAPES]
     fine = Point(0, 0).buffer(100, 1000).difference(Point(0, 0).buffer(80, 1000))
-    start = time.perf_counter()
+    clock = Clock()
     place(many, [TEXTS["a long name"]] * len(many), 40)
-    t_many = (time.perf_counter() - start) / len(many)
-    start = time.perf_counter()
+    t_many = clock.work() / len(many)
+    clock = Clock()
     place([fine], [TEXTS["a long name"]], 40)
-    t_fine = time.perf_counter() - start
+    t_fine = clock.work()
     check(t_many < 0.05 and t_fine < 3, f"time: {1000 * t_many:.1f} ms per awkward part, {1000 * t_fine:.0f} ms for a ring of 8000 points")
     print("passed" if not bad else f"{bad} failed")
     return bad
