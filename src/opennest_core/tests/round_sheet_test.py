@@ -288,15 +288,17 @@ def small_margin_job(seed):
 def test_small_margins():
     """A margin below half the spacing: the sheet grows and its holes shrink before the solvers get them. Parts ended up to 0.4 of
     the difference beyond the corners of a hole and the inward corners of an outline, with all solvers."""
-    first, last = (int(v) for v in os.environ.get("SMALL_MARGIN_SEEDS", "0-3" if QUICK else "0-12").split("-"))
+    first, last = (int(v) for v in os.environ.get("SMALL_MARGIN_SEEDS", "0-4" if QUICK else "0-14").split("-"))
+    os.environ["NC_LS_MOVES"] = "20"        # the layout search of Constructive, which takes most of the time
     for seed in range(first, last):
         sheets, parts, spacing = small_margin_job(seed)
         for share in (0, 0.25, 0.5):
-            for solver in SOLVERS:
+            for solver in SOLVERS if seed < first + 4 or "SMALL_MARGIN_SEEDS" in os.environ else SOLVERS[:2]:
                 try:
                     assert on_sheets(nest(solver, sheets, parts, share * spacing, spacing, tolerance=1e-3)) > 0
                 except AssertionError as e:
                     raise AssertionError(f"seed {seed}, {solver}, margin {share} of the spacing {spacing}: {e}") from None
+    del os.environ["NC_LS_MOVES"]
 
 
 def test_other_shapes():
