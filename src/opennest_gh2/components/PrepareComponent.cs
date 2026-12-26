@@ -34,6 +34,7 @@ namespace opennest_gh2.components
             inputs.AddBoolean("Face Only", "Face Only", PrepareText.FACE_ONLY, Access.Tree, Requirement.MayBeMissing).Set(false);
             inputs.AddNumber("Offset", "Offset", PrepareText.OFFSET, Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddInteger("Rotations", "Rotations", PrepareText.ROTATIONS, Access.Tree, Requirement.MayBeMissing).Set(0);
+            inputs.AddBoolean("Keep Notes", "Keep Notes", PrepareText.KEEP_NOTES, Access.Tree, Requirement.MayBeMissing).Set(false);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -62,7 +63,7 @@ namespace opennest_gh2.components
             List<Prepare.Item> items = Prepare.Explode(given, doc, out List<int> from);
             if (items.Count == 0) { access.AddWarning("Nothing to prepare", PrepareText.NOTHING); return; }
 
-            Prepare made = Prepare.Run(items, new Prepare.Options { Tolerance = tolerance, Gap = NestGh2Util.First(access, 2, 0.0), FaceOutline = NestGh2Util.First(access, 3, false), Unit = UnrollRhino.UnitName(doc) });
+            Prepare made = Prepare.Run(items, new Prepare.Options { Tolerance = tolerance, Gap = NestGh2Util.First(access, 2, 0.0), FaceOutline = NestGh2Util.First(access, 3, false), KeepNotes = NestGh2Util.First(access, 6, false), Unit = UnrollRhino.UnitName(doc) });
             access.Solution.Token.ThrowIfCancellationRequested();
             foreach (string text in made.Warnings) access.AddWarning("Look at this", text);
             foreach (string text in made.Remarks) access.AddRemark("Note", text);

@@ -86,7 +86,7 @@ struct Union {
 
 class Repair {
 public:
-    Repair(double tolerance, double gap) : tol_(tolerance), gap_(std::max(gap, tolerance)) {}
+    Repair(double tolerance, double gap, bool keep_notes) : tol_(tolerance), gap_(std::max(gap, tolerance)), keep_(keep_notes) {}
 
     Drawing run(const std::vector<DrawingPiece>& input) {
         std::map<int, std::vector<int>> whole;
@@ -586,6 +586,7 @@ private:
         std::vector<Box> boxes;
         for (const auto& r : loops_) { area.push_back(std::fabs(ring_area({static_cast<int>(r.size()) - 1, &r[0].x}))); boxes.push_back(box_of(r, tol_)); }
         std::iota(order.begin(), order.end(), 0);
+        parent_.assign(loops_.size(), -1);
         std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return area[a] > area[b]; });
         const auto around = [&](const std::vector<Pt>& line, size_t before) {
             const Box own = box_of(line);
@@ -605,35 +606,397 @@ private:
                 continue;
             }
             if (in >= 0) depth[l] = depth[in] + 1;
+            parent_[l] = in;
             place[l] = static_cast<int>(out_.chains.size());
             if (depth[l] % 2) { chain.role = CHAIN_HOLE; chain.outline = place[in]; }
             else if (!crossing_[l]) chain.outline = place[l];
             out_.chains.push_back(chain);
         }
         ask_paper(order, depth);
-        for (const std::vector<int>& pieces : open_) {
-            const std::vector<Pt> line = line_of(pieces);
-            const int in = around(line, order.size());
-            if (in >= 0 && depth[in] % 2 == 0) { engrave(pieces, in, place[in]); continue; }
-            mark(MARK_OPEN, line.front());
-            mark(MARK_OPEN, line.back());
-            out_.chains.push_back({CHAIN_OPEN, -1, pieces});
+        std::vector<std::vector<Pt>> lines;
+        std::vector<int> in;                                // the outline or hole around every open chain
+        for (const auto& pieces : open_) { lines.push_back(line_of(pieces)); in.push_back(around(lines.back(), order.size())); }
+        const std::vector<char> note = keep_ ? std::vector<char>(open_.size(), 0) : notes(lines, depth);
+        std::vector<int> outside;
+        for (size_t c = 0; c < open_.size(); c++) {
+            if (note[c]) out_.chains.push_back({CHAIN_NOTE, -1, open_[c]});
+            else if (in[c] >= 0 && depth[in[c]] % 2 == 0) engrave(open_[c], in[c], place[in[c]]);
+            else outside.push_back(static_cast<int>(c));
+        }
+        const std::vector<char> dashed = dashes(lines, outside);
+        for (size_t k = 0; k < outside.size(); k++) {
+            const int c = outside[k];
+            if (!dashed[k]) { mark(MARK_OPEN, lines[c].front()); mark(MARK_OPEN, lines[c].back()); }
+            out_.chains.push_back({CHAIN_OPEN, -1, open_[c]});
         }
     }
 
+    Pt centre(int loop) const { const Box& b = loop_boxes_[loop]; return {0.5 * (b.x0 + b.x1), 0.5 * (b.y0 + b.y1)}; }
+
+    // Open lines that explain the drawing: which chains are pointers to a hole or a text, or centre marks of holes.
+    std::vector<char> notes(const std::vector<std::vector<Pt>>& lines, const std::vector<int>& depth) const {
+        constexpr double NEAR_HOLE = 1.15, AT_CENTRE = 0.1, MARK_REACH = 2.2, OVER_EDGE = 0.02;     // of the radius; of the part
+        const int n = static_cast<int>(lines.size()), loops = static_cast<int>(loops_.size());
+        const auto end = [&](int e) { return e % 2 ? lines[e / 2].back() : lines[e / 2].front(); };
+        const auto straight = [&](int c) { return dist(lines[c].front(), lines[c].back()) > 0.9999 * length(lines[c]); };
+
+        std::vector<Pt> middle(loops);
+        std::vector<double> radius(loops, 0), slack(loops, 0);          // radius 0 = no round hole
+        for (int l = 0; l < loops; l++) {
+            slack[l] = OVER_EDGE * loop_boxes_[depth[l] % 2 && parent_[l] >= 0 ? parent_[l] : l].diagonal();
+            if (crossing_[l] || depth[l] % 2 == 0) continue;
+            middle[l] = centre(l);
+            double low = std::numeric_limits<double>::infinity(), high = 0;
+            for (Pt p : loops_[l]) { low = std::min(low, dist(p, middle[l])); high = std::max(high, dist(p, middle[l])); }
+            if (loops_[l].size() > 6 && high - low <= 0.03 * high + 2 * tol_) radius[l] = 0.5 * (low + high);
+        }
+
+        // What every end meets: other ends, a round hole, material or not.
+        std::vector<Box> boxes;
+        for (int e = 0; e < 2 * n; e++) boxes.push_back(box_of({end(e)}, 0.5 * gap_));
+        for (int l = 0; l < loops; l++) boxes.push_back(box_of({{loop_boxes_[l].x0, loop_boxes_[l].y0}, {loop_boxes_[l].x1, loop_boxes_[l].y1}}, std::max(slack[l], (NEAR_HOLE - 1) * radius[l])));
+        Union group(n);
+        std::vector<int> meets(2 * n, 0), foot(2 * n, -1), within(2 * n, 0);
+        std::vector<char> by_edge(2 * n, 0), at_edge(2 * n, 0);
+        pairs(boxes, [&](int a, int b) {
+            if (a > b) std::swap(a, b);
+            if (a >= 2 * n) return;
+            if (b < 2 * n) {
+                if (dist(end(a), end(b)) > gap_) return;
+                meets[a]++; meets[b]++; group.join(a / 2, b / 2);
+                return;
+            }
+            const int l = b - 2 * n;
+            if (crossing_[l]) return;
+            const std::vector<Pt>& r = loops_[l];
+            const Pt p = end(a);
+            within[a] += inside_ring({static_cast<int>(r.size()) - 1, &r[0].x}, p.x, p.y);
+            const double d = away(p, r);
+            if (d <= slack[l]) by_edge[a] = 1;
+            if (d <= gap_) at_edge[a] = 1;
+            if (radius[l] > 0 && dist(p, middle[l]) <= NEAR_HOLE * radius[l] && (foot[a] < 0 || radius[l] < radius[foot[a]])) foot[a] = l;
+        });
+
+        struct Group { std::vector<int> chains; int feet = 0, off = 0, on = 0; bool centre = false, held = false, lead = false; };
+        std::map<int, Group> groups;
+        std::vector<char> centred(loops, 0);
+        for (int c = 0; c < n; c++) {
+            Group& g = groups[group.root(c)];
+            g.chains.push_back(c);
+            for (int e : {2 * c, 2 * c + 1}) {
+                const bool material = within[e] % 2 != 0, off = !material && !by_edge[e];
+                if (foot[e] >= 0) {
+                    g.feet++;
+                    if (dist(end(e), middle[foot[e]]) <= AT_CENTRE * radius[foot[e]]) { g.centre = true; centred[foot[e]] = 1; }
+                } else {
+                    g.off += off;
+                    if (!meets[e]) { g.on += material && !by_edge[e]; g.held |= at_edge[e] != 0; }
+                }
+            }
+        }
+        // A cross of two lines through the middle of a hole of any shape.
+        boxes.clear();
+        std::vector<int> holes;
+        for (int c = 0; c < n; c++) boxes.push_back(straight(c) ? box_of({lines[c].front(), lines[c].back()}) : Box{0, 0, 0, 0});
+        for (int l = 0; l < loops; l++) if (!crossing_[l] && depth[l] % 2) { holes.push_back(l); boxes.push_back(box_of({centre(l)})); }
+        std::vector<std::vector<int>> through(holes.size());
+        pairs(boxes, [&](int a, int b) {
+            if (a > b) std::swap(a, b);
+            if (a >= n || b < n || !straight(a)) return;
+            const Box& h = loop_boxes_[holes[b - n]];
+            const Pt p = lines[a].front(), q = lines[a].back(), m = centre(holes[b - n]);
+            const double low = 0.5 * std::min(h.x1 - h.x0, h.y1 - h.y0), high = 0.5 * std::max(h.x1 - h.x0, h.y1 - h.y0);
+            if (std::max(dist(p, m), dist(q, m)) <= 3 * high && std::fabs(cross(q - p, m - p)) <= AT_CENTRE * low * dist(p, q)) through[b - n].push_back(a);
+        });
+        for (size_t k = 0; k < holes.size(); k++)
+            for (int a : through[k]) for (int b : through[k]) {
+                const Pt u = lines[a].back() - lines[a].front(), v = lines[b].back() - lines[b].front();
+                if (std::fabs(dot(u, v)) > 0.05 * std::fabs(cross(u, v))) continue;
+                groups[group.root(a)].centre = groups[group.root(b)].centre = true;
+                centred[holes[k]] = 1;
+            }
+        bool leads = false;
+        for (auto& [root, g] : groups) {
+            // From a hole to a place away from the part, or from inside of the part to outside. A line that leaves the part at both ends
+            // is none: bending lines are drawn like that.
+            g.lead = g.off > 0 && (g.feet > 0 || (g.chains.size() <= 4 && g.on > 0));
+            leads |= g.lead && g.feet > 0;
+        }
+        // Where a drawing has such pointers, lines that go on from hole to hole belong to them; one line between two holes or from a hole
+        // to the edge of the part does not.
+        if (leads) {
+            Union joined(n);
+            std::vector<int> first(loops, -1);
+            for (const auto& [root, g] : groups) if (!g.held) for (int c : g.chains) for (int e : {2 * c, 2 * c + 1}) if (foot[e] >= 0) {
+                if (first[foot[e]] < 0) first[foot[e]] = root; else joined.join(first[foot[e]], root);
+            }
+            struct Net { int feet = 0; bool bent = false, lead = false; };
+            std::map<int, Net> nets;
+            for (const auto& [root, g] : groups) {
+                Net& net = nets[joined.root(root)];
+                net.bent |= net.feet > 0 || g.chains.size() > 1 || !straight(g.chains[0]);
+                net.feet += g.feet; net.lead |= g.lead;
+            }
+            for (auto& [root, g] : groups) { const Net& net = nets[joined.root(root)]; g.lead |= !g.held && g.feet > 0 && (net.lead || (net.bent && net.feet > 1)); }
+        }
+        std::vector<char> out(n, 0);
+        for (const auto& [root, g] : groups) if (g.lead || g.centre) for (int c : g.chains) out[c] = 1;
+        // The short lines a centre mark goes on with after a gap.
+        for (int l = 0; l < loops; l++) {
+            if (!centred[l] || !(radius[l] > 0)) continue;
+            const Pt m = middle[l];
+            for (int c = 0; c < n; c++) {
+                const Pt a = lines[c].front(), b = lines[c].back();
+                if (!out[c] && std::max(dist(a, m), dist(b, m)) <= MARK_REACH * radius[l] && std::fabs(cross(b - a, m - a)) <= AT_CENTRE * radius[l] * dist(a, b) && straight(c)) out[c] = 1;
+            }
+        }
+        return out;
+    }
+
+    // Dashed outlines: rows of short lines that lead back to their beginning, with a gap at every end. Only the gap to set is found.
+    std::vector<char> dashes(const std::vector<std::vector<Pt>>& lines, const std::vector<int>& chains) {
+        constexpr int LEAST = 6;                            // gaps; a square that is open at its corners is not dashed
+        const int n = static_cast<int>(chains.size());
+        std::vector<char> found(n, 0);
+        if (n < LEAST) return found;
+        std::vector<Pt> ends;
+        for (int c : chains) { ends.push_back(lines[c].front()); ends.push_back(lines[c].back()); }
+        PointTree tree(ends);
+        for (int e = 0; e < 2 * n; e++) tree.switch_on(e, true);
+        std::vector<int> next(2 * n);
+        for (int e = 0; e < 2 * n; e++) {
+            tree.switch_on(e, false); tree.switch_on(e ^ 1, false);
+            next[e] = tree.nearest(ends[e]);
+            tree.switch_on(e, true); tree.switch_on(e ^ 1, true);
+        }
+        std::vector<char> seen(n, 0);
+        for (int c = 0; c < n; c++) {
+            if (seen[c]) continue;
+            std::vector<int> row;
+            std::vector<double> gaps;
+            double drawn = 0, open = 0;
+            int e = 2 * c;
+            bool round = false;
+            while (next[next[e]] == e) {
+                row.push_back(e / 2); seen[e / 2] = 1;
+                drawn += length(lines[chains[e / 2]]);
+                gaps.push_back(dist(ends[e], ends[next[e]]));
+                open += gaps.back();
+                e = next[e] ^ 1;
+                if (e / 2 == c) { round = e == 2 * c; break; }
+                if (seen[e / 2]) break;
+            }
+            if (!round || static_cast<int>(gaps.size()) < LEAST || open > drawn) continue;
+            const double most = *std::max_element(gaps.begin(), gaps.end());
+            std::nth_element(gaps.begin(), gaps.begin() + gaps.size() / 2, gaps.end());
+            if (most > 3 * gaps[gaps.size() / 2]) continue;
+            for (int k : row) found[k] = 1;
+            mark(MARK_DASHED, 0.5 * (ends[2 * c] + ends[next[2 * c]]));
+            out_.dashes = std::max(out_.dashes, round_up(most));
+        }
+        return found;
+    }
+    static double round_up(double v) {
+        const double ten = std::pow(10, std::floor(std::log10(v)));
+        for (double step : {1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0}) if (step * ten >= 1.001 * v) return step * ten;
+        return 10 * ten;
+    }
+
     double tol_, gap_;
+    bool keep_;
     Drawing out_;
     std::vector<std::vector<Pt>> loops_;        // closed chains as lines, like chains_
     std::vector<Box> loop_boxes_;
     std::vector<std::vector<int>> chains_, open_;
     std::vector<char> crossing_;
+    std::vector<int> parent_;                   // the loop around every loop
     std::set<std::pair<int, int>> crossed_;     // two loops that cross
     std::vector<int> node_;
     std::vector<Pt> branch_;
 };
 
+// The border of the paper around a drawing. A plate can be a rectangle too, so two signs out of four are asked for, one of them ticks
+// or a title block: a second line inside along all sides, ticks on the sides, a ruled block in a corner, the shape of a paper size.
+class Frame {
+public:
+    Frame(const Box& box, const std::vector<DrawingPiece>& input, double tolerance) : box_(box), input_(input), tol_(tolerance), least_(std::min(box.x1 - box.x0, box.y1 - box.y0)) {
+        const Box wide = box_of({{box.x0, box.y0}, {box.x1, box.y1}}, tol_);
+        for (size_t i = 0; i < input.size(); i++)
+            if (std::all_of(input[i].points.begin(), input[i].points.end(), [&](Pt p) { return wide.holds(p); })) own_.push_back(static_cast<int>(i));
+        const bool twice = second_line(), ticked = ticks(), titled = title();
+        found_ = (ticked || titled) && twice + ticked + titled + paper_size() >= 2;
+    }
+    bool found() const { return found_; }
+
+    // The pieces of the frame: between its two lines, ticks, and all in the title block.
+    std::vector<int> pieces() const {
+        std::vector<int> out;
+        for (int i : own_) {
+            const std::vector<Pt>& p = input_[i].points;
+            bool in = std::all_of(p.begin(), p.end(), [&](Pt q) { return title_.holds(q); });
+            for (int s = 0; s < 4 && !in; s++) in = tick(i, s) || std::all_of(p.begin(), p.end(), [&](Pt q) { return deep(q, s) <= inner_[s] + tol_; });
+            if (in) out.push_back(i);
+        }
+        return out;
+    }
+
+private:
+    // Sides: 0 left, 1 right, 2 bottom, 3 top. How far from the side, and how far along it.
+    double deep(Pt p, int s) const { return s == 0 ? p.x - box_.x0 : s == 1 ? box_.x1 - p.x : s == 2 ? p.y - box_.y0 : box_.y1 - p.y; }
+    double along(Pt p, int s) const { return s < 2 ? p.y - box_.y0 : p.x - box_.x0; }
+    double side(int s) const { return s < 2 ? box_.y1 - box_.y0 : box_.x1 - box_.x0; }
+    bool line(int i) const { return input_[i].points.size() == 2; }
+    bool parallel(int i, int s) const { return line(i) && std::fabs(deep(input_[i].points[0], s) - deep(input_[i].points[1], s)) <= tol_; }
+
+    struct Row { double depth; std::vector<std::pair<double, double>> parts; };
+    // Lines along a side, by their distance from it.
+    std::vector<Row> rows(int s, double from, double to) const {
+        std::vector<std::pair<double, int>> found;
+        for (int i : own_) if (parallel(i, s)) { const double d = deep(input_[i].points[0], s); if (d > from && d <= to) found.push_back({d, i}); }
+        std::sort(found.begin(), found.end());
+        std::vector<Row> out;
+        for (const auto& [d, i] : found) {
+            if (out.empty() || d - out.back().depth > tol_) out.push_back({d, {}});
+            out.back().parts.push_back(std::minmax(along(input_[i].points[0], s), along(input_[i].points[1], s)));
+        }
+        for (Row& r : out) std::sort(r.parts.begin(), r.parts.end());
+        return out;
+    }
+
+    bool second_line() {
+        int full = 0, enough = 0;
+        double inner[4];
+        for (int s = 0; s < 4; s++) {
+            double best = 0;
+            for (const Row& r : rows(s, 2 * tol_, 0.12 * least_)) {
+                double sum = 0, reach = 0;
+                for (const auto& [a, b] : r.parts) { sum += std::max(0.0, b - std::max(a, reach)); reach = std::max(reach, b); }
+                if (sum > best) { best = sum; inner[s] = r.depth; }
+            }
+            full += best >= 0.8 * side(s);
+            enough += best >= 0.5 * side(s);            // the title block can take the place of the rest
+        }
+        if (full < 3 || enough < 4) return false;
+        std::copy(inner, inner + 4, inner_);
+        return true;
+    }
+
+    bool tick(int i, int s) const {
+        if (!line(i)) return false;
+        const Pt a = input_[i].points[0], b = input_[i].points[1];
+        const double long_ = dist(a, b), near = std::min(deep(a, s), deep(b, s));
+        return std::fabs(along(a, s) - along(b, s)) <= tol_ && long_ > 2 * tol_ && long_ <= 0.06 * least_ && near <= inner_[s] + tol_;
+    }
+    bool ticks() const {
+        int sides = 0, all = 0;
+        for (int s = 0; s < 4; s++) {
+            const auto n = std::count_if(own_.begin(), own_.end(), [&](int i) { return tick(i, s); });
+            sides += n > 0; all += static_cast<int>(n);
+        }
+        return sides >= 3 && all >= 4;
+    }
+
+    bool title() {
+        constexpr int RULED = 3;
+        double best = 0;
+        for (int x = 0; x < 2; x++) for (int y = 2; y < 4; y++) {
+            // How far a row runs from the other side of the corner without a gap.
+            const auto reach = [&](const Row& r, int from) {
+                std::vector<std::pair<double, double>> parts = r.parts;
+                if (from % 2) { for (auto& q : parts) q = {side(r_side(from)) - q.second, side(r_side(from)) - q.first}; std::sort(parts.begin(), parts.end()); }
+                double to = inner_[from] + tol_;
+                for (const auto& [a, b] : parts) { if (a > to + tol_) break; to = std::max(to, b); }
+                return to;
+            };
+            const auto level = rows(y, inner_[y] + tol_, 0.4 * side(x)), upright = rows(x, inner_[x] + tol_, side(y));
+            for (const Row& l : level) {
+                const double wide = reach(l, x);
+                for (const Row& u : upright) {
+                    const bool whole = u.depth >= side(y) - inner_[1 - x] - tol_;           // as wide as the frame
+                    if (u.depth > wide + tol_ || (!whole && reach(u, y) < l.depth - tol_)) continue;
+                    const double area = u.depth * l.depth;
+                    if (area <= best || area > 0.3 * box_.area()) continue;
+                    Box b;
+                    b.add({x ? box_.x1 : box_.x0, y == 3 ? box_.y1 : box_.y0});
+                    b.add({x ? box_.x1 - u.depth : box_.x0 + u.depth, y == 3 ? box_.y1 - l.depth : box_.y0 + l.depth});
+                    b = box_of({{b.x0, b.y0}, {b.x1, b.y1}}, tol_);
+                    const auto ruled = std::count_if(own_.begin(), own_.end(), [&](int i) {
+                        if (!parallel(i, x) && !parallel(i, y)) return false;
+                        const Pt p = input_[i].points[0], q = input_[i].points[1], m = 0.5 * (p + q);
+                        return b.holds(p) && b.holds(q) && deep(m, x) > inner_[x] + 2 * tol_ && deep(m, x) < u.depth - 2 * tol_ && deep(m, y) > inner_[y] + 2 * tol_ && deep(m, y) < l.depth - 2 * tol_;
+                    });
+                    if (ruled >= RULED) { best = area; title_ = b; }
+                }
+            }
+        }
+        return best > 0;
+    }
+    static int r_side(int s) { return s < 2 ? 2 : 0; }          // a side that is as long as the way across from side s
+
+    bool paper_size() const {
+        const double shape = std::max(side(0), side(2)) / least_;
+        for (double s : {std::sqrt(2.0), 11 / 8.5, 17.0 / 11}) if (std::fabs(shape / s - 1) < 0.015) return true;
+        return false;
+    }
+
+    Box box_, title_;
+    const std::vector<DrawingPiece>& input_;
+    double tol_, least_, inner_[4] = {0, 0, 0, 0};
+    std::vector<int> own_;
+    bool found_ = false;
+};
+
+// Rectangles that hold other closed chains, in a drawing that was sorted already.
+std::vector<Box> borders(const Drawing& d) {
+    std::vector<char> holds(d.chains.size(), 0);
+    for (const DrawingChain& c : d.chains) if (c.role == CHAIN_HOLE && c.outline >= 0) holds[c.outline] = 1;
+    Box all;
+    for (const DrawingPiece& p : d.pieces) for (Pt q : p.points) all.add(q);
+    std::vector<Box> out;
+    for (size_t k = 0; k < d.chains.size(); k++) {
+        if (!holds[k]) continue;
+        std::vector<Pt> ring;
+        for (int p : d.chains[k].pieces) {
+            const std::vector<Pt>& own = d.pieces[p < 0 ? ~p : p].points;
+            if (p < 0) ring.insert(ring.end(), own.rbegin(), own.rend()); else ring.insert(ring.end(), own.begin(), own.end());
+        }
+        ring.push_back(ring.front());
+        const Box b = box_of(ring);
+        if (b.area() > 0.02 * all.area() && std::fabs(ring_area({static_cast<int>(ring.size()) - 1, &ring[0].x})) > 0.999 * b.area()) out.push_back(b);
+    }
+    return out;
+}
+
 } // namespace
 
-Drawing repair_drawing(const std::vector<DrawingPiece>& input, double tolerance, double gap) { return Repair(tolerance, gap).run(input); }
+Drawing repair_drawing(const std::vector<DrawingPiece>& input, double tolerance, double gap, bool keep_notes) {
+    Drawing all = Repair(tolerance, gap, keep_notes).run(input);
+    if (keep_notes) return all;
+    std::vector<char> out(input.size(), 0);
+    std::vector<Pt> corners;
+    for (const Box& b : borders(all)) {
+        const Frame frame(b, input, tolerance);
+        if (!frame.found()) continue;
+        corners.push_back({b.x0, b.y1});
+        for (int i : frame.pieces()) out[i] = 1;
+    }
+    if (corners.empty()) return all;
+    std::set<int> partly;                               // closed curves stay whole
+    for (size_t i = 0; i < input.size(); i++) if (!out[i]) partly.insert(input[i].closed_curve);
+    std::vector<DrawingPiece> rest;
+    for (size_t i = 0; i < input.size(); i++) {
+        if (out[i] && input[i].closed_curve >= 0 && partly.count(input[i].closed_curve)) out[i] = 0;
+        if (!out[i]) rest.push_back(input[i]);
+    }
+    Drawing d = Repair(tolerance, gap, keep_notes).run(rest);
+    if (std::none_of(d.chains.begin(), d.chains.end(), [](const DrawingChain& c) { return c.role == CHAIN_OUTLINE; })) return all;
+    for (size_t i = 0; i < input.size(); i++) {
+        if (!out[i] || input[i].points.size() < 2) continue;
+        d.chains.push_back({CHAIN_FRAME, -1, {static_cast<int>(d.pieces.size())}});
+        d.pieces.push_back(input[i]);
+    }
+    for (Pt p : corners) d.marks.push_back({MARK_FRAME, p});
+    return d;
+}
 
 } // namespace on_core

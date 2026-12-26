@@ -25,6 +25,7 @@ namespace OpenNestCore
             public double Tolerance = 0.01;                 // of the document
             public double Gap;                              // ends of lines closer than this are joined, 0 = by the size of the drawing
             public bool FaceOutline;                        // see FlatPlates.Run
+            public bool KeepNotes;                          // paper frames, pointer lines and centre marks are parts and engravings too
             public string Unit = "";
         }
 
@@ -42,6 +43,7 @@ namespace OpenNestCore
 
         private readonly List<int> _source = new List<int>();
         private readonly Dictionary<string, int> _kinds = new Dictionary<string, int>();
+        private double _dashes;                             // the gap that closes dashed outlines
         private readonly List<bool> _bent = new List<bool>();
         private bool[] _drawn;                              // drawings are always seen from above: no side to show
 
@@ -232,7 +234,9 @@ namespace OpenNestCore
                 if (found.Length > 0) to.Add(string.Format(text, Number(found.Length, "part"), FlatPlates.List(found.Select(b => Source[b]).Distinct().ToList(), i => items[i].Shown)));
             }
             foreach (var reason in LeftOut.GroupBy(l => l.Value, l => l.Key)) Warnings.Add("Left out, " + reason.Key + ": " + FlatPlates.List(reason.OrderBy(i => i).ToList(), i => items[i].Shown) + ".");
-            foreach (var kind in Marks.GroupBy(m => m.Value)) (Array.IndexOf(MARK_TEXTS, kind.Key) < REPAIRED ? Remarks : Warnings).Add(kind.Key == PAPER ? PAPER : kind.Count() + " x " + kind.Key + ".");
+            foreach (var kind in Marks.GroupBy(m => m.Value))
+                (Array.IndexOf(MARK_TEXTS, kind.Key) < REPAIRED ? Remarks : Warnings).Add(kind.Key == PAPER ? PAPER : kind.Key == FRAMED ? FRAMED + ". Keep Notes = yes keeps it."
+                    : kind.Count() + " x " + kind.Key + (kind.Key == DASHED ? string.Format(CultureInfo.InvariantCulture, ": gaps of about {0}, set Close Gaps to {0}.", _dashes) : "."));
             Say(Warnings, b => Plates.Sides[b].Turned, "Copies only when turned over, {0}: {1}. Mark the side that is up if it matters.");
             Say(Warnings, b => Plates.Sides[b].MarksBelow, "Pockets on both sides, only the upper side is engraved: {1}.");
             Say(Warnings, b => Plates.Sides[b].NotFound, "No flat side where one was chosen, the default is used: {1}.");

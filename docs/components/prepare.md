@@ -22,6 +22,7 @@ Type `OpenNestPrepare`, pick everything, press Enter twice. The flat parts lie b
 | **CloseGaps** | As the input below. _Default: 0._ |
 | **FaceOnly** | As the input below. _Default: No._ |
 | **KeepRedMarks** | Yes = the red outlines and arrows stay in the file. _Default: No._ |
+| **KeepNotes** | As the input below. _Default: No._ |
 
 ## Drawings
 
@@ -30,7 +31,9 @@ Type `OpenNestPrepare`, pick everything, press Enter twice. The flat parts lie b
 [![Screenshot of Rhino: the same with red labels at gaps, a double line, open ends and a crossing, and two repaired parts in black](img/prepare/drawing_after.webp)](img/prepare/drawing_after.webp){ target=_blank }
 </figure>
 
-Small gaps are closed and double lines removed. Wide gaps and crossing outlines are only marked: repair those yourself.
+Small gaps are closed and double lines removed. Wide gaps and crossing outlines are only marked: repair those yourself. A paper frame, pointer lines and centre marks are left out; views from the side become parts too, so pick only what you cut.
+
+Set **Model units** in Rhino's DXF import to the unit of the file: Rhino does not read it from the file.
 
 ## Inputs
 
@@ -42,6 +45,7 @@ Small gaps are closed and double lines removed. Wide gaps and crossing outlines 
 | **Face Only** | Boolean | item | False = outline of the whole body seen from above. True = outline of the flat side alone. _Default: False._ |
 | **Offset** | Number | item | Clearance around every part, in model units; the gap between two parts is twice this. _Default: 0._ |
 | **Rotations** | Integer | item | 0 = as set in the solver, 1 = no rotation, 2 = along the grain, 4 = steps of 90 degrees. _Default: 0._ |
+| **Keep Notes** | Boolean | item | False = paper frame, title block, pointer lines and centre marks of a drawing are left out. True = they are parts and engravings. _Default: False._ |
 
 ## Outputs
 

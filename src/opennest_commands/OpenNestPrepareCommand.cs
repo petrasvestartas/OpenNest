@@ -21,7 +21,7 @@ namespace opennest_commands
 
         private const string RESULTS = "opennest_prepared_", OUTLINES = RESULTS + "outlines", ENGRAVINGS = RESULTS + "engravings", MARKS = RESULTS + "marks";
         private static double s_gap;
-        private static bool s_faceOnly, s_keepSides;
+        private static bool s_faceOnly, s_keepSides, s_keepNotes;
 
         private sealed class Made { public Curve Curve; public int Item; public string Layer; public bool Hole; }
 
@@ -63,7 +63,7 @@ namespace opennest_commands
                         Side = sides.TryGetValue(o.Id, out string own) ? own : o.Attributes.GetUserString(Prepare.SIDE_KEY)
                     }).ToList();
                     List<Prepare.Item> items = Prepare.Explode(given, doc, out List<int> from);
-                    Prepare made = Prepare.Run(items, new Prepare.Options { Tolerance = doc.ModelAbsoluteTolerance, Gap = s_gap, FaceOutline = s_faceOnly, Unit = UnrollRhino.UnitName(doc) });
+                    Prepare made = Prepare.Run(items, new Prepare.Options { Tolerance = doc.ModelAbsoluteTolerance, Gap = s_gap, FaceOutline = s_faceOnly, KeepNotes = s_keepNotes, Unit = UnrollRhino.UnitName(doc) });
                     preview.Prepared = made;
                     LayOut(doc, objects, made, preview);
                     doc.Views.Redraw();
@@ -73,15 +73,16 @@ namespace opennest_commands
                     option.SetCommandPrompt("Red = the side that lies up. Enter to add the flat parts");
                     option.AcceptNothing(true);
                     var gap = new OptionDouble(s_gap, 0, 1e9);
-                    OptionToggle face = new OptionToggle(s_faceOnly, "No", "Yes"), keep = new OptionToggle(s_keepSides, "No", "Yes");
+                    OptionToggle face = new OptionToggle(s_faceOnly, "No", "Yes"), keep = new OptionToggle(s_keepSides, "No", "Yes"), notes = new OptionToggle(s_keepNotes, "No", "Yes");
                     int side = option.AddOption("SideUp");
                     option.AddOptionDouble("CloseGaps", ref gap, "Ends of lines closer than this are joined, 0 = by the size of the drawing");
                     option.AddOptionToggle("FaceOnly", ref face);
                     option.AddOptionToggle("KeepRedMarks", ref keep);
+                    option.AddOptionToggle("KeepNotes", ref notes);
                     GetResult answer = option.Get();
                     if (answer == GetResult.Nothing) { Add(doc, objects, from, sides, made, preview); return Result.Success; }
                     if (answer != GetResult.Option) return Result.Cancel;
-                    s_gap = gap.CurrentValue; s_faceOnly = face.CurrentValue; s_keepSides = keep.CurrentValue;
+                    s_gap = gap.CurrentValue; s_faceOnly = face.CurrentValue; s_keepSides = keep.CurrentValue; s_keepNotes = notes.CurrentValue;
                     if (option.OptionIndex() == side) ClickSides(doc, objects, sides);
                 }
             }

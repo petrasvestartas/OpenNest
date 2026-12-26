@@ -10,6 +10,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [Unreleased]
 - New: component Prepare (Grasshopper 1 and 2) and Rhino command OpenNestPrepare. Solids, meshes, surfaces, blocks and drawings become
   nesting parts: laid flat, pockets as engravings, small gaps closed, double lines removed, and marks where something needs a look.
+  In drawings the frame and title block of the paper, pointer lines and centre marks are left out; Keep Notes keeps them.
 - Boost is no longer part of OpenNest. Layouts of Constructive with parts in holes can differ slightly. The first mode of the NFP engine
   (`mode=0` in compas_nest) no longer misses some holes that a part fits into; its layouts can differ slightly too.
 - Fixed: with exact outlines, `mode=0` left out points of finely drawn curves, so parts could overlap by up to about 0.01.

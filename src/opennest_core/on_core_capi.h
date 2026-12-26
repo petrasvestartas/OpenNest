@@ -583,13 +583,16 @@ typedef struct on_drawing on_drawing;
 //   sizes    points per piece, along it: 2 for a line, for the others so many that the chords stay well inside the tolerance.
 //            An arc has its middle in the middle. xy: all points after each other
 //   tolerance  ends this close are together, lines this close are the same; gap: ends not farther apart are joined
+//   keep_notes 0 = paper frames with their title block, pointer lines and centre marks get roles of their own; 1 = they are sorted
+//            as outlines and engravings like everything else
 // Null when the input is wrong. Free the result with on_drawing_destroy.
-ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap);
+ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap, int keep_notes);
 ON_API void on_drawing_destroy(on_drawing* drawing);
 
 // Counts: chains, pieces of all chains, marks.
 ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
-// Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses itself
+// Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses itself,
+//                           5 frame or title block of the paper, 6 pointer line or centre mark
 //             out_outlines  the outline it belongs to, as number of its chain, -1 = none; out_sizes: pieces
 // Per piece:  out_kinds     as kinds, plus 4 when it runs the other way round
 //                           and plus 8 when it was made longer, shorter or was divided: a line or an arc
@@ -597,9 +600,12 @@ ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
 //             out_xy6       start, middle and end in the direction of the chain
 // Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5 more than two lines at a point,
 //                           6 one rectangle holds everything, with parts in holes of it: the paper?
+//                           7 corner of a frame that was left out, 8 dashed outline, see on_drawing_dashes
 //             out_places    x, y
 ON_API int on_drawing_result(const on_drawing* drawing, int* out_roles, int* out_outlines, int* out_sizes, int* out_kinds, int* out_sources,
                              double* out_xy6, int* out_marks, double* out_places);
+// The gap that closes the dashed outlines of the drawing, a round number; 0 = there are none.
+ON_API double on_drawing_dashes(const on_drawing* drawing);
 
 // ---- tidy layouts ------------------------------------------------------------------------------------
 

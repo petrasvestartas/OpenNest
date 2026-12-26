@@ -239,9 +239,11 @@ namespace OpenNestCore
         }
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern DrawingHandle on_drawing_create(int piece_count, int[] kinds, int[] closed, int[] sizes, double[] xy, double tolerance, double gap);
+        public static extern DrawingHandle on_drawing_create(int piece_count, int[] kinds, int[] closed, int[] sizes, double[] xy, double tolerance, double gap, int keep_notes);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         private static extern void on_drawing_destroy(IntPtr drawing);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern double on_drawing_dashes(DrawingHandle drawing);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_drawing_counts(DrawingHandle drawing, [Out] int[] out3);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]

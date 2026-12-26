@@ -32,6 +32,7 @@ namespace opennest_2
             pManager.AddBooleanParameter("Face Only", "Face Only", PrepareText.FACE_ONLY, GH_ParamAccess.item, false);
             pManager.AddNumberParameter("Offset", "Offset", PrepareText.OFFSET, GH_ParamAccess.item, 0.0);
             pManager.AddIntegerParameter("Rotations", "Rotations", PrepareText.ROTATIONS, GH_ParamAccess.item, 0);
+            pManager.AddBooleanParameter("Keep Notes", "Keep Notes", PrepareText.KEEP_NOTES, GH_ParamAccess.item, false);
             pManager[1].Optional = true;
         }
 
@@ -52,13 +53,14 @@ namespace opennest_2
         protected override void SolveInstance(IGH_DataAccess DA)
         {
             if (!DA.GetDataTree(0, out GH_Structure<IGH_GeometricGoo> tree)) return;
-            bool face = false;
+            bool face = false, notes = false;
             double gap = 0, offset = 0;
             int rotations = 0;
             DA.GetData(2, ref gap);
             DA.GetData(3, ref face);
             DA.GetData(4, ref offset);
             DA.GetData(5, ref rotations);
+            DA.GetData(6, ref notes);
 
             var goos = tree.AllData(false).OfType<IGH_GeometricGoo>().ToList();
             var given = goos.Select((g, i) =>
@@ -68,7 +70,7 @@ namespace opennest_2
             List<Prepare.Item> items = Prepare.Explode(given, Rhino.RhinoDoc.ActiveDoc, out List<int> from);
             if (items.Count == 0) { AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, PrepareText.NOTHING); return; }
 
-            _made = Prepare.Run(items, new Prepare.Options { Tolerance = DocumentTolerance(), Gap = gap, FaceOutline = face, Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc) });
+            _made = Prepare.Run(items, new Prepare.Options { Tolerance = DocumentTolerance(), Gap = gap, FaceOutline = face, KeepNotes = notes, Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc) });
             foreach (string text in _made.Warnings) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, text);
             foreach (string text in _made.Remarks) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, text);
             Message = Prepare.Number(_made.Source.Length, "part") + ", " + _made.Plates.Parts.Count + " different";
@@ -137,6 +139,7 @@ namespace opennest_2
             GAPS = "Drawings: ends of lines closer than this are joined and marked, wider gaps are only marked. In model units.\n0 (default) = twice the tolerance of the file, or 1/10000 of the size of the drawing if that is more.",
             OFFSET = "Clearance for nesting, in model units: outlines grow and holes shrink by this value, so the gap between two parts is 2 x Offset. 0 (default) = none.",
             ROTATIONS = "Number of directions the parts may lie in. The long side of every body lies along X before nesting; drawings keep their direction.\n0 (default) = as set in the solver, 1 = no rotation, 2 = along the grain, 4 = steps of 90 degrees.",
+            KEEP_NOTES = "Drawings: False (default) = the frame of the paper with its title block, pointer lines and centre marks are left out; the report names them.\nTrue = they are sorted as parts and engravings like everything else.",
             OUT_GEOMETRY = "Nesting parts ready for the solver, one branch per thickness, thinnest first. Drawings and single surfaces have thickness 0. Engravings go along.",
             BORDERS = "Outline and holes of every part, flat: {thickness; part}.",
             ENGRAVINGS = "Pockets, blind holes and edges on the side that lies up, and lines drawn in a part: {thickness; part}.",

@@ -921,7 +921,7 @@ ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_
 
 struct on_drawing { Drawing drawing; Pt origin; };
 
-ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap) try {
+ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap, int keep_notes) try {
     if (piece_count < 0 || !(tolerance > 0) || !(gap >= 0) || !std::isfinite(tolerance + gap) || (piece_count > 0 && (!kinds || !closed || !sizes || !xy))) return nullptr;
     // Far from the origin the products of coordinates lose digits.
     const Pt origin = piece_count > 0 && sizes[0] > 0 ? Pt{xy[0], xy[1]} : Pt{};
@@ -934,10 +934,12 @@ ON_API on_drawing* on_drawing_create(int piece_count, const int* kinds, const in
             pieces[i].points.push_back(Pt{xy[0], xy[1]} - origin);
         }
     }
-    return new on_drawing{repair_drawing(pieces, tolerance, gap), origin};
+    return new on_drawing{repair_drawing(pieces, tolerance, gap, keep_notes != 0), origin};
 } catch (...) { return nullptr; }
 
 ON_API void on_drawing_destroy(on_drawing* drawing) { delete drawing; }
+
+ON_API double on_drawing_dashes(const on_drawing* drawing) { return drawing ? drawing->drawing.dashes : 0; }
 
 ON_API int on_drawing_counts(const on_drawing* drawing, int* out3) {
     if (!drawing || !out3) return ON_ERR_INPUT;

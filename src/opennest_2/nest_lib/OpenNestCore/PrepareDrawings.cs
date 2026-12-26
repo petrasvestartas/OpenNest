@@ -10,9 +10,11 @@ namespace OpenNestCore
     {
         private const string FLATTENED = "curve at another height or not flat, seen from above";
         private const string PAPER = "One outline surrounds everything: is it the paper?";
+        private const string FRAMED = "Paper frame with its title block left out", DASHED = "dashed outline";
         private const int REPAIRED = 3;                     // the first marks are done, the others need a look
-        private static readonly string[] MARK_TEXTS = { "double line removed", "lines on each other, joined to one", "gap closed", "open end, the gap is too wide", "outlines or lines cross", "more than two lines meet", PAPER, FLATTENED };
-        private static readonly string[] MARK_LABELS = { "double", "joined", "gap closed", "open", "crossing", "branch", "paper?", "height" };
+        private static readonly string[] MARK_TEXTS = { "double line removed", "lines on each other, joined to one", "gap closed", "open end, the gap is too wide", "outlines or lines cross", "more than two lines meet", PAPER, FRAMED, DASHED, FLATTENED };
+        private static readonly string[] LEFT_ROLES = { "open lines outside of every closed outline", "outline crosses itself or the outline around it", "frame or title block of the paper", "pointer line or centre mark, not to be engraved" };
+        private static readonly string[] MARK_LABELS = { "double", "joined", "gap closed", "open", "crossing", "branch", "paper?", "frame", "dashed", "height" };
 
         // The marks as labels in the model, short so that they do not hide the place.
         public IEnumerable<TextDot> Labels() => Marks.Select(m => new TextDot(MARK_LABELS[Array.IndexOf(MARK_TEXTS, m.Value)], m.Key));
@@ -142,9 +144,10 @@ namespace OpenNestCore
                 size[i] = points.Count;
                 foreach (Point3d p in points) { xy.Add(p.X); xy.Add(p.Y); box.Union(p); }
             }
-            using (CoreNative.DrawingHandle drawing = CoreNative.on_drawing_create(pieces.Count, kind, pieces.Select(p => p.Closed).ToArray(), size, xy.ToArray(), tolerance, Gap(box, options)))
+            using (CoreNative.DrawingHandle drawing = CoreNative.on_drawing_create(pieces.Count, kind, pieces.Select(p => p.Closed).ToArray(), size, xy.ToArray(), tolerance, Gap(box, options), options.KeepNotes ? 1 : 0))
             {
                 if (drawing.IsInvalid) CoreGeometry.Require(CoreNative.ERR_INPUT);
+                _dashes = Math.Max(_dashes, CoreNative.on_drawing_dashes(drawing));
                 var n = new int[3];
                 CoreGeometry.Require(CoreNative.on_drawing_counts(drawing, n));
                 int[] role = new int[n[0]], outline = new int[n[0]], count = new int[n[0]], how = new int[n[1]], from = new int[n[1]], mark = new int[n[2]];
@@ -161,7 +164,7 @@ namespace OpenNestCore
                     owner[c] = pieces[own.Select(k => from[k]).First(f => f >= 0)].Item;
                     if (role[c] >= 3)
                     {
-                        string why = role[c] == 3 ? "open lines outside of every closed outline" : "outline crosses itself or the outline around it";
+                        string why = LEFT_ROLES[role[c] - 3];
                         foreach (int item in own.Where(k => from[k] >= 0).Select(k => pieces[from[k]].Item).Distinct())
                             if (!LeftOut.Contains(new KeyValuePair<int, string>(item, why))) LeftOut.Add(new KeyValuePair<int, string>(item, why));
                         continue;
