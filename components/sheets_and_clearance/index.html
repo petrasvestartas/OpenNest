@@ -1,0 +1,4120 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="2D nesting. One engine in C++, for Rhino, Grasshopper, Python (compas_nest), .NET and AI assistants (MCP)">
+      
+      
+      
+        <link rel="canonical" href="https://petrasvestartas.github.io/OpenNest/components/sheets_and_clearance/">
+      
+      
+        <link rel="prev" href="../bbox_edges/">
+      
+      
+        <link rel="next" href="../fixed_order/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Gaps, sheets and holes - OpenNest</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css?e97391c6">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css?e97391c6">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css?e97391c6">
+    
+      <link rel="stylesheet" href="../../stylesheets/mcp-replay.css?e97391c6">
+    
+      <link rel="stylesheet" href="../../stylesheets/solvers.css?e97391c6">
+    
+      <link rel="stylesheet" href="../../stylesheets/player.css?e97391c6">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="grey">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#gaps-sheets-and-holes" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="OpenNest" class="md-header__button md-logo" aria-label="OpenNest" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenNest
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Gaps, sheets and holes
+            
+          </span>
+        </div>
+      </div>
+    </div>
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../install/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Install
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Grasshopper
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../rhino/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Rhino command
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../mcp/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  AI (MCP)
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Code
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="grey"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="grey"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/petrasvestartas/OpenNest" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    petrasvestartas/OpenNest
+  </div>
+</a>
+      </div>
+    <a class="md-header__kofi" href="https://ko-fi.com/petrasvestartas" target="_blank" rel="noopener" title="Support me on Ko-fi">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2,21V19H20V21H2M20,8V5H18V8H20M20,3A2,2 0 0,1 22,5V8A2,2 0 0,1 20,10H18V13A4,4 0 0,1 14,17H8A4,4 0 0,1 4,13V3H20M16,5H6V13A2,2 0 0,0 8,15H14A2,2 0 0,0 16,13V5Z"/></svg>
+      <span class="md-header__kofi-text">Support</span>
+    </a>
+  </nav>
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="OpenNest" class="md-nav__button md-logo" aria-label="OpenNest" data-md-component="logo">
+      
+  <img src="../../assets/logo.png" alt="logo">
+
+    </a>
+    OpenNest
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/petrasvestartas/OpenNest" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    petrasvestartas/OpenNest
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grasshopper
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Grasshopper
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Solvers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Solvers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../which_solver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which solver?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opennest2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenNest2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opennest_collision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenNestCollision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opennest_constructive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenNestConstructive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opennest1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenNest1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opennest3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenNest3D
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nest_options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NestOptions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parts and sheets
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Parts and sheets
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../geometry_srf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Geometry (Surfaces)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../geometry_rhino/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Geometry (Rhino)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../geometry_solids/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Geometry (Solids)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../merge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Merge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sheets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sheets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sheets_surfaces/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sheets (Surfaces)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    After nesting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    After nesting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cut_lines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cut Lines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nest_report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nest Report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transform_guid/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transform Object
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../unroll/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unroll
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project to Plane
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../region_slits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Region Slits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rhino_objects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rhino Objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../text/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Text
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../simplify/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simplify
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inscribe_circle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inscribed Circle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pack Objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bin_packing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Box Packing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Principal Component Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bbox_edges/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bounding Box Edges
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How to
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How to
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gaps, sheets and holes
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gaps, sheets and holes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#clearance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clearance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#holes-in-parts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Holes in parts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#batches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-many-sheets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How many sheets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sheet-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sheet numbers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#input-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Input order
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rotation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fixed_order/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nest in a given order
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../offcuts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offcuts first
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../long_parts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parts longer than the sheet
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../outline_detail/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Make it faster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grasshopper2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Grasshopper 2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../common_problems/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Common problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../rhino/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rhino command
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI (MCP)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../api/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Code
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../api/cpp/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C++
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    C++
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/01_collision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    01 Collision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/02_nfp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    02 NFP + GA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/03_live/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    03 Live animation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/04_offset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    04 Clearance offset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/05_attributes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    05 Attributes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/06_pack_array/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    06 Pack array
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/07_pack_distance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    07 Pack distance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/08_text/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    08 Text
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/09_multi_sheet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    09 Multi-sheet
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/10_constructive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10 Constructive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/11_nest_3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11 3D nesting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/12_rotation_and_order/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12 Rotation limits and fixed order
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cpp/13_cut_lines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13 Zero distance and cut lines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../api/csharp/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C#
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    C#
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/01_collision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    01 Collision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/02_nfp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    02 NFP + GA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/03_live/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    03 Live animation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/04_offset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    04 Clearance offset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/05_attributes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    05 Attributes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/06_pack_array/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    06 Pack array
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/07_pack_distance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    07 Pack distance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/08_text/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    08 Text
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/09_multi_sheet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    09 Multi-sheet
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/10_constructive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10 Constructive
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/11_nest_3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11 3D nesting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/12_rotation_and_order/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12 Rotation limits and fixed order
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/13_cut_lines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13 Zero distance and cut lines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/14_all_solvers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    14 All solvers with one class
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/15_exact_fit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    15 Exact fit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/csharp/16_offcuts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16 Offcuts, rest and report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../api/python/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6_4" id="__nav_6_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Python
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/01_collision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    01 Collision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/02_nfp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    02 NFP + GA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/03_live/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    03 Live animation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/04_offset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    04 Clearance offset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/05_attributes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    05 Attributes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/06_pack_array/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    06 Pack array
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/07_pack_distance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    07 Pack distance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/08_text/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    08 Text
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/python/09_multi_sheet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    09 Multi-sheet
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/command_line/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build from source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../references/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Credits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#clearance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clearance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#holes-in-parts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Holes in parts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#batches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-many-sheets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How many sheets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sheet-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sheet numbers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#input-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Input order
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rotation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotation
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+  
+
+
+  <nav class="md-path" aria-label="Navigation" >
+    <ol class="md-path__list">
+      
+        
+  
+  
+    <li class="md-path__item">
+      <a href="../.." class="md-path__link">
+        
+  <span class="md-ellipsis">
+    Home
+  </span>
+
+      </a>
+    </li>
+  
+
+      
+      
+        
+  
+  
+    
+    
+      <li class="md-path__item">
+        <a href="../" class="md-path__link">
+          
+  <span class="md-ellipsis">
+    Grasshopper
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+    
+    
+      <li class="md-path__item">
+        <a href="./" class="md-path__link">
+          
+  <span class="md-ellipsis">
+    How to
+  </span>
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ol>
+  </nav>
+
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="gaps-sheets-and-holes">Gaps, sheets and holes</h1>
+<p>The settings that the solvers share.</p>
+<h2 id="clearance">Clearance</h2>
+<p>For a gap <code>G</code> and an edge distance <code>E</code>: <strong>Offset</strong> <code>G / 2</code> on Geometry, <strong>Offset</strong> <code>E - G / 2</code> on Sheets. 0 = parts may touch.</p>
+<figure class="fig">
+<div class="fig-panels">
+<div class="fig-panel"><p><strong>Offset 0</strong> <span>parts touch</span></p><svg viewBox="0 0 342 240" role="img" aria-label="Offset 0"><rect class="f-sheet" x="1.0" y="1.0" width="340.0" height="238.0"/><path class="f-part" d="M195.3 154.0L195.2 239.0L246.2 239.0L246.3 154.0Z"/><path class="f-part" d="M152.1 222.6L197.3 150.7L154.2 123.5L108.9 195.5Z"/><path class="f-part" d="M99.6 52.1L184.1 61.3L189.6 10.6L105.1 1.4Z"/><path class="f-part" d="M100.8 52.3L91.7 136.8L142.4 142.3L151.5 57.8Z"/><path class="f-part" d="M245.8 135.3L236.0 50.8L185.4 56.7L195.2 141.1Z"/><path class="f-part" d="M1.0 148.3L1.2 239.0L29.6 238.9L29.4 176.6L80.4 176.5L80.3 148.1Z"/><path class="f-part" d="M1.0 147.6L91.7 147.6L91.7 119.3L29.3 119.2L29.4 68.2L1.0 68.2Z"/><path class="f-part" d="M13.5 37.2L54.8 117.9L80.0 105.0L51.6 49.5L97.0 26.2L84.0 1.0Z"/><path class="f-part" d="M108.9 238.8L108.7 148.2L80.4 148.2L80.5 210.6L29.5 210.7L29.6 239.0Z"/><path class="f-part" d="M195.1 239.0L195.1 171.0L138.4 239.0Z"/><path class="f-part" d="M54.6 55.3L92.6 111.7L101.6 23.6Z"/><path class="f-part" d="M246.2 1.1L178.2 1.1L246.2 57.8Z"/><path class="f-part" d="M146.8 102.8L195.9 149.8L186.0 61.8Z"/></svg></div>
+<div class="fig-panel"><p><strong>Geometry Offset 5, Sheets Offset 15</strong> <span>smallest gap 10.0</span></p><svg viewBox="0 0 342 240" role="img" aria-label="Geometry Offset 5, Sheets Offset 15"><rect class="f-sheet" x="1.0" y="1.0" width="340.0" height="238.0"/><rect class="f-margin" x="9.5" y="9.5" width="323.0" height="221.0"/><path class="f-part" d="M131.7 67.9L216.7 66.8L216.1 15.8L131.1 16.9Z"/><path class="f-part" d="M245.9 142.6L246.7 227.6L297.7 227.1L296.9 142.1Z"/><path class="f-part" d="M131.5 140.5L133.0 225.5L184.0 224.6L182.5 139.6Z"/><path class="f-part" d="M216.4 82.4L131.4 83.8L132.2 134.7L217.2 133.4Z"/><path class="f-part" d="M189.2 140.2L189.7 225.2L240.7 224.9L240.2 139.9Z"/><path class="f-part" d="M12.4 137.0L13.4 227.6L41.7 227.3L41.0 165.0L92.0 164.4L91.7 136.1Z"/><path class="f-part" d="M12.3 40.3L12.3 130.9L40.7 130.9L40.7 68.6L91.7 68.6L91.7 40.3Z"/><path class="f-part" d="M126.7 226.1L125.8 135.4L97.5 135.7L98.1 198.1L47.1 198.6L47.4 226.9Z"/><path class="f-part" d="M125.7 129.7L125.7 39.1L97.3 39.1L97.4 101.4L46.4 101.4L46.4 129.8Z"/><path class="f-part" d="M266.5 83.7L222.0 32.3L223.6 120.8Z"/><path class="f-part" d="M272.9 87.5L223.4 134.1L311.8 128.8Z"/><path class="f-part" d="M264.4 65.7L308.8 117.2L307.3 28.7Z"/><path class="f-part" d="M259.2 58.6L310.7 14.2L222.2 15.6Z"/></svg></div>
+</div>
+<figcaption>Two parts with <strong>Offset</strong> 5 end up at least 10 apart. The dashed line is the 15 margin. Real solver output.</figcaption>
+</figure>
+
+<p><strong>Spacing</strong> on <a href="../opennest1/">OpenNest1</a> is the gap itself, also to the edge.</p>
+<h2 id="holes-in-parts">Holes in parts</h2>
+<p><strong>Element Holes</strong> on the solver: <strong>Off</strong> = holes stay empty, <strong>Fill</strong> = small parts may go in (default), <strong>Fill First</strong> = holes first (OpenNestCollision only).</p>
+<figure class="fig">
+<div class="fig-panels">
+<div class="fig-panel"><p><strong>Element Holes: Off</strong> <span>16 of 16 parts placed</span></p><svg viewBox="0 0 342 157" role="img" aria-label="Element Holes: Off"><rect class="f-sheet" x="1.0" y="1.0" width="340.0" height="155.4"/><path class="f-part" d="M1.0 156.4L127.3 156.4L127.3 30.1L1.0 30.1ZM15.6 141.9L112.7 141.9L112.7 44.7L15.6 44.7Z"/><path class="f-part" d="M253.6 156.4L253.6 30.1L127.3 30.1L127.3 156.4ZM239.0 141.9L239.0 44.7L141.9 44.7L141.9 141.9Z"/><path class="f-part f-accent" d="M130.0 20.4L173.8 20.4L173.8 1.0L130.0 1.0Z"/><path class="f-part f-accent" d="M273.1 21.2L273.1 64.9L292.6 64.9L292.6 21.2Z"/><path class="f-part f-accent" d="M296.7 1.1L253.0 1.1L253.0 20.5L296.7 20.5Z"/><path class="f-part f-accent" d="M253.5 20.6L253.7 64.3L273.1 64.2L273.0 20.5Z"/><path class="f-part f-accent" d="M301.4 156.4L301.4 112.7L282.0 112.7L281.9 156.4Z"/><path class="f-part f-accent" d="M280.6 69.0L280.6 112.7L300.0 112.7L300.0 69.0Z"/><path class="f-part f-accent" d="M261.2 64.9L261.2 108.6L280.6 108.6L280.6 64.9Z"/><path class="f-part f-accent" d="M209.3 20.4L253.0 20.4L253.0 1.0L209.3 1.0Z"/><path class="f-part f-accent" d="M28.6 28.7L56.0 1.1L1.0 1.3Z"/><path class="f-part f-accent" d="M57.2 1.8L28.9 28.4L83.8 30.1Z"/><path class="f-part f-accent" d="M85.4 29.1L112.4 1.1L57.4 2.1Z"/><path class="f-part f-accent" d="M111.5 2.3L84.3 30.1L139.3 29.5Z"/><path class="f-part f-accent" d="M282.0 128.0L253.6 101.5L255.4 156.4Z"/><path class="f-part f-accent" d="M191.5 2.7L164.1 30.1L219.0 30.1Z"/></svg></div>
+<div class="fig-panel"><p><strong>Element Holes: Fill</strong> <span>16 of 16 parts placed</span></p><svg viewBox="0 0 342 157" role="img" aria-label="Element Holes: Fill"><rect class="f-sheet" x="1.0" y="1.0" width="340.0" height="155.4"/><path class="f-part" d="M1.0 156.4L127.3 156.4L127.3 30.1L1.0 30.1ZM15.6 141.9L112.7 141.9L112.7 44.7L15.6 44.7Z"/><path class="f-part" d="M253.6 156.4L253.6 30.1L127.3 30.1L127.3 156.4ZM239.0 141.9L239.0 44.7L141.9 44.7L141.9 141.9Z"/><path class="f-part f-accent" d="M144.1 138.6L187.8 138.6L187.8 119.2L144.1 119.2Z"/><path class="f-part f-accent" d="M188.6 138.6L232.3 138.6L232.3 119.2L188.6 119.2Z"/><path class="f-part f-accent" d="M144.1 116.0L187.8 116.0L187.8 96.5L144.1 96.5Z"/><path class="f-part f-accent" d="M188.6 116.0L232.3 116.0L232.3 96.5L188.6 96.5Z"/><path class="f-part f-accent" d="M144.1 93.3L187.8 93.3L187.8 73.9L144.1 73.9Z"/><path class="f-part f-accent" d="M188.6 93.3L232.3 93.3L232.3 73.9L188.6 73.9Z"/><path class="f-part f-accent" d="M144.1 70.6L187.8 70.6L187.8 51.2L144.1 51.2Z"/><path class="f-part f-accent" d="M188.6 70.6L232.3 70.6L232.3 51.2L188.6 51.2Z"/><path class="f-part f-accent" d="M18.0 139.4L56.9 139.4L18.0 100.6Z"/><path class="f-part f-accent" d="M59.3 139.4L98.1 139.4L59.3 100.6Z"/><path class="f-part f-accent" d="M71.4 110.3L110.3 110.3L71.4 71.4Z"/><path class="f-part f-accent" d="M18.0 98.1L56.9 98.1L18.0 59.3Z"/><path class="f-part f-accent" d="M42.0 83.2L77.9 68.3L27.2 47.3Z"/><path class="f-part f-accent" d="M110.3 61.7L71.4 61.7L110.3 100.6Z"/></svg></div>
+</div>
+<figcaption><strong>Fill</strong> lets small parts (pink) use the holes of larger parts. Real solver output.</figcaption>
+</figure>
+
+<h2 id="batches">Batches</h2>
+<p>One Geometry object per branch, option <strong>Batch</strong> on (default): every branch gets its own sheets, for example one order each.</p>
+<figure class="fig">
+<div class="fig-panels">
+<div class="fig-panel"><p><strong>Batch off</strong> <span>one nest, fewest sheets</span></p><svg viewBox="0 0 342 118" role="img" aria-label="Batch off"><rect class="f-sheet" x="1.0" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M61.0 32.8L61.0 74.3L77.6 74.3L77.6 32.8Z"/><path class="f-part" d="M1.7 75.0L1.7 116.4L18.2 116.4L18.2 75.0Z"/><path class="f-part" d="M35.5 116.4L35.5 75.0L18.9 75.0L18.9 116.4Z"/><path class="f-part" d="M43.1 57.7L1.7 57.7L1.7 74.3L43.1 74.3Z"/><path class="f-part" d="M52.7 116.4L52.7 75.0L36.2 75.0L36.2 116.4Z"/><path class="f-part" d="M43.1 40.5L1.7 40.5L1.7 57.1L43.1 57.1Z"/><path class="f-part" d="M43.1 23.2L1.7 23.2L1.7 39.8L43.1 39.8Z"/><path class="f-part" d="M43.8 32.8L43.8 74.3L60.4 74.3L60.4 32.8Z"/><path class="f-part" d="M70.0 116.4L70.0 75.0L53.4 75.0L53.4 116.4Z"/><path class="f-part" d="M134.9 37.7L101.7 37.7L101.7 48.8L123.8 48.8L123.8 70.9L134.9 70.9Z"/><path class="f-part" d="M89.3 21.1L56.2 21.1L56.2 32.2L78.3 32.2L78.3 54.3L89.3 54.3Z"/><path class="f-part" d="M115.5 116.4L115.5 83.3L104.5 83.3L104.5 105.4L82.4 105.4L82.4 116.4Z"/><path class="f-part" d="M111.5 82.6L111.5 49.4L100.4 49.4L100.4 71.5L78.3 71.5L78.3 82.6Z"/><path class="f-part" d="M101.1 9.4L67.9 9.4L67.9 20.5L90.0 20.5L90.0 42.6L101.1 42.6Z"/><path class="f-part" d="M70.7 83.3L70.7 116.4L81.7 116.4L81.7 94.3L103.8 94.3L103.8 83.3Z"/><path class="f-part f-accent" d="M135.6 88.1L160.4 88.1L160.4 63.3L135.6 63.3Z"/><path class="f-part f-accent" d="M135.6 37.7L135.6 62.6L160.4 62.6L160.4 37.7Z"/><path class="f-part f-accent" d="M127.3 37.0L152.1 37.0L152.1 12.2L127.3 12.2Z"/><path class="f-part f-accent" d="M141.1 116.4L141.1 91.6L116.2 91.6L116.2 116.4Z"/><path class="f-part f-accent" d="M101.7 37.0L126.6 37.0L126.6 12.2L101.7 12.2Z"/><rect class="f-sheet" x="175.1" y="1.0" width="165.9" height="116.1"/><path class="f-part f-accent" d="M238.1 79.3L238.1 43.3L207.6 79.3Z"/><path class="f-part f-accent" d="M207.3 42.8L207.3 78.7L237.7 42.8Z"/><path class="f-part f-accent" d="M207.3 79.9L207.3 115.9L237.7 79.9Z"/><path class="f-part f-accent" d="M238.1 116.4L238.1 80.5L207.6 116.4Z"/><path class="f-part f-accent" d="M206.6 42.1L206.6 6.2L176.2 42.1Z"/><path class="f-part f-accent" d="M175.8 79.9L175.8 115.9L206.2 79.9Z"/><path class="f-part f-accent" d="M206.6 116.4L206.6 80.5L176.2 116.4Z"/><path class="f-part f-accent" d="M175.8 42.8L175.8 78.7L206.2 42.8Z"/><path class="f-part f-accent" d="M206.6 79.3L206.6 43.3L176.2 79.3Z"/><path class="f-part f-accent" d="M175.8 5.6L175.8 41.5L206.2 5.6Z"/></svg></div>
+<div class="fig-panel"><p><strong>Batch on</strong> <span>one nest per branch</span></p><svg viewBox="0 0 342 118" role="img" aria-label="Batch on"><rect class="f-sheet" x="1.0" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M43.1 57.7L1.7 57.7L1.7 74.3L43.1 74.3Z"/><path class="f-part" d="M18.9 75.0L18.9 116.4L35.5 116.4L35.5 75.0Z"/><path class="f-part" d="M1.7 75.0L1.7 116.4L18.2 116.4L18.2 75.0Z"/><path class="f-part" d="M43.1 40.5L1.7 40.5L1.7 57.1L43.1 57.1Z"/><path class="f-part" d="M52.7 116.4L52.7 75.0L36.2 75.0L36.2 116.4Z"/><path class="f-part" d="M70.0 116.4L70.0 75.0L53.4 75.0L53.4 116.4Z"/><path class="f-part" d="M60.4 74.3L60.4 32.8L43.8 32.8L43.8 74.3Z"/><path class="f-part" d="M43.1 23.2L1.7 23.2L1.7 39.8L43.1 39.8Z"/><path class="f-part" d="M1.7 18.2L43.1 18.2L43.1 1.7L1.7 1.7Z"/><path class="f-part" d="M94.2 55.0L61.0 55.0L61.0 66.0L83.2 66.0L83.2 88.1L94.2 88.1Z"/><path class="f-part" d="M77.0 21.1L43.8 21.1L43.8 32.2L65.9 32.2L65.9 54.3L77.0 54.3Z"/><path class="f-part" d="M88.7 9.4L55.5 9.4L55.5 20.5L77.6 20.5L77.6 42.6L88.7 42.6Z"/><path class="f-part" d="M70.7 116.4L103.8 116.4L103.8 105.4L81.7 105.4L81.7 83.3L70.7 83.3Z"/><path class="f-part" d="M115.5 104.7L115.5 71.5L104.5 71.5L104.5 93.7L82.4 93.7L82.4 104.7Z"/><path class="f-part" d="M122.5 31.5L89.3 31.5L89.3 42.6L111.5 42.6L111.5 64.7L122.5 64.7Z"/><rect class="f-sheet" x="175.1" y="1.0" width="165.9" height="116.1"/><path class="f-part f-accent" d="M201.4 54.4L201.4 90.3L231.8 54.4Z"/><path class="f-part f-accent" d="M232.1 90.9L232.1 55.0L201.7 90.9Z"/><path class="f-part f-accent" d="M201.4 17.2L201.4 53.1L231.8 17.2Z"/><path class="f-part f-accent" d="M232.1 53.7L232.1 17.8L201.7 53.7Z"/><path class="f-part f-accent" d="M257.7 116.4L257.7 80.5L227.3 116.4Z"/><path class="f-part f-accent" d="M232.8 72.9L232.8 108.9L263.2 72.9Z"/><path class="f-part f-accent" d="M232.8 35.8L232.8 71.7L263.2 35.8Z"/><path class="f-part f-accent" d="M263.6 72.3L263.6 36.3L233.2 72.3Z"/><path class="f-part f-accent" d="M250.9 1.7L215.0 1.7L250.9 32.1Z"/><path class="f-part f-accent" d="M289.1 116.4L289.1 80.5L258.7 116.4Z"/><path class="f-part f-accent" d="M175.8 116.4L200.7 116.4L200.7 91.6L175.8 91.6Z"/><path class="f-part f-accent" d="M175.8 90.9L200.7 90.9L200.7 66.0L175.8 66.0Z"/><path class="f-part f-accent" d="M175.8 65.4L200.7 65.4L200.7 40.5L175.8 40.5Z"/><path class="f-part f-accent" d="M175.8 39.8L200.7 39.8L200.7 14.9L175.8 14.9Z"/><path class="f-part f-accent" d="M201.4 116.4L226.2 116.4L226.2 91.6L201.4 91.6Z"/></svg></div>
+</div>
+<figcaption>Two data-tree branches, black and pink. <strong>Off</strong> mixes them; <strong>On</strong> keeps each branch on its own sheet. Real OpenNest2 solver output.</figcaption>
+</figure>
+
+<ul>
+<li>Geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1.</li>
+<li>Fewer sheet branches than batches: the last one is copied to the right. To use only the sheets you have, give every batch its own branch.</li>
+<li><a href="../geometry_srf/">Geometry (Surfaces)</a> makes one object per branch, <a href="../geometry/">Geometry</a> a single one, <a href="../geometry_solids/">Geometry (Solids)</a> one per thickness.</li>
+</ul>
+<h2 id="fit">Fit</h2>
+<p>An option of <a href="../opennest_collision/">OpenNestCollision</a>.</p>
+<figure class="fig">
+<div class="fig-panels">
+<div class="fig-panel"><p><strong>One sheet (max fill)</strong> <span>8 of 34 parts, 1 sheet</span></p><svg viewBox="0 0 342 118" role="img" aria-label="One sheet (max fill)"><rect class="f-sheet" x="1.0" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M50.8 117.1L50.8 47.4L1.0 47.4L1.0 117.1ZM40.8 107.1L40.8 57.4L11.0 57.4L11.0 107.1Z"/><path class="f-part" d="M100.5 117.1L100.5 47.4L50.8 47.4L50.8 117.1ZM90.6 107.1L90.6 57.4L60.7 57.4L60.7 107.1Z"/><path class="f-part" d="M150.3 117.1L150.3 47.4L100.5 47.4L100.5 117.1ZM140.3 107.1L140.3 57.4L110.5 57.4L110.5 107.1Z"/><path class="f-part" d="M83.9 32.5L1.0 32.5L1.0 47.4L83.9 47.4Z"/><path class="f-part" d="M1.0 32.5L83.9 32.5L83.9 17.6L1.0 17.6Z"/><path class="f-part" d="M83.9 2.7L1.0 2.7L1.0 17.6L83.9 17.6Z"/><path class="f-part" d="M83.9 7.6L84.0 47.4L117.1 7.6Z"/><path class="f-part" d="M11.4 105.6L29.7 105.6L29.7 93.9L11.4 93.9Z"/></svg></div>
+<div class="fig-panel"><p><strong>All parts (fewest sheets)</strong> <span>34 of 34 parts, 3 sheets</span></p><svg viewBox="0 0 342 242" role="img" aria-label="All parts (fewest sheets)"><rect class="f-sheet" x="1.0" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M50.8 117.1L50.8 47.4L1.0 47.4L1.0 117.1ZM40.8 107.1L40.8 57.4L11.0 57.4L11.0 107.1Z"/><path class="f-part" d="M100.5 117.1L100.5 47.4L50.8 47.4L50.8 117.1ZM90.6 107.1L90.6 57.4L60.7 57.4L60.7 107.1Z"/><path class="f-part" d="M150.3 117.1L150.3 47.4L100.5 47.4L100.5 117.1ZM140.3 107.1L140.3 57.4L110.5 57.4L110.5 107.1Z"/><path class="f-part" d="M83.9 32.5L1.0 32.5L1.0 47.4L83.9 47.4Z"/><path class="f-part" d="M1.0 32.5L83.9 32.5L83.9 17.6L1.0 17.6Z"/><path class="f-part" d="M83.9 2.7L1.0 2.7L1.0 17.6L83.9 17.6Z"/><path class="f-part" d="M117.6 34.2L157.4 34.2L117.6 1.0Z"/><path class="f-part" d="M83.9 7.6L84.0 47.4L117.1 7.6Z"/><path class="f-part" d="M166.9 7.2L127.0 7.2L166.9 40.4Z"/><path class="f-part" d="M11.4 105.6L29.7 105.6L29.7 93.9L11.4 93.9Z"/><path class="f-part" d="M11.4 92.8L29.7 92.8L29.7 81.2L11.4 81.2Z"/><path class="f-part" d="M11.4 80.1L29.7 80.1L29.7 68.5L11.4 68.5Z"/><path class="f-part" d="M61.2 105.6L79.4 105.6L79.4 93.9L61.2 93.9Z"/><path class="f-part" d="M61.2 92.8L79.4 92.8L79.4 81.2L61.2 81.2Z"/><path class="f-part" d="M61.2 80.1L79.4 80.1L79.4 68.5L61.2 68.5Z"/><path class="f-part" d="M110.9 105.6L129.2 105.6L129.2 93.9L110.9 93.9Z"/><path class="f-part" d="M110.9 92.8L129.2 92.8L129.2 81.2L110.9 81.2Z"/><path class="f-part" d="M110.9 80.1L129.2 80.1L129.2 68.5L110.9 68.5Z"/><path class="f-part" d="M96.9 46.6L115.2 46.6L115.2 35.0L96.9 35.0Z"/><path class="f-part" d="M115.4 46.6L133.6 46.6L133.6 35.0L115.4 35.0Z"/><path class="f-part" d="M133.8 46.6L152.1 46.6L152.1 35.0L133.8 35.0Z"/><rect class="f-sheet" x="175.1" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M175.1 57.4L175.1 117.1L193.4 117.1L193.4 75.6L228.2 75.6L228.2 57.4Z"/><path class="f-part" d="M246.5 117.1L246.5 57.4L228.2 57.4L228.2 98.9L193.4 98.9L193.4 117.1Z"/><path class="f-part" d="M246.5 35.8L246.5 95.5L264.7 95.5L264.7 54.0L299.5 54.0L299.5 35.8Z"/><path class="f-part" d="M318.1 1.7L258.4 1.4L258.3 19.6L299.7 19.8L299.5 54.7L317.8 54.8Z"/><path class="f-part" d="M264.7 55.1L265.1 114.8L283.3 114.7L283.1 73.2L317.9 73.0L317.8 54.8Z"/><path class="f-part" d="M212.9 35.8L295.8 35.8L295.8 20.9L212.9 20.9Z"/><path class="f-part" d="M285.4 117.1L325.2 117.1L285.4 83.9Z"/><path class="f-part" d="M175.1 57.0L215.0 57.0L175.1 23.8Z"/><path class="f-part" d="M191.7 31.9L226.2 12.0L175.1 3.2Z"/><path class="f-part" d="M312.9 106.1L341.0 78.0L289.4 82.6Z"/><rect class="f-sheet" x="1.0" y="125.4" width="165.9" height="116.1"/><path class="f-part" d="M83.9 226.6L1.0 226.6L1.0 241.5L83.9 241.5Z"/><path class="f-part" d="M1.0 226.6L83.9 226.6L83.9 211.6L1.0 211.6Z"/><path class="f-part" d="M68.1 211.6L68.2 171.8L35.0 211.6Z"/></svg></div>
+<div class="fig-panel"><p><strong>All parts (global bin pack)</strong> <span>34 of 34 parts, 2 sheets</span></p><svg viewBox="0 0 342 118" role="img" aria-label="All parts (global bin pack)"><rect class="f-sheet" x="1.0" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M100.5 117.1L100.5 47.4L50.8 47.4L50.8 117.1ZM90.6 107.1L90.6 57.4L60.7 57.4L60.7 107.1Z"/><path class="f-part" d="M150.3 117.1L150.3 47.4L100.5 47.4L100.5 117.1ZM140.3 107.1L140.3 57.4L110.5 57.4L110.5 107.1Z"/><path class="f-part" d="M1.0 47.4L1.0 117.1L50.8 117.1L50.8 47.4ZM11.0 57.4L11.0 107.1L40.8 107.1L40.8 57.4Z"/><path class="f-part" d="M83.9 32.5L1.0 32.5L1.0 47.4L83.9 47.4Z"/><path class="f-part" d="M83.9 17.6L1.0 17.6L1.0 32.5L83.9 32.5Z"/><path class="f-part" d="M83.9 2.7L1.0 2.7L1.0 17.6L83.9 17.6Z"/><path class="f-part" d="M118.2 47.4L118.2 7.6L85.1 47.4Z"/><path class="f-part" d="M134.3 26.7L164.7 1.1L112.9 1.3Z"/><path class="f-part" d="M119.2 47.4L159.0 46.3L118.2 14.3Z"/><path class="f-part" d="M139.3 23.2L165.2 53.5L164.5 1.7Z"/><path class="f-part" d="M110.9 80.1L129.2 80.1L129.2 68.5L110.9 68.5Z"/><path class="f-part" d="M61.2 105.6L79.4 105.6L79.4 93.9L61.2 93.9Z"/><path class="f-part" d="M61.2 92.8L79.4 92.8L79.4 81.2L61.2 81.2Z"/><path class="f-part" d="M61.2 80.1L79.4 80.1L79.4 68.5L61.2 68.5Z"/><path class="f-part" d="M11.4 105.6L29.7 105.6L29.7 93.9L11.4 93.9Z"/><path class="f-part" d="M11.4 92.8L29.7 92.8L29.7 81.2L11.4 81.2Z"/><path class="f-part" d="M11.4 80.1L29.7 80.1L29.7 68.5L11.4 68.5Z"/><path class="f-part" d="M112.4 105.6L130.6 105.6L130.6 93.9L112.4 93.9Z"/><path class="f-part" d="M85.9 23.1L104.1 23.1L104.1 11.4L85.9 11.4Z"/><path class="f-part" d="M162.1 117.1L166.9 99.5L155.6 96.5L150.9 114.1Z"/><path class="f-part" d="M162.1 98.0L166.9 80.4L155.6 77.4L150.9 95.0Z"/><path class="f-part" d="M110.9 92.8L129.2 92.8L129.2 81.2L110.9 81.2Z"/><rect class="f-sheet" x="175.1" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M175.1 56.3L234.9 56.3L234.9 38.1L193.4 38.1L193.4 3.2L175.1 3.2Z"/><path class="f-part" d="M175.4 56.3L175.1 116.0L193.4 116.1L193.5 74.6L228.4 74.7L228.4 56.5Z"/><path class="f-part" d="M253.1 1.1L193.4 1.1L193.4 19.3L234.9 19.3L234.9 54.2L253.1 54.2Z"/><path class="f-part" d="M246.5 116.5L247.4 56.8L229.2 56.5L228.5 98.0L193.7 97.4L193.4 115.7Z"/><path class="f-part" d="M305.3 113.1L305.5 53.4L287.2 53.4L287.1 94.8L252.3 94.7L252.2 113.0Z"/><path class="f-part" d="M253.1 45.8L336.0 45.8L336.0 30.9L253.1 30.9Z"/><path class="f-part" d="M253.1 30.9L336.0 30.9L336.0 16.0L253.1 16.0Z"/><path class="f-part" d="M253.1 16.0L336.0 16.0L336.0 1.0L253.1 1.0Z"/><path class="f-part" d="M287.1 94.6L287.0 54.8L253.9 94.7Z"/><path class="f-part" d="M335.2 117.1L335.2 77.3L302.0 117.1Z"/><path class="f-part" d="M332.3 79.7L305.3 50.5L307.9 102.2Z"/><path class="f-part" d="M259.0 46.4L259.0 86.2L292.2 46.4Z"/></svg></div>
+<div class="fig-panel"><p><strong>All parts (group &amp; fill)</strong> <span>34 of 34 parts, 2 sheets</span></p><svg viewBox="0 0 342 118" role="img" aria-label="All parts (group &amp; fill)"><rect class="f-sheet" x="1.0" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M89.2 47.7L19.5 47.7L19.5 97.5L89.2 97.5ZM79.2 57.7L29.4 57.7L29.4 87.6L79.2 87.6Z"/><path class="f-part" d="M89.2 100.8L158.8 100.8L158.8 51.0L89.2 51.0ZM99.1 90.8L148.9 90.8L148.9 61.0L99.1 61.0Z"/><path class="f-part" d="M158.8 1.3L89.2 1.3L89.2 51.0L158.8 51.0ZM148.9 11.2L99.1 11.2L99.1 41.1L148.9 41.1Z"/><path class="f-part" d="M1.4 117.1L61.1 116.7L61.0 98.4L19.5 98.7L19.2 63.9L1.0 64.0Z"/><path class="f-part" d="M61.1 115.7L144.0 115.7L144.0 100.8L61.1 100.8Z"/><path class="f-part" d="M1.0 32.8L83.9 32.8L83.9 17.9L1.0 17.9Z"/><path class="f-part" d="M1.0 17.9L83.9 17.9L83.9 3.0L1.0 3.0Z"/><path class="f-part" d="M1.0 47.7L83.9 47.7L83.9 32.8L1.0 32.8Z"/><path class="f-part" d="M30.8 86.8L49.0 86.8L49.0 75.2L30.8 75.2Z"/><path class="f-part" d="M118.8 28.2L137.0 28.2L137.0 16.5L118.8 16.5Z"/><path class="f-part" d="M49.1 86.8L67.4 86.8L67.4 75.2L49.1 75.2Z"/><path class="f-part" d="M30.8 74.6L49.0 74.6L49.0 63.0L30.8 63.0Z"/><path class="f-part" d="M49.1 74.6L67.4 74.6L67.4 63.0L49.1 63.0Z"/><path class="f-part" d="M100.4 90.1L118.7 90.1L118.7 78.5L100.4 78.5Z"/><path class="f-part" d="M118.8 90.1L137.0 90.1L137.0 78.5L118.8 78.5Z"/><path class="f-part" d="M100.4 77.9L118.7 77.9L118.7 66.3L100.4 66.3Z"/><path class="f-part" d="M118.8 77.9L137.0 77.9L137.0 66.3L118.8 66.3Z"/><path class="f-part" d="M100.4 40.3L118.7 40.3L118.7 28.7L100.4 28.7Z"/><path class="f-part" d="M118.8 40.3L137.0 40.3L137.0 28.7L118.8 28.7Z"/><path class="f-part" d="M100.4 28.2L118.7 28.2L118.7 16.5L100.4 16.5Z"/><rect class="f-sheet" x="175.1" y="1.0" width="165.9" height="116.1"/><path class="f-part" d="M175.1 57.2L175.1 116.9L193.4 116.9L193.4 75.4L228.2 75.4L228.2 57.2Z"/><path class="f-part" d="M175.5 57.2L235.2 56.8L235.1 38.5L193.6 38.8L193.4 4.0L175.1 4.1Z"/><path class="f-part" d="M253.1 1.6L193.4 2.3L193.6 20.5L235.0 20.1L235.4 54.9L253.6 54.7Z"/><path class="f-part" d="M246.5 117.1L246.5 57.4L228.2 57.4L228.2 98.8L193.4 98.9L193.4 117.1Z"/><path class="f-part" d="M255.3 15.9L338.3 15.9L338.3 1.0L255.3 1.0Z"/><path class="f-part" d="M329.4 101.9L246.5 101.9L246.5 116.9L329.4 116.9Z"/><path class="f-part" d="M295.2 16.0L255.4 16.0L295.2 49.2Z"/><path class="f-part" d="M246.6 101.9L286.4 101.7L246.5 68.7Z"/><path class="f-part" d="M286.3 68.2L246.5 68.2L286.3 101.3Z"/><path class="f-part" d="M283.0 41.3L252.5 66.8L304.3 66.8Z"/><path class="f-part" d="M279.3 43.5L253.2 13.5L254.3 65.3Z"/><path class="f-part" d="M286.5 101.9L326.3 101.6L286.3 68.8Z"/><path class="f-part" d="M324.6 66.6L284.8 66.9L324.8 99.8Z"/><path class="f-part" d="M295.2 16.2L295.3 56.0L328.4 16.1Z"/></svg></div>
+</div>
+<figcaption>The four <strong>Fit</strong> choices of OpenNestCollision on the same 34 made-up parts (code example 09). Real solver output.</figcaption>
+</figure>
+
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Value</th>
+<th>Aim</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>All parts (fewest sheets)</strong></td>
+<td>0</td>
+<td>Sheet after sheet, fast. Default.</td>
+</tr>
+<tr>
+<td><strong>One sheet (max fill)</strong></td>
+<td>1</td>
+<td>One sheet as full as possible, the rest stays outside</td>
+</tr>
+<tr>
+<td><strong>All parts (global bin pack)</strong></td>
+<td>2</td>
+<td>Saves a sheet: equal sheets, at least 500 iterations</td>
+</tr>
+<tr>
+<td><strong>All parts (group &amp; fill)</strong></td>
+<td>3</td>
+<td>When few large parts decide the number of sheets. Any sheets, slower.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-many-sheets">How many sheets</h2>
+<p>Leave <strong>Copies</strong> on <a href="../sheets/">Sheets</a> empty for as many as needed, or set the <em>total</em> number you have. Sheets may have any shape and holes, and are filled in their order, <a href="../offcuts/">offcuts</a> first.</p>
+<table>
+<thead>
+<tr>
+<th>Solver</th>
+<th>Left-over parts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../opennest2/">OpenNest2</a></td>
+<td>stay where you drew them, <strong>Sheet Id</strong> <code>-1</code></td>
+</tr>
+<tr>
+<td><a href="../opennest_collision/">OpenNestCollision</a>, <a href="../opennest_constructive/">OpenNestConstructive</a></td>
+<td>lie to the right of the sheets, <strong>Sheet Id</strong> <code>-1</code></td>
+</tr>
+<tr>
+<td><a href="../opennest1/">OpenNest1</a>, <a href="../../rhino/">Rhino command</a></td>
+<td>get more sheets; in the command with Collision only when <strong>Fit</strong> is AllParts</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sheet-numbers">Sheet numbers</h2>
+<p><strong>Sheet Font</strong> is a font name without spaces, then the text size, for example <code>MecSoft_Font-1 -1</code>. Above 0 = number at the top right corner, below 0 = in the largest free circle, 0 = none.</p>
+<h2 id="input-order">Input order</h2>
+<p>Off = the solver chooses. Loose = your order, later parts may fill gaps on earlier sheets. Strict = no later part goes back. See <a href="../fixed_order/">Nest in a given order</a>.</p>
+<h2 id="rotation">Rotation</h2>
+<p>The solver option <strong>Rotations</strong> is a hint: other angles are still possible. A strict limit is <strong>Rotations</strong> on Geometry: see <a href="../geometry_srf/#rotation-limits-per-group">Rotation limits per group</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../bbox_edges/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Bounding Box Edges">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Bounding Box Edges
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../fixed_order/" class="md-footer__link md-footer__link--next" aria-label="Next: Nest in a given order">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Nest in a given order
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      © Petras Vestartas
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/petrasvestartas/OpenNest" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://ko-fi.com/petrasvestartas" target="_blank" rel="noopener" title="ko-fi.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M152-16c-13.3 0-24 10.7-24 24 0 38.9 23.4 59.4 39.1 73.1l1.1 1C184.5 96.4 192 103.9 192 120c0 13.3 10.7 24 24 24s24-10.7 24-24c0-38.9-23.4-59.4-39.1-73.1l-1.1-1C183.5 31.7 176 24.1 176 8c0-13.3-10.7-24-24-24M96 192c-17.7 0-32 14.3-32 32v192c0 53 43 96 96 96h192c41.8 0 77.4-26.7 90.5-64h5.5c70.7 0 128-57.3 128-128s-57.3-128-128-128zm352 192V256c35.3 0 64 28.7 64 64s-28.7 64-64 64M288 8c0-13.3-10.7-24-24-24S240-5.3 240 8c0 38.9 23.4 59.4 39.1 73.1l1.1 1C296.5 96.4 304 103.9 304 120c0 13.3 10.7 24 24 24s24-10.7 24-24c0-38.9-23.4-59.4-39.1-73.1l-1.1-1C295.5 31.7 288 24.1 288 8"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      <div class="md-progress" data-md-component="progress" role="progressbar"></div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.progress", "navigation.tabs", "navigation.tabs.sticky", "navigation.indexes", "navigation.path", "navigation.top", "navigation.footer", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js?e97391c6"></script>
+      
+        <script src="../../javascripts/opennest_live.js?e97391c6"></script>
+      
+        <script src="../../javascripts/solver_loader.js?e97391c6"></script>
+      
+        <script src="../../javascripts/player_loader.js?e97391c6"></script>
+      
+        <script src="../../javascripts/film.js?e97391c6"></script>
+      
+    
+  </body>
+</html>
