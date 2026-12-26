@@ -283,6 +283,12 @@ struct CandidateList {
             auto cand = turnedCopy(*it->second, a, *part, false);
             if (add(cand) && !config.tryAllRotations) break;
         }
+        // The box says nothing about the holes of a sheet, and which 8 of many steps were tried depends on the gene.
+        // strictOrder passes the sheet for good when the part is refused here, so it asks for every step until one fits.
+        const int steps = part->rotationCount > 0 ? part->rotationCount : config.rotations;
+        if (!config.strictOrder || !found.empty() || steps <= grid.count) return;
+        for (float a : NfpWorker::computeFitSteps(*it->second, steps, {}, *sheet, {}, steps))
+            if (add(turnedCopy(*it->second, canonicalAngle(a, part->rotationCount), *part, false))) break;
     }
 };
 
@@ -802,7 +808,7 @@ bool fitsLaterSheet(Individual& all, const std::shared_ptr<NFP>& part, const std
 
 // The width the parts of a sheet take and the score of the sheet, measured on the finished sheet. The search
 // compares individuals by it where the score of the last placement step is not the measure wanted.
-struct SheetMeasure { double width, score; };
+struct SheetMeasure { double width, height, score; };
 SheetMeasure measureSheet(const OpenSheet& on, const NestConfig& config, bool ownFitnessWeight) {
     NFP allPtsFinal;
     for (size_t i = 0; i < on.placed.size(); i++) {
@@ -814,8 +820,8 @@ SheetMeasure measureSheet(const OpenSheet& on, const NestConfig& config, bool ow
     }
     auto bounds = GeometryUtil::getPolygonBounds(allPtsFinal);
     if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::bottomLeft)
-        return {bounds.width, 2.0 * bounds.width + (ownFitnessWeight ? config.fitnessHeightWeight : config.heightWeight) * bounds.height};
-    return {bounds.width, bounds.width * bounds.height};
+        return {bounds.width, bounds.height, 2.0 * bounds.width + (ownFitnessWeight ? config.fitnessHeightWeight : config.heightWeight) * bounds.height};
+    return {bounds.width, bounds.height, bounds.width * bounds.height};
 }
 
 } // namespace
@@ -827,6 +833,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
     int i, j;
     double totalsheetarea = 0;
+    double lastScore = 0;          // fitnessRest: the part of the fitness that the last used sheet gave
 
     Individual all = startIndividual(*this, parts, sheets, config);
 
@@ -1010,11 +1017,19 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
         // The score of the sheet from the finished sheet, where the last placement step does not give it.
         const bool ownFitnessWeight = !std::isnan(config.fitnessHeightWeight) && !config.faithful;
-        if (!on.placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || (config.cleanFitness && !config.faithful) || config.strictOrder ||
+        if (!on.placed.empty() && (config.compactionPasses > 0 || ownFitnessWeight || config.fitnessRest || (config.cleanFitness && !config.faithful) || config.strictOrder ||
                                 config.placementType == PlacementTypeEnum::bottomLeft)) {
             const SheetMeasure measure = measureSheet(on, config, ownFitnessWeight);
             minwidth = measure.width;
             minarea = measure.score;
+            if (config.fitnessRest && !config.faithful) {
+                // Never more than the sheet itself, so a layout with one sheet less stays ahead.
+                const auto box = GeometryUtil::getPolygonBounds(*sheet);
+                const double share = std::min(1.0, std::min(measure.width / box.width, measure.height / box.height));
+                const double score = std::min(2.0 * box.width, sheetarea) * share;
+                minarea = score - lastScore;       // the sheets before are full, their ends say nothing
+                lastScore = score;
+            }
         }
 
         // A sheet costs its area when it takes a part. One that takes none is skipped: it costs nothing when a later

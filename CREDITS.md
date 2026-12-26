@@ -27,6 +27,12 @@ original authors for the underlying techniques.
   <https://cgshop.ibr.cs.tu-bs.de/competition/cg-shop-2024/>
 - …and **many other references** on irregular nesting and restart/diversification strategies.
 
+## Geometry methods
+
+- **Convolution of two outlines** — Leonidas Guibas, Lyle Ramshaw & Jorge Stolfi, *"A kinetic framework for computational geometry"*, FOCS 1983;
+  Ron Wein, *"Exact and efficient construction of planar Minkowski sums using the convolution method"*, ESA 2006. The no-fit polygons
+  are built this way, in our own code.
+
 ## Geometry libraries (used directly)
 
 - **Clipper2** — Angus Johnson. Polygon clipping & offsetting. Vendored unchanged in `src/opennest_cpp/src/clipper2`: version 2.0.1 with the

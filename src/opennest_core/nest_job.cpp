@@ -193,7 +193,7 @@ int NestJob::solve_nfp(const on_nfp_settings& settings) {
 }
 
 void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset) {
-    std::vector<Instance> best = nfp_batch(batch, settings);
+    std::vector<Instance> best = nfp_batch(batch, settings, true);
 
     // Sheets without parts are left out, and the parts refer to the sheets that remain.
     std::map<int, int> position;
@@ -207,7 +207,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
 }
 
 // One batch through the NFP engine: an entry per copy, group after group, on the sheets of the batch as numbered there.
-std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, double seconds) {
+std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds) {
     NfpRun run;
     NfpInput in;
     for (int g = 0; g < static_cast<int>(groups.size()); g++)
@@ -257,6 +257,9 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     options.skipHoles = settings.use_holes == 0;
     options.tidy = (settings.tidy & 1) != 0;
     options.blocks = (settings.tidy & 2) != 0;
+    // Denser at the same processor time with the gravity placement; box and squeeze lose on some jobs
+    // (RESEARCH_NOTES.md, "extendedSearch in the interfaces"). The engine leaves it out with a strict order.
+    options.extendedSearch = wide && std::clamp(settings.placement, 0, 3) == 1;
     options.exactFit = 1;                       // parts that fill the sheet exactly are placed
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
@@ -346,7 +349,8 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
         for (double sum = 0.0; needed < static_cast<int>(largest.size()) && sum < parts_area; needed++) sum += largest[needed];
         if (used_now <= needed) return false;
     }
-    std::vector<Instance> other = nfp_batch(batch, settings, seconds);
+    // The classic search, as up to 2.110: these few generations are there to place the parts that are left.
+    std::vector<Instance> other = nfp_batch(batch, settings, false, seconds);
     const int left_b = left_and_used(other).first;
     if (left_b > left || (left_b == left && material(other) >= material_now * (1 - 1e-9))) return false;
     // into the order of the given result (flats holds only the last run of sheets of different shape): a copy
@@ -953,6 +957,10 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         }
         shapes[g].rotations = groups[g].rotations > 0 ? groups[g].rotations : std::max(0, rotations);
     }
+    // parts left out may also go to sheets that are still free; those stay hidden if they remain empty
+    const bool one = batches <= 1 && settings.free_sheets && std::any_of(instances.begin(), instances.end(), [](const Instance& i) { return i.sheet < 0; });
+    for (int s = 0; one && s < static_cast<int>(sheets_of_batch(0).size()); s++)
+        if (std::none_of(used.begin(), used.end(), [&](const SheetRef& u) { return u.index == s; })) used.push_back({0, s, 0});
     // the sheets of the result, each from its lowest corner
     std::vector<TidySheet> on(used.size());
     std::vector<Point3> corner(used.size());
@@ -965,6 +973,7 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
             if (distance(ring.front(), ring.back()) >= CLOSED) { xy.push_back(ring.back().x - corner[u].x); xy.push_back(ring.back().y - corner[u].y); }
             on[u].rings.push_back(std::move(xy));
         }
+        on[u].batch = used[u].batch;
         const Point3 move = batch_move(used[u].batch);
         corner[u].x += move.x;
         corner[u].y += move.y;
@@ -974,6 +983,7 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         const Instance& i = instances[k];
         TidyCopy& c = copies[k];
         c.group = i.group;
+        c.batch = groups[i.group].batch;
         c.sheet = i.sheet >= 0 && i.sheet < static_cast<int>(used.size()) ? i.sheet : -1;
         if (c.sheet < 0) continue;
         const Point3& first = groups[i.group].rings[0][0];
@@ -988,10 +998,21 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
     const TidyReport report = stop_requested ? TidyReport{} : tidy_layout(shapes, on, copies, with_stop);
     for (size_t k = 0; k < copies.size(); k++) {
         const TidyCopy &c = copies[k], &b = before[k];
-        if (c.sheet < 0 || (c.angle == b.angle && c.tx == b.tx && c.ty == b.ty)) continue;
+        if (c.sheet < 0 || (c.sheet == b.sheet && c.angle == b.angle && c.tx == b.tx && c.ty == b.ty)) continue;
         Instance& i = instances[k];
         const Point3& first = groups[i.group].rings[0][0];
-        i.at = turn_about_first(first, c.angle, c.mirrored, c.tx + corner[c.sheet].x, c.ty + corner[c.sheet].y, i.at.tz + first.z);
+        const double z = c.sheet == b.sheet ? i.at.tz + first.z : corner[c.sheet].z;
+        i.at = turn_about_first(first, c.angle, c.mirrored, c.tx + corner[c.sheet].x, c.ty + corner[c.sheet].y, z);
+        i.sheet = c.sheet;
+    }
+    // last sheets that stayed empty or gave all their parts away are not used any more
+    const auto in_use = [&](int u) { return std::any_of(instances.begin(), instances.end(), [&](const Instance& i) { return i.sheet == u; }); };
+    const auto was_used = [&](int u) { return one || std::any_of(before.begin(), before.end(), [&](const TidyCopy& c) { return c.sheet == u; }); };
+    for (int u = static_cast<int>(used.size()) - 1; u > 0; u--) {
+        const bool last = u + 1 == static_cast<int>(used.size()) || used[u + 1].batch != used[u].batch;
+        if (!last || in_use(u) || !was_used(u)) continue;
+        used.erase(used.begin() + u);
+        for (Instance& i : instances) if (i.sheet > u) i.sheet--;
     }
     return report;
 }

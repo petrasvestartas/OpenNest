@@ -2,6 +2,7 @@
 #include <climits>
 #include <cstdint>
 #include <array>
+#include "ClipperFast.h"
 #include "ConvexDecomp.h"
 #include <algorithm>
 #include <iostream>
@@ -97,7 +98,7 @@ void NfpWorker::profPrint() {
                  n(kPairLookups), n(kPairTransforms), n(kPairComputed), n(kInnerComputed));
 }
 bool NfpWorker::SymmetricNfp = false;
-bool NfpWorker::ConvexNfp = true;
+bool NfpWorker::ConvolutionNfp = true;
 bool NfpWorker::SweepFill = true;
 bool NfpWorker::EnableCaches = true;
 bool NfpWorker::UseParallel = false;

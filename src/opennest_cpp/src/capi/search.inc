@@ -426,10 +426,10 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
         cfg.exactFit = NFP_HAS_OPTION(options, exactFit) && options->exactFit != 0 && params->mode != 0;
         const bool extended = (NFP_HAS_OPTION(options, extendedSearch) && options->extendedSearch != 0) ||
                               envNumber("NFP_X_EXTENDEDSEARCH", 0) != 0;
-        if (extended && params->mode != 0) {
+        if (extended && params->mode != 0 && !cfg.strictOrder) {      // strict: no certain gain (RESEARCH_NOTES.md)
             // each knob keeps a value given through its own NFP_X_ switch (benchmarks)
             if (!std::getenv("NFP_X_POLICYGENE")) cfg.policyGene = 2;
-            if (!std::getenv("NFP_X_FITNESSHEIGHTWEIGHT")) cfg.fitnessHeightWeight = 0.0;
+            if (!std::getenv("NFP_X_FITNESSHEIGHTWEIGHT")) cfg.fitnessRest = true;
             if (!std::getenv("NFP_X_DEDUPINDIVIDUALS")) cfg.dedupIndividuals = true;
             if (!std::getenv("NFP_X_INSERTMUTATIONRATE")) cfg.insertMutationRate = 0.3;
         }
@@ -490,7 +490,7 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     // One Minkowski sum per (pair, relative angle) instead of per (pair, angle, angle): a pure
     // speed-up of the NFP cache (see NfpWorker.h). Off in faithful mode.
     NfpWorker::SymmetricNfp = (mode != 0) && envNumber("NFP_X_SYMMETRICNFP", 1) != 0;
-    NfpWorker::ConvexNfp = envNumber("NFP_X_CONVEXNFP", 1) != 0;
+    NfpWorker::ConvolutionNfp = envNumber("NFP_X_CONVOLUTION", 1) != 0;
     NfpWorker::SweepFill = envNumber("NFP_X_SWEEPFILL", 1) != 0;
 
     // Rectangle fast path: an all-axis-aligned-rectangle job (parts + sheets, no holes) is packed

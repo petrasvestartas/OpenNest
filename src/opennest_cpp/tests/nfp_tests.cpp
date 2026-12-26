@@ -4,6 +4,7 @@
 #include "NfpWorker.h"
 #include "NestingEngine.h"
 #include "GeneticAlgorithm.h"
+#include "ClipperFast.h"
 #include "ConvexDecomp.h"
 #include "OuterSimplify.h"
 #include "ClipperUtil.h"
@@ -168,7 +169,7 @@ static void test_ring_and_disc_nfp_does_not_crash() {
 // ---------------------------------------------------------------------------------------------
 // The three ways the engine can build a pair NFP must describe the same region: the direct
 // boundary sweep (legacy key), the symmetric cache (one base entry rotated / point-reflected), and
-// the symmetric cache with convex-piece sums. Seeded star polygons, lattice angles.
+// the symmetric cache with sums from few edges (ClipperFast.h). Seeded star polygons, lattice angles.
 static Ring star(unsigned& seed, int n, double r0, double r1) {
     auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0; };
     Ring out;
@@ -177,6 +178,82 @@ static Ring star(unsigned& seed, int n, double r0, double r1) {
         out.push_back({r * std::cos(a), r * std::sin(a)});
     }
     return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sums of filled outlines from few edges (ClipperFast.h) against one quad per pair of edges with Clipper2: what one
+// has more than the other is thinner than two grid units, for the outside of a part and for the inside of a hole.
+static void test_outline_sums_are_those_of_clipper2() {
+    using namespace Clipper2Lib;
+    unsigned seed = 11;
+    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0; };
+    auto thin = [](const Paths64& over) {
+        Paths64 some;                                  // without the loops of no area: an offset makes those larger
+        for (auto& p : over) if (Area(p) != 0) some.push_back(p);
+        return some.empty() || InflatePaths(some, -1.0, JoinType::Miter, EndType::Polygon).empty();
+    };
+    auto same = [&](const Paths64& a, const Paths64& b) {
+        return thin(Difference(a, b, FillRule::NonZero)) && thin(Difference(b, a, FillRule::NonZero));
+    };
+    auto outline = [&](int kind, double size) {
+        Ring r;
+        const int n = 3 + int(rnd() * 20);
+        if (kind == 0) r = star(seed, n, 0.2 * size, size);
+        if (kind == 1) r = regular(n, size);
+        if (kind == 2) {                               // steps on a coarse grid: equal lengths, points in line, touching edges
+            const double u = std::floor(size / 6) + 1;
+            r = {{0, 0}, {6 * u, 0}};
+            for (int k = 5; k >= 0; k--) { const double h = u * (1 + int(rnd() * 4)); r.push_back({(k + 1) * u, h}); r.push_back({k * u, h}); }
+        }
+        if (kind == 3) {                               // open ring with a narrow mouth
+            const double gap = 0.05 + rnd(), inner = size * (0.4 + 0.4 * rnd());
+            for (double d : {size, inner})
+                for (int k = 0; k <= n; k++) {
+                    const double a = d == size ? gap + (2 * M_PI - 2 * gap) * k / n : 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / n;
+                    r.push_back({d * std::cos(a), d * std::sin(a)});
+                }
+        }
+        Path64 p;
+        for (auto& q : r) p.push_back(Point64(std::llround(q.first), std::llround(q.second)));
+        return p;
+    };
+    auto check = [&](const Path64& a, const Path64& b, bool must) {
+        const Paths64 sweep = MinkowskiSum(a, b, true);
+        Paths64 insideA{TranslatePath(a, b[0].x, b[0].y)}, all = sweep, fast;
+        for (Path64 p : {insideA[0], TranslatePath(b, a[0].x, a[0].y)}) {
+            if (Area(p) < 0) std::reverse(p.begin(), p.end());
+            all.push_back(p);
+        }
+        const bool filled = clipfast::minkowskiFilled(a, b, fast);
+        CHECK(filled || !must);
+        if (filled) CHECK(same(fast, Union(all, FillRule::NonZero)));
+        if (clipfast::minkowskiInside(a, b, fast)) CHECK(same(fast, Difference(insideA, sweep, FillRule::NonZero)));
+    };
+    for (int k = 0; k < 1500; k++) {
+        const double size = std::pow(10.0, 2 + 9 * rnd());
+        const Path64 a = outline(k % 4, size), b = outline(k / 4 % 4, size * std::pow(10.0, -1.5 * rnd()));
+        check(a, b, false);
+        if (k % 10 == 0) check(a, a, false);
+    }
+    for (int k = 0; k < 2; k++) {                       // notches all over: the way over convex pieces
+        Path64 notched[2];
+        for (Path64& p : notched)
+            for (int i = 0; i < 128; i++) {
+                const double r = (i % 4 ? 1 : 0.3 + 0.6 * rnd()) * 2e8, t = 2 * M_PI * i / 128;
+                p.push_back(Point64(std::llround(r * std::cos(t)), std::llround(r * std::sin(t))));
+            }
+        size_t lines = 0;
+        CHECK(clipfast::convolution(notched[0], notched[1], &lines).empty() && lines > 0);
+        check(notched[0], notched[1], true);
+    }
+    const Path64 slot = MakePath({0, 0, 700, 0, 700, 600, 300, 600, 300, 100, 100, 100, 100, 600, 0, 600});
+    check(slot, MakePath({0, 0, 200, 0, 200, 100, 0, 100}), true);      // exactly as wide as the slot
+    check(slot, MakePath({0, 0, 199, 0, 199, 100, 0, 100}), true);
+    Paths64 none;
+    const Path64 square = MakePath({0, 0, 9, 0, 9, 9, 0, 9});
+    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 9, 9, 0, 0, 9}), square, none));                  // crosses itself
+    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 0, 9, 9, 5, 0, 0, 9}), square, none));            // touches itself
+    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 0, 9, 9, 9, 20, 9, 9, 0, 9}), square, none));     // a line sticks out
 }
 
 static Clipper2Lib::Paths64 nfpRegion(NfpWorker& w, NFP& A, NFP& B) {
@@ -246,12 +323,12 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
                 const float ra = angles[(seed >> 10) % 8], rb = angles[(seed >> 16) % 8];
                 NFP A = rotated(*parts[ia], ra), B = rotated(*parts[ib], rb);
                 NfpWorker::SymmetricNfp = false;
+                NfpWorker::ConvolutionNfp = false;
                 auto r0 = nfpRegion(direct, A, B);
                 NfpWorker::SymmetricNfp = true;
-                NfpWorker::ConvexNfp = false;
                 sym.registerSources(parts);
                 auto r1 = nfpRegion(sym, A, B);
-                NfpWorker::ConvexNfp = true;
+                NfpWorker::ConvolutionNfp = true;
                 symConvex.registerSources(parts);
                 auto r2 = nfpRegion(symConvex, A, B);
                 const double a0 = regionArea(r0);
@@ -267,7 +344,6 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
         }
     }
     CHECK(compared == 507);
-    CHECK(symConvex.sourcePieces.size() == parts.size());
     // the symmetric caches computed far fewer sums than (ordered pair, angle, angle) requests
     CHECK(sym.callCounter.load() < direct.callCounter.load() + 1 || direct.callCounter.load() == 0);
     NfpWorker::SymmetricNfp = false;
@@ -689,6 +765,7 @@ static const Test kTests[] = {
     {"simplified_search_with_copies_is_valid", test_simplified_search_with_copies_is_valid},
     {"exact_fit_does_not_search_for_parts_that_cannot_fit", test_exact_fit_does_not_search_for_parts_that_cannot_fit},
     {"exact_fit_with_more_parts_than_the_sheets_hold", test_exact_fit_with_more_parts_than_the_sheets_hold},
+    {"outline_sums_are_those_of_clipper2", test_outline_sums_are_those_of_clipper2},
 };
 
 int main(int argc, char** argv) {

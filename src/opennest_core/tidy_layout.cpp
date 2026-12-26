@@ -5,10 +5,11 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <numeric>
 #include <tuple>
 #include <utility>
 
-#include "clipper2/clipper.h"
+#include "ClipperFast.h"
 
 #include "clearance.h"
 
@@ -21,6 +22,7 @@
 //      bring its longest shared edges exactly onto their neighbours.
 //   3. Two loose copies of one part are also tried as one block: the two put together where they share most.
 // The box around the parts of a sheet is never left. Every accepted move raises the shared length, so it ends.
+//   4. With TidySettings::fill, then: parts of the sheet with the largest rest go into free places of the others.
 namespace on_core {
 namespace {
 
@@ -30,6 +32,10 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kReach = 8.0;       // grid units a part may be moved when it is seated
 constexpr size_t kCorners = 3000;    // corners rated per orientation
 constexpr double kWork = 4e6;        // usual limit of the work, see TidySettings
+constexpr double kFill = 0.5;        // of it, on top: for filling free places and closing up the last sheet
+
+constexpr size_t kFine = 128;        // a sheet edge of more points is curved: one quad per pair of edges takes seconds
+constexpr int64_t kBig = int64_t(1) << 40;      // beyond every sheet
 
 struct Edge { double x0, y0, x1, y1; };
 
@@ -388,6 +394,7 @@ public:
                 report.moved++;
             }
         }
+        if (set_.fill != TidyFill::none && !halted()) fill(report, total);
         report.contact_before /= scale_;
         report.contact_after /= scale_;
         return report;
@@ -461,15 +468,20 @@ private:
         auto it = nfps_.find(key);
         if (it != nfps_.end()) return it->second;
         const Shape &A = shapes_[a], &B = shapes_[b];
+        for (const Path64& ring : A.slim) work_ += sum_work(ring.size(), B.pattern.size());
+        // Small shapes keep the plain sum: it is quick there, and its corners are the places the finish tries.
+        const size_t pairs = std::accumulate(A.slim.begin(), A.slim.end(), size_t(0), [](size_t n, const Path64& r) { return n + r.size(); }) * B.pattern.size();
         Paths64 all;
-        for (const Path64& ring : A.slim) {
-            work_ += sum_work(ring.size(), B.pattern.size());
-            for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
-            all.push_back(TranslatePath(ring, -B.inner.x, -B.inner.y));
+        if (pairs < 256 || !nest::clipfast::minkowskiMaterial(A.slim, B.pattern, all)) {
+            for (const Path64& ring : A.slim) {
+                for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
+                all.push_back(TranslatePath(ring, -B.inner.x, -B.inner.y));
+            }
+            all = Union(all, FillRule::NonZero);
         }
         // A hole is a position in which b lies in a pocket of a. Rounding also leaves holes where b lies on a itself.
         Paths64 out;
-        for (Path64& p : Union(all, FillRule::NonZero)) {
+        for (Path64& p : all) {
             if (Area(p) < 0 && !p.empty()) {
                 work_ += 40.0 * double(A.slim[0].size() + B.slim[0].size());
                 if (Area(Intersect(A.slim, TranslatePaths(B.slim, p[0].x, p[0].y), FillRule::NonZero)) > 8.0 * B.perimeter) continue;
@@ -516,7 +528,7 @@ private:
     }
 
     // ---- one sheet ----------------------------------------------------------------------------------
-    bool open_sheet(int s) {
+    bool open_sheet(int s, size_t least = 2) {
         items_.clear();
         sheet_bands_.clear();
         for (size_t k = 0; k < copies_.size(); k++) {
@@ -528,7 +540,7 @@ private:
             if (shapes_[it.shape].rings.empty()) continue;
             items_.push_back(it);
         }
-        if (items_.size() < 2) return false;
+        if (items_.size() < least) return false;
         out_.assign(items_.size(), 0);
         Paths64 rings;
         for (const auto& r : sheets_in_[s].rings) {
@@ -553,7 +565,6 @@ private:
         rows_ = cell_ > 0 ? std::max(1, int(std::floor((sy1_ - sy0_) / cell_ + 0.5))) : 0;
         sheet_cells_.assign(size_t(cols_) * rows_, 0);
         raster(sheet_, 0, 0, sheet_cells_, 1);
-        out_.clear();
         bx0_ = by0_ = 1e300; bx1_ = by1_ = -1e300;
         for (const Item& it : items_) {
             const Rect64& b = shapes_[it.shape].keep;
@@ -674,8 +685,19 @@ private:
         if (hiy < loy) hiy = loy = 0.5 * (loy + hiy);
         auto bands = sheet_bands_.find(shape);
         if (bands == sheet_bands_.end()) {
-            Paths64 all;
+            Paths64 all, sum;
+            const bool whole = std::count_if(sheet_.begin(), sheet_.end(), [](const Path64& r) { return Area(r) > 0; }) == 1;
             for (const Path64& ring : sheet_) {
+                if (whole && ring.size() > kFine && (Area(ring) > 0 ? nest::clipfast::minkowskiInside(ring, B.pattern, sum)
+                                                           : nest::clipfast::minkowskiFilled(ring, B.pattern, sum))) {
+                    if (Area(ring) > 0) {       // all but the places inside the outline
+                        for (Path64& p : sum) std::reverse(p.begin(), p.end());
+                        sum.push_back(Path64{{-kBig, -kBig}, {kBig, -kBig}, {kBig, kBig}, {-kBig, kBig}});
+                    }
+                    work_ += 40.0 * double(ring.size() + B.pattern.size());
+                    all.insert(all.end(), sum.begin(), sum.end());
+                    continue;
+                }
                 work_ += sum_work(ring.size(), B.pattern.size());
                 for (Path64& p : MinkowskiSum(B.pattern, ring, true)) all.push_back(std::move(p));
             }
@@ -685,6 +707,7 @@ private:
         c.AddSubject(TranslatePaths(sheet_, -B.inner.x, -B.inner.y));
         c.AddClip(bands->second);
         size_t points = 0;
+        for (const Path64& ring : sheet_) if (ring.size() > kFine) points += ring.size();
         for (size_t k = 0; k < items_.size(); k++) {
             if (int(k) == skip1 || int(k) == skip2 || out_[k]) continue;
             const Item& q = items_[k];
@@ -695,9 +718,8 @@ private:
             for (const Path64& p : f) points += p.size();
             c.AddClip(TranslatePaths(f, std::llround(q.px), std::llround(q.py)));
         }
-        const int64_t big = int64_t(1) << 40;
         const int64_t l = int64_t(std::floor(lox)) - 1, r = int64_t(std::ceil(hix)) + 1, t = int64_t(std::floor(loy)) - 1, b = int64_t(std::ceil(hiy)) + 1;
-        c.AddClip(Paths64{Path64{{-big, -big}, {big, -big}, {big, big}, {-big, big}}, Path64{{l, t}, {l, b}, {r, b}, {r, t}}});
+        c.AddClip(Paths64{Path64{{-kBig, -kBig}, {kBig, -kBig}, {kBig, kBig}, {-kBig, kBig}}, Path64{{l, t}, {l, b}, {r, b}, {r, t}}});
         Paths64 open;
         c.Execute(ClipType::Difference, FillRule::NonZero, open);
         work_ += double(points) * 8;
@@ -1197,6 +1219,225 @@ private:
         rebuild();
     }
 
+    // ---- free places and the kept rest ----------------------------------------------------------------
+    // The moves above open places the search never saw. One sheet per batch keeps a rest: the one with the largest rest
+    // behind a straight cut. Only that sheet gives parts, so no move costs material. Then its front parts are put
+    // further back.
+    struct Load { int count = 0, side = 0; double rest = -1; };      // side: 0 cut from the left, 1 right, 2 bottom, 3 top
+
+    // How far a box reaches from the side the cut is counted from, in a sheet `on`.
+    static double reach(int side, const Rect64& b, double px, double py, const Rect64& on) {
+        return side == 0 ? b.right + px - on.left : side == 1 ? on.right - b.left - px : side == 2 ? b.bottom + py - on.top : on.bottom - b.top - py;
+    }
+
+    Rect64 sheet_box(int s) const {
+        Path64 p;
+        for (size_t i = 0; !sheets_in_[s].rings.empty() && i + 1 < sheets_in_[s].rings[0].size(); i += 2)
+            p.emplace_back(std::llround(sheets_in_[s].rings[0][i] * scale_), std::llround(sheets_in_[s].rings[0][i + 1] * scale_));
+        return p.empty() ? Rect64(0, 0, 0, 0) : GetBounds(p);
+    }
+
+    Load load(int s) {
+        Load out;
+        const Rect64 on = sheet_box(s);
+        double far[4] = {0, 0, 0, 0};
+        for (const TidyCopy& c : copies_) {
+            if (c.sheet != s || c.group < 0 || c.group >= int(groups_.size())) continue;
+            const Shape& b = shapes_[shape_of(c.group, c.mirrored, c.angle)];
+            if (b.rings.empty()) continue;
+            out.count++;
+            for (int side = 0; side < 4; side++) far[side] = std::max(far[side], reach(side, b.keep, c.tx * scale_, c.ty * scale_, on));
+        }
+        for (int side = 0; side < 4 && out.count > 0; side++) {
+            const double w = double(on.Width()), h = double(on.Height());
+            const double rest = side < 2 ? (w - far[side]) * h : (h - far[side]) * w;
+            if (side == 0 || rest > out.rest) { out.rest = rest; out.side = side; }
+        }
+        return out;
+    }
+
+    // Radius of about the largest circle in a shape, never more than that.
+    double inner_radius(int shape) {
+        double lo = 0, hi = 0.5 * double(std::min(shapes_[shape].box.Width(), shapes_[shape].box.Height()));
+        for (int k = 0; k < 8; k++) {
+            const double r = 0.5 * (lo + hi);
+            work_ += 40.0 * double(shapes_[shape].rings[0].size());
+            (InflatePaths(shapes_[shape].rings, -r, JoinType::Miter, EndType::Polygon, 2.0).empty() ? hi : lo) = r;
+        }
+        return lo;
+    }
+
+    // Puts copies that lie elsewhere, in the order of `from`, into free places of sheet s.
+    void take(int s, const std::vector<int>& from, TidyReport& report) {
+        if (from.empty() || !open_sheet(s, 0)) return;
+        bx0_ = sx0_; bx1_ = sx1_; by0_ = sy0_; by1_ = sy1_;
+        double room = 0;
+        for (const Path64& r : sheet_) room += Area(r);
+        for (const Item& it : items_) room -= net_area(it.shape);
+        std::vector<std::pair<int, bool>> refused;
+        // what no part covers: a part whose inner circle does not fit there needs no closer look
+        const auto uncovered = [&] {
+            Paths64 all;
+            for (const Item& it : items_)
+                for (const Path64& r : shapes_[it.shape].rings) { all.push_back(TranslatePath(r, std::llround(it.px), std::llround(it.py))); work_ += 20.0 * double(r.size()); }
+            return Difference(sheet_, all, FillRule::NonZero);
+        };
+        Paths64 open = uncovered();
+        for (int k : from) {
+            if (over()) return;
+            TidyCopy& c = copies_[k];
+            Item it;
+            it.copy = k; it.shape = shape_of(c.group, c.mirrored, c.angle);
+            it.angle = c.angle;
+            if (shapes_[it.shape].rings.empty() || net_area(it.shape) > room) continue;
+            const std::pair<int, bool> kind(c.group, c.mirrored);
+            if (std::find(refused.begin(), refused.end(), kind) != refused.end()) continue;
+            if (!radius_.count(kind)) radius_[kind] = inner_radius(it.shape);
+            for (const Path64& r : open) work_ += 200.0 * double(r.size());
+            if (InflatePaths(open, 4 - 0.97 * radius_[kind], JoinType::Round, EndType::Polygon, 2.0, 0.02 * radius_[kind]).empty()) { refused.push_back(kind); continue; }
+            Spot best;
+            std::vector<int> seen;
+            for (double a : angles(it)) {
+                const int shape = shape_of(c.group, c.mirrored, a);
+                if (std::any_of(seen.begin(), seen.end(), [&](int old) { return same_look(old, shape); })) continue;
+                seen.push_back(shape);
+                Spot spot = best_spot(shape, -1, -1);
+                if (over()) return;
+                if (!spot.ok || (best.ok && spot.contact <= best.contact + 2 * tol_)) continue;
+                seat(shapes_[shape], spot.px, spot.py, -1, -1);
+                if (!clear(shapes_[shape], spot.px, spot.py, -1, -1)) continue;
+                best = spot; it.shape = shape; it.angle = a; it.px = spot.px; it.py = spot.py;
+            }
+            if (!best.ok) { refused.push_back(kind); continue; }
+            items_.push_back(it);
+            out_.push_back(0);
+            rebuild();
+            open = uncovered();
+            room -= net_area(it.shape);
+            if (c.sheet < 0) limit_ += 0.25 * kWork;      // as long as parts left out find a place it goes on
+            c.sheet = s; c.angle = it.angle; c.tx = it.px / scale_; c.ty = it.py / scale_;
+            report.moved++;
+        }
+    }
+
+    // Puts the parts at the front of sheet s, one after the other, to the places furthest back, as long as the rest grows.
+    void close_up(int s, int side, TidyReport& report) {
+        if (!open_sheet(s)) return;
+        const std::vector<Item> start = items_;
+        std::vector<Item> kept = items_;
+        const Rect64 on = sheet_box(s);
+        const double step = 0.002 * double(side < 2 ? on.Width() : on.Height());
+        const auto far = [&](int shape, double px, double py) { return reach(side, shapes_[shape].keep, px, py, on); };
+        double kept_front = 1e300;
+        for (size_t round = 0; round < 4 * items_.size() && !over(); round++) {
+            int k = 0;
+            double front = 0;
+            for (size_t i = 0; i < items_.size(); i++) {
+                const double d = far(items_[i].shape, items_[i].px, items_[i].py);
+                if (d > front) { front = d; k = int(i); }
+            }
+            if (front < kept_front - step) { kept_front = front; kept = items_; }
+            bx0_ = sx0_; bx1_ = sx1_; by0_ = sy0_; by1_ = sy1_;
+            (side == 0 ? bx1_ : side == 1 ? bx0_ : side == 2 ? by1_ : by0_) =
+                side == 0 ? on.left + front - step : side == 1 ? on.right - front + step : side == 2 ? on.top + front - step : on.bottom - front + step;
+            Item best;
+            double nearest = 1e300, contact = 0;
+            std::vector<int> seen;
+            for (double a : angles(items_[k])) {
+                const TidyCopy& c = copies_[items_[k].copy];
+                const int shape = shape_of(c.group, c.mirrored, a);
+                if (std::any_of(seen.begin(), seen.end(), [&](int old) { return same_look(old, shape); })) continue;
+                seen.push_back(shape);
+                double lox, hix, loy, hiy;
+                Item it = items_[k];
+                double here = 1e300, most = 0;
+                for (const Point64& p : corners(shape, k, k, lox, hix, loy, hiy)) {
+                    const double px = std::clamp(double(p.x), lox, hix), py = std::clamp(double(p.y), loy, hiy), d = far(shape, px, py);
+                    if (d > here + tol_) continue;
+                    const double share = contact_at(shapes_[shape], px, py, k, k);
+                    if (d < here - tol_ || share > most) { here = d; most = share; it.px = px; it.py = py; }
+                }
+                if (over()) break;
+                if (here > nearest + tol_ || (here > nearest - tol_ && most <= contact)) continue;
+                seat(shapes_[shape], it.px, it.py, k, k);
+                if (!clear(shapes_[shape], it.px, it.py, k, k)) continue;
+                it.shape = shape; it.angle = a;
+                best = it; nearest = here; contact = most;
+            }
+            if (nearest >= front - 0.5 * step || over()) break;
+            items_[k] = best;
+            rebuild();
+        }
+        for (size_t k = 0; k < kept.size(); k++) {
+            if (kept[k].px == start[k].px && kept[k].py == start[k].py && kept[k].angle == start[k].angle) continue;
+            TidyCopy& c = copies_[kept[k].copy];
+            c.angle = kept[k].angle; c.tx = kept[k].px / scale_; c.ty = kept[k].py / scale_;
+            report.moved++;
+        }
+    }
+
+    double net_area(int shape) const {
+        double sum = 0;
+        for (const Path64& r : shapes_[shape].rings) sum += Area(r);
+        return sum;
+    }
+
+    void fill(TidyReport& report, double total) {
+        const int count = int(sheets_in_.size());
+        // The copies on a sheet, the largest first; those left out (-1) the smallest first, so that most find a place.
+        const auto lying_on = [&](int sheet, int batch) {
+            std::vector<int> out;
+            for (size_t k = 0; k < copies_.size(); k++) {
+                const TidyCopy& c = copies_[k];
+                if (c.sheet == sheet && c.batch == batch && c.group >= 0 && c.group < int(groups_.size()) && !groups_[c.group].rings.empty()) out.push_back(int(k));
+            }
+            const auto size = [&](int k) { return net_area(shape_of(copies_[k].group, copies_[k].mirrored, copies_[k].angle)); };
+            std::stable_sort(out.begin(), out.end(), [&](int a, int b) { return sheet < 0 ? size(a) < size(b) : size(a) > size(b); });
+            return out;
+        };
+        std::vector<int> batches;
+        for (const TidySheet& s : sheets_in_)
+            if (std::find(batches.begin(), batches.end(), s.batch) == batches.end()) batches.push_back(s.batch);
+        const double share = kFill * total / std::max<size_t>(1, batches.size());
+        for (size_t b = 0; b < batches.size() && !halted(); b++) {
+            const auto mine = [&](int s) { return sheets_in_[s].batch == batches[b]; };
+            const auto allow = [&](double work) { begin_ = work_; limit_ = work_ + work; };
+            // parts left out: into the sheets in their order, then what is still left into the emptiest ones first
+            std::vector<int> order;
+            std::vector<Load> loads(count);
+            for (int s = 0; s < count; s++) if (mine(s)) { loads[s] = load(s); order.push_back(s); }
+            for (int round = 0; round < 2 && set_.fill != TidyFill::own; round++) {
+                allow(2 * share);
+                for (int s : order) if (!over()) take(s, lying_on(-1, batches[b]), report);
+                std::stable_sort(order.begin(), order.end(), [&](int x, int y) { return loads[x].count < loads[y].count; });
+            }
+            allow(share);
+            int giver = -1;
+            do {
+                giver = -1;
+                for (int s = 0; s < count; s++) {
+                    loads[s] = mine(s) ? load(s) : Load{};
+                    if (loads[s].count > 0 && (giver < 0 || loads[s].rest >= loads[giver].rest)) giver = s;
+                }
+                if (giver < 0 || set_.fill == TidyFill::own) break;
+                for (int s = 0; s < count && !over(); s++)
+                    if (loads[s].count > 0 && s != giver && (s < giver || set_.fill == TidyFill::any)) take(s, lying_on(giver, batches[b]), report);
+                loads[giver] = load(giver);
+            } while (loads[giver].count == 0 && !over());
+            allow(share);
+            if (giver >= 0 && loads[giver].count > 0 && !over()) close_up(giver, loads[giver].side, report);
+            // an emptied sheet: what lies on the next sheet of the same outline moves there, so the last ones are free
+            for (int s = 0; s < count && set_.fill != TidyFill::own; s++) {
+                if (!mine(s) || load(s).count > 0) continue;
+                for (int t = s + 1; t < count; t++) {
+                    if (!mine(t) || sheets_in_[t].rings != sheets_in_[s].rings || load(t).count == 0) continue;
+                    for (TidyCopy& c : copies_) if (c.sheet == t) c.sheet = s;
+                    break;
+                }
+            }
+        }
+    }
+
     const std::vector<TidyGroup>& groups_;
     const std::vector<TidySheet>& sheets_in_;
     std::vector<TidyCopy>& copies_;
@@ -1211,6 +1452,8 @@ private:
     std::map<std::pair<int, int>, Paths64> nfps_;
     std::map<std::tuple<int, int, long long, long long>, PairShape> pair_shapes_;
     std::map<std::pair<int, int>, std::pair<double, double>> pair_turns_;
+
+    std::map<std::pair<int, bool>, double> radius_;     // inner_radius per group and mirror
 
     Paths64 sheet_;
     Paths64 sheet_drawn_;          // the sheet without the distance: what Shape::edge is tested against

@@ -180,19 +180,11 @@ public:
     static bool latticeAngle(float degrees);
     void registerSources(const std::vector<std::shared_ptr<NFP>>& unrotatedParts);
     // NFP of rotated A (holes = children) and rotated B, in the cache's frame (locus of B[0]).
-    // piecesA / piecesB: convex pieces (vertex index lists) of A's and B's outlines, or null.
-    std::shared_ptr<NFP> computeOuterNfp(NFP& A, NFP& B,
-                                         const std::vector<std::vector<int>>* piecesA = nullptr,
-                                         const std::vector<std::vector<int>>* piecesB = nullptr);
-    // Build the outline sum from convex pieces when that is cheaper than the boundary sweep
-    // (ConvexDecomp.h). Same region either way; off = always sweep.
-    static bool ConvexNfp;
+    std::shared_ptr<NFP> computeOuterNfp(NFP& A, NFP& B);
+    // Test hook only: false sweeps the outlines edge pair by edge pair instead (ClipperFast.h). Same region either way.
+    static bool ConvolutionNfp;
     // Test hook only: false restores the bare boundary sweep (the defect fixed by minkowskiNfpLoops).
     static bool SweepFill;
-    std::unordered_map<int, std::shared_ptr<std::vector<std::vector<int>>>> sourcePieces;   // (cacheMutex_)
-    // Pair NFP of two rotated parts from the convex pieces of their sources, for angles the symmetric cache does not
-    // take (360/7, 360/50 ...). Null when a source has no pieces.
-    std::shared_ptr<NFP> pairNfp(NFP& A, NFP& B);
     std::shared_ptr<NFP> baseOuterNfp(int sourceA, int sourceB, float relDegrees);
     std::shared_ptr<NFP> symmetricOuterNfp(NFP& A, NFP& B, bool& handled);
     // Compute, on up to maxThreads() threads, every base entry these (A@a, B@b) requests need.

@@ -6,13 +6,16 @@
 // Covered: point in polygon (clear-miss skip), edge against the four quadrants (shared ranges), the pole sum that
 // stops early (lower bound, and the full value when it is not stopped), the distance of the pole search (one square
 // root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
-// stop, start at the last nearest edge), the poles of a part (outline measurements shared between the searches), circle
+// stop, start at the last nearest edge), the circles of a part (most promising square first, squares kept), circle
 // sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
-// by Neighbours against the quadtree alone, repeated outlines.
+// by Neighbours against the quadtree alone, repeated outlines and keep-outs, the map of a sheet for the gap searches,
+// the final compaction.
 #include "../solver/driver.hpp"
+#include "../solver/sheet_map.hpp"
 
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <random>
 
 using namespace nest_physics;
@@ -92,12 +95,112 @@ f32 outline_deviation(const Polygon& mod, const Polygon& exact, f32 step) {
     return dev;
 }
 
-// generate_surrogate_poles before the searches of one part shared their outline measurements.
+struct POINode {
+    usize level;
+    Rect bbox;
+    f32 radius;
+    f32 distance;
+
+    POINode(const Rect& bbox_, usize level_, const Polygon& poly, const std::vector<Circle>& poles)
+        : level(level_), bbox(bbox_) {
+        radius = bbox.diameter() / 2.0f;
+        Point ctr = bbox.centroid();
+        bool centroid_inside = collides(poly, ctr);
+        if (centroid_inside)
+            for (const auto& c : poles)
+                if (collides(c, ctr)) { centroid_inside = false; break; }
+
+        // Smallest distance to an edge: one square root of the smallest squared distance. The square root is
+        // monotone and correctly rounded, so this is the value the smallest of the single roots would be.
+        f32 sq_dist_to_border = F32_MAX;
+        for (usize i = 0; i < poly.n_vertices(); ++i)
+            sq_dist_to_border = min_f(sq_dist_to_border, sq_distance_to(poly.edge(i), ctr));
+        f32 dist_to_border = std::sqrt(sq_dist_to_border);
+        for (const auto& c : poles)
+            dist_to_border = min_f(dist_to_border, separation_distance(c, ctr).second);
+
+        distance = centroid_inside ? dist_to_border : -dist_to_border;
+    }
+
+    f32 distance_upperbound() const { return radius + distance; }
+    bool can_split() const {   // far from the origin the midpoint can round onto a side: no area left to split
+        if (level == 0) return false;
+        const Point m = bbox.centroid();
+        return bbox.x_min < m.x && m.x < bbox.x_max && bbox.y_min < m.y && m.y < bbox.y_max;
+    }
+    std::array<POINode, 4> split(const Polygon& poly, const std::vector<Circle>& poles) const {
+        auto qd = bbox.quadrants();
+        return {POINode(qd[0], level - 1, poly, poles), POINode(qd[1], level - 1, poly, poles),
+                POINode(qd[2], level - 1, poly, poles), POINode(qd[3], level - 1, poly, poles)};
+    }
+};
+
+// The pole search as sparrow has it: level by level. The widest circle wins, among equal ones the first.
+std::optional<Circle> search_pole(const Polygon& shape, const std::vector<Circle>& poles, usize depth) {
+    Rect square_bbox = shape.bbox.inflate_to_square();
+    std::deque<POINode> queue;
+    queue.emplace_back(square_bbox, depth, shape, poles);
+    std::optional<Circle> best;
+    auto best_dist = [&]() -> f32 { return best ? best->radius : 0.0f; };
+
+    while (!queue.empty()) {
+        POINode node = queue.front();
+        queue.pop_front();
+        if (node.distance > best_dist())
+            best = Circle::try_new(node.bbox.centroid(), node.distance);
+        if (node.distance_upperbound() > best_dist() && node.can_split()) {
+            auto children = node.split(shape, poles);
+            for (auto& ch : children) queue.push_back(ch);
+        }
+    }
+    return best;
+}
+
+// compact_left in two directions, every trial asking all parts and keep-outs.
+void compact_left(Layout& live, const std::vector<Polygon>& holes) {
+    struct Item { PartKey key; Polygon poly, first; RigidTransform dt, first_dt; };
+    std::vector<Item> ps;
+    live.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) { ps.push_back({k, *pi.shape, *pi.shape, pi.d_transf, pi.d_transf}); });
+    auto slide = [&](usize i, bool xaxis) {
+        const f32 maxd = xaxis ? ps[i].poly.bbox.x_min : ps[i].poly.bbox.y_min;
+        if (maxd <= 1e-3f) return false;
+        Polygon t = ps[i].poly;
+        RigidTransform dt;
+        auto feasible = [&](f32 d) {
+            dt = ps[i].dt;
+            (xaxis ? dt.tx : dt.ty) -= d;
+            t.transform_from(ps[i].first, AffineTransform::from_translation(dt.tx - ps[i].first_dt.tx, dt.ty - ps[i].first_dt.ty));
+            if ((xaxis ? t.bbox.x_min : t.bbox.y_min) < -1e-3f) return false;
+            for (usize j = 0; j < ps.size(); ++j) if (j != i && bbox_overlap(t.bbox, ps[j].poly.bbox) && brute_overlap(t, ps[j].poly)) return false;
+            for (const Polygon& h : holes) if (bbox_overlap(t.bbox, h.bbox) && brute_overlap(t, h)) return false;
+            return true;
+        };
+        if (!feasible(0.0f)) return false;
+        f32 lo = 0.0f, hi = maxd;
+        for (int k = 0; k < 18; ++k) { const f32 mid = 0.5f * (lo + hi); (feasible(mid) ? lo : hi) = mid; }
+        if (lo <= 1e-3f) return false;
+        feasible(lo);
+        ps[i].dt = dt;
+        ps[i].poly = t;
+        return true;
+    };
+    for (int sweep = 0; sweep < 24; ++sweep) {
+        bool moved = false;
+        std::sort(ps.begin(), ps.end(), [](const Item& a, const Item& b) { return a.poly.bbox.x_min < b.poly.bbox.x_min; });
+        for (usize i = 0; i < ps.size(); ++i) moved |= slide(i, true);
+        std::sort(ps.begin(), ps.end(), [](const Item& a, const Item& b) { return a.poly.bbox.y_min < b.poly.bbox.y_min; });
+        for (usize i = 0; i < ps.size(); ++i) moved |= slide(i, false);
+        if (!moved) break;
+    }
+    for (Item& p : ps) { PlacedPart* q = live.placed_parts.get(p.key); *q->shape = p.poly; q->d_transf = p.dt; }
+}
+
+// generate_surrogate_poles with the plain search, from the start for every circle.
 std::vector<Circle> surrogate_poles(const Polygon& shape, const std::array<std::pair<usize, f32>, N_POLE_LIMITS>& limits) {
     std::vector<Circle> all_poles = {shape.poi};
     f32 total_pole_area = shape.poi.area();
     while (true) {
-        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0]);   // no memo
+        const std::optional<Circle> next = search_pole(shape, all_poles, POI_TREE_DEPTHS[0]);
         if (!next) break;
         total_pole_area += next->area();
         all_poles.push_back(*next);
@@ -310,12 +413,34 @@ int main() {
     }
     std::printf("outline deviations: %lld\n", n_dev);
 
-    // 6. the poles of a part, with and without the shared outline measurements
+    // 6. the poles of a part: PoleSearch against the plain search, level by level. Also shapes with many equally wide
+    // circles (rectangles, combs, regular polygons), thin ones, dense curves and shapes far from the origin.
     long long n_pole_sets = 0, n_poles_total = 0;
     for (int c = 0; c < 400; ++c) {
-        const f32 scale = scales[c % 5], offset = offsets[(c / 5) % 3] * scale;
+        const f32 scale = scales[c % 5], offset = offsets[(c / 5) % 3] * scale * (c % 2 ? 1.0f : 0.003f);
         Polygon poly = random_polygon(rng, scale, offset);
-        if (poly.n_vertices() < PoleSearchMemo::MIN_VERTICES) continue;
+        if (c % 3 == 0) {
+            const int kind = (c / 3) % 4, n = 3 + (c / 12) % 60;
+            const f32 w = scale, h = scale * std::pow(10.0f, -3.0f * u(rng));
+            std::vector<Point> pts;
+            if (kind == 0) pts = {Point(0, 0), Point(w, 0), Point(w, h), Point(0, h)};
+            if (kind == 1) for (int i = 0; i < n; ++i) pts.push_back(Point(w * std::cos(2.0f * PI_F * (f32)i / (f32)n), w * std::sin(2.0f * PI_F * (f32)i / (f32)n)));
+            if (kind == 2) {
+                const int teeth = 2 + n % 7;
+                pts = {Point(0, 0), Point((f32)(2 * teeth - 1), 0)};
+                for (int i = 2 * teeth - 1; i > 0; --i) { const f32 y = i % 2 ? 8.0f : 1.0f; pts.push_back(Point((f32)i, y)); pts.push_back(Point((f32)(i - 1), y)); }
+                for (Point& p : pts) { p.x *= 0.1f * w; p.y *= 0.1f * w; }
+            }
+            if (kind == 3) for (int i = 0; i < 300; ++i) {
+                const f32 t = 2.0f * PI_F * (f32)i / 300.0f, r = w * (1.0f + 0.4f * std::sin((f32)(3 + n % 9) * t));
+                pts.push_back(Point(r * std::cos(t), 0.3f * r * std::sin(t)));
+            }
+            for (Point& p : pts) { p.x += offset; p.y += offset; }
+            try { poly = Polygon::create(pts); } catch (const std::exception&) { continue; }
+        }
+        std::optional<Circle> widest;
+        for (usize depth : POI_TREE_DEPTHS) if (!widest) widest = plain::search_pole(poly, {}, depth);
+        check(widest && std::memcmp(&*widest, &poly.poi, sizeof(Circle)) == 0, "widest circle", n_pole_sets);
         const std::array<std::pair<usize, f32>, N_POLE_LIMITS> limits = {{{(usize)48, 0.0f}, {(usize)32, 0.85f}, {(usize)16, 0.92f}}};
         const std::vector<Circle> fast = generate_surrogate_poles(poly, limits), slow = plain::surrogate_poles(poly, limits);
         bool equal = fast.size() == slow.size();
@@ -411,6 +536,59 @@ int main() {
         check(std::memcmp(a, b, sizeof a) == 0 && fast.vertices == slow.vertices, "repeated outline", c);
     }
     std::printf("repeated outlines: 4000\n");
+
+    // 10. gap searches: what the map of the sheet calls a clash is one for the exact test. 11. a keep-out is prepared once
+    long long n_places = 0, n_clash = 0, n_sure = 0;
+    for (int c = 0; c < 120; ++c) {
+        const f32 scale = scales[1 + c % 3], w = 6.0f * scale, h = (c % 2 ? 6.0f : 2.5f) * scale;
+        const std::vector<Polygon> keepouts = {Polygon::from_rect(Rect(0.5f * w, 0, 0.6f * w, 0.4f * h))};
+        SheetMap map(w, h, c % 3 ? &keepouts : nullptr);
+        for (int i = 0; i < 8; ++i) {
+            Polygon p = random_polygon(rng, scale, 0.0f);
+            p.generate_surrogate(sc);
+            const std::vector<Circle> circles = SheetMap::circles_of(p);
+            for (int k = 0; k < 400; ++k) {
+                const f32 tx = w * (1.2f * u(rng) - 0.1f), ty = h * (1.2f * u(rng) - 0.1f);
+                const bool sure = map.surely_clashes(circles, tx, ty), clash = map.clashes(p.transform_clone(AffineTransform::from_translation(tx, ty)));
+                check(clash || !sure, "sheet map", n_places);
+                ++n_places; n_clash += clash; n_sure += sure;
+            }
+            map.add(p.transform_clone(AffineTransform::from_translation(w * u(rng), h * u(rng))));
+        }
+        SourceShape keepout;
+        keepout.shape = random_polygon(rng, scale, w);
+        keepout.modify_config = part_modify();
+        const auto first = g_keepouts.get(keepout, sc), again = g_keepouts.get(keepout, sc);
+        Polygon fresh = keepout.convert_to_internal();
+        fresh.generate_surrogate(sc);
+        const auto &a = again->surrogate_ref().poles, &b = fresh.surrogate_ref().poles;
+        check(first == again && again->vertices == fresh.vertices && a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(Circle)) == 0, "keep-out", c);
+    }
+    std::printf("sheet map: %lld places, %lld clash, %lld of them known from the map\n", n_places, n_clash, n_sure);
+
+    // 12. the final compaction: only what lies in the way of a slide is asked
+    int n_moved = 0;
+    for (int c = 0; c < 40; ++c) {
+        const f32 scale = scales[1 + c % 3];
+        std::vector<std::pair<Part, usize>> list;
+        for (usize i = 0; i < 20; ++i) if (auto part = build_part(list.size(), random_polygon(rng, scale, 0.0f).vertices)) list.emplace_back(*part, 1);
+        StripProblem prob(StripInstance(list, Strip(9.0f * scale, default_solver_config().collision_config, part_modify(), 40.0f * scale)));
+        for (usize i = 0; i < list.size(); ++i) prob.place_item(Placement{i, RigidTransform(6.0f * u(rng), scale * (2.0f + 3.5f * (f32)(i / 2)), scale * (2.0f + 4.5f * (f32)(i % 2)))});
+        const std::vector<Polygon> holes = {Polygon::from_rect(Rect(4.0f * scale, 2.0f * scale, 4.5f * scale, 6.0f * scale))};
+        Layout fast = Layout::from_snapshot(prob.layout.save()), slow = Layout::from_snapshot(prob.layout.save());
+        slow.placed_parts.for_each([&](PartKey k, const PlacedPart& p) { slow.placed_parts.get(k)->shape = std::make_shared<Polygon>(*p.shape); });   // else shared with `fast`
+        const bool saved = g_final_compact;
+        g_final_compact = true;
+        compact_left(fast, 40.0f * scale, 9.0f * scale, &holes);
+        g_final_compact = saved;
+        plain::compact_left(slow, holes);
+        fast.placed_parts.for_each([&](PartKey k, const PlacedPart& a) {
+            const PlacedPart& b = slow.placed_parts[k];
+            check(a.shape->vertices == b.shape->vertices && a.d_transf.tx == b.d_transf.tx && a.d_transf.ty == b.d_transf.ty, "compaction", c);
+            n_moved += a.d_transf.tx != prob.layout.placed_parts[k].d_transf.tx;
+        });
+    }
+    std::printf("compaction: 40 layouts, %d parts moved\n", n_moved);
 
     std::printf(g_failed ? "np_speed_equiv_test: %d FAILED\n" : "np_speed_equiv_test: all equal\n", g_failed);
     return g_failed ? 1 : 0;

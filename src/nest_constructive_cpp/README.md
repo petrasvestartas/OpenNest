@@ -53,6 +53,11 @@ for the first position alone, `propose_scan_rows` otherwise, alignments for part
 holes first; choice of up to `limit` positions that lie apart. A proposal is located against the forbidden region
 (`EdgeRows`) and then passes `Impl::valid`, the exact test on the full outlines.
 
+**Round and curved sheets** (`merge_stock`, `stock_region`). Such a sheet arrives as one keep-out per point of its outline. From 40
+points on curves on, the keep-outs are joined to the free area of the sheet, simplified to the inside (less than 0.01 % of the area),
+and one convolution with the turned part gives all positions inside, once per orientation for every sheet and restart. The points of
+the curve give no scan rows. The exact test still uses the keep-outs as given. Other sheets take their keep-outs one by one.
+
 **Invariants.**
 - Every position that leaves `positions` has passed the exact test. Proxies and no-fit polygons only propose.
 - Same input, seed and work (restarts and moves, no time limit, one worker) give the same layout. With a time limit the

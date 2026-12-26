@@ -244,6 +244,30 @@ def clearance():
     check(lib.on_clearance_ring(4, square, D(6), 1, D(0), 100, out) == 0, "a hole smaller than the clearance is gone")
 
 
+def sheet_rings():
+    """Rings of a sheet for a margin above and below half the spacing."""
+    ell = [(0, 0), (80, 0), (80, 30), (30, 30), (30, 80), (0, 80)]
+    square, neck = [(0, 0), (50, 0), (50, 50), (0, 50)], [(0, 0), (40, 0), (40, 18), (90, 18), (90, 0), (130, 0), (130, 40), (90, 40), (90, 22), (40, 22), (40, 40), (0, 40)]
+    one, two, edge = dbl([0.0] * 2000), dbl([0.0] * 2000), D()
+    ring = lambda pts, d, hole: [(one[2 * i], one[2 * i + 1]) for i in range(lib.on_sheet_ring(len(pts), flat(pts), D(d), hole, 1000, one))]
+    same = all(lib.on_sheet_ring(len(p), flat(p), D(d), hole, 1000, one) == lib.on_offset_ring(len(p), flat(p), D(d), 1 - hole, D(0), 1000, two) and list(one) == list(two)
+               for p in (ell, square, neck) for d in (1, 7.3) for hole in (0, 1))
+    check(same and ring(ell, 0, 0) == ell, "sheet ring: from half the spacing on it is the plain offset")
+    wrong = ""
+    for name, pts, hole in (("ell", ell, 0), ("square", square, 1), ("neck", neck, 1)):
+        for drawn in (pts, pts[::-1]):
+            for d in (2.5, 10):
+                got = flat(ring(drawn, -d, hole))
+                along = [(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])) for a, b in zip(drawn, drawn[1:] + drawn[:1]) for t in (0, 0.1, 0.5, 0.9)]
+                far = max(lib.on_ring_distance(len(got) // 2, got, D(x), D(y), C.byref(edge)) for x, y in along) if hole else \
+                    lib.on_ring_distance(len(got) // 2, got, D(30), D(30), C.byref(edge))
+                if far > d * (1 + 1e-4):
+                    wrong += f" {name}: a corner {far / d:.3f} of the distance away"
+    check(not wrong, "sheet ring: below half the spacing no corner is left open" + wrong)
+    x = [p[0] for p in ring(square, -10, 1)]
+    check(any(abs(p[0] - 10) < 1e-4 and 20 < p[1] < 40 for p in ring(square, -10, 1)) and min(x) > 7, "sheet ring: the straight edges move by the whole distance")
+
+
 class SheetSource(C.Structure):
     _fields_ = [(n, C.c_int) for n in ("offcuts", "sheets", "count", "as_drawn")] + [("gap_x", D), ("gap_y", D), ("row_count_count", C.c_int), ("likely", C.c_int)]
 
@@ -785,6 +809,7 @@ def main():
     check(rc == 0 and abs(r - 0.5) < 0.002 and x > 1.8, "a hole is avoided, and tolerance 0 works")
     check(escape_matches_plain(), "the escape of a curve equals a plain search over every segment")
     clearance()
+    sheet_rings()
     small_rounds()
     stored_values()
     nfp()

@@ -53,6 +53,12 @@ ON_API double on_round_sagitta(double distance, double units_per_mm);
 ON_API int on_clearance_ring(int n, const double* xy, double distance, int shrink, double excess, int max_out,
                              double* out_xy);
 
+// A ring of a sheet for parts whose outlines are grown by half the spacing already: distance = margin - spacing / 2.
+// 0 or more: the same as on_offset_ring, inward for the outline (hole = 0), outward for a hole. Below 0, a margin smaller
+// than half the spacing: the outline grows and the hole shrinks, with corners at which no part passes the margin. Use this and
+// not on_offset_ring for sheets. Same return value as there.
+ON_API int on_sheet_ring(int n, const double* xy, double distance, int hole, int max_out, double* out_xy);
+
 // Ramer-Douglas-Peucker on a ring. `locked` (may be null) marks vertices that must stay. Writes the kept
 // indices in ascending order; needs up to n slots.
 ON_API int on_rdp_ring(int n, const double* xy, double eps, const unsigned char* locked, int max_out,
@@ -613,7 +619,10 @@ typedef struct on_tidy_settings {
     int struct_size;         // sizeof(on_tidy_settings), required
     int passes;              // rounds over all parts, 0 = 3
     int pairs;               // bool: also move two equal parts as one block
-    int reserved;            // 0, or 1 = holes of parts are not used: no copy is put into a hole of another part
+    int reserved;            // sum of: 1 = holes of parts are not used, no copy is put into a hole of another part;
+                             // on_nest_tidy only, which free places are filled at the end: 0 none, 2 parts stay on their
+                             // sheet (strict order), 4 parts go to earlier sheets (loose order), 6 to any sheet;
+                             // 8 = parts left out may also go to sheets nothing lies on
     double gap;              // distance the parts keep from each other
     double edge_gap;         // distance to the sheet edge and to sheet holes
     double tolerance;        // edges this close share their length; 0 = as on_cut_lines
@@ -636,6 +645,7 @@ typedef struct on_tidy_report {
 //   copies   group, sheet (below 0 = not placed, left alone) and mirrored (null: none) of every copy. A copy lies at
 //            x' = R(angle) * (mirrored ? (-x, y) : (x, y)) + (tx, ty), angle in radians. angle, tx and ty are read
 //            and, for copies that move, written.
+// Parts that touch may overlap by rounding, by less than a millionth of the size of the sheet.
 // Returns the number of copies moved.
 ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const int* ring_sizes, const double* xy,
                           const int* group_rotations, int sheet_count, const int* sheet_ring_counts,
@@ -646,6 +656,9 @@ ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const i
 // on_tidy_layout on the result of a job: after on_nest_assemble for the collision and the constructive engine. (The
 // NFP engine does it itself with on_nfp_settings.tidy.) The groups must be the outlines the engine nested, so with a
 // distance already in them settings->gap is 0. rotations: steps of the groups without their own number, 0 = any angle.
+// With free places filled (settings->reserved 2, 4, 6) the sheet with the largest rest gives parts to the others and is
+// closed up behind a straight cut, parts left out are placed where they fit, and last sheets that got empty are no longer
+// among the used ones. The material used never gets more.
 // Returns the number of copies moved. on_nest_stop ends it at once; a stopped job is not tidied.
 ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rotations, on_tidy_report* report);
 

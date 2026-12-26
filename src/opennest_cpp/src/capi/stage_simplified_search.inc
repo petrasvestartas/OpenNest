@@ -105,6 +105,7 @@ int simplifiedSearchSolve(const Job& job, const NfpParams* params, const NfpOpti
     std::memset(&o2, 0, sizeof o2);
     o2.structSize = static_cast<int>(sizeof o2);
     o2.inputOrder = strict ? 2 : 1;
+    o2.extendedSearch = NFP_HAS_OPTION(options, extendedSearch) ? options->extendedSearch : 0;   // the two fitness values are compared
     std::vector<double> tx(n), ty(n), ang(n);
     std::vector<int> sid(n, -1), pidx(n, -1);
     int nsB = 0;

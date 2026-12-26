@@ -11,7 +11,7 @@ int web_sheet_of(const on_placement& p, double x, double y) {
 
 void web_tidy(on_nest* job, int rotations) {
     on_tidy_settings s{};
-    s.struct_size = sizeof s; s.pairs = 1;
+    s.struct_size = sizeof s; s.pairs = 1; s.reserved = 14;
     on_nest_tidy(job, &s, rotations, nullptr);
 }
 

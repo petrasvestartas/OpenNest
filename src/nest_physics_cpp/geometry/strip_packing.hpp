@@ -3,6 +3,8 @@
 #pragma once
 #include "scene.hpp"
 #include <chrono>
+#include <map>
+#include <mutex>
 
 namespace nest_physics {
 
@@ -10,6 +12,43 @@ inline double now_seconds() {
     using namespace std::chrono;
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
+
+// Keep-outs (sheet holes) made ready for the search: simplified and covered with circles. Sheet copies, the passes and
+// attempts on one sheet, and the columns of Fit 2 bring the same outlines again and again; each is prepared once.
+// The shapes are shared and never changed. The driver empties the store after a solve.
+class PreparedKeepouts {
+    std::mutex mtx;
+    std::map<std::vector<f32>, std::shared_ptr<Polygon>> known;
+
+public:
+    void clear() { std::lock_guard<std::mutex> lk(mtx); known.clear(); }
+
+    std::shared_ptr<Polygon> get(const SourceShape& s, const SurrogateConfig& circles) {
+        auto prepare = [&] {
+            auto shape = std::make_shared<Polygon>(s.convert_to_internal());
+            shape->generate_surrogate(circles);
+            return shape;
+        };
+        if (s.shape.surrogate) return prepare();          // a placed part as keep-out: may bring circles of its own
+        // Everything the result depends on; apart from the outline, all of it is the same during a solve.
+        const Polygon& p = s.shape;
+        std::vector<f32> key = {p.area, p.diameter, p.poi.center.x, p.poi.center.y, p.poi.radius, s.modify_config.simplify_tolerance.value_or(-1.0f),
+                                g_simpl_maxdev, (f32)g_simpl_sym, (f32)g_simpl_bbox, (f32)g_geom_fixes, (f32)circles.n_ff_poles, (f32)circles.n_ff_piers};
+        const auto cutoff = s.modify_config.narrow_concavity_cutoff.value_or(std::make_pair(-1.0f, -1.0f));
+        key.insert(key.end(), {cutoff.first, cutoff.second});
+        for (const auto& [n, coverage] : circles.n_pole_limits) key.insert(key.end(), {(f32)n, coverage});
+        for (const Point& v : p.vertices) key.insert(key.end(), {v.x, v.y});
+        {
+            std::lock_guard<std::mutex> lk(mtx);
+            if (auto it = known.find(key); it != known.end()) return it->second;
+        }
+        auto shape = prepare();
+        std::lock_guard<std::mutex> lk(mtx);
+        if (known.size() >= 32768) known.clear();
+        return known.emplace(std::move(key), std::move(shape)).first->second;
+    }
+};
+inline PreparedKeepouts g_keepouts;
 
 struct Strip {
     f32 fixed_height = 0.0f;
@@ -49,18 +88,16 @@ struct Strip {
         // too. Generate surrogates because the overlap proxy (pairwise_overlap_loss) reads
         // surrogate_ref() when the optimizer pushes parts out of holes during relaxation.
         if (!holes_qz) {
-            std::vector<SourceShape> hole_shapes;
-            hole_shapes.reserve(holes.size());
+            QualityZone qz;
             for (const auto& h : holes) {
                 SourceShape hs;
                 hs.shape = h;
                 hs.pre_transform = RigidTransform::empty();
                 hs.modify_mode = ShapeModifyMode::Inflate;
                 hs.modify_config = shape_modify_config;
-                hole_shapes.push_back(std::move(hs));
+                qz.collision_shapes.push_back(g_keepouts.get(hs, collision_config.part_surrogate_config));
+                qz.source_shapes.push_back(std::make_shared<SourceShape>(std::move(hs)));
             }
-            QualityZone qz = QualityZone::make(0, std::move(hole_shapes));
-            for (auto& cs : qz.collision_shapes) cs->generate_surrogate(collision_config.part_surrogate_config);
             holes_qz = std::make_shared<const QualityZone>(std::move(qz));
         }
         std::vector<QualityZone> qzs;

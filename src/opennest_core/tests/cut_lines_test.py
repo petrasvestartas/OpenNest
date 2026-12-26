@@ -20,6 +20,7 @@ from shapely.geometry import LineString, MultiLineString, Point, Polygon
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 QUICK = "--quick" in sys.argv
 RING, OPEN, SHEET, AREA = 0, 1, 2, 3
+GROWTH = 6        # limit for the time of four times the input, at most 3.3 when measured
 bad = 0
 
 
@@ -550,22 +551,34 @@ def nests():
                       f"({100 * (1 - r.length_after / r.length_before):.1f} % saved), {r.starts_before} -> {len(lines)} starts {text}")
 
 
-def speed():
-    worst = 0
-    circle = [(math.cos(k * math.pi / 18), math.sin(k * math.pi / 18)) for k in range(36)]
-    jobs = {"rectangles, all touching": [rect(12.0 * i, 8.0 * j, 12, 8) for i in range(60) for j in range(60)],
-            "rows with one long edge": [rect(0, 20.0 * j, 5000, 10) for j in range(20)] + [rect(5.0 * i, 20.0 * j + 10, 5, 10) for i in range(1000) for j in range(20)],
-            "plate with 3000 holes": [rect(0, 0, 400, 400)] + [[(4 + 6 * (i % 60) + x, 4 + 6 * (i // 60) + y) for x, y in circle] for i in range(3000)],
-            "a fan of 5000 triangles": [[(0, 0), *[(100 * math.cos(a * math.pi / 2500), 100 * math.sin(a * math.pi / 2500)) for a in (i, i + 1)]] for i in range(5000)]}
-    for name, rings in jobs.items():
-        cut(rings[:10])
-        start = time.perf_counter()
+def processor_time(rings, runs=3):
+    """Least of some runs, for one call: other programs on the computer slow it down, but never make it faster."""
+    least = math.inf
+    for _ in range(runs):
+        start = time.process_time()
         lines, r = cut(rings)          # two calls: one for the sizes
-        seconds = (time.perf_counter() - start) / 2
-        worst = max(worst, seconds)
+        least = min(least, (time.process_time() - start) / 2)
+    return least, lines, r
+
+
+def speed():
+    """Four times the edges may take about four times as long; a quadratic step takes sixteen times. Both are measured in the same
+    run, so neither the computer nor what else runs on it decides."""
+    circle = [(math.cos(k * math.pi / 18), math.sin(k * math.pi / 18)) for k in range(36)]
+    jobs = {"rectangles, all touching": lambda k: [rect(12.0 * i, 8.0 * j, 12, 8) for i in range(30 * k) for j in range(30 * k)],
+            "rows with one long edge": lambda k: [rect(0, 20.0 * j, 1250 * k * k, 10) for j in range(20)] +
+                                                 [rect(5.0 * i, 20.0 * j + 10, 5, 10) for i in range(250 * k * k) for j in range(20)],
+            "plate with 3000 holes": lambda k: [rect(0, 0, 200 * k, 200 * k)] + [[(4 + 6 * (i % (30 * k)) + x, 4 + 6 * (i // (30 * k)) + y) for x, y in circle]
+                                                                                 for i in range(750 * k * k)],
+            "a fan of 5000 triangles": lambda k: [[(0, 0), *[(100 * math.cos(a * math.pi / (625 * k * k)), 100 * math.sin(a * math.pi / (625 * k * k))) for a in (i, i + 1)]]
+                                                  for i in range(1250 * k * k)]}
+    for name, make in jobs.items():
+        quarter = processor_time(make(1))[0]
+        rings = make(2)
+        seconds, lines, r = processor_time(rings)
         print(f"      {name}: {sum(map(len, rings))} edges in {seconds:.3f} s, {r.starts_before} -> {len(lines)} starts, "
               f"{r.length_before:.0f} -> {r.length_after:.0f}")
-    check(worst < 1, f"more than 10 000 edges take {worst:.2f} s at most")
+        check(seconds < GROWTH * quarter and seconds < 4, f"{name}: four times the edges take {seconds / quarter:.1f} times as long, {seconds:.2f} s")
 
 
 def main():

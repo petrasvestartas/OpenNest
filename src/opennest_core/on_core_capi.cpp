@@ -67,6 +67,11 @@ ON_API int on_offset_ring(int n, const double* xy, double distance, int shrink, 
     return emit(offset_ring({n, xy}, distance, shrink != 0, round_sagitta), 2, max_out, out_xy);
 } catch (...) { return ON_ERR_SOLVE; }
 
+ON_API int on_sheet_ring(int n, const double* xy, double distance, int hole, int max_out, double* out_xy) try {
+    if (n < 3 || !xy || !out_xy) return ON_ERR_INPUT;
+    return emit(sheet_ring({n, xy}, distance, hole != 0), 2, max_out, out_xy);
+} catch (...) { return ON_ERR_SOLVE; }
+
 ON_API int on_clearance_ring(int n, const double* xy, double distance, int shrink, double excess, int max_out,
                              double* out_xy) try {
     if (n < 3 || !xy || !out_xy) return ON_ERR_INPUT;
@@ -1019,6 +1024,8 @@ ON_API int on_nest_tidy(on_nest* job, const on_tidy_settings* settings, int rota
         s.gap = settings->gap; s.edge_gap = settings->edge_gap; s.tolerance = settings->tolerance;
         s.passes = settings->passes; s.pairs = settings->pairs != 0; s.work = settings->work;
         s.solid_parts = (settings->reserved & 1) != 0;
+        s.fill = static_cast<TidyFill>((settings->reserved >> 1) & 3);
+        s.free_sheets = (settings->reserved & 8) != 0;
         const TidyReport r = job->tidy(s, rotations);
         if (report) *report = {r.contact_before, r.contact_after, r.moved, r.paired};
         return r.moved;

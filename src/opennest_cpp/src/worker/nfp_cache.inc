@@ -24,11 +24,8 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type) {
     }
 
     // not found in cache
-    auto fromPieces = SymmetricNfp ? pairNfp(A, B) : nullptr;
-    const bool useClipper = !fromPieces && A.children.empty();
-    if (fromPieces) {
-        nfp = {fromPieces};
-    } else if (!useClipper) {
+    const bool useClipper = !SymmetricNfp && A.children.empty();
+    if (!useClipper) {
         // Part with holes: outline sweep + inner-fit of each hole.
         auto exact = computeOuterNfp(A, B);
         if (exact) nfp = {exact};
@@ -125,84 +122,14 @@ void NfpWorker::registerSources(const std::vector<std::shared_ptr<NFP>>& unrotat
         auto g = std::make_shared<NFP>(rotatePolygon(*p, 0.0f));
         g->source = p->source;
         sourceGeom[*p->source] = g;
-        auto pieces = std::make_shared<std::vector<std::vector<int>>>();
-        if (ConvexNfp && convexdecomp::decompose(g->Points, *pieces)) sourcePieces[*p->source] = pieces;
     }
 }
 
-std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B,
-                                                const std::vector<std::vector<int>>* piecesA,
-                                                const std::vector<std::vector<int>>* piecesB) {
+std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B) {
     auto Ac = ClipperUtil::ScaleUpPaths(A, 10000000);
     auto Bc = ClipperUtil::ScaleUpPaths(B, 10000000);
     for (auto& pt : Bc) { pt.x *= -1; pt.y *= -1; }
-    Clipper2Lib::Paths64 solution;
-    bool fromPieces = false;
-    if (piecesA && piecesB && !piecesA->empty() && !piecesB->empty()) {
-        // Edge budget of the two constructions: every pair of pieces contributes |Pa| + |Qb| edges,
-        // the sweep 4 edges per vertex pair.
-        size_t va = 0, vb = 0;
-        for (auto& pc : *piecesA) va += pc.size();
-        for (auto& pc : *piecesB) vb += pc.size();
-        const double pieceEdges = static_cast<double>(va) * piecesB->size() + static_cast<double>(vb) * piecesA->size();
-        const double sweepEdges = 4.0 * Ac.size() * Bc.size();
-        if (pieceEdges < 0.6 * sweepEdges) {
-            std::vector<Clipper2Lib::Path64> ha, hb;
-            ha.reserve(piecesA->size());
-            hb.reserve(piecesB->size());
-            for (auto& pc : *piecesA) {
-                Clipper2Lib::Path64 q;
-                q.reserve(pc.size());
-                for (int idx : pc) q.push_back(Ac[idx]);
-                q = convexdecomp::hull(std::move(q));
-                if (q.size() >= 3) ha.push_back(std::move(q));
-            }
-            for (auto& pc : *piecesB) {
-                Clipper2Lib::Path64 q;
-                q.reserve(pc.size());
-                for (int idx : pc) q.push_back(Bc[idx]);
-                q = convexdecomp::hull(std::move(q));
-                if (q.size() >= 3) hb.push_back(std::move(q));
-            }
-            // Union in two levels: one piece of A against all of B first (their sums overlap in a
-            // chain, not all at once), then the per-piece results. A single union of all pair sums
-            // has to resolve every mutual crossing, which is quadratic in the number of pairs.
-            // Every group is a region with its own holes, so two groups are always merged as
-            // subject and clip: as one flat path list a hole of one would cancel the other's fill.
-            std::vector<Clipper2Lib::Paths64> groups;
-            bool ok = !ha.empty() && !hb.empty();
-            for (auto& pa : ha) {
-                Clipper2Lib::Paths64 sums;
-                sums.reserve(hb.size());
-                for (auto& pb : hb) sums.push_back(convexdecomp::minkowskiConvex(pa, pb));
-                if (hb.size() == 1) { groups.push_back(std::move(sums)); continue; }
-                Clipper2Lib::Clipper64 c;
-                c.AddSubject(sums);                 // convex, positive: a flat list is right here
-                Clipper2Lib::Paths64 part;
-                if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, part)) { ok = false; break; }
-                groups.push_back(std::move(part));
-            }
-            // merge the per-piece results pairwise (a balanced tree keeps the operands small)
-            while (ok && groups.size() > 1) {
-                std::vector<Clipper2Lib::Paths64> next;
-                for (size_t i = 0; i < groups.size(); i += 2) {
-                    if (i + 1 == groups.size()) { next.push_back(std::move(groups[i])); break; }
-                    Clipper2Lib::Clipper64 c;
-                    c.AddSubject(groups[i]);
-                    c.AddClip(groups[i + 1]);
-                    Clipper2Lib::Paths64 out;
-                    if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, out)) { ok = false; break; }
-                    next.push_back(std::move(out));
-                }
-                groups.swap(next);
-            }
-            if (ok && groups.size() == 1) solution = std::move(groups[0]);
-            fromPieces = ok && !solution.empty();
-            if (fromPieces) addVertexSumsOnBoundary(solution, Ac, Bc);
-        }
-    }
-    // MinkowskiSum(A, -B), pattern = A (see process()): boundary sweep of the two outlines.
-    if (!fromPieces) solution = minkowskiNfpLoops(Ac, Bc);
+    const Clipper2Lib::Paths64 solution = minkowskiNfpLoops(Ac, Bc);
     callCounter++;
 
     int primary = -1;
@@ -252,24 +179,6 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B,
     return nfp;
 }
 
-std::shared_ptr<NFP> NfpWorker::pairNfp(NFP& A, NFP& B) {
-    if (!A.source.has_value() || !B.source.has_value()) return nullptr;
-    std::shared_ptr<std::vector<std::vector<int>>> pa, pb;
-    {
-        std::lock_guard<std::mutex> lock(*cacheMutex_);
-        auto usable = [&](const NFP& part) -> std::shared_ptr<std::vector<std::vector<int>>> {
-            auto geom = sourceGeom.find(*part.source);
-            auto found = sourcePieces.find(*part.source);
-            if (geom == sourceGeom.end() || found == sourcePieces.end() || geom->second->length() != part.length()) return nullptr;
-            return found->second;
-        };
-        pa = usable(A);
-        pb = usable(B);
-    }
-    if (!pa || !pb) return nullptr;
-    return computeOuterNfp(A, B, pa.get(), pb.get());
-}
-
 std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float relDegrees) {
     DbCacheKey key;
     key.A = sourceA;
@@ -281,15 +190,12 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     if (!hit.empty()) return hit.front();
 
     std::shared_ptr<NFP> ga, gb;
-    std::shared_ptr<std::vector<std::vector<int>>> pa, pb;
     {
         std::lock_guard<std::mutex> lock(*cacheMutex_);
         auto ia = sourceGeom.find(sourceA), ib = sourceGeom.find(sourceB);
         if (ia == sourceGeom.end() || ib == sourceGeom.end()) return nullptr;
         ga = ia->second;
         gb = ib->second;
-        auto ja = sourcePieces.find(sourceA), jb = sourcePieces.find(sourceB);
-        if (ja != sourcePieces.end() && jb != sourcePieces.end()) { pa = ja->second; pb = jb->second; }
     }
     NFP A = rotatePolygon(*ga, 0.0f);
     NFP B = rotatePolygon(*gb, relDegrees);
@@ -298,7 +204,7 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     {
         ProfTimer pt(prof(5));
         profCount(kPairComputed);
-        nfp = computeOuterNfp(A, B, pa.get(), pb.get());
+        nfp = computeOuterNfp(A, B);
     }
     if (!nfp) return nullptr;
     key.nfp = {nfp};
@@ -659,7 +565,7 @@ NfpPair NfpWorker::process(NfpPair pair) {
     if (SymmetricNfp) {
         A.source = pair.Asource;
         B.source = pair.Bsource;
-        if (auto nfp = pairNfp(A, B)) {
+        if (auto nfp = computeOuterNfp(A, B)) {
             pair.A = nullptr;
             pair.B = nullptr;
             pair.nfp = nfp;

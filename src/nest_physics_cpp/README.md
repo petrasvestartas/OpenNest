@@ -49,6 +49,7 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 | `solver/` | `neighbours` | decides most tried poses from flat arrays, before the quadtree is asked |
 | `solver/` | `optimizer` | first placement, worker pool, Relaxer, exploration and compression |
 | `solver/` | `driver`, `bin_driver`, `group_fill`, `multi_sheet` | one driver per Fit mode (see data flow) |
+| `solver/` | `sheet_map` | quick answer to "does this place clash" for the gap searches |
 | `solver/` | `contact_skin` | touching or overlapping: the tolerance of the final check |
 | `bench/` | `np_geom_test`, `np_speed_equiv_test`, `np_bench`, `np_prof` | tests and measuring tools, not part of the library |
 
@@ -79,7 +80,7 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 | What | Where |
 | --- | --- |
 | A geometry shortcut | `geometry/`, with a counter (`NP_COUNT`) and a case in `np_speed_equiv_test.cpp` |
-| A new move or sampling rule | `solver/sampler.hpp` or `optimizer.hpp`, behind a switch until measured (`tools/bench3dm/strip_bench.py`, paired seeds) |
+| A new move or sampling rule | `solver/sampler.hpp` or `optimizer.hpp`, behind a switch until measured (`tools/bench3dm/bench.py`, paired seeds) |
 | A new way to use several sheets | its own driver header beside `bin_driver.hpp`, chosen in `np_nest_units` |
 | A pass after the nest | beside `fill_sheet_gaps`; it must keep rotation limits, ask `post_expired()` and leave only checked poses |
 | A tuning constant | `solver/constants.hpp` with one line saying why it has this value |
@@ -271,7 +272,7 @@ Full side-by-side table with file references: `research/ALGORITHM_COMPARISON.md`
 `research/EXPERIMENT_LOG_COLLISION.md`. Regression tests: `np_geom_test`
 (`bench/np_geom_test.cpp`, built with `-DNEST_PHYSICS_BUILD_BENCH=ON`; exit code 0 = passed; `--old` runs the
 pre-2026-12 behaviour and shows the defects as failing checks). A/B bench on sparrow's instance files:
-`tools/bench3dm/strip_bench.py`.
+`tools/bench3dm/bench.py`.
 
 | upstream item | status | here |
 |---|---|---|

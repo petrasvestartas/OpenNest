@@ -68,6 +68,7 @@ def tests(full, base):
     yield "nfp regressions", [[str(built("nfp", "nfp_tests" + EXE))]], ["nfp"], []
     for part in ("sequence", "trace", "repeat"):
         yield "input order, " + part, [[*order, "--only", part]], ["nfp"], []
+    yield "extended search", [[*PY, "src/opennest_cpp/tests/extended_search_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "input order, strict", [[*PY, "src/opennest_cpp/tests/strict_order_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "nfp layouts are valid", [[*sweep, *(("60", "3") if full else ("20", "2"))],
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
@@ -92,7 +93,9 @@ def tests(full, base):
                      [*PY, "tools/api_test/same_layout_test.py", nfp, physics, constructive],
                      *([[*PY, "tools/api_test/examples_test.py", nfp, physics, constructive, spectral]] if full else [])], \
         api + (["spectral"] if full else []), [".NET SDK", "shapely"]
-    yield "plug-in, older callers and files", [[*PY, "tools/plugin_test/plugin_test.py", nfp, physics, constructive, *quick]], \
+    dotnet = os.environ.get("DOTNET_ROOT") and str(Path(os.environ["DOTNET_ROOT"], "dotnet" + EXE)) or "dotnet"
+    yield "plug-in, older callers and files", [[*PY, "tools/plugin_test/plugin_test.py", nfp, physics, constructive, *quick],
+                                               [dotnet, "run", "-c", "Release", "--project", "tools/gh2_test/gh2_test.csproj"]], \
         api, [".NET SDK", "cc"]
     validation = ROOT / "tools" / "validation"
     if validation.exists():
@@ -104,7 +107,7 @@ def tests(full, base):
         needs = [m for m in ("numpy", "shapely") if m in source]
         needs += ["rhino3dm"] if file.stem == "test_bench_geom" else []
         yield "bench3dm, " + file.stem[5:], [[*PY, str(file)]], \
-            {"test_engines": ["nfp", "physics"], "test_multisheet": ["physics"], "test_np_failures": ["physics"]}.get(file.stem, []), needs
+            {"test_engines": ["nfp", "physics"], "test_bench": ["nfp", "physics", "constructive"], "test_multisheet": ["physics"], "test_np_failures": ["physics"]}.get(file.stem, []), needs
     if base:
         yield "nfp layouts as in the base", [[*order, "--only", "off", "--base", str(built("nfp", "nfp_nest" + LIB, True))]], \
             ["nfp"], []

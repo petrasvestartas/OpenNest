@@ -12,11 +12,12 @@ import io
 import math
 import random
 import sys
-import time
 
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
+
+from fair_time import Clock
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 QUICK = "--quick" in sys.argv
@@ -253,9 +254,9 @@ check(text(1, out, [0, 0, 1, 2], where, names, 1).split("\n") == [t for t in lin
 check(text(0, [], [], [], []).startswith("Sheets: 0 used, 0.0 % full"), "text of nothing")
 
 many = [affinity.translate(star(60, 9, 10), 25 * (i % 80), 25 * (i // 80)) for i in range(1000 if QUICK else 4000)]
-start = time.time()
+clock = Clock()
 report(many, [box(-20, -20, 2100, 1300)])
-took = time.time() - start
+took = clock.work()
 check(took < 5, "%d parts with %d points in %.2f s" % (len(many), 120 * len(many), took))
 check([bytes(r) for r in report(parts, sheets)[1]] == [bytes(r) for r in report(parts, sheets)[1]], "the same input gives the same output")
 

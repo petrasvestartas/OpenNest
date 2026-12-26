@@ -67,7 +67,7 @@ target_link_libraries(nest_lib PUBLIC Clipper2)
 
 # MSVC needs _USE_MATH_DEFINES for M_PI
 if(MSVC)
-    target_compile_definitions(nest_lib PUBLIC _USE_MATH_DEFINES)
+    target_compile_definitions(nest_lib PUBLIC _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)   # getenv is standard C
     target_compile_options(nest_lib PRIVATE /W3 /wd4244 /wd4267 /wd4305)
 else()
     target_compile_options(nest_lib PRIVATE -Wall -Wextra -Wno-unused-parameter)

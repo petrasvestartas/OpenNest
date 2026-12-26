@@ -42,6 +42,7 @@
 #include <cmath>
 #include <limits>
 #include <algorithm>
+#include <unordered_map>
 
 namespace nest {
 
@@ -187,6 +188,15 @@ struct RectPass {
     double bboxArea = 0;   // sum over used bins of the layout bounding-box area (compactness)
 };
 
+// Bin b with its blocked regions and nothing else.
+inline MaxRectsBin emptyBin(const std::vector<std::array<double, 4>>& binDims,
+                            const std::vector<std::vector<RectFree>>* blockedPerBin, size_t b) {
+    MaxRectsBin bin(binDims[b][0], binDims[b][1], binDims[b][2], binDims[b][3]);
+    if (blockedPerBin && b < blockedPerBin->size())
+        for (const auto& v : (*blockedPerBin)[b]) bin.place(v.x, v.y, v.w, v.h);
+    return bin;
+}
+
 inline RectPass packOnce(std::vector<RectToPack> items,
                          const std::vector<std::array<double, 4>>& binDims,
                          const std::vector<std::vector<RectFree>>* blockedPerBin,
@@ -259,9 +269,7 @@ inline RectPass packOnce(std::vector<RectToPack> items,
             else if (!bins.empty() && packTogether(it)) continue;
             size_t next = bins.size();
             for (; placedBin < 0 && next < binDims.size(); ++next) {
-                MaxRectsBin trial(binDims[next][0], binDims[next][1], binDims[next][2], binDims[next][3]);
-                if (blockedPerBin && next < blockedPerBin->size())
-                    for (const auto& v : (*blockedPerBin)[next]) trial.place(v.x, v.y, v.w, v.h);
+                const MaxRectsBin trial = emptyBin(binDims, blockedPerBin, next);
                 if (trial.score(it, rot, px, py)) break;
             }
             if (placedBin < 0 && next == binDims.size()) continue;
@@ -431,6 +439,26 @@ inline std::vector<RectPacked> packMaxRects(
     bool floorDiffers = false;
     for (const auto& it : items) if (it.canRotate != it.canRotateMin) { floorDiffers = true; break; }
 
+    // Strict: a pass that turns nothing, or turns everything, asks a bin for one of the two ways an item may stand. It is
+    // refused when an item passes, or is left out before, a bin that takes it as `items` allow.
+    const auto passesABin = [&](const detail::RectPass& pass) {
+        if (!strictOrder || !inputOrder) return false;
+        std::vector<MaxRectsBin> empty;
+        for (size_t b = 0; b < binDims.size(); b++) empty.push_back(detail::emptyBin(binDims, blockedPerBin, b));
+        std::unordered_map<int, size_t> binOf;
+        for (const auto& p : pass.placements) binOf[p.id] = static_cast<size_t>(p.bin);
+        size_t from = 0;                       // the first bin after the last one used so far
+        for (const auto& it : items) {
+            const auto placed = binOf.find(it.id);
+            const size_t bin = placed == binOf.end() ? binDims.size() : placed->second;
+            bool rot = false;
+            double x = 0, y = 0;
+            for (size_t b = from; b < bin; b++) if (empty[b].score(it, rot, x, y)) return true;
+            if (bin < binDims.size()) from = std::max(from, bin + 1);
+        }
+        return false;
+    };
+
     detail::RectPass best;
     bool haveBest = false;
     // rotPass 0 = rotation as the caller asked, 1 = rotation at its floor (skipped when identical).
@@ -443,7 +471,7 @@ inline std::vector<RectPacked> packMaxRects(
                 (cand.placed == best.placed && cand.bins < best.bins) ||
                 (cand.placed == best.placed && cand.bins == best.bins &&
                  cand.bboxArea < best.bboxArea - 1e-6);
-            if (better) { best = std::move(cand); haveBest = true; }
+            if (better && !(rotPass > 0 && passesABin(cand))) { best = std::move(cand); haveBest = true; }
         }
     }
     // Each pass above chooses the turn of an item by the room it leaves at that moment, so n equal items that fill
@@ -461,7 +489,7 @@ inline std::vector<RectPacked> packMaxRects(
         }
         for (RectOrder order : orders) {
             detail::RectPass cand = detail::packOnce(turned, binDims, blockedPerBin, order, true);
-            if (cand.placed <= best.placed) continue;
+            if (cand.placed <= best.placed || passesABin(cand)) continue;
             for (auto& p : cand.placements) if (swapped[p.id]) p.rotated = !p.rotated;
             best = std::move(cand);
         }

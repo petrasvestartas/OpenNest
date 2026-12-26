@@ -104,7 +104,8 @@ private:
                                    const std::vector<double>& angle, const std::vector<int>& sheet,
                                    const std::vector<int>& part) const;
     void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset);
-    std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, double seconds = 0.0);
+    // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
+    std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0);
 
     std::vector<SheetEntry> sheets;
     std::vector<GroupEntry> groups;

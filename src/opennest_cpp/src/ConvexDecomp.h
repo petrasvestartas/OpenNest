@@ -1,12 +1,9 @@
 #pragma once
 // Convex decomposition of a simple polygon and the Minkowski sum of two convex polygons.
 //
-// Why: the pair no-fit polygon is the Minkowski sum A (+) (-B). Clipper2's MinkowskiSum sweeps one
-// outline along the other and unions |A| * |B| quads, which dominates the solve for parts with a few
-// dozen vertices or more (measured: 97 % of the placement time). With A and B cut into convex
-// pieces, A (+) (-B) is the union of the pairwise sums of the pieces, each built in linear time by
-// merging two edge sequences: (reflex vertices of A) * (reflex vertices of B) small convex polygons
-// instead of |A| * |B| quads, and the union is the exact FILLED sum (no deep-overlap artifacts).
+// The sum of two convex polygons is built in linear time by merging two edge sequences. The pieces serve the inner fit
+// in sheets that cross or touch themselves: one sum per piece and edge of the sheet instead of one quad per pair of edges.
+// All other sums come from ClipperFast.h.
 //
 // The decomposition is ear clipping followed by Hertel-Mehlhorn merging. It only ever reports
 // pieces whose areas add up to the polygon's area and that are convex; otherwise it reports failure

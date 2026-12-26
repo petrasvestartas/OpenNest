@@ -405,7 +405,7 @@ namespace nest_rhino_lib
             }
         }
 
-        // How one ring is moved: ring, distance (above 0), inwards. A test without Rhino puts the offset of the core here.
+        // How one ring is moved: ring, distance (above 0), inwards. Below 0 the core does it (wider_sheet_ring). A test without Rhino puts the offset of the core here.
         public static Func<Polyline, double, bool, Polyline> offset_ring = (ring, distance, inwards) =>
             nest_geo.offset_closed_polyline(ring, distance, inwards, outline_input.tolerance());
 
@@ -419,7 +419,7 @@ namespace nest_rhino_lib
             bool hole = false;
             for (int k = 0; k < rings.Count; k++)
             {
-                Polyline off = rings[k] == null || rings[k].Count < 4 ? null : offset_ring(rings[k], Math.Abs(margin), k == outer == margin > 0);
+                Polyline off = rings[k] == null || rings[k].Count < 4 ? null : margin < 0 ? nest_geo.wider_sheet_ring(rings[k], margin, k != outer) : offset_ring(rings[k], margin, k == outer);
                 if (off != null && off.Count >= 4) made[k] = off;
                 else if (margin < 0) made[k] = rings[k];        // not made larger: parts get less room, never more
                 else if (k == outer) { report.gone++; return null; }

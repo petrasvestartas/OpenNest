@@ -47,6 +47,8 @@ namespace OpenNestCore
         public static extern int on_offset_ring(int n, double[] xy, double distance, int shrink,
                                                 double round_sagitta, int max_out, double[] out_xy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_sheet_ring(int n, double[] xy, double distance, int hole, int max_out, double[] out_xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern double on_round_sagitta(double distance, double units_per_mm);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_rdp_ring(int n, double[] xy, double eps, byte[] locked, int max_out,
@@ -421,6 +423,9 @@ namespace OpenNestCore
         {
             public int struct_size, passes, pairs, reserved;
             public double gap, edge_gap, tolerance, work;
+            // `reserved` for the free places on_nest_tidy may fill with an order of the parts: 0 off, 1 loose, 2 strict.
+            // freeSheets: parts left out may also go to sheets nothing lies on (not when one sheet is to be filled).
+            public static int Fill(int inputOrder, bool freeSheets) { return inputOrder == 0 ? (freeSheets ? 14 : 6) : inputOrder == 1 ? 4 : 2; }
         }
 
         [StructLayout(LayoutKind.Sequential)]

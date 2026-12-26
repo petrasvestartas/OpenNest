@@ -9,6 +9,7 @@ OpenNest by **Petras Vestartas**: the Grasshopper plug-in, the C++ engines and a
 | [jagua-rs](https://github.com/JeroenGar/jagua-rs) | Jeroen Gardeyn. Collision detection for irregular cutting and packing |
 | [sparrow](https://github.com/JeroenGar/sparrow) | Jeroen Gardeyn, Greet Vanden Berghe and Tony Wauters (KU Leuven), *A fast and reliable heuristic for 2D irregular strip packing*, 2025. The method of `nest_physics` |
 | [Shadoks](https://cgshop.ibr.cs.tu-bs.de/competition/cg-shop-2024/) | Solvers of the CG:SHOP 2024 competition, studied for packing strategies |
+| Convolution of two outlines | Guibas, Ramshaw and Stolfi 1983; Ron Wein, *Exact and efficient construction of planar Minkowski sums using the convolution method*, 2006. The method behind the no-fit polygons |
 
 | Library | Used for |
 | --- | --- |

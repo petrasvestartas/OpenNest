@@ -11,6 +11,31 @@ GitHub Releases. Each entry describes what the release actually changed.
 - New: component Prepare (Grasshopper 1 and 2) and Rhino command OpenNestPrepare. Solids, meshes, surfaces, blocks and drawings become
   nesting parts: laid flat, pockets as engravings, small gaps closed, double lines removed, and marks where something needs a look.
   In drawings the frame and title block of the paper, pointer lines and centre marks are left out; Keep Notes keeps them.
+
+## [2.111.0.0] - 2026-12-26
+- Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
+  of different sizes, one in seventy on equal sheets of which some have holes. In 2.110 too. The layouts of other jobs stay the same, except a few
+  with parts limited to more than 8 rotation steps.
+- OpenNestConstructive no longer takes minutes on sheets with a finely drawn round or curved edge, but two to three times as long as on a square sheet.
+- The tidy finish no longer takes seconds on such sheets, or on sheets with a finely drawn round hole.
+- Fixed: when the distance to the sheet edge was set to less than half the distance between parts, parts could lie over the corners or the narrow
+  places of a sheet hole and over the inward corners of a sheet such as an L. All solvers were affected: the Rhino command with `Margin`, Sheets with
+  a negative `Offset`, and the NFP engine with `spacing` above twice `sheet_spacing` (compas_nest, in all versions so far). Such a part now stays a
+  little further away near these corners, so one that is exactly as wide as the strip beside a hole or the arm of an L may no longer fit there with
+  a margin of 0. From half the spacing on, as in OpenNest1, nothing changes. C API: `on_sheet_ring` offsets the rings of a sheet.
+- OpenNest2 and Constructive need about half the time on many jobs, most with curved or finely drawn parts. Same rules for the parts;
+  layouts can differ slightly. Jobs of simple parts take as long as before.
+- The finish of OpenNest1 and OpenNest2 without an order of the parts, OpenNestCollision and OpenNestConstructive now fills free places: parts of the
+  sheet with the largest rest and parts left out go where they fit on other sheets, and that sheet is closed up behind a straight cut. No layout
+  needs more material than before. With a loose order parts only go to earlier sheets, with a strict order none changes its sheet.
+  C API: `on_tidy_settings.reserved`, values 2, 4, 6 and 8 (core version 15).
+- OpenNestCollision looks for places in the gaps of earlier sheets faster and closes gaps at the end faster; the layouts stay the same.
+- OpenNestCollision prepares each sheet hole once per solve. Jobs on sheets with hundreds of holes take a fraction of the time, with the same
+  layouts.
+- OpenNestCollision prepares parts and sheet holes faster; the layouts stay the same.
+- OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (33 public jobs, 5 runs each). A layout is judged by the
+  sheets it uses and by the rest that one straight cut leaves on the last one. Not with the placements box and squeeze and not with a strict order of parts: there nothing changes. The same seed gives another layout
+  than before.
 - Boost is no longer part of OpenNest. Layouts of Constructive with parts in holes can differ slightly. The first mode of the NFP engine
   (`mode=0` in compas_nest) no longer misses some holes that a part fits into; its layouts can differ slightly too.
 - Fixed: with exact outlines, `mode=0` left out points of finely drawn curves, so parts could overlap by up to about 0.01.
@@ -43,6 +68,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: Sheets in Grasshopper 1 goes on with the offcuts alone when the `Offset` leaves no other sheet, as in Grasshopper 2.
 - Rhino command: open curves, text and points that were picked but lie in no part are counted by kind and stay selected after the run, so that you find them. Before, there was only one number.
 - Rhino command: the new option `Unroll` lays paper models flat before nesting, with the curves and text drawn on them and with fold lines.
+
+### Commits
+- Maintenance release (no functional changes).
 
 ## [2.110.0.0] - 2026-12-25
 - Changed: `Rotations` 1 of OpenNest1, OpenNest2 and NFP in the Rhino command means not turned, as with the other solvers. Before, the
