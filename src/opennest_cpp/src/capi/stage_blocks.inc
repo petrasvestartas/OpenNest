@@ -6,6 +6,7 @@
 #include "../../../opennest_core/regular_rows.h"
 #include "../../../opennest_core/tidy_layout.h"
 #include <chrono>
+#include <limits>
 #include <optional>
 
 namespace nfp_capi {
@@ -161,7 +162,11 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
         }
     }
     // Parts left out, sheets, how far the parts reach on the last sheet, and the share of it up to a straight cut.
-    struct Rank { int left = 0, sheets = 0; double length = 0, share = 0; };
+    struct Rank {
+        int left = 0, sheets = 0;
+        double length = 0, share = 0;
+        double used() const { return sheets - 1 + share; }
+    };
     std::vector<Extent> boxes;
     const double* sheet_at = job.sheet_xy;
     for (int s = 0; s < job.sheet_count; sheet_at += 2 * job.sheet_vertex_counts[s], s++) boxes.push_back(boxOf(sheet_at, job.sheet_vertex_counts[s]));
@@ -192,6 +197,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
 
     // The job with blocks runs on top of the usual search with a third of its generations. It has about half the
     // parts, so that is about a sixth more time. The generation counter stays where the usual search left it.
+    std::optional<Rank> last;                                // the last job with blocks that was solved
     const auto offer = [&](const Offer& o, bool rows) {
         NfpParams third = *params;
         third.generations = std::max(1, params->generations / 3);
@@ -228,6 +234,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
                 }
             }
         const Rank now = rank(bx.data(), by.data(), ba.data(), bs.data());
+        last = now;
         const bool better = now.left != best.left ? now.left < best.left
                           : now.sheets != best.sheets ? now.sheets < best.sheets
                           : rows ? now.share < best.share * (1.0 - 1e-9)
@@ -248,6 +255,10 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
 
     // Regular rows. On a job of one part a block fills whole sheets. With other parts beside it, or for the slanted ends
     // of the rows, a smaller block leaves more to the search: a full sheet, 8 and 6 tenths of it, along both directions of the sheet.
+    // They pay where a part covers much of a sheet, or of what is used of a single one: swim, 10 kinds of 6 copies or
+    // less, needed four times the time for nothing. Where the first two tries are both behind, the others are too.
+    constexpr double kCover = 0.25, kBehind = 1.01;
+    const Rank usual = best;
     const bool plain_sheet = job.sheet_vertex_counts[0] == 4 && !(job.sheet_hole_counts && job.sheet_hole_counts[0] > 0);
     std::vector<std::optional<on_core::RegularRows>> repeats(job.part_count);
     int many = 0;
@@ -257,12 +268,18 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
         if (job.part_quantities[i] < kMany || job.part_vertex_counts[i] > 400) continue;
         const Extent box = boxOf(outlines[i].data(), job.part_vertex_counts[i]);
         if (box.area > 0.999 * box.width * box.height) continue;
+        if (box.area * job.part_quantities[i] < kCover * boxes[0].area * std::min(1.0, usual.used())) continue;
         repeats[i].emplace(outlines[i], own > 0 ? own : std::max(1, params->rotations), own <= 0 && params->rotations > 1, params->spacing);
         if (repeats[i]->ok()) many++; else repeats[i].reset();
     }
     if (many == 0) return rc;
     const double length = (boxes[0].width - 2 * params->sheetSpacing) * (1 - 1e-6), height = (boxes[0].height - 2 * params->sheetSpacing) * (1 - 1e-6);
-    for (int upwards = 0; upwards < 2; upwards++)
+    std::vector<on_core::RowLayout> full(job.part_count);    // as many copies as a sheet takes
+    int tries = 0;
+    double least = std::numeric_limits<double>::infinity();
+    for (int upwards = 0; upwards < 2; upwards++) {
+        for (int i = 0; i < job.part_count; i++)
+            if (repeats[i]) full[i] = repeats[i]->fill(length, height, job.part_quantities[i], upwards);
         for (int parts_of_ten : {0, 10, 8, 6}) {              // 0: whole sheets, and the rest as a block too
             if (g_cancel.load() || (timed && spent() > 0.9 * params->timeBudgetSecs)) return rc;
             Offer rows;
@@ -270,7 +287,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
                 const int own = job.part_rotations ? job.part_rotations[i] : 0;
                 int left = job.part_quantities[i];
                 while (repeats[i] && left >= 4) {
-                    on_core::RowLayout found = repeats[i]->fill(length, height, left, upwards);
+                    on_core::RowLayout found = left == job.part_quantities[i] ? full[i] : repeats[i]->fill(length, height, left, upwards);
                     const int most = static_cast<int>(found.seats.size());
                     if (parts_of_ten == 10 && most == left) break;
                     if (parts_of_ten > 0 && parts_of_ten < 10) found = repeats[i]->fill(length, height, most * parts_of_ten / 10, upwards);
@@ -289,8 +306,13 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
                 rows.hvc.insert(rows.hvc.end(), hole_sizes[i].begin(), hole_sizes[i].end());
                 rows.hxy.insert(rows.hxy.end(), hole_rings[i].begin(), hole_rings[i].end());
             }
-            if (rows.blocks > 0) offer(rows, true);
+            if (rows.blocks == 0) continue;
+            last.reset();
+            offer(rows, true);
+            if (last && last->left <= usual.left) least = std::min(least, last->used());
+            if (++tries == 2 && least > kBehind * usual.used()) return rc;
         }
+    }
     return rc;
 }
 
