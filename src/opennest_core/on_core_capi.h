@@ -431,8 +431,8 @@ ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
 // demoted: parts taken off a sheet again, because they did not really fit there. The pointers may be null.
 ON_API int on_nest_verdict(on_nest* job, int* overlaps, int* demoted);
 
-// The engines of Collision and Constructive. The library nfp_nest finds them in nest_physics and nest_constructive in its own
-// folder, and nothing has to be set. A program that has them linked in, or elsewhere, gives them here, for the whole process.
+// The engines of Collision and Constructive. The library nfp_nest finds them in nest_physics and nest_constructive, in its own
+// folder or where the system looks, and nothing has to be set. A program that has them linked in gives them here, for the whole process.
 // Null = as before.
 typedef struct on_engines {
     int struct_size;         // sizeof(on_engines), required

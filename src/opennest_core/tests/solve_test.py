@@ -2,10 +2,11 @@
 
     python src/opennest_core/tests/solve_test.py NFP_NEST NEST_PHYSICS NEST_CONSTRUCTIVE
 
-The core has to find the two other libraries in the folder of the first one, so all three are copied into one folder.
+The core looks for the two other libraries in the folder of the first one, so all three are copied into one folder.
 """
 import ctypes as C
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -86,19 +87,40 @@ def small(lib, sheets=2):
     return job
 
 
+def load(file):
+    lib = C.CDLL(file)
+    lib.on_nest_create.restype = C.c_void_p
+    lib.on_nest_error.restype = C.c_char_p
+    for f in "destroy error add_sheet add_group solve result stop verdict progress".split():
+        getattr(lib, "on_nest_" + f).argtypes = [C.c_void_p, *{"destroy": [], "error": [], "stop": [],
+            "add_sheet": [C.c_int, C.c_int, C.c_void_p, C.c_void_p], "add_group": [C.c_int, C.c_int, C.c_void_p, C.c_void_p, C.c_int, C.c_int, C.c_int],
+            "solve": [C.c_void_p], "result": [C.c_int, C.c_void_p, C.c_void_p, C.c_void_p], "verdict": [C.c_void_p] * 2, "progress": [C.c_void_p] * 4}[f]]
+    lib.on_nest_stop.restype = lib.on_nest_destroy.restype = None
+    return lib
+
+
+class Engines(C.Structure):
+    _fields_ = [("struct_size", C.c_int), ("reserved", C.c_int), *((n, C.c_void_p) for n in "np_nest np_cancel np_last_quality nc_solve nc_cancel nc_last_error".split())]
+
+
+def elsewhere(core, physics):
+    """Collision without its library in the folder of the core. Prints the result, or `missing`."""
+    lib = load(core)
+    if physics:
+        engine = C.CDLL(physics)
+        given = Engines(C.sizeof(Engines), 0, *(C.cast(getattr(engine, n), C.c_void_p) for n in ("np_nest", "np_cancel", "np_last_quality")))
+        assert lib.on_set_engines(C.byref(given)) == 0
+    job = small(lib)
+    code = job.solve(options(lib, 1))
+    print("missing" if code == ERR_SOLVE and "nest_physics" in job.error() else code)
+    return 0
+
+
 def main():
     folder = tempfile.mkdtemp()
     try:
         files = [shutil.copy(f, folder) for f in sys.argv[1:4]]
-        lib = C.CDLL(files[0])
-        lib.on_nest_create.restype = C.c_void_p
-        lib.on_nest_error.restype = C.c_char_p
-        for f in "destroy error add_sheet add_group solve result stop verdict progress".split():
-            getattr(lib, "on_nest_" + f).argtypes = [C.c_void_p, *{"destroy": [], "error": [], "stop": [],
-                "add_sheet": [C.c_int, C.c_int, C.c_void_p, C.c_void_p], "add_group": [C.c_int, C.c_int, C.c_void_p, C.c_void_p, C.c_int, C.c_int, C.c_int],
-                "solve": [C.c_void_p], "result": [C.c_int, C.c_void_p, C.c_void_p, C.c_void_p], "verdict": [C.c_void_p] * 2, "progress": [C.c_void_p] * 4}[f]]
-        lib.on_nest_stop.restype = lib.on_nest_destroy.restype = None
-
+        lib = load(files[0])
         for solver, name in enumerate(NAMES):
             job = small(lib)
             o = options(lib, solver)
@@ -158,20 +180,13 @@ def main():
         check("no such solver", job.solve(options(lib, 7)) == ERR_INPUT, job.error())
         check("options without a size are refused", job.solve(Options()) == ERR_INPUT)
 
+        # the engines elsewhere, each in a process of its own: a library that is loaded already would be found
         alone = Path(folder) / "alone"
         alone.mkdir()
-        lib2 = C.CDLL(shutil.copy(files[0], alone / ("other_" + Path(files[0]).name)))
-        for f in ("create", "error", "destroy", "add_sheet", "add_group", "solve", "result"):
-            a, b = getattr(lib2, "on_nest_" + f), getattr(lib, "on_nest_" + f)
-            a.restype, a.argtypes = b.restype, b.argtypes
-        job = small(lib2)
-        check("a missing library is named", job.solve(options(lib2, 1)) == ERR_SOLVE and "nest_physics" in job.error(), job.error())
-
-        class Engines(C.Structure):
-            _fields_ = [("struct_size", C.c_int), ("reserved", C.c_int), *((n, C.c_void_p) for n in "np_nest np_cancel np_last_quality nc_solve nc_cancel nc_last_error".split())]
-        physics = C.CDLL(files[1])
-        given = Engines(C.sizeof(Engines), 0, *(C.cast(getattr(physics, n), C.c_void_p) for n in ("np_nest", "np_cancel", "np_last_quality")))
-        check("an engine from elsewhere is used", lib2.on_set_engines(C.byref(given)) == 0 and job.solve(options(lib2, 1)) == 0, job.error())
+        core = shutil.copy(files[0], alone)
+        for where, cwd, physics in (("nowhere", alone, ""), ("in the working folder", folder, ""), ("given by the program", alone, files[1])):
+            p = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--elsewhere", core, physics], cwd=cwd, capture_output=True, text=True)
+            check(f"an engine {where}", p.stdout.strip() == ("missing" if where == "nowhere" else "0"), p.stdout + p.stderr)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     print("passed" if not failed else f"{failed} failed")
@@ -179,4 +194,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(elsewhere(*sys.argv[2:4]) if sys.argv[1] == "--elsewhere" else main())

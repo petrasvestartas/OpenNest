@@ -114,6 +114,7 @@ namespace OpenNestCore
             if (!gate.TryAcquire(null)) throw new InvalidOperationException("This solver is busy with another nest.");
             try
             {
+                LoadEngine(solver);
                 using (CoreNative.JobHandle job = CoreNative.on_nest_create())
                 {
                     lock (_running) _job = job;
@@ -135,6 +136,17 @@ namespace OpenNestCore
                 }
             }
             finally { gate.Release(); }
+        }
+
+        // .NET also looks in places the core does not know; the core finds a library that is loaded.
+        private static void LoadEngine(Solver solver)
+        {
+            try
+            {
+                if (solver == Solver.Collision) NestPhysics.NestPhysicsWrapper.np_cancel();
+                if (solver == Solver.Constructive) NestConstructive.Native.nc_cancel();
+            }
+            catch (DllNotFoundException) { }        // the solve says what is missing
         }
 
         private void Fill(CoreNative.JobHandle job, int turns)
