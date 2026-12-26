@@ -140,14 +140,15 @@ public:
     // `kept` stays where it is. rule.first: the group a sheet is begun with, -1: any.
     State fill(const std::vector<Pose>& kept, const std::vector<int>& pool, const Rule& rule) {
         cost_ = rule.cost;
+        if (held_ > 12000000) { turned_.clear(); places_.clear(); held_ = 0; }                // about 200 MB
         State start;
         start.left.assign(parts_.size(), 0);
         for (int g : pool) start.left[g]++;
         for (const Pose& p : kept) add(start, p);
         if (rule.first >= 0 && kept.empty()) begin_with(start, rule.first);
         else {
-            for (const Edge& f : sheet_edges_) lean(start, f, false);
-            for (const Pose& p : kept) for (const Edge& f : beside(p)) if (f.lean) lean(start, f, parts_[p.part->group].bent);
+            lean(start, nullptr);
+            for (const Pose& p : kept) lean(start, &p);
         }
         std::vector<State> states;
         states.push_back(std::move(start));
@@ -167,7 +168,7 @@ public:
             std::sort(found.begin(), found.end(), before);
             std::vector<State> next;
             std::unordered_set<std::uint64_t> seen;
-            const int most = states[0].placed.empty() ? std::max(rule.beam, 60) : rule.beam;
+            const int most = states[0].placed.empty() ? std::max(2 * rule.beam, 24) : rule.beam;
             for (const Choice& c : found) {
                 if (static_cast<int>(next.size()) >= most || out()) break;
                 if (!seen.insert(c.key).second) continue;
@@ -228,7 +229,7 @@ private:
             std::iota(order.begin(), order.end(), 0);
             if (straight < 0.7 * around) std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return bits(a) < bits(b); });
             else std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return own[a].len > own[b].len; });
-            for (size_t k = 0; k < order.size() && k < 14; k++) own[order[k]].lean = true;
+            for (size_t k = 0; k < order.size() && k < 8; k++) own[order[k]].lean = true;
             p.guide.insert(p.guide.end(), own.begin(), own.end());
         }
         for (Vec v : p.rings[0]) for (Vec w : p.rings[0]) p.reach = std::max(p.reach, length(v - w));
@@ -242,6 +243,7 @@ private:
         std::shared_ptr<const Turned>& known = turned_[key];
         if (known && known->group == group) return known;
         const Part& p = parts_[group];
+        held_ += static_cast<size_t>(p.points) + 10 * p.guide.size();
         auto q = std::make_shared<Turned>(); q->group = group; q->angle = angle;
         const double c = std::cos(angle), s = std::sin(angle);
         const auto turn = [&](Vec v) { return Vec{c * v.x - s * v.y, s * v.x + c * v.y}; };
@@ -435,14 +437,19 @@ private:
         state.open.push_back({m, at, contact(*m, at, state), name(m->group, m->angle, at)});
     }
 
-    // Adds the places in which a waiting part lies with one of its edges on the edge `f`.
-    void lean(State& state, const Edge& f, bool bent) {
-        if (f.len < 0.02 * size_) return;
+    // The places in which a part lies with one of its edges on an edge of `by` (null: of the sheet), free of that one alone.
+    // They come up in many layouts, so they are kept. half: a rectangle looks the same after half a turn.
+    struct Place { Pose pose; Vec dir; bool aligned; };
+    std::shared_ptr<const std::vector<Place>> places(const Pose* by, int group, bool half) {
+        std::shared_ptr<const std::vector<Place>>& known = places_[mix((by ? by->name : half ? 1 : 2) + static_cast<std::uint64_t>(group) * 0x9e3779b1u)];
+        if (known) return known;
+        auto made = std::make_shared<std::vector<Place>>();
+        const Part& part = parts_[group];
+        const bool bent = by && parts_[by->part->group].bent;
         std::unordered_set<std::uint64_t> tried;
-        const bool half = state.placed.empty() && rect_;             // a rectangle looks the same after half a turn
-        for (size_t g = 0; g < parts_.size() && !out(); g++) {
-            const Part& part = parts_[g];
-            if (state.left[g] <= 0 || part.area > sheet_area_ - state.area + eps_ * size_) continue;
+        const auto free = [&](const Turned& m, Vec at) { return on_sheet(m, at) && !(by && overlap(m, at, *by)); };
+        for (const Edge& f : by ? beside(*by) : sheet_edges_) {
+            if (f.len < 0.02 * size_ || (by && !f.lean)) continue;
             for (const Edge& e : part.guide) {
                 if (!e.lean) continue;
                 double angle = std::atan2(f.dir.y, f.dir.x) - std::atan2(e.dir.y, e.dir.x);
@@ -453,12 +460,11 @@ private:
                 }
                 angle = std::remainder(angle, 2 * kPi);
                 if (half && part.rotations % 2 == 0 && (angle <= -1e-9 || angle > kPi - 1e-9)) continue;
-                const std::shared_ptr<const Turned> m = turned(static_cast<int>(g), angle);
+                const std::shared_ptr<const Turned> m = turned(group, angle);
                 const Box& box = m->box;
                 if (box.x1 - box.x0 > sheet_box_.x1 - sheet_box_.x0 + 2 * eps_ || box.y1 - box.y0 > sheet_box_.y1 - sheet_box_.y0 + 2 * eps_) continue;
                 const double c = std::cos(angle), s = std::sin(angle);
                 const auto turn = [&](Vec v) { return Vec{c * v.x - s * v.y, s * v.x + c * v.y}; };
-                const Vec normal{-f.dir.y, f.dir.x};
                 const bool curves = bent && part.bent;               // they only meet middle on middle
                 std::vector<Vec> spots;
                 if (!curves) spots = {f.first - turn(e.first), f.last - turn(e.last)};
@@ -471,18 +477,40 @@ private:
                     if (std::fabs(d) > 0.1) { spots.push_back(base + f.dir * (lo / d)); spots.push_back(base + f.dir * (hi / d)); }
                 for (size_t n = 0; n < spots.size(); n++) {
                     Vec at = spots[n];
-                    if (!tried.insert(name(static_cast<int>(g), angle, at)).second) continue;
-                    bool ok = free_at(*m, at, state);
+                    if (!tried.insert(name(group, angle, at)).second) continue;
+                    bool ok = free(*m, at);
                     if (!ok && (bent || part.bent)) for (double k : {0.25, 0.5, 1.0, 2.0}) {
-                        const Vec moved = spots[n] + normal * (k * 5e-4 * size_);
-                        if (free_at(*m, moved, state)) { at = moved; ok = true; break; }
+                        at = spots[n] + Vec{-f.dir.y, f.dir.x} * (k * 5e-4 * size_);
+                        if ((ok = free(*m, at))) break;
                     }
                     if (!ok) continue;
-                    if (n < aligned && !curves && !state.placed.empty()) for (double way : {1.0, -1.0}) {
-                        const double t = slide(*m, at, f.dir * way, state);
-                        if (t > 1e-4 * size_ && t < 4 * size_) spots.push_back(at + f.dir * (way * t));
-                    }
-                    offer(state, m, at);
+                    const double touch = contact(*m, at, sheet_edges_, {}) + (by ? contact(*m, at, by->part->guide, by->at) : 0.0);
+                    made->push_back({{m, at, touch, name(group, angle, at)}, f.dir, n < aligned && !curves});
+                }
+            }
+        }
+        held_ += 8 * made->size() + 8;
+        return known = made;
+    }
+    // Adds what is free of all other parts, and where it runs into them when it slides along the edge.
+    void lean(State& state, const Pose* by) {
+        const bool half = state.placed.empty() && rect_;
+        const std::uint64_t own = by ? by->name : 0;
+        for (size_t g = 0; g < parts_.size() && !out(); g++) {
+            if (state.left[g] <= 0 || parts_[g].area > sheet_area_ - state.area + eps_ * size_) continue;
+            const auto list = places(by, static_cast<int>(g), half);
+            work += static_cast<double>(list->size());
+            for (const Place& l : *list) {
+                Pose p = l.pose;
+                bool ok = true;
+                for (const Pose& o : state.placed) if (o.name != own && overlap(*p.part, p.at, o)) { ok = false; break; }
+                if (!ok) continue;
+                for (const Pose& o : state.placed) if (o.name != own && close(*p.part, p.at, o)) p.contact += contact(*p.part, p.at, o.part->guide, o.at);
+                state.open.push_back(p);
+                if (l.aligned && !state.placed.empty()) for (double way : {1.0, -1.0}) {
+                    const double t = slide(*p.part, p.at, l.dir * way, state);
+                    const Vec at = p.at + l.dir * (way * t);
+                    if (t > 1e-4 * size_ && t < 4 * size_ && free_at(*p.part, at, state)) offer(state, p.part, at);
                 }
             }
         }
@@ -518,13 +546,13 @@ private:
         add(next, pose);
         const std::vector<Edge> edges = beside(pose);
         const double room = sheet_area_ - next.area + eps_ * size_;
-        if (state.placed.empty()) for (const Edge& f : sheet_edges_) lean(next, f, false);   // the first list had half the angles
+        if (state.placed.empty()) lean(next, nullptr);        // the first list had half the angles
         else for (const Pose& o : state.open) {
             if (next.left[o.part->group] <= 0 || parts_[o.part->group].area > room || overlap(*o.part, o.at, pose)) continue;
             next.open.push_back(o);
             if (close(*o.part, o.at, pose)) next.open.back().contact += contact(*o.part, o.at, edges, {});
         }
-        for (const Edge& f : edges) if (f.lean) lean(next, f, parts_[pose.part->group].bent);
+        lean(next, &pose);
         return next;
     }
     double value(const State& state, const Pose& p) const {
@@ -539,6 +567,8 @@ private:
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
     std::vector<double> cost_;
     double share_ = 1;
+    size_t held_ = 0;                 // points in the two below, about
+    std::unordered_map<std::uint64_t, std::shared_ptr<const std::vector<Place>>> places_;
     std::vector<std::pair<Vec, Vec>> near_a_, near_b_;
     std::vector<std::vector<Vec>> sheet_;
     std::vector<Edge> sheet_edges_;
