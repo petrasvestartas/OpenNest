@@ -230,6 +230,8 @@ namespace OpenNestCore
         public static extern int on_bodies_marks(PlatesHandle plates, [Out] int[] mark_counts, [Out] int[] sizes, [Out] int[] edges, [Out] double[] xy);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_bodies_sides(PlatesHandle plates, [Out] int[] flags, [Out] double[] normals, [Out] int[] loop_counts, [Out] int[] loop_sizes, [Out] double[] xyz);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_bodies_slants(PlatesHandle plates, [Out] double[] degrees);
 
         // ---- drawings, see Prepare ----
 

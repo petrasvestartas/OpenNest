@@ -65,6 +65,7 @@ Set **Model units** in Rhino's DXF import to the unit of the file: Rhino does no
 - Left and right parts without pockets count as copies, one of them turned over; the message names them.
 - Folded and bent sheets are laid flat by [Unroll](unroll.md), without an allowance for bending.
 - A part with pockets on both sides gets the engravings of the upper side only.
+- Slanted edges are no engravings. The message names these parts and the largest angle: cut upright they are too large.
 - If an edit gives the faces of an object new numbers and you also move it, look at its red side again: it can be another one.
 
 <div class="files" markdown>

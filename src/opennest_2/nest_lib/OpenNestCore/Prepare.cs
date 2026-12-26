@@ -93,7 +93,7 @@ namespace OpenNestCore
             result.Source = result._source.ToArray();
             result.Bent = result._bent.ToArray();
             result._drawn = bodies.Select(b => b.Drawing).ToArray();
-            result.Tell(items);
+            result.Tell(items, options);
             return result;
         }
 
@@ -226,7 +226,7 @@ namespace OpenNestCore
             }
         }
 
-        private void Tell(IList<Item> items)
+        private void Tell(IList<Item> items, Options options)
         {
             void Say(List<string> to, Func<int, bool> which, string text)
             {
@@ -241,7 +241,11 @@ namespace OpenNestCore
             Say(Warnings, b => Plates.Sides[b].MarksBelow, "Pockets on both sides, only the upper side is engraved: {1}.");
             Say(Warnings, b => Plates.Sides[b].NotFound, "No flat side where one was chosen, the default is used: {1}.");
             Say(Remarks, b => Bent[b], "Laid flat by Unroll, without an allowance for bending: {1}.");
-            Say(Remarks, b => Plates.Slanted.Contains(b), "Slanted or rounded edges, the larger outline is used: {1}.");
+            // The outline that is cut is the larger one, or with the outline of the flat side alone the one of that side.
+            double slant = Plates.Sides.Select(s => s.Slant).DefaultIfEmpty(0).Max();
+            Say(Remarks, b => Plates.Sides[b].Slant > 0, "Slanted edges up to " + slant.ToString("0.#", CultureInfo.InvariantCulture) + " degrees, {0}: {1}. "
+                + (options.FaceOutline ? "Cut upright they do not have this slope." : "Cut upright they are too large."));
+            Say(Remarks, b => Plates.Slanted.Contains(b) && !(Plates.Sides[b].Slant > 0), "Rounded or chamfered edges, the larger outline is used: {1}.");
         }
 
         public static string Number(int n, string what) => n + " " + what + (n == 1 ? "" : "s");

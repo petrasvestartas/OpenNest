@@ -106,6 +106,7 @@ nfp_nest: on_plates* on_bodies_solve(const on_bodies* bodies, const int* kinds, 
 nfp_nest: int on_bodies_counts(const on_plates* plates, int* out4)
 nfp_nest: int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* out_sizes, int* out_edges, double* out_xy)
 nfp_nest: int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz)
+nfp_nest: int on_bodies_slants(const on_plates* plates, double* out_degrees)
 nfp_nest: on_drawing* on_drawing_create(int piece_count, const int* kinds, const int* closed, const int* sizes, const double* xy, double tolerance, double gap, int keep_notes)
 nfp_nest: void on_drawing_destroy(on_drawing* drawing)
 nfp_nest: int on_drawing_counts(const on_drawing* drawing, int* out3)

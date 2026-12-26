@@ -55,6 +55,7 @@ struct PlateMark {                              // an engraving, flat, where the
 };
 struct BodySide {                               // the side that lies up, in the model
     int flags = 0;
+    double slant = 0;                           // largest angle of a slanted edge from upright, in degrees; 0 = none
     Point3a normal{};
     std::vector<std::vector<Point3a>> loops;
 };
