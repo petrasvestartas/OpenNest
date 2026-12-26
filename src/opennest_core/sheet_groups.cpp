@@ -187,9 +187,10 @@ public:
     Pose pose_of(const TidyCopy& c) { return {turned(c.group, c.angle), {c.tx, c.ty}, 0, name(c.group, c.angle, {c.tx, c.ty})}; }
     double work = 0;
     bool out() const {
-        return (settings_.stopped && settings_.stopped()) || work > share_ * (settings_.work > 0 ? settings_.work : 2e9) ||
+        return (settings_.stopped && settings_.stopped()) || work > share_ * most_work() ||
                (settings_.seconds > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count() > share_ * settings_.seconds);
     }
+    double most_work() const { return settings_.work > 0 ? settings_.work : settings_.seconds > 0 ? 1e300 : 2e9; }
     void share(double part) { share_ = part; }     // of the limits, from now on
 
 private:
@@ -590,13 +591,17 @@ public:
         Layout now;
         for (auto& s : given) now.sheets.push_back(sheet(std::move(s)));
         drop(now);
-        Layout own;                                                  // the same number of sheets, filled one after the other
-        for (const Sheet& s : now.sheets) for (const Pose& p : s.placed) own.pool.push_back(p.part->group);
-        own.pool.insert(own.pool.end(), now.pool.begin(), now.pool.end());
-        filler_.share(0.3);                                          // on many different parts this takes long
-        for (size_t k = 0; k < now.sheets.size() && !own.pool.empty() && !filler_.out(); k++) own.sheets.push_back(refill({}, own.pool, plain(12)));
+        Layout all;                                                  // the same number of sheets, filled one after the other
+        for (const Sheet& s : now.sheets) for (const Pose& p : s.placed) all.pool.push_back(p.part->group);
+        all.pool.insert(all.pool.end(), now.pool.begin(), now.pool.end());
+        filler_.share(0.3);                                          // on many different parts this takes long, on few it goes on with more care
+        for (int beam = 12; beam <= 96 && !now.pool.empty() && !filler_.out(); beam *= 2) {
+            Layout own = all;
+            for (size_t k = 0; k < now.sheets.size() && !own.pool.empty() && !filler_.out(); k++) own.sheets.push_back(refill({}, own.pool, plain(beam)));
+            own.sheets.resize(now.sheets.size());
+            if (waiting(own) < waiting(now)) now = std::move(own);
+        }
         filler_.share(1);
-        if (waiting(own) < waiting(now)) { own.sheets.resize(now.sheets.size()); now = std::move(own); }
         Layout top = now;                                            // the best with this number of sheets
         for (int idle = 0;; rounds++) {
             while (now.pool.empty()) {
@@ -652,7 +657,7 @@ private:
             size_t n = 0;
             for (double a = 0; n < some.size() && a < 1.5 * filler_.sheet_area(); n++) a += filler_.parts()[some[n]].area;
             some.resize(n);
-            for (const TidyCopy& c : other_(some, static_cast<int>(random_() >> 34))) second.placed.push_back(filler_.pose_of(c));
+            for (const TidyCopy& c : other_(some, static_cast<int>(random_() >> 34), filler_.work)) second.placed.push_back(filler_.pose_of(c));
             second = sheet(std::move(second.placed));
             asked++;
             if (second.area > made.area + 1e-9 && filler_.sound(second.placed)) { made.placed = std::move(second.placed); taken++; }
@@ -727,7 +732,10 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
     search.mean(area / count);
     const std::vector<std::vector<Pose>> made = search.run(layout, least, report.rounds);
     report.work = filler.work;
-    if (static_cast<int>(made.size()) >= report.before) return report;
+    std::vector<int> balance(groups.size(), 0);                      // every copy is there, once
+    for (const TidyCopy& c : copies) balance[c.group]++;
+    for (const auto& s : made) for (const Pose& p : s) balance[p.part->group]--;
+    if (static_cast<int>(made.size()) >= report.before || std::any_of(balance.begin(), balance.end(), [](int n) { return n != 0; })) return report;
     report.after = static_cast<int>(made.size());
     std::vector<std::vector<TidyCopy>> by_group(groups.size());
     for (size_t s = made.size(); s-- > 0;) for (const Pose& p : made[s])
