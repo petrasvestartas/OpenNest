@@ -2,27 +2,12 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
-#include <optional>
 #include <vector>
 
 #include "nest_job.h"
 
-// Several complete solves of one batch, of which the best layout is kept. Nothing here knows a solver: an attempt is a
-// function that returns placed parts, and two layouts are compared by better() whichever solver made them.
+// How two layouts are compared, whichever solver made them, and which attempts a solve makes.
 namespace on_core {
-
-// What a layout is worth: copies without a sheet, area of the sheets in use, and the largest rest that one straight cut
-// across a used sheet leaves.
-struct LayoutValue { int left = 0; double area = 0, rest = 0; };
-
-// The one comparison of two layouts of a batch: more parts placed, then less sheet area, then the larger rest. False when
-// they are equal, so that the earlier layout stays.
-inline bool better(const LayoutValue& a, const LayoutValue& b) {
-    const double same = 1e-6 * std::max(a.area, b.area);       // below the grid of the engines
-    if (a.left != b.left) return a.left < b.left;
-    if (std::fabs(a.area - b.area) > same) return a.area < b.area;
-    return a.rest > b.rest + same;
-}
 
 inline double ring_area(const std::vector<Point3>& ring) {
     double twice = 0;
@@ -63,38 +48,18 @@ inline LayoutValue layout_value(const std::vector<Instance>& parts, const std::v
     return v;
 }
 
-enum class SheetOrder { given, largest_first, as_best };       // as_best: as in the best attempt so far
-struct Attempt { int seed = 0; SheetOrder sheets = SheetOrder::given; int solver = 0; };   // solver: a number of the caller
-struct Solved { std::vector<Instance> parts; double fitness = 0; };
+// Attempts when the caller names no number: three, but one for a very large job, where one search is long already. By the
+// number of copies and not by the clock, so that the same seed gives the same layout on every computer.
+inline int automatic_attempts(int copies) { return copies > 1000 ? 1 : 3; }
 
 // The first attempt is the solve as set, so no job gets a worse layout than from one attempt. The others are as long: shorter
-// ones, or going on only with the one that starts best, gain less for the same time.
-inline std::vector<Attempt> plan_attempts(int seed, int count, bool sheets_free) {
+// ones, or going on only with the one that starts best, gain less for the same time. Starting from different orders of the
+// parts gains more than other seeds alone.
+inline std::vector<Attempt> plan_attempts(int seed, int count, bool any_sheet_order) {
     std::vector<Attempt> plan{{seed}};
-    if (sheets_free) plan.push_back({seed, SheetOrder::largest_first});
-    for (int a = 1; a < count; a++) plan.push_back({seed + a, SheetOrder::as_best});
+    if (any_sheet_order) plan.push_back({seed, SheetOrder::largest_first});
+    for (int a = 1; a < count; a++) plan.push_back({seed + a, SheetOrder::as_best, a % 3});
     return plan;
-}
-
-// solve(attempt, number, best so far) returns a std::optional<Solved>; nothing means that the attempt was not made (stopped,
-// no time left, nothing new to try). value(parts) returns the LayoutValue.
-template <class Solve, class Value>
-Solved best_attempt(const std::vector<Attempt>& plan, const Solve& solve, const Value& value) {
-    Solved best;
-    LayoutValue best_value;
-    SheetOrder order = SheetOrder::given;
-    int made = 0;
-    for (Attempt a : plan) {
-        if (a.sheets == SheetOrder::as_best) a.sheets = order;
-        std::optional<Solved> got = solve(a, made, best.parts);
-        if (!got) continue;
-        const LayoutValue v = value(got->parts);
-        if (made++ > 0 && !better(v, best_value)) continue;
-        best = std::move(*got);
-        best_value = v;
-        order = a.sheets;
-    }
-    return best;
 }
 
 } // namespace on_core

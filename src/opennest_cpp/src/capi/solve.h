@@ -8,6 +8,7 @@
 #pragma once
 
 #include "capi/nfp_nest_capi.h"
+#include "NfpStore.h"
 #include "NfpWorker.h"
 
 #include <algorithm>
@@ -30,8 +31,6 @@ namespace nfp_capi {
 // ---- cross-thread state for cancel / progress / live preview ----------------
 inline std::atomic<bool>       g_cancel{false};
 inline thread_local int       g_depth = 0;            // nfp_nest_ex within nfp_nest_ex
-inline std::atomic<long long>  g_progress{0};
-inline std::atomic<double>     g_fitness{0.0};
 inline std::atomic<long long>  g_searches{0};          // searches run since the library was loaded (search()), for tests
 
 struct Snapshot {
@@ -41,7 +40,25 @@ struct Snapshot {
     std::vector<double> tx, ty, angle;
     std::vector<int>    sheetId, partIndex;
 };
-inline Snapshot g_snap;
+// What a caller may poll while a call runs. A call beside another one (struct Beside) has its own, which nobody sees.
+struct Polled {
+    std::atomic<long long> progress{0};
+    std::atomic<double> fitness{0.0};
+    Snapshot snap;
+};
+inline Polled g_shown;
+inline thread_local Polled* g_poll = &g_shown;
+
+// While it lives, calls of this thread may run at the same time as one of another thread: they are not shown, and do not
+// clear a cancel. For calls without a time limit, which is one for the whole process.
+struct Beside {
+    Beside() { g_poll = &own; g_depth++; }
+    ~Beside() { g_poll = &g_shown; g_depth--; }
+    Beside(const Beside&) = delete;
+    Beside& operator=(const Beside&) = delete;
+private:
+    Polled own;
+};
 
 // Research switches without an ABI field: NFP_X_<NAME> in the environment (what tools/nfp_job.py
 // --set <name>=<value> writes for keys that are not NfpParams fields). Unset = the default.
@@ -54,15 +71,15 @@ inline double envNumber(const char* name, double fallback) {
 }
 
 // ---- what one search hands to the next within a call ----
-inline std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
-inline std::vector<int> g_lastOrder;          // see readOutputs
-inline std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
-inline bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
+inline thread_local std::vector<int> g_sourceAlias;        // -> NestConfig::sourceAlias of the next solve (exact pass)
+inline thread_local std::vector<int> g_lastOrder;          // see readOutputs
+inline thread_local std::vector<float> g_seedRotations;    // consumed by the next solve (exact pass of simplifiedSearch)
+inline thread_local bool g_quiet = false;                  // true while the job with blocks is solved: its parts are not those of the caller,
                                        // so the live preview keeps the layout before it
-inline bool g_inStage = false;                // true while simplifiedSearch runs its two solves
-inline bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
+inline thread_local bool g_inStage = false;                // true while simplifiedSearch runs its two solves
+inline thread_local bool g_generationsEnd = false;         // true while exactFit runs its searches: the generations end them, also under a time limit
 
-inline long long g_hardEnd = -1;              // NfpOptions::workLimit: end by the clock in ms, 0 = none. -1 = limits are times
+inline thread_local long long g_hardEnd = -1;              // NfpOptions::workLimit: end by the clock in ms, 0 = none. -1 = limits are times
 
 // Seconds for the limits of a call: of the clock or, with workLimit, a million steps of work each.
 inline long long clockMs() {
@@ -147,12 +164,12 @@ inline NfpOptions fullOptions(const NfpOptions* options) {
 // While it lives, the searches do not touch the layout, fitness and (if asked) progress a caller may poll: their
 // parts are not those of the caller.
 struct Quiet {
-    double fitness = g_fitness;
-    long long progress = g_progress;
+    double fitness = g_poll->fitness;
+    long long progress = g_poll->progress;
     bool was = g_quiet;
     bool keepProgress;
     explicit Quiet(bool keep_progress = false) : keepProgress(keep_progress) { g_quiet = true; }
-    ~Quiet() { g_quiet = was; g_fitness = fitness; if (keepProgress) g_progress = progress; }
+    ~Quiet() { g_quiet = was; g_poll->fitness = fitness; if (keepProgress) g_poll->progress = progress; }
 };
 
 // What a stage returns when it has nothing to do for this job: the caller goes on as if the option were off.

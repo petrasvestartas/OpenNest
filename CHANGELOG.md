@@ -15,13 +15,21 @@ GitHub Releases. Each entry describes what the release actually changed.
   functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
 - OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more, rectangular sheets), alone or with a half
   turn between two copies, and keeps them only where the layout gets better. Only for parts that cover a quarter of a sheet or more, not with a given order of
-  parts. Such jobs take up to four times as long, most about twice.
+  parts. Such jobs take up to four times as long, most about twice. Several attempts try the rows only once.
 - C API: `on_nest_add_sheet_drawn` and `on_nest_add_part_drawn` take sheets and parts as drawn, `on_nest_options` has `spacing` and `margin`;
   `on_nest_message` says what a user should know, for example that a sheet was too small (core version 19).
 - Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
 - Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
   OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and can take a second longer.
 - C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds.
+- `on_nest_solve` with OpenNest2 makes three attempts from different orders of the parts and keeps the best layout of every batch: more parts
+  placed, then less sheet area, then the larger rest. They run at the same time where there are processor cores, and the layout does not depend
+  on it. Jobs of more than 1000 copies have one attempt; `attempts` 1 makes one search as before. The preview shows the best layout so far,
+  `time_limit` holds for all attempts together. OpenNest2 in Grasshopper and in the Rhino command makes three attempts too.
+- `on_nest_options.sheet_order` 1 (`AnySheetOrder` in C#, `any_sheet_order` in C++): the sheets may be used in any order, so OpenNest2 also tries
+  the largest first. Off by default: the sheets are filled in the given order.
+- OpenNestCollision and OpenNestConstructive: the short OpenNest2 search after them is also taken when it leaves a larger rest with the same sheet
+  area. About one Collision layout in four gets a larger rest.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets

@@ -28,7 +28,7 @@ namespace OpenNestCore
     // Solve blocks; Stop may come from another thread. Every solver runs one nest at a time in a process.
     public sealed class Nesting
     {
-        private const int CORE_VERSION = 19;       // the first on_core_version with everything used here
+        private const int CORE_VERSION = 20;       // the first on_core_version with everything used here
 
         // Distance between parts.
         public double Spacing;
@@ -60,6 +60,12 @@ namespace OpenNestCore
         // NoFitPolygon: mutation rate in percent, layouts per generation, several angles compared at every placement.
         public int Mutation = 10, Population = 10;
         public bool AllRotations = true;
+        // NoFitPolygon: complete searches from different orders of the parts, the best layout is kept.
+        // 0 = 3, and 1 for more than 1000 copies. TimeLimit: seconds for all of them, 0 = none.
+        public int Attempts = 0;
+        public double TimeLimit = 0;
+        // NoFitPolygon: the sheets may be used in any order, so the largest first are tried as well. Off: in the order they were added.
+        public bool AnySheetOrder = false;
         // Collision: runs with different seeds, the densest is kept; inscribed circles per part, 0 = 48; last step that moves parts
         // together: 0 off, 1 down and left, 2 in several directions.
         public int Starts = 1, Poles = 0, Compact = 1;
@@ -130,7 +136,8 @@ namespace OpenNestCore
                             use_holes = UseHoles ? 1 : 0, tidy = Tidy ? 1 : 0, exact_fit = ExactFit ? 1 : 0, seed = Seed, generations = Generations,
                             placement = Placement, mutation = Mutation, population = Population, all_rotations = AllRotations ? 1 : 0, rounds = Rounds,
                             starts = Starts, poles = Poles, compact = Compact, fit = Fit, threads = Threads, mirror = Mirror ? 1 : 0,
-                            layout_search = LayoutSearch ? 1 : 0, restarts = Restarts, seconds = Seconds, spacing = Spacing, margin = Margin
+                            layout_search = LayoutSearch ? 1 : 0, restarts = Restarts, seconds = Seconds, spacing = Spacing, margin = Margin,
+                            attempts = Attempts, sheet_order = AnySheetOrder ? 1 : 0, time_limit = TimeLimit
                         };
                         Require(job, CoreNative.on_nest_solve(job, ref options));
                         return Read(job);

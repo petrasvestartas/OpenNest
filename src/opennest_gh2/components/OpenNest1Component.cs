@@ -94,7 +94,7 @@ namespace opennest_gh2.components
             // rotations, (unused), placement, spacing, seed, curve tolerance, mutation, population, (unused)
             var nest = new nest_lib.rhino_example(ref sheets, ref geometry,
                 new List<double> { rotations, 0, placement, 0, seed, tolerance, 10, 10, 0 }, Math.Max(1, iterations))
-            { TryAllRotations = 0, InputOrder = (int)inputOrder };
+            { TryAllRotations = 0, InputOrder = (int)inputOrder, Tries = 1 };
             var token = access.Solution.Token;
             try { NestSolver.Run(EngineGate.Nfp, token, () => nest.StopRequested = true, () => nest.static_solver(ref geometry)); }
             catch (Exception e) when (!(e is OperationCanceledException)) { access.AddError("Nest failed", nest_lib.NestMessages.Failure(e)); return; }
