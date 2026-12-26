@@ -922,7 +922,8 @@ static int np_nest_units(
         if (const char* e = std::getenv("NP_STRIP_FULL_BUDGET")) g_strip_full_budget = (std::atoi(e) != 0);
         g_smart_rot_p = 0.5f;
         if (const char* e = std::getenv("NP_SMART_ROT_P")) { float v = (float)std::atof(e); if (v >= 0.0f && v <= 1.0f) g_smart_rot_p = v; }
-        g_iter_mode = (P.iter_mode != 0);
+        g_iter_mode = (P.iter_mode == 1);
+        g_use_all_time = (P.iter_mode == 2);
         g_iter_count = 0;
         g_iter_pub.store(0, std::memory_order_relaxed);   // reset the host-facing progress sum
         g_cancel.store(false);   // clear any stale cancel from a previous (cancelled) run

@@ -21,7 +21,8 @@ typedef struct NpParams {
     int       seed;                // base RNG seed (>=0)
     double    time_budget_secs;    // wall-clock budget, used when iter_mode == 0
     long long iter_budget;         // relaxation-round budget, used when iter_mode != 0 (deterministic)
-    int       iter_mode;           // 0 = wall-clock, 1 = deterministic iteration count
+    int       iter_mode;           // 0 = wall-clock, 1 = deterministic iteration count, 2 = wall-clock, and the time left
+                                   //     when all parts fit one sheet is spent on a shorter layout (np_nest, np_nest_ex)
     int       max_sheets;          // cap on sheets used (0 -> default 6)
     int       n_starts;            // multi-start: run this many seeds, keep the densest (0/1 -> single)
     int       part_holes_mode;     // 0 = keep-empty (default, part holes ignored); 1 = fill-holes

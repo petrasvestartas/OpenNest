@@ -118,6 +118,11 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
 // after 13 s, a "12000 round" run after 2600 rounds). The switch is for strip benchmarks and for hosts that want
 // the remaining time spent on a tighter layout (larger offcut).
 inline bool g_strip_full_budget = false;
+// NpParams.iter_mode 2: when all parts are on the last sheet, the time left goes into a shorter layout of it.
+inline bool g_use_all_time = false;
+// Share of the time for its first pass. The whole time is 0.2 points better where the parts fit, but leaves nothing for
+// parts that nearly fit (push_onto_sheet).
+inline constexpr double FIRST_PASS = 0.6;
 // NP_TIME_BUDGET_TOTAL (default on, off under NP_LEGACY; time budgets only): greedy_fill keeps the search of all
 // sheets together within the time budget (see there). Iteration budgets are not touched: they are a unit of work
 // per sheet that hosts and the regression gates are calibrated on.
@@ -386,6 +391,18 @@ inline StripResult push_onto_sheet(StripResult r, const std::vector<std::pair<Pa
         budget -= now;
     }
     return r;
+}
+
+// Spends `seconds` on a shorter layout, starting from the given one.
+inline StripResult shorten(StripResult r, const std::vector<std::pair<Part, usize>>& parts, const CollisionConfig& engine,
+                           f32 sheet_w, f32 sheet_h, double seconds, uint64_t seed, const std::vector<Polygon>* holes,
+                           SolutionListener* listener) {
+    if (seconds < 0.1 || g_cancel.load()) return r;
+    std::vector<Placement> start;
+    r.sol.layout_snapshot.placed_parts.for_each(
+        [&](PartKey, const PlacedPart& pi) { start.push_back({pi.part_id, pi.d_transf}); });
+    StripResult next = run_strip(parts, engine, sheet_h, sheet_w, seconds, seed, 1, holes, listener, 0.0f, &start, r.width);
+    return next.width < r.width ? next : r;
 }
 
 struct SheetPlacement {
@@ -763,6 +780,10 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
             const double left = std::max(total_budget - (now_seconds() - t_start), 0.0);
             b = std::min(sheet == 0 ? total_budget * 0.65 : left, 1.3 * left / (double)n_est);
             b = std::max(b, 1e-3);
+            if (g_use_all_time && n_est == 1) {        // one long pass is a little better than three short ones
+                b = FIRST_PASS * left;
+                passes = 1;
+            }
         }
 
         // MIXED SIZES: a part whose minimum width exceeds THIS sheet's height cannot fit it at any
@@ -815,6 +836,9 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
                     R = std::move(pushed);
             }
         }
+        if (g_use_all_time && R.fits && defer.empty())
+            R = shorten(std::move(R), sub, engine, cur_w, cur_h, total_budget - (now_seconds() - t_start),
+                        base_seed + (uint64_t)sheet * 7 + 2000, holes, listener);
         Layout live = Layout::from_snapshot(R.sol.layout_snapshot);
 
         // CANCELLED (host pressed ESC): freeze the current strip as-is. Emit every part THAT WENT INTO
