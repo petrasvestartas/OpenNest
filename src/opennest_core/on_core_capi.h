@@ -570,6 +570,7 @@ typedef struct on_tidy_report {
 //   copies   group, sheet (below 0 = not placed, left alone) and mirrored (null: none) of every copy. A copy lies at
 //            x' = R(angle) * (mirrored ? (-x, y) : (x, y)) + (tx, ty), angle in radians. angle, tx and ty are read
 //            and, for copies that move, written.
+// Parts that touch may overlap by rounding, by less than a millionth of the size of the sheet.
 // Returns the number of copies moved.
 ON_API int on_tidy_layout(int group_count, const int* group_ring_counts, const int* ring_sizes, const double* xy,
                           const int* group_rotations, int sheet_count, const int* sheet_ring_counts,
