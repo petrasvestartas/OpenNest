@@ -8,8 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
-- C API: `on_nest_solve` does a whole nest with any of the three solvers in one call; `on_nest_options`, `on_nest_options_default`,
-  `on_nest_verdict`, `on_set_engines` (core version 17). `Nesting` in C# and `nesting` in C++ use it. The layouts stay the same.
+- C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
+  functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
@@ -67,8 +67,6 @@ GitHub Releases. Each entry describes what the release actually changed.
 - Fixed: Sheets in Grasshopper 1 goes on with the offcuts alone when the `Offset` leaves no other sheet, as in Grasshopper 2.
 - Rhino command: open curves, text and points that were picked but lie in no part are counted by kind and stay selected after the run, so that you find them. Before, there was only one number.
 - Rhino command: the new option `Unroll` lays paper models flat before nesting, with the curves and text drawn on them and with fold lines.
-- C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
-  functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
 
 ### Commits
 - Maintenance release (no functional changes).
