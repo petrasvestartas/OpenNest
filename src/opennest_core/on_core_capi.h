@@ -253,7 +253,7 @@ typedef struct on_nfp_settings {
     int placement;           // 0 box, 1 gravity, 2 squeeze, 3 bottom left
     int seed;                // of the first attempt; every further attempt adds one
     int mutation, population, generations;
-    int attempts;            // independent solves; the one with the lowest fitness is kept
+    int attempts;            // complete searches from different orders of the parts; the best layout is kept, see on_nest_options
     int all_rotations, exact_nfp, use_holes;             // bool. use_holes = 0: nothing is put into the holes of parts
     int simplify;            // no longer used: parts are never nested as convex hulls
     int input_order;         // 0 off. 1 loose: the groups are placed one after another by rank, gaps on earlier sheets
@@ -314,8 +314,8 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
 // For the collision and the part-by-part engine, after on_nest_set_result or on_nest_set_mirrored of the batch: when
 // copies are left without a sheet, or more sheets are used than the area of the parts asks for, OpenNest1/2 nests the
 // batch with `settings` (rotations as the other engine had them; its searches for parts that fill a sheet exactly
-// included). Its result replaces the given one only with more copies placed or, with as many, less sheet area (that is fewer sheets, when all are
-// equal).
+// included; one attempt). Its result replaces the given one only when it is better: more copies placed, then less sheet area (that is
+// fewer sheets, when all are equal), then a larger rest behind one straight cut.
 // Returns 1 when it was taken, 0 when the given result stays, below 0 on an error. Costs nothing when nothing is
 // left out and the sheets are as few as the area allows.
 // seconds > 0: a fixed amount of work ends the search, about one to four seconds of one processor, so the same seed gives the
@@ -423,6 +423,13 @@ typedef struct on_nest_options {
     // Since version 19, and only for sheets and parts as drawn:
     double spacing;          // 0. Between parts
     double margin;           // -1: as spacing. Between parts and the edge and holes of a sheet
+    // Since version 20:
+    int attempts;            // 0 = 3, and 1 for more than 1000 copies. NFP: complete searches from different orders of the parts. Every
+                             // batch keeps its best layout: more parts placed, then less sheet area, then the larger rest behind one
+                             // straight cut
+    int sheet_order;         // 0: the sheets are filled in the given order. 1: any order. Then the largest sheets first are tried as well,
+                             // in one more search when sheets differ in size. NFP, without an order of the parts
+    double time_limit;       // 0 = none. NFP: seconds for all attempts and batches together. The first attempt is always made
 } on_nest_options;
 // Writes the defaults above. struct_size has to be set before; no more than that is written.
 ON_API int on_nest_options_default(int solver, on_nest_options* options);

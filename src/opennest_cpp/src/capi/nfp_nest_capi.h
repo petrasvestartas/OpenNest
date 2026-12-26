@@ -131,17 +131,18 @@ typedef struct NfpOptions {
     // as a rectangle). No part leaves the box around the parts of its sheet: sheets and used length stay. Rotation
     // limits hold. Not with inputOrder and not in mode 0.
     int tidy;
-    // bool. Pairs before the search (default: false). True: two copies of a part that fill a box together much
-    // better than one alone (two right triangles as a rectangle, two L as a block) are also offered to the search
-    // as one part, and two such pairs as a row of four where that fills still better. With a spacing the parts of a block lie at exactly that distance. The usual search runs with all its generations; the job with these blocks runs after it with a
-    // third of them (measured: about 10 % more time), and the layout with fewer parts left out, then fewer sheets,
-    // then the shorter last sheet is returned. A time budget is shared: five sixths and one sixth. The output is
-    // one position per copy as always. Rotation limits hold. Parts with holes are not paired. Without such parts
-    // only the usual search runs. Not with inputOrder and not in mode 0.
-    // Six or more copies of a part that is no rectangle (at most 400 points, first sheet with four corners and no holes)
-    // are also tried in regular rows: up to eight more searches with a third of the generations each. A layout with rows
-    // is returned when it leaves fewer parts out, then uses fewer sheets, then less of the last sheet up to a straight
-    // cut across its length or its width. In these tries the holes of parts that lie in rows stay empty.
+    // Pairs and rows before the search. 0: off (default), 1: both, 2: pairs only, for a further search of the same job, since
+    // the rows hardly depend on its start.
+    // Pairs: two copies of a part that fill a box together much better than one alone (two right triangles as a rectangle, two
+    // L as a block) are also offered to the search as one part, and two such pairs as a row of four where that fills still
+    // better. With a spacing the parts of a block lie at exactly that distance. The usual search runs with all its
+    // generations; the job with these blocks runs after it with a third of them (measured: about 10 % more time). The layout
+    // with fewer parts left out is returned, then the one with less sheet area, then the one with the larger rest behind a
+    // straight cut across a sheet. A time budget is shared: five sixths and one sixth. The output is one position per copy as
+    // always. Rotation limits hold. Parts with holes are not paired. Not with inputOrder and not in mode 0.
+    // Rows: six or more copies of a part that is no rectangle (at most 400 points, first sheet with four corners and no holes)
+    // are also tried in regular rows: up to eight more searches with a third of the generations each. The same comparison
+    // decides. In these tries the holes of parts that lie in rows stay empty.
     int blocks;
     // bool. Fewer points for the search (default: false). True: outlines with many points (circles, free curves)
     // are nested in a form with fewer points that is never smaller than the part; holes never larger. Parts can
@@ -159,6 +160,10 @@ typedef struct NfpOptions {
     // time, so that the same seed gives the same layout on every computer, however busy. A thousand steps take about a
     // millisecond of one processor. timeBudgetSecs, if it is set, stays the end by the clock, for a job far larger than thought.
     int workLimit;
+    // The order the search starts from; it changes it as it goes. 0: largest area first (default), 1: longest part first,
+    // 2: longest outline first. None is better in general, but trying several finds better layouts than several seeds do
+    // (RESEARCH_NOTES.md, "Several attempts"). Not with inputOrder.
+    int startOrder;
 } NfpOptions;
 
 // nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`

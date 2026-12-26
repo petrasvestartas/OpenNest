@@ -97,11 +97,11 @@ void NfpWorker::profPrint() {
     std::fprintf(stderr, "[NFP_PROFILE] pairLookups=%lld transformed=%lld pairsComputed=%lld innerFitsComputed=%lld\n",
                  n(kPairLookups), n(kPairTransforms), n(kPairComputed), n(kInnerComputed));
 }
-bool NfpWorker::SymmetricNfp = false;
-bool NfpWorker::ConvolutionNfp = true;
-bool NfpWorker::SweepFill = true;
+std::atomic<bool> NfpWorker::SymmetricNfp{false};
+std::atomic<bool> NfpWorker::ConvolutionNfp{true};
+std::atomic<bool> NfpWorker::SweepFill{true};
 bool NfpWorker::EnableCaches = true;
-bool NfpWorker::UseParallel = false;
+thread_local bool NfpWorker::UseParallel = false;
 std::atomic<bool> NfpWorker::Abort{false};
 std::atomic<long long> NfpWorker::DeadlineSteadyMs{0};
 std::atomic<long long> NfpWorker::Work{0};

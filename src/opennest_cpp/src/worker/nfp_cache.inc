@@ -18,7 +18,7 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type) {
     cacheKey.ARotation = A.Rotation;
     cacheKey.BRotation = B.Rotation;
 
-    auto doc = window.db->find(cacheKey);
+    auto doc = window->db->find(cacheKey);
     if (!doc.empty()) {
         return doc.front();
     }
@@ -102,7 +102,7 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type) {
         doc2.ARotation = A.Rotation;
         doc2.BRotation = B.Rotation;
         doc2.nfp = nfp;
-        if (window.db->insert(doc2)) Work += pairWork(A.length(), B.length());
+        if (window->db->insert(doc2)) Work += pairWork(A.length(), B.length());
     }
 
     return nfps;
@@ -186,7 +186,7 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     key.ARotation = 0;
     key.BRotation = relDegrees;
     key.Type = 2;                                     // base entries: own key space
-    auto hit = window.db->find(key);
+    auto hit = window->db->find(key);
     if (!hit.empty()) return hit.front();
 
     std::shared_ptr<NFP> ga, gb;
@@ -208,9 +208,9 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     }
     if (!nfp) return nullptr;
     key.nfp = {nfp};
-    if (window.db->insert(key)) Work += pairWork(A.length(), B.length());     // once, whoever came first
+    if (window->db->insert(key)) Work += pairWork(A.length(), B.length());     // once, whoever came first
     // return the cached instance (another thread may have inserted first: identical content)
-    hit = window.db->find(key);
+    hit = window->db->find(key);
     return hit.empty() ? nfp : hit.front();
 }
 
@@ -283,7 +283,7 @@ void NfpWorker::prewarmSymmetric(const std::vector<PairRequest>& requests) {
         if (!seen.insert(makeProcessKey(bs.a, bs.b, 0.0f, bs.rel)).second) continue;
         DbCacheKey key;
         key.A = bs.a; key.B = bs.b; key.ARotation = 0; key.BRotation = bs.rel; key.Type = 2;
-        if (window.db->has(key)) continue;
+        if (window->db->has(key)) continue;
         todo.push_back(bs);
     }
     if (todo.empty()) return;
@@ -324,7 +324,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             doc.ARotation = 0;
             doc.BRotation = B.Rotation;
             doc.Type = config.exactFit ? 5 : 3;
-            window.db->insert(doc, true);
+            window->db->insert(doc, true);
         }
         return {};
     };
@@ -340,7 +340,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         // poisoned the other (wrong feasible regions / lost placements).
         cacheKey.Type = config.exactFit ? 4 : 1;      // 4, 5: the widened regions of exactFit, kept apart
 
-        auto res = window.db->find(cacheKey, true);
+        auto res = window->db->find(cacheKey, true);
         if (!res.empty()) {
             // Return CLONES, not the cached objects: callers (nfpToClipperCoordinates) reverse the
             // winding in place. Sharing the cached object would corrupt it under concurrent placeParts
@@ -352,7 +352,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         // remembered too (Type 3): it used to be computed again at every placement step, on every
         // sheet, for every candidate of the population.
         cacheKey.Type = config.exactFit ? 5 : 3;
-        if (rememberEmpty && window.db->has(cacheKey)) return {};
+        if (rememberEmpty && window->db->has(cacheKey)) return {};
     }
 
     std::vector<std::shared_ptr<NFP>> ifpLoops;
@@ -533,7 +533,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             doc.BRotation = B.Rotation;
             doc.Type = config.exactFit ? 4 : 1;   // inner-fit entry (see find above — avoids outer-key collision)
             doc.nfp = f;
-            window.db->insert(doc, true);
+            window->db->insert(doc, true);
         }
         return f;
     }
@@ -560,7 +560,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         doc.BRotation = B.Rotation;
         doc.Type = config.exactFit ? 4 : 1;   // inner-fit entry (see find above — avoids outer-key collision)
         doc.nfp = ifpLoops;
-        window.db->insert(doc, true);
+        window->db->insert(doc, true);
     }
     return ifpLoops;
 }

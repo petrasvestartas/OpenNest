@@ -210,27 +210,27 @@ int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart, 
 // Update the live-preview snapshot from the current best layout.
 void updateSnapshot(const NestingContext& rc, const std::vector<int>& instancePart) {
     if (g_quiet) return;
-    std::lock_guard<std::mutex> lock(g_snap.mtx);
+    std::lock_guard<std::mutex> lock(g_poll->snap.mtx);
     size_t n = rc.Polygons.size();
-    g_snap.tx.assign(n, 0); g_snap.ty.assign(n, 0); g_snap.angle.assign(n, 0);
-    g_snap.sheetId.assign(n, -1); g_snap.partIndex.assign(n, -1);
+    g_poll->snap.tx.assign(n, 0); g_poll->snap.ty.assign(n, 0); g_poll->snap.angle.assign(n, 0);
+    g_poll->snap.sheetId.assign(n, -1); g_poll->snap.partIndex.assign(n, -1);
     std::set<int> used;
     int placed = 0;
     for (size_t k = 0; k < n; k++) {
         const auto& poly = rc.Polygons[k];
-        g_snap.partIndex[k] = (k < instancePart.size()) ? instancePart[k] : poly->source.value_or(-1);
+        g_poll->snap.partIndex[k] = (k < instancePart.size()) ? instancePart[k] : poly->source.value_or(-1);
         if (poly->fitted() && poly->sheet) {
             auto sb = GeometryUtil::getPolygonBounds(*poly->sheet);   // sheet-relative, same as readOutputs
-            g_snap.sheetId[k] = poly->sheet->Id;
-            g_snap.tx[k] = poly->x - poly->sheet->x - sb.x;
-            g_snap.ty[k] = poly->y - poly->sheet->y - sb.y;
-            g_snap.angle[k] = poly->Rotation;
+            g_poll->snap.sheetId[k] = poly->sheet->Id;
+            g_poll->snap.tx[k] = poly->x - poly->sheet->x - sb.x;
+            g_poll->snap.ty[k] = poly->y - poly->sheet->y - sb.y;
+            g_poll->snap.angle[k] = poly->Rotation;
             used.insert(poly->sheet->Id);
             placed++;
         }
     }
-    g_snap.placed = placed;
-    g_snap.nSheets = static_cast<int>(used.size());
+    g_poll->snap.placed = placed;
+    g_poll->snap.nSheets = static_cast<int>(used.size());
 }
 
 // Rectangle fast path -------------------------------------------------------
@@ -401,12 +401,12 @@ double smallestPartSide(const Job& job) {
 
 // What a caller may poll (layout, fitness, progress) back to "nothing yet".
 void clearPolled() {
-    g_progress = 0;
-    g_fitness = 0.0;
-    std::lock_guard<std::mutex> lock(g_snap.mtx);
-    g_snap.placed = 0; g_snap.nSheets = 0;
-    g_snap.tx.clear(); g_snap.ty.clear(); g_snap.angle.clear();
-    g_snap.sheetId.clear(); g_snap.partIndex.clear();
+    g_poll->progress = 0;
+    g_poll->fitness = 0.0;
+    std::lock_guard<std::mutex> lock(g_poll->snap.mtx);
+    g_poll->snap.placed = 0; g_poll->snap.nSheets = 0;
+    g_poll->snap.tx.clear(); g_poll->snap.ty.clear(); g_poll->snap.angle.clear();
+    g_poll->snap.sheetId.clear(); g_poll->snap.partIndex.clear();
 }
 
 namespace {
@@ -423,6 +423,7 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
     g_sourceAlias.clear();
     g_seedRotations.clear();
     {
+        cfg.startOrder = NFP_HAS_OPTION(options, startOrder) ? options->startOrder : 0;
         cfg.exactFit = NFP_HAS_OPTION(options, exactFit) && options->exactFit != 0 && params->mode != 0;
         const bool extended = (NFP_HAS_OPTION(options, extendedSearch) && options->extendedSearch != 0) ||
                               envNumber("NFP_X_EXTENDEDSEARCH", 0) != 0;
@@ -516,7 +517,8 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
         int numSeeds = params->numSeeds > 0 ? params->numSeeds : 4;
         const double tStart = seconds();
         const double budget = params->timeBudgetSecs;
-        auto shouldStop = [tStart, budget]() -> bool {
+        auto shouldStop = [tStart, budget, end = g_hardEnd]() -> bool {      // on other threads
+            g_hardEnd = end;
             if (g_cancel.load()) return true;
             if (budget > 0) {
                 if (seconds() - tStart >= budget) return true;
@@ -525,9 +527,9 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
         };
         auto best = NestingContext::RunParallelSeeds(
             ctx.Polygons, ctx.Sheets, cfg, numSeeds, static_cast<int>(totalSteps),
-            [&](int /*seed*/, int iter, const NestingContext& c) {
-                if (!g_quiet && iter > g_progress) g_progress = iter;
-                if (c.HasCurrent()) g_fitness = c.Current().fitness.value_or(0.0);
+            [&, poll = g_poll, quiet = g_quiet](int /*seed*/, int iter, const NestingContext& c) {      // on other threads
+                if (!quiet && iter > poll->progress) poll->progress = iter;
+                if (c.HasCurrent()) poll->fitness = c.Current().fitness.value_or(0.0);
             },
             shouldStop, effStagnation);
         updateSnapshot(best, instancePart);
@@ -582,9 +584,9 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
             }
             if ((!timed || g_generationsEnd) && gen > gens) break;
             ctx.NestIterateGeneration();
-            if (!g_quiet) g_progress = gen;
+            if (!g_quiet) g_poll->progress = gen;
             double f = bestFit;
-            if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_fitness = f; }
+            if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_poll->fitness = f; }
             updateSnapshot(ctx, instancePart);
             if (profileGens) std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", gen, f);
             if (stagnationBreak(f)) break;
@@ -600,9 +602,9 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
             ctx.NestIterate(1);
             if (profile) placeMsTotal += ctx.Nest.background.LastPlacePartTime;
             long genNow = (step - 1) / pop + 1;
-            if (!g_quiet) g_progress = genNow;
+            if (!g_quiet) g_poll->progress = genNow;
             double f = bestFit;
-            if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_fitness = f; }
+            if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_poll->fitness = f; }
             updateSnapshot(ctx, instancePart);
             // Evaluate stagnation once per generation so `stagnationGens` counts generations
             // (not candidate steps) consistently with the gen-parallel path.

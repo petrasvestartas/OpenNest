@@ -27,7 +27,7 @@ namespace nest_lib
         public bool Tidy = true;
 
         // Independent solves with seeds counting up from the seed option; the tightest one is kept.
-        public int Tries = 1;
+        public int Tries = 0;            // 0 = 3, and 1 for more than 1000 copies
 
         // Output, per group of boundary_sorted and copy.
         // Only sheets that hold parts; output_polygon_sheet_ids refers to this list.

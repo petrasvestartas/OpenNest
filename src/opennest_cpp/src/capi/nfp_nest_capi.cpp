@@ -44,7 +44,8 @@ static_assert(offsetof(NfpOptions, blocks) == 24, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, thinOutlines) == 28, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, exactFit) == 32, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, workLimit) == 36, "NfpOptions layout changed");
-static_assert(sizeof(NfpOptions) == 40, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, startOrder) == 40, "NfpOptions layout changed");
+static_assert(sizeof(NfpOptions) == 44, "NfpOptions layout changed");
 #endif
 
 // The solver behind nfp_nest_ex, in parts (one translation unit: other projects compile this file by name).
@@ -144,6 +145,7 @@ NFP_API int nfp_nest_ex(
             clearPolled();
         }
         ~Call() { g_depth--; }
+        const NfpStore::Keep keep;         // the searches of the call share their no-fit polygons
     } call;
     // with workLimit every limit inside the call is work, and the time of the caller only the end by the clock
     struct Counted {
@@ -380,8 +382,8 @@ NFP_API int nfp_text_to_polylines(
 
 NFP_API void nfp_cancel(void)        { g_cancel = true; NfpWorker::Abort = true; }
 NFP_API void nfp_cancel_reset(void)  { g_cancel = false; NfpWorker::Abort = false; }
-NFP_API long long nfp_progress(void) { return g_progress.load(); }
-NFP_API double nfp_fitness(void)     { return g_fitness.load(); }
+NFP_API long long nfp_progress(void) { return g_shown.progress.load(); }
+NFP_API double nfp_fitness(void)     { return g_shown.fitness.load(); }
 NFP_API int nfp_clock_ended(void)    { return nest::NfpWorker::ClockEnded ? 1 : 0; }
 
 NFP_API int nfp_poll_layout(
@@ -389,15 +391,15 @@ NFP_API int nfp_poll_layout(
     double* out_tx, double* out_ty, double* out_angle,
     int* out_sheet_id, int* out_part_index, int* out_n_sheets)
 {
-    std::lock_guard<std::mutex> lock(g_snap.mtx);
-    int n = std::min<int>(instance_count, static_cast<int>(g_snap.tx.size()));
+    std::lock_guard<std::mutex> lock(g_shown.snap.mtx);
+    int n = std::min<int>(instance_count, static_cast<int>(g_shown.snap.tx.size()));
     for (int k = 0; k < n; k++) {
-        out_tx[k]        = g_snap.tx[k];
-        out_ty[k]        = g_snap.ty[k];
-        out_angle[k]     = g_snap.angle[k];
-        out_sheet_id[k]  = g_snap.sheetId[k];
-        out_part_index[k]= g_snap.partIndex[k];
+        out_tx[k]        = g_shown.snap.tx[k];
+        out_ty[k]        = g_shown.snap.ty[k];
+        out_angle[k]     = g_shown.snap.angle[k];
+        out_sheet_id[k]  = g_shown.snap.sheetId[k];
+        out_part_index[k]= g_shown.snap.partIndex[k];
     }
-    if (out_n_sheets) *out_n_sheets = g_snap.nSheets;
-    return g_snap.placed;
+    if (out_n_sheets) *out_n_sheets = g_shown.snap.nSheets;
+    return g_shown.snap.placed;
 }

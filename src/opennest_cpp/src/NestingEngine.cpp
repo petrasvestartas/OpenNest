@@ -13,7 +13,7 @@
 
 namespace nest {
 
-NestConfig NestingEngine::Config;
+thread_local NestConfig NestingEngine::Config;
 
 
 Clipper2Lib::Path64 NestingEngine::svgToClipper(const NFP& polygon) {
@@ -344,6 +344,25 @@ static void plainAngles(NestConfig& c, int index) {
     if (c.exactFit && c.tryAllRotations && !c.inputOrder && index % 5 == 4) c.tryAllRotations = false;
 }
 
+// The order the search starts from. 0: largest area first, 1: longest part first, 2: longest outline first.
+static void sortParts(std::vector<std::shared_ptr<NFP>>& parts, int order) {
+    const auto size = [order](const NFP& p) {
+        if (order == 0) return std::fabs(GeometryUtil::polygonArea(p));
+        double most = 0, sum = 0;
+        const auto& v = p.Points;
+        for (size_t i = 0; i < v.size(); i++) {
+            const auto& next = v[(i + 1) % v.size()];
+            sum += std::hypot(next.x - v[i].x, next.y - v[i].y);
+            for (size_t j = i + 1; order == 1 && j < v.size(); j++) most = std::max(most, static_cast<double>(std::hypot(v[j].x - v[i].x, v[j].y - v[i].y)));
+        }
+        return order == 1 ? most : sum;
+    };
+    std::vector<std::pair<double, std::shared_ptr<NFP>>> sized;
+    for (const auto& p : parts) sized.push_back({size(*p), p});
+    std::sort(sized.begin(), sized.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (size_t i = 0; i < parts.size(); i++) parts[i] = sized[i].second;
+}
+
 void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
     background.ResponseAction = [this](SheetPlacement sp) { ResponseProcessor(sp); };
 
@@ -363,9 +382,7 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
         }
 
         // Sort by area descending (inputOrder: `parts` is already in the user's order)
-        if (!config.inputOrder) std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
-            return std::fabs(GeometryUtil::polygonArea(*a)) > std::fabs(GeometryUtil::polygonArea(*b));
-        });
+        if (!config.inputOrder) sortParts(adam, config.startOrder);
 
         ga = std::make_unique<GeneticAlgorithm>(adam, config);
     }
@@ -463,9 +480,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 }
             }
         }
-        if (!config.inputOrder) std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
-            return std::fabs(GeometryUtil::polygonArea(*a)) > std::fabs(GeometryUtil::polygonArea(*b));
-        });
+        if (!config.inputOrder) sortParts(adam, config.startOrder);
         ga = std::make_unique<GeneticAlgorithm>(adam, config);
     }
 
@@ -585,7 +600,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                     if (!seen.insert(key).second) continue;
                     DbCacheKey doc;
                     doc.A = as; doc.B = bs; doc.ARotation = ar; doc.BRotation = br;
-                    if (background.window.db->has(doc)) continue;  // already cached from a previous generation
+                    if (background.window->db->has(doc)) continue;  // already cached from a previous generation
                     NfpPair np;
                     np.A = d.individual.placements[j].get();  // unrotated clone; process() rotates by ARotation
                     np.B = d.individual.placements[i].get();
@@ -610,7 +625,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 doc.A = pr.Asource; doc.B = pr.Bsource;
                 doc.ARotation = pr.ARotation; doc.BRotation = pr.BRotation;
                 if (pr.nfp) doc.nfp = { pr.nfp };
-                background.window.db->insert(doc);
+                background.window->db->insert(doc);
             }
         }
         if (prof) {

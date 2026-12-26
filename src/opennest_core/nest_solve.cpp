@@ -9,10 +9,14 @@
 #include <string>
 #include <thread>
 
+#include "attempts.h"
 #include "clearance.h"
 #include "engines.h"
 #include "ring_math.h"
 #include "sheet_layout.h"
+#include "capi/solve.h"
+#include "NfpStore.h"
+#include "NfpWorker.h"
 #include "solve_rules.h"
 
 // NestJob::solve: the steps around the three engines, in one place for every interface.
@@ -253,7 +257,8 @@ void NestJob::solve_once(const on_nest_options& o) {
         s.generations = std::max(1, o.generations);
         s.all_rotations = o.all_rotations;
         s.tidy = o.tidy && no_order ? 3 : 0;         // the engine has the finish itself
-        solve_nfp(s);
+        s.attempts = std::max(0, o.attempts);
+        solve_nfp(s, o.sheet_order != 0, o.time_limit);
         return;
     }
 
@@ -278,6 +283,102 @@ void NestJob::solve_once(const on_nest_options& o) {
     t.fill = static_cast<TidyFill>((fill >> 1) & 3);
     t.free_sheets = (fill & 8) != 0;
     tidy(t, steps_of(o));
+}
+
+NestJob::Kept NestJob::kept_of(int batch) const {
+    Kept k;
+    for (const SheetRef& s : used) if (s.batch == batch) k.sheets.push_back(s.index);
+    for (Instance i : instances) {
+        if (groups[i.group].batch != batch) continue;
+        if (i.sheet >= 0) i.sheet = used[i.sheet].index;
+        k.parts.push_back(i);
+    }
+    k.value = value(batch, k.parts);
+    return k;
+}
+
+// How many attempts run at the same time. Each needs the memory of a solve, and the engine has threads of its own.
+static size_t attempts_at_once() {
+#ifdef OPENNEST_WEB
+    return 1;
+#else
+    return static_cast<size_t>(std::min(4, nest::NfpWorker::maxThreads()));
+#endif
+}
+
+void NestJob::try_attempts(const std::vector<Attempt>& plan, double seconds, const std::function<void(NestJob&, double)>& once) {
+    const auto start = std::chrono::steady_clock::now();
+    const nest::NfpStore::Keep polygons;            // the attempts share their no-fit polygons
+    const int count = std::max(1, batches);
+    struct Clear {
+        NestJob& job;
+        ~Clear() { std::lock_guard<std::mutex> lock(job.live_mutex); job.kept.clear(); job.beside.clear(); job.live_attempt = 0; }
+    } clear{*this};
+    double fitness = 0;
+    int most = 0;
+    const auto keep_best = [&](const NestJob& made) {
+        most = std::max(most, made.solved);
+        for (int b = 0; b < count; b++) {
+            Kept now = made.kept_of(b);
+            if (static_cast<int>(kept.size()) > b && !better(now.value, kept[b].value)) continue;
+            now.order = made.attempt.sheets != SheetOrder::as_best ? made.attempt.sheets
+                      : static_cast<int>(kept.size()) > b ? kept[b].order : SheetOrder::given;
+            if (static_cast<int>(kept.size()) <= b) kept.emplace_back();
+            kept[b] = std::move(now);
+            if (b == count - 1) fitness = made.best_fitness;
+        }
+    };
+    const size_t at_once = seconds > 0 ? 1 : attempts_at_once();
+    for (size_t a = 0, end; a < plan.size(); a = end) {
+        const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
+        const double left = seconds > 0 ? seconds - spent.count() : 0.0;
+        if (a > 0 && (stop_requested || (seconds > 0 && left < 0.05 * seconds))) break;
+        // the attempts that go on with the better order of the sheets wait until it is known
+        bool open = plan[a].sheets == SheetOrder::largest_first;
+        for (end = a + 1; end < plan.size() && end - a < at_once && !(open && plan[end].sheets == SheetOrder::as_best); end++)
+            open = open || plan[end].sheets == SheetOrder::largest_first;
+        {
+            std::lock_guard<std::mutex> lock(live_mutex);
+            attempt = plan[a];
+            live_attempt = static_cast<int>(a);
+            beside.clear();
+            for (size_t k = a + 1; k < end; k++) beside.emplace_back(new NestJob(*this, plan[k]));
+            for (const auto& job : beside) job->stop_requested = stop_requested.load();
+        }
+        std::atomic<bool> ended{false};
+        std::vector<std::exception_ptr> errors(beside.size() + 1);
+        std::vector<std::thread> threads;
+        for (size_t k = 0; k < beside.size(); k++)
+            threads.emplace_back([&, k] {
+                // the first layout is there as early as from one attempt: until then this one has all cores
+                while (a == 0 && !ended && !stop_requested && nfp_progress() < 1) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                const nfp_capi::Beside own;
+                try { once(*beside[k], left); } catch (...) { errors[k + 1] = std::current_exception(); }
+            });
+        try { once(*this, left); } catch (...) { errors[0] = std::current_exception(); }
+        ended = true;
+        for (std::thread& t : threads) t.join();
+        for (const std::exception_ptr& e : errors) if (e) std::rethrow_exception(e);
+        if (plan.size() == 1) return;
+        std::lock_guard<std::mutex> lock(live_mutex);
+        keep_best(*this);
+        for (const auto& job : beside) keep_best(*job);
+    }
+    instances.clear();
+    used.clear();
+    for (int b = 0; b < count; b++) {
+        std::map<int, int> position;
+        for (int s : kept[b].sheets) {
+            position[s] = static_cast<int>(used.size());
+            used.push_back({std::min(b, sheet_sets - 1), s, b});
+        }
+        for (Instance i : kept[b].parts) {
+            if (i.sheet >= 0) i.sheet = position[i.sheet];
+            instances.push_back(i);
+        }
+    }
+    solved = most;
+    best_fitness = fitness;
 }
 
 void NestJob::run_collision(int batch, const on_nest_options& o) {

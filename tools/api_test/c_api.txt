@@ -179,6 +179,7 @@ struct NfpOptions: int blocks
 struct NfpOptions: int thinOutlines
 struct NfpOptions: int exactFit
 struct NfpOptions: int workLimit
+struct NfpOptions: int startOrder
 struct on_sampling: double step_angle
 struct on_sampling: double sagitta_fraction
 struct on_sampling: double chord_fraction_of_ring
@@ -286,6 +287,9 @@ struct on_nest_options: int restarts
 struct on_nest_options: double seconds
 struct on_nest_options: double spacing
 struct on_nest_options: double margin
+struct on_nest_options: int attempts
+struct on_nest_options: int sheet_order
+struct on_nest_options: double time_limit
 struct on_message: int struct_size
 struct on_message: int code
 struct on_message: int number
