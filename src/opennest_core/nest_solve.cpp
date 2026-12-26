@@ -282,7 +282,7 @@ void NestJob::solve_once(const on_nest_options& options) {
         s.attempts = std::max(0, o.attempts);
         const auto started = std::chrono::steady_clock::now();
         const double limit = std::max(0.0, o.time_limit);
-        solve_nfp(s, o.sheet_order != 0, search ? SOLVER_SHARE * limit : limit);
+        solve_nfp(s, o.sheet_order != 0, search ? solver_seconds(limit) : limit);
         if (!search || stop_requested) return;
         // once, on the best of all attempts
         if (limit > 0 && (few.search.seconds = limit - seconds_since(started)) < 0.05 * limit) return;

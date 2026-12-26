@@ -544,3 +544,10 @@ generations with the same seed. Splits read off a table of single runs (8 seeds;
   sheet more (`few_marques`, 5 instead of 4), with the half none.
 - Giving the second half of the search back to the solver when the first half saved nothing: no difference on these jobs, left out.
 - With `rotations` -1 (steps of 90 degrees) parts are turned only so far, edges seldom meet and little is gained.
+- Later: tries that fail, the check of a sheet and the lists count for the end of the search too, but for no choice within it. Before, with steps of
+  90 degrees one search took 955 s and saved nothing; now 18 s for the whole nest. `GROUP_WORK` is 6e9 for that, and the search ends after 4e9 without
+  less waiting: the longest such pause before a sheet was saved was 3.8e9. The 14 jobs with 2 seeds and 71 random jobs: 800 -> 799 sheets, none
+  with more. The search alone on the random jobs: median 27 s, one in ten above 48 s, the longest 80 s, on a loaded computer.
+- At the fewest sheets by area a tenth of the work goes into the rest of the last sheet: larger in 4 of these 99 nests, smaller in none.
+- A short given time, 5 jobs, 2 seeds, whole time for the solve against a quarter: OpenNest2 with 4 s leaves out 0 against 1 part, Constructive with 4 s
+  needs 55 against 57 sheets; with 6 s the quarter is as good or better for both. So below 5 s the solve gets all of it.

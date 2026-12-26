@@ -78,7 +78,7 @@ std::vector<Instance> NestJob::solve_few_parts(int batch, const CompleteSolve& s
     const auto start = std::chrono::steady_clock::now();
     const double all = settings.search.seconds;
     const auto left = [&] { return all - std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
-    std::vector<Instance> best = solve(few_parts(batch, false) ? SOLVER_SHARE * all : all);
+    std::vector<Instance> best = solve(few_parts(batch, false) ? solver_seconds(all) : all);
     const auto keep = [&](std::vector<Instance> made) { if (better(value(batch, made), value(batch, best))) best = std::move(made); };
     if (stop_requested || !few_parts(batch, true)) return best;
     if (all > 0 && (settings.search.seconds = left()) < 0.05 * all) return best;

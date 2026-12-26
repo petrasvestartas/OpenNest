@@ -14,8 +14,12 @@ namespace on_core {
 // after that time. It adds what it did to `work`.
 using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& pool, int seed, double seconds, double& work)>;
 
-constexpr double GROUP_WORK = 5e9;
+constexpr double GROUP_WORK = 6e9;
 constexpr double SOLVER_SHARE = 0.25;    // of a time limit, for the solve before the search
+// Below this time limit, in seconds, the solve gets all of it: a quarter is then too short for a good start, and the search
+// does not make up for it. Measured on 5 jobs with 1, 2, 4, 6 and 10 seconds.
+constexpr double WHOLE_SOLVE = 5;
+inline double solver_seconds(double limit) { return limit < WHOLE_SOLVE ? limit : SOLVER_SHARE * limit; }
 
 struct GroupSearchSettings {
     double work = 0;         // the end of the search: geometry work, about the number of edge pairs looked at; 0 = GROUP_WORK
@@ -32,13 +36,15 @@ struct GroupSearchSettings {
 // fixed; the parts that find no place wait. One to three sheets, poor ones more often, are emptied and filled again from
 // all that waits, and the layout with the least waiting area is followed. When nothing waits, one more sheet goes.
 // Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them have a place.
+// The search ends by its work, earlier when nothing improves for long. At the fewest sheets by area a tenth of the work is left.
 // When no further sheet can be saved, the parts that waited last go on one narrow strip of the last sheet.
 // `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet gets larger. Nothing happens
-// when the area of the parts needs all sheets in use, or when copies are mirrored. Meant for sheets of about a dozen parts at most.
+// when copies are mirrored. Meant for sheets of about a dozen parts at most.
 struct GroupSearchReport {
     int before = 0, after = 0, left_before = 0, left_after = 0, rounds = 0;   // sheets; copies left out
     double work = 0;
     bool larger_rest = false;
+    bool clock_ended = false;                // `seconds` ended the search before its work did; not after a stop
 };
 GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
                                const GroupSearchSettings& settings);

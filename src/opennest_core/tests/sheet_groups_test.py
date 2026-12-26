@@ -154,6 +154,13 @@ class Job:
     def left(self):
         return sum(r[1] < 0 for r in self.result())
 
+    def cut_off(self):
+        """The share of the sheet that a cut from side to side takes off, on the sheet where that is least."""
+        on = {}
+        for g, s, a, b, c, d, x, y in self.result():
+            on.setdefault(s, []).append(affinity.affine_transform(Polygon(self.parts[g]), [a, b, c, d, x - 1000.0 * s, y]).bounds)
+        return min(min(max(b[2] for b in l) / W, 1 - min(b[0] for b in l) / W, max(b[3] for b in l) / H, 1 - min(b[1] for b in l) / H) for l in on.values())
+
 
 def main():
     quick, sheet = "--quick" in sys.argv, [rect(W, H)]
@@ -167,13 +174,13 @@ def main():
                 check(few == 1 and not text and got == before - job.used() + left - job.left() and job.left() == 0 and job.used() <= 5,
                       f"3 full sheets, {steps or 'free'} turns, seed {seed}, {'two fillers' if fill else 'alone'}: {before} -> {job.used()} sheets {text}")
     job = Job(cut_parts(2, 6, 0), [sheet] * 30)
-    job.fewer(fill=C.cast(careless, P), work=3e7)
+    job.fewer(fill=C.cast(careless, P), work=3.6e7)
     check(careless.calls > 0 and not job.problem() and job.left() == 0, f"a filler that goes over the edge: {job.used()} sheets {job.problem()}")
     same = far = 0
     for seed in (1, 2, 3, 4):
         parts = cut_parts(seed, 6, 0)
         job = Job(parts, [sheet] * 30)
-        job.fewer(fill=C.cast(noted, P), work=3e7)
+        job.fewer(fill=C.cast(noted, P), work=3.6e7)
         for g, s, a, b, c, d, x, y in job.result():
             u, v = parts[g][0]                                    # the engine turns about the first point
             angle = noted.given.get((round(a * u + b * v + x - 1000.0 * s, 9), round(c * u + d * v + y, 9)))
@@ -201,19 +208,24 @@ def main():
         job = Job([part] * 6, [rings] * 6)
         job.fewer()
         check(job.left() == 0 and job.used() == 3 and not job.problem(), f"{name}: 6 on {job.used()} sheets, {job.left()} left out {job.problem()}")
-    # Where only one part fits a sheet nearly every try fails. The search has to end by its work there too: a tenth of the usual work.
+    # At that bound the rest of the last sheet still gets larger.
+    for seed in (3, 8):
+        job = Job(sorted(cut_parts(seed, 3, 0), key=lambda p: Polygon(p).area)[4:], [sheet] * 11)
+        job.fewer()
+        check(job.used() == 3 and job.cut_off() < 0.95 and not job.problem(), f"fewest sheets by area, seed {seed}: {job.cut_off():.2f} of the last one is cut off {job.problem()}")
+    # Where only one part fits a sheet, or slanted parts have fixed angles, nearly every try fails. The search has to end by its work there too: a tenth of the usual work.
     r = random.Random(1)
     large = lambda: [(0, 0), (r.uniform(204, 216), r.uniform(0, 6)), (r.uniform(200, 210), r.uniform(104, 112)), (r.uniform(0, 6), r.uniform(100, 104))]
     disc = [(85 * math.cos(math.pi * k / 500), 85 * math.sin(math.pi * k / 500)) for k in range(1000)]
     corner = [rect(W, H), rect(100, 80, 100, 110)[::-1]]
-    for name, parts, rings in (("equal parts", [rect(205, 105)] * 130, sheet), ("two sizes", [rect(250, 150)] * 30 + [rect(205, 105)] * 100, sheet),
+    for name, parts, rings, *steps in (("equal parts", [rect(205, 105)] * 130, sheet), ("quarter turns", cut_parts(1, 24, 0), sheet, 4), ("two sizes", [rect(250, 150)] * 30 + [rect(205, 105)] * 100, sheet),
                                ("different parts", [large() for _ in range(130)], sheet), ("1000 points", [disc] * 130, sheet),
                                ("a hole in the sheet", [rect(205, 105)] * 130, corner), ("different parts, a hole in the sheet", [large() for _ in range(130)], corner)):
-        job = Job(parts, [rings] * 130)
+        job = Job(parts, [rings] * 130, *steps)
         before, started = job.used() + job.left(), time.process_time()
         job.fewer(work=5e8)
         took = time.process_time() - started
-        check(took < 12 and job.used() + job.left() <= before and not job.problem(), f"one part on every sheet, {name}: {took:.1f} s {job.problem()}")
+        check(took < 12 and job.used() + job.left() <= before and not job.problem(*steps), f"nearly every try fails, {name}: {took:.1f} s {job.problem(*steps)}")
 
     def same(name, job, order=0):
         before = job.result()

@@ -432,9 +432,10 @@ typedef struct on_nest_options {
     double time_limit;       // 0 = none. NFP: seconds for all attempts and batches together. The first attempt is always made
     // Since version 21:
     int fewer_sheets;        // 1: bool. When all sheets are equal and hold up to about 13 parts each, a search over which parts share a sheet
-                             // comes after the whole solve: typically 15, at most about 50 seconds of one processor more. It ends by
-                             // work, so the same seed gives the same layout. Only a time limit that is given (seconds above 0 of
-                             // Constructive, time_limit) is divided between the solve and the search. Not with an order of the
+                             // comes after the whole solve: typically 30, at most about 80 seconds of one processor more, a few
+                             // when by area no sheet can be saved. It ends by work, so the same seed gives the same layout. Only a time limit that is given (seconds above 0 of
+                             // Constructive, time_limit) is divided between the solve and the search; below 5 seconds
+                             // the solve gets all of it. Not with an order of the
                              // parts, nor with fit 1 and 2 of Collision
     int reserved;            // 0
 } on_nest_options;
@@ -796,7 +797,7 @@ typedef struct on_groups_settings {
     int solid_parts;         // 1: the holes of parts stay empty
     int reserved;            // 0
     double seconds;          // > 0: the end by the clock when that comes first (then the same seed need not give the same layout)
-    double work;             // where the search ends: geometry work, 0 = default, typically 15, at most about 50 seconds. Also with a time limit
+    double work;             // where the search ends: geometry work, 0 = default, typically 30, at most about 80 seconds. Also with a time limit
     const void* nc_solve;    // address of nc_solve of nest_constructive, used as a second filler, or null
 } on_groups_settings;
 

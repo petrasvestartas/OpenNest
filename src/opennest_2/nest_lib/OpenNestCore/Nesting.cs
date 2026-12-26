@@ -54,8 +54,8 @@ namespace OpenNestCore
         // When parts are left out, or more sheets are used than their area asks for, Collision and Constructive also try the
         // search of NoFitPolygon. That one always looks for parts that fill a sheet exactly.
         public bool ExactFit = true;
-        // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 15 seconds more, at most 50.
-        // Within Seconds of Constructive, when set, and within TimeLimit.
+        // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 30 seconds more, at most about 80.
+        // Within Seconds of Constructive, when set, and within TimeLimit; below 5 seconds the solver gets all of it.
         public bool FewerSheets = true;
 
         // The other options of the Grasshopper components, with the same meaning.

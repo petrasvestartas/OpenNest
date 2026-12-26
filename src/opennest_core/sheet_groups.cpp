@@ -23,6 +23,12 @@ constexpr double ROUND_WORK = 200;       // a round, per part and sheet: the lis
 constexpr double TRY_WORK = 40;          // a place beside a part that is looked at for the first time, or a list of them found again
 constexpr double POINT_WORK = 50;        // a point of an outline in the last check of a sheet
 
+// Without less waiting for this share of the work the search ends. On about 100 jobs up to 0.63 passed before a sheet was saved.
+constexpr double IDLE_WORK = 2.0 / 3;
+// At the fewest sheets by area only the rest of the last sheet can get larger: a tenth of the limits for that.
+constexpr double REST_SEARCH = 0.07;     // for fewer parts that wait
+constexpr double REST_STRIP = 0.03;      // for their narrow strip
+
 struct Vec { double x = 0, y = 0; };
 Vec operator+(Vec a, Vec b) { return {a.x + b.x, a.y + b.y}; }
 Vec operator-(Vec a, Vec b) { return {a.x - b.x, a.y - b.y}; }
@@ -191,18 +197,25 @@ public:
     const std::vector<Part>& parts() const { return parts_; }
     // A copy of a given layout.
     Pose pose_of(const TidyCopy& c) { return {turned(c.group, c.angle, true), {c.tx, c.ty}, 0, name(c.group, c.angle, {c.tx, c.ty})}; }
-    double work = 0;
-    bool out() const {
-        return (settings_.stopped && settings_.stopped()) || work > share_ * most_work() ||
-               (settings_.seconds > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count() > share_ * settings_.seconds);
-    }
+    double work = 0;               // edge pairs, about what a fill costs
+    double extra = 0;              // what else takes time; it ends the search, but no choice within it depends on it
+    double all_work() const { return work + extra; }
+    double clock() const { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count(); }
+    bool clock_out() const { return settings_.seconds > 0 && clock() > share_ * settings_.seconds; }
+    bool out() const { return (settings_.stopped && settings_.stopped()) || all_work() > share_ * most_work() || clock_out(); }
     double most_work() const { return settings_.work > 0 ? settings_.work : GROUP_WORK; }
     void share(double part) { share_ = part; }     // of the limits, from now on
-    // A tenth of the work, or of what is done in the time when that is less, about 1e8 a second.
-    double most_for_one() const { return 0.1 * (settings_.seconds > 0 ? std::min(most_work(), 1e8 * settings_.seconds) : most_work()); }
+    void share_more(double part) {                 // beyond what is used
+        double used = all_work() / most_work();
+        if (settings_.seconds > 0) used = std::max(used, clock() / settings_.seconds);
+        share_ = std::min(1.0, used + part);
+    }
+    double work_left() const { return share_ * most_work() - all_work(); }
+    // A twelfth of the work, or a tenth of what is done in the time when that is less, about 1e8 a second.
+    double most_for_one() const { return settings_.seconds > 0 ? std::min(most_work() / 12, 1e7 * settings_.seconds) : most_work() / 12; }
     double seconds_left() const {
         if (settings_.seconds <= 0) return 0;                        // no limit
-        return std::max(0.05, share_ * settings_.seconds - std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count());
+        return std::max(0.05, share_ * settings_.seconds - clock());
     }
 
 private:
@@ -357,7 +370,7 @@ public:
         for (const Pose& p : placed) {
             const double most = eps_ * parts_[p.part->group].perimeter;
             shapes.push_back(whole(p.part->rings, p.at));
-            work += POINT_WORK * parts_[p.part->group].points;
+            extra += POINT_WORK * parts_[p.part->group].points;
             if (shared(shapes.back(), stock, true) > most) return false;
             for (size_t k = 0; k + 1 < shapes.size(); k++)
                 if (GetBounds(shapes[k]).Intersects(GetBounds(shapes.back())) && shared(shapes[k], shapes.back(), false) > most) return false;
@@ -504,7 +517,7 @@ private:
                     if (std::fabs(d) > 0.1) { spots.push_back(base + f.dir * (lo / d)); spots.push_back(base + f.dir * (hi / d)); }
                 for (size_t n = 0; n < spots.size(); n++) {
                     Vec at = spots[n];
-                    work += TRY_WORK;
+                    extra += TRY_WORK;
                     if (!tried.insert(name(group, angle, at)).second) continue;
                     bool ok = free(*m, at);
                     if (!ok && (bent || part.bent)) for (double k : {0.25, 0.5, 1.0, 2.0}) {
@@ -527,7 +540,8 @@ private:
         for (size_t g = 0; g < parts_.size() && !out(); g++) {
             if (state.left[g] <= 0 || parts_[g].area > sheet_area_ - state.area + eps_ * size_) continue;
             const auto list = places(by, static_cast<int>(g), half);
-            work += TRY_WORK + static_cast<double>(list->size());
+            work += static_cast<double>(list->size());
+            extra += TRY_WORK;
             for (const Place& l : *list) {
                 Pose p = l.pose;
                 bool ok = true;
@@ -623,34 +637,41 @@ public:
     // A layout with fewer copies left out than `best` or, when it has none, on fewer sheets; or `best` itself.
     Layout run(Layout best, int least, int& rounds) {
         Layout now = best;
+        const auto last = [&] { return best.pool.empty() && static_cast<int>(best.sheets.size()) <= least; };
+        const auto no_rest = [&] { return best.sheets.size() < 2 || !filler_.rectangle(); };
+        if (last() && no_rest()) return best;
         if (now.pool.empty()) drop(now);
         Layout all;                                                  // the same number of sheets, filled one after the other
         for (const Sheet& s : now.sheets) for (const Pose& p : s.placed) all.pool.push_back(p.part->group);
         all.pool.insert(all.pool.end(), now.pool.begin(), now.pool.end());
-        filler_.share(0.3);                                          // on many different parts this takes long, on few it goes on with more care
+        if (last()) filler_.share_more(REST_SEARCH / 3); else filler_.share(0.27);     // on many different parts this takes long, on few it goes on with more care
         for (int beam = 12; beam <= 96 && !now.pool.empty() && !filler_.out(); beam *= 2) {
             Layout own = all;
             for (size_t k = 0; k < now.sheets.size() && !own.pool.empty() && !filler_.out(); k++) own.sheets.push_back(refill({}, own.pool, plain(beam)));
             own.sheets.resize(now.sheets.size());
             if (waiting(own) < waiting(now)) now = std::move(own);
         }
-        filler_.share(0.9);                                          // the end is for the last sheet
+        if (last()) filler_.share_more(2 * REST_SEARCH / 3); else filler_.share(0.9);      // the end is for the last sheet
         Layout top = now;                                            // the best with this number of sheets
+        double found = filler_.all_work();
         for (int idle = 0;; rounds++) {
             while (now.pool.empty()) {
                 no_empty_sheet(now);
                 best = now;
-                if (static_cast<int>(best.sheets.size()) <= least) return best;
-                drop(now); top = now; idle = 0;
+                if (last()) {
+                    if (no_rest()) return best;
+                    filler_.share_more(REST_SEARCH);
+                }
+                drop(now); top = now; idle = 0; found = filler_.all_work();
             }
-            if (filler_.out()) break;
+            if (filler_.out() || filler_.all_work() - found > IDLE_WORK * filler_.most_work()) break;
             rounds_ = rounds + 1;
-            filler_.work += ROUND_WORK * static_cast<double>(now.sheets.size() + all.pool.size());
+            filler_.extra += ROUND_WORK * static_cast<double>(now.sheets.size() + all.pool.size());
             Layout next = change(now);
             if (filler_.out()) break;
             const double gain = waiting(now) - waiting(next);
             if (gain >= 0 || chance() < std::exp(gain / (0.3 * mean_))) now = std::move(next);
-            if (waiting(now) < waiting(top) - 1e-9) { top = now; idle = 0; }
+            if (waiting(now) < waiting(top) - 1e-9) { top = now; idle = 0; found = filler_.all_work(); }
             else if (++idle >= 40) { now = top; idle = 0; }
         }
         no_empty_sheet(top);
@@ -773,7 +794,7 @@ std::vector<Pose> narrow_strip(const std::vector<TidyGroup>& groups, const std::
                                const Filler& whole, const GroupSearchSettings& settings, double& work) {
     std::vector<Pose> best;
     const Box& b = whole.sheet_box();
-    double left = whole.most_work() - whole.work;
+    double left = whole.work_left();
     for (bool along_x : {true, false}) {
         double low = area / whole.sheet_area();
         for (int k = 0; k < 7 && most - low > 0.005 && left > 0; k++) {
@@ -784,7 +805,7 @@ std::vector<Pose> narrow_strip(const std::vector<TidyGroup>& groups, const std::
             if (settings.seconds > 0 && (own.seconds = std::min(whole.seconds_left(), 0.03 * settings.seconds)) <= 0.05) return best;
             Filler strip(groups, TidySheet{{{b.x0, b.y0, x1, b.y0, x1, y1, b.x0, y1}}}, own);
             State made = strip.fill(pool, 24);
-            work += strip.work; left -= strip.work;
+            work += strip.all_work(); left -= strip.all_work();
             if (made.placed.size() == pool.size()) { best = std::move(made.placed); most = t; }
             else if (k == 0) break;
             else low = t;
@@ -827,12 +848,14 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
     least = std::max(least, static_cast<int>(std::count_if(areas.begin(), areas.end(), [&](double a) { return 2 * a > full; })));
     for (double sum = 0; together < count && (sum += areas[together]) <= full; together++) {}
     if (together > 0) least = std::max(least, (count + together - 1) / together);
-    if (given.sheets.empty() || (report.before <= least && given.pool.empty())) return report;
+    if (given.sheets.empty()) return report;
     search.mean(area / count);
     const size_t free_before = given.pool.size();
     GroupSearch::Layout made = search.run(std::move(given), least, report.rounds);
-    report.work += filler.work;
-    filler.share(1);
+    report.work += filler.all_work();
+    const bool fewest = made.pool.empty() && static_cast<int>(made.sheets.size()) <= least;
+    report.clock_ended = !fewest && filler.clock_out() && filler.work_left() > 0 && !(settings.stopped && settings.stopped());
+    if (fewest) filler.share_more(REST_STRIP); else filler.share(1);
     // No further sheet can be saved: the last one may still give a larger rest.
     if (made.pool.empty() && !search.nearly.pool.empty() && filler.rectangle() && !(settings.stopped && settings.stopped())) {
         double now = 1, waits = 0;
