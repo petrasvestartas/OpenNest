@@ -813,12 +813,4 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
     return report;
 }
 
-std::vector<TidyCopy> fill_by_edges(const std::vector<TidyGroup>& groups, const TidySheet& sheet, const std::vector<int>& pool,
-                                    const GroupSearchSettings& settings) {
-    Filler filler(groups, sheet, settings);
-    std::vector<TidyCopy> made;
-    for (const auto& p : filler.fill(pool, settings.beam).placed) made.push_back({p.part->group, 0, false, p.part->angle, p.at.x, p.at.y});
-    return made;
-}
-
 } // namespace on_core

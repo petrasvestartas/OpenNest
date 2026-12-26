@@ -17,16 +17,13 @@ struct GroupSearchSettings {
     double work = 0;         // limit of the geometry work, about the number of edge pairs looked at; 0 = 2e9, or none with `seconds`
     double seconds = 0;      // > 0: also ends after this time
     int seed = 1;
-    int beam = 24;           // layouts of a sheet kept side by side while it is filled
     SheetFill other;         // asked beside the filler below; the one that places more area is taken
     std::function<bool()> stopped;
 };
 
-// Fills one sheet with parts of `pool` (group of every copy that waits). Every part lies with an edge against the edge of
-// the sheet or of a part placed before, so its angle comes from its neighbour. The copies placed, largest area first found.
-std::vector<TidyCopy> fill_by_edges(const std::vector<TidyGroup>& groups, const TidySheet& sheet, const std::vector<int>& pool,
-                                    const GroupSearchSettings& settings);
-
+// A sheet is filled part by part: every part lies with an edge against the edge of the sheet or of a part placed before, so
+// its angle comes from its neighbour.
+//
 // Looks for the same parts on fewer sheets. `sheets` are equal and `copies` is a valid layout on them. One sheet fewer is
 // fixed; the parts that find no place wait. One to three sheets, poor ones more often, are emptied and filled again from
 // all that waits, and the layout with the least waiting area is followed. When nothing waits, one more sheet goes.

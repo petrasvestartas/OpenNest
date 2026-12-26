@@ -394,6 +394,18 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_tidy(JobHandle job, ref TidySettings settings, int rotations, IntPtr report);
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct GroupsSettings
+        {
+            public int struct_size, seed, rotations, input_order, solid_parts, reserved;
+            public double seconds, work;
+            public IntPtr nc_solve;      // address of nc_solve in nest_constructive, or IntPtr.Zero
+        }
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_few_parts(JobHandle job, int input_order);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_fewer_sheets(JobHandle job, ref GroupsSettings settings);
+
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.
         public static T[] Buffer<T>(int guess, int stride, Func<int, T[], int> call)
