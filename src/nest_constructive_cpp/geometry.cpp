@@ -1347,7 +1347,7 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     std::stable_sort(envelope.begin(),envelope.end(),[&](Key a,Key b){return envelope_area(a)<envelope_area(b);});
     const long double separation=std::max<long double>(1,std::min(shape.max_x-shape.min_x,shape.max_y-shape.min_y)*.05L);
     auto distance=[&](Key p){long double closest=std::numeric_limits<long double>::max();
-        for(auto q:selected){long double x=p.first-q.first,y=p.second-q.second;closest=std::min(closest,x*x+y*y);}return closest;};
+        for(auto q:selected){const long double x=static_cast<long double>(p.first-q.first),y=static_cast<long double>(p.second-q.second);closest=std::min(closest,x*x+y*y);}return closest;};
     for(int slot=1;slot<limit&&!stopped(stop);++slot) {
         std::vector<Key> farther;
         const std::vector<Key>* policy=&ordered;
