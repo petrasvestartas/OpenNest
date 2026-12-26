@@ -6,6 +6,7 @@ Every layout is sound (no overlap, distance, sheet, rotation limits), the same s
 no part more is left out and no sheet more is needed than without. One job on a single sheet that the search alone does not reach.
 """
 import ctypes as C
+import math
 import random
 import sys
 
@@ -34,7 +35,7 @@ def main():
     r = run([dict(outer=U, qty=45, rotations=2)], stock, spacing=3, sheetSpacing=3)
     check(used(r) == 1 and r["rc"] == 45, f"45 U with half turns on one sheet: {used(r)}")
     bad = []
-    for k in range(40):
+    for k in range(60):
         rng = random.Random(f"rows {k}")
         many = rng.choice((dict(outer=U), dict(outer=L), FRAME, *job(rng, "concave")[0][:3]))
         if max(x for x, _ in many["outer"]) > 690:
@@ -43,8 +44,12 @@ def main():
         parts = [dict(many, qty=rng.randint(6, 50), rotations=rng.choice((0, 1, 2, 4)))] + others
         rng.shuffle(parts)
         sheets = [dict(outer=rect(*rng.choice(((700, 500), (1000, 700), (500, 900))))) for _ in range(12)]
-        if rng.random() < 0.3:
-            sheets[rng.randrange(3)]["holes"] = [[[100, 100], [100, 180], [190, 180], [190, 100]]]
+        if k % 2:                                            # sheets of other shapes, some of them with a hole
+            shape = rng.choice(([[0, 0], [1100, 0], [1100, 400], [600, 400], [600, 900], [0, 900]], [[0, 0], [900, 0], [1100, 700], [150, 700]],
+                                [[450 + 450 * math.cos(math.pi * i / 24), 450 + 450 * math.sin(math.pi * i / 24)] for i in range(48)]))
+            sheets = [dict(outer=shape) for _ in range(12)]
+        if rng.random() < 0.4:
+            sheets[rng.randrange(3)]["holes"] = [[[300, 200], [300, 280], [390, 280], [390, 200]]]
         gap = rng.choice((0, 0, 4))
         over = dict(seed=k, spacing=gap, sheetSpacing=rng.choice((gap / 2, gap)), rotations=rng.choice((1, 4, 8)))
         r, plain = run(parts, sheets, **over), run(parts, sheets, 0, **over)
