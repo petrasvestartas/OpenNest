@@ -274,7 +274,7 @@ def few_parts(lib):
             if seed == 1:
                 check(f"{case}: the same layout again", nest()[0].result() == job.result())
         if solver == 2:
-            check("Constructive: by default it keeps its 10 seconds, the search comes on top", options(lib, 2).seconds == 0 and nest()[2] > 9.5)
+            check("Constructive: by default it keeps its 10 seconds, the search comes on top", options(lib, 2).seconds == 0 and nest(restarts=0)[2] > 9.5)
         # a given time limit holds for the search too
         limit = {"restarts": 0, "seconds": 4} if solver == 2 else {"time_limit": 4, "generations": 100000}
         if solver != 1:
