@@ -194,6 +194,12 @@ public:
     }
     double most_work() const { return settings_.work > 0 ? settings_.work : settings_.seconds > 0 ? 1e300 : 2e9; }
     void share(double part) { share_ = part; }     // of the limits, from now on
+    // A tenth of the work; with a time limit of what is done in that time, about 1e8 a second.
+    double most_for_one() const { return 0.1 * (settings_.work > 0 ? settings_.work : settings_.seconds > 0 ? 1e8 * settings_.seconds : 2e9); }
+    double seconds_left() const {
+        if (settings_.seconds <= 0) return 0;
+        return std::max(0.05, share_ * settings_.seconds - std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count());
+    }
 
 private:
 
@@ -652,19 +658,29 @@ private:
     Filler::Rule plain(int beam) const { return {beam, -1, filler_.even_cost()}; }
     // Fills a sheet from the pool and takes the placed parts out of it.
     Sheet refill(const std::vector<Pose>& kept, std::vector<int>& pool, const Filler::Rule& rule) {
+        const double before = filler_.work;
         State made = filler_.fill(kept, pool, rule);
+        own_work_ += filler_.work - before; own_count_++;
         if (!filler_.sound(made.placed)) { made = {}; made.placed = kept; }
-        // The other filler takes about five times as long: it gets a few of the parts, and is asked the less the less often it
-        // was the better one.
+        // The other filler takes longer: it gets a few of the parts, and is asked the less, the less often it was the better
+        // one and the more work it was.
         const double hope = (taken + 1.0) / (asked + 2.0);
-        if (other_ && rounds_ > 0 && kept.empty() && made.placed.size() < pool.size() && !filler_.out() && chance() < hope * hope) {
+        const double cheap = asked == 0 ? 1 : std::min(1.0, 8 * own_work_ / own_count_ / std::max(1.0, other_work_ / asked));
+        if (other_ && rounds_ > 0 && kept.empty() && made.placed.size() < pool.size() && !filler_.out() && chance() < hope * hope * cheap) {
             Sheet second;
             std::vector<int> some = pool;
             for (size_t k = some.size(); k > 1; k--) std::swap(some[k - 1], some[below(k)]);
             size_t n = 0;
             for (double a = 0; n < some.size() && a < 1.5 * filler_.sheet_area(); n++) a += filler_.parts()[some[n]].area;
             some.resize(n);
-            for (const TidyCopy& c : other_(some, static_cast<int>(random_() >> 34), filler_.work)) second.placed.push_back(filler_.pose_of(c));
+            // about 5 no-fit polygons for every pair of kinds
+            const std::unordered_set<int> kinds(some.begin(), some.end());
+            double points = 0;
+            for (int g : kinds) points += filler_.parts()[g].points;
+            const double k = static_cast<double>(kinds.size()), work = 5 * k * k * (3e4 + 8e3 * points / k), start = filler_.work;
+            if (work <= filler_.most_for_one()) for (const TidyCopy& c : other_(some, static_cast<int>(random_() >> 34), filler_.seconds_left(), filler_.work))
+                second.placed.push_back(filler_.pose_of(c));
+            other_work_ += std::max(work, filler_.work - start);
             second = sheet(std::move(second.placed));
             asked++;
             if (second.area > made.area + 1e-9 && filler_.sound(second.placed)) { made.placed = std::move(second.placed); taken++; }
@@ -716,8 +732,8 @@ private:
     Filler& filler_;
     const SheetFill& other_;
     std::mt19937_64 random_;
-    double mean_ = 1;
-    int rounds_ = 0;
+    double mean_ = 1, own_work_ = 0, other_work_ = 0;
+    int rounds_ = 0, own_count_ = 0;
 };
 
 } // namespace

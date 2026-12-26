@@ -44,7 +44,7 @@ SheetFill constructive_fill(const std::vector<TidyGroup>& groups, const TidyShee
         if (n > 0) for (int k = 0; k < std::min(n, 360); k++) turns[g].push_back(2 * 3.14159265358979323846 * k / n);
     }
     const double scale = std::clamp(1e8 / reach, 100.0, 1e7);
-    return [=](const std::vector<int>& pool, int seed, double& work) {
+    return [=](const std::vector<int>& pool, int seed, double seconds, double& work) {
         std::map<int, int> copies;
         for (int g : pool) copies[g]++;
         std::vector<double> xy, angles;
@@ -61,7 +61,7 @@ SheetFill constructive_fill(const std::vector<TidyGroup>& groups, const TidyShee
             angles.insert(angles.end(), turns[g].begin(), turns[g].end());
         }
         // one-sided simplified outlines, and the even steps also from where the part's rectangle lies straight
-        const NcParams p{sizeof(NcParams), 1, 8, 4, 32, 1, 1, seed, 8, 32768 | 16384, 0.0, size / 30, scale};
+        const NcParams p{sizeof(NcParams), 1, 8, 4, 32, 1, 1, seed, 8, 32768 | 16384, seconds, size / 30, scale};
         std::vector<NcPlacement> out(pool.size());
         angles.push_back(0);                                          // never an empty array
         std::vector<TidyCopy> made;
@@ -70,7 +70,9 @@ SheetFill constructive_fill(const std::vector<TidyGroup>& groups, const TidyShee
         if (solve(xy.data(), static_cast<int>(xy.size() / 2), starts.data(), sizes.data(), owners.data(), holes.data(), static_cast<int>(starts.size()),
                   quantities.data(), mirrors.data(), static_cast<int>(group.size()), angles.data(), first.data(), count.data(),
                   static_cast<int>(angles.size()), width, height, &p, out.data(), static_cast<int>(out.size()), &stats) < 0) return made;
-        work += 1.5e5 * static_cast<double>(stats.nfp_misses);         // takes about as long as this much work of the search
+        // takes about as long as this much work of the search
+        const double points = static_cast<double>(xy.size()) / 2 / static_cast<double>(group.size());
+        work += static_cast<double>(stats.nfp_misses) * (3e4 + 8e3 * points);
         for (const NcPlacement& q : out) if (q.sheet >= 0) made.push_back({group[q.part], 0, false, q.angle, q.tx + x0, q.ty + y0});
         return made;
     };

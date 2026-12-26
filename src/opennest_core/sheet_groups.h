@@ -10,8 +10,9 @@
 // https://eprints.whiterose.ac.uk/139290/1/BCP-EJOR.pdf.
 namespace on_core {
 
-// Another way to fill an empty sheet from the same pool; the same seed gives the same copies. It adds what it did to `work`.
-using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& pool, int seed, double& work)>;
+// Another way to fill an empty sheet from the same pool; the same seed gives the same copies. seconds > 0: it ends
+// after that time. It adds what it did to `work`.
+using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& pool, int seed, double seconds, double& work)>;
 
 struct GroupSearchSettings {
     double work = 0;         // limit of the geometry work, about the number of edge pairs looked at; 0 = 2e9, or none with `seconds`
@@ -29,9 +30,13 @@ struct GroupSearchSettings {
 // all that waits, and the layout with the least waiting area is followed. When nothing waits, one more sheet goes.
 // Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them have a place.
 // When no further sheet can be saved, the parts that waited last go on one narrow strip of the last sheet.
-// `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet gets larger. Nothing happens when the area of the parts needs all
-// sheets in use, or when copies are mirrored. Meant for sheets of at most a dozen parts.
-struct GroupSearchReport { int before = 0, after = 0, left_before = 0, left_after = 0, rounds = 0; double work = 0; bool larger_rest = false; };   // sheets; copies left out
+// `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet gets larger. Nothing happens
+// when the area of the parts needs all sheets in use, or when copies are mirrored. Meant for sheets of at most a dozen parts.
+struct GroupSearchReport {
+    int before = 0, after = 0, left_before = 0, left_after = 0, rounds = 0;   // sheets; copies left out
+    double work = 0;
+    bool larger_rest = false;
+};
 GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
                                const GroupSearchSettings& settings);
 
