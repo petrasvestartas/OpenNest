@@ -235,6 +235,17 @@ static void test_outline_sums_are_those_of_clipper2() {
         check(a, b, false);
         if (k % 10 == 0) check(a, a, false);
     }
+    for (int k = 0; k < 2; k++) {                       // notches all over: the way over convex pieces
+        Path64 notched[2];
+        for (Path64& p : notched)
+            for (int i = 0; i < 128; i++) {
+                const double r = (i % 4 ? 1 : 0.3 + 0.6 * rnd()) * 2e8, t = 2 * M_PI * i / 128;
+                p.push_back(Point64(std::llround(r * std::cos(t)), std::llround(r * std::sin(t))));
+            }
+        size_t lines = 0;
+        CHECK(clipfast::convolution(notched[0], notched[1], &lines).empty() && lines > 0);
+        check(notched[0], notched[1], true);
+    }
     const Path64 slot = MakePath({0, 0, 700, 0, 700, 600, 300, 600, 300, 100, 100, 100, 100, 600, 0, 600});
     check(slot, MakePath({0, 0, 200, 0, 200, 100, 0, 100}), true);      // exactly as wide as the slot
     check(slot, MakePath({0, 0, 199, 0, 199, 100, 0, 100}), true);
