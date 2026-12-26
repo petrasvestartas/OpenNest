@@ -20,7 +20,7 @@ from shapely.geometry import LineString, MultiLineString, Point, Polygon
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 QUICK = "--quick" in sys.argv
 RING, OPEN, SHEET, AREA = 0, 1, 2, 3
-GROWTH = 8        # limit for the time of four times the input
+GROWTH = 6        # limit for the time of four times the input, at most 3.3 when measured
 bad = 0
 
 

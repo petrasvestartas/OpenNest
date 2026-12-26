@@ -119,15 +119,16 @@ class Job:
         return code
 
     def offset(self, ring, distance, shrink, part):
-        """Parts get round corners, sheets sharp ones. A negative distance turns the direction round."""
-        if distance < 0:
-            distance, shrink = -distance, not shrink
-        if distance < 1e-12:
+        """Parts get round corners, sheets sharp ones. A negative distance, for sheets only, turns the direction round."""
+        if abs(distance) < 1e-12:
             return ring
         most = 8 * len(ring) + 256
         out, xy = dbls([0.0] * (2 * most)), dbls([v for q in ring for v in q])
-        f = self.core.on_clearance_ring if part else self.core.on_offset_ring
-        n = f(len(ring), xy, D(distance), int(shrink), D(0.0), most, out)
+        if distance < 0:
+            n = self.core.on_sheet_ring(len(ring), xy, D(distance), int(not shrink), most, out)
+        else:
+            f = self.core.on_clearance_ring if part else self.core.on_offset_ring
+            n = f(len(ring), xy, D(distance), int(shrink), D(0.0), most, out)
         if n < 0:
             raise RuntimeError(f"offset failed: {n}")
         return [[out[2 * k], out[2 * k + 1]] for k in range(n)]
