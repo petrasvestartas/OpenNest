@@ -460,4 +460,27 @@ two of three seeds. At equal generations a job takes two to four times as long.
   +13.8, stool_x10 +5.4, shirts +0.6, three_sheet_sizes +0.3 (4 seeds), swim, shapes1 and bins_shirts 0.0, bins_swim -0.2, trousers -0.2.
 - 12 more jobs, written before the rules and run once after them: 8 of equal parts +0.3 to +13.0 in the median, two of them on one sheet instead of two; of
   4 with many kinds three take the time and give the layout of 2.111, one takes 3.5 times as long for nothing (4 kinds of 10 curved parts).
-- Not done: sheets of other shapes or with holes, a given order, parts in the holes of parts that lie in rows, rows in Constructive.
+- blobs10x4half, 3.5 times the time for nothing: its first two tries are level with the usual layout, as on stool_x10 and step36mix, which gain in
+  the later ones. No early sign tells them apart, so it stays.
+
+Sheets of other shapes and with holes. The repeat is laid over the sheet at the turns the part may have, the copies that fit stay, and the search
+gets the sheet with these copies as holes for the other parts. With other parts in the job the blocks that can move follow, cut for the first sheet.
+On rectangles the fixed rows were worse with mixed parts (up to -9.8 points), so there the blocks stay.
+- 9 jobs to choose with, 5 seeds, against 2.111 with about the same processor time, median: +10.3 to 0.0, mean +3.3. 10 more, written before and run
+  once: +15.3 round sheet, +11.5 sheet with a window (1.0 instead of 1.6 sheets), +2.4 to +6.5 on five, 0.0 on one, -1.3 and -1.9 on two with four kinds.
+- Fixed rows on 8 and 6 tenths of a sheet were never the best try on 15 jobs, so they went: the same layouts in up to 30 % less time. Then 7 new
+  mixed jobs, run once: 0.0 to +6.2 in the median, mean +1.8, none worse. The two that lost are at -1.1 and -1.3 (2.111 had 18 % more time there;
+  with equal generations they are not worse).
+
+Parts in the holes of parts that lie in rows. The stage that fills holes made a part of its own of every different filling, so 40 equal frames came
+as many kinds of few copies and got no rows; and it compared lengths only, so a layout that saves height was refused. Now all copies of a frame
+with the same open holes are one part, a hole that nothing left fits into counts as solid, and the share up to a straight cut is compared.
+- 6 jobs to choose with: 40 triangles with a square in each +7.1 against the rows before, 30 arrows with bars +1.3, four the same. 5 new jobs, 5 seeds, run
+  once, about the same processor time, median: +13.9 (one round sheet instead of two), +6.8, +3.5, +2.9, +2.3. Every small part that fits lies in a hole.
+
+Rows in Constructive (`row_starts.hpp`): six greedy layouts whose sheets start with rows, before the constructions, 0.4 to 1 s in all. The layout
+search goes on from the best. Turns are those the solver has, no free angle of the rows.
+- 10 s, one thread, the same limit before and after. 21 jobs, 3 seeds: 19 better in the median, up to +12.5, 1 the same, boomer50 -1.3. 96 stool legs: 2 sheets instead of
+  3. 22 jobs not used for it, 5 seeds: 11 better, +1.7 to +16.5, 11 the same in the median, none worse; blob60 and hookedbolt30mix on one sheet instead of two.
+
+- Not done: a given order of the parts, rows in Collision.

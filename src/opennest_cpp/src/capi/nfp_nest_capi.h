@@ -138,10 +138,13 @@ typedef struct NfpOptions {
     // then the shorter last sheet is returned. A time budget is shared: five sixths and one sixth. The output is
     // one position per copy as always. Rotation limits hold. Parts with holes are not paired. Without such parts
     // only the usual search runs. Not with inputOrder and not in mode 0.
-    // Six or more copies of a part that is no rectangle (at most 400 points, first sheet with four corners and no holes)
-    // are also tried in regular rows: up to eight more searches with a third of the generations each. A layout with rows
-    // is returned when it leaves fewer parts out, then uses fewer sheets, then less of the last sheet up to a straight
-    // cut across its length or its width. In these tries the holes of parts that lie in rows stay empty.
+    // Six or more copies of a part that is no rectangle (at most 400 points) and that cover a quarter of the first sheet, or
+    // of what the job needs of it, are also tried in regular rows: up to eight more searches with a third of the generations
+    // each. On sheets that are no rectangles, or have holes, the rows are laid over the sheet and stay there (two
+    // searches), and with other parts in the job the eight follow. When the first two are both more than 1 % behind the
+    // usual layout, no more are tried. A layout with rows is returned when it leaves fewer parts out, then uses fewer sheets,
+    // then less of the last sheet up to a straight cut across its length or its width. Parts in the holes of parts that lie
+    // in rows come from the stage that fills holes first.
     int blocks;
     // bool. Fewer points for the search (default: false). True: outlines with many points (circles, free curves)
     // are nested in a form with fewer points that is never smaller than the part; holes never larger. Parts can

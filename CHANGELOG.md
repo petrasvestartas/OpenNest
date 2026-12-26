@@ -8,9 +8,12 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
-- OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more, rectangular sheets), alone or with a half
-  turn between two copies, and keeps them only where the layout gets better. Only for parts that cover a quarter of a sheet or more, not with a given order of
-  parts. Such jobs take up to four times as long, most about twice.
+- OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more), alone or with a half turn between two copies, on
+  sheets of any shape and with holes, and keeps them only where the layout gets better. Only for parts that cover a quarter of a sheet or more,
+  not with a given order of parts. Such jobs take up to four times as long, most about twice.
+- OpenNest2: parts with other parts in their holes are laid in rows and pairs like solid ones, and a layout with filled holes is no longer
+  refused when it saves height instead of length.
+- OpenNestConstructive starts its search from regular rows too when a job has many equal parts, within the same time limit.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
