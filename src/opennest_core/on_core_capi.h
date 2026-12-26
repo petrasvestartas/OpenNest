@@ -680,7 +680,7 @@ ON_API on_bodies* on_bodies_new(void);
 ON_API void on_bodies_destroy(on_bodies* bodies);
 
 // Adds a body and returns its number. Faces as for on_plates_create; face_kinds: 1 = flat, 0 = curved, 2 = curved, given as triangles,
-// one loop each. edges: open lines of points; the ones that can be seen from above become marks.
+// one loop each. edges: open lines of points; the ones of pockets, holes and steps that can be seen from above become marks.
 ON_API int on_bodies_add(on_bodies* bodies, int face_count, const int* face_kinds, const int* loop_counts, const int* loop_sizes, const double* loop_xyz,
                          const int* normal_counts, const double* normal_points, const double* normals, int edge_count, const int* edge_sizes,
                          const double* edge_xyz);
@@ -703,6 +703,9 @@ ON_API int on_bodies_marks(const on_plates* plates, int* out_mark_counts, int* o
 // Per body: flags 1 = marks on the side below too, 2 = no flat side where one was asked for, 4 = equal to the first of its part only
 // when turned over; the direction that is up; loops of that side in the model.
 ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_normals, int* out_loop_counts, int* out_loop_sizes, double* out_xyz);
+// Per body: the largest angle of its slanted edges from upright, in degrees, 0 = none (since version 22). Cut upright along the
+// outline such an edge is too large. Rounded edges and chamfers lower than half the thickness are not counted.
+ON_API int on_bodies_slants(const on_plates* plates, double* out_degrees);
 
 // ---- drawings -----------------------------------------------------------------------------------------
 

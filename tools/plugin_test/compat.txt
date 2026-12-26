@@ -453,6 +453,7 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_bodies_counts(PlatesHandle, In
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_bodies_marks(PlatesHandle, Int32[], Int32[], Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_bodies_side_up(BodiesHandle, Int32, Int32, Double[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_bodies_sides(PlatesHandle, Int32[], Double[], Int32[], Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_bodies_slants(PlatesHandle, Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_clearance_ring(Int32, Double[], Double, Int32, Double, Int32, Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_constructive_params(ConstructiveSettings ByRef, Double, Int32, Int32, Int32, Int32, Parameters ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_constructive_run_params(ConstructiveBatch ByRef, Double, Parameters ByRef)
@@ -810,6 +811,7 @@ MEMBER OpenNestCore.FlatPlates+Side :: Constructor Void .ctor()
 MEMBER OpenNestCore.FlatPlates+Side :: Field Boolean MarksBelow
 MEMBER OpenNestCore.FlatPlates+Side :: Field Boolean NotFound
 MEMBER OpenNestCore.FlatPlates+Side :: Field Boolean Turned
+MEMBER OpenNestCore.FlatPlates+Side :: Field Double Slant
 MEMBER OpenNestCore.FlatPlates+Side :: Field Rhino.Geometry.Polyline[] Loops
 MEMBER OpenNestCore.FlatPlates+Side :: Field Rhino.Geometry.Vector3d Up
 MEMBER OpenNestCore.NestJob :: Constructor Void .ctor()

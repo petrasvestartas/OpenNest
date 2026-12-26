@@ -82,6 +82,7 @@ struct Shape {
     bool two_sided = false;                     // both sides are the same: it may be turned over
     bool turned = false, drawing = false;       // turned: the side that comes second in the solid lies up
     int flags = 0;
+    double slant = 0;                           // largest angle of a slanted edge from upright, in degrees
 };
 
 Paths64 scaled(const Rings& rings, double scale) {
@@ -568,7 +569,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     const Side* main = wanted ? wanted : biggest(sides);
 
     const double along = is_plate(plate.state) ? dot(plate.z, main->normal) : 0;
-    if (!in.drawing && std::fabs(along) > 0.999) {
+    const auto as_plate = [&] {
         const bool plain = plate.state == PLATE;
         plate.side[0] = plain ? plate.rings[0] : plate.rings[1];
         plate.side[1] = plain ? plate.rings[0] : plate.rings[2];
@@ -577,7 +578,9 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
         if (wanted ? along < 0 : plain && handedness(plate.rings[0]) < -1e-7) turn_over(plate);
         plate.flags = missed;
         return plate;
-    }
+    };
+    const bool flat_plate = !in.drawing && std::fabs(along) > 0.999;
+    if (flat_plate && plate.state == PLATE) return as_plate();      // with slanted edges there can be a countersink too
 
     Shape s;
     s.origin = main->origin;
@@ -591,25 +594,36 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     };
     for (const PlateFace& face : solid)
         if (!face.planar) for (const Point3a& p : face.points) { double z; put(p, z); top = std::max(top, z); bottom = std::min(bottom, z); }
-    struct Flat { Rings loops; double area = 0; double lean = 0; Pt lo{BIG, BIG}, hi{-BIG, -BIG}; };
+    struct Flat { Rings loops; double lean = 0, up = 0, down = 0, least = 1; Pt lo{BIG, BIG}, hi{-BIG, -BIG}; std::vector<std::vector<Point3a>> rims; double low = BIG, high = -BIG; };
     std::vector<Flat> flat(solid.size());
     for (size_t f = 0; f < solid.size(); f++) {
         for (const auto& loop : solid[f].loops) {
             Ring r;
             r.reserve(loop.size());
+            flat[f].rims.emplace_back();
             for (const Point3a& p : loop) {
                 double z;
                 r.push_back(put(p, z));
+                flat[f].rims.back().push_back({r.back()[0], r.back()[1], z});
                 top = std::max(top, z); bottom = std::min(bottom, z);
                 for (int k = 0; k < 2; k++) { reach = std::max(reach, std::fabs(r.back()[k])); flat[f].lo[k] = std::min(flat[f].lo[k], r.back()[k]); flat[f].hi[k] = std::max(flat[f].hi[k], r.back()[k]); }
             }
             if (r.size() >= 3) flat[f].loops.push_back(std::move(r));
         }
-        for (Point3a n : solid[f].normals) if (unitize(n) && std::fabs(dot(n, s.z)) > std::fabs(flat[f].lean)) flat[f].lean = dot(n, s.z);
+        for (Point3a n : solid[f].normals) {
+            if (!unitize(n)) continue;
+            const double lean = dot(n, s.z);
+            if (std::fabs(lean) > std::fabs(flat[f].lean)) flat[f].lean = lean;
+            flat[f].up = std::max(flat[f].up, lean); flat[f].down = std::max(flat[f].down, -lean); flat[f].least = std::min(flat[f].least, std::fabs(lean));
+        }
     }
     s.thickness = top - bottom;
     if (s.thickness <= tol) s.thickness = 0;
     for (int k = 0; k < 3; k++) s.origin[k] += top * s.z[k];
+    for (size_t f = 0; f < solid.size(); f++) {
+        for (auto& rim : flat[f].rims) for (Point3a& p : rim) { p[2] -= top; flat[f].low = std::min(flat[f].low, p[2]); flat[f].high = std::max(flat[f].high, p[2]); }
+        if (!solid[f].planar) for (const Point3a& p : solid[f].points) { double z; put(p, z); flat[f].low = std::min(flat[f].low, z); flat[f].high = std::max(flat[f].high, z); }
+    }
 
     const double scale = std::ldexp(1.0, static_cast<int>(std::floor(std::log2(1e12 / std::max(reach, tol)))));
     const auto tidy = [&](Paths64 u) {
@@ -656,6 +670,73 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     if (in.mesh) bows(s.lines, tol);
     Inner outline(body);
     std::vector<std::unique_ptr<Inner>> faces(solid.size());
+
+    // Slanted, chamfered and rounded edges are no pockets: where only such faces and the flat sides meet, there is nothing to engrave.
+    // Seen from above (way 1) or from below (way -1) that is: the flat side itself, every face that reaches the far side, and a
+    // leaning face that ends at the outline, or on another one that does.
+    const auto touches = [&](size_t f, const Pt& p, double z) {
+        const Flat& c = flat[f];
+        const double d = 2 * tol;
+        if (p[0] < c.lo[0] - d || p[1] < c.lo[1] - d || p[0] > c.hi[0] + d || p[1] > c.hi[1] + d || z < c.low - d || z > c.high + d) return false;
+        for (const auto& rim : c.rims)
+            for (size_t i = 0, j = rim.size() - 1; i < rim.size(); j = i++) {
+                const Point3a u = sub(rim[i], rim[j]), v = sub({p[0], p[1], z}, rim[j]);
+                const double w = dot(u, u), t = w > 0 ? std::clamp(dot(u, v) / w, 0.0, 1.0) : 0.0;
+                const Point3a away{v[0] - t * u[0], v[1] - t * u[1], v[2] - t * u[2]};
+                if (dot(away, away) <= d * d) return true;
+            }
+        return false;
+    };
+    const auto no_pockets = [&](int way) {
+        std::vector<char> none(solid.size(), 0);
+        std::vector<size_t> leaning, last;
+        const double near_side = way > 0 ? 0 : s.thickness;
+        for (size_t f = 0; f < solid.size(); f++) {
+            const Flat& c = flat[f];
+            const double high = way > 0 ? c.high : -c.low, low = way > 0 ? c.low : -c.high;
+            if (low <= near_side - s.thickness + tol || (solid[f].planar && low >= near_side - tol)) none[f] = 1;
+            if ((way > 0 ? c.up : c.down) * s.thickness > tol && high - low > tol) leaning.push_back(f);
+        }
+        Rings around;
+        for (const Ring& r : body) if (signed_area(r) > 0) around.push_back(r);
+        // Whether the lowest edge of a face lies there, along at least half of the face. The end of a round groove is a short one.
+        const auto ends = [&](size_t f, const auto& there) {
+            const Flat& c = flat[f];
+            double length = 0;
+            const double low = way > 0 ? c.low : -c.high;
+            for (const auto& rim : c.rims)
+                for (size_t i = 0, j = rim.size() - 1; i < rim.size(); j = i++)
+                    if (std::max(way * rim[i][2], way * rim[j][2]) <= low + tol && there(Pt{0.5 * (rim[i][0] + rim[j][0]), 0.5 * (rim[i][1] + rim[j][1])}, 0.5 * (rim[i][2] + rim[j][2])))
+                        length += std::hypot(rim[i][0] - rim[j][0], rim[i][1] - rim[j][1]);
+            return length >= 0.5 * std::max(c.hi[0] - c.lo[0], c.hi[1] - c.lo[1]);
+        };
+        bool inside;
+        const auto at_outline = [&](const Pt& p, double) { return edge_distance(around, p, inside) <= 2 * tol; };
+        const auto on_last = [&](const Pt& p, double z) { return std::any_of(last.begin(), last.end(), [&](size_t g) { return touches(g, p, z); }); };
+        for (bool first = true; first || !last.empty(); first = false) {
+            std::vector<size_t> now, rest;
+            for (size_t f : leaning) (first ? ends(f, at_outline) : ends(f, on_last)) ? now.push_back(f) : rest.push_back(f);
+            for (size_t f : now) none[f] = 1;
+            last = std::move(now); leaning = std::move(rest);
+        }
+        return none;
+    };
+    const std::vector<char> none[2] = {in.drawing ? std::vector<char>() : no_pockets(1), in.drawing ? std::vector<char>() : no_pockets(-1)};
+    const auto on_edge = [&](int way, const Pt& p, double z) {
+        int met = 0;
+        if (in.drawing) return false;
+        for (size_t f = 0; f < solid.size(); f++) if (touches(f, p, z)) { if (!none[way > 0 ? 0 : 1][f]) return false; met++; }
+        return met > 1;
+    };
+    bool sloped = false;
+    for (size_t f = 0; f < solid.size() && !in.drawing; f++) {
+        const Flat& c = flat[f];
+        if (!(none[0][f] || none[1][f]) || std::fabs(c.lean) * s.thickness <= tol || c.high - c.low <= tol) continue;
+        sloped = true;
+        // A rounded edge has no angle, a small chamfer is not the edge.
+        if (c.high - c.low >= 0.5 * s.thickness && std::fabs(c.lean) - c.least < 0.02) s.slant = std::max(s.slant, std::asin(std::min(1.0, std::fabs(c.lean))) * 180 / PI);
+    }
+
     const auto seen = [&](int way) {
         std::vector<Shape::Line> out;
         std::vector<int> order(s.lines.size());
@@ -703,6 +784,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
                     if (!faces[f]) faces[f] = std::make_unique<Inner>(c.loops);
                     if (faces[f]->deep(mid, 2 * tol)) open = false;
                 }
+                if (open && on_edge(way, mid, way * z)) open = false;
                 if (!open) { close(); continue; }
                 if (piece.points.empty()) { piece.points.push_back(l.points[k - 1]); piece.z.push_back(l.z[k - 1]); }
                 piece.points.push_back(l.points[k]); piece.z.push_back(l.z[k]);
@@ -719,6 +801,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
     s.marks = seen(1);
     std::vector<Shape::Line> below;
     if (!in.drawing) below = seen(-1);
+    if (flat_plate && s.marks.empty() && below.empty()) { plate.slant = s.slant; return as_plate(); }
 
     // The flat sides above and below.
     Paths64 both[2];
@@ -733,7 +816,7 @@ Shape read_body(const PlateSolid& solid, const BodyInput& in, double tol, bool f
         put(side->origin, s.side_z[way]);
     }
     const bool plain = s.marks.empty() && below.empty();
-    s.two_sided = !wanted && !in.drawing && plain && !both[1].empty()
+    s.two_sided = !wanted && !in.drawing && plain && !sloped && !both[1].empty()
         && std::fabs(std::fabs(Clipper2Lib::Area(both[0])) - std::fabs(Clipper2Lib::Area(both[1]))) <= 1e-6 * std::fabs(Clipper2Lib::Area(both[0]));
     const bool turn = !wanted && !in.drawing && !both[1].empty() && total(below) > total(s.marks) + tol;
     if (turn) std::swap(s.marks, below);
@@ -1096,6 +1179,7 @@ Plates find_plates(const std::vector<PlateSolid>& solids, const int* kinds, doub
         const int k = over[i];
         BodySide& side = out.sides[i];
         side.flags = s.flags;
+        side.slant = s.slant;
         const double z = s.side_z[k];
         for (int c = 0; c < 3; c++) side.normal[c] = k ? -s.z[c] : s.z[c];
         for (const Ring& r : s.side[k]) {

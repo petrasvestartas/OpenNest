@@ -11,6 +11,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - New: component Prepare (Grasshopper 1 and 2) and Rhino command OpenNestPrepare. Solids, meshes, surfaces, blocks and drawings become
   nesting parts: laid flat, pockets as engravings, small gaps closed, double lines removed, and marks where something needs a look.
   In drawings the frame and title block of the paper, pointer lines and centre marks are left out; Keep Notes keeps them.
+  Pockets, blind holes, countersinks and steps are engraved, slanted, chamfered and rounded edges are not: a message names the parts and
+  the largest angle (`on_bodies_slants`, core version 22).
 - C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
   functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
 - OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more), alone or with a half turn between two copies, on

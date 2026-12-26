@@ -28,6 +28,7 @@ namespace OpenNestCore
             public bool MarksBelow;                         // pockets on the other side too: they are not engraved
             public bool NotFound;                           // no flat side where one was asked for
             public bool Turned;                             // equal to the first of its part only when turned over
+            public double Slant;                            // largest angle of its slanted edges from upright, in degrees, 0 = none
         }
 
         public Side[] Sides { get; private set; }           // per body; null for Run of solids
@@ -71,9 +72,10 @@ namespace OpenNestCore
             CoreGeometry.Require(CoreNative.on_bodies_counts(plates, count));
             int[] marks = new int[Parts.Count], size = new int[count[0]], edge = new int[count[0]];
             int[] flags = new int[read.Length], loops = new int[read.Length], loopSize = new int[count[2]];
-            double[] xy = new double[2 * count[1]], normal = new double[3 * read.Length], xyz = new double[3 * count[3]];
+            double[] xy = new double[2 * count[1]], normal = new double[3 * read.Length], xyz = new double[3 * count[3]], slant = new double[read.Length];
             CoreGeometry.Require(CoreNative.on_bodies_marks(plates, marks, size, edge, xy));
             CoreGeometry.Require(CoreNative.on_bodies_sides(plates, flags, normal, loops, loopSize, xyz));
+            CoreGeometry.Require(CoreNative.on_bodies_slants(plates, slant));
             for (int p = 0, m = 0, at = 0; p < Parts.Count; p++)
             {
                 var lines = new List<Curve>();
@@ -91,7 +93,7 @@ namespace OpenNestCore
             for (int i = 0, l = 0, at = 0; i < read.Length; i++)
             {
                 Sides[i] = new Side { Up = new Vector3d(normal[3 * i], normal[3 * i + 1], normal[3 * i + 2]), Loops = new Polyline[loops[i]],
-                                      MarksBelow = (flags[i] & 1) != 0, NotFound = (flags[i] & 2) != 0, Turned = (flags[i] & 4) != 0 };
+                                      MarksBelow = (flags[i] & 1) != 0, NotFound = (flags[i] & 2) != 0, Turned = (flags[i] & 4) != 0, Slant = slant[i] };
                 for (int k = 0; k < loops[i]; at += loopSize[l], l++, k++)
                     Sides[i].Loops[k] = new Polyline(Enumerable.Range(at, loopSize[l]).Concat(new[] { at }).Select(j => new Point3d(xyz[3 * j], xyz[3 * j + 1], xyz[3 * j + 2])));
             }

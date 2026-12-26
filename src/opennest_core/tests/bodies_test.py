@@ -5,7 +5,9 @@
 Bodies with known outline, thickness and marks, turned and moved at random, once as faces and once as a mesh of triangles.
 """
 import ctypes as C
+import json
 import math
+import pathlib
 import random
 import sys
 import time
@@ -28,6 +30,7 @@ lib.on_bodies_add_mesh.argtypes = [P, C.c_int, P, C.c_int, P, C.c_double]
 lib.on_bodies_side_up.argtypes = [P, C.c_int, C.c_int, P, P]
 lib.on_bodies_solve.argtypes = [P, P, C.c_double, C.c_double, C.c_int, C.c_double, C.c_double, C.c_double]
 lib.on_bodies_counts.argtypes, lib.on_bodies_marks.argtypes, lib.on_bodies_sides.argtypes = [P] * 2, [P] * 5, [P] * 6
+lib.on_bodies_slants.argtypes = [P] * 2
 
 
 def ptr(v):
@@ -263,6 +266,147 @@ def outlines(rng):
     check("a single surface", r["part"][0] == 0 and r["thickness"][0] == 0 and congruent(r["polygons"][0], L), r["state"])
 
 
+def lofted(low, high, t):
+    """Solid between two outlines with the same points, low at z = -t and high at z = 0; the first ring is the outer one."""
+    low, high = [[np.array(r, float) for r in side] for side in (low, high)]
+    lift = lambda r, z: np.column_stack([r, np.full(len(r), z)])
+    up = np.array([[0, 0, 1.0]])
+    faces = [(1, [lift(r, 0.0) for r in high], lift(high[0][:1], 0.0), up), (1, [lift(r, -t) for r in low], lift(low[0][:1], -t), -up)]
+    for k, (b, h) in enumerate(zip(low, high)):
+        way = 1 if Polygon(b).exterior.is_ccw == (k == 0) else -1
+        for i in range(len(b)):
+            j = (i + 1) % len(b)
+            if min(np.hypot(*(b[j] - b[i])), np.hypot(*(h[j] - h[i]))) < 0.01:
+                continue
+            wall = np.array([(*b[i], -t), (*b[j], -t), (*h[j], 0), (*h[i], 0)])
+            n = way * np.cross(wall[1] - wall[0], wall[3] - wall[0])
+            faces.append((1, [wall], wall[:1], n[None] / np.linalg.norm(n)))
+    return faces
+
+
+def with_hole(solid, face, rim, walls):
+    """The solid with a hole in one of its flat faces: rim on that face, walls = the faces of the hole."""
+    f = solid[face]
+    return [*solid[:face], (f[0], [*f[1], rim], f[2], f[3]), *solid[face + 1:], *walls]
+
+
+def box_pocket(x, y, w, h, top, floor):
+    """Rim and faces of a square pocket from z = top to z = floor, open towards top."""
+    way = 1 if top > floor else -1
+    a = np.array([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], float)
+    rim, low = np.column_stack([a, np.full(4, top)]), np.column_stack([a, np.full(4, floor)])
+    walls = [(1, [low], low[:1], np.array([[0, 0, way]], float))]
+    for i in range(4):
+        j, inside = (i + 1) % 4, np.array([[*(np.array([x + w / 2, y + h / 2]) - (a[i] + a[(i + 1) % 4]) / 2), 0]])
+        walls.append((1, [np.array([rim[i], rim[j], low[j], low[i]])], rim[i:i + 1], inside / np.linalg.norm(inside)))
+    return rim, walls
+
+
+def countersink(x, y, r, wide, t, depth):
+    """A hole of radius r through the plate with a cone of radius `wide` at the top: (upper rim, lower rim, faces)."""
+    circle = lambda q, z: np.array([(*p, z) for p in ring(x, y, q)], float)
+    upper, middle, lower = circle(wide, 0.0), circle(r, -depth), circle(r, -t)
+    out = (np.array([[x, y, 0.0]]) - circle(1, 0.0))
+    cone = out * depth + [0, 0, wide - r]
+    around = lambda a, b, n: (0, [np.vstack([a, a[:1], b[:1], b[::-1]])], (a[::7] + b[::7]) / 2, n[::7] / np.linalg.norm(n[::7], axis=1)[:, None])
+    return upper, lower, [around(middle, upper, cone), around(lower, middle, out)]
+
+
+def slants(r_or_solids, **how):
+    """The largest angle of the slanted edges of every body."""
+    h = lib.on_bodies_new()
+    for s in r_or_solids:
+        loops, edges = [l for f in s for l in f[1]], edges_of(s)
+        lib.on_bodies_add(h, len(s), ptr(ints([f[0] for f in s])), ptr(ints([len(f[1]) for f in s])), ptr(ints([len(l) for l in loops])), ptr(dbls(loops)),
+                          ptr(ints([len(f[2]) for f in s])), ptr(dbls([f[2] for f in s])), ptr(dbls([f[3] for f in s])),
+                          len(edges), ptr(ints([len(e) for e in edges])), ptr(dbls(edges)))
+    plates = lib.on_bodies_solve(h, None, 0.01, 0.1, 0, 0, 0, 10)
+    out = np.zeros(len(r_or_solids))
+    check("slants", lib.on_bodies_slants(plates, ptr_of(out)) == 0)
+    lib.on_plates_destroy(plates); lib.on_bodies_destroy(h)
+    return out
+
+
+def angle_of(low, high, t):
+    """The largest angle of the edges from upright, from both outlines."""
+    worst = 0
+    for b, h in zip(low, high):
+        b, h = np.array(b, float), np.array(h, float)
+        for i in range(len(b)):
+            j = (i + 1) % len(b)
+            if min(np.hypot(*(b[j] - b[i])), np.hypot(*(h[j] - h[i]))) > 0.01:
+                d = (b[j] - b[i]) / np.hypot(*(b[j] - b[i]))
+                e = h[i] - b[i]
+                worst = max(worst, math.degrees(math.atan(abs(d[0] * e[1] - d[1] * e[0]) / t)))
+    return worst
+
+
+def slanted_edges(rng):
+    """Slanted edges are no engravings, pockets beside them are."""
+    data = json.loads(pathlib.Path(__file__).with_name("slanted_plates.json").read_text())["plates"]       # Research: IBOIS, EPFL
+    for p in data:
+        solid = lofted(p["bottom"], p["top"], p["thickness"])
+        # the shadow of the whole body: both flat sides and all walls
+        whole = unary_union([Polygon(side[0], side[1:]).buffer(0) for side in (p["bottom"], p["top"])] + [Polygon(f[1][0][:, :2]).buffer(0) for f in solid[2:]])
+        for mesh in (False, True):
+            name = p["name"] + (" as mesh" if mesh else "")
+            r = run([moved(solid, anywhere(rng, 5000)) for _ in range(3)], mesh=mesh)
+            check(name + ", one part", len(r["polygons"]) == 1 and abs(r["thickness"][0] - p["thickness"]) < 0.02, (r["state"], r["part"], r["thickness"]))
+            check(name + ", nothing to engrave", not any(len(m) for m in r["marks"]) and not (r["flags"] & BELOW).any(), (mark_length(r["marks"][0]), r["flags"]))
+            check(name + ", outline", abs(r["polygons"][0].area - whole.area) < 0.01 * whole.length, (r["polygons"][0].area, whole.area))
+        angle, want = slants([solid])[0], angle_of(p["bottom"], p["top"], p["thickness"])
+        check(p["name"] + ", angle", abs(angle - want) < 0.1, (angle, want))
+        # the same plate with a pocket in a free place of its upper, its lower and both sides
+        both = Polygon(p["top"][0], p["top"][1:]).buffer(0).intersection(Polygon(p["bottom"][0], p["bottom"][1:]).buffer(0))
+        size = min(30.0, 0.8 * shapely.maximum_inscribed_circle(both).length)
+        at, t = np.array(shapely.maximum_inscribed_circle(both).coords[0]) - size / 2, p["thickness"]
+        above, below = box_pocket(*at, size, size, 0.0, -0.3 * t), box_pocket(*at, size, size, -t, -0.7 * t)
+        for name, holes, flag in (("pocket", [(0, above)], 0), ("pockets on both sides", [(0, above), (1, below)], BELOW)):
+            body = solid
+            for face, (rim, walls) in holes:
+                body = with_hole(body, face, rim, walls)
+            for mesh in (False, True):
+                r = run([moved(body, anywhere(rng, 5000))], mesh=mesh)
+                check(f"{p['name']}, {name}{' as mesh' if mesh else ''}", abs(mark_length(r["marks"][0]) - 4 * size) < 0.5 and (r["flags"][0] & BELOW) == flag, (mark_length(r["marks"][0]), 4 * size, r["flags"]))
+
+    # a plain slab with one leaning side: rebate, chamfer, rounded edge, groove and countersink
+    for name, across_, t, marks, angle, flag in (
+        ("leaning side", [(0, 0), (300, 0), (280, 18), (0, 18)], 18, 0, math.degrees(math.atan(20 / 18)), 0),
+        ("undercut side", [(0, 0), (280, 0), (300, 18), (0, 18)], 18, 0, math.degrees(math.atan(20 / 18)), 0),
+        ("parallel sides", [(0, 0), (280, 0), (300, 18), (20, 18)], 18, 0, math.degrees(math.atan(20 / 18)), 0),
+        ("rebate and leaning side", [(0, 0), (300, 0), (290, 18), (30, 18), (30, 9), (0, 9)], 18, 200, math.degrees(math.atan(10 / 18)), 0),
+        ("rebate in a leaning side", [(0, 0), (300, 0), (294, 9), (260, 9), (260, 18), (0, 18)], 18, 400, math.degrees(math.atan(6 / 9)), 0),
+        ("groove and leaning side", [(0, 0), (300, 0), (280, 18), (160, 18), (160, 10), (140, 10), (140, 18), (0, 18)], 18, 400, math.degrees(math.atan(20 / 18)), 0),
+        ("V groove and leaning side", [(0, 0), (300, 0), (280, 18), (160, 18), (150, 6), (140, 18), (0, 18)], 18, 600, math.degrees(math.atan(20 / 18)), 0),
+        ("groove and chamfer", [(0, 0), (300, 0), (300, 14), (296, 18), (160, 18), (160, 10), (140, 10), (140, 18), (0, 18)], 18, 400, 0, 0),
+        ("groove and rounded edge", [(0, 0), (300, 0), *[(290 + 10 * math.cos(a), 8 + 10 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 5)],
+                                     (160, 18), (160, 10), (140, 10), (140, 18), (0, 18)], 18, 400, 0, 0),
+    ):
+        solid = across(across_, 200)
+        for mesh in (False, True):
+            r = run([moved(solid, anywhere(rng, 500))], mesh=mesh)
+            check(name + (" as mesh" if mesh else ""), abs(mark_length(r["marks"][0]) - marks) < 0.5 and r["flags"][0] & BELOW == flag, (mark_length(r["marks"][0]), marks, r["flags"], r["state"]))
+        got = slants([moved(solid, anywhere(rng, 500))])[0]
+        check(name + ", angle", abs(got - angle) < 0.1, (got, angle))
+    # a disc with a finely rounded edge from its lower side up, as a mesh, and a pocket: a flat cone with a steep rim
+    n, a = 96, np.linspace(0, 2 * math.pi, 96, endpoint=False)
+    rows = [(300 - 30 * (k / 12) ** 2, 30 * k / 12 - 30) for k in range(13)] + [(100, 0), (90, -8)]
+    points = np.vstack([np.column_stack([q * np.cos(a), q * np.sin(a), np.full(n, z)]) for q, z in rows] + [[(0, 0, -30), (0, 0, -8)]])
+    corners = [(len(points) - 2, (i + 1) % n, i) for i in range(n)] + [(len(rows) * n - n + i, len(rows) * n - n + (i + 1) % n, len(points) - 1) for i in range(n)]
+    for k in range(len(rows) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            corners += [(k * n + i, k * n + j, k * n + n + j), (k * n + i, k * n + n + j, k * n + n + i)]
+    r = run([(points, ints(corners))], mesh=True)
+    want = Polygon(ring(0, 0, 100)).length + Polygon(ring(0, 0, 90)).length
+    check("rounded edge from below", abs(mark_length(r["marks"][0]) - want) < 0.5 and not r["flags"][0] & BELOW, (mark_length(r["marks"][0]), want, r["flags"]))
+    for name, solid in (("upright plate", plate(box(0, 0, 300, 200), 18)), ("slanted plate", plate(box(0, 0, 300, 200), 18, None, 5.0))):
+        upper, lower, walls = countersink(100, 90, 4, 9, 18, 5)
+        r = run([moved(with_hole(with_hole(solid, 0, upper, walls), 1, lower, []), anywhere(rng, 500))])
+        check(name + " with a countersink", abs(mark_length(r["marks"][0]) - Polygon(ring(0, 0, 9)).length) < 0.5 and not r["flags"][0] & BELOW and len(r["polygons"][0].interiors) == 1,
+              (mark_length(r["marks"][0]), r["flags"], r["state"]))
+
+
 def units(rng):
     for scale, tol, reach in ((0.001, 1e-5, 1e3), (1 / 25.4, 4e-4, 1e4), (1, 0.01, 1e6)):
         r = run([moved(CASES["groove"][0], anywhere(rng, reach, scale)) for _ in range(3)], tolerance=tol, equal=0.1 * scale)
@@ -285,7 +429,7 @@ def speed(rng):
 
 
 rng = random.Random(7)
-for test in (pockets, rims, depth_counts, chosen_side, outlines, units, speed):
+for test in (pockets, rims, depth_counts, chosen_side, outlines, slanted_edges, units, speed):
     test(rng)
 print("bodies:", "all checks passed" if T.bad == 0 else f"{T.bad} failed")
 sys.exit(1 if T.bad else 0)

@@ -44,7 +44,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 21; }
+ON_API int on_core_version(void) { return 22; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -1034,6 +1034,12 @@ ON_API int on_bodies_sides(const on_plates* plates, int* out_flags, double* out_
         *out_loop_counts++ = static_cast<int>(side.loops.size());
         for (const auto& loop : side.loops) { *out_loop_sizes++ = static_cast<int>(loop.size()); for (const Point3a& p : loop) out_xyz = std::copy(p.begin(), p.end(), out_xyz); }
     }
+    return 0;
+}
+
+ON_API int on_bodies_slants(const on_plates* plates, double* out_degrees) {
+    if (!plates || !out_degrees) return ON_ERR_INPUT;
+    for (const BodySide& side : plates->plates.sides) *out_degrees++ = side.slant;
     return 0;
 }
 
