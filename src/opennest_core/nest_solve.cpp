@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <exception>
 #include <condition_variable>
 #include <functional>
 #include <map>
@@ -86,8 +87,8 @@ on_nest_options default_options(int solver) {
     o.generations = 10; o.placement = 1; o.mutation = 10; o.population = 10; o.all_rotations = 1;
     o.rounds = 4000; o.starts = 1; o.compact = 1;
     o.threads = 2; o.layout_search = 1;
-    o.seconds = 10;
     o.margin = -1;
+    o.fewer_sheets = 1;
     return o;
 }
 
@@ -237,14 +238,35 @@ void NestJob::solve(const on_nest_options& options) {
     tell();
 }
 
-void NestJob::solve_once(const on_nest_options& o) {
+bool NestJob::few_parts_settings(const on_nest_options& o, FewPartsSettings& settings) const {
+    if (!o.fewer_sheets || o.order != 0 || !few_parts()) return false;
+    if (o.solver == ON_SOLVER_COLLISION && (o.fit == 1 || o.fit == 2)) return false;      // the user says how the sheets are filled
+    settings.search.seed = o.seed;
+    settings.rotations = turns_of(o);
+    settings.solid_parts = o.use_holes == 0;
+    try {
+        const Engines engine = constructive_engine();
+        settings.nc_solve = reinterpret_cast<const void*>(engine.nc_solve);
+        settings.nc_cancel = engine.nc_cancel;
+    } catch (const std::runtime_error&) {}                   // without that library its own filler has to do
+    return true;
+}
+
+void NestJob::solve_once(const on_nest_options& options) {
+    on_nest_options o = options;
+    const bool typed = o.seconds > 0;         // then the search after Constructive has to stay within it
+    if (!typed) o.seconds = 10;
     // nothing of a solve before
     engine_results.clear();
     flats.clear();
     runs.clear();
     verdict = {};
 
-    const bool no_order = o.order == 0;
+    FewPartsSettings few;
+    const bool search = few_parts_settings(o, few);
+    const auto seconds_since = [](std::chrono::steady_clock::time_point start) {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    };
     if (o.solver == ON_SOLVER_NFP) {
         on_nfp_settings s = exact_fit_settings(4, o.seed, o.use_holes != 0, o.order);
         s.rotations = turns_of(o) > 0 ? turns_of(o) : 4;
@@ -253,24 +275,57 @@ void NestJob::solve_once(const on_nest_options& o) {
         s.population = o.population;
         s.generations = std::max(1, o.generations);
         s.all_rotations = o.all_rotations;
-        s.tidy = o.tidy && no_order ? 3 : 0;         // the engine has the finish itself
+        s.tidy = o.tidy && o.order == 0 ? 3 : 0;     // the engine has the finish itself
         s.attempts = std::max(0, o.attempts);
-        solve_nfp(s, o.sheet_order != 0, o.time_limit);
+        const auto started = std::chrono::steady_clock::now();
+        const double limit = std::max(0.0, o.time_limit);
+        solve_nfp(s, o.sheet_order != 0, search ? SOLVER_SHARE * limit : limit);
+        if (!search || stop_requested) return;
+        // once, on the best of all attempts
+        if (limit > 0 && (few.search.seconds = limit - seconds_since(started)) < 0.05 * limit) return;
+        if (fewer_sheets(few) > 0) finish(o, turns_of(o));
         return;
     }
 
+    engine_results.resize(std::max(1, batches));
+    bool regrouped = false;
     for (int b = 0; b < std::max(1, batches) && !(stop_requested && b > 0); b++) {
         if (sheets_of_batch(b).empty() || std::none_of(groups.begin(), groups.end(), [b](const GroupEntry& g) { return g.batch == b; })) continue;
-        const auto started = std::chrono::steady_clock::now();
         const Verdict before = verdict;
-        if (o.solver == ON_SOLVER_COLLISION) run_collision(b, o); else run_constructive(b, o);
-        const std::chrono::duration<double> took = std::chrono::steady_clock::now() - started;
-        if (o.exact_fit && !stop_requested && !one_sheet(o) &&
-            exact_fit(b, exact_fit_settings(steps_of(o), o.seed, o.use_holes != 0, o.order), exact_fit_seconds(took.count())))
-            verdict = before;                        // that layout has no overlaps
+        const auto once = [&](double seconds) {
+            if (b < static_cast<int>(runs.size())) runs[b] = {};
+            on_nest_options own = o;
+            if (seconds > 0) own.seconds = seconds;
+            const auto started = std::chrono::steady_clock::now();
+            if (o.solver == ON_SOLVER_COLLISION) run_collision(b, own); else run_constructive(b, own);
+            if (o.exact_fit && !stop_requested && !one_sheet(o) &&
+                exact_fit(b, exact_fit_settings(steps_of(o), o.seed, o.use_holes != 0, o.order), exact_fit_seconds(seconds_since(started))))
+                verdict = before;                    // that layout has no overlaps
+            return engine_results[b].parts;
+        };
+        std::vector<Instance> parts;
+        if (!search) once(0);
+        else if (o.solver == ON_SOLVER_CONSTRUCTIVE) {
+            few.search.seconds = o.restarts > 0 || !typed ? 0 : std::max(1.0, o.seconds);
+            parts = solve_few_parts(b, once, few);
+        } else {
+            const std::vector<Instance> made = once(0);
+            if (verdict.overlaps > before.overlaps) continue;        // the search takes a layout without overlaps only
+            parts = solve_few_parts(b, [&](double) { return made; }, few);
+            if (better(value(b, parts), value(b, made))) verdict = before;
+        }
+        if (parts.empty()) continue;
+        regrouped = true;
+        int last = -1;
+        for (const Instance& i : parts) last = std::max(last, i.sheet);
+        engine_results[b].parts = std::move(parts);
+        engine_results[b].sheets_used = last + 1;
     }
     assemble();
+    finish(o, regrouped ? turns_of(o) : steps_of(o));       // the search turns a part to any angle it may have
+}
 
+void NestJob::finish(const on_nest_options& o, int rotations) {
     // the finish knows no "leave holes empty" and would put loose parts into them
     const bool holes = std::any_of(groups.begin(), groups.end(), [](const GroupEntry& g) { return g.rings.size() > 1; });
     if (!o.tidy || stop_requested || (holes && !o.use_holes)) return;
@@ -279,7 +334,7 @@ void NestJob::solve_once(const on_nest_options& o) {
     const int fill = tidy_fill(o.order, !one_sheet(o));
     t.fill = static_cast<TidyFill>((fill >> 1) & 3);
     t.free_sheets = (fill & 8) != 0;
-    tidy(t, steps_of(o));
+    tidy(t, rotations);
 }
 
 NestJob::Kept NestJob::kept_of(int batch) const {
