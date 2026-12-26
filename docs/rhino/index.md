@@ -15,6 +15,8 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter (or only Enter, then type
 
 ## What you can pick
 
+Anything else, such as solids with pockets, meshes or loose lines: run `OpenNestPrepare` first, see [Prepare](../components/prepare.md).
+
 | You pick | You get |
 | --- | --- |
 | Planar surface, SubD or extrusion | A part. Its trimmed inner loops are holes. |

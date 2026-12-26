@@ -38,7 +38,7 @@ Use it in place of [Geometry](geometry.md), with any solver for sheets. 4.1 is p
 ## Good to know
 
 - **A flat plate** is a closed solid with two parallel faces and holes that go through. Slanted edges are allowed, the larger outline is cut.
-- Bent plates, pockets, holes in the edge, open solids and meshes are left out with a message.
+- Bent plates, pockets, holes in the edge, open solids and meshes are left out with a message. [Prepare](prepare.md) takes them.
 - The [Rhino command](../rhino/index.md) does the same; there parts are numbered from 1, or have the name of their object.
 
 <div class="files" markdown>
