@@ -1,0 +1,154 @@
+"""Tests of the search for fewer sheets (on_nest_few_parts, on_nest_fewer_sheets).
+
+    python sheet_groups_test.py path/to/nfp_nest.so path/to/nest_constructive.so [--quick]
+
+Sheets of 300 x 200 are cut into a few parts each, the parts turned and mixed. The start has one part on every sheet.
+"""
+import math
+import random
+import sys
+
+import tidy_test as t
+from tidy_test import C, D, P, check, dbls, ints, lib, rect
+from shapely import affinity
+from shapely.geometry import LineString, Polygon
+from shapely.ops import split
+
+W, H = 300.0, 200.0
+FILL = C.cast(C.CDLL(sys.argv[2]).nc_solve, P)
+
+
+class Settings(C.Structure):
+    _fields_ = [(n, C.c_int) for n in ("struct_size", "seed", "rotations", "input_order")] + [("seconds", D), ("work", D), ("nc_solve", P)]
+
+
+def cut_parts(seed, sheets, steps):
+    """Parts of full sheets, cut by slanted lines; steps 0: turned by any angle, else by steps of 360 / steps."""
+    r, parts = random.Random(seed), []
+    for _ in range(sheets):
+        pieces = [Polygon(rect(W, H))]
+        while len(pieces) < 5:
+            big = max(pieces, key=lambda p: p.area)
+            pieces.remove(big)
+            c, long = big.centroid, max(zip(*[big.minimum_rotated_rectangle.exterior.coords[k:] for k in (0, 1)]), key=lambda e: math.dist(*e))
+            a = math.atan2(long[1][1] - long[0][1], long[1][0] - long[0][0]) + math.pi / 2 + r.uniform(-0.3, 0.3)
+            d = (900 * math.cos(a), 900 * math.sin(a))
+            pieces += split(big, LineString([(c.x - d[0], c.y - d[1]), (c.x + d[0], c.y + d[1])])).geoms
+        for p in pieces:
+            turned = affinity.rotate(p, 360 / steps * r.randrange(steps) if steps else r.uniform(0, 360), origin=(0, 0))
+            parts.append(list(affinity.scale(turned, 0.998, 0.998, origin="centroid").exterior.coords)[:-1])
+    r.shuffle(parts)
+    return parts
+
+
+class Job:
+    def __init__(self, parts, sheets, steps=0, together=None):
+        """One part on every sheet, by hand; parts without a sheet are left out. sheets: ring lists."""
+        self.parts, self.sheets, self.h = parts, sheets, P(lib.on_nest_create())
+        ring = lambda pts, dx=0.0: dbls([v for x, y in pts + pts[:1] for v in (x + dx, y, 0.0)])
+        for k, rings in enumerate(sheets):
+            flat = [v for r in rings for v in ring(r, 1000.0 * k)]
+            assert lib.on_nest_add_sheet(self.h, 0, len(rings), ints([len(r) + 1 for r in rings]), dbls(flat)) >= 0
+        for k, p in enumerate(parts):
+            assert lib.on_nest_add_group(self.h, 0, 1, ints([len(p) + 1]), ring(p), 1, steps, k) >= 0
+        flat = (P * 32)()
+        assert lib.on_nest_flatten(self.h, 0, flat) >= 0
+        n, at, on = len(parts), [], []
+        for k, p in enumerate(parts):
+            free, spot = Polygon(sheets[0][0], sheets[0][1:]), None
+            b = Polygon(p).bounds
+            for q in range(4 if steps else 72):
+                a = 2 * math.pi * q / (steps or 72)
+                m = affinity.rotate(Polygon(p), a, origin=(0, 0), use_radians=True)
+                b = m.bounds
+                for u, v in ((0.01, 0.01), (0.99, 0.01), (0.01, 0.99), (0.99, 0.99)):
+                    x, y = u * (W - b[2] + b[0]) - b[0], v * (H - b[3] + b[1]) - b[1]
+                    if spot is None and free.contains(affinity.translate(m, x, y)):
+                        first = affinity.rotate(Polygon(p), a, origin=(0, 0), use_radians=True)
+                        spot = (x, y, a)
+            on.append(k if spot and k < len(sheets) else -1)
+            at.append(spot or (0.0, 0.0, 0.0))
+        # the engines see a part from its first point
+        moved = []
+        for p, (x, y, a) in zip(parts, at):
+            fx, fy = p[0]
+            moved.append((x + math.cos(a) * fx - math.sin(a) * fy, y + math.sin(a) * fx + math.cos(a) * fy, a))
+        assert lib.on_nest_set_result(self.h, 0, dbls([m[0] for m in moved]), dbls([m[1] for m in moved]), dbls([m[2] for m in moved]),
+                                      ints(on), len(sheets)) >= 0
+        assert lib.on_nest_assemble(self.h) >= 0
+
+    def fewer(self, order=0, seed=1, fill=FILL, work=3e8):
+        return lib.on_nest_fewer_sheets(self.h, C.byref(Settings(C.sizeof(Settings), seed, 0, order, 0.0, work, fill)))
+
+    def result(self):
+        n = len(self.parts)
+        group, sheet, at, pairs = ints([0] * n), ints([0] * n), (t.Placement * n)(), ints([0] * (2 * len(self.sheets) + 2))
+        assert lib.on_nest_result(self.h, n, group, sheet, at) == n and lib.on_nest_result_sheets(self.h, len(self.sheets) + 1, pairs) >= 0
+        return [(g, pairs[2 * s + 1] if s >= 0 else -1, m.m00, m.m01, m.m10, m.m11, m.tx, m.ty) for g, s, m in zip(group, sheet, at)]
+
+    def problem(self, steps=0):
+        """What is wrong with the result, or an empty text."""
+        out, on = self.result(), {}
+        if sorted(r[0] for r in out) != list(range(len(self.parts))):
+            return "a part is missing or twice there"
+        for g, s, a, b, c, d, x, y in out:
+            if s < 0:
+                continue
+            p = affinity.affine_transform(Polygon(self.parts[g]), [a, b, c, d, x - 1000.0 * s, y])
+            if a * d - b * c < 0:
+                return "mirrored"
+            turn = math.atan2(c, a) * steps / (2 * math.pi)
+            if abs(turn - round(turn)) > 1e-7:
+                return "rotation limit"
+            if p.difference(Polygon(self.sheets[s][0], self.sheets[s][1:])).area > 1e-2:
+                return "outside of the sheet"
+            if any(p.intersection(q).area > 1e-2 for q in on.get(s, [])):
+                return "overlap"
+            on.setdefault(s, []).append(p)
+        return ""
+
+    def used(self):
+        return len({r[1] for r in self.result() if r[1] >= 0})
+
+    def left(self):
+        return sum(r[1] < 0 for r in self.result())
+
+
+def main():
+    quick, sheet = "--quick" in sys.argv, [rect(W, H)]
+    for steps in (0, 4, 2):
+        for seed in range(1, 3 if quick else 9):
+            for fill in (FILL, P()):
+                job = Job(cut_parts(seed, 3, steps), [sheet] * 15, steps)
+                before, left, few = job.used(), job.left(), lib.on_nest_few_parts(job.h, 0)
+                got = job.fewer(fill=fill)
+                text = job.problem(steps)
+                check(few == 1 and not text and got == before - job.used() + left - job.left() and job.left() == 0 and job.used() <= 5,
+                      f"3 full sheets, {steps or 'free'} turns, seed {seed}, {'two fillers' if fill else 'alone'}: {before} -> {job.used()} sheets {text}")
+    parts = cut_parts(5, 3, 0)
+    a, b = Job(parts, [sheet] * 15), Job(parts, [sheet] * 15)
+    a.fewer(), b.fewer()
+    check(a.result() == b.result(), "same seed, same layout")
+    job = Job(parts, [sheet] * 6)
+    left, got = job.left(), job.fewer()
+    check(left >= 9 and job.left() == 0 and not job.problem(), f"{left} parts left out of 6 sheets find a place, {job.used()} sheets")
+    holed = [rect(W, H), rect(40, 40, 130, 80)[::-1]]
+    job = Job([p for p in cut_parts(5, 6, 0) if Polygon(p).area < 13000], [holed] * 30)
+    before, got = job.used(), job.fewer()
+    check(got > 0 and not job.problem(), f"sheets with a hole: {before} -> {job.used()}")
+
+    def same(name, job, order=0):
+        before = job.result()
+        check(lib.on_nest_few_parts(job.h, order) == 0 and job.fewer(order) == 0 and job.result() == before, f"{name}: nothing happens")
+    same("order of the parts", Job(parts, [sheet] * 15), 2)
+    same("different sheets", Job(parts, [sheet] * 14 + [[rect(W + 10, H)]]))
+    same("many small parts", Job([rect(20 + k % 7, 15) for k in range(60)], [sheet] * 60))
+    job = Job(parts, [sheet] * 15)
+    before = job.result()
+    lib.on_nest_stop(job.h)
+    check(job.fewer() == 0 and job.result() == before, "after on_nest_stop nothing happens")
+    sys.exit(t.bad)
+
+
+if __name__ == "__main__":
+    main()

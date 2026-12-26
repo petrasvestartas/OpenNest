@@ -106,7 +106,7 @@ private:
     std::vector<TidyGroup> tidy_groups(int rotations) const;
     TidySheet tidy_sheet(int sheet, Point3 corner) const;
     TidyCopy tidy_copy(const Instance& i, Point3 corner) const;
-    bool few_parts(int batch) const;
+    bool few_parts(int batch, bool solved_already) const;
     void build_constructive(int batch, const std::vector<int>& on, const std::vector<int>& copies,
                             const on_constructive_settings& settings, on_constructive_batch& out);
     std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,

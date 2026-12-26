@@ -609,7 +609,7 @@ public:
             own.sheets.resize(now.sheets.size());
             if (waiting(own) < waiting(now)) now = std::move(own);
         }
-        filler_.share(0.8);                                          // the end is for the last sheet
+        filler_.share(0.9);                                          // the end is for the last sheet
         Layout top = now;                                            // the best with this number of sheets
         for (int idle = 0;; rounds++) {
             while (now.pool.empty()) {

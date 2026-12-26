@@ -1021,7 +1021,7 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
 
 // ---- parts of few per sheet ----------------------------------------------------------------------------
 
-bool NestJob::few_parts(int batch) const {
+bool NestJob::few_parts(int batch, bool solved_already) const {
     const std::vector<int> own = sheets_of_batch(batch);
     for (size_t k = 1; k < own.size(); k++) if (!same_sheet(own[0], own[k])) return false;
     if (own.size() < 2) return false;
@@ -1039,11 +1039,11 @@ bool NestJob::few_parts(int batch) const {
     for (const GroupEntry& g : groups) if (g.batch == batch) { parts += g.copies * area(g.rings); copies += g.copies; }
     const double stock = area(sheets[own[0]].rings);
     constexpr double MOST_PARTS = 20;             // per sheet's worth of area
-    return parts > stock && copies * stock <= MOST_PARTS * parts;
+    return (parts > stock || (solved_already && parts > 0)) && copies * stock <= MOST_PARTS * parts;
 }
 
 bool NestJob::few_parts() const {
-    for (int b = 0; b < std::max(1, batches); b++) if (few_parts(b)) return true;
+    for (int b = 0; b < std::max(1, batches); b++) if (few_parts(b, false)) return true;
     return false;
 }
 
@@ -1051,10 +1051,10 @@ int NestJob::fewer_sheets(GroupSearchSettings settings, int rotations, const voi
     settings.stopped = [this] { return static_cast<bool>(stop_requested); };
     const std::vector<TidyGroup> shapes = tidy_groups(rotations);
     int gained = 0, todo = 0;
-    for (int b = 0; b < std::max(1, batches); b++) todo += few_parts(b);
+    for (int b = 0; b < std::max(1, batches); b++) todo += few_parts(b, true);
     settings.seconds /= std::max(1, todo);
     for (int b = 0; b < std::max(1, batches) && !stop_requested; b++) {
-        if (!few_parts(b)) continue;
+        if (!few_parts(b, true)) continue;
         const std::vector<int> own = sheets_of_batch(b);
         const Point3 move = batch_move(b);
         std::vector<Point3> corner;               // of every sheet of the result that this batch has
