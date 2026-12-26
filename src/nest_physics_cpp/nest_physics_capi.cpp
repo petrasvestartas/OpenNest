@@ -2,6 +2,7 @@
 // CLI exe via solver/driver.hpp (sparrow's area overlap proxy).
 #include "solver/driver.hpp"
 #include "solver/contact_skin.hpp"
+#include "solver/sheet_map.hpp"
 #include "solver/bin_driver.hpp"
 #include "solver/group_fill.hpp"
 #include "solver/multi_sheet.hpp"
@@ -562,16 +563,6 @@ static std::vector<int> gap_search_kinds(const std::vector<std::pair<Part, usize
     return kind;
 }
 
-// Does `cand` overlap one of `others`? The gap searches walk over a fine grid, where neighbouring positions mostly clash
-// with the same part, so the one that clashed last (`last`) is asked first.
-static bool clashes(const Polygon& cand, const std::vector<Polygon>& others, usize& last) {
-    auto hits = [&](const Polygon& o) { return bbox_overlap(cand.bbox, o.bbox) && brute_overlap(cand, o); };
-    if (last < others.size() && hits(others[last])) return true;
-    for (usize i = 0; i < others.size(); ++i)
-        if (i != last && hits(others[i])) { last = i; return true; }
-    return false;
-}
-
 static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize>>& parts,
                             const std::vector<std::vector<Polygon>>& per_sheet_holes,
                             f32 sheet_w, f32 sheet_h, const SheetDims* dims = nullptr) {
@@ -609,13 +600,12 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
     for (int ts = 0; ts < ns; ++ts) {
         if (post_expired()) break;
         no_place_for_kind.assign(parts.size(), 0);
-        const std::vector<Polygon>* holes = holes_for(ts);
         // the TARGET sheet's own size (pulling a part forward must respect the sheet it lands on)
         auto [tw, th] = dims_for(dims, ts, sheet_w, sheet_h);
-        std::vector<Polygon> occ;                // parts already on the target sheet (grows as we add)
+        SheetMap occ(tw, th, holes_for(ts));   // keep-outs and parts already on the target sheet (grows as we add)
         for (int k = 0; k < N; ++k)
             if (P[k].sheet == ts && (usize)P[k].color_id < parts.size())
-                occ.push_back(parts[P[k].color_id].first.collision_shape->transform_clone(P[k].d_transf.compose()));
+                occ.add(parts[P[k].color_id].first.collision_shape->transform_clone(P[k].d_transf.compose()));
 
         for (int oi = 0; oi < N; ++oi) {
             if (post_expired()) break;
@@ -631,22 +621,23 @@ static void fill_sheet_gaps(Sheets& res, const std::vector<std::pair<Part, usize
                 f32 ang = sangles[r];
                 Polygon srot = sshape.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
                 if (srot.bbox.width() > tw + 1e-3f || srot.bbox.height() > th + 1e-3f) continue;
-                srot.surrogate.reset();          // the inner circles are not needed here
+                const std::vector<Circle> circles = SheetMap::circles_of(srot);
+                srot.surrogate.reset();          // not to be moved with every position
                 Polygon cand = srot;             // one buffer for all positions
-                usize last_part = 0, last_hole = 0;
                 f32 spanx = tw - srot.bbox.width(), spany = th - srot.bbox.height();
                 for (int iy = 0; iy <= G && !placed; ++iy)
                     for (int ix = 0; ix <= G && !placed; ++ix) {
                         f32 tx = -srot.bbox.x_min + (spanx > 0 ? spanx * (f32)ix / (f32)G : 0.0f);
                         f32 ty = -srot.bbox.y_min + (spany > 0 ? spany * (f32)iy / (f32)G : 0.0f);
+                        if (occ.surely_clashes(circles, tx, ty)) continue;
                         cand.transform_from(srot, AffineTransform::from_translation(tx, ty));
                         if (cand.bbox.x_min < -1e-3f || cand.bbox.y_min < -1e-3f ||
                             cand.bbox.x_max > tw + 1e-3f || cand.bbox.y_max > th + 1e-3f) continue;
-                        if (clashes(cand, occ, last_part) || (holes && clashes(cand, *holes, last_hole))) continue;
+                        if (occ.clashes(cand)) continue;
                         P[si].d_transf = RigidTransform(ang, tx, ty);   // commit: pull si onto sheet ts
                         P[si].verts = cand.vertices;
                         P[si].sheet = ts;
-                        occ.push_back(std::move(cand));
+                        occ.add(std::move(cand));
                         placed = true;
                     }
             }
@@ -690,10 +681,14 @@ static void place_leftovers(Sheets& res, const std::vector<std::pair<Part, usize
     if (const char* e = std::getenv("NP_GAP_GRID")) { int v = std::atoi(e); if (v > 0) G = v; }
     const int ns = std::max(res.n_sheets, 0);
     const int n_try = std::max(ns, max_sheets);
-    std::vector<std::vector<Polygon>> occ((usize)n_try);
+    std::vector<SheetMap> occ;                       // keep-outs and parts of each sheet
+    for (int ts = 0; ts < n_try; ++ts) {
+        auto [tw, th] = dims_for(dims, ts, sheet_w, sheet_h);
+        occ.emplace_back(tw, th, per_sheet_holes.empty() ? nullptr : &per_sheet_holes[std::min((usize)ts, per_sheet_holes.size() - 1)]);
+    }
     for (const auto& pl : P)
         if (pl.sheet >= 0 && pl.sheet < n_try && (usize)pl.color_id < parts.size())
-            occ[(usize)pl.sheet].push_back(parts[pl.color_id].first.collision_shape->transform_clone(pl.d_transf.compose()));
+            occ[(usize)pl.sheet].add(parts[pl.color_id].first.collision_shape->transform_clone(pl.d_transf.compose()));
     for (usize sc : left) {
         if (post_expired()) break;
         const Polygon& sshape = *parts[sc].first.collision_shape;
@@ -701,29 +696,27 @@ static void place_leftovers(Sheets& res, const std::vector<std::pair<Part, usize
         bool placed = false;
         for (int ts = 0; ts < n_try && !placed; ++ts) {
             if (g_cancel.load(std::memory_order_relaxed)) return;
-            const std::vector<Polygon>* holes = nullptr;
-            if (!per_sheet_holes.empty())
-                holes = &per_sheet_holes[(usize)ts < per_sheet_holes.size() ? (usize)ts : per_sheet_holes.size() - 1];
             auto [tw, th] = dims_for(dims, ts, sheet_w, sheet_h);
             for (usize r = 0; r < sangles.size() && !placed; ++r) {
                 const f32 ang = sangles[r];
                 Polygon srot = sshape.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
                 if (srot.bbox.width() > tw || srot.bbox.height() > th) continue;
-                srot.surrogate.reset();          // the inner circles are not needed here
+                const std::vector<Circle> circles = SheetMap::circles_of(srot);
+                srot.surrogate.reset();          // not to be moved with every position
                 Polygon cand = srot;             // one buffer for all positions
-                usize last_part = 0, last_hole = 0;
                 const f32 spanx = tw - srot.bbox.width(), spany = th - srot.bbox.height();
                 for (int iy = 0; iy <= G && !placed; ++iy)
                     for (int ix = 0; ix <= G && !placed; ++ix) {
                         const f32 tx = -srot.bbox.x_min + spanx * (f32)ix / (f32)G;
                         const f32 ty = -srot.bbox.y_min + spany * (f32)iy / (f32)G;
+                        if (occ[(usize)ts].surely_clashes(circles, tx, ty)) continue;
                         cand.transform_from(srot, AffineTransform::from_translation(tx, ty));
                         if (cand.bbox.x_min < 0.0f || cand.bbox.y_min < 0.0f || cand.bbox.x_max > tw || cand.bbox.y_max > th) continue;
-                        if (clashes(cand, occ[(usize)ts], last_part) || (holes && clashes(cand, *holes, last_hole))) continue;
+                        if (occ[(usize)ts].clashes(cand)) continue;
                         SheetPlacement np;
                         np.verts = cand.vertices; np.color_id = sc; np.sheet = ts; np.d_transf = RigidTransform(ang, tx, ty);
                         P.push_back(std::move(np));
-                        occ[(usize)ts].push_back(std::move(cand));
+                        occ[(usize)ts].add(std::move(cand));
                         if (ts + 1 > res.n_sheets) res.n_sheets = ts + 1;
                         placed = true;
                     }
@@ -864,6 +857,7 @@ static int np_nest_units(
             g_p_offered_area.store(0.0, std::memory_order_relaxed);
         }
         if (!params || part_count <= 0 || sheet_count <= 0) return 0;
+        struct EmptyStore { ~EmptyStore() { g_keepouts.clear(); } } empty_store;   // however this solve ends
 
         NpParams P = *params;
         const double t_entry = now_seconds();

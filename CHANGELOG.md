@@ -14,6 +14,10 @@ GitHub Releases. Each entry describes what the release actually changed.
   sheet with the largest rest and parts left out go where they fit on other sheets, and that sheet is closed up behind a straight cut. No layout
   needs more material than before. With a loose order parts only go to earlier sheets, with a strict order none changes its sheet.
   C API: `on_tidy_settings.reserved`, values 2, 4, 6 and 8 (core version 15).
+- OpenNestCollision looks for places in the gaps of earlier sheets faster and closes gaps at the end faster; the layouts stay the same.
+- OpenNestCollision prepares each sheet hole once per solve. Jobs on sheets with hundreds of holes take a fraction of the time, with the same
+  layouts.
+- OpenNestCollision prepares parts and sheet holes faster; the layouts stay the same.
 - OpenNest1 and OpenNest2 fill about one point more of the sheet in the same time (23 public jobs, 6 runs each; strips gain most, no sheet was
   saved). Not with the placements box and squeeze and not with a strict order of parts: there nothing changes. The same seed gives another layout
   than before.

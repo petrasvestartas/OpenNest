@@ -49,6 +49,7 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 | `solver/` | `neighbours` | decides most tried poses from flat arrays, before the quadtree is asked |
 | `solver/` | `optimizer` | first placement, worker pool, Relaxer, exploration and compression |
 | `solver/` | `driver`, `bin_driver`, `group_fill`, `multi_sheet` | one driver per Fit mode (see data flow) |
+| `solver/` | `sheet_map` | quick answer to "does this place clash" for the gap searches |
 | `solver/` | `contact_skin` | touching or overlapping: the tolerance of the final check |
 | `bench/` | `np_geom_test`, `np_speed_equiv_test`, `np_bench`, `np_prof` | tests and measuring tools, not part of the library |
 
