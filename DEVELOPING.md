@@ -221,6 +221,7 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 | What | Command |
 | --- | --- |
 | Shared core, for example box packing and inscribed circles | `python src/opennest_core/tests/core_test.py <nfp_nest>` |
+| All steps of a nest in one call | `python src/opennest_core/tests/solve_test.py <nfp_nest> <nest_physics> <nest_constructive>` |
 | Cut lines | `python src/opennest_core/tests/cut_lines_test.py <nfp_nest> [<nest_physics>]` |
 | Labels | `python src/opennest_core/tests/labels_test.py <nfp_nest>` |
 | Plug-in without Rhino, older callers and files | `python tools/plugin_test/plugin_test.py <nfp_nest> <nest_physics> <nest_constructive>` |
