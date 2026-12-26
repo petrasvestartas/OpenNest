@@ -283,6 +283,12 @@ struct CandidateList {
             auto cand = turnedCopy(*it->second, a, *part, false);
             if (add(cand) && !config.tryAllRotations) break;
         }
+        // The box says nothing about the holes of a sheet, and which 8 of many steps were tried depends on the gene.
+        // strictOrder passes the sheet for good when the part is refused here, so it asks for every step until one fits.
+        const int steps = part->rotationCount > 0 ? part->rotationCount : config.rotations;
+        if (!config.strictOrder || !found.empty() || steps <= grid.count) return;
+        for (float a : NfpWorker::computeFitSteps(*it->second, steps, {}, *sheet, {}, steps))
+            if (add(turnedCopy(*it->second, canonicalAngle(a, part->rotationCount), *part, false))) break;
     }
 };
 

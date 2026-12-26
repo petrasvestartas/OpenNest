@@ -282,6 +282,7 @@ def test_order_random():
             sheets[order] += len(used)
             line = [s for s in in_order(placed, ranks) if s >= 0]
             assert order != 2 or line == sorted(line), (k, line)
+            assert order != 2 or sorted(set(line)) == list(range(len(set(line)))), (k, line, "an empty sheet is passed")
     print(f"   sheets of 24 random jobs: off {sheets[0]}, loose {sheets[1]}, strict {sheets[2]}")
 
 

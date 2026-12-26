@@ -426,7 +426,7 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
         cfg.exactFit = NFP_HAS_OPTION(options, exactFit) && options->exactFit != 0 && params->mode != 0;
         const bool extended = (NFP_HAS_OPTION(options, extendedSearch) && options->extendedSearch != 0) ||
                               envNumber("NFP_X_EXTENDEDSEARCH", 0) != 0;
-        if (extended && params->mode != 0) {
+        if (extended && params->mode != 0 && !cfg.strictOrder) {      // strict: no certain gain (RESEARCH_NOTES.md)
             // each knob keeps a value given through its own NFP_X_ switch (benchmarks)
             if (!std::getenv("NFP_X_POLICYGENE")) cfg.policyGene = 2;
             if (!std::getenv("NFP_X_FITNESSHEIGHTWEIGHT")) cfg.fitnessRest = true;

@@ -8,6 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
+  of different sizes, one in seventy on equal sheets of which some have holes. In 2.110 too. The layouts of other jobs stay the same, except a few
+  with parts limited to more than 8 rotation steps.
 - OpenNestConstructive no longer takes minutes on sheets with a finely drawn round or curved edge, but two to three times as long as on a square sheet.
 - The tidy finish no longer takes seconds on such sheets, or on sheets with a finely drawn round hole.
 - Fixed: when the distance to the sheet edge was set to less than half the distance between parts, parts could lie over the corners or the narrow

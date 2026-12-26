@@ -35,7 +35,7 @@ compiles alone (target `nfp_capi_parts`), so the include order does not matter.
 | simplified search | `capi/stage_simplified_search.inc` | search on enclosing outlines, one placement on the given ones | `simplifiedSearch` |
 | search | `capi/search.inc` | rectangle packer or genetic search | always |
 
-The interfaces set `exactFit` and `thinOutlines`, and `extendedSearch` with the gravity placement unless the order is strict (`opennest_core/nest_job.cpp`); Tidy adds `tidy` and `blocks`.
+The interfaces set `exactFit` and `thinOutlines`, and `extendedSearch` with the gravity placement (`opennest_core/nest_job.cpp`; the engine leaves it out with a strict order); Tidy adds `tidy` and `blocks`.
 
 ### Placing one individual (`NfpWorker::placeParts`, `worker/place_parts.inc`)
 

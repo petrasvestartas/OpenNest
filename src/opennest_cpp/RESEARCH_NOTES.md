@@ -391,7 +391,7 @@ in turn, busy computer, processor time measured. Points of filled material, 95 %
 | squeeze placement | 18 | +2.14 | +0.58 to +3.89 | marques -5.0 | x1.00 |
 
 No sheet was saved or lost, the gain is a shorter last sheet or strip. Equal generations are equal processor time here. The core therefore sets
-the option with gravity (the default of the components) unless the order is strict. Not measured: hides4 and hides3 give no result with either
+the option with gravity (the default of the components); the engine leaves it out with a strict order. Not measured: hides4 and hides3 give no result with either
 search (over 40 minutes for one generation of hides4, over 15 for ten of hides3).
 
 The `rotations` job: 24 seeds 1.349 -> 1.360 sheets, -0.42 points (s.e. 0.59), 10 better, 10 worse; 24 more jobs of its kind -0.19 (0.32). The

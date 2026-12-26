@@ -70,7 +70,7 @@ def faults(lib, parts, sheets, r, over, limited):
             alone[i, s] = solve(lib, [dict(parts[i], qty=1)], [sheets[s]], 0, **dict(over, timeBudgetSecs=0))["rc"] > 0
         return alone[i, s]
 
-    now = 0
+    now = -1               # no sheet has a part yet
     for k, (i, s) in enumerate(zip(which, r["sheet"])):
         if s < 0:
             if not limited and any(takes(i, t) for t in range(now + 1, len(sheets))):
@@ -115,11 +115,12 @@ def job(rng, kind):
     """Random parts and sheets in millimetres."""
     curve = lambda r, n=40: [[r * math.cos(2 * math.pi * k / n), 0.6 * r * math.sin(2 * math.pi * k / n)] for k in range(n)]
     parts = []
+    plain = kind == "unequal sheets" and rng.random() < 0.4        # all rectangles: the rectangle packer, if the holes are too
     for _ in range(rng.randint(4, 11)):
         t = rng.random()
-        if kind == "rectangles":
+        if kind == "rectangles" or plain:
             p = dict(outer=rect(rng.randint(40, 420), rng.randint(40, 300)))
-        elif kind == "holes" and t < 0.3:
+        elif kind in ("holes", "unequal sheets") and t < 0.3:
             w, h = rng.uniform(180, 380), rng.uniform(180, 340)
             p = dict(outer=rect(w, h), holes=[[[30, 30], [30, h - 30], [w - 30, h - 30], [w - 30, 30]]])
         elif t < 0.4:
@@ -143,6 +144,11 @@ def job(rng, kind):
                             dict(outer=[[0, 0], [600, 0], [600, 300], [300, 500], [0, 500]])))
         elif kind == "holes" and rng.random() < 0.5:
             s = dict(s, holes=[[[300, 200], [300, 300], [420, 320], [420, 200]]])
+        elif kind == "unequal sheets":
+            w, h = rng.choice(((700, 500), (700, 500), (460, 330), (330, 460), (900, 300), (260, 200)))
+            s, x, y = dict(outer=rect(w, h)), 0.4 * w, 0.4 * h
+            if rng.random() < 0.6:
+                s["holes"] = [[[x, y], [x, y + 60], [x + 90, y + (60 if plain else 80)], [x + 90, y]]]
         sheets.append(s)
     return parts, sheets
 
@@ -164,7 +170,7 @@ def setting(rng, k):
     return over, options
 
 
-KINDS = ("rectangles", "concave", "holes", "mixed sheets")
+KINDS = ("rectangles", "concave", "holes", "mixed sheets", "unequal sheets")
 
 
 def check(ok, what):
@@ -196,6 +202,37 @@ def test_strict(lib, count):
                 left += r["sheet"].count(-1)
             check(not bad, f"strict, {kind}, {'m' if metres else 'mm'}: {count} jobs, {limited_runs} with a time limit, "
                            f"{left} parts left out" + "".join("\n        " + b for b in bad[:6]))
+
+
+def passed_sheets(lib, kind, numbers):
+    """Settings of the plug-in on sheets that are not alike. The searches that try every part as its box or at one
+    angle, and parts of which only 8 of their 12 angles were tried, passed sheets that take the part."""
+    bad = []
+    for k in numbers:
+        rng = random.Random(f"extended {kind} {k}")
+        parts, sheets = job(rng, kind)
+        pairs = rng.randint(0, 1)
+        over = dict(seed=k, spacing=rng.choice((0, 4)), rotations=rng.choice((1, 4, 8)), generations=4, compactionPasses=0)
+        options = dict(thinOutlines=1, exactFit=1, tidy=pairs, blocks=pairs)
+        r = solve(lib, parts, sheets, 2, options, **over)
+        bad += [f"job {k}: {f}" for f in faults(lib, parts, sheets, r, over, False)]
+        if solve(lib, parts, sheets, 2, dict(options, extendedSearch=1), **over) != r:
+            bad.append(f"job {k}: the extended search is not for a strict order")
+    check(not bad, f"no sheet passed that takes the part, {kind}: {len(numbers)} jobs" + "".join("\n        " + b for b in bad[:6]))
+
+
+def rare_steps(lib):
+    # beside the hole of the sheet the long part fits only as drawn or upside down; the others give many different angles
+    sheet = dict(outer=rect(400, 300), holes=[[[100, 60], [100, 280], [380, 280], [380, 60]]])
+    bad = []
+    for steps in (12, 24, 36):
+        for own in (0, steps):
+            for seed in range(3):
+                part = dict(outer=rect(380, 40), qty=1, rotations=own, holes=[[[5, 5], [5, 10], [10, 10], [10, 5]]])
+                r = solve(lib, [part] * 3, [sheet, dict(outer=rect(700, 700))], 2, dict(exactFit=1), seed=seed, rotations=steps, generations=1)
+                if r["sheet"][0] != 0:
+                    bad.append(f"{steps} steps, own {own}, seed {seed}: {r['sheet']}")
+    check(not bad, "a step that fits beside a sheet hole is found among 12 to 36" + "".join("\n        " + b for b in bad[:6]))
 
 
 def test_rules(lib):
@@ -306,6 +343,10 @@ def main():
     lib = load(a.lib)
     if not a.only_base:
         test_rules(lib)
+        rare_steps(lib)
+        few = 10 if a.quick else 150
+        passed_sheets(lib, "holes", [80, 124, 192, 211, 341, 344, 876, 1063, *range(few)])
+        passed_sheets(lib, "unequal sheets", [54, 141, 207, 320, 719, 1169, *range(few)])
         test_strict(lib, 8 if a.quick else 50)
     if a.base:
         test_base(lib, load(a.base), 6 if a.quick else 25)
