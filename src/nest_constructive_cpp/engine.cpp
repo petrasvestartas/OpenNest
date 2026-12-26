@@ -9,6 +9,7 @@
 #include "row_starts.hpp"
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -517,6 +518,50 @@ std::vector<Placement> verified_layout(const std::vector<Placement>& placed, con
 }
 }
 
+// Without a time limit the layout must not depend on the number of threads or on which of them is faster. Iterations read what
+// earlier ones found, so what they find is published in their order: the iteration in turn publishes at once, a later one that
+// runs beside it keeps its layouts until it is in turn. An odd iteration starts from the layouts before it and waits for them,
+// an even one starts from nothing and does not. With a time limit nobody waits.
+class Turns {
+public:
+    Turns(int count, bool in_order, const Stop& stop) : in_order_(in_order), count_(count), done_(in_order ? static_cast<std::size_t>(count) : 0, 0), stop_(stop) {}
+    // The next iteration to run, or -1. `free`: whether it may start before the earlier ones are done.
+    template<class Free> int next(const Free& free) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (!in_order_) return given_ < count_ ? given_++ : -1;
+        while (!stop_()) {
+            while (given_ < count_ && done_[given_] != 0) ++given_;
+            if (given_ == count_) return -1;
+            for (int i = given_; i < std::min(count_, given_ + 64); ++i)      // no thread is further ahead
+                if (done_[i] == 0 && (i == turn_ || free(i))) { done_[i] = 1; return i; }
+            changed_.wait_for(lock, std::chrono::milliseconds(20));
+        }
+        return -1;
+    }
+    // For `free`: whether iteration i is done and all before it.
+    bool after(int i) const { return i < turn_; }
+    bool in_turn(int i) { std::lock_guard<std::mutex> lock(mutex_); return !in_order_ || i == turn_; }
+    // Until iteration i is in turn or the solve is stopped.
+    void wait(int i) {
+        std::unique_lock<std::mutex> lock(mutex_);
+        while (in_order_ && i != turn_ && !stop_()) changed_.wait_for(lock, std::chrono::milliseconds(20));
+    }
+    void finish(int i) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!in_order_) return;
+        done_[i] = 2;
+        while (turn_ < count_ && done_[turn_] == 2) ++turn_;
+        changed_.notify_all();
+    }
+private:
+    std::mutex mutex_;
+    std::condition_variable changed_;
+    bool in_order_;
+    int count_, given_ = 0, turn_ = 0;
+    std::vector<char> done_;        // 0 open, 1 given to a thread, 2 done
+    const Stop& stop_;
+};
+
 Result solve(const Problem& problem, const Config& config, std::atomic<bool>& cancelled, const Watch& new_best) {
     const auto start = Clock::now();
     if (!(problem.width > 0) || !(problem.height > 0) || config.beam_width < 1 ||
@@ -583,7 +628,9 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
     std::size_t new_patterns=0;
     std::atomic<bool> combining{false};
     std::exception_ptr error;
-    std::atomic<int> next{0}, iterations{0};
+    std::atomic<int> iterations{0};
+    const bool in_order = !(config.time_limit > 0);
+    Turns turns(config.restarts, in_order, stop);
     std::atomic<int> tail_rebuilds{0}, retained_sheets{0};
     std::atomic<int> refill_added{0};
     const char* trace_env = std::getenv("NC_TRACE");
@@ -653,12 +700,40 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         }
         recombine(false);
     };
+    // What an iteration publishes: at once, or when it is its turn.
+    struct Findings {
+        Turns& turns;
+        int iteration;
+        const std::function<void(const State&)> layout, prefix;
+        std::vector<std::pair<State, bool>> waiting;
+        std::size_t kept = 0;
+        void add(const State& state, bool is_prefix) {
+            if (!waiting.empty() || !turns.in_turn(iteration)) {
+                waiting.emplace_back(state, is_prefix);
+                kept += state.placed.size() * sizeof(Placement) + sizeof(State);
+                if (kept < (std::size_t{1} << 27) && !turns.in_turn(iteration)) return;     // no more than 128 MB
+                turns.wait(iteration);
+                flush();
+                return;
+            }
+            (is_prefix ? prefix : layout)(state);
+        }
+        void flush() {
+            for (const auto& [state, is_prefix] : waiting) (is_prefix ? prefix : layout)(state);
+            waiting.clear();
+            kept = 0;
+        }
+        void end() { if (!waiting.empty()) { turns.wait(iteration); flush(); } turns.finish(iteration); }
+    };
     auto worker = [&] {
         try {
             while (!stop()) {
-                const int iteration = next.fetch_add(1);
-                if (iteration >= config.restarts || requested == 0) break;
+                const int iteration = requested == 0 ? -1 : turns.next([&](int i) { return i % 2 == 0 && !(config.priority_feedback > 0); });
+                if (iteration < 0) break;
                 iterations.fetch_add(1);
+                Findings findings{turns, iteration, publish, publish_prefix, {}};
+                const auto publish = [&](const State& state) { findings.add(state, false); };
+                const auto publish_prefix = [&](const State& state) { findings.add(state, true); };
                 Search search{problem, config, geometry, quantities, difficulty, requested, stop, publish,
                     std::mt19937_64(static_cast<std::uint64_t>(config.seed) + 0x9e3779b97f4a7c15ULL * iteration), iteration, {}};
                 if (config.priority_feedback > 0) { std::lock_guard<std::mutex> lock(best_mutex); search.blame = blame; }
@@ -752,6 +827,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                     if (a.part!=b.part || a.copy!=b.copy || a.sheet!=b.sheet || a.variant!=b.variant || a.x!=b.x || a.y!=b.y)
                         throw std::logic_error("modified retained sheet prefix");
                 }
+                findings.end();
             }
         } catch (...) {
             std::lock_guard<std::mutex> lock(error_mutex);
@@ -759,21 +835,31 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
             abort.store(true);
         }
     };
-    // The order of the parts is given: nothing of the search above keeps it, so it has its own.
+    // The order of the parts is given: nothing of the search above keeps it, so it has its own. In order an iteration starts
+    // from the best layout after the last but one before it, so two threads have work: of the even and of the odd iterations.
+    std::vector<Placement> best_after[2];
     auto ordered_worker = [&](int index) {
         try {
             detail::OrderedSearch search(problem, config, geometry, quantities, stop,
                 static_cast<std::uint64_t>(config.seed) * 0x9e3779b97f4a7c15ULL + 0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(index + 1));
             while (!stop()) {
-                const int iteration = next.fetch_add(1);
-                if (iteration >= config.restarts || requested == 0) break;
+                const int iteration = requested == 0 ? -1 : turns.next([&](int i) { return turns.after(i - 2); });
+                if (iteration < 0) break;
                 iterations.fetch_add(1);
                 std::vector<Placement> best;
-                { std::lock_guard<std::mutex> lock(best_mutex); best = incumbent.placed; }
+                {
+                    std::lock_guard<std::mutex> lock(best_mutex);
+                    best = in_order ? best_after[iteration % 2] : incumbent.placed;
+                }
+                if (in_order) search.reseed(static_cast<std::uint64_t>(config.seed) * 0x9e3779b97f4a7c15ULL +
+                                            0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(iteration + 1));
                 State state; state.used.assign(quantities.size(), 0);
                 state.placed = search.layout(iteration, best);
                 for (const auto& p : state.placed) ++state.used[p.part];
+                turns.wait(iteration);
                 publish(state);
+                if (in_order) { std::lock_guard<std::mutex> lock(best_mutex); best_after[iteration % 2] = incumbent.placed; }
+                turns.finish(iteration);
             }
         } catch (...) {
             std::lock_guard<std::mutex> lock(error_mutex);
@@ -823,15 +909,19 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         const long long unbounded = std::numeric_limits<long long>::max();
         const long long move_limit = config.layout_moves > 0 ? config.layout_moves :
             (config.time_limit > 0 ? unbounded : 100LL * requested);
-        const int searchers = std::max(1, std::min({config.workers, 32, static_cast<int>(hardware)}));
-        auto layout_worker = [&](int index) {
+        // Without a time limit the moves are divided among two searches, however many threads there are.
+        const int threads_here = std::max(1, std::min({config.workers, 32, static_cast<int>(hardware)}));
+        const int searchers = in_order ? 2 : threads_here;
+        Turns search_turns(searchers, in_order, stop);
+        auto layout_search = [&](int index) {
             try {
+                Findings findings{search_turns, index, publish, publish, {}};
                 const detail::LayoutSearch::Options options = layout_options(config, trace);
                 detail::LayoutSearch search(problem, config, geometry, quantities, stop,
                     [&](const std::vector<Placement>& placed) {
                         State state; state.placed = placed; state.used.assign(quantities.size(), 0);
                         for (const auto& p : placed) ++state.used[p.part];
-                        publish(state);
+                        findings.add(state, false);
                     },
                     static_cast<std::uint64_t>(config.seed) * 0x9e3779b97f4a7c15ULL + 0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(index + 1),
                     options);
@@ -875,14 +965,18 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                     index, c.moves, c.accepted, c.improved, c.queries, c.positions, c.memo_hits, c.certified, c.kicks,
                     c.pool_queries, c.pool_positions, c.pool_found, c.failed, c.published, c.rejected_invalid,
                     search.best_count(), requested, search.best_area(), search.best_objective());
+                findings.end();
             } catch (...) {
                 std::lock_guard<std::mutex> lock(error_mutex);
                 if (!error) error = std::current_exception();
                 abort.store(true);
             }
         };
-        for (int i = 1; i < searchers; ++i) threads.emplace_back(layout_worker, i);
-        layout_worker(0);
+        auto layout_worker = [&] {
+            for (int index; (index = search_turns.next([](int) { return true; })) >= 0;) layout_search(index);
+        };
+        for (int i = 1; i < std::min(searchers, threads_here); ++i) threads.emplace_back(layout_worker);
+        layout_worker();
         for (auto& thread : threads) thread.join();
         if (error) std::rethrow_exception(error);
     }

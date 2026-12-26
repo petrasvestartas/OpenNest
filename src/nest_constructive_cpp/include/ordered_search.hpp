@@ -34,6 +34,7 @@ public:
             for(int copy=0;copy<quantities[p];++copy)order_.push_back({static_cast<int>(p),copy});
         }
     }
+    void reseed(std::uint64_t seed) {rng_.seed(seed);}
     // One layout. best: the best one so far, empty at the start.
     std::vector<Placement> layout(int iteration,const std::vector<Placement>& best) {
         column_major_=iteration%2==0;
