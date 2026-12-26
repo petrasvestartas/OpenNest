@@ -3,6 +3,7 @@
 // Many equal parts are offered in regular rows (on_core::RegularRows), as many as a sheet takes in one block.
 
 #include "solve.h"
+#include "../../../opennest_core/layout_value.h"
 #include "../../../opennest_core/regular_rows.h"
 #include "../../../opennest_core/tidy_layout.h"
 #include <chrono>
@@ -169,35 +170,45 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
             hole_at += 2 * n;
         }
     }
-    // Parts left out, sheets, how far the parts reach on the last sheet, and the share of it up to a straight cut.
-    struct Rank {
-        int left = 0, sheets = 0;
-        double length = 0, share = 0;
-        double used() const { return sheets - 1 + share; }
-    };
+    // The value of a layout, and the sheets it uses, the last one up to the best straight cut.
+    struct Rank : on_core::LayoutValue { double used = 0; };
     std::vector<Extent> boxes;
-    const double* sheet_at = job.sheet_xy;
-    for (int s = 0; s < job.sheet_count; sheet_at += 2 * job.sheet_vertex_counts[s], s++) boxes.push_back(boxOf(sheet_at, job.sheet_vertex_counts[s]));
+    std::vector<double> areas;
+    {
+        const double *sheet_at = job.sheet_xy, *cut_at = job.sheet_hole_xy;
+        const int* cut_size = job.sheet_hole_vertex_counts;
+        for (int s = 0; s < job.sheet_count; sheet_at += 2 * job.sheet_vertex_counts[s], s++) {
+            boxes.push_back(boxOf(sheet_at, job.sheet_vertex_counts[s]));
+            areas.push_back(boxes[s].area);
+            for (int h = 0; job.sheet_hole_counts && h < job.sheet_hole_counts[s]; cut_at += 2 * *cut_size++, h++) areas[s] -= boxOf(cut_at, *cut_size).area;
+        }
+    }
     const auto rank = [&](const double* tx, const double* ty, const double* angle, const int* sheet) {
+        struct Load { double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300; };       // from the lowest corner of the box of the sheet
         Rank r;
-        int last = -1;
-        for (int k = 0; k < total; k++) { if (sheet[k] < 0) r.left++; last = std::max(last, sheet[k]); }
-        std::vector<char> used(static_cast<size_t>(std::max(0, last + 1)), 0);
-        double height = 0;
-        int k = 0;
-        for (int i = 0; i < job.part_count; i++)
+        std::vector<Load> loads(job.sheet_count);
+        for (int i = 0, k = 0; i < job.part_count; i++)
             for (int c = 0; c < job.part_quantities[i]; c++, k++) {
-                if (sheet[k] < 0) continue;
-                used[sheet[k]] = 1;
-                if (sheet[k] != last) continue;
+                if (sheet[k] < 0) { r.left++; continue; }
+                Load& on = loads[sheet[k]];
                 const double co = std::cos(angle[k] * kRad), si = std::sin(angle[k] * kRad);
                 for (size_t v = 0; v + 1 < outlines[i].size(); v += 2) {
-                    r.length = std::max(r.length, co * outlines[i][v] - si * outlines[i][v + 1] + tx[k]);
-                    height = std::max(height, si * outlines[i][v] + co * outlines[i][v + 1] + ty[k]);
+                    const double x = co * outlines[i][v] - si * outlines[i][v + 1] + tx[k], y = si * outlines[i][v] + co * outlines[i][v + 1] + ty[k];
+                    on.x0 = std::min(on.x0, x); on.x1 = std::max(on.x1, x);
+                    on.y0 = std::min(on.y0, y); on.y1 = std::max(on.y1, y);
                 }
             }
-        for (char u : used) r.sheets += u;
-        if (last >= 0) r.share = std::min(r.length / boxes[last].width, height / boxes[last].height);
+        double most = 0;
+        for (int s = 0; s < job.sheet_count; s++) {
+            if (loads[s].x1 < loads[s].x0) continue;
+            const double w = boxes[s].width, h = boxes[s].height;
+            const double free = std::max({0.0, loads[s].x0 / w, 1 - loads[s].x1 / w, loads[s].y0 / h, 1 - loads[s].y1 / h});
+            r.area += areas[s];
+            r.rest = std::max(r.rest, areas[s] * free);
+            most = std::max(most, free);
+            r.used += 1;
+        }
+        r.used -= most;
         return r;
     };
     Rank best = rank(out.tx, out.ty, out.angle, out.sheet_id);
@@ -243,11 +254,8 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
             }
         const Rank now = rank(bx.data(), by.data(), ba.data(), bs.data());
         last = now;
-        const bool better = now.left != best.left ? now.left < best.left
-                          : now.sheets != best.sheets ? now.sheets < best.sheets
-                          : rows ? now.share < best.share * (1.0 - 1e-9)
-                          : now.length <= best.length + 1e-6 * (1.0 + best.length);
-        if (!better) return;
+        // equal: the pairs, but not the rows
+        if (rows ? !on_core::better(now, best) : on_core::better(best, now)) return;
         best = now;
         rc = placed;
         k = 0;
@@ -277,7 +285,7 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
         if (job.part_quantities[i] < kMany || job.part_vertex_counts[i] > 400) continue;
         const Extent box = boxOf(outlines[i].data(), job.part_vertex_counts[i]);
         if (box.area > 0.999 * box.width * box.height) continue;
-        if (box.area * job.part_quantities[i] < kCover * boxes[0].area * std::min(1.0, usual.used())) continue;
+        if (box.area * job.part_quantities[i] < kCover * boxes[0].area * std::min(1.0, usual.used)) continue;
         countRows(job.part_vertex_counts[i]);
         repeats[i].emplace(outlines[i], own > 0 ? own : std::max(1, params->rotations), any_angle(i), params->spacing);
         if (repeats[i]->ok()) many++; else repeats[i].reset();
@@ -322,8 +330,8 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
             if (rows.blocks == 0) continue;
             last.reset();
             offer(rows, true);
-            if (last && last->left <= usual.left) least = std::min(least, last->used());
-            if (++tries == 2 && least > kBehind * usual.used()) return rc;
+            if (last && last->left <= usual.left) least = std::min(least, last->used);
+            if (++tries == 2 && least > kBehind * usual.used) return rc;
         }
     }
     return rc;

@@ -23,7 +23,7 @@ struct SheetEntry : Rings { int set; bool spare = false; };   // spare: only in 
 struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 
 struct Instance { int group, sheet; on_placement at; };
-struct LayoutValue;                    // attempts.h
+struct LayoutValue;                    // layout_value.h
 
 // A sheet of the result: position in its set, which set, and the batch that nests on it.
 struct SheetRef { int set, index, batch; };

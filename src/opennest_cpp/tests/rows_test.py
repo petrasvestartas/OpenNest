@@ -3,7 +3,7 @@
     python rows_test.py NFP_LIB
 
 Every layout is sound (no overlap, distance, sheet, rotation limits), the same seed gives the same one, and with blocks
-no part more is left out and no sheet more is needed than without. One job on a single sheet that the search alone does not reach.
+no part more is left out and no more sheet area is needed than without. One job on a single sheet that the search alone does not reach.
 """
 import ctypes as C
 import random
@@ -48,9 +48,10 @@ def main():
         gap = rng.choice((0, 0, 4))
         over = dict(seed=k, spacing=gap, sheetSpacing=rng.choice((gap / 2, gap)), rotations=rng.choice((1, 4, 8)))
         r, plain = run(parts, sheets, **over), run(parts, sheets, 0, **over)
+        area = lambda r: sum(max(x for x, _ in sheets[s]["outer"]) * max(y for _, y in sheets[s]["outer"]) - 7200 * ("holes" in sheets[s]) for s in {s for s in r["sheet"] if s >= 0})
         found = unsound(parts, sheets, r, over)
-        if (len(r["sheet"]) - r["rc"], used(r)) > (len(r["sheet"]) - plain["rc"], used(plain)):
-            found.append(f"{r['rc']} parts on {used(r)} sheets, without blocks {plain['rc']} on {used(plain)}")
+        if (len(r["sheet"]) - r["rc"], area(r)) > (len(r["sheet"]) - plain["rc"], area(plain)):
+            found.append(f"{r['rc']} parts on {used(r)} sheets ({area(r)}), without blocks {plain['rc']} on {used(plain)} ({area(plain)})")
         if run(parts, sheets, **over) != r:
             found.append("another layout for the same seed")
         if any(run(parts, sheets, 1, order, **over) != run(parts, sheets, 0, order, **over) for order in (1, 2)):
