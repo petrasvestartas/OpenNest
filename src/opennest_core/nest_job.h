@@ -67,7 +67,7 @@ public:
     TidyReport tidy(const TidySettings& settings, int rotations);
     // The search of sheet_groups.h on the result, batch by batch, where a sheet holds only a few parts. Returns the
     // sheets saved and the copies that found a place.
-    int fewer_sheets(GroupSearchSettings settings, int rotations, const void* nc_solve);
+    int fewer_sheets(GroupSearchSettings settings, int rotations, bool solid_parts, const void* nc_solve);
     bool few_parts() const;            // whether a batch is of that kind
 
     void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);

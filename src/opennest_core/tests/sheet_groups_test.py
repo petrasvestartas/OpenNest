@@ -19,7 +19,7 @@ FILL = C.cast(C.CDLL(sys.argv[2]).nc_solve, P)
 
 
 class Settings(C.Structure):
-    _fields_ = [(n, C.c_int) for n in ("struct_size", "seed", "rotations", "input_order")] + [("seconds", D), ("work", D), ("nc_solve", P)]
+    _fields_ = [(n, C.c_int) for n in ("struct_size", "seed", "rotations", "input_order", "solid_parts", "reserved")] + [("seconds", D), ("work", D), ("nc_solve", P)]
 
 
 def cut_parts(seed, sheets, steps):
@@ -78,7 +78,7 @@ class Job:
         assert lib.on_nest_assemble(self.h) >= 0
 
     def fewer(self, order=0, seed=1, fill=FILL, work=3e8):
-        return lib.on_nest_fewer_sheets(self.h, C.byref(Settings(C.sizeof(Settings), seed, 0, order, 0.0, work, fill)))
+        return lib.on_nest_fewer_sheets(self.h, C.byref(Settings(C.sizeof(Settings), seed, 0, order, 0, 0, 0.0, work, fill)))
 
     def result(self):
         n = len(self.parts)

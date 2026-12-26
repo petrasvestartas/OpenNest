@@ -894,7 +894,7 @@ ON_API int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings
         if (settings->input_order) return 0;
         GroupSearchSettings s;
         s.seed = settings->seed; s.seconds = settings->seconds; s.work = settings->work;
-        return job->fewer_sheets(s, settings->rotations, settings->nc_solve);
+        return job->fewer_sheets(s, settings->rotations, settings->solid_parts != 0, settings->nc_solve);
     });
 }
 

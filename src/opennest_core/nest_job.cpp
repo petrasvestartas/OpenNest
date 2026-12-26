@@ -1038,7 +1038,7 @@ bool NestJob::few_parts(int batch, bool solved_already) const {
     int copies = 0;
     for (const GroupEntry& g : groups) if (g.batch == batch) { parts += g.copies * area(g.rings); copies += g.copies; }
     const double stock = area(sheets[own[0]].rings);
-    constexpr double MOST_PARTS = 20;             // per sheet's worth of area
+    constexpr double MOST_PARTS = 12;             // per sheet's worth of area; with more the solvers are as good or better
     return (parts > stock || (solved_already && parts > 0)) && copies * stock <= MOST_PARTS * parts;
 }
 
@@ -1047,9 +1047,10 @@ bool NestJob::few_parts() const {
     return false;
 }
 
-int NestJob::fewer_sheets(GroupSearchSettings settings, int rotations, const void* nc_solve) {
+int NestJob::fewer_sheets(GroupSearchSettings settings, int rotations, bool solid_parts, const void* nc_solve) {
     settings.stopped = [this] { return static_cast<bool>(stop_requested); };
-    const std::vector<TidyGroup> shapes = tidy_groups(rotations);
+    std::vector<TidyGroup> shapes = tidy_groups(rotations);
+    if (solid_parts) for (TidyGroup& g : shapes) g.rings.resize(1);
     int gained = 0, todo = 0;
     for (int b = 0; b < std::max(1, batches); b++) todo += few_parts(b, true);
     settings.seconds /= std::max(1, todo);
