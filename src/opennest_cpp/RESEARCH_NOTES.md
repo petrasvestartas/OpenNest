@@ -448,5 +448,11 @@ two of three seeds. At equal generations a job takes two to four times as long.
 
 - The density of the endless repeat says little about a sheet: stool legs 92 % in the plane, 64 % on the sheet, lost at the slanted ends.
 - Each kind of offer was the best one on some job. The tidy finish made no layout longer.
-- The sizes 7 and 4 tenths, tried first, were replaced after looking at these same jobs: measure on other jobs before trusting the mean.
+- The sizes 7 and 4 tenths, tried first, were replaced after looking at these same jobs. So 12 fresh jobs (other shapes, sheets, distances; 36 to
+  100 equal parts), 5 seeds, against 2.111 with about the same processor time or more: +4.8 points [2.8, 7.1], 51 of 60 runs better, 4 worse,
+  one sheet instead of two on one job. No gain on long wedges (-0.5, worst run -2.3) and drops (+0.1).
+- 24 development and 9 few-parts jobs, 5 seeds, the same generations: no job worse, 145 of 165 layouts the same, bins_trousers 3 sheets instead of
+  4, stool_x10 +6.0. Nine jobs have rows and take 2 to 5 times as long. Give 2.111 that time as well and six of the nine are
+  better without rows: swim -1.8, bins_swim -1.2, shirts -0.8, trousers -0.7, three_sheet_sizes -0.6 (4 seeds), shapes1 -0.1. bins_trousers (+13.8) and stool_x10 (+5.2) stay. Few copies per
+  part, curved: the eight searches are better spent on the usual one there. Open: leave the later offers out where the first ones are far behind.
 - Not done: sheets of other shapes or with holes, a given order, parts in the holes of parts that lie in rows, rows in Constructive.

@@ -9,7 +9,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 
 ## [Unreleased]
 - OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more, rectangular sheets), alone or with a half
-  turn between two copies, and keeps them only where the layout gets better. Not with a given order of parts. Such jobs take two to four times as long.
+  turn between two copies, and keeps them only where the layout gets better. Not with a given order of parts. Such jobs take two to five times as long.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
