@@ -14,7 +14,7 @@ namespace on_core {
 // after that time. It adds what it did to `work`.
 using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& pool, int seed, double seconds, double& work)>;
 
-constexpr double GROUP_WORK = 2e9;
+constexpr double GROUP_WORK = 5e9;
 constexpr double SOLVER_SHARE = 0.25;    // of a time limit, for the solve before the search
 
 struct GroupSearchSettings {
