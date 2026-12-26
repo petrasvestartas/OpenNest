@@ -15,7 +15,7 @@ namespace on_core {
 using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& pool, int seed, double seconds, double& work)>;
 
 constexpr double GROUP_WORK = 5e9;
-constexpr double SOLVER_SHARE = 0.5;    // of a time limit, for the solve before the search
+constexpr double SOLVER_SHARE = 0.25;    // of a time limit, for the solve before the search
 
 struct GroupSearchSettings {
     double work = 0;         // the end of the search: geometry work, about the number of edge pairs looked at; 0 = GROUP_WORK
