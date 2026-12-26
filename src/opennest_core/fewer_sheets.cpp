@@ -72,27 +72,17 @@ std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, c
 std::vector<Instance> NestJob::solve_few_parts(int batch, const CompleteSolve& solve, FewPartsSettings settings) {
     const auto start = std::chrono::steady_clock::now();
     const double all = settings.search.seconds;
-    double fitness = 0;
-    const auto attempt = [&](const Attempt& a, int, const std::vector<Instance>& best) -> std::optional<Solved> {
-        if (a.solver == 0) {
-            Solved first = solve(few_parts(batch, false) ? SOLVER_SHARE * all : all, all);
-            fitness = first.fitness;
-            return first;
-        }
-        if (stop_requested || !few_parts(batch, true)) return std::nullopt;
-        if (all > 0) {
-            settings.search.seconds = all - std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-            if (settings.search.seconds < 0.05 * all) return std::nullopt;
-        }
-        return Solved{regroup(batch, best, settings), fitness};
-    };
-    const int seed = settings.search.seed;
-    return best_attempt({{seed}, {seed, SheetOrder::as_best, 1}}, attempt,
-                        [&](const std::vector<Instance>& parts) {
-                            std::vector<const SheetEntry*> own;
-                            for (int s : sheets_of_batch(batch)) own.push_back(&sheets[s]);
-                            return layout_value(parts, groups, own, batch_move(batch));
-                        }).parts;
+    std::vector<Instance> first = solve(few_parts(batch, false) ? SOLVER_SHARE * all : all);
+    if (stop_requested || !few_parts(batch, true)) return first;
+    if (all > 0) {
+        settings.search.seconds = all - std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        if (settings.search.seconds < 0.05 * all) return first;
+    }
+    std::vector<Instance> made = regroup(batch, first, settings);
+    std::vector<const SheetEntry*> own;
+    for (int s : sheets_of_batch(batch)) own.push_back(&sheets[s]);
+    const auto value = [&](const std::vector<Instance>& parts) { return layout_value(parts, groups, own, batch_move(batch)); };
+    return better(value(made), value(first)) ? made : first;
 }
 
 int NestJob::fewer_sheets(FewPartsSettings settings) {
@@ -111,7 +101,7 @@ int NestJob::fewer_sheets(FewPartsSettings settings) {
             given.push_back(instances[k]);
             if (given.back().sheet >= 0) given.back().sheet = used[given.back().sheet].index;
         }
-        const std::vector<Instance> made = solve_few_parts(b, [&](double, double) { return Solved{given}; }, settings);
+        const std::vector<Instance> made = solve_few_parts(b, [&](double) { return given; }, settings);
         std::set<int> had, has;
         for (const Instance& i : given) had.insert(i.sheet);
         for (const Instance& i : made) has.insert(i.sheet);
