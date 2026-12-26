@@ -162,11 +162,14 @@ def apply(struct, settings):
 
 
 def exact_fit(core, job, rotations, seed, spent, timed):
-    """The search of OpenNest2 when parts are left out or sheets could be saved: SolverSettings.ExactFit. It gets a tenth of
-    the time; with fixed work three generations instead, so that a run can be repeated."""
+    """The search of OpenNest2 when parts are left out or sheets could be saved, with the limit the engine itself gives it:
+    seconds of the clock up to core version 18, a fixed amount of work since 19. With fixed work the old one gets three
+    generations instead, so that a run can be repeated."""
     turns = 4 if rotations % 4 == 0 else 2 if rotations % 2 == 0 else 1
-    s = NfpSettings(C.sizeof(NfpSettings), turns, 1, seed, 10, 10, 20 if timed else 3, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)
-    return job.need(core.on_nest_exact_fit(job.h, 0, C.byref(s), D(max(0.25, min(3.0, 0.1 * spent)) if timed else 0.0)))
+    by_work = core.on_core_version() >= 19
+    s = NfpSettings(C.sizeof(NfpSettings), turns, 1, seed, 10, 10, 20 if timed or by_work else 3, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)
+    core.on_exact_fit_seconds.restype = D
+    return job.need(core.on_nest_exact_fit(job.h, 0, C.byref(s), D(core.on_exact_fit_seconds(D(spent)) if timed or by_work else 0.0)))
 
 
 def solve(libraries, job_doc, solver, seed, work=0, seconds=0.0, settings=None):
@@ -204,7 +207,9 @@ def solve(libraries, job_doc, solver, seed, work=0, seconds=0.0, settings=None):
         job.need(core.on_nest_set_result(job.h, 0, tx, ty, angle, sheet, used))
         turns = 0
         if s.fit_mode != 1:
-            info["exact_fit"] = exact_fit(core, job, s.num_rotations, seed, time.process_time() - start, timed)
+            before = time.process_time()
+            info["exact_fit"] = exact_fit(core, job, s.num_rotations, seed, before - start, timed)
+            info["exact_fit_cpu"] = round(time.process_time() - before, 3)
     else:
         tidy, engine = int(settings.pop("tidy", 1)), libs["constructive"]
         more_flags = int(settings.pop("flags_add", 0))
@@ -235,7 +240,9 @@ def solve(libraries, job_doc, solver, seed, work=0, seconds=0.0, settings=None):
             job.need(core.on_nest_set_run(job.h, 0, dbls([o.tx for o in out]), dbls([o.ty for o in out]), dbls([o.angle for o in out]),
                                           ints([o.sheet for o in out]), ints([o.mirrored for o in out])))
         info["runs"], turns = loops, rotations
-        info["exact_fit"] = exact_fit(core, job, rotations, seed, time.process_time() - start, timed)
+        before = time.process_time()
+        info["exact_fit"] = exact_fit(core, job, rotations, seed, before - start, timed)
+        info["exact_fit_cpu"] = round(time.process_time() - before, 3)
     job.need(core.on_nest_assemble(job.h))
     if tidy:
         t = Tidy(C.sizeof(Tidy), 0, 1, 14, 0.0, 0.0, 0.0, 0.0)
