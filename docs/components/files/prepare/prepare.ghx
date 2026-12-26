@@ -38,7 +38,7 @@
             <item name="Date" type_name="gh_date" type_code="8">639338799735193528</item>
             <item name="Description" type_name="gh_string" type_code="10"></item>
             <item name="KeepOpen" type_name="gh_bool" type_code="1">false</item>
-            <item name="Name" type_name="gh_string" type_code="10"></item>
+            <item name="Name" type_name="gh_string" type_code="10">prepare.ghx</item>
           </items>
           <chunks count="3">
             <chunk name="Revisions">
@@ -658,13 +658,13 @@
                     <item name="Name" type_name="gh_string" type_code="10">Prepare</item>
                     <item name="NickName" type_name="gh_string" type_code="10">Prepare</item>
                   </items>
-                  <chunks count="15">
+                  <chunks count="16">
                     <chunk name="Attributes">
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                          <X>220</X>
+                          <X>216</X>
                           <Y>184</Y>
-                          <W>165</W>
+                          <W>169</W>
                           <H>164</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
@@ -688,14 +688,14 @@
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>222</X>
+                              <X>218</X>
                               <Y>186</Y>
-                              <W>63</W>
-                              <H>26</H>
+                              <W>67</W>
+                              <H>22</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>255</X>
-                              <Y>199.3333</Y>
+                              <X>253</X>
+                              <Y>197.42857</Y>
                             </item>
                           </items>
                         </chunk>
@@ -717,14 +717,14 @@ Default: the side with pockets, else the biggest flat side. The preview shows it
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>222</X>
-                              <Y>212</Y>
-                              <W>63</W>
-                              <H>27</H>
+                              <X>218</X>
+                              <Y>208</Y>
+                              <W>67</W>
+                              <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>255</X>
-                              <Y>226</Y>
+                              <X>253</X>
+                              <Y>220.28572</Y>
                             </item>
                           </items>
                         </chunk>
@@ -744,14 +744,14 @@ Default: the side with pockets, else the biggest flat side. The preview shows it
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>222</X>
-                              <Y>239</Y>
-                              <W>63</W>
-                              <H>27</H>
+                              <X>218</X>
+                              <Y>231</Y>
+                              <W>67</W>
+                              <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>255</X>
-                              <Y>252.6667</Y>
+                              <X>253</X>
+                              <Y>243.14287</Y>
                             </item>
                           </items>
                         </chunk>
@@ -791,14 +791,14 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>222</X>
-                              <Y>266</Y>
-                              <W>63</W>
-                              <H>26</H>
+                              <X>218</X>
+                              <Y>254</Y>
+                              <W>67</W>
+                              <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>255</X>
-                              <Y>279.3333</Y>
+                              <X>253</X>
+                              <Y>266</Y>
                             </item>
                           </items>
                         </chunk>
@@ -837,14 +837,14 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>222</X>
-                              <Y>292</Y>
-                              <W>63</W>
-                              <H>27</H>
+                              <X>218</X>
+                              <Y>277</Y>
+                              <W>67</W>
+                              <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>255</X>
-                              <Y>306</Y>
+                              <X>253</X>
+                              <Y>288.85715</Y>
                             </item>
                           </items>
                         </chunk>
@@ -884,14 +884,14 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                         <chunk name="Attributes">
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>222</X>
-                              <Y>319</Y>
-                              <W>63</W>
-                              <H>26</H>
+                              <X>218</X>
+                              <Y>300</Y>
+                              <W>67</W>
+                              <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>255</X>
-                              <Y>332.6667</Y>
+                              <X>253</X>
+                              <Y>311.71426</Y>
                             </item>
                           </items>
                         </chunk>
@@ -909,6 +909,53 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                                 <chunk name="Item" index="0">
                                   <items count="1">
                                     <item name="number" type_name="gh_int32" type_code="3">0</item>
+                                  </items>
+                                </chunk>
+                              </chunks>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                      </chunks>
+                    </chunk>
+                    <chunk name="param_input" index="6">
+                      <items count="6">
+                        <item name="Description" type_name="gh_string" type_code="10">Drawings: False (default) = the frame of the paper with its title block, pointer lines and centre marks are left out; the report names them.
+True = they are sorted as parts and engravings like everything else.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">2b362ab6-7063-493d-ba03-63efccd3f261</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Keep Notes</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Keep Notes</item>
+                        <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                      </items>
+                      <chunks count="2">
+                        <chunk name="Attributes">
+                          <items count="2">
+                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                              <X>218</X>
+                              <Y>323</Y>
+                              <W>67</W>
+                              <H>23</H>
+                            </item>
+                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                              <X>253</X>
+                              <Y>334.5714</Y>
+                            </item>
+                          </items>
+                        </chunk>
+                        <chunk name="PersistentData">
+                          <items count="1">
+                            <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                          </items>
+                          <chunks count="1">
+                            <chunk name="Branch" index="0">
+                              <items count="2">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Item" index="0">
+                                  <items count="1">
+                                    <item name="boolean" type_name="gh_bool" type_code="1">false</item>
                                   </items>
                                 </chunk>
                               </chunks>

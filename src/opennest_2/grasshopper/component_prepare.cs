@@ -24,6 +24,9 @@ namespace opennest_2
         public override Guid ComponentGuid => new Guid("6d0c7a52-3f1e-4b8e-9a54-2f7be1c90d38");
         protected override System.Drawing.Bitmap Icon => Properties.Resources.prepare;
 
+        // Files saved before Keep Notes existed.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => AppendedInputs.Read(this, reader, base.Read);
+
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddGeometryParameter("Geometry", "Geometry", PrepareText.GEOMETRY, GH_ParamAccess.tree);
