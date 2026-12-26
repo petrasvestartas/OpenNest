@@ -37,7 +37,11 @@ PARTS = [([(0, 0), (40, 0), (40, 12), (12, 12), (12, 30), (0, 30)], [], 4),
 SHEETS = [(rect(150, 110, x, 20), [rect(20, 14, x + 60, 60)]) for x in (500, 700)]
 
 
-def solve(lib, seed):
+class Options(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks thinOutlines exactFit workLimit".split()]
+
+
+def solve(lib, seed, work=0):
     ints = lambda v: (C.c_int * max(1, len(v)))(*v)
     dbl = lambda v: (C.c_double * max(1, len(v)))(*v)
     size = lambda rings: ints([len(r) for r in rings])
@@ -50,10 +54,13 @@ def solve(lib, seed):
     sid, idx, ns, fit = ints([0] * n), ints([0] * n), C.c_int(), C.c_double()
     outer, holes = [o for o, *_ in PARTS], [h for _, hs, _ in PARTS for h in hs]
     souter, sholes = [o for o, _ in SHEETS], [h for _, hs in SHEETS for h in hs]
-    rc = lib.nfp_nest(len(PARTS), size(outer), xy(outer), ints([q for *_, q in PARTS]), ints([0] * len(PARTS)),
-                      ints([len(h) for _, h, _ in PARTS]), size(holes), xy(holes), len(SHEETS), size(souter),
-                      xy(souter), ints([len(h) for _, h in SHEETS]), size(sholes), xy(sholes), C.byref(p),
-                      tx, ty, ang, sid, idx, C.byref(ns), C.byref(fit))
+    options = Options(structSize=C.sizeof(Options), workLimit=work, blocks=work > 0, exactFit=work > 0)
+    if work:                                    # so many generations that only the work ends them; the clock would after a minute
+        p.generations, p.stagnationGens, p.timeBudgetSecs = 100000, -1, 60
+    rc = lib.nfp_nest_ex(len(PARTS), size(outer), xy(outer), ints([q for *_, q in PARTS]), ints([0] * len(PARTS)),
+                         ints([len(h) for _, h, _ in PARTS]), size(holes), xy(holes), len(SHEETS), size(souter),
+                         xy(souter), ints([len(h) for _, h in SHEETS]), size(sholes), xy(sholes), C.byref(p), C.byref(options),
+                         tx, ty, ang, sid, idx, C.byref(ns), C.byref(fit))
     assert rc >= 0, rc
     assert min(sid) >= 0, "a part was left out"
     return repr([(idx[k], sid[k], tx[k], ty[k], ang[k]) for k in range(n)])
@@ -63,21 +70,22 @@ def main():
     if len(sys.argv) > 2:                       # one thread count: the library reads it once
         lib = C.CDLL(sys.argv[1])
         for seed in SEEDS:
-            found = {solve(lib, seed) for _ in range(RUNS if os.environ["NFP_THREADS"] != "1" else 2)}
+            found = {solve(lib, seed, int(os.environ["WORK"])) for _ in range(RUNS if os.environ["NFP_THREADS"] != "1" else 2)}
             print(len(found), min(found))
         return 0
     bad = 0
-    for extended in (0, 1):                     # the classic search and NfpOptions.extendedSearch
+    # the classic search, NfpOptions.extendedSearch, and a search that NfpOptions.workLimit ends
+    for name, extended, work in (("classic", 0, 0), ("extended", 1, 0), ("limited", 0, 100)):
         first = {}
         for threads in (1, 2, 8):
             run = subprocess.run([sys.executable, __file__, sys.argv[1], "child"], stdout=subprocess.PIPE, text=True, check=True,
-                                 env={**os.environ, "NFP_THREADS": str(threads), "NFP_X_EXTENDEDSEARCH": str(extended)})
+                                 env={**os.environ, "NFP_THREADS": str(threads), "NFP_X_EXTENDEDSEARCH": str(extended), "WORK": str(work)})
             different = 0
             for seed, line in zip(SEEDS, run.stdout.splitlines(), strict=True):
                 count, layout = line.split(" ", 1)
                 different += count != "1" or first.setdefault(seed, layout) != layout
             bad += different
-            print(f"{'FAIL' if different else 'ok  '} {'extended' if extended else 'classic'} search, {threads} threads: "
+            print(f"{'FAIL' if different else 'ok  '} {name} search, {threads} threads: "
                   f"{different} of {len(SEEDS)} seeds not repeatable")
     return 1 if bad else 0
 

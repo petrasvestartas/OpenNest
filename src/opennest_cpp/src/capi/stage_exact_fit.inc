@@ -163,8 +163,8 @@ int exactFitSolve(const Job& job, const NfpParams* params, const NfpOptions* opt
     } generationsEnd;
     NfpParams usual = *params;
     if (params->timeBudgetSecs > 0) usual.timeBudgetSecs = 0.5 * params->timeBudgetSecs;
-    const auto started = std::chrono::steady_clock::now();
-    const auto rest = [&] { return params->timeBudgetSecs - std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
+    const double started = seconds();
+    const auto rest = [&] { return params->timeBudgetSecs - (seconds() - started); };
     int rc = solve(job, &usual, &inner, out);
     int total = 0, left = 0, points = 0, hole_rings = 0, hole_points = 0;
     const auto areaOf = [](const double* ring, int n) {

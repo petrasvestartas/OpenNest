@@ -146,7 +146,7 @@ public:
     void setWindow(NfpCache* w) { window = w; }
 
     bool has(const DbCacheKey& obj);
-    void insert(const DbCacheKey& obj, bool inner = false);
+    bool insert(const DbCacheKey& obj, bool inner = false);      // false: it was there already
     std::vector<std::shared_ptr<NFP>> find(const DbCacheKey& obj, bool inner = false);
 
 private:

@@ -31,8 +31,8 @@ int blocksSolve(const Job& job, const NfpParams* params, const NfpOptions* optio
     NfpOptions inner = fullOptions(options);
     inner.blocks = 0;
     inner.tidy = 0;
-    const auto started = std::chrono::steady_clock::now();
-    const auto spent = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
+    const double started = seconds();
+    const auto spent = [&] { return seconds() - started; };
     const bool timed = params->timeBudgetSecs > 0;
     const int rc_a = solve(job, params, &inner, out);
     if (rc_a < 0 || g_cancel.load()) return rc_a;

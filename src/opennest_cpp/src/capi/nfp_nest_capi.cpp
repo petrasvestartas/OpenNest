@@ -43,7 +43,8 @@ static_assert(offsetof(NfpOptions, tidy) == 20, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, blocks) == 24, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, thinOutlines) == 28, "NfpOptions layout changed");
 static_assert(offsetof(NfpOptions, exactFit) == 32, "NfpOptions layout changed");
-static_assert(sizeof(NfpOptions) == 36, "NfpOptions layout changed");
+static_assert(offsetof(NfpOptions, workLimit) == 36, "NfpOptions layout changed");
+static_assert(sizeof(NfpOptions) == 40, "NfpOptions layout changed");
 #endif
 
 // The solver behind nfp_nest_ex, in parts (one translation unit: other projects compile this file by name).
@@ -143,6 +144,18 @@ NFP_API int nfp_nest_ex(
         }
         ~Call() { g_depth--; }
     } call;
+    // with workLimit every limit inside the call is work, and the time of the caller only the end by the clock
+    struct Counted {
+        long long before = g_hardEnd;
+        ~Counted() { g_hardEnd = before; }
+    } counted;
+    NfpParams limited;
+    if (params && NFP_HAS_OPTION(options, workLimit) && options->workLimit > 0) {
+        limited = *params;
+        g_hardEnd = params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
+        limited.timeBudgetSecs = 1e-3 * options->workLimit;
+        params = &limited;
+    }
     return solve(Job{part_count, part_vertex_counts, part_xy, part_quantities, part_rotations, part_hole_counts,
                      part_hole_vertex_counts, part_hole_xy, sheet_count, sheet_vertex_counts, sheet_xy, sheet_hole_counts,
                      sheet_hole_vertex_counts, sheet_hole_xy},

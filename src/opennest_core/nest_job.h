@@ -75,7 +75,7 @@ public:
     // After set_result: when the batch has copies without a sheet, or uses more sheets than the area of its parts asks
     // for, the NFP engine nests it with these settings (its exact-fit searches included). That result replaces the
     // given one only with more copies placed or, with as many, fewer sheets. True when it was taken.
-    // seconds > 0: the search ends after that time. Not after stop().
+    // seconds > 0: a fixed amount of work ends the search, or that time. Not after stop().
     bool exact_fit(int batch, const on_nfp_settings& settings, double seconds);
     void assemble();
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
@@ -129,7 +129,7 @@ private:
                                    const std::vector<int>& part) const;
     void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset);
     // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
-    std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0);
+    std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0, int work = 0);
 
     std::vector<SheetEntry> sheets;
     std::vector<GroupEntry> groups;

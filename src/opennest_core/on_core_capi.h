@@ -318,8 +318,8 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
 // equal).
 // Returns 1 when it was taken, 0 when the given result stays, below 0 on an error. Costs nothing when nothing is
 // left out and the sheets are as few as the area allows.
-// seconds > 0: the search ends after that time (then the same seed need not give the same layout); 0: its generations
-// end it. on_nest_stop ends it at once, and after on_nest_stop it does not start.
+// seconds > 0: a fixed amount of work ends the search, about one to four seconds of one processor, so the same seed gives the
+// same layout; the clock ends it after `seconds` only on a job far larger than that. 0: its generations end it. on_nest_stop ends it at once, and after on_nest_stop it does not start.
 // The job holds, and the search keeps: the sheets of the batch with their holes, the rotation number of every group,
 // and with settings.input_order (1 loose, 2 strict) the order of the groups: give the order the other engine had. It
 // knows nothing of what only the other engine was told: priorities (np_nest_prio) and "one sheet only" (fit mode 1). A
@@ -485,7 +485,7 @@ ON_API int on_tidy_fill(int input_order, int free_sheets);
 // Settings for on_nest_exact_fit after a solver with so many rotation steps (0 = any angle): quarter or half turns, or none,
 // so that no part gets an angle it may not have. struct_size is set too.
 ON_API int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out);
-// The time for it when the solver took so many seconds: a tenth, between 0.25 and 3.
+// When the clock ends it, for a solver that took so many seconds: a tenth of them, at least 10. The work ends it before.
 ON_API double on_exact_fit_seconds(double solver_seconds);
 // Parameters of nc_solve (NcParams in nest_constructive.h) that hold for all runs of a batch. seconds: for all of them, at
 // least 1. restarts above 0: so many constructions per worker and no time limit; 0: the time is the only budget.

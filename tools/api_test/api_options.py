@@ -175,7 +175,7 @@ NO_OPTION = {
 NO_FIELD = {
     "NfpParams": {"spacing": "the outlines are grown instead", "sheetSpacing": "the same", "maxSheets": "see Sheets to use", "timeBudgetSecs": "see Time limit",
                   "edgeSamples": "fixed", "compactionPasses": "fixed"},
-    "NfpOptions": {"structSize": "size", "skipHoles": "see Fill holes", "tidy": "see Tidy", "blocks": "see Tidy", "exactFit": "see Exact fit"},
+    "NfpOptions": {"structSize": "size", "skipHoles": "see Fill holes", "tidy": "see Tidy", "blocks": "see Tidy", "exactFit": "see Exact fit", "workLimit": "of the search behind Exact fit, fixed"},
     "NpParams": {"spacing": "the engine ignores it", "iter_mode": "1 = rounds, 0 = seconds", "time_budget_secs": "see Time limit", "max_sheets": "see Sheets to use, 0 = 6",
                  "part_holes_mode": "see Fill holes"},
     "NcParams": {"struct_size": "size", "max_sheets": "the core sets it", "beam_width": "fixed at 8", "branch_parts": "fixed at 4", "position_limit": "fixed at 32", "flags": "see the options",
@@ -186,7 +186,7 @@ NO_FIELD = {
 # Fields of the C structs that the Python modules of compas_nest do not offer.
 NOT_BOUND = {
     "NfpParams": {"spacing": "the outlines are grown instead", "sheetSpacing": "the same", "rotationLimit": "no effect"},
-    "NfpOptions": {"structSize": "set by the module"},
+    "NfpOptions": {"structSize": "set by the module", "workLimit": "the core sets it"},
     "NpParams": {"spacing": "the engine ignores it"},
     "NcParams": {"struct_size": "set by the module", "scan_step": "the core sets it", "scale": "the core sets it"},
 }

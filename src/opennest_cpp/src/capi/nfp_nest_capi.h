@@ -151,6 +151,10 @@ typedef struct NfpOptions {
     // result is taken only with fewer parts left out or fewer sheets; otherwise the layout is the one without the
     // option. No part lies off the sheet for it: positions are moved back onto the sheet in full precision.
     int exactFit;
+    // Thousands of steps of work (default: 0 = off). > 0: the limits that timeBudgetSecs sets are counted in work instead of
+    // time, so that the same seed gives the same layout on every computer, however busy. A thousand steps take about a
+    // millisecond of one processor. timeBudgetSecs, if it is set, stays the end by the clock, for a job far larger than thought.
+    int workLimit;
 } NfpOptions;
 
 // nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`

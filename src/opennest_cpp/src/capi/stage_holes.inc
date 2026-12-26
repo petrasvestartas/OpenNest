@@ -38,8 +38,8 @@ bool pointInRing(const std::vector<double>& ring, double x, double y) {
 int holesSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
     constexpr double kRad = kRadPerDegree;
     struct Guard { Guard() { g_inHoles = true; } ~Guard() { g_inHoles = false; } } guard;
-    const auto started = std::chrono::steady_clock::now();
-    const auto spent = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); };
+    const double started = seconds();
+    const auto spent = [&] { return seconds() - started; };
     const bool timed = params->timeBudgetSecs > 0;
 
     // the parts of the caller

@@ -453,15 +453,11 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     // (high-vertex exact NFP) overran a 5 s budget by 10x+ and nfp_cancel() couldn't stop it.
     // The guard clears the deadline + abort flag on every return path.
     NfpWorker::Abort = g_cancel.load();    // a cancelled call stays cancelled in its further searches
-    if (params->timeBudgetSecs > 0) {
-        long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                            std::chrono::steady_clock::now().time_since_epoch()).count();
-        NfpWorker::DeadlineSteadyMs = now + static_cast<long long>(params->timeBudgetSecs * 1000.0);
-    } else {
-        NfpWorker::DeadlineSteadyMs = 0;
-    }
+    if (g_hardEnd >= 0) NfpWorker::DeadlineSteadyMs = g_hardEnd;       // the limit by work is not asked for within a layout
+    else NfpWorker::DeadlineSteadyMs = params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
+    NfpWorker::LayoutWork = g_hardEnd >= 0 ? static_cast<long long>(params->timeBudgetSecs * 1e6) : 0;
     struct DeadlineGuard {
-        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = 0; NfpWorker::Abort = g_cancel.load(); }
+        ~DeadlineGuard() { NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = 0; NfpWorker::Abort = g_cancel.load(); }
     } deadlineGuard;
 
     NfpWorker::profReset();
@@ -517,14 +513,12 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
         // and stagnation early-exit inside the seed loops (previously it ran a hard iteration count
         // that ignored --timeBudget and nfp_cancel()).
         int numSeeds = params->numSeeds > 0 ? params->numSeeds : 4;
-        auto tStart = std::chrono::steady_clock::now();
+        const double tStart = seconds();
         const double budget = params->timeBudgetSecs;
         auto shouldStop = [tStart, budget]() -> bool {
             if (g_cancel.load()) return true;
             if (budget > 0) {
-                double el = std::chrono::duration<double>(
-                    std::chrono::steady_clock::now() - tStart).count();
-                if (el >= budget) return true;
+                if (seconds() - tStart >= budget) return true;
             }
             return false;
         };
@@ -554,6 +548,7 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
                              && (std::getenv("NFP_FORCE_SERIAL") == nullptr);
     long long placeMsTotal = 0;
     auto t0 = std::chrono::steady_clock::now();
+    const double t0_limit = seconds();
 
     // Stagnation early-exit: once the best fitness has not improved for `stagnationGens`
     // generations AND every instance is placed, further generations only re-spend the budget.
@@ -582,8 +577,7 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
         for (long gen = 1; ; gen++) {
             if (g_cancel.load()) break;
             if (timed) {
-                double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-                if (el >= params->timeBudgetSecs) break;
+                if (seconds() - t0_limit >= params->timeBudgetSecs || NfpWorker::aborted()) break;
             }
             if ((!timed || g_generationsEnd) && gen > gens) break;
             ctx.NestIterateGeneration();
@@ -599,8 +593,7 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
         for (long step = 1; ; step++) {
             if (g_cancel.load()) break;
             if (timed) {
-                double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-                if (el >= params->timeBudgetSecs) break;
+                if (seconds() - t0_limit >= params->timeBudgetSecs || NfpWorker::aborted()) break;
             }
             if ((!timed || g_generationsEnd) && step > totalSteps) break;
             ctx.NestIterate(1);

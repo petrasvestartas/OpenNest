@@ -171,7 +171,7 @@ struct NfpParams {
            stagnationGens, exactVoids, smartRotations;
     double rotationTiltDeg;
 };
-struct NfpOptions { int structSize, inputOrder, simplifiedSearch, extendedSearch, skipHoles, tidy, blocks, thinOutlines, exactFit; };
+struct NfpOptions { int structSize, inputOrder, simplifiedSearch, extendedSearch, skipHoles, tidy, blocks, thinOutlines, exactFit, workLimit; };
 struct NpParams {
     int       num_rotations;
     double    spacing, simplify_tolerance;

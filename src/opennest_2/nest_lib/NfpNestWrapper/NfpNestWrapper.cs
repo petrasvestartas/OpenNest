@@ -60,6 +60,7 @@ namespace NfpNest
         public int blocks;             // two equal parts are also offered as one block; not with inputOrder
         public int thinOutlines;       // curves with fewer points, never smaller than the part
         public int exactFit;           // further searches for parts that fill a sheet exactly, when parts are left out
+        public int workLimit;          // thousands of steps of work instead of a time limit: the same layout on every computer
     }
 
     // P/Invoke into nfp_nest.dll (the C++ NFP/SvgNest GA nester). The DLL is copied next to

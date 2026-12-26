@@ -163,6 +163,7 @@ struct NfpOptions: int tidy
 struct NfpOptions: int blocks
 struct NfpOptions: int thinOutlines
 struct NfpOptions: int exactFit
+struct NfpOptions: int workLimit
 struct on_sampling: double step_angle
 struct on_sampling: double sagitta_fraction
 struct on_sampling: double chord_fraction_of_ring
