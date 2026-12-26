@@ -217,6 +217,7 @@ ON_API int on_pack_boxes(const double* bin, int n, const double* boxes, int tilt
 //   NFP engine:          add sheets and groups, on_nest_solve_nfp, read the result.
 //   Collision engine:    on_nest_flatten, np_nest, on_nest_set_result for every batch, on_nest_assemble.
 //   Constructive engine: on_nest_constructive, nc_solve, on_nest_place_constructive.
+//   All of them, with every step around the engine: on_nest_solve.
 // Rings are handed over as they are: xyz, closing point included. Only on_nest_stop, on_nest_progress and
 // on_nest_live may be called while another thread is solving.
 
@@ -386,6 +387,60 @@ ON_API int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, con
                                   on_placement* out_at);
 ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle,
                                 const int* sheet, const int* mirrored, int sheets_used);
+
+// ---- a whole solve -----------------------------------------------------------------------------------
+// Add sheets and groups, then one call does every step, with any of the solvers and for all batches (since version 17):
+//   on_nest_options o; o.struct_size = sizeof o; on_nest_options_default(ON_SOLVER_COLLISION, &o); on_nest_solve(job, &o);
+// Read the result with on_nest_result and on_nest_result_sheets.
+
+#define ON_SOLVER_NFP          0       // OpenNest1 and OpenNest2
+#define ON_SOLVER_COLLISION    1
+#define ON_SOLVER_CONSTRUCTIVE 2
+
+typedef struct on_nest_options {
+    int struct_size;         // sizeof(on_nest_options), required. Fields a shorter struct does not have keep their default
+    int solver;              // ON_SOLVER_...
+    int rotations;           // -1: steps of a full turn for groups without their own number: 4, and any angle with Collision. 0 = the solver
+                             // decides, and with Collision parts end at any angle. 1 = not turned
+    int order;               // 0: off. 1 loose: the groups by rank, gaps on earlier sheets may still be filled. 2 strict: no part
+                             // goes back to an earlier sheet. Not with Collision
+    int use_holes, tidy;     // 1, 1: bool. Small parts may lie in holes of others; loose parts are put where they touch most
+    int exact_fit;           // 1: bool. Collision, Constructive: also try the search of NFP when parts or sheets are left over
+    int seed;                // 1
+    int generations;         // 10. NFP
+    int placement;           // 1. NFP: 0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left
+    int mutation, population;    // 10, 10. NFP: percent, layouts per generation
+    int all_rotations;       // 1: bool. NFP: several angles are compared at every placement
+    int rounds;              // 4000. Collision, below 500 = a quick look
+    int starts, poles;       // 1, 0. Collision: runs with other seeds; inscribed circles per part, 0 = 48
+    int compact;             // 1. Collision: 0 off, 1 down and left, 2 in several directions
+    int fit;                 // 0. Collision: 0 fewest sheets, 1 one sheet, 2 all sheets at once, 3 group and fill
+    int threads;             // 2. Constructive
+    int mirror;              // 0: bool. Constructive: parts may be turned over
+    int layout_search;       // 1: bool. Constructive: most of the time goes into improving whole layouts
+    int restarts;            // 0. Constructive: 0 = until the seconds are over; N = so many constructions, no time limit
+    double seconds;          // 10. Constructive, at least 1, for every batch
+} on_nest_options;
+// Writes the defaults above. struct_size has to be set before; no more than that is written.
+ON_API int on_nest_options_default(int solver, on_nest_options* options);
+// Blocks until done or stopped by on_nest_stop, and may be called again, also with another solver. Every solver runs one nest
+// at a time in a process: Collision and Constructive use the search of NFP as well. Arrays of on_nest_flatten and
+// on_nest_constructive_run end with it. Returns the number of copies left out.
+ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
+// After on_nest_solve with Collision, which alone can leave some. overlaps: pairs of parts that still overlap.
+// demoted: parts taken off a sheet again, because they did not really fit there. The pointers may be null.
+ON_API int on_nest_verdict(on_nest* job, int* overlaps, int* demoted);
+
+// The engines of Collision and Constructive. The library nfp_nest finds them in nest_physics and nest_constructive in its own
+// folder, and nothing has to be set. A program that has them linked in, or elsewhere, gives them here, for the whole process.
+// Null = as before.
+typedef struct on_engines {
+    int struct_size;         // sizeof(on_engines), required
+    int reserved;            // 0
+    void* np_nest; void* np_cancel; void* np_last_quality;       // nest_physics_capi.h
+    void* nc_solve; void* nc_cancel; void* nc_last_error;        // nest_constructive.h
+} on_engines;
+ON_API int on_set_engines(const on_engines* engines);
 
 // ---- rules of a solve --------------------------------------------------------------------------------
 // What every interface has to decide the same way around the engines (since version 16).

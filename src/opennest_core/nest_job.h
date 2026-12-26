@@ -46,6 +46,11 @@ public:
     void add_sheet(SheetEntry sheet);
     void add_group(GroupEntry group);
 
+    // Every step of a nest, with any of the solvers, for all batches (nest_solve.cpp). Can be called again.
+    void solve(const on_nest_options& options);
+    struct Verdict { int overlaps = 0, demoted = 0; };    // np_last_quality, for all batches
+    Verdict verdict;
+
     int  solve_nfp(const on_nfp_settings& settings);
     void stop();
     bool progress(int& batch, int& attempt, long long& generation, double& fitness);
@@ -88,6 +93,12 @@ public:
     std::string error;
 
 private:
+    // One complete solve: engine, exact fit, result, finish. It leaves instances, used and verdict, and begins with nothing
+    // of the solve before, so solve() may run it several times and keep the best.
+    void solve_once(const on_nest_options& options);
+    void run_collision(int batch, const on_nest_options& options);
+    void run_constructive(int batch, const on_nest_options& options);
+
     struct NfpRun {                    // one batch as nfp_nest sees it
         std::vector<int> order;        // group of every engine part
         std::vector<int> sheets;       // sheets[] index of every engine sheet
@@ -117,10 +128,19 @@ private:
     double best_fitness = 0.0;
 
     std::atomic<bool> stop_requested{false};
-    std::mutex live_mutex;             // guards the four below
-    bool running = false;
+    std::mutex live_mutex;             // guards the five below
+    void (*cancel_engine)() = nullptr; // of the Collision or Constructive solve that runs
+    bool running = false;              // the NFP engine
     int live_batch = 0, live_attempt = 0;
     NfpRun live_run;
+
+    // While it lives, stop() cancels this engine, and never the solve of another job.
+    struct Running {
+        Running(NestJob& of, void (*cancel)()) : job(of) { set(cancel); }
+        ~Running() { set(nullptr); }
+        void set(void (*cancel)()) { std::lock_guard<std::mutex> lock(job.live_mutex); job.cancel_engine = cancel; }
+        NestJob& job;
+    };
 
     struct EngineResult { std::vector<Instance> parts; int sheets_used; bool given; };
     std::vector<EngineResult> engine_results;
@@ -141,6 +161,9 @@ private:
     int keep_run(int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored);
     std::vector<Runs> runs;
 };
+
+// The options every interface starts from.
+on_nest_options default_options(int solver);
 
 // Gives every branch with at least one group a batch number and every group its place within the batch.
 // Returns the number of batches, or 0 when there are fewer than two and one common nest is meant.

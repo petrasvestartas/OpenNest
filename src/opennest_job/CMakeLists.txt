@@ -29,7 +29,7 @@ set(ON_CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core)
 set(NFP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../opennest_cpp)
 set(ON_CORE_SOURCES ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp ${ON_CORE_DIR}/on_core_capi.cpp
     ${ON_CORE_DIR}/box_packing.cpp ${ON_CORE_DIR}/cut_lines.cpp ${ON_CORE_DIR}/inscribed_circle.cpp ${ON_CORE_DIR}/nest_job.cpp
-    ${ON_CORE_DIR}/nest_report.cpp ${ON_CORE_DIR}/plates.cpp ${ON_CORE_DIR}/oriented_box.cpp ${ON_CORE_DIR}/outline_simplify.cpp
+    ${ON_CORE_DIR}/engines.cpp ${ON_CORE_DIR}/nest_solve.cpp ${ON_CORE_DIR}/nest_report.cpp ${ON_CORE_DIR}/plates.cpp ${ON_CORE_DIR}/oriented_box.cpp ${ON_CORE_DIR}/outline_simplify.cpp
     ${ON_CORE_DIR}/part_labels.cpp ${ON_CORE_DIR}/quick_hull3.cpp ${ON_CORE_DIR}/sheet_layout.cpp ${ON_CORE_DIR}/tidy_layout.cpp
     ${ON_CORE_DIR}/nurbs_surface.cpp ${ON_CORE_DIR}/surface_develop.cpp ${ON_CORE_DIR}/unroll.cpp)
 set(NFP_SOURCES ${NFP_DIR}/src/capi/nfp_nest_capi.cpp ${NFP_DIR}/src/GeometryUtil.cpp
@@ -40,7 +40,7 @@ option(OPENNEST_JOB_STATIC "Link opennest_job statically (GCC/Clang)" OFF)
 
 add_executable(opennest_job opennest_job.cpp ${NEST_PHYSICS_DIR}/nest_physics_capi.cpp ${CLIPPER2_SOURCES} ${ON_CORE_SOURCES} ${NFP_SOURCES})
 target_include_directories(opennest_job PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NEST_PHYSICS_DIR} ${CLIPPER2_ROOT} ${ON_CORE_DIR})
-target_compile_definitions(opennest_job PRIVATE OPENNEST_JOB_VERSION="${OPENNEST_JOB_VERSION}")
+target_compile_definitions(opennest_job PRIVATE OPENNEST_JOB_VERSION="${OPENNEST_JOB_VERSION}" ON_LINKED_ENGINES)
 
 # Same optimisation as the shipped DLL: -O3 / /O2, NO fast-math and NO -march=native, so a binary built on
 # one machine runs on any x86-64 server and iteration-count results stay reproducible.

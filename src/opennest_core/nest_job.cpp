@@ -404,6 +404,7 @@ void NestJob::stop() {
     stop_requested = true;
     std::lock_guard<std::mutex> lock(live_mutex);
     if (running) nfp_cancel();   // never cancels a solve of another job
+    if (cancel_engine) cancel_engine();
 }
 
 bool NestJob::progress(int& batch, int& attempt, long long& generation, double& fitness) {

@@ -28,11 +28,10 @@ namespace OpenNestCore
             };
         }
 
-        // For nc_solve with these settings. seconds: for all runs of a batch. restarts: 0 = the time is the only budget.
-        public static Native.Parameters Constructive(CoreNative.ConstructiveSettings settings, double seconds, int seed, int threads, bool layoutSearch,
-                                                     int restarts = 0)
+        // For nc_solve with these settings. seconds: for all runs of a batch.
+        public static Native.Parameters Constructive(CoreNative.ConstructiveSettings settings, double seconds, int seed, int threads, bool layoutSearch)
         {
-            CoreNative.on_constructive_params(ref settings, seconds, seed, threads, layoutSearch ? 1 : 0, restarts, out Native.Parameters parameters);
+            CoreNative.on_constructive_params(ref settings, seconds, seed, threads, layoutSearch ? 1 : 0, 0, out Native.Parameters parameters);
             return parameters;
         }
 

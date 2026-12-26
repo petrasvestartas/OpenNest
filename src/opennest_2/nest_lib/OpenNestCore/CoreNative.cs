@@ -394,6 +394,30 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_pair_block(int ring_count, int[] ring_sizes, double[] xy, int rotations, double gap,
                                                int max_points, [Out] double[] out_xy, [Out] double[] out8);
+        // ---- a whole solve ----
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct NestOptions
+        {
+            public int struct_size, solver, rotations, order, use_holes, tidy, exact_fit, seed, generations, placement, mutation, population;
+            public int all_rotations, rounds, starts, poles, compact, fit, threads, mirror, layout_search, restarts;
+            public double seconds;
+        }
+
+        // For a program that does not have the libraries nest_physics and nest_constructive next to nfp_nest.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Engines { public int struct_size, reserved; public IntPtr np_nest, np_cancel, np_last_quality, nc_solve, nc_cancel, nc_last_error; }
+
+        // struct_size has to be set before.
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_options_default(int solver, ref NestOptions options);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_solve(JobHandle job, ref NestOptions options);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_verdict(JobHandle job, out int overlaps, out int demoted);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_set_engines(ref Engines engines);
+
         // ---- rules of a solve ----
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]

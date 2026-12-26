@@ -36,11 +36,10 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
-#include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -257,11 +256,6 @@ template <class F> inline F nfp_sym(const char* s) { return (F)load_symbol(nfp_l
 template <class F> inline F physics_sym(const char* s) {
     static const char* names[] = {"nest_physics.dll", "./nest_physics.dylib", "nest_physics.dylib",
                                   "./nest_physics.so", "nest_physics.so", nullptr};
-    return (F)load_symbol(names, s);
-}
-template <class F> inline F constructive_sym(const char* s) {
-    static const char* names[] = {"nest_constructive.dll", "./nest_constructive.dylib", "nest_constructive.dylib",
-                                  "./nest_constructive.so", "nest_constructive.so", nullptr};
     return (F)load_symbol(names, s);
 }
 
@@ -577,37 +571,11 @@ inline std::unique_ptr<live_handle> opennest_nfp::start(const nest_geo& geo, con
 namespace detail {
 
 struct on_placement { double m00, m01, m10, m11, tx, ty, tz; };
-struct on_nfp_settings {
-    int    struct_size, rotations, placement, seed, mutation, population, generations, attempts,
-           all_rotations, exact_nfp, use_holes, simplify, input_order, tidy;
-    double spacing, curve_tolerance, rotation_limit;
+struct on_nest_options {
+    int    struct_size, solver, rotations, order, use_holes, tidy, exact_fit, seed, generations, placement, mutation, population,
+           all_rotations, rounds, starts, poles, compact, fit, threads, mirror, layout_search, restarts;
+    double seconds;
 };
-struct on_flat {
-    int part_count, sheet_count;
-    const int* part_sizes; const double* part_xy; const int* part_rotations;
-    const int* sheet_sizes; const double* sheet_xy; const int* sheet_hole_counts;
-    const int* sheet_hole_sizes; const double* sheet_hole_xy;
-    const int* part_hole_counts; const int* part_hole_sizes; const double* part_hole_xy;
-};
-struct on_constructive_input {
-    int    point_count, ring_count, group_count, angle_count, sheet_limit, reserved;
-    double width, height;
-    const double* xy; const int* ring_starts; const int* ring_sizes; const int* ring_groups; const int* ring_holes;
-    const int* quantities; const int* mirrors;
-    const double* angles; const int* angle_starts; const int* angle_counts;
-};
-struct on_constructive_settings { int struct_size, rotations, mirror, use_holes, extra_angles, input_order; };
-struct on_constructive_batch { on_constructive_input input; int copy_count, reserved; double scan_step, scale; };
-struct on_tidy_settings { int struct_size, passes, pairs, reserved; double gap, edge_gap, tolerance, work; };
-struct NcParams {
-    int    struct_size, max_sheets, beam_width, branch_parts, position_limit, restarts, workers, seed, rotations, flags;
-    double time_limit, scan_step, scale;
-};
-struct NcPlacement { int part, copy, sheet, mirrored; double tx, ty, angle; };
-struct NcStats { int struct_size, placed, requested, sheets, iterations, cancelled; std::int64_t nfp_hits, nfp_misses; double elapsed; };
-
-using nc_solve_fn = int (*)(const double*, int, const int*, const int*, const int*, const int*, int, const int*, const int*, int,
-                            const double*, const int*, const int*, int, double, double, const NcParams*, NcPlacement*, int, NcStats*);
 
 // A nesting job of the OpenNest core, see on_nest_create in on_core_capi.h.
 class core_job {
@@ -708,51 +676,24 @@ public:
         return (int)parts_.size() - 1;
     }
     // Ends the running solve soon; it returns the best layout so far.
-    void stop() { stop_ = true; }
+    void stop() { const std::lock_guard<std::mutex> lock(mutex_); if (job_) job_->stop(); }
 
     nesting_result solve(solver engine) {
         using namespace detail;
-        stop_ = false;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
         if (engine == solver::collision && order != part_order::off) throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 16) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 17) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
-        const int turns = rotations >= 0 ? rotations : engine == solver::collision ? 0 : 4;
-        fill(job, turns);
-        int overlaps = 0;
-        std::atomic<bool> finishing{engine == solver::nfp};
-        watch stopper([&] {     // the engines clear a stop when they start, so it is repeated until the solve has ended
-            if (!stop_) return;
-            if (engine == solver::collision) physics_sym<nfp_cancel_fn>("np_cancel")();
-            if (engine == solver::constructive) constructive_sym<nfp_cancel_fn>("nc_cancel")();
-            if (finishing) job.stop();
-        });
-        if (engine == solver::nfp) {
-            on_nfp_settings s = search(turns > 0 ? turns : 4, tidy && order == part_order::off ? 3 : 0);
-            s.placement = placement; s.mutation = mutation; s.population = population;
-            s.generations = (std::max)(1, generations); s.all_rotations = all_rotations;
-            job.call("on_nest_solve_nfp", (const on_nfp_settings*)&s);
-        } else {
-            const auto started = std::chrono::steady_clock::now();
-            if (engine == solver::collision) overlaps = run_collision(job); else run_constructive(job, turns);
-            const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
-            finishing = true;
-            const int steps = turns > 0 ? turns : engine == solver::collision ? 0 : 8;
-            if (exact_fit && !stop_ && !(engine == solver::collision && fit == 1)) {
-                on_nfp_settings s{};
-                nfp_sym<int (*)(int, int, int, int, on_nfp_settings*)>("on_exact_fit_settings")(steps, seed, use_holes, (int)order, &s);
-                const double time = nfp_sym<double (*)(double)>("on_exact_fit_seconds")(took);
-                if (job.call("on_nest_exact_fit", 0, (const on_nfp_settings*)&s, time) == 1) overlaps = 0;
-            }
-            job.call("on_nest_assemble");
-            on_tidy_settings t{}; t.struct_size = (int)sizeof t; t.pairs = 1;
-            // free places are filled as the order allows it; free sheets for parts left out, but not when one sheet is to be filled
-            const bool one_sheet = engine == solver::collision && fit == 1;
-            t.reserved = nfp_sym<int (*)(int, int)>("on_tidy_fill")((int)order, !one_sheet);
-            const bool no_holes = std::all_of(parts_.begin(), parts_.end(), [](const shape& p) { return p.rings.size() == 1; });
-            if (tidy && !stop_ && (use_holes || no_holes)) job.call("on_nest_tidy", (const on_tidy_settings*)&t, steps, (void*)nullptr);
-        }
-        return read(job, overlaps);
+        const running now(*this, job);
+        fill(job, rotations >= 0 ? rotations : engine == solver::collision ? 0 : 4);
+        on_nest_options o{};
+        o.struct_size = (int)sizeof o; o.solver = (int)engine; o.rotations = rotations; o.order = (int)order; o.use_holes = use_holes;
+        o.tidy = tidy; o.exact_fit = exact_fit; o.seed = seed; o.generations = generations; o.placement = placement;
+        o.mutation = mutation; o.population = population; o.all_rotations = all_rotations; o.rounds = rounds; o.starts = starts;
+        o.poles = poles; o.compact = compact; o.fit = fit; o.threads = threads; o.mirror = mirror; o.layout_search = layout_search;
+        o.restarts = restarts; o.seconds = seconds;
+        job.call("on_nest_solve", (const on_nest_options*)&o);
+        return read(job);
     }
 
 private:
@@ -761,26 +702,15 @@ private:
     std::vector<std::vector<Ring>> sheets_, all_;     // all_: the sheets of the running solve
     std::vector<int> open_;                           // 1 = as many of this sheet as needed
     std::vector<int> used_, not_used_;                // those of all_ the solver gets, and those given that it does not
-    std::atomic<bool> stop_{false};
+    std::mutex mutex_;
+    const detail::core_job* job_ = nullptr;           // of the running solve, for stop()
 
-    // Calls `look` every 20 ms until it goes out of scope.
-    class watch {
-    public:
-        explicit watch(std::function<void()> look) : thread_([this, look] {
-            while (!done_) { look(); std::this_thread::sleep_for(std::chrono::milliseconds(20)); } }) {}
-        ~watch() { done_ = true; thread_.join(); }
-    private:
-        std::atomic<bool> done_{false};
-        std::thread thread_;
+    struct running {
+        running(nesting& of, const detail::core_job& job) : nest(of) { set(&job); }
+        ~running() { set(nullptr); }
+        void set(const detail::core_job* job) { const std::lock_guard<std::mutex> lock(nest.mutex_); nest.job_ = job; }
+        nesting& nest;
     };
-
-    detail::on_nfp_settings search(int steps, int tidy_mode) const {
-        detail::on_nfp_settings s{};
-        s.struct_size = (int)sizeof s; s.rotations = steps; s.placement = 1; s.seed = seed; s.mutation = 10; s.population = 10;
-        s.attempts = 1; s.all_rotations = 1; s.exact_nfp = 1; s.use_holes = use_holes; s.input_order = (int)order;
-        s.tidy = tidy_mode; s.rotation_limit = 360;
-        return s;
-    }
 
     // The sheets as given, then copies of those without a number.
     std::vector<std::vector<Ring>> all_sheets(double half, double edge) {
@@ -844,65 +774,15 @@ private:
         }
     }
 
-    // Returns the number of overlaps the solver could not remove.
-    int run_collision(const detail::core_job& job) const {
-        using namespace detail;
-        on_flat f{};
-        job.call("on_nest_flatten", 0, &f);
-        NpParams q{};
-        q.num_rotations = rotations > 0 ? rotations : 3600; q.seed = seed; q.n_starts = (std::max)(1, starts); q.iter_mode = 1;
-        q.iter_budget = (std::max)(1, rounds); q.max_sheets = f.sheet_count; q.part_holes_mode = use_holes;
-        q.pole_max = (std::max)(0, poles); q.final_compact = compact; q.fit_mode = fit;
-        const int n = f.part_count;
-        std::vector<double> tx(n), ty(n), angle(n);
-        std::vector<int> sheet(n);
-        int used = 0, overlaps = 0;
-        const int code = np_nest()(n, f.part_sizes, f.part_xy, f.part_rotations, f.sheet_count, f.sheet_sizes, f.sheet_xy,
-            f.sheet_hole_counts, f.sheet_hole_sizes, f.sheet_hole_xy, f.part_hole_counts, f.part_hole_sizes, f.part_hole_xy, &q,
-            tx.data(), ty.data(), angle.data(), sheet.data(), &used);
-        if (code != 0) throw std::runtime_error("The solver could not use the outlines (code " + std::to_string(code) + ").");
-        physics_sym<np_quality_fn>("np_last_quality")(&overlaps, nullptr, nullptr, nullptr, nullptr);
-        job.call("on_nest_set_result", 0, (const double*)tx.data(), (const double*)ty.data(), (const double*)angle.data(), (const int*)sheet.data(), used);
-        return overlaps;
-    }
-
-    void run_constructive(const detail::core_job& job, int turns) const {
-        using namespace detail;
-        on_constructive_settings s{};
-        s.struct_size = (int)sizeof s; s.rotations = turns > 0 ? turns : 8; s.mirror = mirror; s.use_holes = use_holes;
-        s.extra_angles = turns == 0; s.input_order = (int)order;
-        const auto nc_solve = constructive_sym<nc_solve_fn>("nc_solve");
-        NcParams all{};
-        nfp_sym<int (*)(const on_constructive_settings*, double, int, int, int, int, NcParams*)>("on_constructive_params")(&s, seconds, seed, threads, layout_search, restarts, &all);
-        double left = all.time_limit;   // for all runs; one that ends early leaves its time to the others
-        do {
-            on_constructive_batch run{};
-            job.call("on_nest_constructive_run", 0, (const on_constructive_settings*)&s, &run);
-            if (run.copy_count == 0) return;
-            const on_constructive_input& in = run.input;
-            NcParams p = all;
-            nfp_sym<int (*)(const on_constructive_batch*, double, NcParams*)>("on_constructive_run_params")(&run, left, &p);
-            std::vector<NcPlacement> at(run.copy_count);
-            NcStats stats{}; stats.struct_size = (int)sizeof stats;
-            if (nc_solve(in.xy, in.point_count, in.ring_starts, in.ring_sizes, in.ring_groups, in.ring_holes, in.ring_count, in.quantities,
-                         in.mirrors, in.group_count, in.angles, in.angle_starts, in.angle_counts, in.angle_count, in.width, in.height,
-                         &p, at.data(), run.copy_count, &stats) < 0)
-                throw std::runtime_error(constructive_sym<const char* (*)()>("nc_last_error")());
-            left = (std::max)(0.1, left - stats.elapsed);
-            std::vector<double> tx, ty, angle; std::vector<int> sheet, mirrored;
-            for (const NcPlacement& a : at) { tx.push_back(a.tx); ty.push_back(a.ty); angle.push_back(a.angle); sheet.push_back(a.sheet); mirrored.push_back(a.mirrored); }
-            job.call("on_nest_set_run", 0, (const double*)tx.data(), (const double*)ty.data(), (const double*)angle.data(), (const int*)sheet.data(), (const int*)mirrored.data());
-        } while (!stop_);
-    }
-
-    nesting_result read(const detail::core_job& job, int overlaps) const {
+    nesting_result read(const detail::core_job& job) const {
         int count = 0;
         for (const shape& p : parts_) count += p.copies;
         std::vector<int> part(count), sheet(count), sheets(2 * used_.size()), copies(parts_.size());
         std::vector<detail::on_placement> at(count);
         job.call("on_nest_result", count, part.data(), sheet.data(), at.data());
         job.call("on_nest_result_sheets", (int)used_.size(), sheets.data());       // pairs: sheet set, position in the set
-        nesting_result out; out.overlaps = overlaps; out.not_used = not_used_;
+        nesting_result out; out.not_used = not_used_;
+        job.call("on_nest_verdict", &out.overlaps, (int*)nullptr);
         for (int i = 0; i < count; ++i) {
             nested_part p;
             p.part = part[i]; p.copy = copies[part[i]]++; p.sheet = sheet[i] < 0 ? -1 : used_[sheets[2 * sheet[i] + 1]];
