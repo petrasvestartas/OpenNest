@@ -585,12 +585,18 @@ class GroupSearch {
 public:
     GroupSearch(Filler& filler, int seed, const SheetFill& other) : filler_(filler), other_(other), random_(static_cast<std::uint64_t>(seed) * 0x9e3779b97f4a7c15ULL + 1) {}
 
-    // A layout on fewer sheets than `given`, or `given` itself.
-    std::vector<std::vector<Pose>> run(std::vector<std::vector<Pose>> given, int least, int& rounds) {
-        std::vector<std::vector<Pose>> best = given;
-        Layout now;
-        for (auto& s : given) now.sheets.push_back(sheet(std::move(s)));
-        drop(now);
+    struct Sheet { std::vector<Pose> placed; double area = 0; };
+    struct Layout { std::vector<Sheet> sheets; std::vector<int> pool; };   // pool: copies that wait
+    Sheet sheet(std::vector<Pose> placed) const {
+        Sheet s; s.placed = std::move(placed);
+        for (const Pose& p : s.placed) s.area += filler_.parts()[p.part->group].area;
+        return s;
+    }
+
+    // A layout with fewer copies left out than `best` or, when it has none, on fewer sheets; or `best` itself.
+    Layout run(Layout best, int least, int& rounds) {
+        Layout now = best;
+        if (now.pool.empty()) drop(now);
         Layout all;                                                  // the same number of sheets, filled one after the other
         for (const Sheet& s : now.sheets) for (const Pose& p : s.placed) all.pool.push_back(p.part->group);
         all.pool.insert(all.pool.end(), now.pool.begin(), now.pool.end());
@@ -605,36 +611,32 @@ public:
         Layout top = now;                                            // the best with this number of sheets
         for (int idle = 0;; rounds++) {
             while (now.pool.empty()) {
-                now.sheets.erase(std::remove_if(now.sheets.begin(), now.sheets.end(), [](const Sheet& s) { return s.placed.empty(); }), now.sheets.end());
-                best.clear();
-                for (const Sheet& s : now.sheets) best.push_back(s.placed);
-                if (static_cast<int>(best.size()) <= least) return best;
+                no_empty_sheet(now);
+                best = now;
+                if (static_cast<int>(best.sheets.size()) <= least) return best;
                 drop(now); top = now; idle = 0;
             }
-            if (filler_.out()) return best;
+            if (filler_.out()) break;
             rounds_ = rounds + 1;
             Layout next = change(now);
-            if (filler_.out()) return best;
+            if (filler_.out()) break;
             const double gain = waiting(now) - waiting(next);
             if (gain >= 0 || chance() < std::exp(gain / (0.3 * mean_))) now = std::move(next);
             if (waiting(now) < waiting(top) - 1e-9) { top = now; idle = 0; }
             else if (++idle >= 40) { now = top; idle = 0; }
         }
+        no_empty_sheet(top);
+        return top.pool.size() < best.pool.size() ? top : best;
     }
     int asked = 0, taken = 0;
     void mean(double part) { mean_ = part; }
 
 private:
-    struct Sheet { std::vector<Pose> placed; double area = 0; };
-    struct Layout { std::vector<Sheet> sheets; std::vector<int> pool; };
-
+    static void no_empty_sheet(Layout& l) {
+        l.sheets.erase(std::remove_if(l.sheets.begin(), l.sheets.end(), [](const Sheet& s) { return s.placed.empty(); }), l.sheets.end());
+    }
     double chance() { return static_cast<double>(random_() >> 11) * 0x1p-53; }
     size_t below(size_t n) { return std::min(n - 1, static_cast<size_t>(chance() * static_cast<double>(n))); }
-    Sheet sheet(std::vector<Pose> placed) const {
-        Sheet s; s.placed = std::move(placed);
-        for (const Pose& p : s.placed) s.area += filler_.parts()[p.part->group].area;
-        return s;
-    }
     double waiting(const Layout& l) const { double a = 0; for (int g : l.pool) a += filler_.parts()[g].area; return a; }
     // The emptiest sheet goes, its parts wait.
     void drop(Layout& l) {
@@ -719,28 +721,43 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
                                const GroupSearchSettings& settings) {
     GroupSearchReport report;
     int last = -1, count = 0;
-    for (const TidyCopy& c : copies) { if (c.sheet < 0 || c.mirrored) return report; last = std::max(last, c.sheet); count++; }
+    for (const TidyCopy& c : copies) { if (c.sheet >= 0 && c.mirrored) return report; last = std::max(last, c.sheet); }
     Filler filler(groups, sheet, settings);
-    std::vector<std::vector<Pose>> layout(last + 1);
-    double area = 0;
-    for (const TidyCopy& c : copies) { layout[c.sheet].push_back(filler.pose_of(c)); area += filler.parts()[c.group].area; }
-    layout.erase(std::remove_if(layout.begin(), layout.end(), [](const auto& s) { return s.empty(); }), layout.end());
-    report.before = report.after = static_cast<int>(layout.size());
-    const int least = std::max(1, static_cast<int>(std::ceil(area / filler.sheet_area() - 1e-6)));
-    if (report.before <= least) return report;
     GroupSearch search(filler, settings.seed, settings.other);
+    std::vector<std::vector<Pose>> on(last + 1);
+    GroupSearch::Layout given;
+    std::vector<int> fits(groups.size(), -1);                        // on an empty sheet; what does not is no part of the search
+    double area = 0;
+    for (const TidyCopy& c : copies) {
+        if (c.sheet >= 0) on[c.sheet].push_back(filler.pose_of(c));
+        else {
+            if (fits[c.group] < 0) fits[c.group] = !filler.fill({c.group}, 4).placed.empty();
+            if (!fits[c.group]) continue;
+            given.pool.push_back(c.group);
+        }
+        area += filler.parts()[c.group].area; count++;
+    }
+    for (auto& s : on) if (!s.empty()) given.sheets.push_back(search.sheet(std::move(s)));
+    report.before = report.after = static_cast<int>(given.sheets.size());
+    report.left_before = report.left_after = static_cast<int>(given.pool.size());
+    const int least = std::max(1, static_cast<int>(std::ceil(area / filler.sheet_area() - 1e-6)));
+    if (given.sheets.empty() || (report.before <= least && given.pool.empty())) return report;
     search.mean(area / count);
-    const std::vector<std::vector<Pose>> made = search.run(layout, least, report.rounds);
+    const size_t free_before = given.pool.size();
+    const GroupSearch::Layout made = search.run(std::move(given), least, report.rounds);
     report.work = filler.work;
-    std::vector<int> balance(groups.size(), 0);                      // every copy is there, once
-    for (const TidyCopy& c : copies) balance[c.group]++;
-    for (const auto& s : made) for (const Pose& p : s) balance[p.part->group]--;
-    if (static_cast<int>(made.size()) >= report.before || std::any_of(balance.begin(), balance.end(), [](int n) { return n != 0; })) return report;
-    report.after = static_cast<int>(made.size());
+    if (made.pool.size() == free_before && static_cast<int>(made.sheets.size()) >= report.before) return report;
     std::vector<std::vector<TidyCopy>> by_group(groups.size());
-    for (size_t s = made.size(); s-- > 0;) for (const Pose& p : made[s])
+    for (int g : made.pool) by_group[g].push_back({g, -1, false, 0, 0, 0});
+    for (size_t s = made.sheets.size(); s-- > 0;) for (const Pose& p : made.sheets[s].placed)
         by_group[p.part->group].push_back({p.part->group, static_cast<int>(s), false, p.part->angle, p.at.x, p.at.y});
-    for (TidyCopy& c : copies) { const int g = c.group; c = by_group[g].back(); by_group[g].pop_back(); }
+    std::vector<int> balance(groups.size(), 0);                      // every copy is there, once
+    for (const TidyCopy& c : copies) if (c.sheet >= 0 || fits[c.group]) balance[c.group]++;
+    for (size_t g = 0; g < groups.size(); g++) if (balance[g] != static_cast<int>(by_group[g].size())) return report;
+    report.after = static_cast<int>(made.sheets.size());
+    report.left_after = static_cast<int>(made.pool.size());
+    // the placed copies first, so that a copy without a place is the last of its group
+    for (TidyCopy& c : copies) if (c.sheet >= 0 || fits[c.group]) { const int g = c.group; c = by_group[g].back(); by_group[g].pop_back(); }
     return report;
 }
 

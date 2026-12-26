@@ -65,7 +65,8 @@ public:
     void assemble();
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
     TidyReport tidy(const TidySettings& settings, int rotations);
-    // The search of sheet_groups.h on the result, batch by batch, where a sheet holds only a few parts. Returns the sheets saved.
+    // The search of sheet_groups.h on the result, batch by batch, where a sheet holds only a few parts. Returns the
+    // sheets saved and the copies that found a place.
     int fewer_sheets(GroupSearchSettings settings, int rotations, const void* nc_solve);
     bool few_parts() const;            // whether a batch is of that kind
 
@@ -131,6 +132,9 @@ private:
 
     struct EngineResult { std::vector<Instance> parts; int sheets_used; bool given; };
     std::vector<EngineResult> engine_results;
+    void park_left_out();
+    bool assembled = false;            // the result comes from assemble()
+    std::vector<double> beside;        // box around the sheets shown then, lowest and highest corner
     std::vector<FlatBatch> flats;
     ConstructiveArrays built;
     std::vector<ConstructiveArrays> built_batches;
