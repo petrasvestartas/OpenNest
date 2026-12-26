@@ -482,5 +482,7 @@ Rows in Constructive (`row_starts.hpp`): six greedy layouts whose sheets start w
 search goes on from the best. Turns are those the solver has, no free angle of the rows.
 - 10 s, one thread, the same limit before and after. 21 jobs, 3 seeds: 19 better in the median, up to +12.5, 1 the same, boomer50 -1.3. 96 stool legs: 2 sheets instead of
   3. 22 jobs not used for it, 5 seeds: 11 better, +1.7 to +16.5, 11 the same in the median, none worse; blob60 and hookedbolt30mix on one sheet instead of two.
+- Only five of the 24 development jobs get rows (strips never do). 10 s, median: stool_x10 +4.3 (5 seeds), bins_trousers +1.6 (17), bins_swim and
+  three_sheet_sizes 0.0, bins_shirts -0.3 (17 seeds, mean -0.3, from -4.0 to +4.0: the clock decides more than the rows). The other 19 run the same code as before.
 
 - Not done: a given order of the parts, rows in Collision.
