@@ -577,6 +577,7 @@ struct on_nest_options {
     double seconds, spacing, margin;
     int    attempts, sheet_order;
     double time_limit;
+    int    fewer_sheets, reserved;
 };
 
 // A nesting job of the OpenNest core, see on_nest_create in on_core_capi.h.
@@ -659,6 +660,8 @@ public:
     // nfp: complete searches from different orders of the parts, the best layout is kept. 0 = 3, and 1 for more than 1000 copies
     int    attempts = 0;
     double time_limit = 0;              // nfp: seconds for all attempts, 0 = none
+    // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, up to 15 seconds more
+    bool   fewer_sheets = true;
     bool   any_sheet_order = false;     // nfp: the largest sheets first are tried as well. false: in the order they were added
     int    starts = 1, poles = 0;       // collision: runs with other seeds; inscribed circles per part, 0 = 48
     int    compact = 1;                 // collision: 0 off, 1 down and left, 2 in several directions
@@ -688,7 +691,7 @@ public:
     nesting_result solve(solver engine) {
         using namespace detail;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 20) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 21) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
         const running now(*this, job);
         std::vector<int> sizes; std::vector<double> xyz;
@@ -707,6 +710,7 @@ public:
         o.poles = poles; o.compact = compact; o.fit = fit; o.threads = threads; o.mirror = mirror; o.layout_search = layout_search;
         o.restarts = restarts; o.seconds = seconds; o.spacing = spacing; o.margin = margin;
         o.attempts = attempts; o.sheet_order = any_sheet_order; o.time_limit = time_limit;
+        o.fewer_sheets = fewer_sheets;
         job.call("on_nest_solve", (const on_nest_options*)&o);
         return read(job);
     }

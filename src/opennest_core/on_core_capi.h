@@ -430,11 +430,17 @@ typedef struct on_nest_options {
     int sheet_order;         // 0: the sheets are filled in the given order. 1: any order. Then the largest sheets first are tried as well,
                              // in one more search when sheets differ in size. NFP, without an order of the parts
     double time_limit;       // 0 = none. NFP: seconds for all attempts and batches together. The first attempt is always made
+    // Since version 21:
+    int fewer_sheets;        // 1: bool. When all sheets are equal and hold up to about 13 parts each, a search over which parts share a sheet
+                             // comes after the solve, up to about 15 seconds more. It ends by work, so the same seed gives the same
+                             // layout. Inside a time limit (seconds of Constructive, time_limit) the solve gets a quarter of it, then
+                             // the search. Not with an order of the parts, nor with fit 1 and 2 of Collision
+    int reserved;            // 0
 } on_nest_options;
 // Writes the defaults above. struct_size has to be set before; no more than that is written.
 ON_API int on_nest_options_default(int solver, on_nest_options* options);
 // Blocks until done or stopped by on_nest_stop, and may be called again, also with another solver. Every solver runs one nest
-// at a time in a process: Collision and Constructive use the search of NFP as well. Arrays of on_nest_flatten and
+// at a time in a process: Collision and Constructive use the search of NFP as well, and fewer_sheets Constructive. Arrays of on_nest_flatten and
 // on_nest_constructive_run end with it. Returns the number of copies left out.
 ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
 // After on_nest_solve with Collision, which alone can leave some. overlaps: pairs of parts that still overlap.

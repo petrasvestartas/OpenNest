@@ -454,6 +454,7 @@ namespace OpenNestCore
             public double seconds, spacing, margin;
             public int attempts, sheet_order;
             public double time_limit;
+            public int fewer_sheets, reserved;
         }
 
         // For a program that does not have the libraries nest_physics and nest_constructive next to nfp_nest.

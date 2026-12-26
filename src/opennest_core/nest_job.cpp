@@ -437,13 +437,14 @@ bool NestJob::progress(int& batch, int& attempt, long long& generation, double& 
 
 int NestJob::live(int max_out, int* out_groups, on_placement* at) {
     std::lock_guard<std::mutex> lock(live_mutex);
-    if (!running) return 0;
-    const int n = live_run.instance_count;
+    if (!running && searched.empty()) return 0;
+    const int n = running ? live_run.instance_count : 0;
     std::vector<double> tx(n), ty(n), angle(n);
     std::vector<int> sheet(n, -1), part(n, -1);
     int sheets_used = 0;
     std::vector<Instance> shown;
-    if (nfp_poll_layout(n, tx.data(), ty.data(), angle.data(), sheet.data(), part.data(), &sheets_used) > 0)
+    if (!running) shown = searched;
+    else if (nfp_poll_layout(n, tx.data(), ty.data(), angle.data(), sheet.data(), part.data(), &sheets_used) > 0)
         shown = read_nfp(live_run, tx, ty, angle, sheet, part);
     // of a further attempt only what is better, and the other batches as they are so far
     if (live_batch < static_cast<int>(kept.size()) && (shown.empty() || !better(value(live_batch, shown), kept[live_batch].value)))

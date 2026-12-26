@@ -33,7 +33,8 @@ struct FewPartsSettings {
     GroupSearchSettings search;        // `other` and `stopped` are set by the job
     int rotations = 0;                 // of the groups without their own number, 0 = any angle
     bool solid_parts = false;          // the holes of parts stay empty
-    const void* nc_solve = nullptr;    // the constructive engine, see constructive_fill.h
+    const void* nc_solve = nullptr;    // the constructive engine, see constructive_fill.h,
+    void (*nc_cancel)() = nullptr;     // and how a stop ends it
 };
 
 enum class SheetOrder { given, largest_first, as_best };       // as_best: as in the best attempt so far
@@ -139,6 +140,9 @@ private:
     void solve_once(const on_nest_options& options);
     void use_drawn(const on_nest_options& options);       // makes sheets and groups of the drawn ones
     void tell();                                          // writes the messages
+    // The search of solve_few_parts for these options; false when they leave no room for it, or no batch has few parts.
+    bool few_parts_settings(const on_nest_options& options, FewPartsSettings& settings) const;
+    void finish(const on_nest_options& options, int rotations);     // the tidy finish
     void run_collision(int batch, const on_nest_options& options);
     void run_constructive(int batch, const on_nest_options& options);
 
@@ -200,12 +204,13 @@ private:
     double best_fitness = 0.0;
 
     std::atomic<bool> stop_requested{false};
-    std::mutex live_mutex;             // guards the seven below
+    std::mutex live_mutex;             // guards the eight below
     void (*cancel_engine)() = nullptr; // of the Collision or Constructive solve that runs
     bool running = false;              // the NFP engine
     int live_batch = 0, live_attempt = 0;
     NfpRun live_run;
     std::vector<Kept> kept;            // of the attempts before, per batch
+    std::vector<Instance> searched;    // the layout that fewer_sheets() starts from
     Attempt attempt;                   // the one that runs
     std::vector<std::unique_ptr<NestJob>> beside;      // the attempts that run at the same time
     const bool copy = false;           // this is one of them

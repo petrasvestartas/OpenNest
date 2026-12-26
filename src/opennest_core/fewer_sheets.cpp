@@ -1,6 +1,8 @@
 #include "nest_job.h"
 
+#include <algorithm>
 #include <chrono>
+#include <optional>
 #include <set>
 
 #include "attempts.h"
@@ -12,7 +14,6 @@ namespace on_core {
 namespace {
 
 constexpr double MOST_PARTS = 13;        // per sheet's worth of area; with more the solvers are as good or better
-constexpr double SOLVER_SHARE = 0.25;    // of the time; the search gets the rest
 
 } // namespace
 
@@ -59,8 +60,12 @@ std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, c
     const TidySheet sheet = tidy_sheet(own[0], sheet_corner(own[0]));
     GroupSearchSettings search = settings.search;
     search.stopped = [this] { return static_cast<bool>(stop_requested); };
-    search.other = constructive_fill(shapes, sheet, settings.nc_solve);
-    sheet_groups(shapes, sheet, copies, search);
+    search.other = constructive_fill(shapes, sheet, settings.nc_solve, search.stopped);
+    {
+        std::optional<Running> now;
+        if (settings.nc_cancel) now.emplace(*this, settings.nc_cancel);
+        sheet_groups(shapes, sheet, copies, search);
+    }
     for (size_t k = 0; k < copies.size(); k++) {
         const TidyCopy& c = copies[k];
         parts[k].sheet = c.sheet < 0 ? -1 : on[c.sheet];
@@ -73,11 +78,8 @@ std::vector<Instance> NestJob::solve_few_parts(int batch, const CompleteSolve& s
     const auto start = std::chrono::steady_clock::now();
     const double all = settings.search.seconds;
     const auto left = [&] { return all - std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
-    std::vector<const SheetEntry*> own;
-    for (int s : sheets_of_batch(batch)) own.push_back(&sheets[s]);
-    const auto value = [&](const std::vector<Instance>& parts) { return layout_value(parts, groups, own, batch_move(batch)); };
     std::vector<Instance> best = solve(few_parts(batch, false) ? SOLVER_SHARE * all : all);
-    const auto keep = [&](std::vector<Instance> made) { if (better(value(made), value(best))) best = std::move(made); };
+    const auto keep = [&](std::vector<Instance> made) { if (better(value(batch, made), value(batch, best))) best = std::move(made); };
     if (stop_requested || !few_parts(batch, true)) return best;
     if (all > 0 && (settings.search.seconds = left()) < 0.05 * all) return best;
     keep(regroup(batch, best, settings));
@@ -90,6 +92,11 @@ int NestJob::fewer_sheets(FewPartsSettings settings) {
     for (int b = 0; b < std::max(1, batches); b++) todo += few_parts(b, true);
     settings.search.seconds /= std::max(1, todo);
     const auto left_out = [&] { return std::count_if(instances.begin(), instances.end(), [](const Instance& i) { return i.sheet < 0; }); };
+    struct Shown {
+        explicit Shown(NestJob& of) : job(of) { std::lock_guard<std::mutex> lock(job.live_mutex); job.searched = job.instances; }
+        ~Shown() { std::lock_guard<std::mutex> lock(job.live_mutex); job.searched.clear(); }
+        NestJob& job;
+    } shown(*this);
     const int before = static_cast<int>(used.size()), left_before = static_cast<int>(left_out());
     for (int b = 0; b < std::max(1, batches) && !stop_requested; b++) {
         if (!few_parts(b, true)) continue;

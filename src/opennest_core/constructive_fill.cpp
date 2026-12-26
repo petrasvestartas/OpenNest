@@ -1,15 +1,20 @@
 #include "constructive_fill.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <map>
+#include <thread>
 
 #include "../nest_constructive_cpp/include/nest_constructive.h"
 #include "sheet_layout.h"
 
 namespace on_core {
 
-SheetFill constructive_fill(const std::vector<TidyGroup>& groups, const TidySheet& sheet, const void* nc_solve) {
+constexpr int ANOTHER_SOLVE = -3;       // nc_solve: the engine is in use
+
+SheetFill constructive_fill(const std::vector<TidyGroup>& groups, const TidySheet& sheet, const void* nc_solve,
+                            const std::function<bool()>& stopped) {
     using Solve = decltype(&::nc_solve);
     if (!nc_solve || sheet.rings.empty()) return {};
     const Solve solve = reinterpret_cast<Solve>(const_cast<void*>(nc_solve));
@@ -67,9 +72,15 @@ SheetFill constructive_fill(const std::vector<TidyGroup>& groups, const TidyShee
         std::vector<TidyCopy> made;
         NcStats stats{};
         stats.struct_size = sizeof(NcStats);
-        if (solve(xy.data(), static_cast<int>(xy.size() / 2), starts.data(), sizes.data(), owners.data(), holes.data(), static_cast<int>(starts.size()),
-                  quantities.data(), mirrors.data(), static_cast<int>(group.size()), angles.data(), first.data(), count.data(),
-                  static_cast<int>(angles.size()), width, height, &p, out.data(), static_cast<int>(out.size()), &stats) < 0) return made;
+        const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds > 0 ? seconds : 1e6);
+        int code;
+        while ((code = solve(xy.data(), static_cast<int>(xy.size() / 2), starts.data(), sizes.data(), owners.data(), holes.data(), static_cast<int>(starts.size()),
+                             quantities.data(), mirrors.data(), static_cast<int>(group.size()), angles.data(), first.data(), count.data(),
+                             static_cast<int>(angles.size()), width, height, &p, out.data(), static_cast<int>(out.size()), &stats)) == ANOTHER_SOLVE) {
+            if ((stopped && stopped()) || std::chrono::steady_clock::now() > until) return made;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        if (code < 0) return made;
         // takes about as long as this much work of the search
         const double points = static_cast<double>(xy.size()) / 2 / static_cast<double>(group.size());
         work += static_cast<double>(stats.nfp_misses) * (3e4 + 8e3 * points);

@@ -28,7 +28,7 @@ namespace OpenNestCore
     // Solve blocks; Stop may come from another thread. Every solver runs one nest at a time in a process.
     public sealed class Nesting
     {
-        private const int CORE_VERSION = 20;       // the first on_core_version with everything used here
+        private const int CORE_VERSION = 21;       // the first on_core_version with everything used here
 
         // Distance between parts.
         public double Spacing;
@@ -53,6 +53,9 @@ namespace OpenNestCore
         // When parts are left out, or more sheets are used than their area asks for, Collision and Constructive also try the
         // search of NoFitPolygon. That one always looks for parts that fill a sheet exactly.
         public bool ExactFit = true;
+        // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, up to 15 seconds more.
+        // Within Seconds of Constructive and TimeLimit.
+        public bool FewerSheets = true;
 
         // The other options of the Grasshopper components, with the same meaning.
         // NoFitPolygon: 0 smallest bounding rectangle, 1 compact towards one side, 2 smallest convex hull, 3 bottom left.
@@ -137,7 +140,8 @@ namespace OpenNestCore
                             placement = Placement, mutation = Mutation, population = Population, all_rotations = AllRotations ? 1 : 0, rounds = Rounds,
                             starts = Starts, poles = Poles, compact = Compact, fit = Fit, threads = Threads, mirror = Mirror ? 1 : 0,
                             layout_search = LayoutSearch ? 1 : 0, restarts = Restarts, seconds = Seconds, spacing = Spacing, margin = Margin,
-                            attempts = Attempts, sheet_order = AnySheetOrder ? 1 : 0, time_limit = TimeLimit
+                            attempts = Attempts, sheet_order = AnySheetOrder ? 1 : 0, time_limit = TimeLimit,
+                            fewer_sheets = FewerSheets ? 1 : 0
                         };
                         Require(job, CoreNative.on_nest_solve(job, ref options));
                         return Read(job);
@@ -155,6 +159,7 @@ namespace OpenNestCore
             {
                 if (solver == Solver.Collision) NestPhysics.NestPhysicsWrapper.np_cancel();
                 if (solver == Solver.Constructive) NestConstructive.Native.nc_cancel();
+                else NestConstructive.Native.nc_version();       // FewerSheets
             }
             catch (DllNotFoundException) { }        // the solve says what is missing
         }

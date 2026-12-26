@@ -291,6 +291,8 @@ struct on_nest_options: double margin
 struct on_nest_options: int attempts
 struct on_nest_options: int sheet_order
 struct on_nest_options: double time_limit
+struct on_nest_options: int fewer_sheets
+struct on_nest_options: int reserved
 struct on_message: int struct_size
 struct on_message: int code
 struct on_message: int number
