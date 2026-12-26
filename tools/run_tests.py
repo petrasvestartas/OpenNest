@@ -91,6 +91,7 @@ def tests(full, base):
     constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))
     api = ["nfp", "physics", "constructive"]
     yield "whole solve", [[*PY, "src/opennest_core/tests/solve_test.py", nfp, physics, constructive]], api, []
+    yield "batches on their sheets", [[*PY, "src/opennest_core/tests/batch_sheets_test.py", nfp, physics, constructive, *quick]], api, []
     yield "round sheets", [[*PY, "src/opennest_core/tests/round_sheet_test.py", nfp, constructive, physics, *quick]], api, ["shapely"]
     yield "API in step", [[*PY, "tools/api_test/consistency_test.py"]], [], []
     # one command after the other: they share build folders

@@ -70,10 +70,10 @@ class Job:
     def drawn_sheet(self, *rings, copies=0, set=0):
         return self.lib.on_nest_add_sheet_drawn(self.job, set, *self.rings(rings), copies)
 
-    def drawn_part(self, *rings, copies=1, rotations=0, batch=0):
+    def drawn_part(self, *rings, copies=1, rotations=0, batch=0, rank=0):
         self.copies += copies
         self.parts = getattr(self, "parts", []) + [rings]
-        return self.lib.on_nest_add_part_drawn(self.job, batch, *self.rings(rings), copies, rotations, 0)
+        return self.lib.on_nest_add_part_drawn(self.job, batch, *self.rings(rings), copies, rotations, rank)
 
     def drawn_result(self):
         """[(part, copy, sheet, outline where it lies)], [(sheet rings, problem)], [(code, number, count, text)]"""
