@@ -24,7 +24,7 @@ struct RowSeat { double angle, x, y; };
 
 struct RowLayout {
     std::vector<RowSeat> seats;      // from left to right; the box of all of them stands at 0, 0 or above
-    double length = 0;               // how far they reach along the length of the rectangle
+    double length = 0;               // how far they reach along the length (upwards: the height) of the rectangle
     double density = 0;              // share of the plane the repeat fills
 };
 
@@ -73,7 +73,8 @@ public:
     bool ok() const { return ok_; }
 
     // The best layout of at most `count` copies on length x height: all of them on the least length, or as many as fit.
-    RowLayout fill(double length, double height, int count) {
+    // upwards: on the least height.
+    RowLayout fill(double length, double height, int count, bool upwards = false) {
         RowLayout best;
         if (!ok_ || count < 1) return best;
         if (pool_.empty()) search();
@@ -88,7 +89,7 @@ public:
             if (any_)
                 for (const Vec& s : {r.v, r.w})
                     for (double to : {0.0, 0.5 * kPi, kPi, 1.5 * kPi}) turns.push_back(to - std::atan2(s.y, s.x));
-            for (double a : turns) place(r, a, length + 2 * grow, height + 2 * grow, count, best);
+            for (double a : turns) place(r, a, length + 2 * grow, height + 2 * grow, count, upwards, best);
         }
         for (RowSeat& s : best.seats) { s.x -= grow; s.y -= grow; }
         best.length = std::max(0.0, best.length - 2 * grow);
@@ -149,8 +150,8 @@ private:
         }
         const double reach = 2.2 * size_ + 2 * gap_ + (pair ? std::hypot(q.x, q.y) : 0.0), len = std::hypot(v.x, v.y);
         const double high = std::fabs(cross(v, w)) / len, along = (v.x * w.x + v.y * w.y) / (len * len);
+        if (!(reach < 60 * high && reach < 60 * len)) return false;
         const int rows = static_cast<int>(reach / high), cols = static_cast<int>(reach / len) + 1;
-        if (rows > 60 || cols > 60) return false;
         for (int n = 0; n <= rows; n++) {
             const int middle = static_cast<int>(std::lround(-n * along));
             for (int m = middle - cols; m <= middle + cols; m++)
@@ -331,7 +332,7 @@ private:
         return far > 0;
     }
 
-    void place(const Repeat& r, double turn, double length, double height, int count, RowLayout& best) const {
+    void place(const Repeat& r, double turn, double length, double height, int count, bool upwards, RowLayout& best) const {
         const auto turned = [&](const Vec& p, double a) { return Vec{std::cos(a) * p.x - std::sin(a) * p.y, std::sin(a) * p.x + std::cos(a) * p.y}; };
         struct Member { Vec at; double angle, x0, y0, x1, y1; };
         std::vector<Member> members;
@@ -354,8 +355,9 @@ private:
         }
         const double det = cross(v, w), cell = std::fabs(det);
         const double room = std::hypot(length, height) + std::hypot(r.q.x, r.q.y) + size_;
-        const int far_v = static_cast<int>(room * std::hypot(w.x, w.y) / cell) + 1, far_w = static_cast<int>(room * std::hypot(v.x, v.y) / cell) + 1;
-        if (static_cast<double>(far_v) * far_w > 2e5) return;
+        const double most_v = room * std::hypot(w.x, w.y) / cell + 1, most_w = room * std::hypot(v.x, v.y) / cell + 1;
+        if (!(most_v * most_w < 2e5)) return;
+        const int far_v = static_cast<int>(most_v), far_w = static_cast<int>(most_w);
         const double slack = 1e-9 * (length + height);
         // One copy stands at the left edge, one at the lower edge: every such choice is a layout.
         std::vector<double> lows;
@@ -385,9 +387,10 @@ private:
                                 };
                                 clip(c.x0 + ox + j * w.x, v.x, -slack, length - (c.x1 - c.x0) + slack);
                                 clip(c.y0 + oy + j * w.y, v.y, -slack, height - (c.y1 - c.y0) + slack);
+                                if (lo > hi) continue;       // with a v nearly along an edge lo can be beyond the range of int
                                 for (int i = static_cast<int>(std::ceil(lo)); i <= hi; i++) {
                                     const double dx = i * v.x + j * w.x + ox, dy = i * v.y + j * w.y + oy;
-                                    seats_.push_back({c.x1 + dx, {c.angle, c.at.x + dx, c.at.y + dy}});
+                                    seats_.push_back({upwards ? c.y1 + dy : c.x1 + dx, {c.angle, c.at.x + dx, c.at.y + dy}});
                                 }
                             }
                         const size_t take = std::min<size_t>(count, seats_.size());

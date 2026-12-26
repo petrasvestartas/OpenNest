@@ -434,3 +434,19 @@ fill), also between two runs of the old engine: an older defect, not looked into
   with every `JoinType::Round` (`tidy_layout.cpp` does now, the others did).
 - Boost.Polygon 1.78 is the same as 1.93 but for two `const`. It runs in mode 0 (sheets and parts with holes) and in
   `nest_constructive` for the convex pieces of parts with holes; never in OpenNest2's normal mode.
+
+## Session 2026-12-26: regular rows of many equal parts (branch regular-rows)
+
+`regular_rows.h` finds the densest repeat of one part, or of a part and its half turn, from the no-fit polygons and fills a rectangle with it.
+`stage_blocks.inc` offers such fills as blocks after the usual search and the pairs: whole sheets with the rest as a block too, then one full
+sheet, 8 and 6 tenths of one, each for the least length and the least height. The search places the other parts and the single copies around them.
+
+12 jobs with 24 to 96 equal parts, seeds 1 to 3, the present search with FOUR times the generations (as much processor time or more) against
+rows with 10 generations. Fill of the used sheets, the last one up to a straight cut, in points: +5.6 in the mean of the jobs, 34 runs
+better, 2 worse (at most 0.5, 24 brackets beside 16 other parts). 96 stool legs: 2 sheets instead of 3; 45 U with half turns: 1 instead of 2 in
+two of three seeds. At equal generations a job takes two to four times as long.
+
+- The density of the endless repeat says little about a sheet: stool legs 92 % in the plane, 64 % on the sheet, lost at the slanted ends.
+- Each kind of offer was the best one on some job. The tidy finish made no layout longer.
+- The sizes 7 and 4 tenths, tried first, were replaced after looking at these same jobs: measure on other jobs before trusting the mean.
+- Not done: sheets of other shapes or with holes, a given order, parts in the holes of parts that lie in rows, rows in Constructive.

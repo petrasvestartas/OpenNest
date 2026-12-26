@@ -7,6 +7,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more, rectangular sheets), alone or with a half
+  turn between two copies, and keeps them only where the layout gets better. Not with a given order of parts. Such jobs take two to four times as long.
+
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
   of different sizes, one in seventy on equal sheets of which some have holes. In 2.110 too. The layouts of other jobs stay the same, except a few

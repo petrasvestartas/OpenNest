@@ -67,6 +67,7 @@ def tests(full, base):
     for part in ("sequence", "trace", "repeat"):
         yield "input order, " + part, [[*order, "--only", part]], ["nfp"], []
     yield "extended search", [[*PY, "src/opennest_cpp/tests/extended_search_test.py", nfp, *quick]], ["nfp"], ["shapely"]
+    yield "regular rows", [[*PY, "src/opennest_cpp/tests/rows_test.py", nfp]], ["nfp"], ["shapely"]
     yield "input order, strict", [[*PY, "src/opennest_cpp/tests/strict_order_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "nfp layouts are valid", [[*sweep, *(("60", "3") if full else ("20", "2"))],
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
