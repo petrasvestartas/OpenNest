@@ -303,6 +303,19 @@ def few_parts(lib):
             check(f"{name}, few parts a sheet: 4 seconds hold", left == 0 and took < 8, f"{took:.1f} s, {left} left out")
 
 
+def one_sheet_less(lib):
+    """Twelve parts with round corners fill three sheets exactly; the search has to be asked for it."""
+    ring = [(x + 20 * math.cos(math.radians(turn + 15 * k)), y + 20 * math.sin(math.radians(turn + 15 * k)))
+            for x, y, turn in ((280, 20, -90), (280, 180, 0), (20, 180, 90), (20, 20, 180)) for k in range(7)]
+    for solver in (1, 2):
+        job = Job(lib)
+        job.drawn_sheet(rectangle(600, 400), copies=6)
+        job.drawn_part(ring, copies=12)
+        left = job.solve(options(lib, solver, exact_fit=1))
+        used = {p[2] for p in job.drawn_result()[0]}
+        check(f"{NAMES[solver]}: all placed, and then on one sheet less", left == 0 and len(used) == 3, (left, used, job.error()))
+
+
 def set_of(sets):
     return set().union(*sets)
 
@@ -366,6 +379,7 @@ def main():
 
         drawn(lib)
         few_parts(lib)
+        one_sheet_less(lib)
         empty = Job(lib)
         check("a job without parts is refused", empty.solve(options(lib, 0)) == ERR_INPUT and "Add sheets" in empty.error(), empty.error())
         job = small(lib)

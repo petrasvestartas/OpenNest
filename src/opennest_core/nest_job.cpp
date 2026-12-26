@@ -25,6 +25,7 @@ constexpr double CLOSED = 1e-9;       // closing point repeats the first one wit
 // sheets) the sheets in use had 93.6 % of the area before it; with half as much work 94.4, with a quarter or an eighth 96.1. All parts
 // were placed with each. It takes 7 % of the time of the solver (median of 44 solves), at most 22 % on one job.
 constexpr int EXACT_FIT_WORK = 16000;
+constexpr int SHEET_LESS_WORK = 2000;            // of it for one sheet less: rows and grids are found at once, more brought nothing
 constexpr double SAME = 1e-6;         // tolerance of the constructive engine's sheet checks
 
 [[noreturn]] void reject(const char* text) { throw std::invalid_argument(text); }
@@ -249,7 +250,8 @@ LayoutValue NestJob::value(int batch, const std::vector<Instance>& parts) const 
 }
 
 // One batch through the NFP engine: an entry per copy, group after group, on the sheets of the batch as numbered there.
-std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds, int work) {
+std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds, int work,
+                                         const std::set<int>* only) {
     NfpRun run;
     NfpInput in;
     for (int g = 0; g < static_cast<int>(groups.size()); g++)
@@ -272,6 +274,7 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
 
     const std::vector<int> own = sheets_of_batch(batch);
     run.sheets = sheet_order(batch);
+    if (only) run.sheets.erase(std::remove_if(run.sheets.begin(), run.sheets.end(), [&](int s) { return !only->count(s); }), run.sheets.end());
     const Point3 move = batch_move(batch);
     for (int s : run.sheets) {
         const std::vector<std::vector<Point3>>& rings = sheets[own[s]].rings;
@@ -355,21 +358,44 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
     if (stop_requested) return false;
     EngineResult& r = engine_results[batch];
     const auto [left, used_now] = left_and_used(r.parts);
+    double parts_area = 0.0;
+    for (const Instance& i : r.parts) parts_area += ring_area(groups[i.group].rings[0]);
+    const std::vector<int> own = sheets_of_batch(batch);
+    std::vector<double> largest;
+    for (int s : own) largest.push_back(net_area(sheets[s]));
+    std::sort(largest.rbegin(), largest.rend());
     int needed = 0;                                 // the fewest sheets whose area holds the parts
-    if (left == 0) {
-        double parts_area = 0.0;
-        for (const Instance& i : r.parts) parts_area += ring_area(groups[i.group].rings[0]);
-        std::vector<double> largest;
-        for (int s : sheets_of_batch(batch)) largest.push_back(net_area(sheets[s]));
-        std::sort(largest.rbegin(), largest.rend());
-        for (double sum = 0.0; needed < static_cast<int>(largest.size()) && sum < parts_area; needed++) sum += largest[needed];
-        if (used_now <= needed) return false;
-    }
+    for (double sum = 0.0; needed < static_cast<int>(largest.size()) && sum < parts_area; needed++) sum += largest[needed];
+    if (left == 0 && used_now <= needed) return false;
     // The classic search, as up to 2.110: these few generations are there to place the parts that are left.
     attempt = {settings.seed};
+    const long long begun = nest::NfpWorker::Work;
+    const auto start = std::chrono::steady_clock::now();
     std::vector<Instance> other = nfp_batch(batch, settings, false, seconds, seconds > 0 ? EXACT_FIT_WORK : 0);
     clock_ended = clock_ended || nfp_clock_ended() != 0;
-    if (!better(value(batch, other), value(batch, r.parts))) return false;
+    bool taken = better(value(batch, other), value(batch, r.parts));
+    if (!taken) other = r.parts;
+    // All copies have a place, but on more sheets than their area asks for. The engine looks for exact rows and grids only while
+    // copies are left out, so it gets the sheets in use without the last one, for the work that is left.
+    while (!stop_requested) {
+        const auto [out, on] = left_and_used(other);
+        if (out > 0 || on <= needed) break;
+        const int rest = EXACT_FIT_WORK - static_cast<int>((nest::NfpWorker::Work - begun) / 1000);
+        const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
+        if (seconds > 0 && (rest < EXACT_FIT_WORK / 20 || nfp_clock_ended() || spent.count() >= seconds)) break;
+        std::set<int> offered;
+        double room = -parts_area;
+        for (const Instance& i : other) if (offered.insert(i.sheet).second) room += net_area(sheets[own[i.sheet]]);
+        const int last = *offered.rbegin();         // never an earlier one: the sheets are filled in the given order
+        if (net_area(sheets[own[last]]) > room) break;
+        offered.erase(last);
+        std::vector<Instance> fewer = nfp_batch(batch, settings, false, seconds > 0 ? seconds - spent.count() : 0.0, seconds > 0 ? std::min(rest, SHEET_LESS_WORK) : 0, &offered);
+        clock_ended = clock_ended || nfp_clock_ended() != 0;
+        if (!better(value(batch, fewer), value(batch, other))) break;
+        other = std::move(fewer);
+        taken = true;
+    }
+    if (!taken) return false;
     // into the order of the given result (flats holds only the last run of sheets of different shape): a copy
     // per entry, the copies of a group as the engine gave them
     std::map<int, std::vector<Instance>> by_group;
