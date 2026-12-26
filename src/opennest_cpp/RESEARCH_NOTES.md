@@ -416,6 +416,10 @@ Worst job in the median: hides1 -0.31. The benchmark uses nearly the same measur
 rectangle +2.9 % of a sheet, sheets used -0.02 per layout. Adding the same share up over ALL sheets is worse on the few-parts jobs (+0.0 instead
 of +0.7, 2 seeds). The repair refuted above, last sheet by its length only, is another one.
 
+Only OpenNest2 itself has the wider search. `on_nest_exact_fit`, the few generations after Collision and Constructive, keeps the classic one of
+2.110: on the held-out jobs one run of Collision ended with 49 of 51 parts instead of 51, and another job took 6 instead of 5 sheets in 2 of 5
+runs, both from that step (Collision itself gave the same layout as before).
+
 Same seed, same layout: 192 of 192 pairs with gravity. With box and squeeze one run in some hundred differs in the last digits (swim, same
 fill), also between two runs of the old engine: an older defect, not looked into.
 

@@ -193,7 +193,7 @@ int NestJob::solve_nfp(const on_nfp_settings& settings) {
 }
 
 void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset) {
-    std::vector<Instance> best = nfp_batch(batch, settings);
+    std::vector<Instance> best = nfp_batch(batch, settings, true);
 
     // Sheets without parts are left out, and the parts refer to the sheets that remain.
     std::map<int, int> position;
@@ -207,7 +207,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
 }
 
 // One batch through the NFP engine: an entry per copy, group after group, on the sheets of the batch as numbered there.
-std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, double seconds) {
+std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds) {
     NfpRun run;
     NfpInput in;
     for (int g = 0; g < static_cast<int>(groups.size()); g++)
@@ -259,7 +259,7 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     options.blocks = (settings.tidy & 2) != 0;
     // Denser at the same processor time with the gravity placement; box and squeeze lose on some jobs
     // (RESEARCH_NOTES.md, "extendedSearch in the interfaces"). The engine leaves it out with a strict order.
-    options.extendedSearch = std::clamp(settings.placement, 0, 3) == 1;
+    options.extendedSearch = wide && std::clamp(settings.placement, 0, 3) == 1;
     options.exactFit = 1;                       // parts that fill the sheet exactly are placed
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
     for (int attempt = 0; attempt < std::max(1, settings.attempts); attempt++) {
@@ -349,7 +349,8 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
         for (double sum = 0.0; needed < static_cast<int>(largest.size()) && sum < parts_area; needed++) sum += largest[needed];
         if (used_now <= needed) return false;
     }
-    std::vector<Instance> other = nfp_batch(batch, settings, seconds);
+    // The classic search, as up to 2.110: these few generations are there to place the parts that are left.
+    std::vector<Instance> other = nfp_batch(batch, settings, false, seconds);
     const int left_b = left_and_used(other).first;
     if (left_b > left || (left_b == left && material(other) >= material_now * (1 - 1e-9))) return false;
     // into the order of the given result (flats holds only the last run of sheets of different shape): a copy

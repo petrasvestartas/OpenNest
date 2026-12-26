@@ -30,7 +30,7 @@ Written by `python tools/api_test/consistency_test.py --write` from `tools/api_t
 | **Tilt** | Degrees to both sides of the own edges | `NfpParams.rotationTiltDeg` | – | – | – | `rotation_tilt = 0.0` | – | – | – | – | intended. A setting for experiments. The other interfaces leave it at the value of the engine. |
 | **Exact voids** |   | `NfpParams.exactVoids` | – | – | – | `exact_voids = False` | – | – | – | – | intended. A setting for experiments. The other interfaces leave it at the value of the engine. |
 | **Simplified search** |   | `NfpOptions.simplifiedSearch` | – | – | – | `simplified_search = False` | – | – | – | – | intended. A setting for experiments. The other interfaces leave it at the value of the engine. |
-| **Extended search** | On with the placement towards one side unless the order is strict, in every interface; Python can also switch it on for the others. | `NfpOptions.extendedSearch` | – | – | – | `extended_search = False` | – | – | – | – | intended. A setting for experiments. The other interfaces leave it at the value of the engine. |
+| **Extended search** | On with the placement towards one side unless the order is strict, in every interface; Python can also switch it on for the others. The short OpenNest2 search after Collision and Constructive never has it. | `NfpOptions.extendedSearch` | – | – | – | `extended_search = False` | – | – | – | – | intended. A setting for experiments. The other interfaces leave it at the value of the engine. |
 | **Rotation limit** | No effect | `NfpParams.rotationLimit` | – | – | – | `rotation_limit = 360` | – | – | – | – | harmless. Kept so that old scripts run. |
 
 ## Collision
