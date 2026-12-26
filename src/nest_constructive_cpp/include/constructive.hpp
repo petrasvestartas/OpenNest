@@ -65,6 +65,7 @@ struct Config {
                                     // left out are tried again (part_order: only on the part's own sheet, nothing is added)
     int part_order=0;               // 0: the search chooses the order of the parts. 1 loose, 2 strict: see ordered_search.hpp. Then
                                     // the constructions and the layout search do not run
+    bool rows=false;                // many equal parts: layouts that start with regular rows come before the first construction
 };
 using Stop = std::function<bool()>;
 struct GeometryStats { std::uint64_t hits=0,misses=0; };

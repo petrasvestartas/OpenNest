@@ -67,6 +67,9 @@ constructive::Config config(const NcParams* p) {
             require(c.proxy_tolerance>=0&&is_finite(c.proxy_tolerance),"invalid NC_PROXY_TOL");
         }
         c.layout_search=(flags & LAYOUT_SEARCH)?LAYOUT_SEARCH_SHARE:0;
+        // Regular rows of equal parts belong to the layout search. A strip has a measure of its own.
+        c.rows=c.layout_search>0&&c.pack_axis==0;
+        if(const char* v=std::getenv("NC_ROWS"))c.rows=c.rows&&std::atoi(v)!=0;
         if(c.layout_search>0) {
             // Experiment switches of the layout search; the flag alone gives the documented behaviour.
             if(const char* v=std::getenv("NC_LS_SHARE"))c.layout_search=std::atof(v);

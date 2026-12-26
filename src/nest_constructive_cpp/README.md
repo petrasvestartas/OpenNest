@@ -33,13 +33,16 @@ coordinates (`on_nest_constructive_run`, one call for every run of equal sheets)
 | `geometry.cpp` | integer outlines, proxies, convex pieces, no-fit polygons with their cache, the position query, the exact test |
 | `engine.cpp` | the stages of a solve (below), scoring, the construction of sheets |
 | `include/layout_search.hpp` | local search over whole layouts |
+| `include/row_starts.hpp` | regular rows of many equal parts on an empty sheet, from `src/opennest_core/regular_rows.h` |
 | `include/ordered_search.hpp` | the search for a given order of parts (loose, strict) |
 | `include/sheet_patterns.hpp`, `prefix_archive.hpp`, `coverage_archive.hpp` | finished sheets and first sheets that later constructions reuse |
 | `include/variant_sampling.hpp`, `search_extensions.hpp` | order of the orientations tried, priority feedback, densest sheets |
 
 **Stages of `solve`.**
 1. `Geometry`: every allowed orientation of every part becomes a variant on an integer grid of `1 / scale`.
-2. Quick layout (with a time limit): one greedy pass, shown to the caller, never used by the search.
+2. Quick layout (with a time limit): one greedy pass, shown to the caller, never used by the search. With flag 8192, and
+   not on a strip, then `Search::construct_rows`: up to six greedy layouts whose sheets start with regular rows of the parts
+   of which there are many. The search does use these.
 3. Constructions (`Search::construct`): sheet after sheet a beam of partial layouts (`fill_sheet`); restarts differ in rank
    of the parts and in the scan direction, and start from first sheets of earlier ones. With an order of parts
    `OrderedSearch` runs instead of stages 3 and 4.
@@ -74,7 +77,7 @@ adds the jobs of the interfaces checked with shapely. For a change that must not
 of both builds on the same `.ncb` files with restarts and `NC_LS_MOVES` fixed and compare the CSV files byte for byte. Time is
 compared as CPU seconds of the same work, never as wall time.
 
-**Experiment switches** (environment, no part of the interface): `NC_TRACE`, `NC_PROXY_TOL`, `NC_HOLE_PLACES`, `NC_FILL_HOLES`,
+**Experiment switches** (environment, no part of the interface): `NC_TRACE`, `NC_PROXY_TOL`, `NC_HOLE_PLACES`, `NC_FILL_HOLES`, `NC_ROWS` (0: no regular rows),
 `NC_LS_*` and `NC_LARGE_*` (listed with the layout search below).
 
 ## Search options
