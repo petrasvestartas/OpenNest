@@ -204,6 +204,19 @@ def known_cases():
     check("two parts that touch in a corner", roles(c) == [OUTLINE] * 2 and count(m, BRANCH) == 1, (roles(c), m))
     c, m = run([arc((0, 0), 50, 0, 4, 0.01), arc((0, 0), 50, 3, 2 * math.pi + 1, 0.01)])
     check("a circle of two arcs that overlap", roles(c) == [OUTLINE] and c[0][3] == [1] and abs(Polygon(c[0][2]).area - math.pi * 2500) < 5, (roles(c), m))
+    ring = lambda n, turn: [(50 * math.cos(turn + 2 * math.pi * i / n), 50 * math.sin(turn + 2 * math.pi * i / n)) for i in range(n)]
+    loose = lambda v: [line(a, b) for a, b in zip(v, v[1:])]
+    a, b = ring(300, 0), ring(700, 0.001)
+    c, m = run(loose(a + a[:1]) + loose(b + b[:1]))
+    check("a circle drawn twice with different corners", roles(c) == [OUTLINE] and abs(Polygon(c[0][2]).area - math.pi * 2500) < 5, (roles(c), len(m)))
+    c, m = run(loose(a + a[:1]) + loose(b[50:200]))
+    check("a part of a circle drawn twice", roles(c) == [OUTLINE] and abs(Polygon(c[0][2]).area - math.pi * 2500) < 5, (roles(c), len(m)))
+    c, m = run([line((0, 0), (100, 0)), line((0, 0), (40, 0)), line((40.5, 0), (100, 0)), line((100, 0), (100, 100)), line((100, 100), (0, 100)), line((0, 100), (0, 0))])
+    check("a line drawn twice, once with a gap", roles(c) == [OUTLINE] and abs(Polygon(c[0][2]).area - 1e4) < 1e-6, (roles(c), m))
+    plate = [[1, 0, p[2]] for p in [arc((0, 0), 125, 0, 2 * math.pi, 0.01)]]
+    plate[0][2][-1] = plate[0][2][0]
+    c, m = run(plate + [arc((0, 0), 110, -math.pi / 2, math.pi / 2, 0.01), line((0, 110), (168, 110)), line((168, 110), (168, -110)), line((168, -110), (0, -110)), arc((60, 0), 10, 0, math.pi, 0.01), arc((60, 0), 10, math.pi, 2 * math.pi, 0.01)])
+    check("a loop that reaches out of its part", roles(c) == [OUTLINE, HOLE, CROSSING] and count(m, CROSS) == 2 and [x[1] for x in c if x[0] == HOLE] == [[x[0] for x in c].index(OUTLINE)], (roles(c), m))
     check("nothing", run([]) == ([], []))
     check("a dot", run([line((0, 0), (0, 0))]) == ([], []))
     check("not a number", run([line((0, 0), (math.nan, 0))]) is None)

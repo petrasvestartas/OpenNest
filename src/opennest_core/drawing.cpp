@@ -101,8 +101,10 @@ public:
         }
         for (const auto& w : whole) add_loop(w.second);
         drop_doubles(loose);
+        drop_covered(loose);
         merge(loose);
         split(loose);
+        drop_covered(loose);
         join_ends(loose);
         trace(loose);
         find_crossings();
@@ -150,6 +152,47 @@ private:
                 if (boxes[l].holds(own) && on(at(p), loops_[l])) { mark(MARK_DOUBLE, at(p)[at(p).size() / 2]); return true; }
             return false;
         }), loose.end());
+    }
+
+    // Lines that lie on several others together: the same curve drawn twice as polylines with different corners.
+    void drop_covered(std::vector<int>& loose) {
+        std::vector<Box> boxes;
+        for (int p : loose) boxes.push_back(box_of(at(p), tol_));
+        struct Cover { int by; double from, to; };
+        std::vector<std::vector<Cover>> covers(loose.size());
+        const auto cover = [&](int i, int k) {              // the part of line i that line k lies on
+            const Pt a = at(loose[i])[0], b = at(loose[i])[1], p = at(loose[k])[0], q = at(loose[k])[1], d = (1 / dist(a, b)) * (b - a);
+            const double u = dot(p - a, d), v = dot(q - a, d), from = std::max(0.0, std::min(u, v)), to = std::min(dist(a, b), std::max(u, v));
+            if (to <= from) return;
+            for (double t : {from, to}) if (std::fabs(cross(d, p + ((t - u) / (v - u)) * (q - p) - a)) > tol_) return;
+            covers[i].push_back({k, from, to});
+        };
+        pairs(boxes, [&](int i, int k) {
+            if (out_.pieces[loose[i]].kind == PIECE_LINE && out_.pieces[loose[k]].kind == PIECE_LINE) { cover(i, k); cover(k, i); }
+        });
+        std::vector<char> gone(loose.size(), 0);
+        Pt last{std::numeric_limits<double>::infinity(), 0};
+        for (size_t i = 0; i < loose.size(); i++) {
+            auto& c = covers[i];
+            c.erase(std::remove_if(c.begin(), c.end(), [&](const Cover& x) { return gone[x.by]; }), c.end());
+            if (c.empty()) continue;
+            std::sort(c.begin(), c.end(), [](const Cover& x, const Cover& y) { return x.from != y.from ? x.from < y.from : x.by < y.by; });
+            const Pt a = at(loose[i])[0], b = at(loose[i])[1];
+            double reach = 0, open = 0;
+            for (const Cover& x : c) {
+                if (x.from - reach > tol_) break;
+                open += std::max(0.0, x.from - reach);
+                reach = std::max(reach, x.to);
+            }
+            if (dist(a, b) - reach > tol_ || 2 * (open + dist(a, b) - reach) > dist(a, b)) continue;
+            gone[i] = 1;
+            const bool whole = std::any_of(c.begin(), c.end(), [&](const Cover& x) { return x.to - x.from >= dist(a, b) - tol_; });
+            if (whole || !(dist(last, a) <= tol_)) mark(MARK_DOUBLE, 0.5 * (a + b));     // else one mark for a run of short lines
+            last = b;
+        }
+        size_t n = 0;
+        for (size_t i = 0; i < loose.size(); i++) if (!gone[i]) loose[n++] = loose[i];
+        loose.resize(n);
     }
 
     // Lines and arcs that lie on each other become one; of equal curves one stays.
@@ -390,6 +433,7 @@ private:
             const double c1 = cross(b - a, c - a) / u, d1 = cross(b - a, d - a) / u, a1 = cross(d - c, a - c) / v, b1 = cross(d - c, b - c) / v;
             if (c1 * d1 >= 0 || a1 * b1 >= 0 || std::min({std::fabs(c1), std::fabs(d1), std::fabs(a1), std::fabs(b1)}) <= 0.01 * tol_) return;
             if (steps[s].loop == steps[t].loop) crossing_[steps[s].loop] = 1;
+            else crossed_.insert(std::minmax(steps[s].loop, steps[t].loop));
             mark(MARK_CROSSING, a + (a1 / (a1 - b1)) * (b - a));
         });
     }
@@ -399,13 +443,29 @@ private:
         const std::vector<Pt>& r = loops_[loop];
         const RingView ring{static_cast<int>(r.size()) - 1, &r[0].x};
         int in = 0, all = 0;
-        const size_t step = std::max<size_t>(1, line.size() / 16);
-        for (size_t i = 1; i < line.size(); i += step) {
-            const Pt p = 0.5 * (line[i - 1] + line[i]);
-            if (away(p, r) <= tol_) continue;
-            all++; in += inside_ring(ring, p.x, p.y);
+        const double step = length(line) / 17;
+        double next = 0.5 * step, before = 0;
+        for (size_t i = 1; i < line.size(); i++) {
+            const double own = dist(line[i - 1], line[i]);
+            for (; next < before + own; next += step) {
+                const Pt p = line[i - 1] + ((next - before) / own) * (line[i] - line[i - 1]);
+                if (away(p, r) <= tol_) continue;
+                all++; in += inside_ring(ring, p.x, p.y);
+            }
+            before += own;
         }
         return 2 * in > all;
+    }
+
+    // Whether a loop crosses the one around it and reaches out of it: no hole that could be cut.
+    bool reaches_out(int loop, int around) const {
+        if (!crossed_.count(std::minmax(loop, around))) return false;
+        const auto corner = [&](int of, int in, bool inner) {
+            const std::vector<Pt>& r = loops_[in];
+            const RingView ring{static_cast<int>(r.size()) - 1, &r[0].x};
+            return std::any_of(loops_[of].begin(), loops_[of].end(), [&](Pt p) { return inside_ring(ring, p.x, p.y) == inner && away(p, r) > tol_; });
+        };
+        return corner(loop, around, false) || corner(around, loop, true);
     }
 
     void sort() {
@@ -423,8 +483,9 @@ private:
         };
         for (size_t k = 0; k < order.size(); k++) {
             const int l = order[k];
+            int in = crossing_[l] ? -1 : around(loops_[l], k);
+            if (in >= 0 && depth[in] % 2 == 0 && reaches_out(l, in)) { crossing_[l] = 1; in = -1; }
             DrawingChain chain{crossing_[l] ? CHAIN_CROSSING : CHAIN_OUTLINE, -1, chains_[l]};
-            const int in = crossing_[l] ? -1 : around(loops_[l], k);
             if (in >= 0) depth[l] = depth[in] + 1;
             place[l] = static_cast<int>(out_.chains.size());
             if (depth[l] % 2) { chain.role = CHAIN_HOLE; chain.outline = place[in]; }
@@ -447,6 +508,7 @@ private:
     std::vector<Box> loop_boxes_;
     std::vector<std::vector<int>> chains_, open_;
     std::vector<char> crossing_;
+    std::set<std::pair<int, int>> crossed_;     // two loops that cross
     std::vector<int> node_;
     std::vector<Pt> branch_;
 };
