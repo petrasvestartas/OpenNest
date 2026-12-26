@@ -31,7 +31,7 @@ struct GroupSearchSettings {
 // Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them have a place.
 // When no further sheet can be saved, the parts that waited last go on one narrow strip of the last sheet.
 // `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet gets larger. Nothing happens
-// when the area of the parts needs all sheets in use, or when copies are mirrored. Meant for sheets of at most a dozen parts.
+// when the area of the parts needs all sheets in use, or when copies are mirrored. Meant for sheets of about a dozen parts at most.
 struct GroupSearchReport {
     int before = 0, after = 0, left_before = 0, left_after = 0, rounds = 0;   // sheets; copies left out
     double work = 0;

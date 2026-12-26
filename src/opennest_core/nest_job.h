@@ -25,6 +25,15 @@ struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 
 struct Instance { int group, sheet; on_placement at; };
 
+struct Solved;                         // attempts.h
+using CompleteSolve = std::function<Solved(double seconds)>;
+struct FewPartsSettings {
+    GroupSearchSettings search;        // `other` and `stopped` are set by the job
+    int rotations = 0;                 // of the groups without their own number, 0 = any angle
+    bool solid_parts = false;          // the holes of parts stay empty
+    const void* nc_solve = nullptr;    // the constructive engine, see constructive_fill.h
+};
+
 // A sheet of the result: position in its set, which set, and the batch that nests on it.
 struct SheetRef { int set, index, batch; };
 
@@ -65,9 +74,13 @@ public:
     void assemble();
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
     TidyReport tidy(const TidySettings& settings, int rotations);
-    // The search of sheet_groups.h on the result, batch by batch, where a sheet holds only a few parts. Returns the
-    // sheets saved and the copies that found a place.
-    int fewer_sheets(GroupSearchSettings settings, int rotations, bool solid_parts, const void* nc_solve);
+    // Where a sheet holds only a few parts, a solve of a batch is a short one by any solver and then the search of
+    // sheet_groups.h; elsewhere it is the solver's alone. `solve` is one complete solve that takes about so many seconds,
+    // its sheets numbered as in the batch; the better layout of the two is returned (attempts.h). settings.search.seconds is
+    // the time for both, 0 = no limit by time.
+    std::vector<Instance> solve_few_parts(int batch, const CompleteSolve& solve, FewPartsSettings settings);
+    // The same with the result as the solve, batch by batch. Returns the sheets saved and the copies that found a place.
+    int fewer_sheets(FewPartsSettings settings);
     bool few_parts() const;            // whether a batch is of that kind
 
     void constructive(int angle_count, const double* degrees, bool mirror, int max_sheets, on_constructive_input& out);
@@ -106,7 +119,10 @@ private:
     std::vector<TidyGroup> tidy_groups(int rotations) const;
     TidySheet tidy_sheet(int sheet, Point3 corner) const;
     TidyCopy tidy_copy(const Instance& i, Point3 corner) const;
+    on_placement placement(const TidyCopy& c, Point3 corner) const;
+    Point3 sheet_corner(int sheet) const;
     bool few_parts(int batch, bool solved_already) const;
+    std::vector<Instance> regroup(int batch, std::vector<Instance> parts, const FewPartsSettings& settings);
     void build_constructive(int batch, const std::vector<int>& on, const std::vector<int>& copies,
                             const on_constructive_settings& settings, on_constructive_batch& out);
     std::vector<Instance> read_nfp(const NfpRun& run, const std::vector<double>& tx, const std::vector<double>& ty,

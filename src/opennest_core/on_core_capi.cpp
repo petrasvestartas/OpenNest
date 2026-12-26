@@ -899,9 +899,10 @@ ON_API int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings
         if (!settings || settings->struct_size < static_cast<int>(sizeof(on_groups_settings)))
             throw std::invalid_argument("on_groups_settings.struct_size is not set.");
         if (settings->input_order) return 0;
-        GroupSearchSettings s;
-        s.seed = settings->seed; s.seconds = settings->seconds; s.work = settings->work;
-        return job->fewer_sheets(s, settings->rotations, settings->solid_parts != 0, settings->nc_solve);
+        FewPartsSettings s;
+        s.search.seed = settings->seed; s.search.seconds = settings->seconds; s.search.work = settings->work;
+        s.rotations = settings->rotations; s.solid_parts = settings->solid_parts != 0; s.nc_solve = settings->nc_solve;
+        return job->fewer_sheets(s);
     });
 }
 

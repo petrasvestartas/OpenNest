@@ -607,13 +607,13 @@ typedef struct on_groups_settings {
 } on_groups_settings;
 
 // Whether on_nest_fewer_sheets has something to do for a job, before it is solved: some batch needs two sheets or more, all
-// equal, and a sheet holds about 12 parts or fewer. The solver then gets a part of the time only. 1 or 0.
+// equal, and a sheet holds about 13 parts or fewer. The solver then gets a part of the time only. 1 or 0.
 ON_API int on_nest_few_parts(on_nest* job, int input_order);
 // Looks for a layout on fewer sheets, on the result of any solver (after on_nest_assemble or on_nest_solve_nfp, before
 // on_nest_tidy): some sheets are emptied and filled again with other selections of parts, see sheet_groups.h. Copies the
 // solver left out are placed first, as far as they find room on the sheets in use. The result changes only when a sheet is
-// saved, a copy placed or the rest of the last sheet gets larger. Nothing happens for a batch with mirrored copies, sheets of different shape, more than about 12
-// parts per sheet, or as few sheets as the area of the parts asks for. Rotation numbers, holes and distances are kept: the
+// saved, a copy placed or the rest of the last sheet gets larger. Nothing happens for a batch with mirrored copies, sheets
+// of different shape, more than about 13 parts per sheet, or as few sheets as the area of the parts asks for. Rotation numbers, holes and distances are kept: the
 // groups must be the outlines the engine nested. on_nest_stop ends it. Returns the sheets saved plus the copies placed.
 ON_API int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings);
 

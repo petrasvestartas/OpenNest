@@ -1,6 +1,5 @@
 #include "nest_job.h"
 
-#include "constructive_fill.h"
 #include "clearance.h"
 
 #include <algorithm>
@@ -987,6 +986,13 @@ TidyCopy NestJob::tidy_copy(const Instance& i, Point3 corner) const {
             i.at.m00 * first.x + i.at.m01 * first.y + i.at.tx - corner.x, i.at.m10 * first.x + i.at.m11 * first.y + i.at.ty - corner.y};
 }
 
+// And back.
+on_placement NestJob::placement(const TidyCopy& c, Point3 corner) const {
+    return turn_about_first(groups[c.group].rings[0][0], c.angle, c.mirrored, c.tx + corner.x, c.ty + corner.y, corner.z);
+}
+
+Point3 NestJob::sheet_corner(int sheet) const { return box_of(sheets[sheet].rings[0]).lo; }
+
 TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
     const std::vector<TidyGroup> shapes = tidy_groups(rotations);
     // parts left out may also go to sheets that are still free; those stay hidden if they remain empty
@@ -998,7 +1004,7 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
     std::vector<Point3> corner(used.size());
     for (size_t u = 0; u < used.size(); u++) {
         const int sheet = sheets_of_batch(used[u].batch)[used[u].index];
-        corner[u] = box_of(sheets[sheet].rings[0]).lo;
+        corner[u] = sheet_corner(sheet);
         on[u] = tidy_sheet(sheet, corner[u]);
         on[u].batch = used[u].batch;
         const Point3 move = batch_move(used[u].batch);
@@ -1035,95 +1041,6 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         for (Instance& i : instances) if (i.sheet > u) i.sheet--;
     }
     return report;
-}
-
-// ---- parts of few per sheet ----------------------------------------------------------------------------
-
-bool NestJob::few_parts(int batch, bool solved_already) const {
-    const std::vector<int> own = sheets_of_batch(batch);
-    for (size_t k = 1; k < own.size(); k++) if (!same_sheet(own[0], own[k])) return false;
-    if (own.size() < 2) return false;
-    const auto area = [](const std::vector<std::vector<Point3>>& rings) {
-        double sum = 0;
-        for (size_t r = 0; r < rings.size(); r++) {
-            double twice = 0;
-            for (size_t k = 0, n = rings[r].size(); k < n; k++) twice += rings[r][k].x * rings[r][(k + 1) % n].y - rings[r][(k + 1) % n].x * rings[r][k].y;
-            sum += (r ? -0.5 : 0.5) * std::fabs(twice);
-        }
-        return sum;
-    };
-    double parts = 0;
-    int copies = 0;
-    for (const GroupEntry& g : groups) if (g.batch == batch) { parts += g.copies * area(g.rings); copies += g.copies; }
-    const double stock = area(sheets[own[0]].rings);
-    constexpr double MOST_PARTS = 12;             // per sheet's worth of area; with more the solvers are as good or better
-    return (parts > stock || (solved_already && parts > 0)) && copies * stock <= MOST_PARTS * parts;
-}
-
-bool NestJob::few_parts() const {
-    for (int b = 0; b < std::max(1, batches); b++) if (few_parts(b, false)) return true;
-    return false;
-}
-
-int NestJob::fewer_sheets(GroupSearchSettings settings, int rotations, bool solid_parts, const void* nc_solve) {
-    settings.stopped = [this] { return static_cast<bool>(stop_requested); };
-    std::vector<TidyGroup> shapes = tidy_groups(rotations);
-    if (solid_parts) for (TidyGroup& g : shapes) g.rings.resize(1);
-    int gained = 0, todo = 0;
-    for (int b = 0; b < std::max(1, batches); b++) todo += few_parts(b, true);
-    settings.seconds /= std::max(1, todo);
-    for (int b = 0; b < std::max(1, batches) && !stop_requested; b++) {
-        if (!few_parts(b, true)) continue;
-        const std::vector<int> own = sheets_of_batch(b);
-        const Point3 move = batch_move(b);
-        std::vector<Point3> corner;               // of every sheet of the result that this batch has
-        std::map<int, int> place;                 // its number there -> 0, 1, ...
-        std::vector<int> which;
-        for (int u = 0; u < static_cast<int>(used.size()); u++) if (used[u].batch == b) {
-            const Point3 lo = box_of(sheets[own[used[u].index]].rings[0]).lo;
-            corner.push_back({lo.x + move.x, lo.y + move.y, lo.z});
-            place[u] = static_cast<int>(which.size());
-            which.push_back(u);
-        }
-        std::vector<size_t> at;
-        std::vector<TidyCopy> copies;
-        for (size_t k = 0; k < instances.size(); k++) {
-            const Instance& i = instances[k];
-            if (groups[i.group].batch != b) continue;
-            at.push_back(k);
-            copies.push_back({i.group, -1});
-            if (i.sheet < 0) continue;
-            copies.back() = tidy_copy(i, corner[place.at(i.sheet)]);
-            copies.back().sheet = place.at(i.sheet);
-        }
-        if (which.empty()) continue;
-        const TidySheet sheet = tidy_sheet(own[0], box_of(sheets[own[0]].rings[0]).lo);
-        settings.other = constructive_fill(shapes, sheet, nc_solve);
-        const GroupSearchReport report = sheet_groups(shapes, sheet, copies, settings);
-        if (!report.larger_rest && report.after >= report.before && report.left_after >= report.left_before) continue;
-        gained += report.before - report.after + report.left_before - report.left_after;
-        for (size_t k = 0; k < copies.size(); k++) {
-            const TidyCopy& c = copies[k];
-            Instance& i = instances[at[k]];
-            const Point3& first = groups[i.group].rings[0][0];
-            if (c.sheet < 0) { i.sheet = -1; if (!assembled) i.at = IDENTITY; continue; }
-            i.sheet = which[c.sheet];
-            i.at = turn_about_first(first, c.angle, false, c.tx + corner[c.sheet].x, c.ty + corner[c.sheet].y, i.at.tz + first.z);
-        }
-        // The sheets behind the last one in use leave the result.
-        const int first_free = report.after;
-        std::vector<int> number(used.size());
-        std::vector<SheetRef> kept;
-        for (int u = 0; u < static_cast<int>(used.size()); u++) {
-            const bool gone = used[u].batch == b && place.at(u) >= first_free;
-            number[u] = static_cast<int>(kept.size());
-            if (!gone) kept.push_back(used[u]);
-        }
-        for (Instance& i : instances) if (i.sheet >= 0) i.sheet = number[i.sheet];
-        used = std::move(kept);
-    }
-    if (gained > 0 && assembled) park_left_out();
-    return gained;
 }
 
 } // namespace on_core
