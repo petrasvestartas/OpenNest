@@ -918,8 +918,9 @@ static void test_exact_fit_with_more_parts_than_the_sheets_hold() {
     CHECK(round.placed == 8);
 }
 
-static void test_a_layout_cut_off_by_the_limit_does_not_replace_a_finished_one() {
-    // On sheets of 20 x 15 metres in millimetres a sheet costs more than parts left out, so a layout that was cut off looks better.
+static void test_a_cut_off_layout_does_not_replace_a_finished_one() {
+    // On sheets of 20 x 15 metres in millimetres a sheet costs more than parts left out, so a layout that was cut off
+    // looks better.
     const Ring triangle = {{0, 0}, {9000, 0}, {0, 7000}};
     bool finished = false;
     for (int limit = 1; limit <= 40; limit++) {
@@ -947,8 +948,7 @@ static const Test kTests[] = {
     {"simplified_search_with_copies_is_valid", test_simplified_search_with_copies_is_valid},
     {"exact_fit_does_not_search_for_parts_that_cannot_fit", test_exact_fit_does_not_search_for_parts_that_cannot_fit},
     {"exact_fit_with_more_parts_than_the_sheets_hold", test_exact_fit_with_more_parts_than_the_sheets_hold},
-    {"a_layout_cut_off_by_the_limit_does_not_replace_a_finished_one",
-     test_a_layout_cut_off_by_the_limit_does_not_replace_a_finished_one},
+    {"a_cut_off_layout_does_not_replace_a_finished_one", test_a_cut_off_layout_does_not_replace_a_finished_one},
     {"outline_sums_are_those_of_clipper2", test_outline_sums_are_those_of_clipper2},
 };
 

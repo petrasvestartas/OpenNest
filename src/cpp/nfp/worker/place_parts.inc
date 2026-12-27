@@ -920,8 +920,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         };
 
         for (i = 0; i < static_cast<int>(parts.size()); i++) {
-            // cooperative budget/cancel: return the partial placement
-            if (givenUp()) {
+            if (givenUp()) { // cooperative budget/cancel: return the partial placement
                 cutOff = true;
                 break;
             }
