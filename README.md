@@ -13,14 +13,27 @@
 
 ## Install
 
-| | Windows | Mac | Linux |
-|---|---|---|---|
-| **Rhino 8, 9 and Grasshopper** | Command `PackageManager`, search **OpenNest** | The same | |
-| **Python 3.12+** | `pip install compas_nest` | The same | The same |
-| **C++, C#**: tools | Visual Studio 2022 with C++, then<br>`winget install Git.Git Kitware.CMake Microsoft.DotNet.SDK.8` | `xcode-select --install`<br>`brew install cmake dotnet` | `sudo apt install git g++ cmake dotnet-sdk-8.0` |
-| **AI assistants**: [uv](https://docs.astral.sh/uv/) | `winget install astral-sh.uv` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+### Rhino and Grasshopper
 
-**C++ and C#**: build the solvers and the examples below. Only C# needs .NET.
+In Rhino 8 or 9, on Windows or Mac: command `PackageManager`, search **OpenNest**.
+
+### Python
+
+Python 3.12 or newer, on every system:
+
+```sh
+pip install compas_nest
+```
+
+### C++ and C#
+
+The tools first. Only C# needs .NET.
+
+| Windows | Mac | Linux |
+|---|---|---|
+| Visual Studio 2022 with C++, then<br>`winget install Git.Git Kitware.CMake Microsoft.DotNet.SDK.8` | `xcode-select --install`<br>`brew install cmake dotnet` | `sudo apt install git g++ cmake dotnet-sdk-8.0` |
+
+Then build the solvers and the examples below:
 
 ```sh
 git clone --depth 1 https://github.com/petrasvestartas/OpenNest
@@ -29,7 +42,15 @@ cmake -S examples/cpp_files -B build/files
 cmake --build build/files --config Release
 ```
 
-**AI assistants**: open a new terminal, download the solvers once (330 MB), then add the server to your program.
+### AI assistants
+
+First [uv](https://docs.astral.sh/uv/), which starts the server:
+
+| Windows | Mac | Linux |
+|---|---|---|
+| `winget install astral-sh.uv` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+
+Open a new terminal, download the solvers once (330 MB), then add the server to your program:
 
 ```sh
 uvx opennest-mcp --version
