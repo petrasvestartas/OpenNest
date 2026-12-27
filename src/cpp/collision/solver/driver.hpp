@@ -112,11 +112,10 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
     }
 }
 
-// NP_STRIP_FULL_BUDGET=1 (default off): a strip run spends its whole budget on making the strip shorter. By default
-// run_strip stops after the first of its passes whose layout fits the sheet, because fitting is the goal of a sheet
-// nest; with one sheet that is 0.65 / 3 = 22 % of the budget (a "60 s" run on a sheet everything fits on returns
-// after 13 s, a "12000 round" run after 2600 rounds). The switch is for strip benchmarks and for hosts that want
-// the remaining time spent on a tighter layout (larger offcut).
+// NP_ALL_PASSES (default on, off under NP_LEGACY): on a sheet that all parts left fit on, the passes of run_strip go on, for a
+// larger rest. Without it the first pass that fits is the last: with one sheet that is 0.65 / 3 = 22 % of the budget.
+inline bool g_all_passes = true;
+// NP_STRIP_FULL_BUDGET=1 (default off): with one sheet the strip run gets the whole budget instead of 65 %. For strip benchmarks.
 inline bool g_strip_full_budget = false;
 // NP_TIME_BUDGET_TOTAL (default on, off under NP_LEGACY; time budgets only): greedy_fill keeps the search of all
 // sheets together within the time budget (see there). Iteration budgets are not touched: they are a unit of work
@@ -261,22 +260,21 @@ struct CutRankListener : SolutionListener {
 
 // Multi-pass WARM-RESTART strip pack: pass 0 is a cold optimize(); each later pass feeds the best
 // layout back as optimize()'s initial_solution, resuming the width shrink from the plateau instead
-// of cold-rebuilding. Different seed per pass for basin diversity. Stops early once width<=limit.
+// of cold-rebuilding. Different seed per pass for basin diversity. Stops early once width<=limit, unless all_passes.
 // `holes` (optional) are forbidden interior regions in container coords [0,perp_limit]x[0,height].
 inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_master,
-                             const CollisionConfig& collision_cfg, f32 fixed_height, f32 perp_limit,
-                             double budget, uint64_t seed, int n_passes = 1,
-                             const std::vector<Polygon>* holes = nullptr,
-                             SolutionListener* ext_listener = nullptr,
-                             f32 rank_cut_w = 0.0f,
+                             const CollisionConfig& collision_cfg, f32 fixed_height, f32 perp_limit, double budget,
+                             uint64_t seed, int n_passes = 1, const std::vector<Polygon>* holes = nullptr,
+                             SolutionListener* ext_listener = nullptr, f32 rank_cut_w = 0.0f,
                              const std::vector<Placement>* warm = nullptr, f32 warm_width = 0.0f,
-                             bool stop_at_fit = false) {
+                             bool stop_at_fit = false, bool all_passes = false) {
     // E1 extras (both default off => the original code path byte for byte):
     //   rank_cut_w > 0  return the best FEASIBLE layout by cut_score at that cut (CutRankListener) when it
     //                   beats the narrowest one by cut_better; the passes themselves are unchanged.
     //   warm            pass 0 starts from these placements (subset ids) on a strip of warm_width instead
     //                   of a cold LBF build (the fit-1 eviction retry resumes the previous layout).
     //   stop_at_fit     the search aims at perp_limit and ends with the first layout that narrow.
+    //   all_passes      the passes go on when the layout fits the sheet: a shorter one leaves a larger rest.
     std::vector<std::pair<Part, usize>> parts = items_master;
     f32 total_area = 0.0f;
     for (auto& pr : parts) total_area += pr.first.area() * (f32)pr.second;
@@ -339,8 +337,10 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
         // NP_EXPL_STRIKES / NP_EXPL_NOIMPR: cheaper failed widths in the strip exploration (0 = keep 3 / 200).
         if (g_expl_strikes) cfg.expl_cfg.separator_config.strike_limit = g_expl_strikes;
         if (g_expl_noimpr) cfg.expl_cfg.separator_config.iter_no_imprv_limit = g_expl_noimpr;
-        const unsigned nw = resolve_n_workers(one_sheet && (pass > 0 || stop_at_fit) ? ONE_SHEET_ATTEMPTS
-                                              : rank_cut_w > 0.0f ? ROUND_ATTEMPTS : STRIP_ATTEMPTS);
+        const unsigned nw = resolve_n_workers(one_sheet && (stop_at_fit || (have && best.strip_width() > perp_limit))
+                                                  ? ONE_SHEET_ATTEMPTS
+                                              : rank_cut_w > 0.0f ? ROUND_ATTEMPTS
+                                                                  : STRIP_ATTEMPTS);
         cfg.expl_cfg.separator_config.n_workers = nw;
         cfg.cmpr_cfg.separator_config.n_workers = nw;
         Rng rng(seed + (uint64_t)pass);
@@ -350,7 +350,8 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
                                        pass + 1, n_passes, sol.strip_width(), have ? best.strip_width() : sol.strip_width(),
                                        perp_limit, (unsigned long long)g_iter_count);
         if (!have || sol.strip_width() < best.strip_width()) { best = sol; have = true; }
-        if (best.strip_width() <= perp_limit && !g_strip_full_budget) break; // already fits one sheet -> stop early
+        if (best.strip_width() <= perp_limit && !all_passes && !g_strip_full_budget)
+            break; // already fits one sheet -> stop early
     }
     // E1: a wider feasible layout whose cut keeps more (mandatory first, then area) replaces the narrowest.
     if (rank_cut_w > 0.0f && rank.have &&
@@ -798,7 +799,8 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
             g_live.sub2glob = remaining; g_live.sheet_base = sheet;
             g_live.sheet_w = cur_w; g_live.max_bins = max_bins;
         }
-        StripResult R = run_strip(sub, engine, cur_h, cur_w, b, base_seed + (uint64_t)sheet * 7, passes, holes, listener);
+        StripResult R = run_strip(sub, engine, cur_h, cur_w, b, base_seed + (uint64_t)sheet * 7, passes, holes,
+                                  listener, 0.0f, nullptr, 0.0f, false, g_all_passes);
         f32 sub_area = 0.0f;
         for (const auto& pr : sub) sub_area += pr.first.area() * (f32)pr.second;
         if (g_near_fit && !g_strip_full_budget && !R.fits && defer.empty() && may_fit_one_sheet(sub_area, cur_w, cur_h, holes)) {

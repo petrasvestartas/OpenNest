@@ -4,8 +4,10 @@
 
 A square is cut into slanted pieces, which are then packed into a larger square. The search must go on from its best
 layout until they are on one sheet, instead of opening a second one. The layout must not depend on the number of threads.
+Parts that lie on one sheet at once get the rounds that are left, for a larger rest.
 """
 import ctypes as C
+import json
 import math
 import os
 import random
@@ -66,6 +68,18 @@ def nest(lib, parts, seed, iterations, seconds=0.0):
     return used.value, overlap, outside, [v for pose in zip(sheet, tx, ty, angle) for v in pose]
 
 
+def lengths(lib):
+    """What a layout of small pieces takes of the length of its sheet, and the rounds it had."""
+    lib.np_progress.restype = C.c_longlong
+    found = []
+    for k in range(4):
+        small = [[(x / 2, y / 2) for x, y in p] for p in pieces(k)]
+        sheets, _, _, poses = nest(lib, small, 1, 1000)
+        placed = [affinity.rotate(Polygon(p), a, origin=(0, 0), use_radians=True).bounds[2] + x for p, (_, x, _, a) in zip(small, zip(*[iter(poses)] * 4))]
+        found.append((sheets, max(placed), lib.np_progress()))
+    return found
+
+
 def rings_in_rings(lib, seed):
     """Three rings of falling size and a disc, twice each. Returns (how many of the smaller ones lie in a hole, largest overlap)."""
     def array(kind, values):
@@ -93,6 +107,9 @@ def rings_in_rings(lib, seed):
 
 def main():
     lib = C.CDLL(sys.argv[1])
+    if "--lengths" in sys.argv:
+        print(json.dumps(lengths(lib)))
+        return 0
     if "--poses" in sys.argv:
         print(nest(lib, pieces(0), 1, 500)[3])
         return 0
@@ -121,6 +138,11 @@ def main():
     poses = [subprocess.run([sys.executable, "-B", __file__, sys.argv[1], "--poses"], capture_output=True, text=True, check=True,
                             env={**os.environ, "NP_THREADS": threads}).stdout for threads in ("1", "5")]
     results.append(("one thread and five give the same layout", poses[0] == poses[1]))
+    once, on = (json.loads(subprocess.run([sys.executable, "-B", __file__, sys.argv[1], "--lengths"], capture_output=True, text=True, check=True,
+                                          env={**os.environ, "NP_ALL_PASSES": v}).stdout) for v in ("0", "1"))
+    before, after = (sum(length for _, length, _ in runs) / len(runs) for runs in (once, on))
+    results.append((f"small parts take {before:.1f} of the sheet after one pass, {after:.1f} after all", after < before - 0.5 and all(r[0] == 1 for r in once + on)))
+    results.append((f"at most {max(r[2] for r in on)} rounds of 1000 for it", max(r[2] for r in on) <= 700))
     for name, ok in results:
         print("ok  " if ok else "FAIL", name)
     return 0 if all(ok for _, ok in results) else 1

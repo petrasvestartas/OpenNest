@@ -200,6 +200,7 @@ a row here.
 | `NP_NEAR_FIT` | 1 | capi | decided (2026-12): one sheet first, see below |
 | `NP_PARALLEL_STARTS` | off | capi | experiment: several starts side by side |
 | `NP_FM3_THREADS` | `NpParams.n_threads` | capi | override |
+| `NP_ALL_PASSES` | 1 | capi | decided (2026-12): the passes go on when the parts fit the sheet, see below |
 | `NP_STRIP_FULL_BUDGET` | off | capi | one sheet: spend the whole budget (strip benchmarks) |
 | `NP_EXPL_STEP0`, `NP_EXPL_TARGET`, `NP_BISECT`, `NP_MIN_WIDTH_STOP`, `NP_CD_THRESHOLD`, `NP_SMART_ROT_BIG`, `NP_SMART_ROT_BIG_FRAC`, `NP_SMART_ROT_TILT`, `NP_HOLES_FIRST`, `NP_GAP_ROT`, `NP_GAP_GRID` | off or the built-in value | capi | experiment, off; notes on each below |
 | `NP_PRIO_AREA`, `NP_PRIO_RETRY_BUDGET`, `NP_PRIO_MAX_RETRIES` | off, 1.0, 6 | capi | priority path of Fit 1 |
@@ -224,7 +225,7 @@ byte-identical to the pre-change engine on every np_bench `--dump` gate.
 
 Added 2026-12 (upstream sync, section below), all ON by default and all OFF under `NP_LEGACY=1`: `NP_PAIR_LOSS=area`,
 `NP_GEOM_FIXES=1`, `NP_EXACT_FIT=1`, `NP_ROBUST_CONTAIN=1`, `NP_LOSS_GUARD=1`, `NP_SIMPL_SYM=1`, `NP_POST_FIXES=1`,
-`NP_TIME_BUDGET_TOTAL=1`. The first changes the packing (measured), the others are bug fixes. With all of them
+`NP_TIME_BUDGET_TOTAL=1`, `NP_ALL_PASSES=1`. The first and the last change the packing (measured), the others are bug fixes. With all of them
 switched off the library is byte-identical to the 2026-10 defaults on the np_bench `--dump` gates.
 
 - `NP_SIMPL_SYM=0` measure the outline cap (`NP_SIMPL_MAXDEV`) from the collision outline to the drawn one only.
@@ -244,8 +245,11 @@ switched off the library is byte-identical to the 2026-10 defaults on the np_ben
   on every failed separation until it is back at 0.1 %. About +1.4 points of strip density at equal CPU when a
   pass has fewer than about a thousand rounds, level with the default on longer runs, about 35 % more CPU per
   round (`research/EXPERIMENT_LOG_COLLISION.md` E12).
-- `NP_STRIP_FULL_BUDGET=1` (default off) a one-sheet run spends its whole budget on a shorter layout. By default
-  it stops after the first of three passes that fits the sheet, i.e. after 0.65 / 3 = 22 % of the budget.
+- `NP_ALL_PASSES=0` (sheet-by-sheet mode) the first pass whose layout fits the sheet is the last, so parts that all lie on one
+  sheet got 0.65 / 3 = 22 % of the budget. Default: the passes go on, for a larger rest. 33 jobs, 3 seeds, 4000 rounds: +2.6 points
+  of filled material on the 19 jobs of one sheet, +0.3 on the others, none worse, 13 % more time in all. A job of one sheet takes about
+  three times as long, in the median 8 s instead of 3.
+- `NP_STRIP_FULL_BUDGET=1` (default off) a one-sheet run spends its whole budget instead of 65 % of it.
 
 ## Part priorities (E1, `np_nest_prio`, fit_mode 1 only)
 `np_nest_prio(...)` = `np_nest` with one extra input right after `part_rotations`: `const int* part_priority`,

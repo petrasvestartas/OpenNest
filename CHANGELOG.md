@@ -21,6 +21,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   before. They leave fewer parts out, and more layouts end with a larger rest.
 
 **Better packing**
+- OpenNestCollision goes on when all parts fit on one sheet, until its rounds are used, and leaves a larger rest. Such jobs take about three times
+  as long, seconds in most cases; other jobs take the same time.
 - OpenNest2 with `Tidy` on also tries regular rows of equal parts, for six copies or more of a part that covers at least a quarter of a sheet.
   Such jobs take about twice, at most four times as long; not with a given order of parts.
 - OpenNest2 lays parts that have other parts in their holes in rows and pairs too, and keeps such a layout when it saves height instead of length.
