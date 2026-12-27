@@ -81,7 +81,7 @@ def tests(full, base):
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
     yield "collision geometry and threads", [[str(built("physics", "np_geom_test" + EXE))]], ["physics"], []
     yield "collision short cuts", [[str(built("physics", "np_speed_equiv_test" + EXE))]], ["physics"], []
-    yield "collision defects", [[*PY, "tools/opennest_job_defects.py", "--binary", job]], ["job"], ["shapely"]
+    yield "collision defects", [[*PY, "src/cpp/command_line/tests/opennest_job_defects.py", "--binary", job]], ["job"], ["shapely"]
     yield "collision, jobs that nearly fit", [[*PY, "src/cpp/collision/bench/near_fit_test.py",
                                                str(built("physics", "nest_physics" + LIB)), *quick]], ["physics"], ["shapely"]
     yield "3D against plain loops", [[str(built("spectral", "correlator_test" + EXE))]], ["spectral"], []
@@ -106,6 +106,8 @@ def tests(full, base):
     yield "plug-in, older callers and files", [[*PY, "tools/plugin_test/plugin_test.py", nfp, physics, constructive, *quick],
                                                [dotnet, "run", "-c", "Release", "--project", "tools/gh2_test/gh2_test.csproj"]], \
         api, [".NET SDK", "cc"]
+    if full:
+        yield "geometry of the plug-in", [[dotnet, "run", "-c", "Release", "--project", "tools/nest_geo_harness", "-p:NfpNest=" + nfp]], ["nfp"], [".NET SDK"]
     validation = ROOT / "tools" / "validation"
     if validation.exists():
         yield "layout validator", [[*PY, str(validation / "test_layout_validator.py")]], [], ["numpy"]

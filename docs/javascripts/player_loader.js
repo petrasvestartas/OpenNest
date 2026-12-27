@@ -1,6 +1,6 @@
 // Interactive examples: loads player.js only on pages that have a player, when it comes near the screen. Its style is in extra_css.
 (() => {
-  const here = document.currentScript.src, at = p => new URL(p, here).href, mark = new URL(here).search;   // the mark of tools/docs_hooks.py: scripts that change get a new address
+  const here = document.currentScript.src, at = p => new URL(p, here).href, mark = new URL(here).search;   // the mark of tools/docs/hooks.py: scripts that change get a new address
   let ready;
   const load = () => ready ??= new Promise((done, fail) => document.head.append(Object.assign(document.createElement('script'), { src: at('player.js' + mark), onload: done, onerror: fail })));
   let order;

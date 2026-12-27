@@ -350,14 +350,14 @@ class CrossCheck(unittest.TestCase):
         self.assertEqual(edit(nan), ({"not_rigid"}, "GEOSException"))     # the reference crashes, it does not pass
 
     def test_job_check_ignores_records(self):
-        """tools/opennest_job_check.py passes duplicate, missing and wrongly rotated parts."""
+        """src/cpp/command_line/tests/opennest_job_check.py passes duplicate, missing and wrongly rotated parts."""
         j = job([{"outer": SQ, "qty": 2, "rotations": 1}])
         with tempfile.TemporaryDirectory() as d:
             for r, kinds in ((result(at(0, 0, 0), at(0, 20, 0)), {"duplicate_part", "missing_part"}),
                              (result(at(0, 50, 50, 0.3), at(0, 0, 0, copy=1)), {"rotation"})):
                 for name, doc in (("j", j), ("r", r)):
                     Path(d, name).write_text(json.dumps(doc))
-                p = subprocess.run([sys.executable, str(HERE.parent / "opennest_job_check.py"), f"{d}/j", f"{d}/r"],
+                p = subprocess.run([sys.executable, str(HERE.parents[1] / "src/cpp/command_line/tests/opennest_job_check.py"), f"{d}/j", f"{d}/r"],
                                    capture_output=True, text=True)
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
                 self.assertEqual(set(lv.validate(j, r)["violation_counts"]), kinds)

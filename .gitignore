@@ -23,6 +23,8 @@ Makefile
 # Results of a solver
 *_result.svg
 out.svg
+tools/bench3dm/data/
+tools/bench3dm/out/
 
 # Python
 .venv/
