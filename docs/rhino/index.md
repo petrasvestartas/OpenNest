@@ -35,7 +35,7 @@ The values stay for the Rhino session. These options work with every engine:
 | --- | --- | --- |
 | **Labels** | Off | On: the name or number of the part on every part. |
 | **Rest** | Off | On: what is left of every sheet is drawn, for the next job. |
-| **FewerSheets** | Yes | For equal sheets that hold up to about 13 parts each: a search after the solve tries which parts share a sheet. About 30 seconds more, at most 90. |
+| **FewerSheets** | Yes | For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. About 30 seconds more, at most 90. |
 | **LaserLayers** | Off | On: the result lies on two layers, one to cut and one to engrave. See [Layers for a laser](#layers-for-a-laser). |
 | **ReplaceLast** | Off | On: the objects of the last result are removed when the new one is drawn. Your own objects, copies you made, `opennest_rest` and what you picked for this run stay. |
 | **Unroll** | Off | NotPlates: polysurfaces that are not flat plates of one thickness are laid flat. All: also solids that could be plates, such as a closed box. |

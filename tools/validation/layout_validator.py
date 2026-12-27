@@ -205,7 +205,9 @@ def segment_distances(A: Region, B: Region, ia, ib) -> np.ndarray:
     a, b, c, d = A.a[ia], A.b[ia], B.a[ib], B.b[ib]
     dist = np.minimum(np.minimum(point_segment(a, c, d), point_segment(b, c, d)),
                       np.minimum(point_segment(c, a, b), point_segment(d, a, b)).T)
-    crossing = (_side(c, d, a) * _side(c, d, b) < 0) & ((_side(a, b, c) * _side(a, b, d)).T < 0)
+    # Of two edges on one line, one behind the other, rounding alone decides the sides: they cross only where their boxes meet.
+    boxes_meet = np.all((np.minimum(a, b)[:, None] <= np.maximum(c, d)[None]) & (np.minimum(c, d)[None] <= np.maximum(a, b)[:, None]), axis=2)
+    crossing = boxes_meet & (_side(c, d, a) * _side(c, d, b) < 0) & ((_side(a, b, c) * _side(a, b, d)).T < 0)
     return np.where(crossing, 0.0, dist)
 
 

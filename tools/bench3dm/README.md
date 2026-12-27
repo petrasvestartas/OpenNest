@@ -20,6 +20,18 @@ outlines as drawn, old and new run in turn on 24 instances, `keep` needs at leas
 `run` measures one build at several budgets, `table` prints the rows, `sparrow` adds the free program sparrow (MIT) on the
 strips. `python tools/bench3dm/test_bench.py` tests the test.
 
+## Sheets that are not rectangles
+
+`cut_sheets.py` cuts L-, U-shaped, holed and slanted sheets, and rectangles to compare with, completely into 4 to 30 parts, so the fewest
+sheets are known, and counts how often each solver finds them through `on_nest_solve`:
+
+```
+python tools/bench3dm/cut_sheets.py run build/tests --out rows.jsonl          90 jobs, about ten minutes on 4 cores
+python tools/bench3dm/cut_sheets.py table before.jsonl after.jsonl
+```
+
+`--set closed` has other seeds, for the last check of a change only. Needs shapely.
+
 ## A Rhino job as a benchmark
 
 Turns a job from Rhino (`.3dm`) into `instance.json`, runs the engines on it as Grasshopper does and measures the layouts on the outlines as drawn.

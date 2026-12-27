@@ -300,7 +300,7 @@ void NestJob::solve(const on_nest_options& options) {
 }
 
 bool NestJob::few_parts_settings(const on_nest_options& o, FewPartsSettings& settings) const {
-    if (!o.fewer_sheets || o.order != 0 || !allowed_angles.empty() || !few_parts()) return false;      // it knows steps, no lists
+    if (!o.fewer_sheets || o.order != 0 || !allowed_angles.empty()) return false;      // it knows steps, no lists
     if (o.solver == ON_SOLVER_COLLISION && (o.fit == 1 || o.fit == 2)) return false;      // the user says how the sheets are filled
     settings.search.seed = o.seed;
     settings.rotations = search_turns(o);
@@ -373,9 +373,13 @@ void NestJob::solve_with_nfp(SolvePlan& plan) {
     // the time the user gave begins with the solve, not while another one has the engine
     std::optional<EngineTurn> turn(std::in_place, EngineTurn::nfp, [this] { return !stop_requested; });
     const auto started = std::chrono::steady_clock::now();
-    solve_nfp(s, o.sheet_order != 0, plan.search ? solver_seconds(plan.given) : plan.given);
+    const bool few = plan.search && few_parts();      // then the search gets most of the time
+    solve_nfp(s, o.sheet_order != 0, few ? solver_seconds(plan.given) : plan.given);
     turn.reset();
     if (!plan.search || stop_requested) return;
+    bool wanted = few;
+    for (int b = 0; b < std::max(1, batches); b++) wanted = wanted || (few_parts(b, true) && room_for_better(b, kept_of(b).parts));
+    if (!wanted) return;
     // once, on the best of all attempts
     if (plan.given > 0 && (plan.few.search.seconds = plan.given - seconds_since(started)) < 0.05 * plan.given) return;
     stage = ON_STAGE_FEWER_SHEETS;
@@ -407,7 +411,8 @@ bool NestJob::solve_batch(int b, SolvePlan& plan) {
         verdict = run.before;                    // that layout has no overlaps
         show(engine_results[b].parts);
     }
-    if (!plan.search || verdict.overlaps > run.before.overlaps) return false;      // the search takes a layout without overlaps only
+    if (!plan.search || !few_parts(b, true) || !(run.few || room_for_better(b, engine_results[b].parts))) return false;
+    if (verdict.overlaps > run.before.overlaps) return false;      // the search takes a layout without overlaps only
     return regroup_batch(plan, run);
 }
 

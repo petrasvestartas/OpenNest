@@ -68,6 +68,13 @@ class Defects(unittest.TestCase):
         self.assertEqual((v["min_gap"], v["min_margin"]), (5.0, 5.0))
         self.assertAlmostEqual(v["utilisation"], 0.02)
 
+    def test_edges_on_one_line_do_not_cross(self):
+        # Two parts of a sheet cut along one slanted line; the rounded sides of the four corners alternate.
+        low = [[173.32831198204227, 14.27409628087407], [0.0, 0.0], [118.49890600849893, 536.7303389796716], [173.32831198204227, 536.7303389796716]]
+        high = [[0.0, 0.0], [49.25384704364119, 223.0909542564924], [53.72550986964724, 223.29733869461586], [53.72550986964724, 0.0]]
+        rows = result(at(0, 3.171688017957725, 2.7696610203283303), at(1, 122.77449013035276, 544.5))
+        self.assertEqual(self.ok(job([low, high], 5, sheet=rect(200, 800)), rows)["min_gap"], 5.0)
+
     # -- clearance, just inside and just outside tolerance, axis-parallel and rotated
     def test_clearance_tolerance_edge(self):
         for tol in (1e-9, 1e-6, 1e-3):

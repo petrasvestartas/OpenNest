@@ -211,7 +211,7 @@ private:
     std::vector<Instance> layout_now();                   // of all batches so far, live_mutex locked
     void show(std::vector<Instance> parts);               // for live_drawn: the layout of this batch now
     Instance exact(Instance placed) const;                // with the angle that is meant, see exact_result
-    // The search of fewer_or_same for these options; false when they leave no room for it, or no batch has few parts.
+    // The search of fewer_or_same for these options; false when they leave no room for it.
     bool few_parts_settings(const on_nest_options& options, FewPartsSettings& settings) const;
     void finish(const on_nest_options& options, int rotations);     // the tidy finish
     void run_collision(int batch, const on_nest_options& options);
@@ -233,6 +233,8 @@ private:
     on_placement placement(const TidyCopy& c, Point3 corner) const;
     Point3 sheet_corner(int sheet) const;
     bool few_parts(int batch, bool solved_already) const;
+    // Equal sheets: by the area of its parts a layout of the batch could have fewer sheets, or a place for every copy.
+    bool room_for_better(int batch, const std::vector<Instance>& parts) const;
     std::vector<Instance> regroup(int batch, std::vector<Instance> parts, const FewPartsSettings& settings);
     void build_constructive(int batch, const std::vector<int>& on, const std::vector<int>& copies,
                             const on_constructive_settings& settings, on_constructive_batch& out);

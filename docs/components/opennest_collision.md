@@ -59,7 +59,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Fit** | All parts (fewest sheets) | One sheet as full as possible, or all parts, in [three ways](sheets_and_clearance.md#fit). |
 | **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
-| **Fewer Sheets** | On | On: for equal sheets that hold up to about 13 parts each, a search after the solve tries which parts share a sheet, turned to any angle. About 30 seconds more, at most 90. |
+| **Fewer Sheets** | On | On: for equal sheets that hold up to about 13 parts each, or 30 without waste, a search after the solve tries which parts share a sheet, turned to any angle. About 30 seconds more, at most 90. |
 
 ## Good to know
 

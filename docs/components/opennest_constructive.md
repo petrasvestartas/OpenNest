@@ -60,7 +60,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 | **Input Order** | Off | Off, Loose or Strict: whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
-| **Fewer Sheets** | On | On: for equal sheets that hold up to about 13 parts each, a search after the solve tries which parts share a sheet, turned to any angle. About 30 seconds more, at most 90. **Rotations** 1, and those of Geometry, stay limits. |
+| **Fewer Sheets** | On | On: for equal sheets that hold up to about 13 parts each, or 30 without waste, a search after the solve tries which parts share a sheet, turned to any angle. About 30 seconds more, at most 90. **Rotations** 1, and those of Geometry, stay limits. |
 
 ## Good to know
 

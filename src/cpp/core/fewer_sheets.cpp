@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -17,18 +18,32 @@ namespace on_core {
 namespace {
 
 constexpr double MOST_PARTS = 13;        // per sheet's worth of area; with more the solvers are as good or better
+constexpr double MOST_NO_WASTE = 30;     // the same for parts that fill their sheets without waste: the solvers seldom find that layout
+constexpr double NEARLY_FULL = 0.9;      // of one sheet: above it the solvers seldom place all parts
 
 } // namespace
 
 bool NestJob::few_parts(int batch, bool solved_already) const {
     const std::vector<int> own = sheets_of_batch(batch);
     for (size_t k = 1; k < own.size(); k++) if (!same_sheet(own[0], own[k])) return false;
-    if (own.size() < 2) return false;
+    if (own.empty()) return false;
     double parts = 0;
     int copies = 0;
     for (const GroupEntry& g : groups) if (g.batch == batch) { parts += g.copies * net_area(g); copies += g.copies; }
     const double stock = net_area(sheets[own[0]]);
-    return (parts > stock || (solved_already && parts > 0)) && copies * stock <= MOST_PARTS * parts;
+    // With more parts than a single sheet can hold no search gives room to all of them.
+    if (own.size() == 1 && parts > stock * (1 + 1e-6)) return false;
+    const double most = parts >= NO_WASTE * stock * std::ceil(parts / stock - 1e-6) ? MOST_NO_WASTE : MOST_PARTS;
+    return parts > (solved_already ? 0 : NEARLY_FULL * stock) && copies * stock <= most * parts;
+}
+
+bool NestJob::room_for_better(int batch, const std::vector<Instance>& parts) const {
+    double area = 0;
+    std::set<int> loaded;
+    for (const Instance& i : parts) { area += net_area(groups[i.group]); loaded.insert(i.sheet); }
+    const std::vector<int> own = sheets_of_batch(batch);
+    const double needed = std::ceil(area / net_area(sheets[own[0]]) - 1e-6);
+    return loaded.count(-1) ? needed <= static_cast<double>(own.size()) : needed < static_cast<double>(loaded.size());
 }
 
 bool NestJob::few_parts() const {

@@ -182,6 +182,14 @@ Clipper2Lib::Paths64 edgeSweep(const Clipper2Lib::Path64& C, const NFP& B, const
     }
     return sweep;
 }
+/// The outline C, scaled, with every edge moved outwards by `distance`, so that a part that fits without play keeps a region with
+/// an area (NestConfig::exactFit).
+Clipper2Lib::Path64 grownOutline(Clipper2Lib::Path64 C, double distance) {
+    if (Clipper2Lib::Area(C) < 0) std::reverse(C.begin(), C.end());
+    const Clipper2Lib::Paths64 grown =
+        Clipper2Lib::InflatePaths({C}, distance, Clipper2Lib::JoinType::Miter, Clipper2Lib::EndType::Polygon);
+    return grown.size() == 1 ? grown[0] : C;
+}
 /// Inner-fit loops of B in the simple outline C: the positions of B's reference vertex B[0]
 /// for which B lies inside C. B + t is inside C exactly when one vertex of it is (t in C - b0)
 /// and the two OUTLINES do not cross, and the translations at which they cross are the boundary
@@ -199,12 +207,16 @@ std::vector<std::shared_ptr<NFP>> clipperInnerFit(const NFP& C, const NFP& B, do
     for (int i = 0; i < B.length(); i++)
         negB.emplace_back(b0x - std::llround(B[i].x * scale), b0y - std::llround(B[i].y * scale));
     Clipper2Lib::Paths64 fit;
-    if (!convexInnerFit(Cc, negB, fit, slack * scale) && !clipfast::minkowskiInside(Cc, negB, fit)) {
-        const Clipper2Lib::Paths64 sweep = edgeSweep(Cc, B, negB);
-        Clipper2Lib::Clipper64 c;
-        c.AddSubject(Clipper2Lib::Paths64{Cc});
-        c.AddClip(sweep);
-        if (!c.Execute(Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::NonZero, fit)) return out;
+    if (!convexInnerFit(Cc, negB, fit, slack * scale)) {
+        // Two steps: rounding two slanted outlines can take one of them away.
+        if (slack > 0) Cc = grownOutline(std::move(Cc), 2 * std::max(slack * scale, 1.0));
+        if (!clipfast::minkowskiInside(Cc, negB, fit)) {
+            const Clipper2Lib::Paths64 sweep = edgeSweep(Cc, B, negB);
+            Clipper2Lib::Clipper64 c;
+            c.AddSubject(Clipper2Lib::Paths64{Cc});
+            c.AddClip(sweep);
+            if (!c.Execute(Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::NonZero, fit)) return out;
+        }
     }
     for (auto& loop : fit) {
         if (loop.size() < 3) continue;
@@ -215,9 +227,35 @@ std::vector<std::shared_ptr<NFP>> clipperInnerFit(const NFP& C, const NFP& B, do
     }
     return out;
 }
+/// How far, and in which direction, `ring` has to move so that its deepest corner comes back over the edges of `edges`. `side`: 1
+/// when the ring has to stay on the inner side of the edges, -1 outside. Corners further off than `most` are not meant.
+struct Way {
+    double x = 0, y = 0, length = 0;
+};
+Way wayBack(const NFP& ring, double x, double y, const NFP& edges, double side, double most) {
+    Way way;
+    const int n = edges.length();
+    const double turn =
+        side * (GeometryUtil::polygonArea(edges) < 0 ? 1.0 : -1.0); // polygonArea: negative when anticlockwise
+    for (int i = 0; i < n; i++) {
+        const auto &z = edges[(i + n - 1) % n], &a = edges[i], &b = edges[(i + 1) % n], &c = edges[(i + 2) % n];
+        const double ux = b.x - a.x, uy = b.y - a.y, len = std::hypot(ux, uy);
+        if (!(len > 0)) continue;
+        // Past a corner the line of the edge is a border only where the outline turns to the allowed side.
+        const double before = turn * ((a.x - z.x) * uy - (a.y - z.y) * ux) > 0 ? most : 0.0;
+        const double after = turn * (ux * (c.y - b.y) - uy * (c.x - b.x)) > 0 ? most : 0.0;
+        for (int k = 0; k < ring.length(); k++) {
+            const double px = ring[k].x + x - a.x, py = ring[k].y + y - a.y;
+            const double along = (px * ux + py * uy) / len, out = -turn * (ux * py - uy * px) / len;
+            if (out > way.length && out < most && along > -before && along < len + after)
+                way = {-turn * uy / len * out, turn * ux / len * out, out};
+        }
+    }
+    return way;
+}
 /// NestConfig::exactFit: the position (px, py) of `part`, taken from a sheet region widened by `slack`, is moved
-/// back so that every point of the part lies on the convex `sheet`. The move is at most a few times `slack`; a
-/// position that would need more is left alone, as is every position on a sheet that is not convex.
+/// back so that the part lies on `sheet`: its corners inside the edges of the sheet, the inner corners of the sheet outside the
+/// part. The move is at most a few times `slack`; a position that would need more is left alone.
 void snapOntoSheet(const NFP& sheet, const NFP& part, double& px, double& py, double slack) {
     const int n = sheet.length(), m = part.length();
     if (n < 3 || m < 1 || !(slack > 0)) return;
@@ -228,30 +266,40 @@ void snapOntoSheet(const NFP& sheet, const NFP& part, double& px, double& py, do
         size = std::max(size, std::hypot(b.x - a.x, b.y - a.y));
     }
     const double way = area < 0 ? -1.0 : 1.0;
-    for (int i = 0; i < n; i++) {
+    bool convex = true;
+    for (int i = 0; i < n && convex; i++) {
         const auto &a = sheet[i], &b = sheet[(i + 1) % n], &c = sheet[(i + 2) % n];
-        if (way * ((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)) < -1e-12 * size * size) return;
+        convex = way * ((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)) >= -1e-12 * size * size;
     }
     double x = px, y = py;
     for (int round = 0; round < 6; round++) {
         double worst = 0;
-        for (int i = 0; i < n; i++) {
-            const auto &a = sheet[i], &b = sheet[(i + 1) % n];
-            const double len = std::hypot(b.x - a.x, b.y - a.y);
-            if (!(len > 0)) continue;
-            const double nx = -way * (b.y - a.y) / len, ny = way * (b.x - a.x) / len; // into the sheet
-            double depth = std::numeric_limits<double>::infinity();
-            for (int k = 0; k < m; k++)
-                depth = std::min(depth, nx * (part[k].x + x - a.x) + ny * (part[k].y + y - a.y));
-            if (depth < 0) {
-                x -= depth * nx;
-                y -= depth * ny;
-                worst = std::max(worst, -depth);
+        if (!convex) {
+            const Way in = wayBack(part, x, y, sheet, 1, 8 * slack);
+            x += in.x;
+            y += in.y;
+            const Way off = wayBack(sheet, -x, -y, part, -1, 8 * slack);
+            x -= off.x;
+            y -= off.y;
+            worst = std::max(in.length, off.length);
+        } else
+            for (int i = 0; i < n; i++) {
+                const auto &a = sheet[i], &b = sheet[(i + 1) % n];
+                const double len = std::hypot(b.x - a.x, b.y - a.y);
+                if (!(len > 0)) continue;
+                const double nx = -way * (b.y - a.y) / len, ny = way * (b.x - a.x) / len; // into the sheet
+                double depth = std::numeric_limits<double>::infinity();
+                for (int k = 0; k < m; k++)
+                    depth = std::min(depth, nx * (part[k].x + x - a.x) + ny * (part[k].y + y - a.y));
+                if (depth < 0) {
+                    x -= depth * nx;
+                    y -= depth * ny;
+                    worst = std::max(worst, -depth);
+                }
             }
-        }
         if (worst <= 1e-13 * size) break;
     }
-    if (std::hypot(x - px, y - py) <= 4 * slack) {
+    if (std::hypot(x - px, y - py) <= (convex ? 4 : 8) * slack) {
         px = x;
         py = y;
     }

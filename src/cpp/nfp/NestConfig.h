@@ -37,7 +37,7 @@ struct NestConfig {
     // When true, the divergent C++ heuristics (clustering/SA/rebuild/adaptive mutation) are bypassed.
     bool faithful = false;
 
-    // Exact fit (NfpOptions::exactFit): a part exactly as wide as a convex sheet, or as the room left on it, is placed.
+    // Exact fit (NfpOptions::exactFit): a part exactly as wide as the sheet or an arm of it, or as the room left on it, is placed.
     // The sheet region is widened by one step of clipperScale and the chosen position moved back onto the sheet.
     bool exactFit = false;
 

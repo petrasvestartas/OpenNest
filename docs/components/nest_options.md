@@ -30,7 +30,7 @@ below, and their wires are lost.
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers. See [Sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 | **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 | **Any Sheet Order** | Integer | 0 | 0 Off, 1 On. The largest sheets first are tried as well. |
-| **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each: a search after the solve tries which parts share a sheet. |
+| **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. |
 
 ### OpenNestCollision
 
@@ -45,7 +45,7 @@ below, and their wires are lost.
 | **Fit** | Integer | 0 | 0 fewest sheets, 1 one sheet, 2 global bin pack, 3 group & fill. See [Fit](sheets_and_clearance.md#fit). |
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
-| **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each: a search after the solve tries which parts share a sheet. |
+| **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. |
 
 ### OpenNestConstructive
 
@@ -61,7 +61,7 @@ below, and their wires are lost.
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
 | **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
-| **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each: a search after the solve tries which parts share a sheet. |
+| **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. |
 
 ## Outputs
 

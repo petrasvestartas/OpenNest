@@ -154,7 +154,7 @@ typedef struct NfpOptions {
     // are. Positions are returned for the outlines as given.
     int thinOutlines;
     // 1: when the usual search leaves parts out, or uses more sheets than the area of the parts asks for, further
-    // searches follow in which parts that fill a convex sheet exactly are placed (a part as wide as the sheet, or as
+    // searches follow in which parts that fill a sheet exactly are placed (a part as wide as the sheet, or as
     // the room left beside its neighbours, has no room to spare) and the layout of the plain angles is tried. Their
     // result is taken only with fewer parts left out or fewer sheets; otherwise the layout is the one without the
     // option. No part lies off the sheet for it: positions are moved back onto the sheet in full precision.

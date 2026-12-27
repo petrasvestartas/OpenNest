@@ -438,15 +438,15 @@ typedef struct on_nest_options {
                              // A time that is given, here or in seconds of Constructive, also holds for the search for exact rows and
                              // for one sheet less: it takes at most as long again, and on_nest_message says when the time ended it
     // Since version 21:
-    int fewer_sheets;        // 1: bool. When all sheets are equal and hold up to about 13 parts each, a search over which parts share a sheet
-                             // comes after the whole solve: typically 30, at most about 90 seconds of one processor more, a few when by
-                             // area no sheet can be saved. Then, since version 24, Collision moves all parts at once onto one sheet
-                             // fewer, typically 10 seconds more, longer with outlines of many points. Both end by work, so the same
-                             // seed gives the same layout. Only a time limit
-                             // that is given (seconds above 0 of Constructive, time_limit) is divided between the solve and the search;
-                             // below 5 seconds the solve gets all of it. Not with an order of the parts, nor with fit 1 and 2 of
-                             // Collision. It turns parts to any angle with rotations 0, which gains most, and with edge_angles and
-                             // rotations above 2; otherwise in the steps of rotations
+    int fewer_sheets;        // 1: bool. When all sheets are equal and hold up to about 13 parts each, or 30 when the parts fill them without
+                             // waste, a search over which parts share a sheet, also for a single sheet, comes after the whole solve: typically
+                             // 30, at most about 90 seconds of one processor more, a few when by area no sheet can be saved. Then, since
+                             // version 24, Collision moves all parts at once onto one sheet fewer, typically 10 seconds more, longer with
+                             // outlines of many points. Both end by work, so the same seed gives the same layout. Only a time limit that is
+                             // given (seconds above 0 of Constructive, time_limit) is divided between the solve and the search; below 5
+                             // seconds the solve gets all of it. Not with an order of the parts, nor with fit 1 and 2 of Collision. It turns
+                             // parts to any angle with rotations 0, which gains most, and with edge_angles and rotations above 2; otherwise
+                             // in the steps of rotations
     int reserved;            // 0
     // Since version 23:
     int max_sheets;          // 0. Sheets as drawn: at most so many of those of a set that can be used, the first ones; 0 = all
@@ -835,15 +835,16 @@ typedef struct on_groups_settings {
     const void* nc_solve;    // address of nc_solve of nest_constructive, used as a second filler, or null
 } on_groups_settings;
 
-// Whether on_nest_fewer_sheets has something to do for a job, before it is solved: some batch needs two sheets or more, all
-// equal, and a sheet holds about 13 parts or fewer. The solver then gets a part of the time only. 1 or 0.
+// Whether on_nest_fewer_sheets has something to do for a job, before it is solved: the sheets of some batch are equal, its parts need
+// more than one or nearly fill one, and a sheet holds about 13 parts or fewer, or 30 when the parts fill their sheets without waste.
+// The solver then gets a part of the time only. 1 or 0.
 ON_API int on_nest_few_parts(on_nest* job, int input_order);
 // Looks for a layout on fewer sheets, on the result of any solver (after on_nest_assemble or on_nest_solve_nfp, before
 // on_nest_tidy): some sheets are emptied and filled again with other selections of parts, see sheet_groups.h. Copies the
 // solver left out are placed first, as far as they find room on the sheets in use. The result changes only when a sheet is
 // saved, a copy placed or the rest of the last sheet gets larger. Nothing happens for a batch with mirrored copies, sheets
-// of different shape, more than about 13 parts per sheet, or as few sheets as the area of the parts asks for. Rotation numbers, holes and distances are kept: the
-// groups must be the outlines the engine nested. on_nest_stop ends it. Returns the sheets saved plus the copies placed.
+// of different shape, more than about 13 parts per sheet (30 without waste), or as few sheets as the area of the parts asks for.
+// Rotation numbers, holes and distances are kept: the groups must be the outlines the engine nested. on_nest_stop ends it. Returns the sheets saved plus the copies placed.
 ON_API int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings);
 
 // Two copies of a part as one block that a search can place as one part: two right triangles as a rectangle, two L

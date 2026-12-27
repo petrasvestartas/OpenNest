@@ -16,6 +16,7 @@ using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& po
 
 constexpr double GROUP_WORK = 6e9;        // up to WORK_PARTS parts; with more it grows with them, at most to twice as much
 constexpr double WORK_PARTS = 60;
+constexpr double NO_WASTE = 0.98;         // of the area of the fewest sheets: parts that fill more of it leave no gaps, only rounded corners
 constexpr double SOLVER_SHARE = 0.25;    // of a time limit, for the solve before the search
 // Below this time limit, in seconds, the solve gets all of it: a quarter is then too short for a good start, and the search
 // does not make up for it. Measured on 5 jobs with 1, 2, 4, 6 and 10 seconds.
@@ -38,10 +39,11 @@ struct GroupSearchSettings {
 // fixed; the parts that find no place wait. One to three sheets, poor ones more often, are emptied and filled again from
 // all that waits, and the layout with the least waiting area is followed. When nothing waits, one more sheet goes.
 // Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them have a place.
+// Where the parts fill the fewest sheets without waste, half of the sheets are filled from one side on without leaving a gap.
 // The search ends by its work, earlier when nothing improves for long. At the fewest sheets by area a tenth of the work is left.
 // When no further sheet can be saved, the parts that waited last go on one narrow strip of the last sheet.
 // `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet gets larger. Nothing happens
-// when copies are mirrored. Meant for sheets of about a dozen parts at most.
+// when copies are mirrored. Meant for sheets of about a dozen parts at most, or 30 without waste.
 struct GroupSearchReport {
     int before = 0, after = 0, left_before = 0, left_after = 0, rounds = 0;   // sheets; copies left out
     double work = 0;
