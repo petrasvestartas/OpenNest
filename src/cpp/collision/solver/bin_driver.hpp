@@ -1,30 +1,16 @@
-// fit_mode 2: GLOBAL BIN PACKING as a "k-column strip".
+// fit_mode 2: all sheets at once. k sheets are one strip with k columns as wide as a sheet and gaps between them:
 //
-// greedy_fill (driver.hpp) strip-packs ALL remaining parts, cuts the first sheet-wide column off as a
-// finished sheet and carries every part crossing x = W to the next iteration: strip packing misused as
-// bin packing (parts straddling the cut are lost from a nearly full sheet, later sheets only get the
-// spill, nothing ever moves back). Here k sheets are ONE strip of height H holding k columns of width W,
-// separated by keep-out gaps of width G:
+//     column c = [c*P, c*P + W]                      P = W + G, rounded up to a multiple of 2^-8
+//     gap c    = keep-out [c*P + W - guard, (c+1)*P + guard] x [0, H]
+//     width of the strip = (k-1)*P + W - guard
 //
-//     column c = [c*P, c*P + W]   (P = W + G, rounded up to a multiple of 2^-8)
-//     gap c    = keep-out hole [c*P + W - guard, (c+1)*P + guard] x [0, H]
-//     strip width for k columns = (k-1)*P + W - guard
+// The gaps are ordinary holes of the sheet, so the search needs nothing new and parts can move between sheets. The goal is
+// to empty the last column: only that one gets narrower, and when it is empty there is one column less. At the end it is
+// made as narrow as possible, which leaves the largest rest.
+// `guard` (4 ulps of the largest coordinate) keeps parts inside their sheet after rounding.
 //
-// The gap holes are ordinary sheet holes (Strip::set_holes -> quality-0 zone -> ObstacleKind::Hole, a
-// container-loss term in the OverlapTracker), so the unchanged separator/sampler machinery does the
-// rest: the uniform container sampler proposes cross-sheet moves and perturb_layout swaps large parts
-// between sheets. The objective is "empty the LAST column": exploration shrinks only the last column
-// and, once a feasible layout leaves it empty, SNAPS to k-1 columns. Compression then squeezes the last
-// column (a usable remnant). Everything is derived from W, H and the part areas - no instance constants.
-//
-// The guard (4 ulps of the widest coordinate) widens every keep-out and pulls the right wall in, so every
-// part stays >= guard inside its column and the column -> sheet translation (x - c*P, exact for P a
-// multiple of 2^-8) lands it inside [0, W] after f32 rounding.
-//
-// Dev env knobs: NP_BIN_GAP_FRAC (G as a fraction of W, default 0.10), NP_BIN_QT_DEPTH (quadtree depth
-// of the wide strip; default = the engine depth), NP_BIN_STEP_CAP (max exploration shrink step as a fraction of W, default 0.02),
-// NP_BIN_ROTATE_COL=1 (rotate the least-filled column to the end; default off), NP_BIN_EVICT=1 (+ NP_BIN_EVICT_EVERY,
-// default 4: targeted eviction of the last column), NP_BIN_VERBOSE=1 (progress lines on stderr).
+// Switches for experiments: NP_BIN_GAP_FRAC (G / W, 0.10), NP_BIN_QT_DEPTH, NP_BIN_STEP_CAP (0.02), NP_BIN_ROTATE_COL,
+// NP_BIN_EVICT, NP_BIN_EVICT_EVERY (4), NP_BIN_VERBOSE.
 #pragma once
 #include "driver.hpp"
 #include <cstdlib>
@@ -88,11 +74,8 @@ inline f32 columns_width(const ColumnGeom& cg, int k) {
     return (f32)((double)(k - 1) * (double)cg.P + (double)cg.W - (double)cg.guard);
 }
 
-// Keep-out set for k columns: the k-1 gaps between them, plus each column's own sheet holes
-// (per_sheet_holes[min(c, last)]) translated by +c*P. Generated in a fixed order so equal k gives an
-// equal hole list (Strip::operator== compares them).
-// `walls` (optional, NP_BIN_COLWALLS): per-column local right wall w_c <= W; the keep-out after column c
-// then starts at c*P + w_c - guard. nullptr (or w_c == W) gives exactly the plain gap.
+// The keep-outs of k columns: the gaps, and the holes of each sheet moved to its column. Always in the same order, because
+// hole lists are compared. walls (NP_BIN_COLWALLS): right wall of each column, null = the full width.
 inline std::vector<Polygon> column_holes(const ColumnGeom& cg, int k,
                                          const std::vector<std::vector<Polygon>>& per_sheet_holes,
                                          const std::vector<f32>* walls = nullptr) {
@@ -199,12 +182,7 @@ inline f32 last_column_floor(const ColumnGeom& cg, int k) {
     return (f32)((double)(k - 1) * cg.P + 4.0 * cg.guard + 1e-4 * cg.W);
 }
 
-// Drop the (empty) last column: remove its gap + sheet holes and pull the wall to columns_width(k-1).
-// Nothing shifts (split beyond every part); the removed holes lie wholly beyond the new wall, so the
-// incremental tracker rebuild stays exact.
-// With column walls the removed gap may start left of the new wall, but a SNAP only happens on a
-// loss-0 layout, where every hole loss is 0 before and after: the incremental rebuild stays exact.
-// The new last column's wall resets to W (its extent is the strip wall again).
+// Takes away the last column, which is empty. Nothing moves, and the layout has no overlap, so the losses stay exact.
 inline void snap_down(Relaxer& relaxer, const ColumnGeom& cg, int& k,
                       const std::vector<std::vector<Polygon>>& per_sheet_holes, std::vector<f32>* walls = nullptr) {
     k -= 1;
@@ -239,12 +217,8 @@ inline int column_count(const Relaxer& relaxer, const ColumnGeom& cg, int k, int
     return n;
 }
 
-// LEVER (NP_BIN_ROTATE_COL=1, default off): move the least-filled column's parts to the LAST column and the
-// last column's parts to its place (rigid +-delta*P translations through relocate_part, which keeps the
-// tracker exact). Only legal when columns are interchangeable (identical per-column holes) and the last
-// column is full width (exploration start / right after a SNAP). The width shrink then attacks the
-// emptiest column instead of whatever happened to be last. If the swap is not loss-free (f32 rounding
-// against a keep-out), it is rolled back. Returns true if a swap was made.
+// NP_BIN_ROTATE_COL=1 (off): the column with the least in it changes places with the last one, so that the emptiest one is
+// attacked. Only when all columns have the same holes. Undone when rounding gives an overlap. True when it was done.
 inline bool rotate_emptiest_to_end(Relaxer& relaxer, const ColumnGeom& cg, int k) {
     if (k < 2) return false;
     std::vector<double> a = column_areas(relaxer, cg, k);
@@ -383,10 +357,8 @@ inline void set_column_wall(Relaxer& relaxer, const ColumnGeom& cg, int k, int c
     apply_walls(relaxer, cg, k, walls, per_sheet_holes);
 }
 
-// COMPACTION SWEEP over columns 0..k-2, densest first: shrink each column's wall by its adaptive step
-// (relative to W) while the relaxation stays feasible (up to 8 times per column), revert the failing
-// attempt. Sweep relaxations use a short separator budget (1 strike x 50 rounds) so a failed attempt is
-// cheap. Starts from and returns to a FEASIBLE layout; `best` is updated on every accepted shrink.
+// Makes the columns before the last one narrower, fullest first, up to 8 steps each, with short searches. Begins and ends
+// with a layout without overlap; `best` follows every success.
 inline int sweep_columns(Relaxer& relaxer, const ColumnGeom& cg, int k, std::vector<f32>& walls,
                          std::vector<f32>& col_step, const std::vector<std::vector<Polygon>>& per_sheet_holes,
                          const Terminator& term, SolutionListener& listener, const BinParams& bp, BinStats& st,
@@ -428,10 +400,8 @@ inline int sweep_columns(Relaxer& relaxer, const ColumnGeom& cg, int k, std::vec
     return accepted;
 }
 
-// Copy of exploration_phase (optimizer.hpp) with (a) a shrink step of cur_step * W, (b) the split inside
-// the last column, (c) the SNAP to k-1 columns once a feasible layout leaves the last column empty, plus
-// the optional column-rotation and eviction levers (BinParams). Returns the best FEASIBLE solution
-// (fewest columns, then narrowest last column).
+// Like exploration_phase (optimizer.hpp), but only the last column gets narrower, and when it is empty the strip goes to
+// k - 1 columns. Returns the best layout without overlap: fewest columns, then the narrowest last one.
 inline BinSolution column_exploration_phase(const StripInstance& instance, Relaxer& relaxer, SolutionListener& listener,
                                             const Terminator& term, const ExplorationConfig& config,
                                             const ColumnGeom& cg, int k,
@@ -771,10 +741,8 @@ inline std::vector<usize> lbf_order(const StripInstance& inst) {
     return ids;
 }
 
-// Best-fit-decreasing fill (NP_BIN_BFD start): each part of `ids` (in order)
-// tries the open columns with the most free area first (least placed_area) and is placed by the LBF
-// evaluator sampled inside that column (collision-free only); a part no column accepts opens column kc+1.
-// Returns false if some part could not be placed even with k_max columns.
+// NP_BIN_BFD: places the parts of `ids` in order, each in the column with the most free area where it fits, else in a new
+// one. False when k_max columns are not enough.
 inline bool bfd_fill(StripProblem& prob, Rng& rng, const StripInstance& inst, const ColumnGeom& cg,
                      const std::vector<usize>& ids, int& kc, int k_max, std::vector<double>& placed_area) {
     bool ok = true;
@@ -848,12 +816,8 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
     for (usize i : idx) A += parts[i].first.area() * (f32)parts[i].second;
     int k_lb = std::max(1, (int)std::ceil((double)A / sheet_area));
 
-    // Quadtree depth of the wide strip. Collision answers are exact at any depth (measured: bit-identical
-    // layouts for depth 4..7), so this is purely a speed knob. A deeper tree (the 4 + ceil(log2 k) rule,
-    // keeping cells ~W/16 like a single sheet) was measured SLOWER on every case tried - 1000x1000 x 24
-    // rects: depth 4 2.6s / 7 6.0s; 60 L-parts on 10 sheets: 5.6s / 14.0s; 58 long parts on 6000x2000:
-    // 5.7s / 10.8s - because every part move re-registers the part down the tree. So keep the engine's
-    // own depth; NP_BIN_QT_DEPTH overrides for experiments.
+    // The depth of the quadtree changes only the speed. Deeper trees were slower in every case measured, because each move of
+    // a part enters it again on every level. NP_BIN_QT_DEPTH overrides it.
     CollisionConfig wcfg = engine;
     if (const char* e = std::getenv("NP_BIN_QT_DEPTH")) {
         int v = std::atoi(e);
@@ -907,10 +871,7 @@ inline Sheets bin_pack_columns(const std::vector<std::pair<Part, usize>>& parts,
     bool use_bfd = false;
     if (const char* e = std::getenv("NP_BIN_BFD")) use_bfd = (std::atoi(e) != 0);
     if (use_bfd) {
-        // BALANCED START (NP_BIN_BFD=1): best-fit-decreasing over k_lb+1 pre-created columns. Parts in the
-        // LBF order; each tries the columns with the MOST free area first and is placed with the LBF
-        // evaluator, sampled inside that column only (must be collision-free); a part no column accepts
-        // opens a new column.
+        // NP_BIN_BFD=1: start with k_lb + 1 columns filled evenly.
         int kc = std::min(k_lb + 1, k_lbf);
         ip.prob.change_strip_width(columns_width(cg, kc));
         std::vector<double> placed_area((usize)k_lbf, 0.0);

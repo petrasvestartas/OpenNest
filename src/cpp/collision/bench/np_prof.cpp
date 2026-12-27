@@ -1,25 +1,16 @@
-// Profiling and bit-identity harness for the collision solver (not part of the shipped library).
+// Runs one job with the collision solver and prints processor time, wall time, rounds, moves and samples.
 //
 //   np_prof <instance.txt> [--iters N | --secs S] [--seed K] [--fit M] [--workers W] [--sheets N] [--holes H]
 //           [--poles P] [--rots R] [--layout out.txt] [--prof out.pcs] [--hz 997]
 //
-// It compiles the whole solver into one executable (it includes nest_physics_capi.cpp), calls np_nest exactly like
-// a host does and prints one line: CPU seconds, wall seconds, relaxation rounds, moves and sample evaluations.
-//   --layout  writes every output double as a hexadecimal bit pattern: two builds give the same layout if and only if
-//             these files are equal (`cmp`). Use it with --iters (fixed work) to check a pure speed change.
-//   --cancel-at S  calls np_cancel after S seconds, like a host's stop button or a wall limit, and prints how long the
-//             solver went on after it. With --prof the samples taken before the cancel are thrown away, so the
-//             profile shows only what runs after a stop.
-//   --prof    samples the program counter and the frame-pointer chain on SIGPROF (CPU time of all threads) and writes
-//             one stack per line; tools/bench3dm/np_prof_report.py turns that into a table with addr2line. `perf` is
-//             not needed. Build with -g -fno-omit-frame-pointer -no-pie for readable stacks.
+//   --layout       all numbers of the layout as bits: with --iters, equal files mean equal layouts
+//   --cancel-at S  stops the solve after S seconds and prints how long it went on; --prof then shows only that rest
+//   --prof         samples of the call stack for tools/bench3dm/np_prof_report.py
 //
-// Instance file (text): line 1 `sheet_w sheet_h`, then one line per part: `rotations n x0 y0 x1 y1 ...`
-// (rotations: 0 = free, k = k equal steps). tools/bench3dm/np_prof_instance.py writes these files from sparrow's
-// JSON instances or as synthetic jobs.
+// Instance file: `sheet_w sheet_h`, then per part `rotations n x0 y0 x1 y1 ...` (0 = any angle), written by
+// tools/bench3dm/np_prof_instance.py.
 //
-// Build (one line):  g++ -std=c++20 -O3 -g -fno-omit-frame-pointer -no-pie -pthread -I src/cpp/collision
-//                    src/cpp/collision/bench/np_prof.cpp -o np_prof
+//   g++ -std=c++20 -O3 -g -fno-omit-frame-pointer -no-pie -pthread -I src/cpp/collision src/cpp/collision/bench/np_prof.cpp -o np_prof
 #include "../nest_physics_capi.cpp"
 
 #include <cinttypes>

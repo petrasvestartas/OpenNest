@@ -16,36 +16,22 @@
 #include <vector>
 
 namespace constructive::detail {
-// Local search over whole layouts, built on cheap greedy decodes.
+// Local search over whole layouts.
 //
-// A layout is one placement sequence per sheet plus a pool of unplaced parts. A move edits one or
-// two sequences (a pool part enters a sheet, a part changes sheet, two parts change places, a part
-// moves within its sequence, a part is given another orientation or another packing corner). Each
-// edited sheet keeps the placements before the edit and places the rest again in sequence order with
-// the greedy rule: every allowed orientation is asked for its first position in the packing
-// direction and the orientation whose bounding box ends nearest is kept. A part that no longer fits
-// goes to the pool, and the pool is then offered to every sheet, largest part first. Sheets that a
-// move does not touch keep their layout. Two memos save geometry work: "where does part P go on a
-// sheet that holds exactly this set of placements", and "part P has no position on a sheet that
-// holds at least this set" (obstacles only take room away).
+// A layout is a sequence of parts per sheet and a pool of parts without a place. A move changes one or two sequences: a part
+// enters from the pool, changes sheet, changes place with another, moves within its sequence, or gets another angle or
+// corner. The sheet keeps what comes before the change and places the rest again: every part at the first position in the
+// packing direction, in the angle that ends nearest. What no longer fits goes to the pool, and the pool is offered to every
+// sheet, largest first. Two memos save geometry: the position of a part on a sheet with exactly these parts, and that it
+// has none on a sheet with at least these.
 //
-// Objective (smaller is better), in sheet units. An incomplete layout costs its unplaced area (with
-// area_first; otherwise its number of unplaced parts first). A complete layout on one sheet costs the
-// used extent of that sheet; on several sheets it costs the sheets before the emptiest one plus the
-// mean of fill and extent of the emptiest one. The search walks on the objective minus a weight
-// times the sum of squared sheet fills, which prefers layouts that fill some sheets and empty
-// others; layouts are handed to the caller by the objective alone.
+// Smaller is better, in sheets. With parts left out: their number, or their area with area_first. Else the sheets before the
+// emptiest one, plus the mean of its fill and its extent; for a single sheet, its extent. The search also likes sheets that
+// are very full beside empty ones (sum of squared fills), but only the first measure decides which layout is returned.
 //
-// Large parts first (Config::large_share). Whether the large parts of a job fit on its sheets is
-// decided by a few of them and by the angle they stand at: a plate turned by two degrees lets its
-// neighbour slide under it, a crescent only fits diagonally. Large parts therefore get more
-// orientations (geometry.cpp), and large_first() places them alone before the main search: with a
-// dozen parts every decode is cheap, so the many orientations can be afforded there. Which large
-// parts share a sheet is chosen by partition(): sets of large parts are tested on one sheet each and
-// the best split into sets that fit is taken. If that layout holds more large parts than the usual
-// start, the main search starts from it, keeps each large part's orientation as a wish, never gives
-// a large part up, and fills the sheets with the other parts, whose greedy rule asks the usual
-// orientations. If it does not, the large parts were no obstacle and the search runs as without it.
+// Large parts first (Config::large_share): when few large parts decide whether a job fits, their angle matters. They get more
+// angles (geometry.cpp) and large_first() places them alone, where trying many is cheap. If that places more of them than
+// the usual start, the search begins there and never gives a large part up. If not, the phase changes nothing.
 //
 // Published basis: decoding a sequence with a leftmost-lowest rule and searching the sequence with
 // reinsertions and swaps is the method of Burke, Hellier, Kendall and Whitwell (Operations Research
@@ -182,12 +168,8 @@ public:
     int large_requested() const { return large_requested_; }
     int large_placed() const { return large_placed_; }
 
-    // Large parts first (Config::large_share), to be called before start(). The parts that have extra
-    // orientations are placed alone: greedy starts, then the choice of the groups (partition()) where
-    // the job is one for it. The trials of turn_and_enter() use all orientations here. It ends when
-    // every such part is placed, when `more` says that its share of the time is used, or after
-    // `max_moves` moves. start() uses the result only if it holds more large parts than the usual
-    // start; otherwise the search runs as it would without this phase.
+    // Large parts first, before start(): greedy starts, then partition(). Ends when all large parts are placed, when `more` says
+    // so, or after `max_moves` moves.
     void large_first(const std::function<bool()>& more, long long max_moves) {
         if (!tiered_ || started_) return;
         int others = 0;
@@ -759,10 +741,8 @@ private:
         });
         return order[rng_() % std::min<std::size_t>(3, order.size())];
     }
-    // Forced entry. A part that the search keeps leaving out enters near the front of a sheet,
-    // where the parts placed after it must make room. All such entries of the largest waiting
-    // parts into the best layout are tried once and listed by what they cost; each stall takes
-    // the next one as it comes and holds the part (no move may give it up) until the next stall.
+    // Forced entry after a stall: a large waiting part goes near the front of a sheet, and the parts behind it make room. The
+    // entries are tried once and sorted by cost; each stall takes the next one and holds the part until the next stall.
     void release() {
         if (!holding_) return;
         limit_ = base_limit_;
@@ -829,13 +809,9 @@ private:
         holding_ = true;
         ++counters_.kicks;
     }
-    // The two systematic ways out of a stall of large_first(). A waiting part enters a sheet in each of
-    // its orientations, at each of the first places of the sequence; or it enters where it ranks while
-    // one part of the sheet is turned for it, every part and every orientation being tried. (The moves
-    // find such a pair of changes only by coincidence; among a dozen large parts all can be tried.) The
-    // first trial that leaves fewer parts waiting replaces `layout`. Without `both` only the first way is
-    // tried: every new pair of orientations costs a no-fit polygon (milliseconds for two large parts),
-    // and the second way needs several times as many.
+    // The two ways out of a stall of large_first(). A waiting part enters a sheet in each angle at each of the first places; or
+    // (`both`) it enters where it ranks while one part of the sheet is turned, all of them and all angles in turn. The first try
+    // that leaves fewer parts waiting becomes `layout`. The second way costs several times as many no-fit polygons.
     bool turn_and_enter(Layout& layout, const std::function<bool()>& within, bool both = true) {
         std::vector<int> waiting = layout.pool;
         std::sort(waiting.begin(), waiting.end(),
@@ -1010,21 +986,16 @@ private:
         for (; m; m &= m - 1) ++c;
         return c;
     }
-    // The groups of the large parts (second step of large_first()).
+    // Which large parts share a sheet (second step of large_first()).
     //
-    // The moves reach a better grouping of the large parts only by coincidence: it usually differs on
-    // three sheets at once. Whether one set of large parts fits on a sheet is a small question, though,
-    // and its answer can be remembered. So sets are tested one at a time. A plan is the best split of
-    // the large parts over the sheets that uses sets known to fit and sets not yet given up; the fuller
-    // a set and the more tests it has failed, the less the plan likes it. The most doubtful set of the
-    // plan is tested, from the bottom up (first the sets inside it: they are cheap, and one that fails
-    // takes every set that contains it down with it), and the plan is made again. This ends when the plan uses known
-    // sets only, when no plan can beat the layout in hand, or when the time is up. A test is the
-    // search of improve() on one sheet: first the systematic trials alone, then with moves, then with
-    // eight times as many; a set that fails all three is given up together with every set that contains it.
+    // Moves find a better split only by chance, because it usually changes three sheets at once. But whether one set of parts fits
+    // on a sheet is a small question, and the answer can be kept. A plan is the best split into sets that fit and sets not yet
+    // given up; a set counts less the fuller it is and the more tests it has failed. The most doubtful set is tested, smaller
+    // sets inside it first, and the plan is made again. It ends when the plan has only sets that fit, when no plan can beat
+    // the layout, or when the time is up. A set has three tests: all angles in turn, then with moves, then with eight times
+    // as many. After that it is given up, with every set that contains it.
     //
-    // Returns false when the job is not of this kind: one sheet, more than 14 large parts, or more
-    // than 6000 sets that fit a sheet by area.
+    // False when the job is not of this kind: one sheet, more than 14 large parts, or more than 6000 sets.
     bool partition(const std::vector<int>& parts, Layout& best, const std::function<bool()>& within) {
         const std::size_t n = parts.size();
         if (n > 14 || max_sheets_ < 2) return false;

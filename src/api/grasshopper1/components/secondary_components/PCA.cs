@@ -42,11 +42,8 @@ namespace opennest_2
                 return;
             }
 
-            // Edge-aligned oriented bounding box, computed by the C++ core. Flat/planar
-            // input -> 2D minimum-area rectangle (rotating calipers); solid input -> 3D minimum-volume box
-            // (per convex-hull-face rotating calipers). Returns the 8 corners in bit order
-            // (pt0 = min,min,min ; pt1 = max,min,min ; pt2 = min,max,min ; pt4 = min,min,max ; pt7 = max,max,max),
-            // matching what the Plane/Box construction below expects.
+            // Flat input: the rectangle of least area. Solid input: the box of least volume. Corner i is on the far side of axis k
+            // when bit k of i is set.
             var points_oob = OpenNestCore.CoreGeometry.oriented_box(points);
 
             Vector3d x = points_oob[1] - points_oob[0];

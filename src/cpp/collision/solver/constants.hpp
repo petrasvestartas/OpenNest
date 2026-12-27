@@ -15,10 +15,8 @@ inline constexpr f32 to_radians(f32 deg) {
 // change here is a change of the search that has to be measured (tools/bench3dm/bench.py, paired seeds).
 // Constants that belong to one driver only stay in that driver's file, beside the code that uses them.
 
-// Pair weights of the guided local search (OverlapTracker, solver/overlap.hpp). After a round the weight of a
-// pair that still overlaps grows by a factor between MIN and MAX, in proportion to its share of the largest
-// loss: the worst pair doubles, a barely touching one grows by a fifth. Weights of pairs that came apart decay,
-// so that an old conflict does not steer the search for ever.
+// Weights of pairs that overlap grow after each round, the worst pair by MAX, a barely touching one by MIN. Weights of
+// pairs that came apart decay, so an old conflict does not steer the search for ever.
 inline constexpr f32 GLS_WEIGHT_MAX_INC_RATIO = 2.0f;
 inline constexpr f32 GLS_WEIGHT_MIN_INC_RATIO = 1.2f;
 inline constexpr f32 GLS_WEIGHT_DECAY = 0.95f;

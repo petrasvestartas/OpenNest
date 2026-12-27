@@ -8,11 +8,8 @@ using Grasshopper.Kernel.Types;
 
 namespace opennest_2
 {
-    // For components with +/- inputs. Grasshopper builds the inputs of such a component from the definition,
-    // including the stored access (item / list / tree); components with fixed inputs keep the access from the
-    // code. When an input changed from list to tree between two versions, an older definition brought the list
-    // back and the component stopped with "GetDataTree() can only be called on a parameter with access set to
-    // GH_ParamAccess.tree". The code decides how an input is read, so the registered access is put back.
+    // Grasshopper restores the access (item, list, tree) of the inputs of a component with +/- from the file. After an input
+    // changed from list to tree, an older file made the component stop. The access of the code is put back here.
     internal static class SavedInputs
     {
         public static bool Read(GH_Component owner, GH_IReader reader, Func<GH_IReader, bool> baseRead)

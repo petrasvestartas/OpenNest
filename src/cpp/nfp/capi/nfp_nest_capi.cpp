@@ -122,10 +122,8 @@ NFP_API int nfp_nest_ex(int part_count, const int* part_vertex_counts, const dou
                         const int* sheet_hole_vertex_counts, const double* sheet_hole_xy, const NfpParams* params,
                         const NfpOptions* options, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id,
                         int* out_part_index, int* out_n_sheets, double* out_fitness) {
-    // nfp_cancel holds for the whole call: the searches a call starts within itself (pairs, exact fit, the passes of
-    // the simplified search) do not clear it again, or a Stop during the first would be lost for the rest. The
-    // layout, fitness and progress a caller may poll are cleared here, before anything else: until this call has a
-    // layout of its own, nfp_poll_layout gives an empty one and never the parts of the call before.
+    // nfp_cancel holds for the whole call: searches within it do not clear it. What a caller may poll is cleared here first, so it
+    // never sees the layout of the call before.
     std::optional<EngineTurn> turn; // the calls within a call, and beside one of the same solve, belong to its turn
     if (g_depth == 0) turn.emplace(EngineTurn::nfp);
     struct Call {

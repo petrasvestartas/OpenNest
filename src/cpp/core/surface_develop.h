@@ -6,24 +6,21 @@
 
 // Laying a curved surface flat without stretching it.
 //
-// A surface can be unrolled exactly when its Gaussian curvature K is zero everywhere: it is then a plane, a cylinder, a
-// cone or the tangent surface of a curve, and through every point runs a straight line of the surface, the ruling.
+// That is possible exactly when its Gaussian curvature K is zero everywhere: a plane, a cylinder, a cone, or the tangent
+// surface of a curve.
 //
-// The flat picture is found with a moving frame. e1 = Su / |Su| and e2 = n x e1 are unit vectors in the tangent plane.
-// In the flat pattern the frame appears turned by an angle theta. A flattening keeps all lengths in the surface, so the
-// frame turns in the plane exactly as it turns inside the surface:
+// A frame moves over the surface: e1 = Su / |Su| and e2 = n x e1, unit vectors in the tangent plane. In the flat pattern it is
+// turned by the angle theta, and lengths stay the same:
 //
 //     d(theta) = <d e1, e2>                       (needs the second derivatives of S)
 //     d(flat)  = R(theta) * (<dS, e1>, <dS, e2>)
 //
-// The first form is closed (its integral does not depend on the way) exactly when K = 0. Both are integrated along a
-// straight line in the parameter plane by Gauss collocation, which never evaluates the end points; so the tip of a cone,
-// where an edge of the surface is one point, needs no special case. Planes, cylinders, cones and tangent surfaces are
-// one case, and the rulings need not follow the parameter lines. Along the path the length is kept by construction; if
-// K is not zero the result depends on the path, and that difference is what the caller reports as the error.
+// Both are integrated along a straight line in the parameter plane by Gauss collocation, which never evaluates the ends, so
+// the tip of a cone needs no special case. When K is not zero the result depends on the way; that difference is reported as
+// the error.
 //
-// A face may be folded along a knot line (a polyline pulled straight is such a surface). The line itself keeps its
-// direction in the flat pattern, so theta jumps there by the change of the angle between the frame and the line.
+// A face may be folded along a knot line. The line keeps its direction in the flat pattern, so theta jumps there by the
+// change of the angle between frame and line.
 namespace on_core {
 
 // How a surface bends at a point.

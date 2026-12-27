@@ -183,13 +183,8 @@ void NfpWorker::compactPlacements(std::vector<std::shared_ptr<NFP>>& placed, std
                 }
             }
 
-            // 6. Sliding refinement (env NFP_SLIDE=1, non-faithful): from the current
-            // position, slide continuously toward the origin along {left, down,
-            // diagonal} to the first feasible-boundary hit, accepting the best-scoring
-            // point along the ray. Vertex-replace can only reach feasible-region
-            // VERTICES; the score optimum along a ray is usually mid-edge.
-            // feasibleList depends only on the OTHER parts, so it stays valid while
-            // this part slides.
+            // 6. NFP_SLIDE=1: slide the part left, down and diagonally to the first border and keep the best point on the way,
+            // which is often in the middle of an edge. feasibleList depends only on the other parts, so it stays valid.
             if (config.slideCompaction && !config.faithful) {
                 static const double dirs[3][2] = {
                     {-1.0, 0.0}, {0.0, -1.0}, {-0.70710678118654752, -0.70710678118654752}};

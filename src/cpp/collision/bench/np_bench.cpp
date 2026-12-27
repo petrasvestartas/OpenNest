@@ -1,120 +1,42 @@
-// Rhino-free reproduction harness for OpenNestCollision (nest_physics.dll / .dylib).
+// Calls nest_physics as the Grasshopper component does, puts the parts on their sheets by itself and measures the layout:
+// parts placed, overlap (exact, convex pieces), area outside the sheet and on keep-outs. GATE CHECK compares that with what
+// the solver says about its layout (np_last_quality). Exit code 0 = both agree.
 //
-// Drives np_nest through the SAME C ABI + the SAME argument marshalling that
-// src/api/dotnet/nest_lib/NestPhysicsWrapper/NestPhysicsWrapper.cs uses, and reassembles the world
-// placement exactly like NpRun.PartTransform in src/api/grasshopper1/components/component_nest.cs:
+//     cmake -S src/cpp/collision -B build -DNEST_PHYSICS_BUILD_BENCH=ON && cmake --build build --config Release --target np_bench
 //
-//     world = Translation(sheetOrigin[sid]) * Translation(tx,ty) * Rotation(angle) * to_xy
+// Cases to run after a change; each must end in CLEAN or UNPLACED-SPILL:
+//     np_bench --parts=24 --sheets=6 --iters=1000                              several sheets
+//     np_bench --parts=24 --sheets=6 --sw2=600 --sh2=600                       small sheets later
+//     np_bench --parts=24 --sheets=6 --sw=600 --sh=600 --sw2=1000 --sh2=1000   large sheets later
+//     np_bench --parts=40 --sheets=6 --iters=4000 --cancel_ms=2500             stopped
+//     the same with --fit=2; with sheets of several sizes the result must equal --fit=0
+//     np_bench --frames=2 --parts=8 --holes=1 (and 2)                          parts in holes
+//     np_bench --parts=2 --frames=1 --fshape=u --cl=0.1 (up to 5)              a U in a hole shaped like it
+//     np_bench --shape=u --pw=250 --ph=250 --t=80 --parts=20 --sheets=1 --fit=1 --compact=2 --holes=0 --iters=2000 --seed=102
+//     np_bench --parts=10 --sheets=3 --svoid=0.98                              no part on the keep-out of sheet 0
+// These must be reported as bad (the poke only when it is about three times --cl or more; a NOTE says when nothing broke):
+//     np_bench --frames=2 --parts=8 --holes=1 --poke=1.0                       a part pushed out of its hole
+//     np_bench --parts=12 --sheets=4 --shift=0.5                               a part pushed off its sheet
+// Every verdict must be the same with --scale=0.001.
 //
-// (to_xy is applied by the host BEFORE the solve, so the vertices we hand the solver are already the
-// part in its own local frame; here the harness works directly in that frame.) Because it measures the
-// HOST-side reassembly, it catches the whole class of bug where the solver's own numbers are fine but
-// the sheet the part is reported on is wrong — which is exactly what --sw2/--sh2 exercises.
-//
-// Metrics mirror src/cpp/nfp/bench/nfp_bench.cpp: placed count, per-sheet distribution,
-// pairwise overlap area (exact, convex clip), and out-of-bounds area.
-//
-// Build (opt-in; never part of the shipped DLL build):
-//     cmake -S src/cpp/collision -B build -A x64 -DNEST_PHYSICS_BUILD_BENCH=ON
-//     cmake --build build --config Release --target np_bench
-//
-// Regression cases that matter:
-//     np_bench --parts=24 --sheets=6 --iters=1000                     # baseline multi-sheet spread
-//     np_bench --parts=24 --sheets=6 --sw2=600  --sh2=600             # MIXED sizes, small sheets later
-//     np_bench --parts=24 --sheets=6 --sw=600 --sh=600 --sw2=1000 --sh2=1000   # big sheets later
-//     np_bench --parts=40 --sheets=6 --iters=4000 --cancel_ms=2500    # ESC snapshot
-// All of these must end "VERDICT: CLEAN" or "UNPLACED-SPILL"; OUT-OF-BOUNDS or OVERLAPPING is a bug.
-// GLOBAL BIN PACK (fit_mode 2, solver/bin_driver.hpp): re-run every gate case here with --fit=2 appended
-// (mixed-size sheet sets print "[np] fit_mode 2 -> greedy fallback" and must match --fit=0 exactly), plus
-//     np_bench --fit=2 --parts=12 --sheets=8 --sw=60000 --sh=20000 --pw=2000 --ph=1500 --scale=1      # big coords
-//     np_bench --fit=2 --parts=12 --sheets=8 --sw=60000 --sh=20000 --pw=2000 --ph=1500 --scale=0.001  # demoted=0
-//     np_bench --fit=2 --parts=40 --sheets=6 --iters=4000 --cancel_ms=1500    # cancelled=1, valid snapshot
-//     np_bench --fit=2 --sizes=1000x1000,600x600,800x800                      # fallback, == --fit=0
-// and compare sheets used / USEDWIDTH against --fit=0, e.g. --parts=60 --sheets=10 --shape=ell over seeds.
-// NP_BIN_VERBOSE=1 prints the bin driver's k_lb/k_hi/LBF/final column counts, one line per SNAP and a summary.
-// Lever A/B (env, all default off): NP_BIN_ROTATE_COL=1, NP_BIN_EVICT=1 [NP_BIN_EVICT_EVERY=N], NP_SMART_ROT=1
-// [NP_SMART_ROT_P=p], NP_BIN_COLWALLS=1|2 [NP_BIN_SWEEP_AFTER=N], NP_BIN_BFD=1, NP_BIN_STRIKES=n / NP_BIN_NOIMPR=n,
-// NP_SMART_ROT_BIG=1 [NP_SMART_ROT_BIG_FRAC=f, NP_SMART_ROT_TILT=deg]. With every one of them unset, all --dump files above must stay byte-identical.
-//
-// QUALITY-GATE regression (np_last_quality). The gate is the thing under test here, so every run also
-// prints GATE CHECK: the engine's self-report next to this harness's INDEPENDENT measurement (exact
-// convex-clip areas on the host-side world geometry). They must agree — a gate that cries wolf on a good
-// layout is worse than no gate, and one that stays quiet on a bad one is worse still.
-//     np_bench --frames=2 --parts=8 --holes=1     # legitimate hole-nesting, post-pass  -> must be CLEAN
-//     np_bench --frames=2 --parts=8 --holes=2     # legitimate hole-nesting, holes-first-> must be CLEAN
-//     np_bench --frames=2 --parts=8 --holes=1 --poke=1.0    # child shoved out of its hole -> must be DIRTY
-//     np_bench --parts=12 --sheets=4 --shift=0.5           # a part shoved off its sheet -> must be caught
-//     np_bench --parts=12 --sheets=4 --shift=0.5 --scale=0.001   # ...and identically at metre scale
-//     np_bench --parts=40 --sheets=6 --sw2=600 --sh2=600 --cancel_ms=2500  # ESC on mixed sizes
-// --frames=N makes the first N parts a FRAME (outer ring + one big hole, sent through the part_hole_*
-// ABI arrays). The frame's convex decomposition is its MATERIAL bands, not its outer rectangle, so a part
-// correctly nested in the frame's hole measures ZERO overlap area here — giving this harness ground truth
-// about hole-nesting that is completely independent of the engine.
-// --scale=<f> multiplies every length (parts and sheets). Every verdict must be scale-invariant: the
-// same layout at --scale=1 (mm) and --scale=0.001 (m) must produce the same GATE CHECK and VERDICT.
-//
-// CONCAVE / NON-CONVEX coverage (added after the area-centroid erosion defect). Every earlier shape here
-// was convex or an L, i.e. its area centroid sits INSIDE the material — which is precisely the family the
-// old "scale toward the centroid" shrink happens to work on. A U / C part's centroid is outside the
-// material, and a U-shaped CAVITY is the same problem for the hole-containment exemption:
-//     # concave parts, part_holes_mode 0 (no holes ANYWHERE, so the hole exemption is not involved).
-//     # The false positive needs parts actually pressed into each other's channels, so pack one sheet to
-//     # max fill with slide-to-contact; a roomy multi-sheet run leaves the gaps too wide to trip it.
-//     np_bench --shape=u --pw=250 --ph=250 --t=80 --parts=20 --sheets=1 --fit=1 --compact=2 --holes=0 \
-//              --iters=2000 --seed=102        # sweep --seed over 100..111 for u AND c: measured 7 of those
-//                                            # 24 runs DISAGREE with the old shrink, 0 with the fixed one
-//     np_bench --parts=2 --frames=1 --fshape=u --cl=0.1     # U child in a U cavity, 0.1 units clearance:
-//     np_bench --parts=2 --frames=1 --fshape=u --cl=5       # ...must be CLEAN at every cl from 0.1 to 5,
-//     np_bench --parts=2 --frames=1 --fshape=u --cl=0.1 --holes=2      # ...in both hole modes,
-//     np_bench --parts=2 --frames=1 --fshape=u --cl=0.1 --poke=0.0012  # ...and DIRTY once it crosses out
-//     np_bench --parts=10 --sheets=3 --svoid=0.98    # sheet 0 is a 98% keep-out and the other two are
-//                                                    # clean: no part may end up on sheet 0's keep-out
-//     np_bench --parts=10 --sheets=3 --svoid=0.5 --svoidsheet=-1   # ...identical keep-outs on every sheet
-//                                                    # stay interchangeable: layout must not change
-//
-// Flags added for the quality-gate work:
-//   --shape=S         rect | mixed | ell | u | c   (u/c are CONCAVE: centroid outside the material)
-//   --t=T             wall thickness for --shape=u/c and for a --fshape=u cavity (model units, scaled)
-//   --frames=N        first N parts are frames (outer ring + one hole)
-//   --fshape=S        rect (default) | u — shape of the frame's CAVITY. With `u`, every non-frame part
-//                     becomes the matching U child: the cavity inset by --cl on every wall, so "wholly
-//                     inside with uniform clearance cl" is exact by construction
-//   --cl=C            that clearance in model units (scaled). 0.1 .. 5 must all report CLEAN
-//   --fhole=F         frame hole size as a multiple of the nominal part (default 1.15; ~1.005 = snug,
-//                     the case where the containment certificate is knife-edge against f32 round-off)
-//   --svoid=F         give a sheet a centred rectangular KEEP-OUT covering fraction F of its area
-//   --svoidsheet=I    which sheet carries it (default 0; -1 = every sheet)
-//   --sizes=WxH,...   explicit per-sheet sizes, cycled. Three or more DISTINCT widths is what actually
-//                     exercises per-sheet column geometry; --sw/--sw2 only ever gives two
-//   --scale=F         multiply every length by F
-//   --poke=F          inject NP_TEST_POKE: shove hole-nested children out through the cavity wall
-//   --shift=F         inject NP_TEST_SHIFT: shove the right-most placement F x sheet width off its sheet
-//   --dropinvalid=0|1 force NP_DROP_INVALID (0 = keep invalid placements so the gate has to catch them)
-//   --dump=PATH       write the raw ABI placements at full precision, for a byte-exact A/B between builds
-//
-// fit_mode 3 (group & fill) test-set flags (2026-10):
-//   --fit=3 --threads=N   group-and-fill portfolio with N solver threads (NpParams.n_threads, default 4)
-//   --shape=varied        per-part cycle of big rect (1.6x) / ell (1.2x) / U / C (0.8x) / small rect (0.5x) /
-//                         long strip (2.2 x 0.35): plates, long parts and small parts in one job
-//   --outline=L|notch|trap   IRREGULAR sheet outline on every sheet (L-shape; top edge with a curved bite + a
-//                         rectangular side notch; trapezoid). Sent like component_nest.cs does: the outline plus
-//                         (bbox - outline) as keep-out polygons (NonRectFrameKeepouts port, slab decomposition)
-//   --sholes=circ|rect|both  interior keep-outs on every sheet: a 32-gon circle and/or a rectangle
-//   --json=PATH           write sheets (true outline + true holes) and every placed part (world outer ring +
-//                         holes) for the independent shapely validator tools/bench3dm/validate_layout.py
-// NOTE --poke / --shift only do anything against a DLL built with -DNEST_PHYSICS_BUILD_BENCH=ON; a
-// release DLL has those defect-injection seams compiled out entirely (NP_TEST_SEAMS undefined). Nothing
-// is injected, so there is nothing for the gate to disagree ABOUT and the run is indistinguishable from a
-// clean one: all three GATE CHECK counters print [agree], the verdict is CLEAN and the exit code is 0.
-// Measured, against this tree's own release build:
-//     np_bench --dll=<release nest_physics.dll> --frames=2 --parts=8 --holes=1 --poke=1.0
-//         -> overlap [agree] | off-sheet-or-on-keepout [agree] | unplaced [agree] | demoted=0
-//            VERDICT: CLEAN, exit 0
-// The ONLY signal is the "NOTE: --poke/--shift produced NO measurable defect" line printed just above the
-// verdict, which names both reasons (poke smaller than the clearance it has to cross, or seams compiled
-// out). So a green exit code does not by itself prove an injection case injected anything — when you run
-// one, read that NOTE line, and if it appears, point --dll at a BUILD_BENCH=ON build before believing the
-// CLEAN. Exit code is 0 only when the engine's self-report agrees with this harness's measurement.
+// Options:
+//   --shape=S         rect | mixed | ell | u | c | varied (plates, long and small parts)
+//   --t=T             wall of u and c, and of a hole with --fshape=u
+//   --frames=N        the first N parts are frames: outline and one hole
+//   --fshape=S        shape of that hole: rect | u; with u the other parts are the U that fits it with --cl all round
+//   --cl=C            that distance
+//   --fhole=F         size of the hole against a part (1.15)
+//   --svoid=F         a rectangular keep-out in the middle of a sheet, F = share of its area
+//   --svoidsheet=I    on which sheet (0), -1 = on all
+//   --sizes=WxH,...   sizes of the sheets, in turn
+//   --outline=S       L | notch | trap: outline of the sheets, passed as keep-outs like the component does
+//   --sholes=S        circ | rect | both: keep-outs inside every sheet
+//   --scale=F         all lengths times F
+//   --poke=F, --shift=F   break the layout, only in a build with NEST_PHYSICS_BUILD_BENCH
+//   --dropinvalid=0|1 0 = bad parts stay, so that the check has to find them
+//   --fit=3 --threads=N   group and fill with N threads
+//   --dump=PATH       placements in full precision, to compare two builds
+//   --json=PATH       layout for tools/bench3dm/validate_layout.py
 #if defined(_WIN32) || defined(_WIN64)
   #define WIN32_LEAN_AND_MEAN
   #define NOMINMAX
@@ -401,20 +323,14 @@ int main(int argc, char** argv) {
     g_np_cancel = (np_cancel_fn)GetProcAddress(h, "np_cancel");
     { np_cancel_reset_fn r = (np_cancel_reset_fn)GetProcAddress(h, "np_cancel_reset"); if (r) r(); }
 
-    // ---- parts in their own local frame (the host applies to_xy before calling) --------------------
-    // `local[i]`  = the outer ring sent to the solver
-    // `pieces[i]` = a CONVEX decomposition of the same shape, so the exact-area clipper stays valid
-    // `holeRing[i]` = part i's interior hole (empty for a plain part); the frame's `pieces` deliberately
-    // EXCLUDE it, so a child correctly nested in the hole scores zero overlap area against its host.
+    // ---- parts in their own coordinates
+    // local[i]: the outline for the solver. pieces[i]: the same in convex pieces, without the hole. holeRing[i]: its hole.
     std::vector<int> pvc(nparts);
     std::vector<double> pxy; pxy.reserve((size_t)nparts * 16);
     std::vector<Poly> local(nparts);
     std::vector<std::vector<Poly> > pieces(nparts);
     std::vector<Poly> holeRing(nparts);
-    // Convex decomposition of the hole ring. The hole-nesting ground truth below measures area with a
-    // CONVEX clipper, so a non-convex cavity (--fshape=u) has to be handed to it in convex pieces or the
-    // "child wholly inside the hole" measurement would silently be wrong — and the whole point of that
-    // measurement is to be independent of the engine.
+    // The hole in convex pieces too: the overlap is measured with a convex clipper.
     std::vector<std::vector<Poly> > holePieces(nparts);
     bool is_ell = (strcmp(shape, "ell") == 0), is_mixed = (strcmp(shape, "mixed") == 0);
     bool is_u   = (strcmp(shape, "u") == 0),   is_c     = (strcmp(shape, "c") == 0);
@@ -476,10 +392,7 @@ int main(int argc, char** argv) {
             continue;
         }
         if (ucav && nframes > 0) {
-            // The MATCHING CHILD of a U cavity: the cavity inset by `clear` on every wall (a true inward
-            // offset, so the outer walls move in and the channel walls move INTO the legs). "Wholly inside
-            // the cavity with uniform clearance cl, zero material overlap" is then true by construction —
-            // ground truth the engine's containment exemption has to agree with at every cl.
+            // The U that fits the hole with `clear` on every side.
             double x0 = cx0 + clear, x1 = cx1 - clear, y0 = cy0 + clear, y1 = cy1 - clear;
             double i0 = cx0 + ut - clear, i1 = cx1 - ut + clear, iy = cy0 + ut - clear;
             local[i].clear();
@@ -568,11 +481,8 @@ int main(int argc, char** argv) {
         sovc[s] = (int)sheetOutline[s].size();
         for (const P2& v : sheetOutline[s]) { soxy.push_back(v.x); soxy.push_back(v.y); }
     }
-    // SHEET KEEP-OUTS (--svoid). A centred rectangle covering the given fraction of the sheet's AREA,
-    // handed to the ABI in absolute coordinates (the engine translates it into the sheet's local frame).
-    // This is the input the sheet-id renumbering could get wrong: keep-outs are indexed BY SHEET ID, so a
-    // renumber that treats same-size sheets as interchangeable can move a part onto a keep-out it was
-    // never checked against. Default 0 => no holes, byte-identical to every earlier run.
+    // A keep-out in the middle of a sheet. Keep-outs belong to one sheet: a part moved to another sheet of the same size must
+    // still be checked against its own.
     std::vector<int> shc(nsheets, 0);
     std::vector<int> hvc; std::vector<double> hxy;
     std::vector<std::vector<Poly> > sheetVoids(nsheets);   // world coords, for the independent measurement
@@ -733,17 +643,10 @@ int main(int argc, char** argv) {
         if (placed_sid[i] >= 0) placed_area += area_of[i];
     }
     const double NOISE = 1e-4 * part_area;        // 0.01% of the biggest part: f32 round-off lives far below
-    // Per-pair floor for "these two REALLY interpenetrate". Set to the engine's DOCUMENTED contract, not
-    // to its implementation: nest_physics_capi's real_overlap deliberately erodes each part by
-    // OVERLAP_EPS_FRAC = 1e-3 of its own size before testing, because tangential contact is the desired
-    // outcome of a tight nest and a strict edge test fires on it. Holding the harness to a far finer
-    // threshold than that would make GATE CHECK flag contact the engine is specified to ignore.
+    // Touching is wanted. The solver shrinks each part by a thousandth before its check, so the same is allowed here.
     const double OVERLAP_EPS_FRAC = 1e-3;
 
-    // ---- pairwise overlap area (same sheet) --------------------------------------------------------
-    // For a frame part the pieces are its MATERIAL bands, so a child correctly seated in the frame's hole
-    // contributes exactly 0 here. That makes this measurement independent ground truth for the engine's
-    // hole-aware overlap gate: agreement between the two columns of GATE CHECK is the real assertion.
+    // ---- overlap on the same sheet; a part in the hole of a frame gives 0
     double ovl = 0.0, ovl_grazing = 0.0; int ovl_pairs = 0; double worst = 0.0; int wi = -1, wj = -1;
     for (int i = 0; i < nparts; ++i) {
         if (placed_sid[i] < 0) continue;
@@ -777,10 +680,7 @@ int main(int argc, char** argv) {
         oob_rel = std::max(oob_rel, dep / std::max(1e-30, (sx1 - sx0) + (sy1 - sy0)));
         if (d > NOISE) { oob += d; ++oob_parts; }
     }
-    // ---- parts sitting on their sheet's KEEP-OUT ------------------------------------------------------
-    // Measured against the void of THE SHEET THE PART WAS REPORTED ON, which is the whole point: the
-    // defect this catches is a sheet-id renumber that moves a part onto a different sheet's keep-out.
-    // Reported as a fraction of the part's own area so the number means the same thing at every --scale.
+    // ---- parts on the keep-out of the sheet they were reported on, as a share of their area
     double void_area = 0.0, void_worst_frac = 0.0; int void_parts = 0;
     for (int i = 0; i < nparts; ++i) {
         if (placed_sid[i] < 0 || area_of[i] <= 0) continue;
@@ -807,11 +707,8 @@ int main(int argc, char** argv) {
     }
     printf("   utilisation on used sheets = %.1f%%\n", 100.0 * placed_area / std::max(1e-30, used_sheet_area));
 
-    // ---- HOLE-NESTING ground truth ------------------------------------------------------------------
-    // Without this, a "no overlaps" verdict on a --frames run is worthless: it is equally consistent with
-    // "the exemption works" and with "nothing was ever nested in a hole". Classify every placed part by
-    // how much of its area lies inside some OTHER placed part's hole ring: fully in = the legitimate case
-    // the gate must stay quiet about; straddling the wall = the defect the gate must still report.
+    // ---- parts in holes: wholly inside is right, across the border is an error. Without the count, "no overlap" could also
+    // mean that no part went into a hole.
     int nested_in = 0, nested_straddle = 0;
     double worst_straddle = 0.0;
     for (int j = 0; j < nparts; ++j) {
@@ -852,10 +749,7 @@ int main(int argc, char** argv) {
     int gate_bad = 0;
     if (q_have) {
         bool ovl_agree = ((q_ovl > 0) == (ovl_pairs > 0));
-        // The engine only reports parts STILL out of bounds; ones it demoted are gone from the layout, so
-        // the harness cannot see them at all. Both views must agree that nothing left on a sheet sticks
-        // out — OR sits on that sheet's keep-out, which the engine folds into the same counter because it
-        // is the same user-visible condition: the part is not on usable material.
+        // The solver counts parts outside the sheet and parts on a keep-out together.
         int harness_unusable = oob_parts + void_parts;
         bool oob_agree = ((q_oob > 0) == (harness_unusable > 0));
         bool unp_agree = (q_unp == unplaced);
@@ -865,17 +759,7 @@ int main(int argc, char** argv) {
                q_ovl, ovl_pairs, ovl_agree ? "agree" : "DISAGREE",
                q_oob, harness_unusable, oob_parts, void_parts, oob_agree ? "agree" : "DISAGREE",
                q_unp, unplaced, unp_agree ? "agree" : "DISAGREE", q_dem);
-        // An injection case that injected NOTHING passes trivially, which is worse than no case at all.
-        // It is not automatically a failure — a poke smaller than the clearance the child has to cross is
-        // legitimately inert. That threshold is NOT a fixed number of units (this note used to claim ~23
-        // units at --cl=2, which was the top of the original sweep, not its threshold): it TRACKS --cl, at
-        // roughly 2.6-3.1x it. Bisected on --frames=2 --parts=8 --fshape=u over a 460-wide cavity, the gate
-        // stays quiet up to ~0.27 units at --cl=0.1, ~1.55 at 0.5, ~2.77 at 1, ~5.32 at 2 and ~13.0 at 5,
-        // and reports within ~1% above each. Those absolutes shift with the sweep grid and with the rest
-        // of the configuration; the proportionality is the durable part. Also make sure the configuration
-        // seats a child at all — --frames=2 --parts=8 seats 2 at every cl from 0.1 to 5, while --frames=1
-        // at the default part count seats NONE and --poke is then inert at every value.
-        // So say so instead of failing.
+        // A push that is smaller than the distance around the part breaks nothing. Say so: the case has then tested nothing.
         if ((poke > 0 || shift > 0) && ovl_pairs == 0 && oob_parts == 0 && void_parts == 0 && q_dem == 0)
             printf("   NOTE: --poke/--shift produced NO measurable defect. Either the displacement is "
                    "smaller than the clearance it has to cross (try a snugger --cl / --fhole), or this DLL "

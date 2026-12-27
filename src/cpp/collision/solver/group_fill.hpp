@@ -1,41 +1,19 @@
 // fit_mode 3: GROUP-AND-FILL multi-sheet driver (C++ port of tools/bench3dm/groupfill_nfp.py).
 //
-// Why: on jobs where a few large parts hold most of the material, the sheet count is decided by HOW THE LARGE
-// PARTS ARE GROUPED per sheet, not by the filler packing. fit 0 (greedy strip-and-cut) and fit 2 (global
-// k-column strip) decide that grouping implicitly. Here it is decided explicitly, then every sheet is packed as
-// ONE joint pack of its plates (mandatory) + long parts + a knapsack set of small parts, using the existing
-// one-sheet machinery (driver.hpp prio_fill_one = fit_mode 1 with the E1 mandatory / placed-area objective).
-//
-// Chain (one portfolio member = one partition + one seed):
-//   a. classes: PLATES = area >= NP_FM3_PLATE_FRAC (0.05) of the largest usable sheet area (at most
-//      NP_FM3_GROUP_MAX = 24, largest first); LONG = not a plate, longest dimension (polygon diameter) >=
-//      NP_FM3_LONG_FRAC (0.33) x the largest sheet dimension; SMALL = the rest.
-//   b. per sheet TYPE (= distinct size + keep-out set; irregular outlines reach the engine as keep-outs, see
-//      component_nest.cs NonRectFrameKeepouts), single-sheet feasibility of plate groups: singles, pairs, triples
-//      whose pairs fit, quads whose triples fit (largest area first, area <= 0.98 x usable). Test = LBF into the
-//      sheet (keep-outs respected), and LBF failures within 1.25 W re-tested with NP_FM3_TEST_ROUNDS (150)
-//      exploration rounds. Capped by NP_FM3_MAX_TESTS (3000) / NP_FM3_MAX_UPGRADES (400) - counts, not wall
-//      time, so iteration-mode runs stay deterministic. Tests run in parallel on the portfolio threads.
-//   c. assignment: branch-and-bound exact cover of the plates (largest uncovered plate branched first) by
-//      feasible (type, group) pairs, respecting how many sheets of each type exist, at the smallest sheet count
-//      k whose usable area holds every part x (1 + NP_FM3_SLACK, 0.06); if no cover of every plate exists, the
-//      nb largest plates are covered and the rest become fillers. Covers are ranked by the free band left right
-//      of each group's test layout (sum of (W - w_g) x H) and the best NP_FM3_CHAINS go to the portfolio.
-//   d. per sheet (tightest first): ONE joint pack of plates (mandatory) + the long parts assigned to it (worst-fit
-//      by free area; a long part one sheet drops is carried to the next) + small parts by area to
-//      NP_FM3_TARGET (0.90) of the usable area; then the remaining small parts are packed into the frozen layout;
-//      after all sheets the leftovers are offered to every sheet again in a whole-sheet repack (every current
-//      part mandatory, leftovers normal), then seated into the holes of placed parts (part_holes_mode >= 1).
-//   e. leftovers go to further (unused) sheets (greedy strip-and-cut, fit 0); finally the least-filled sheet is
-//      re-packed for the minimal bounding rectangle of its used region (strip-height sweep implemented as a
-//      keep-out band, so sheet keep-outs and irregular outlines stay respected).
-//   f. portfolio: NP params n_threads (default 4) threads in total. Group tests are shared; the chains run
-//      concurrently (one best-of-N worker each); then, unless a chain already reached the area lower bound with
-//      every part placed, the plain fit 2 run (fit 0 for mixed sheet sizes) runs with all n_threads workers as a
-//      BASELINE member. The best layout wins: fewest unplaced, fewest sheets, smallest used sheet area, then the
-//      least material on the least-filled sheet (the remnant). Anytime: cancel / the time budget stop every pack
-//      cooperatively; the best complete-and-verified layout found so far is returned.
-// Nothing here is instance-specific: every threshold is a fraction of the sheet size or of the part areas.
+// When a few large parts hold most of the material, which of them share a sheet decides the number of sheets. Here that is
+// chosen first, then every sheet is filled.
+//   a. Plates: parts of at least 0.05 of a sheet, at most 24. Long parts: at least 0.33 of the longest side of a sheet.
+//      Small parts: the rest.
+//   b. For every kind of sheet, which plates fit together on one: singles, pairs, triples, four. A group is tested only
+//      when its smaller groups fit. The number of tests is limited, not the time, so the result can be repeated.
+//   c. The plates are divided into groups that fit, on the fewest sheets whose area holds all parts and 0.06 more
+//      (branch and bound). The splits that leave the widest free band are kept. If none holds all plates, the largest ones.
+//   d. Per sheet, tightest first: its plates, long parts and small parts up to 0.90 of the area in one search, then more
+//      small parts, at last what is left over, also into holes of parts.
+//   e. The rest goes to further sheets (fit 0). The emptiest sheet is packed once more into the smallest rectangle.
+//   f. The best splits run at once on n_threads threads, then fit 2 (fit 0 for sheets of several sizes) as a rival. Best:
+//      fewest parts left out, fewest sheets, least sheet area, least material on the emptiest sheet.
+// A stop at any moment gives the best checked layout so far. The numbers above are the NP_FM3_ switches.
 #pragma once
 #include "bin_driver.hpp"
 #include <functional>
@@ -159,10 +137,8 @@ inline std::vector<Polygon> gf_polys(const std::vector<GfPlaced>& ps) {
     return out;
 }
 
-// Exact re-check of a pack result before it is committed: inside the slot's bbox (bounds_tol), clear of the
-// slot's keep-outs (strict brute_overlap, like the final verification), of the frozen parts and of every part kept
-// before it (contact skin, like the final verification). A part that fails is dropped (stays in the pool). Packs
-// come from loss-0 strip layouts, so this practically never fires.
+// The exact test of a finished sheet: every part inside, clear of keep-outs and of the parts before it. One that fails goes
+// back to the waiting parts. That practically never happens.
 inline std::vector<GfPlaced> gf_clean(const GfEnv& env, const GfSlot& stock, std::vector<GfPlaced> in,
                                       const std::vector<Polygon>& frozen) {
     std::vector<GfPlaced> keep;
@@ -465,10 +441,8 @@ inline std::vector<GfPartition> gf_covers(const GfEnv& env, const GfTests& tests
         const GfSlot& stock = env.slots[(usize)env.type_rep[(usize)g.type]];
         return (double)std::max(0.0f, stock.W - g.w) * (double)stock.H;
     };
-    // all covers of the nb largest plates by <= k feasible groups whose sheets (plus filler-only sheets) hold every
-    // part x (1 + slack); best `pool_n` by the summed free band
-    // plates with a feasible single-sheet test on some type; a plate that fits no sheet alone cannot be covered and
-    // is left to the fillers (it would otherwise block every cover)
+    // All ways to put the nb largest plates into at most k groups that fit, on sheets that hold every part and `slack` more;
+    // the best pool_n by free band. A plate that fits no sheet alone is left out here, it would block every way.
     std::vector<usize> coverable;
     for (usize j = 0; j < m; ++j) {
         bool ok = false;
@@ -560,10 +534,9 @@ inline std::vector<GfPartition> gf_covers(const GfEnv& env, const GfTests& tests
     return out;
 }
 
-// ---------------------------------------------------------------------------------------------- hole seating
-// Seat leftover parts into the holes of placed parts (part_holes_mode >= 1): fill_cavities' certificate (every
-// vertex inside the hole ring, no edge crossing it, no clash with what already sits in it), 36 orientations x a
-// 24 x 24 position grid, largest leftover first.
+// ---- parts in holes
+// Puts waiting parts into holes of placed ones (part_holes_mode >= 1), largest first: 36 angles, 24 x 24 places. A part must
+// lie wholly inside the hole and clear of what is in it.
 inline std::vector<usize> gf_seat_in_holes(const GfEnv& env, std::vector<GfSheet>& sheets,
                                            const std::vector<usize>& left) {
     if (!env.part_holes || left.empty()) return left;
@@ -649,10 +622,9 @@ inline std::vector<usize> gf_seat_in_holes(const GfEnv& env, std::vector<GfSheet
     return rest;
 }
 
-// ---------------------------------------------------------------------------------------------- remnant
-// Re-pack one sheet's parts into the smallest bounding rectangle of the used region (anchored at the sheet
-// origin): sweep strip heights h < H, each as a keep-out band [0,W] x [h,H] added to the sheet's keep-outs (so
-// irregular outlines / cut-outs stay respected), width minimised by the strip packer; keep the least x_max * y_max.
+// ---- the rest of a sheet
+// Packs the parts of one sheet into the smallest rectangle at its origin: tries lower heights, the part of the sheet above
+// as a keep-out, and keeps the least width x height.
 inline GfSheet gf_remnant(const GfEnv& env, const GfSheet& sh, uint64_t seed) {
     if (sh.parts.empty() || env.out_of_time()) return sh;
     const GfSlot& stock = env.slots[(usize)sh.slot];

@@ -3,11 +3,9 @@
 
 namespace nest_physics {
 
-// The outlines on one sheet for the gap searches: parts, and the keep-outs of the sheet. The searches walk over a fine
-// grid of positions, and on a full sheet nearly every position clashes deep inside some part. A map of the sheet tells
-// that at once: for each cell, how near the middle of the cell is to the inner circles of the outlines (below zero: that
-// deep inside one). An inner circle of the part that reaches into them by more than a cell and the rounding
-// is an overlap; every other position gets the exact test.
+// A map of one sheet for the gap searches, which try a fine grid of places. For each cell: how near it is to the inner
+// circles of the parts and keep-outs. A place where an inner circle reaches deeper than cell and rounding is an overlap;
+// every other place gets the exact test.
 class SheetMap {
     static constexpr int CELLS = 96;      // along the longer side
     static constexpr usize CIRCLES = 12;  // of each outline, the widest first

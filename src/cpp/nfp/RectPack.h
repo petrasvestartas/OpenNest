@@ -1,17 +1,11 @@
 #pragma once
-// MaxRects packer for jobs in which every part and every sheet is an axis-aligned rectangle: a dense layout in well
-// under a millisecond, without the no-fit polygons. Pure geometry; capi/search.inc finds such jobs and maps the
-// result back.
+// Packs jobs in which every part and sheet is an upright rectangle, in less than a millisecond. capi/search.inc finds them.
 //
 // Reference: Jukka Jylanki, "A Thousand Ways to Pack the Bin" (2010), MaxRects-BSSF variant.
 //
-// BSSF (best short side fit) puts an item where the smaller leftover is smallest. One such pass is not enough: a
-// leftover just below the size of the next item is dead space. 24 parts of 400 x 300 on sheets of 1000 x 1000 with
-// spacing 5: with rotation the third part leaves 290 instead of 390, the sheet takes 5 parts instead of 6 and the
-// job 5 sheets instead of 4. No single rule wins everywhere. Bins used by 500 random jobs:
-//     one BSSF pass 1539, bottom-left 1540 to 1576, best long side 1593, contact points 1535 (twice the time,
-//     worse on 6 jobs), BSSF that charges dead strips 1620, the best of several BSSF passes 1529 and worse on none.
-// So packMaxRects runs several complete passes and keeps the best.
+// BSSF puts an item where the smaller leftover is smallest. That can leave a rest just too small for the next item: 24 parts of
+// 400 x 300 on sheets of 1000 x 1000 then take 5 sheets instead of 4. So several passes run and the best counts; over 500
+// random jobs that needed the fewest sheets of all rules tried (1529 against 1539 for one pass) and was never worse.
 
 #include <vector>
 #include <array>
@@ -160,10 +154,8 @@ private:
 
 namespace detail {
 
-// Item ordering for one pass. Both are "largest first"; they disagree on long-thin vs bulky
-// items, which is where the two passes complement each other.
-// Input keeps the caller's order (NestConfig::inputOrder).
-// Strict also keeps the bin number from falling along that order (NestConfig::strictOrder).
+// The order of a pass. The first two are both "largest first" but differ on long thin items. Input: as given
+// (NestConfig::inputOrder). Strict: also never back to an earlier sheet (NestConfig::strictOrder).
 enum class RectOrder { MaxSide, Area, Input, Strict };
 
 // One complete deterministic pass, plus the summary the portfolio ranks on.
@@ -322,26 +314,19 @@ inline RectPass packOnce(std::vector<RectToPack> items, const std::vector<std::a
 
 } // namespace detail
 
-// Packs items into bins. binDims[i] = {originX, originY, W, H} of sheet i. Items that fit nowhere are left out.
+// Packs items into bins. binDims[i] = {originX, originY, W, H}. Items that fit nowhere are left out.
 //
-// Items are footprints with the gap added, so W and H need one gap more too: k items in a row take
-// k * size + (k - 1) * gap. The same holds for the blocked rectangles.
+// Items have the gap added, so W and H and the blocked rectangles need one gap more too: k items take
+// k * size + (k - 1) * gap.
 //
-// Passes: {longest side first, largest area first} x {rotation as given, rotation off}. The best one places most
-// items, then uses fewest bins, then has the smallest bounding boxes, then comes first. Therefore:
-//   * More freedom to rotate never places fewer parts. (4000 random jobs with more parts than fit: 0 times;
-//     one pass alone: 1273 times.)
-//   * While all parts are placed either way it never takes more sheets. When they are not, more parts can take
-//     more sheets: 199 of the 4000 jobs, each time with more parts placed.
-// The passes without rotation are left out when they are the same: rotation off for the job, no part with its own.
+// Passes: {longest side first, largest area first} x {with rotation, without}. The best one places most items, then uses
+// fewest bins, then has the smallest boxes. So more freedom to turn never places fewer parts. The passes without rotation are
+// left out when they would be the same.
 //
-// Time: a pass sorts the items and scans the free rectangles of all open bins for each. With rotation the four
-// passes take at most 1.6 times as long as one up to 1000 parts, about twice as long at 8000 parts on 41 sheets
-// (1 s); use the dataset `manyrects` of the benchmark after a change here. To make large jobs faster, leave out a
-// pass that cannot win; one pass alone loses sheets.
+// Time: at most 1.6 times one pass up to 1000 parts, 1 s for 8000 parts on 41 sheets. After a change run the dataset
+// `manyrects` of the benchmark.
 //
-// blockedPerBin: rectangles of each bin that stay free, in the frame of its binDims. They are placed when the bin
-// is opened, like items; holes of sheets are given this way.
+// blockedPerBin: rectangles that stay free, such as holes of sheets.
 inline std::vector<RectPacked> packMaxRects(
     std::vector<RectToPack> items, const std::vector<std::array<double, 4>>& binDims,
     const std::vector<std::vector<RectFree>>* blockedPerBin = nullptr,

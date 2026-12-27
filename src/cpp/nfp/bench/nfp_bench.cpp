@@ -1,8 +1,4 @@
-// nfp_bench — self-measuring research CLI for the NFP nesting engine.
-//
-// Calls the real C-API entry (nfp_nest_capi.cpp is compiled into this exe) on
-// seeded synthetic datasets and reports wall time + packing-quality metrics,
-// so every engine change is a measured A/B at a fixed seed.
+// nfp_bench: runs the NFP solver on made-up jobs and prints time and quality.
 //
 //   nfp_bench --dataset concave --seed 7 --mode 1 --placement 1 --gens 20 --pop 30 \
 //             [--rotations 4] [--tryAllRotations [0|1]] [--edgeSamples N] [--compaction N] \
@@ -10,40 +6,20 @@
 //             [--sheetOffset DX DY] [--dumpPlacements] [--sheets N] [--expectSheets N] \
 //             --tag baseline [--csv out/results.csv] [--svg out/]
 //
-// --smartRotations 0|1 (default 1, like the GH component): part-aware orientation candidates
-// (NfpParams.smartRotations); 0 = legacy grid sweep. --tilt DEG = NfpParams.rotationTiltDeg.
-// --inputOrder 0|1 (NfpOptions.inputOrder):
-//   Keep input order (default: false). True: parts are placed one after another in the order they are
-//   supplied, copies of one part together; only rotation and position are optimised. A later part may still
-//   fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
-//   left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
-// --curveTolerance X (default 0.72). --perSheet prints one "SHEET" line per used sheet (parts,
-// used width, utilisation) and one "UNPLACED" line per unplaced instance.
+//   --smartRotations 0|1   angles that suit the part (1)          --tilt DEG   NfpParams.rotationTiltDeg
+//   --inputOrder 0|1       keep the order of the parts (0)        --curveTolerance X   (0.72)
+//   --perSheet             one line per sheet and per part left out
+//   --expectSheets N       exit code 3 unless all parts lie on at most N sheets without overlap. To run after a change:
+//       nfp_bench --dataset multisheet    --sheets 6 --expectSheets 4
+//       nfp_bench --dataset multisheetgap --sheets 6 --spacing 5 --rotations 1|2|4 --expectSheets 4
+//       nfp_bench --dataset multisheet --sheetW 805 --sheetH 605 --sheets 6 --spacing 5 --rotations 1|4 --expectSheets 6
+//     The last one fills its sheets exactly: 805 = 2*400 + 5, 605 = 2*300 + 5.
 //
-// --expectSheets N turns a run into a REGRESSION ASSERTION: exit code 3 unless every part is
-// placed on at most N sheets with overlap_area and oob_area both ~0. The pinned cases are
-//   nfp_bench --dataset multisheet    --sheets 6                       --expectSheets 4
-//   nfp_bench --dataset multisheetgap --sheets 6 --spacing 5 --rotations 1|2|4 --expectSheets 4
-// (24x 400x300 on 1000x1000: six fit per sheet with or without a 5-unit gap, so 4 is optimal —
-// and it must stay 4 whether or not rotation is allowed.)
-//   nfp_bench --dataset multisheet --sheetW 805 --sheetH 605 --sheets 6 --spacing 5 \
-//             --rotations 1|4 --expectSheets 6
-// (EXACT-GAP FIT, the rectangle fast path's usable-region convention. 805 = 2*400 + 1*5 and
-// 605 = 2*300 + 1*5, so a sheet holds exactly 2x2 = 4 of the parts and 24 parts need exactly 6
-// sheets at 98.6% utilisation. The fast path packs each part as a (w+spacing) footprint, so the
-// BIN must carry the same +spacing — k parts need k*w + (k-1)*spacing, the gaps BETWEEN them and
-// no phantom gap past the last one. Without it the bin was one whole gap too small in each
-// direction and this job placed 6 of 24 (one part per sheet) instead of 24 of 24.)
-//
-// Metrics (CSV row):
-//   tag,dataset,seed,mode,placement,gens,pop,wall_ms,placed,total,n_sheets,
-//   fitness,bbox_width,util_strip,util_sheet,overlap_area,oob_area
-//   util_strip   = sum(|part area|) / sum_per_sheet(layout bbox width * sheet H)
-//   overlap_area = pairwise intersection area between placed parts (must be ~0)
-//   oob_area     = placed-part area outside the usable sheet (outer minus any
-//                  void; must be ~0). Both are the correctness guard: run with
-//                  --exactNfp 1 to validate WITHOUT the simplify+dilate
-//                  protective gap that otherwise masks NFP defects.
+// CSV: tag,dataset,seed,mode,placement,gens,pop,wall_ms,placed,total,n_sheets,fitness,bbox_width,util_strip,util_sheet,
+//      overlap_area,oob_area
+//   util_strip     area of the parts / (used width x height, summed over the sheets)
+//   overlap_area   between parts; oob_area: outside the sheet or in its holes. Both must be about 0. Use --exactNfp 1 to
+//                  test the solver itself, the simplified outlines would hide a small error.
 
 #include "capi/nfp_nest_capi.h"
 #include "clipper2/clipper.h"
@@ -411,11 +387,7 @@ RunResult runOnce(const Args& a, int seed, const bench::BenchData& d) {
     r.util_strip = stripArea > 0 ? placedArea / stripArea : 0;
     r.util_sheet = usedSheetArea > 0 ? placedArea / usedSheetArea : 0;
 
-    // Validity: SPLIT metrics. overlap_area = pairwise same-sheet intersections between placed
-    // parts; oob_area = placed-part area outside the usable sheet (outer minus any sheet void,
-    // so a part intruding into the void counts as out-of-sheet). Both must be ~0; keeping them
-    // separate tells "parts stacked on each other" apart from "parts hanging off the sheet"
-    // (the Frahan h2h reported the two failure modes separately).
+    // Overlap between parts and area outside the sheet (or in its holes), measured apart: they are different faults.
     Clipper2Lib::Paths64 sheetRect{toPath64({0, 0, sheetW, 0, sheetW, sheetH, 0, sheetH}, 0, 0, 0)};
     if (!voidPoly.empty()) {
         Clipper2Lib::Paths64 voidPaths{toPath64(voidPoly, 0, 0, 0)};
@@ -550,10 +522,8 @@ int main(int argc, char** argv) try {
         std::printf("PROBE on-top point (%.6f, %.6f) inside outer NFP: %s\n", onTop.x, onTop.y,
                     inside ? "YES (correct)" : "NO (BUG!)");
 
-        // --- scenario: replicate the failing 3rd placement of the seed-17 repro ---
-        // placed: A0 = part@270 at s0, A1 = part@180 at s1; candidate = part@270.
-        // Build union(outer NFPs shifted) and feasible = sheetIFP - union exactly like
-        // evalCandidate, then test whether s0 re-appears as a feasible candidate vertex.
+        // --- the third part of the job with seed 17 ---
+        // A0 = part@270 at s0, A1 = part@180 at s1, candidate = part@270: is s0 again among the places evalCandidate would try?
         const double s0x = 56.782889000, s0y = 400.062015200;
         const double s1x = 290.503346278, s1y = 203.195170299;
         auto A1 = std::make_shared<nest::NFP>(nest::GeometryUtil::rotatePolygon(base, 180.0f));

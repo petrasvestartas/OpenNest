@@ -1,14 +1,10 @@
-// opennest_job: run one OpenNest nesting job from a JSON file and write the result as JSON.
+// opennest_job: reads a nesting job as JSON, solves it with nest_physics and writes the result as JSON.
 //
 //     opennest_job <job.json|-> <result.json|-> [--events <events.ndjson>] [--events-layout]
 //                  [--interval <s>] [--max-wall <s>] [--quiet]
 //
-// This is the server-side worker entry point: one process per job, no GUI, no Rhino, standard library only.
-// It links the nest_physics solver directly (nest_physics_capi.cpp is compiled into this executable), so the
-// same C ABI the Grasshopper plugin P/Invokes is exercised here. Schemas: see FORMAT.md next to this file.
-//
-// Exit codes: 0 ok or partial (some parts unplaced; see "status"), 1 error (invalid job or solver failure),
-// 2 usage, 124 cancelled (wall cap or signal; the best-so-far layout is still written).
+// Every field: FORMAT.md. Exit codes: 0 ok or partial (see "status"), 1 error, 2 usage, 124 stopped by time or signal, with
+// the best layout written.
 #include "clearance.h"
 #include "sheet_layout.h"
 #include "shrink_outline.h"
@@ -324,33 +320,18 @@ Job read_job(const Value& root) {
     return job;
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Solve geometry. Three things happen to every ring before it reaches the solver.
+// ---- the outlines for the solver
 //
-// 1. FRAME. Each part (outer + holes together) and each sheet (outer + holes) is moved to its own
-//    bounding-box minimum, in double. The solver casts coordinates to float32 as it reads them
-//    (nest_physics_capi.cpp read_poly), so a part drawn 50 m from the origin would be quantised to
-//    4 um; near its own origin the grid is ~1000x finer. The shift is folded back into the returned
-//    transforms (placed = R*(p - m) + t = R*p + (t - R*m)).
+// 1. Every part and sheet is moved to its own corner. The solver works in float32: 50 m from the origin that is a grid of
+//    4 um. The move goes back into the result: R*(p - m) + t = R*p + (t - R*m).
+// 2. The solver knows no distances. Parts grow by spacing / 2 and their holes shrink by it; sheets shrink by
+//    margin - spacing / 2 and their holes grow by it. Every offset goes a little further to the safe side, by `tol` for the
+//    chords of arcs and `eps` for step 3.
+// 3. The solver rejects outlines that touch themselves in float32, and drops such a keep-out without a word. So every
+//    outline is simplified (at most `eps` off) and tested as the solver does it. When it still touches, `eps` is doubled, up
+//    to half the offset; then the job is refused with the name of the outline.
 //
-// 2. CLEARANCES. nest_physics ignores NpParams.spacing, so round-join offsets are applied here like
-//    the Grasshopper intake (nest_geo.offset_nesting_boundary): a part outer grows by spacing/2, a
-//    part hole shrinks by spacing/2, a sheet outer shrinks by margin - spacing/2 and a sheet hole grows
-//    by it (the other way round when margin < spacing/2). Every offset is pushed a little further on the
-//    SAFE side - obstacles bigger, free regions smaller - by the arc-chord sagitta `tol` plus the
-//    simplification distance `eps` of step 3, so neither can eat into the requested clearance.
-//
-// 3. SOLVER-SAFE RINGS. The solver rejects a ring whose non-adjacent edges touch after float32
-//    rounding (geometry/polygon.hpp Polygon::create) and silently DROPS a sheet keep-out that fails.
-//    Offsets of sampled outlines produce such rings (vertices closer than the float grid, micro-
-//    zigzags). Each ring is therefore simplified with Ramer-Douglas-Peucker (deviation <= eps) and
-//    checked with a copy of the solver's own float32 edge test in the solver's own frame; a ring that
-//    still touches is remade with doubled eps, up to half the offset distance, after which the job is
-//    rejected naming the ring. Nothing is dropped silently.
-//
-// The solver reads a sheet outer only as a bounding box, so a non-rectangular sheet is passed as that
-// box plus keep-outs = box minus the (shrunk) outline.
-// ---------------------------------------------------------------------------------------------------------
+// The solver takes a sheet as its box, so any other shape is that box with keep-outs.
 void shift_ring(Ring& r, double dx, double dy) {
     for (size_t k = 0; k + 1 < r.size(); k += 2) {
         r[k] += dx;
@@ -459,10 +440,8 @@ double ring_extent(const Ring& r) {
 std::vector<Ring> offset_ring(const Ring& r, double delta, bool obstacle, double tol, double eps) {
     const double scale = grid_scale(ring_extent(r) + std::fabs(delta) + tol + eps + 1.0);
     Clipper2Lib::ClipperOffset co(2.0, std::max(tol * scale, 1.0)); // arc tolerance in grid units
-    // A free region that GROWS (a sheet with margin < spacing / 2) keeps its corners sharp: the parts were grown by
-    // spacing / 2 with round joins, so a part in a square corner of the sheet needs the square corner of the grown
-    // sheet. With round joins the grown sheet lost its corners and such a part was thrown off the sheet. Corners
-    // sharper than 60 degrees are cut off by the miter limit, which only makes the region smaller.
+    // A sheet that grows (margin < spacing / 2) keeps sharp corners. The parts have grown with round ones, so with round corners
+    // a part in the corner of the sheet would no longer fit.
     const bool grows = !obstacle && delta > 0.0;
     const double by = (delta + (obstacle ? 1.0 : -1.0) * (tol + eps)) * scale;
     co.AddPaths(by < 0 ? on_core::shrinkable(to_path64(r, scale)) : Clipper2Lib::Paths64{to_path64(r, scale)},
@@ -897,16 +876,11 @@ std::string layout_json(const Job& job, const Flat& f, const std::vector<double>
     return o + "]";
 }
 
-// Parts that fill their sheet exactly, as the plug-ins do it after OpenNestCollision: when copies are left out, or more
-// sheets are used than the area of the parts asks for, the search of OpenNest2 nests the same prepared job
-// (on_nest_exact_fit) and its layout is taken only with more copies placed or fewer sheets. tx, ty, ang, sid are
-// np_nest's output and are replaced when it is taken. Returns 1 taken, 0 not, below 0 an error.
-// seconds: the most it may take. stop_now is asked every 20 ms and ends it at once.
-// `drawn` is the job before prepare_geometry. The outlines np_nest gets are padded for its single precision (parts a
-// little larger, sheets a little smaller), so on them nothing fills a sheet exactly. This search gets the outlines as
-// drawn, with the clearances as the plug-ins make them: parts grown by half the spacing (on_clearance_ring), sheets
-// drawn in by margin - spacing / 2, their holes grown by it. With margin < spacing / 2 the sheet would have to grow,
-// which is not safe at corners: then it does not run.
+// Parts that fill their sheet exactly, as in the plug-ins: when copies are left out or more sheets are used than the area
+// needs, OpenNest2 nests the job (on_nest_exact_fit), and its layout is taken when it places more copies or needs fewer
+// sheets. It gets the outlines of `drawn`, the job before prepare_geometry, whose padding would leave no exact fit. Not with
+// margin < spacing / 2: the sheet would have to grow. seconds: at most so long; stop_now is asked every 20 ms.
+// Returns 1 taken (tx, ty, ang, sid are new), 0 not, below 0 an error.
 template <class Stop>
 int exact_fit(const Job& drawn, const Job& job, const Flat& f, std::vector<double>& tx, std::vector<double>& ty,
               std::vector<double>& ang, std::vector<int>& sid, double seconds, Stop stop_now) {
@@ -1151,13 +1125,9 @@ int main(int argc, char** argv) {
     std::vector<int> sid(n, -1);
     int n_sheets = 0;
 
-    // ---- strategy stages ----------------------------------------------------------------------------
-    // Group-and-fill (3) and global bin pack (2) prepare for a long time before they place anything, so
-    // stopped early they deliver nothing. They therefore run as stage 2 after a sheet-by-sheet stage 1
-    // that always produces a layout (stage 1 gets at most 40% of the wall cap). The result is whichever
-    // stage is better (fewer unplaced parts, then fewer sheets) and a stop at any moment keeps the best
-    // layout known so far.
-    // cap_end: absolute seconds, 0 = none
+    // ---- stages
+    // Fit modes 2 and 3 have no layout for a long time. So a sheet-by-sheet search runs first, for at most 40 % of the time, and
+    // the better result counts. cap_end: seconds, 0 = no limit.
     struct Stage {
         const char* name;
         int fit_mode;

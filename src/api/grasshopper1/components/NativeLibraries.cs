@@ -7,10 +7,8 @@ using System.Runtime.InteropServices;
 
 namespace opennest_2
 {
-    // With "Memory load *.GHA assemblies using COFF byte arrays" ticked in GrasshopperDeveloperSettings, the
-    // plug-in is loaded from memory and has no folder, so .NET does not find the solver libraries that lie next
-    // to it, and every solve ended in a DllNotFoundException. Grasshopper still knows the file it read.
-    // A plug-in loaded from its file keeps the normal search.
+    // With "Memory load *.GHA assemblies" on, the plug-in has no folder and .NET does not find the solver libraries beside
+    // it. Grasshopper still knows the file it read.
     internal static class NativeLibraries
     {
         // replaced by the test

@@ -22,10 +22,8 @@ struct ShapeModifyConfig {
     }
 };
 
-// Minimum edge length as a fraction of the diameter (jagua-rs 2.0.0 #137, there 1e-5). Centering or rotating a
-// polygon rounds its vertices by ~6e-8 x the diameter, so two closer vertices can collapse into duplicates and the
-// part is then rejected. 1e-6 keeps a 16x margin over that rounding while moving the outline by at most 1 um per
-// metre - below the solver's own contact tolerance, which 1e-5 would not be.
+// Shortest edge as a share of the diameter (jagua-rs 2.0.0 #137, there 1e-5). Moving a polygon rounds its points by about
+// 6e-8 of the diameter; two points closer than that can become one, and the part is rejected.
 inline constexpr f32 MIN_EDGE_LENGTH_RATIO = 1e-6f;
 
 // Drops every vertex closer than MIN_EDGE_LENGTH_RATIO x diameter to the previous KEPT vertex, closing edge included
@@ -161,11 +159,8 @@ inline std::vector<Point> execute_candidate(const std::vector<Point>& shape, con
 
 } // namespace shapemod_detail
 
-// NP_SIMPL_BBOX=1 (jagua-rs 1.1.0 "simplified shapes stay within the original bounding box"; default off):
-// a ConvexConvex step replaces two convex corners by the intersection of their outer edges, which can lie
-// OUTSIDE the input's bbox (a part then reads wider/taller than it is and is refused by a strip it fits).
-// With the switch such a step is rejected and the next valid candidate is taken; the outward (Inflate)
-// bias of every other step is kept, so the outline stays conservative. Set per solve by the C ABI.
+// NP_SIMPL_BBOX=1 (jagua-rs 1.1.0; off): the simplified outline stays inside the box of the original. Two corners replaced
+// by the meeting point of their edges can lie outside it, and a strip that fits the part then refuses it.
 inline bool g_simpl_bbox = false;
 inline Polygon simplify_shape(const Polygon& shape, ShapeModifyMode mode, f32 max_area_change_ratio) {
     using namespace shapemod_detail;

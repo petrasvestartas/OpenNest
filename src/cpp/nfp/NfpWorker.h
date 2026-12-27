@@ -81,12 +81,9 @@ public:
     static bool EnableCaches;
     static thread_local bool UseParallel; // of the search on this thread; its helper threads start no more of them
 
-    // --- Cooperative abort for the heavy loops (shared; the C API serializes solves) ---
-    // `Abort` mirrors the C API's nfp_cancel(); `DeadlineSteadyMs` (steady_clock time in ms, 0 = none)
-    // enforces NfpParams.timeBudgetSecs INSIDE a generation: the first one alone can take ten times a limit of
-    // 5 s (exact no-fit polygons of many points). Polled at pair/part granularity; an
-    // aborted precompute is safe: missing NFPs make evalCandidate REJECT candidates (localError), so
-    // parts end up unplaced, never overlapping.
+    // --- stop and time limit, asked per pair and per part ---
+    // Abort: nfp_cancel(). DeadlineSteadyMs: the end of timeBudgetSecs on the steady clock, 0 = none; the first generation alone
+    // can take longer than the limit. After an abort no-fit polygons can be missing; a part is then left out, never overlaps.
     static std::atomic<bool> Abort;
     static std::atomic<long long> DeadlineSteadyMs;
     // Work done, in points handed to the unions of no-fit polygons and pairWork of the pairs: where nearly all time goes, at
@@ -153,11 +150,8 @@ public:
     // nearest the gene], capped (see NestConfig::rotationCandidateCap).
     static std::vector<float> smartCandidateAngles(float geneAngle, const std::vector<float>& own,
                                                    const NestConfig& config);
-    // Fit-angle rescue (always on, used only when a part fits the empty sheet at NONE of its
-    // discrete candidate angles): the rotation intervals in which the part's convex-hull bounding
-    // box fits strictly inside the sheet's bounding rectangle; returns the centres of the widest
-    // intervals (at most maxAngles, widest first, normalised). Empty when the bbox fits at no
-    // angle, or at every angle. Exact containment is still decided by the sheet IFP.
+    // Angles for a part that fits the empty sheet at none of its own: the middles of the widest ranges in which the box of its
+    // hull fits the box of the sheet, at most maxAngles. Empty when it fits at no angle or at all.
     static std::vector<float> computeFitAngles(const NFP& part, const NFP& sheet, int maxAngles = 4);
     // The same for a part limited to steps of 360 / steps degrees, of which the All Rotations cap tried
     // only a few (`tried`): the other steps at which the bounding box fits the sheet's, at most maxAngles,
@@ -178,16 +172,11 @@ public:
     std::shared_ptr<NFP> getOuterNfp(NFP& A, NFP& B, int type);
     std::vector<std::shared_ptr<NFP>> getInnerNfp(NFP& A, NFP& B, int type, const NestConfig& config);
 
-    // --- Symmetric pair-NFP cache (NfpWorker::SymmetricNfp) ---
-    // A pair NFP depends only on the two shapes and their RELATIVE rotation:
-    //     NFP(A@a, B@b) = R(a) * NFP(A@0, B@(b-a))        and        NFP(B, A) = -NFP(A, B).
-    // So ONE Minkowski sum per (unordered pair, relative angle) serves every absolute orientation
-    // and both placement orders; the requested NFP is that base entry rotated / point-reflected.
-    // Without it the cache key is (A, B, a, b): R^2 sums per ordered pair where R are enough.
-    // Used when both angles are exact multiples of 1/1024 degree (grid angles of 360/N for the
-    // usual N, and every own / tilt / fit angle, which normalizeOwnAngle snaps to that lattice),
-    // so b-a is exact in float and the base entry is the same whoever asks first (deterministic
-    // under any thread count). The swap is used only when neither part has holes.
+    // --- one no-fit polygon for all angles of a pair ---
+    // It depends only on the two shapes and the angle between them:
+    //     NFP(A@a, B@b) = R(a) * NFP(A@0, B@(b-a))        and        NFP(B, A) = -NFP(A, B)
+    // so one is computed and then turned or mirrored: R per pair instead of R^2. Only for angles that are multiples of 1/1024
+    // degree, where b - a is exact, and the second rule only without holes.
     static std::atomic<bool> SymmetricNfp;
     static bool latticeAngle(float degrees);
     void registerSources(const std::vector<std::shared_ptr<NFP>>& unrotatedParts);
@@ -218,10 +207,8 @@ public:
     void compactPlacements(std::vector<std::shared_ptr<NFP>>& placed, std::vector<PlacementItem>& placements,
                            NFP& sheet, const NestConfig& config);
 
-    // Opt-in hole-filling: union into `feasible` the positions where `candPart` fits INSIDE the holes
-    // of already-placed parts (excludeIndex skips one host, e.g. the part being re-placed in compaction).
-    // `placedOfpUnion` is the union of placed-part outer-NFPs already used for the sheet difference; the
-    // hole regions are clipped against it so a part can't be offered a spot another part already occupies.
+    // Adds to `feasible` the places of `candPart` in the holes of placed parts, less what lies there already
+    // (placedOfpUnion). excludeIndex: a host to leave out, as for the part that is being moved.
     void addHoleFillRegions(Clipper2Lib::Paths64& feasible, const Clipper2Lib::Paths64& placedOfpUnion,
                             const std::vector<std::shared_ptr<NFP>>& placed,
                             const std::vector<PlacementItem>& placements, NFP& candPart, const NestConfig& config,
@@ -234,11 +221,8 @@ public:
     std::function<void(SheetPlacement)> ResponseAction;
 
     void BackgroundStart(DataInfo data);
-    // Evaluate one candidate end-to-end using ONLY local transient state (no this->data/parts_vec/index)
-    // and the shared thread-safe caches (cacheProcess, window->db). Safe to call concurrently for the
-    // parallel-population path. Returns the placement (does NOT invoke ResponseAction).
-    // Precondition: d.individual.placements are deep-cloned (caller owns them) and d.sheets already have
-    // Id/source/children assigned (set once by the caller, read-only here).
+    // Places the parts of one candidate. Uses only its own state and the shared caches, so several threads may call it.
+    // The placements in d must be its own copies, and the sheets must have their ids.
     SheetPlacement evaluateCandidate(DataInfo d);
     void sync();
     std::shared_ptr<NFP> getPart(int source, const std::vector<std::shared_ptr<NFP>>& parts);

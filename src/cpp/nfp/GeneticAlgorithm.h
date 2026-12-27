@@ -14,10 +14,8 @@
 
 namespace nest {
 
-// Canonical SVGnest/DeepNest genetic algorithm over (insertion order, rotations):
-// single elite + crossover + per-gene mutation, RNG call order matching the original
-// C# engine (the "faithful" scheme — it IS the only scheme; the experimental
-// adaptive/SA variants were measured, refuted and removed).
+// Canonical SVGnest/DeepNest genetic algorithm over the order of the parts and their angles: one elite, crossover, mutation
+// per gene. The random numbers are drawn in the order of the original C# engine.
 class GeneticAlgorithm {
 public:
     std::vector<PopulationItem> population;

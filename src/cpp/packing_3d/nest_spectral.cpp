@@ -1,6 +1,4 @@
-// nest_spectral CLI — self-test for the CPU spectral packer (no GPU). Builds synthetic voxel shapes
-// (boxes + L-pieces), packs them into a tray via the FFT-correlation pipeline, and reports placement
-// count + density. Proves the cuFFT->pocketfft port end-to-end. Usage:
+// Packs boxes and L-pieces into a tray and prints how many and how dense:
 //     nest_spectral [--tray T] [--orient {1,4,6,24}] [--items N] [--threads K]
 #include <iostream>
 #include <vector>

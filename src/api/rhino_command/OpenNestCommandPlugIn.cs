@@ -20,10 +20,7 @@ namespace opennest_commands
 
         protected override LoadReturnCode OnLoad(ref string errorMessage)
         {
-            // The commands reuse types compiled into opennest_2.gha. If a command runs before Grasshopper
-            // has loaded that .gha, the default assembly resolver can't find it (the file extension is
-            // .gha, not .dll), so resolve it from this plug-in's install folder ourselves. When GH has
-            // already loaded it, default resolution succeeds and this handler never fires.
+            // The commands use classes of opennest_2.gha. Before Grasshopper has loaded it, .NET does not find a file ending in .gha.
             AppDomain.CurrentDomain.AssemblyResolve += ResolveOpenNest2;
             return LoadReturnCode.Success;
         }

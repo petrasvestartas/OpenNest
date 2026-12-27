@@ -6,27 +6,13 @@ using Rhino.Geometry;
 
 namespace opennest_2
 {
-    // Shared attribute->part matcher for the GH1 "Geometry" and "Geometry (Surfaces)" components.
-    //
-    // For each part it collects the extra "Attributes" geometry that belongs to it. Matching is decided
-    // PER ATTRIBUTE PORT, in this priority order:
-    //
-    //   0. FLAT LIST - a single attribute branch whose (non-null) item count equals the part count maps
-    //                  one item to each part (the natural "list of N attributes for N parts" wiring).
-    //   1. PATH      - (only when the parts have real tree paths, i.e. the curve component) attach every
-    //                  attribute branch whose path EQUALS or is a SUB-BRANCH of the part path ({0} matches
-    //                  {0}, {0;0}, {0;1;2}). Lets a user park one part's attributes across sub-branches.
-    //                  Used only when EVERY non-empty branch maps to some part, so a pruned/empty branch
-    //                  still works (the present branches map by value, the missing one leaves a gap).
-    //   2. POSITION  - if the port has exactly one branch per part, pair branch i -> part i (an empty
-    //                  branch = that part gets no attributes). Handles trees authored with a different
-    //                  path scheme but the same branch count.
-    //   3. MISMATCH  - otherwise the port's branch structure lines up with the parts in none of these
-    //                  ways: it contributes nothing and `mismatch` is raised so the caller can warn.
-    //
-    // This removes the old failure mode where a single empty attribute branch (which Grasshopper prunes
-    // upstream) dropped the branch count below the part count, the equal-count gate failed for EVERY part,
-    // and so NO attributes were nested at all -- silently.
+    // Finds the extra "Attributes" geometry of each part. Per input, the first rule that fits counts:
+    //   0. one branch with as many items as there are parts: one item for each part;
+    //   1. by path: a branch belongs to the part with the same path or a path above it, {0} takes {0}, {0;0}, {0;1;2}.
+    //      Every branch that is not empty must find its part;
+    //   2. by position: as many branches as parts;
+    //   3. none fits: the input is left out and `mismatch` is set, so that the component warns.
+    // Grasshopper drops empty branches, so the number of branches alone does not tell.
     internal static class AttributeMatch
     {
         // full == prefix, or prefix is an ancestor of full ({0} matches {0}, {0;0}, {0;1;2}).
@@ -57,12 +43,8 @@ namespace opennest_2
             for (int k = 0; k < items.Count; k++) { accGeo.Add(items[k]); accPort.Add(port); }
         }
 
-        // Returns one GeometryBase[] per part (index-aligned with the parts). `partPaths` may be null for
-        // list-based parts (the Surfaces component) -> path matching is skipped, only flat-list / branch-
-        // count rules apply. `attrPorts` is parallel to `attrTrees`: the source attribute-input-port index of
-        // each tree (base port = 0, "Attributes 2" = 1, ...). `portsPerPart` is returned parallel to the
-        // result: the source port of every attribute item, so the nester can emit {part; port} sub-branches.
-        // `mismatch` is set true when at least one attribute port matches none of the rules.
+        // One array per part. partPaths: null for parts from a list, then rule 1 is left out. attrPorts: the number of the
+        // input of each tree. portsPerPart: the same for each item of the result, for the {part; port} branches of the output.
         public static List<GeometryBase[]> Match(
             int partCount,
             IList<GH_Path> partPaths,

@@ -23,10 +23,8 @@ public:
     // (360/N step). 0 = inherit the global config.rotations (the default for all parts).
     // 1 = fixed at 0° (no rotation, e.g. grain direction).
     int rotationCount = 0;
-    // Smart-rotation own orientation set (degrees in [0,360), rounded to 1e-4 so every copy
-    // produces identical rotation-cache keys): min-area-bounding-rectangle and longest-edge
-    // alignments with quarter turns. Computed once per SOURCE part at context init; empty when
-    // NestConfig::smartRotations is off. Travels with the part like rotationCount.
+    // The part's own angles in degrees (NestConfig::smartRotations): its least rectangle and its longest edge along an axis, with
+    // quarter turns. Rounded to 1e-4, so that all copies use the same cache entries.
     std::vector<float> ownAngles;
 
     // Set per candidate from PopulationItem::rotationLocked (NestConfig::inputOrder only).
@@ -39,12 +37,8 @@ public:
     std::vector<bool> exactFlags; // per-vertex "exact" flag (lazy: empty = all exact)
     std::vector<std::shared_ptr<NFP>> children;
 
-    // Role of a CHILD loop inside an outer-NFP result. Concave NFPs are often
-    // MULTI-REGION: Clipper's Minkowski union can return several disjoint (or
-    // pinch-touching) loops. The extra forbidden regions are stored as children
-    // with forbiddenLobe=true; children with forbiddenLobe=false are holes
-    // (pockets where B legitimately fits). Without the extra loops a part can be placed
-    // inside a forbidden lobe, even exactly on top of an identical part.
+    // The outer no-fit polygon of concave parts can have several regions. A child with forbiddenLobe = true is another forbidden
+    // region, one with false is a hole in which the part fits.
     bool forbiddenLobe = false;
 
     NFP() = default;

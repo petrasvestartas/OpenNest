@@ -71,11 +71,8 @@ struct Strip {
     // Forbidden interior regions (sheet holes), in container coords [0,width]x[0,fixed_height].
     // Empty: the container is a plain rectangle.
     std::vector<Polygon> holes;
-    // Lazily built hole QualityZone (converted shapes + surrogates) for `holes`, shared by every container
-    // this Strip (and its copies) produces. Building it is deterministic, so a cached zone is identical to
-    // a fresh one; it only saves re-converting every hole and regenerating its surrogate on each width
-    // change. Reset by set_holes (the only writer of `holes`). Not thread-safe for concurrent
-    // to_container() calls on ONE Strip object (none exist: width changes run on the solve thread).
+    // The holes with their inner circles, made once and shared by all containers of this strip. set_holes clears it.
+    // Not for two threads on one strip.
     mutable std::shared_ptr<const QualityZone> holes_qz;
 
     Strip() = default;
@@ -102,10 +99,8 @@ struct Strip {
         os.modify_mode = ShapeModifyMode::Deflate;
         os.modify_config = shape_modify_config;
         if (holes.empty()) return Container::make(id, std::move(os), {}, collision_config);
-        // Sheet holes => a quality-0 QualityZone (its obstacles are ObstacleKind::Hole, interior
-        // scope, so placements inside are rejected). Inflate so `offset` spacing is kept from holes
-        // too. Generate surrogates because the overlap proxy (pairwise_overlap_loss) reads
-        // surrogate_ref() when the optimizer pushes parts out of holes during relaxation.
+        // Holes of the sheet, grown by `offset`: nothing may lie in them. They need inner circles, by which the search pushes
+        // parts out.
         if (!holes_qz) {
             QualityZone qz;
             for (const auto& h : holes) {

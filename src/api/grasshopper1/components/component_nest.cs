@@ -38,24 +38,9 @@ namespace opennest_2
             return run;
         }
 
-        // Tell the user what actually came out of the solve instead of publishing it silently. Three things
-        // were previously invisible:
-        //   * parts that fit on NO sheet — laid out in a row to the right with sheet id -1. The count was
-        //     tracked (_unplacedTotal) and never read, so "I gave it N sheets and only got M back" looked
-        //     like a solver bug when it was simply "your parts need more sheets than you supplied".
-        //   * a layout the engine itself verified as OVERLAPPING. The relaxation solver optimises a
-        //     penetration-depth proxy over inscribed poles, so an overlap-free result is not guaranteed;
-        //     greedy_fill brute-force-checks every sheet and the ESC snapshot is explicitly best-effort.
-        //     That verdict now crosses the ABI (np_last_quality) — surface it as an ERROR, because an
-        //     overlapping nest cut on a real machine destroys material.
-        //   * all-rectangle input, where this solver is simply the wrong tool (measured on the bench:
-        //     ~72% sheet utilisation for identical rectangles vs a rectangle packer's ~96%).
-        //
-        // There is deliberately NO "part sticks out of its sheet" error here. The engine's drop-invalid
-        // pass runs immediately before the verification, applies the same bounds predicate, and demotes
-        // every violator to unplaced — so such an error could never fire, and a user-facing "please report
-        // this as a bug" that cannot fire is worse than no message. The same event reaches the user
-        // through the unplaced Warning below, which now says how many parts got there by demotion.
+        // Says what came out of the solve: parts that found no sheet, a layout with overlaps (the solver works with inner circles,
+        // so this can happen, and cutting it would destroy material), and rectangles only, for which OpenNest2 is denser.
+        // Parts that lie off their sheet need no message: the solver has already left them out.
         protected override void AddQualityMessages(SheetRun run, List<Tuple<GH_RuntimeMessageLevel, string>> msgs)
         {
             var nest = (NpRun)run;

@@ -1,8 +1,5 @@
-// nest_spectral — runtime detection of a usable CUDA backend. cudart is STATICALLY linked (no DLL
-// dependency), so the device probe is always safe; cufft is DELAY-loaded, so its probe is guarded with
-// SEH on Windows — if cufft64_*.dll is absent the exception is caught and we report "no GPU", and the
-// dispatcher in fft.hpp uses the CPU path. We also best-effort preload cufft from the CUDA toolkit
-// (CUDA_PATH) so the GPU path works even when CUDA's bin is not on PATH. Compiled only with NSP_CUDA.
+// Is there a graphics card that can be used? Only with NSP_CUDA. cufft is loaded late, so a missing cufft64_*.dll is caught
+// (SEH on Windows) and means no; the folder in CUDA_PATH is searched too.
 #include <cuda_runtime.h>
 #include <cufft.h>
 #if defined(_WIN32)

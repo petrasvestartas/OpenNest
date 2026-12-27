@@ -1,10 +1,7 @@
-// C ABI for nest_spectral: a single stateless entry point a host (e.g. the OpenNest Grasshopper plugin)
-// can P/Invoke for 3D mesh-mesh nesting. Geometry crosses as flat double[]/int[] arrays; the host
-// preallocates the outputs (it knows instance_count = sum of quantities). cdecl, no name mangling.
+// C interface of nest_spectral: one function without state. The caller allocates the outputs.
 //
-// This is the CPU spectral packer (FFT-correlation collision + distance proximity + height penalty,
-// voxel representation) - the same method as the MIT/Inkbit "Spectral Packing" paper, ported off CUDA
-// to pocketfft so it runs anywhere the other OpenNest engines do (no GPU required).
+// This is the CPU spectral packer - the same method as the MIT/Inkbit "Spectral Packing" paper, ported off CUDA
+// to pocketfft.
 #ifndef NEST_SPECTRAL_CAPI_H
 #define NEST_SPECTRAL_CAPI_H
 
@@ -32,30 +29,24 @@ typedef struct NsParams {
                                //   voxel larger.
 } NsParams;
 
-// Nest `part_count` triangle meshes into ONE axis-aligned container box (cx x cy x cz, model units;
-// the box's min corner is the local origin). Parts are voxelized at a shared pitch and packed by the
-// spectral greedy. Each part may be requested `quantity` times.
+// Packs meshes into one box of cx x cy x cz with its lowest corner at the origin.
 //
 // Inputs:
 //   part_vertex_counts[part_count]          vertices per part
-//   part_xyz[3*sum(part_vertex_counts)]     interleaved x,y,z for all parts, in order
+//   part_xyz[3*sum(part_vertex_counts)]     x,y,z of all parts, one after another
 //   part_tri_counts[part_count]             triangles per part
-//   part_tris[3*sum(part_tri_counts)]       triangle vertex indices, LOCAL to each part (0-based)
-//   part_quantities[part_count]             instances per part (NULL => 1 each)
+//   part_tris[3*sum(part_tri_counts)]       vertex numbers, from 0 in every part
+//   part_quantities[part_count]             copies per part, NULL = 1 each
 //
-// Outputs (host-allocated, length instance_count = sum(part_quantities); emitted in expansion order
-// part0 x q0, part1 x q1, ...). The placed pose of an instance maps an original mesh point p to:
-//       world = R * p + (tx, ty, tz)
-// expressed in the container-LOCAL frame (origin at the container's min corner; the host adds the
-// container's own world placement).
-//   out_tx, out_ty, out_tz   translation per instance
-//   out_rot[9*instance_count] row-major 3x3 rotation per instance (a 90-degree cube rotation, det +1)
-//   out_container_id          0 if placed in the container, -1 if it did not fit
-//   out_part_index            source part index for each instance
-//   out_n_containers          (length 1) number of containers used (0 or 1 in v1)
-//   out_used_gpu              (length 1, may be NULL) 1 if the cuFFT GPU backend ran, 0 if CPU
+// Outputs, one per copy: all of part 0, then all of part 1, ... A point p of the mesh goes to R * p + (tx, ty, tz).
+//   out_tx, out_ty, out_tz    move
+//   out_rot[9*instance_count] R, row by row, a rotation by quarter turns
+//   out_container_id          0 in the box, -1 no room
+//   out_part_index            number of the part
+//   out_n_containers          (one value) boxes used, 0 or 1
+//   out_used_gpu              (one value, may be NULL) 1 = computed on the graphics card
 //
-// Returns the number of placed instances (>=0), or a negative error code.
+// Returns the number of copies placed, below 0 an error.
 NS_EXPORT int nest_spectral(
     int           part_count,
     const int*    part_vertex_counts,

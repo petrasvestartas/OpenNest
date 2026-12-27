@@ -512,10 +512,8 @@ void develop(Work& work, const Limits& limits) {
     for (const FlatLoop& loop : work.flat) report.closure = std::max(report.closure, loop.gap);
     report.length_error = length_error(work, map);
     report.area_error = std::fabs(flat_area(work) - measure.area) / measure.area;
-    // Exact: lengths and area are those of the face, and either the total curvature is within its limit or the flat
-    // picture does not depend on the way across the face. A modelled surface is often developable only to its own
-    // accuracy (a loft, a rebuilt surface): up to NEARLY it is laid flat all the same and marked, so that the caller
-    // can warn with the measured numbers. Beyond that it is refused.
+    // Exact: lengths and area are those of the face, and the total curvature is within its limit or the picture does not depend
+    // on the way. Up to NEARLY a face is laid flat too, but marked, because modelled surfaces are often not exact. Beyond, refused.
     const double CLOSURE = 1e-4;                // of the size of the face: a tenth of a millimetre per metre
     const double NEARLY = 0.01;                 // 1 % in length or area: what sheet material takes up when it is bent,
                                                 // and far below a sphere (tens of percent) or a saddle (several)

@@ -1,46 +1,19 @@
-// Rhino-free regression test for the NESTING-outline math.
+// Tests how curves become nesting outlines, without Rhino.
 //     dotnet run --project tools/nest_geo_harness -c Release      (exit 0 = all checks passed)
 //
-// WHAT IS REAL PRODUCTION CODE HERE (the C++ core in nfp_nest, through the plug-in's thin classes):
-//   * curve_sampling (src/cpp/core/ring_math.cpp) -> divisions_for_turn / divisions_for_sagitta / worst_sagitta
-//     (the entire decision of how many chords a curved sub-segment gets), plus inside_ring / dist_to_ring /
-//     max_escape_adaptive (the MEASUREMENT that decides how far a ring has to be nudged for its ROLE, and the
-//     adaptive refinement that decides where to probe for it).
-//   * polygon_offset (src/cpp/core/ring_math.cpp) -> offset_ring (the polygon offset that applies that nudge, and the
-//     Clipper fallback for the Spacing offset), on the vendored Clipper2.
+// Real code under test, in src/cpp/core/ring_math.cpp through the C# classes curve_sampling and polygon_offset: how many chords
+// an arc gets, how far a curve leaves its outline, and the offset that repairs it.
 //
-// WHAT IS *NOT* COVERED HERE, AND MUST BE CHECKED BY HAND IN RHINO. This file re-implements the RhinoCommon
-// glue, so everything in that glue is untested by this harness:
-//   * curve_explode.GetSegments / MakeCurveSegments — where the sub-segment split actually happens. The
-//     harness is HANDED a Seg[]; it never derives one. A join/explode difference (a PolyCurve that arrives as
-//     one segment, a NURBS split at a C1 kink) changes every count below and is invisible here.
-//   * Curve.IsLinear(mtol*10) — the harness's Seg.IsLinear is exact. A "nearly straight" NURBS that Rhino
-//     calls linear contributes ONE point in production and is never sampled.
-//   * The pts.Count < 3 fallback in curve_to_polyline (re-sampling the WHOLE curve) — never reached here.
-//   * (legacy only) Polyline.MergeColinearSegments / CollapseShortSegments — modelled by MergeColinear() below; the
-//     production non-keep_all pass is now the REAL curve_sampling.rdp_closed. MergeColinear does
-//     NOT reproduce Rhino's iteration order, only its 10 deg threshold.
-//   * Curve.ClosestPoint (the ring-vertex -> curve-parameter mapping role_allowance seeds its scan with) and
-//     Curve.DivideByCount — modelled by RingCurve below against an exact analytic parameterisation.
-//   * The Polyline <-> double[] adapters, Point3d Z handling, and the RhinoDoc tolerance lookup.
-//   * Rhino's own Curve.Offset (offset_closed_polyline tries it FIRST and only falls through to Clipper).
-//     The harness proves only that the CLIPPER path behaves.
-//   * curve_to_polyline_unfillet in full (its Simplify/TryGetArc/Intersection.LineLine machinery). Only the
-//     property that matters downstream — that role_allowance repairs whatever ring it produces — is modelled,
-//     by feeding role_allowance a deliberately coarse inscribed ring (section H).
-//   * Grasshopper plumbing, the NFP solver, sheet handling, transforms.
+// Not tested, because it needs RhinoCommon and is only imitated here (check it by hand in Rhino): the split of a curve into
+// segments, Curve.IsLinear, ClosestPoint, DivideByCount and Offset, the older clean-up of polylines, the tolerance of the
+// document, and all of Grasshopper.
 //
-// THE PROPERTY UNDER TEST. A ring's ROLE decides which way it may err, and the four roles disagree:
-//     part OUTER  must CONTAIN the real part      | sheet OUTER is a container -> must be INSCRIBED in it
-//     part HOLE   is free space INSIDE the part   | sheet VOID  is forbidden   -> must CONTAIN it
-//     -> so the sampler is role-free and samples ON the curve, and role_allowance offsets afterwards.
-// Every case below is therefore checked in all four roles, and every ring it produces is checked for
-// self-intersection.
-//
-// COVERAGE RULE learned the hard way (round 3 passed 95/95 while shipping a 63% under-read): every shape in
-// section B turns over the MAJORITY of its perimeter, so a probe budget spread uniformly by arc length landed
-// ~12 probes on every chord by accident. Section G exists to break that: its shapes put ALL of their curvature
-// into a few percent of the perimeter, which is what an ordinary nesting part looks like.
+// What must hold depends on the role of an outline:
+//     part, outline: contains the real part       sheet, outline: lies inside the real sheet
+//     part, hole: lies inside the real hole       sheet, hole: contains the real hole
+// So curves are sampled on the curve and role_allowance moves the outline afterwards. Every case runs in all four roles, and
+// every outline is tested for crossing itself. The shapes of section G have all their curvature in a few percent of the
+// outline, as ordinary parts do: probes spread evenly miss it.
 
 using System;
 using System.Collections.Generic;
@@ -183,12 +156,8 @@ namespace nest_geo_harness
         public override double ParamAtNormalized(double u) { return 1 - s.ParamAtNormalized(1 - u); }
     }
 
-    // MODEL of the single Rhino Curve that role_allowance is handed (boundary_sorted Item4): the whole closed
-    // ring, with ONE global parameter. Sub-segment i owns [i, i+1] and is evaluated in its own natural
-    // parameter — i.e. the parameterisation is deliberately UNEVEN with respect to arc length (a 4000-long
-    // straight and a 62-long arc get one unit each), which is the awkward case a real PolyCurve presents.
-    //
-    // Stands in for Curve.PointAt / Curve.ClosestPoint / Curve.DivideByCount.
+    // Imitates the one closed Rhino curve: segment i has the parameters [i, i+1], however long it is.
+    // Stands for Curve.PointAt, ClosestPoint and DivideByCount.
     sealed class RingCurve
     {
         readonly Seg[] segs; readonly double[] cum; readonly double len;
@@ -260,10 +229,7 @@ namespace nest_geo_harness
         }
         static string F(double v) { return v.ToString("F4", CultureInfo.InvariantCulture); }
 
-        // -----------------------------------------------------------------------------------------------
-        // MODEL of nest_geo.curve_to_polyline's assembly loop (the parts that need RhinoCommon).
-        // Every sampling DECISION comes from the REAL curve_sampling.
-        // -----------------------------------------------------------------------------------------------
+        // ---- imitates the loop of nest_geo.curve_to_polyline; every decision comes from the real curve_sampling
         static double SegmentTurn(Seg s)
         {
             if (s.ExactTurn >= 0) return s.ExactTurn;                 // stands in for TryGetArc
@@ -317,12 +283,8 @@ namespace nest_geo_harness
             return Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
         }
 
-        // NEW behaviour: linear sub-segments keep only their start point; curved ones are sampled ON the curve
-        // until the real curve_sampling.divisions_for_sagitta is satisfied. NO outward bias — the ring is
-        // role-free, and role_allowance (RoleRing below) does the role-specific nudge afterwards.
-        // `legacy` = the pre-ring-cap budget (per-sub-segment fraction only), kept to reproduce the 6 mm hull
-        // arc of section I.
-        // `ringDiagRef` = nest_geo's ring_diag_ref (the batch's largest ring diagonal); <= 0 = this ring's own.
+        // Straight segments keep their start point, curved ones are sampled on the curve as finely as divisions_for_sagitta asks.
+        // legacy: the older rule, for section I. ringDiagRef: the largest diagonal of all rings, 0 or less = of this ring.
         static List<V2> BuildRing(Seg[] segs, double sdl, bool keep_all, bool legacy = false, double ringDiagRef = 0)
         {
             bool coarse = sdl < 0;
@@ -550,10 +512,8 @@ namespace nest_geo_harness
                 if (!Inside(b, p.X, p.Y)) worst = Math.Max(worst, DistToBoundary(b, p.X, p.Y));
             return worst;
         }
-        // MODEL of Curve.DivideByCount(total, true): total+1 points spread uniformly BY ARC LENGTH over the
-        // WHOLE ring — not per sub-segment. This is exactly what production hands the escape measurement, and
-        // reproducing it faithfully is the point: do NOT "improve" it here or the harness stops testing what
-        // ships.
+        // Imitates Curve.DivideByCount: total + 1 points spread evenly by length over the whole ring. Do not improve it: the real
+        // code measures with exactly these points.
         static List<V2> DensifyArc(Seg[] segs, int total)
         {
             var rc = new RingCurve(segs);
@@ -563,11 +523,8 @@ namespace nest_geo_harness
             return pts;
         }
 
-        // Worst sagitta of a ground-truth polygon, measured at its own chord MIDPOINTS (`mids` is the SAME
-        // sampling at phase 0.5, so mids[i] sits between poly[i] and poly[i+1]). This is the resolution floor
-        // of every containment assertion made against that polygon: a point sitting exactly ON the curve reads
-        // as up to this far outside it. Indexed rather than nearest-searched — these polygons run to 35000
-        // vertices and the O(N^2) form takes minutes.
+        // How far the curve leaves the polygon that stands for the truth: nothing can be tested finer. mids[i] is the curve between
+        // poly[i] and poly[i+1].
         static double SagittaOf(List<V2> poly, List<V2> mids)
         {
             int n = Math.Min(poly.Count, mids.Count);
@@ -580,19 +537,10 @@ namespace nest_geo_harness
             return worst;
         }
 
-        // GROUND TRUTH — independent of production, and deliberately NOT spread by arc length alone. The
-        // share-by-length rule is what made this harness blind to the round-3 blocker: on a 4000x40 slat the
-        // two R=20 ends are 1.5% of the perimeter, so at total=16000 they would get 247 points each and the
-        // "truth" would itself under-read the arc by ~0.0016 — the same order as the residual under test.
-        // Every sub-segment therefore ALSO gets enough points to hold its own sagitta below `stepDeg` of turn
-        // per chord, independent of how small a share of the perimeter it is.
-        //
-        // `phase` picks which of the two jobs this set is doing:
-        //   0.0 -> sub-segment junctions are sampled EXACTLY. Use as the region POLYGON: at 0.5 the first and
-        //          last sample of each sub-segment sit inside it and the polygon cuts every junction corner
-        //          (a 0.18 artefact on a 1200x800 panel — measured, and it is what this comment is here for).
-        //   0.5 -> samples sit off the ring's vertices. Use as the measured POINT SET, so a probe cannot land
-        //          on a vertex of the polygon it is being measured against and read a spurious 0.
+        // The curve in very many points, as the truth. Every segment also gets a point per stepDeg of turn, or short arcs in a
+        // long outline would be too coarse.
+        // phase 0: with the ends of the segments, to be used as polygon. phase 0.5: between them, to be used as points to test, so
+        // that none lies on a corner of the polygon.
         static List<V2> Truth(Seg[] segs, int total, double phase, double stepDeg)
         {
             double step = stepDeg * Math.PI / 180.0;
@@ -681,10 +629,8 @@ namespace nest_geo_harness
             return h;
         }
 
-        // Minimum centre-to-centre distance at which two copies of this nesting polygon stop overlapping,
-        // over ALL translation directions: the no-fit polygon of A against itself is A (+) (-A), and the
-        // closest legal placement is the nearest point of its boundary to the origin. This is exactly the
-        // tightest placement an NFP nester is allowed to produce.
+        // How near two copies of the polygon can come, over all directions: the distance from the origin to the outline of the
+        // no-fit polygon A (+) (-A).
         static double MinCentreDistance(List<V2> a)
         {
             var sums = new List<V2>(a.Count * a.Count);
@@ -712,10 +658,7 @@ namespace nest_geo_harness
                 new ArcSeg(new V2(-L, 0), R, Math.PI / 2, 3 * Math.PI / 2),
             };
         }
-        // Arc + line meeting at 90 deg: at the arc's first and last sample the neighbouring ring vertex is the
-        // FAR end of the straight, so a normal estimated from the neighbours points ~90 deg off radial. That
-        // is the junction case a per-vertex outward push cannot get right; on-curve sampling has no normal to
-        // get wrong.
+        // An arc and a line at a right angle. A direction taken from the neighbouring points would be wrong at the corner.
         static Seg[] HalfDisc(double R)
         {
             return new Seg[] {
@@ -756,10 +699,7 @@ namespace nest_geo_harness
             return segs;
         }
 
-        // ---- SECTION G shapes: curvature over a SMALL fraction of the perimeter ------------------------
-        // Everything in section B turns over most of its perimeter, so a probe budget spread uniformly by arc
-        // length happened to land ~12 probes on every chord. These do not: they are what an ordinary nesting
-        // part looks like, and they are what caught the round-3 measurement bug.
+        // ---- shapes of section G: curved over a small part of the outline
 
         // 4000 x 40 slat with R=20 semicircular ends: a joined line/arc/line/arc PolyCurve, the most common
         // nesting part there is. Perimeter 8125.66, of which the two arcs are 125.66 = 1.5%.
@@ -817,10 +757,7 @@ namespace nest_geo_harness
             };
         }
 
-        // Two R=100 discs joined by a neck of half-width 3, with R=3 CONCAVE fillets where the neck meets each
-        // disc (MINOR 3 of the round-3 review). Two things make it worth its own case: the four fillets are
-        // 1.4% of the perimeter, and they are the only CONCAVE stretches — so this is the shape that exercises
-        // the INSCRIBE roles at a small curvature fraction, the way the slat exercises the circumscribe ones.
+        // Two discs (R 100) with a neck between them and fillets of R 3: the only concave curves, 1.4 % of the outline.
         static Seg[] Dumbbell()
         {
             const double R = 100, c = 150, hw = 3, f = 3;
@@ -838,10 +775,7 @@ namespace nest_geo_harness
             };
         }
 
-        // MODEL of the ONE branch of curve_to_polyline_unfillet that the MAJOR is about: nest_geo.cs:615, the
-        // "boundary explodes to fewer than 4 sub-segments" fallback that a planar circle takes (it joins to a
-        // single closed ArcCurve). DivideByCount(min(30, max(3, len/|seg|)), true) — an INSCRIBED n-gon, with
-        // no allowance of any kind before this fix.
+        // Imitates the case of curve_to_polyline_unfillet with fewer than 4 segments, such as a circle: an inscribed polygon.
         static List<V2> UnfilletCircle(double R, double seg)
         {
             int n = Math.Min(30, Math.Max(3, (int)(2 * Math.PI * R / Math.Abs(seg))));
@@ -905,16 +839,8 @@ namespace nest_geo_harness
             Check(SelfCrossings(shrunk) == 0, name + " / shrunk ring is SIMPLE", SelfCrossings(shrunk) + " crossings");
         }
 
-        // -----------------------------------------------------------------------------------------------
-        // SECTION G driver: the SAME four role guarantees, but asserted against a ground truth dense enough
-        // to resolve a feature that is a fraction of a percent of the perimeter, and with the production
-        // MEASUREMENT itself under test (it may under-read the true escape by at most the safety factor,
-        // because that is the whole justification for the safety factor).
-        // -----------------------------------------------------------------------------------------------
-        // Worst RELATIVE under-read of the production measurement against the true escape, over every section
-        // G case. This is the number curve_sampling.allowance_safety has to cover, so it is worth printing
-        // rather than assuming: at 12 probes per chord the peak sits at most a 24th of a chord from the
-        // nearest probe, which for a parabolic profile is (1/12)^2 = 0.7% of it.
+        // ---- section G: the same four rules against a truth fine enough for short arcs, and the measurement itself.
+        // The largest share by which the measurement stays below the true distance: curve_sampling.allowance_safety must cover it.
         static double worstUnderRead = double.NegativeInfinity;
 
         static void StrictCase(string name, Seg[] segsCCW, double sdl, bool cw)
@@ -1092,11 +1018,7 @@ namespace nest_geo_harness
                     }
                 }
 
-                // (e) the integer grid is anchored on the RING's own bbox, not on the world origin. The scale
-                // is min(1e6, 1e8 / (extent + distance)); with `extent` read as the largest ABSOLUTE
-                // coordinate, a part sitting at (1e7, 1e7) got 1e8/1e7 = 10 units of scale, i.e. a 0.1 grid,
-                // and the 5% allowance pad was eaten by quantisation. Centred, `extent` is the ring's own
-                // half-size and the grid is the same wherever the part sits.
+                // (e) the grid of the offset is centred on the ring, so it is as fine far from the origin as near it
                 foreach (double at in new double[] { 0, 1e4, 1e6, 1e7 })
                 {
                     Seg[] disc = new Seg[] { new ArcSeg(new V2(at, at), 100, 0, 2 * Math.PI) };
@@ -1137,10 +1059,7 @@ namespace nest_geo_harness
 
             Console.WriteLine();
             Console.WriteLine("=== H. the curve_to_polyline_unfillet branch, which used to SKIP role_allowance ===");
-            // opennest_gh2's OpenNest1Component hard-codes seg = diagonal*0.01 for its PARTS, and both group
-            // builders used to skip apply_ring_roles whenever seg > 0 — so every part that component nested
-            // came out of curve_to_polyline_unfillet with no allowance at all. Same defect class as round 2,
-            // on the branch round 3 did not touch.
+            // OpenNest1 in Grasshopper 2 samples with seg = diagonal * 0.01: its parts need the allowance too
             {
                 Seg[] disc = Circle(100);
                 var finePts = Truth(disc, 8000, 0.5, 0.02);
@@ -1166,10 +1085,7 @@ namespace nest_geo_harness
                     Check(gap >= -tol, "unfillet circle seg=" + F(seg) + ": copies no longer interpenetrate at Spacing 0",
                           "gap " + F(gap));
                 }
-                // The OTHER unfillet behaviour: a fillet is REPLACED by the sharp corner it was cut from, so
-                // the ring sits OUTSIDE the curve there. That must stay free for a part OUTER (measuring only
-                // one side is the whole reason role_allowance can be applied to this branch at all) and must
-                // SHRINK a hole, whose sharp corners otherwise eat material a nested part would be allowed in.
+                // A fillet replaced by its sharp corner lies outside the curve: fine for the outline of a part, a hole must shrink
                 Seg[] filleted = FilletRect(300, 200, 10);
                 var sharp = new List<V2> { new V2(0, 0), new V2(300, 0), new V2(300, 200), new V2(0, 200) };
                 var fPts = Truth(filleted, 8000, 0.5, 0.02);

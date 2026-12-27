@@ -128,10 +128,8 @@ namespace NfpNest
             out int out_n_sheets,
             out double out_fitness);
 
-        // Row-major grid layout (NO nesting; compas_nest pack() semantics): array mode wraps every
-        // `columns` items, distance mode (max_width > 0) wraps when the next part would exceed
-        // max_width. Outputs in expansion order, angle always 0, sheet id always 0. Returns the
-        // number of placed instances (= sum of quantities) or a negative error code.
+        // Lays the parts out in rows, without nesting: a new row after `columns` parts, or with max_width > 0 when the next part
+        // would go beyond it. Returns the number of parts placed, below 0 an error.
         [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
         public static extern int nfp_pack(
             int part_count,

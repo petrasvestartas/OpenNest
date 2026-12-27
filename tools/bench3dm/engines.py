@@ -112,11 +112,7 @@ class NfpParams(ctypes.Structure):
         ("smartRotations", c_int),
         ("rotationTiltDeg", c_double),
     ]
-    # Keep input order (default: false). True: parts are placed one after another in the order they are
-    # supplied, copies of one part together; only rotation and position are optimised. A later part may still
-    # fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
-    # left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
-    # (Not a struct field: 1 solves through nfp_nest_ex with NfpOptions.inputOrder.)
+    # 1: the parts keep the order they are given in (NfpOptions.inputOrder, through nfp_nest_ex; no field of the struct).
     inputOrder = 0
 
 

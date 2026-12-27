@@ -616,10 +616,8 @@ static void layout_search_never_gets_worse() {
     require(used(searched) <= used(plain) + 1e-9, "strip layout search made the strip longer");
 }
 
-// Forced entry: on a job with more parts than fit, the layout search pushes a part that stays
-// out into the front of a sheet when it stalls and holds it there for a while. Whatever
-// that displaces, the result stays exact, deterministic and not below the constructions;
-// the waiting parts here have several copies each.
+// Forced entry on a job with more parts than fit: the result stays exact, the same every time, and not worse than the
+// constructions. The waiting parts have several copies.
 static void forced_entry_of_a_waiting_part() {
     std::atomic<bool> cancel{false};
     Problem p;
@@ -710,10 +708,8 @@ static void large_parts_first_get_more_orientations() {
     require(bars(plain) == 0 && plain.placements.size() == 6, "the constructions used an extra orientation");
 }
 
-// The groups of the large parts. Six strips as wide as the sheet, two of height 3.9 and four of
-// height 2.9, on two sheets of 10 x 10. Largest first, the two high strips share a sheet and the
-// fourth low one stays out. One high and two low strips per sheet place all six: the first
-// phase finds that split by testing sets of strips on one sheet, before any move is made.
+// Six strips as wide as the sheet, two of height 3.9 and four of 2.9, on two sheets of 10 x 10. Largest first, one stays out;
+// one high and two low strips per sheet hold all six. The first phase must find that.
 static void sets_of_large_parts_are_chosen_together() {
     std::atomic<bool> cancel{false};
     Problem p;

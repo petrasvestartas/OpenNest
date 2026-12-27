@@ -208,13 +208,9 @@ def classification_disagreements(rings: Sequence[Ring], probe_tol: float = 0.01)
     return diffs
 
 
-# ----------------------------------------------------------------------------------------------
-# offsets
-# ----------------------------------------------------------------------------------------------
-# Worst-chord / nominal-step sagitta ratio of the fillet chording in BOTH offsetters (GEOS
-# addDirectedFillet and the vendored Clipper DoRound round the per-fillet step count, so one chord can
-# span up to 1.5 nominal steps; sagitta grows with the angle squared). Mirrors
-# polygon_offset.round_last_chord_factor.
+# ---- offsets
+# Rounding of the step count makes one chord of a rounded corner up to 1.5 steps long, in GEOS and in Clipper; its height
+# grows with the square.
 ROUND_LAST_CHORD_FACTOR = 2.25
 
 

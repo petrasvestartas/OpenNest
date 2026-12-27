@@ -85,12 +85,8 @@ inline std::vector<usize> bit_reversal_order(usize n) {
 }
 
 // ---- specialized overlap pipeline : SpecializedHazardCollector ----
-// The obstacles one candidate pose collides with, and the running sum of their weighted losses.
-//
-// It is emptied and refilled for every sampled pose (hundreds of thousands of times per second), so the set is kept
-// as a list in detection order plus one stamp per obstacle slot: `stamp[slot] == epoch` means "already detected for
-// this pose", and a new pose only increments `epoch`. (The first version used a keyed map that was cleared and grown
-// again for every pose, which cost up to a tenth of the run with some hundred parts.)
+// What one tried pose collides with, and the sum of the weighted losses. It is emptied hundreds of thousands of times a
+// second: stamp[slot] == epoch means "found for this pose", and a new pose only raises `epoch`.
 struct SpecializedHazardCollector {
     struct Detected {
         ObstacleKey okey;
@@ -180,12 +176,9 @@ struct SpecializedHazardCollector {
         return 0.0f; // QualityZone (quality > 0): not penalized (preserves prior behaviour)
     }
 
-    // Sum of the weighted losses of everything detected so far (the losses of earlier detections are cached). The
-    // only question ever asked about a sum above loss_bound is "is it above loss_bound" (early_terminate; the
-    // evaluator then drops the pose), so the pole sums stop as soon as that is certain. The value kept in that case
-    // is a lower bound that is itself above loss_bound. Sums up to loss_bound are exact.
-    // New detections are added in the order of their obstacle slots, not in detection order: detection order
-    // depends on the quadtree, and a float sum depends on its order.
+    // Sum of the losses of all found so far. Above loss_bound the pose is dropped, so the sum stops there and is only a lower
+    // bound; up to it the sum is exact. Added in the order of the slots: the order of finding depends on the quadtree, and a
+    // float sum on its order.
     f32 loss(const Polygon& shape) {
         const usize n_summed = loss_cache.first;
         const f32 cached_loss = loss_cache.second;

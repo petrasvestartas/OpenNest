@@ -1,15 +1,9 @@
-// Randomised equivalence tests for the speed short cuts of the collision solver: every short cut is compared with
-// the plain code it replaces, which is kept here. Exit code 0 = all equal.
+// Compares every short cut of the collision solver with the plain code it replaces, which is kept here, on random input.
+// Exit code 0 = all equal.
 //
 //   g++ -std=c++20 -O2 -pthread -I src/cpp/collision src/cpp/collision/bench/np_speed_equiv_test.cpp -o t && ./t
 //
-// Covered: point in polygon (clear-miss skip), edge against the four quadrants (shared ranges), the pole sum that
-// stops early (lower bound, and the full value when it is not stopped), the distance of the pole search (one square
-// root), CollisionEngine::restore (matching by part key against the pairwise search), the outline deviation (early
-// stop, start at the last nearest edge), the circles of a part (most promising square first, squares kept), circle
-// sums and polygon overlaps four at a time (add -DNP_PLAIN_F4 for the version without vector instructions), poses judged
-// by Neighbours against the quadtree alone, repeated outlines and keep-outs, the map of a sheet for the gap searches,
-// the final compaction.
+// -DNP_PLAIN_F4 tests the version without vector instructions.
 #include "../solver/driver.hpp"
 #include "../solver/sheet_map.hpp"
 

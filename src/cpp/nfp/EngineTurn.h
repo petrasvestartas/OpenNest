@@ -7,10 +7,9 @@
 #include <mutex>
 #include <thread>
 
-// Every engine keeps its settings, its limits and the request to stop once for the whole process, so it makes one solve at a time.
-// A solve takes its turn first and waits, in the order of arrival, while another one has it. Only who has the turn may cancel the
-// engine or ask what it does, or it would reach the solve of somebody else.
-// No dead ends: a solve gives one engine back before it waits for another.
+// An engine keeps its settings and the request to stop once per process, so it makes one solve at a time. Solves take turns in
+// the order they came. Only the one whose turn it is may cancel the engine or ask it for progress.
+// Give one engine back before waiting for another, or two solves can wait for each other.
 class EngineTurn {
 public:
     enum Engine { nfp, collision, constructive };

@@ -54,12 +54,8 @@ struct Polygon {
 
     static Circle calculate_poi(const std::vector<Point>& points, f32 diameter); // after compute_pole
 
-    // build a simple polygon (CCW, validated). Throws on invalid input (mirrors Rust bail/unwrap).
-    //
-    // The preparation of a part or of a container builds the same outline several times in a row (as drawn, centred,
-    // simplified, notches closed, simplified again; often no step changes anything), and the checks and the pole of
-    // inaccessibility cost much more than the comparison with the last few outlines. The result depends on the points
-    // alone, so a repeated outline gets a copy of the first result.
+    // Builds a simple polygon, counter-clockwise; throws when the points give none. The last few outlines are remembered:
+    // the preparation of a part asks for the same one several times, and the checks cost more than the comparison.
     static Polygon create(std::vector<Point> points) {
         struct Recent {
             std::vector<Point> points;
@@ -244,25 +240,17 @@ inline std::vector<usize> convex_hull_indices(const Polygon& shape) {
 }
 
 // =================== pole.rs ===================
-// Depths of the successive pole searches (jagua-rs 2.0.0, #138): a thin shape can lie between all node centres of a
-// shallow tree, so the pole of inaccessibility is searched deeper until one is found. Beyond ~24 levels f32
-// cannot represent the node midpoints. Shapes that find a pole at the first depth are unaffected.
+// Depths of the search for the pole of inaccessibility (jagua-rs 2.0.0, #138): a thin shape can lie between all nodes of a
+// shallow tree, so the search goes deeper until it finds one. Beyond 24 levels f32 cannot represent the middle of a node.
 constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
 
-// The widest circle inside an outline, clear of other circles: a square around the outline is split into quadrants as
-// long as one can hold a wider circle than the best centre so far. sparrow goes level by level; this search has the same
-// result (bench/np_speed_equiv_test.cpp compares), for one outline and circles that are added one after the other:
-//   * The square with the highest bound comes first, so few squares are opened. The winner does not depend on the
-//     order: every square around it has a bound above its width, and equal circles are told apart by `path` (1, then
-//     4 x parent + quadrant), which grows in the order of the plain search.
-//   * The squares and both heaps stay from one search to the next. A new circle can only lower a width or a bound, so
-//     an entry is brought up to date when it comes to the top, and one that then stays on top is the highest.
-//   * Only edges near a square can be nearest to a point in it: the squares inside it ask no others. Where the outline
-//     does not come near, they are inside or outside like the square itself.
-// Bounds and distances are rounded; `slack` is far above that. Where the smallest squares are not larger than it (very
-// deep trees, small outlines far from the origin), the search goes level by level and asks all edges, but keeps its
-// squares as well. So does a single search in a rectangle, such as the strip after each change of its width: many squares
-// along its middle are equally good, and sorting them costs more than it saves.
+// The widest circle inside an outline, clear of other circles: squares are divided as long as one can hold a wider circle
+// than the best so far. The result is that of sparrow's search level by level (np_speed_equiv_test compares), but faster:
+//   * the most promising square comes first; equal circles are told apart by `path`, which gives the plain order;
+//   * squares stay from one search to the next, because a new circle can only make widths smaller;
+//   * a square asks only the edges that can be nearest to it.
+// `slack` is far above all rounding. Where squares get as small as that, and for a single search in a rectangle, it goes
+// level by level.
 class PoleSearch {
 public:
     // once: `next` is called a single time, so squares that cannot win any more are not kept.

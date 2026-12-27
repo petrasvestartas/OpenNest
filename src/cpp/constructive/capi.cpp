@@ -291,10 +291,7 @@ int nc_solve(const double* xy, int point_count, const int* ring_starts, const in
 #endif
         };
         auto result = constructive::solve(p, c, cancel_flag, new_best);
-        // Variant numbering is stable and supplied by the geometry backend. Resolve
-        // angle/mirror without recomputing expensive polygon caches.
-        // The search exports the actual variant ordinal; rebuilding Geometry creates
-        // only transformed material, never the lazy pair NFP cache.
+        // Angle and mirror follow from the number of the variant. This Geometry computes no no-fit polygons.
         constructive::Geometry geometry(p, c);
         std::vector<bool> seen(requested, false);
         std::vector<constructive::Placement> accepted;

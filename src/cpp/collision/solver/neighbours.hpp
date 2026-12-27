@@ -1,16 +1,10 @@
-// The obstacles near one part while that part is re-placed, and a direct answer for most of its poses.
-//
-// The full evaluation of a pose (collect_poly_collisions_in_detector_custom, evaluator.hpp) asks the quadtree with every
-// large inner circle and every edge of the part. Neighbours answers the same question from flat arrays:
-//   1. boxes sorted by x give the few obstacles whose bounding box the part reaches;
-//   2. the largest inner circles give a lower bound of the loss: most poses are worse than the bound by that alone;
-//   3. the edges of the part are tested directly against the edges of those obstacles.
-// It says "too bad" or gives the loss only when the full evaluation is certain to say the same, bit for bit, so the
-// search takes the same path with and without it (bench/np_speed_equiv_test.cpp compares both). That is why every test
-// has a safety margin much larger than the rounding of f32, and why it passes on
-//   * poses with a contact inside the margin: they may or may not count as a collision;
-//   * poses with three or more collisions: the full evaluation adds their losses in the order in which the quadtree
-//     finds them, and a sum of three floats depends on the order (a sum of two does not).
+// The obstacles near one part while it is placed again, and a quick answer for most of its poses:
+//   1. boxes sorted by x give the obstacles it can reach;
+//   2. the largest inner circles give a lower bound of the loss, which is too much for most poses;
+//   3. its edges are tested against the edges of those obstacles.
+// The answer is used only when the full evaluation (evaluator.hpp) is certain to give the same bits, so the search takes
+// the same way (np_speed_equiv_test compares). Hence the margins far above the rounding of f32. It leaves to the full
+// evaluation: poses that touch within the margin, and poses with three or more collisions, whose sum depends on the order.
 #pragma once
 #include "overlap.hpp"
 #include "../geometry/scene.hpp"
@@ -171,12 +165,10 @@ struct Neighbours {
         return o;
     }
 
-    // Lower bound of the weighted loss if the two collide. The loss is a sum over all pairs of circles.
-    //   * Largest circles: the depth R - d of two overlapping circles is at least (R^2 - d^2) / 2R. Multiplied by the
-    //     smaller radius that is term0 - term2 * d^2 with constants of the circle pair: no root, no division per pair.
-    //   * All others: a pair of circles at distance d counts at least epsilon^2 / (2 epsilon + d) times the smaller
-    //     radius (the decay term), and d is at most the diagonal of the box around both parts.
-    // `certain`: two of the largest circles overlap by more than any rounding, so the two do collide.
+    // Lower bound of the weighted loss if the two collide, summed over pairs of circles.
+    //   * Largest circles: the depth R - d is at least (R^2 - d^2) / 2R, which needs no root and no division per pair.
+    //   * All others: at least epsilon^2 / (2 epsilon + d) times the smaller radius, with d = the diagonal of both boxes.
+    // `certain`: two of the largest circles overlap by more than any rounding.
     f32 lower_bound(const Detail& o, const Circles& p, const Rect& part, const Rect& other, bool& certain) const {
         F4 sum = F4::of(0.0f);
         Mask4 touching = Mask4::none();

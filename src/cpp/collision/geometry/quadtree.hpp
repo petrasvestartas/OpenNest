@@ -20,12 +20,8 @@ inline std::array<bool, 4> collides_with_quadrants(const T& e, const Rect&, cons
     return {collides(e, qs[0]), collides(e, qs[1]), collides(e, qs[2]), collides(e, qs[3])};
 }
 
-// Circle vs the four quadrants — specialized to share the clamp work the generic template repeats.
-// The four child quadrants tile the parent at the split lines, so adjacent quadrants share an x- or
-// y-range: Q0/Q3 (right column) and Q1/Q2 (left column) share the x-clamp; Q0/Q1 (top row) and
-// Q2/Q3 (bottom row) share the y-clamp. Computing each clamp once (2 dx + 2 dy instead of the
-// generic's 8) is bit-identical to four independent collides(Circle,Rect) calls — same min_f/max_f
-// expressions, same squared terms, same x+y addition order — it only removes redundant arithmetic.
+// A circle against the four quadrants. Two of them share each side, so every distance is computed once. Same operations
+// in the same order as four single tests, so the same bits.
 inline std::array<bool, 4> collides_with_quadrants(const Circle& c, const Rect&, const std::array<Rect, 4>& qs) {
     const f32 cx = c.center.x, cy = c.center.y, r2 = c.radius * c.radius;
     f32 dxr = max_f(qs[0].x_min, min_f(cx, qs[0].x_max)) - cx; // right column (Q0, Q3)
@@ -36,10 +32,8 @@ inline std::array<bool, 4> collides_with_quadrants(const Circle& c, const Rect&,
     return {xr2 + yt2 <= r2, xl2 + yt2 <= r2, xl2 + yb2 <= r2, xr2 + yb2 <= r2};
 }
 
-// Edge vs four quadrants — faithful port of qt_traits.rs Edge::collides_with_quadrants. Resolves
-// most quadrants via cheap bbox/endpoint checks, then shares bisector intersection tests across
-// adjacent quadrants. Conservative by construction (may over-report a quadrant, never under-report),
-// so it cannot miss a obstacle; the final brute-force overlap check guards against any error.
+// Edge vs four quadrants — faithful port of qt_traits.rs Edge::collides_with_quadrants. May name a quadrant too many, never one
+// too few.
 enum class CollisionHalf { FirstHalf, Halfway, SecondHalf };
 
 inline std::optional<CollisionHalf> edge_intersection_half(const Edge& e1, const Edge& e2) {
@@ -64,11 +58,8 @@ inline std::array<bool, 4> collides_with_quadrants(const Edge& e, const Rect& r,
     f32 ex_min = min_f(e.start.x, e.end.x), ex_max = max_f(e.start.x, e.end.x);
     f32 ey_min = min_f(e.start.y, e.end.y), ey_max = max_f(e.start.y, e.end.y);
     {
-        // Short cut for the usual case, an edge that is short against the node: every quadrant is either out of
-        // reach of the edge's bounding box or holds one of its end points. The quadrants share their ranges (Q0 and
-        // Q3 the right column, Q1 and Q2 the left one; Q0 and Q1 the top row, Q2 and Q3 the bottom one), so the
-        // tests of the general loop below are done once per column and row here. Same comparisons, same answers;
-        // anything left undecided falls through to the general code.
+        // The usual case, a short edge: every quadrant is out of its reach or holds one of its ends. Anything else goes on to the
+        // general code below.
         const Rect& right_top = qs[0];
         const Rect& left_bottom = qs[2];
         auto reaches = [](f32 lo, f32 hi, f32 q_lo, f32 q_hi) { return !(max_f(lo, q_lo) > min_f(hi, q_hi)); };

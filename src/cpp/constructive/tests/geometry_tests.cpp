@@ -93,10 +93,8 @@ static void corner_query_equals_the_scan() {
     require(placed.size() >= 6, "corner query test placed too little");
 }
 
-// Large parts first: a part that covers at least large_share of the sheet gets extra orientations,
-// marked as extra: its hull-edge directions and a grid of 10 degrees. A small part and a part with
-// an angle list keep what they have. The trapezoid has one slanted edge (1 in 10); laid along an
-// axis it gives four new orientations, the grid 32 more (36 less the four right angles).
+// Large parts get extra angles: along their hull edges and every 10 degrees. Small parts and parts with an angle list do not.
+// The trapezoid with one slanted edge gets four of the first kind and 32 of the second (36 less the right angles).
 static void large_parts_get_more_orientations() {
     Problem q;
     q.width = 20;

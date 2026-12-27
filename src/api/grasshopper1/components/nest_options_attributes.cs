@@ -13,10 +13,7 @@ using Grasshopper.Kernel.Attributes;
 
 namespace opennest_2
 {
-    // Shared base for nest components that expose their settings as on-canvas controls instead of an "Options"
-    // string input. Holds the option list, wires the custom attributes, persists values in the .gh file, and
-    // re-solves on edit. Cross-platform: the attributes use System.Windows.Forms menus, which Rhino 8 backs with
-    // its own Cocoa implementation on Mac (the canonical GH component-menu path).
+    // Base of the solver components with their options as rows on the canvas: draws them, saves them, solves after a change.
     public abstract class NestOptionsHostComponent : GH_Component, INestOptionsHost
     {
         protected readonly List<NestOption> _options = new List<NestOption>();
@@ -63,10 +60,7 @@ namespace opennest_2
         protected double OptNum(string key, double dflt = 0) { var o = Opt(key); return o != null ? o.Value : dflt; }
         protected int OptChoiceIndex(string key, int dflt = 0) { var o = Opt(key); return o != null ? o.SelectedIndex : dflt; }
 
-        // ---- the wired "Options" input (index 2, inserted before Iterations) ----
-        // The input takes the same "key value" token strings the on-canvas rows emit (see NestOptionCatalog);
-        // wire the Nest Options component into it. Built here (not just in RegisterInputParams) because the
-        // old-file fixup in Read() needs to recreate the parameter.
+        // The input "Options" (number 2): the same "key value" texts as the rows give. Read() makes it anew for older files.
         protected static Grasshopper.Kernel.Parameters.Param_String MakeOptionsInput() =>
             new Grasshopper.Kernel.Parameters.Param_String
             {
@@ -118,12 +112,8 @@ namespace opennest_2
                 catch { /* tolerate missing/legacy keys */ }
             }
 
-            // The "Options" input was INSERTED at index 2 (before Iterations), so a file saved with the older
-            // 4-input layout (Sheets, Geometry, Iterations, Run) archives 4 input chunks — and GH1 binds archived
-            // param chunks to registered params BY INDEX, which would land Iterations on Options and Run on
-            // Iterations. Fix: bind such files against the old layout (temporarily drop Options), then re-insert
-            // a fresh Options param at index 2. Files with 3 archived inputs (pre-Run) already bind 0..2 correctly
-            // and leave the trailing params at their defaults, so they need no special case.
+            // Files from before the input Options (number 2) have 4 inputs, and Grasshopper matches them by number. So Options is
+            // taken out, the file is read, and Options is put in again. Files with 3 inputs need nothing.
             try
             {
                 int archived = 0;
@@ -208,12 +198,8 @@ namespace opennest_2
             base.Layout();
             if (!HasOptions) { _runRect = RectangleF.Empty; _headerRect = RectangleF.Empty; _ctrlRects = new RectangleF[0]; return; }
 
-            // Anchor the whole control band to the natural body bottom captured BEFORE we grow Bounds,
-            // using integer-only math. The previous code positioned rows relative to the *post-grow*
-            // Bounds.Bottom, which assumes base.Layout() produces the same natural body height on every
-            // platform — it does not (macOS Rhino's libgdiplus shim measures the name/param column with
-            // different font metrics), so the band drifted off the body. Capturing the bottom first and
-            // building downward with whole-pixel heights makes the result identical on Windows and macOS.
+            // The rows start at the bottom of the body before it grows, in whole pixels: fonts have other sizes on Mac, and a
+            // position counted from the grown body drifted there.
             int n = RowCount;
             int bodyBottom = (int)Math.Round(Bounds.Bottom);
             int left = (int)Math.Round(Bounds.Left);
@@ -236,10 +222,7 @@ namespace opennest_2
             if (n > 0)
             {
                 y += Pad;
-                // The value button fills from after the label column to the RIGHT INNER EDGE, so its right
-                // side is always `right - Pad` and it can never spill past the body. On a narrow body (the
-                // macOS auto-sized body is narrower than on Windows) the label column shrinks instead of the
-                // old behaviour, which floored the button width at CtrlMinW and let it protrude to the right.
+                // The button ends at the right inner edge. On a narrow body the label gets shorter, not the button.
                 int labelW = Math.Min(LabelW, Math.Max(0, innerW - CtrlMinW));
                 int ctrlX = left + Pad + labelW;
                 int ctrlW = innerW - labelW;
@@ -287,10 +270,8 @@ namespace opennest_2
                     return p;
                 }
 
-                // A raised, glossy button: drop shadow + vertical gradient + dark border, with an optional
-                // leading vector icon followed by centered text. Icons are drawn as geometry (not Unicode
-                // glyphs) so layout never depends on per-platform font fallback. `hit` is the full hit-test
-                // rect from Layout(); the capsule is inset 1px vertically for visual breathing room only.
+                // A button with shadow, gradient and border. Icons are drawn, not letters, so they do not depend on fonts.
+                // `hit` is the whole area that takes the click.
                 void Button(Rectangle hit, string s, Color baseCol, IconKind icon = IconKind.None, int rightInset = 0)
                 {
                     Rectangle r = Rectangle.Inflate(hit, 0, -1);
@@ -414,11 +395,7 @@ namespace opennest_2
             if (string.IsNullOrEmpty(s)) return;
             float th = g.MeasureString(s, f, (int)Math.Ceiling(Math.Max(1, r.Width)), sf).Height;
             float ty = r.Y + Math.Max(0, (r.Height - th) / 2f);
-            // The layout rect runs from the centered top (ty) down to the bottom of r, so its height is
-            // always >= the measured line height. A rect exactly `th` tall makes macOS libgdiplus decide
-            // the line doesn't fit and render just the ellipsis ("..."), even though the text is short —
-            // that was the cause of values showing "..." instead of names. Near alignment then draws the
-            // line at ty, i.e. vertically centered.
+            // Taller than one line on purpose: in a rectangle of exactly that height the Mac draws only "...".
             var layout = new RectangleF(r.X, ty, r.Width, r.Bottom - ty);
             g.DrawString(s, f, br, layout, sf);
         }
@@ -459,12 +436,8 @@ namespace opennest_2
 
         private void ShowChoiceMenu(NestOption opt, Point screenPt)
         {
-            // Use an Eto.Forms context menu, NOT a WinForms ContextMenuStrip. On Rhino-for-Mac there is no
-            // real WinForms — the compatibility shim under-measures menu-item text in its own render pass and
-            // trims long labels with an ellipsis ("Bottom-Left" -> "Bott.-left"), and that trim ignores any
-            // item width / MinimumSize we set. Eto is Rhino's native cross-platform toolkit (real Cocoa menus
-            // on Mac, the same toolkit Grasshopper's own Mac UI uses), so items size to their text correctly.
-            // Fully qualified to avoid clashing with the System.Windows.Forms types this file also uses.
+            // An Eto menu: the WinForms menu of Rhino for Mac cuts long names short. The full name avoids a clash with
+            // System.Windows.Forms.
             var menu = new Eto.Forms.ContextMenu();
             Eto.Forms.RadioMenuItem controller = null;
             for (int k = 0; k < opt.ChoiceLabels.Count; k++)

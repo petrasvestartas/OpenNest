@@ -1,10 +1,9 @@
-// What the parts of the C API share: the views of a call's arrays (Job, Layout), the state of a call, and the
-// stages by name. nfp_nest_capi.cpp holds the entry points and solve(); every other part includes this header,
-// stands alone and can be included in any order (CMake target nfp_capi_parts compiles each alone).
+// What the parts of the C interface share: the arrays of a call (Job, Layout), its state, and the stages by name.
+// nfp_nest_capi.cpp has the entry points and solve(). Every other part includes this header and compiles alone (CMake target
+// nfp_capi_parts).
 //
-// The parts are .inc files of ONE translation unit, not .cpp files of their own, for one reason: opennest_job,
-// tools/web/wasm.sh and compas_nest (another repository, which builds this folder as a submodule) list the
-// sources of the engine by name. A new .cpp would break the build of compas_nest until its list follows.
+// They are .inc files and not .cpp files, because opennest_job, tools/web/wasm.sh and compas_nest (another repository) list
+// the sources by name and would no longer build.
 #pragma once
 
 #include "capi/nfp_nest_capi.h"

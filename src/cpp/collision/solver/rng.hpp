@@ -68,10 +68,7 @@ struct Rng {
         return v[random_range_usize(0, v.size())];
     }
 
-    // Fisher-Yates shuffle (back-to-front): yields a uniform permutation. NOTE: this is NOT
-    // bit-identical to rand 0.10's SliceRandom::shuffle, which iterates front-to-back via a
-    // chunked IncreasingUniform sampler — same uniform distribution, different visit order and
-    // RNG-draw pattern (falls under the documented non-bit-exact-RNG deviation).
+    // Fisher-Yates from the back. Not the same sequence as SliceRandom::shuffle of rand 0.10.
     template <class T>
     void shuffle(std::vector<T>& v) {
         for (usize i = v.size(); i > 1;) {

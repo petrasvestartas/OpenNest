@@ -6,19 +6,8 @@ using Rhino.Geometry;
 
 namespace opennest_2
 {
-    // Outer simplification with a CONTAINMENT GUARANTEE: the simplified outline always ENCLOSES the original
-    // (every original point stays inside/on it, never outside) so nested parts can't overlap.
-    //
-    // The user sets ONE knob — the simplification AMOUNT (how much detail to drop). The outward OFFSET is then
-    // computed AUTOMATICALLY = the minimal distance needed to keep the original enclosed, and reported on the
-    // Offset output. (Previously a single "Tolerance" did both jobs at once — dilate by T AND reduce at T/2 —
-    // which is why offset looked "tied" to tolerance. Now you set only the simplification; the offset adapts.)
-    //
-    // Method: clean -> Douglas-Peucker(amount) on the ORIGINAL (this drops the vertices; it may cut inside the
-    // original's bulges) -> measure the MAX distance any original vertex now sits OUTSIDE the simplified outline
-    // -> offset the simplified OUTWARD by exactly that (miter joins keep corners sharp, adding ~no vertices) ->
-    // VERIFY every original vertex is inside; if any escaped (rounding / degenerate), fall back to a guaranteed
-    // dilation of the original by `amount` (a proven superset). Use it upstream of the nesters.
+    // Simplifies an outline so that the result always encloses the original: nested parts cannot overlap. The user sets how
+    // much detail goes; the offset that keeps the original inside follows from it. The work is in src/cpp/core/outline_simplify.
     public class component_simplify : GH_Component
     {
         public component_simplify()

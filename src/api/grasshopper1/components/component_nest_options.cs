@@ -7,23 +7,9 @@ using Grasshopper.Kernel.Parameters;
 
 namespace opennest_2
 {
-    // Builds the "key value" option strings for the wired "Options" input of the solver components.
-    // Input 0 ("Solver") picks which solver the options are for, and the component REBUILDS its remaining
-    // inputs on the canvas to that solver's option set (the solvers expose different options):
-    //   0 = OpenNest2 (NFP + genetic algorithm)  -> Rotations, Packing, Seed, Mutation, Population,
-    //       All Rotations, Element Holes, Sheet Font
-    //   1 = OpenNestCollision (physics solver)   -> Rotations, Seed, Starts, Element Holes, Poles, Compact,
-    //       Fit, Batch, Sheet Font
-    //   2 = OpenNestConstructive (part by part) -> see NestOptionCatalog.Constructive
-    // DEFAULT is Auto (-1): the component follows whichever solver its output is wired into and swaps the
-    // inputs to match; setting Solver to 0/1/2 explicitly overrides. Auto re-checks on SolutionEnd so it
-    // adapts the moment a wire is connected (Grasshopper does not re-solve an upstream component when only
-    // its output is wired, so the on-wire switch needs that hook). When Auto is unwired or wired to SEVERAL
-    // solvers it falls back to OpenNest2.
-    // Every input is optional and documented from NestOptionCatalog (one source of truth with the on-canvas
-    // option rows); choice options are integers whose VALUE is the emitted token (named values are attached,
-    // so right-clicking the input shows the meanings). The output is wired into the solver component's
-    // "Options" input, where it overrides the matching on-canvas rows.
+    // Makes the option texts for the "Options" input of a solver. The input Solver chooses whose options the component shows:
+    // 0 = OpenNest2, 1 = OpenNestCollision, 2 = OpenNestConstructive, -1 = the solver the output is wired to, or OpenNest2
+    // when there is none or more than one. Names, defaults and help come from NestOptionCatalog.
     public class component_nest_options : GH_Component
     {
         public const int SOLVER_AUTO = -1, SOLVER_OPENNEST2 = 0, SOLVER_COLLISION = 1, SOLVER_CONSTRUCTIVE = 2;
@@ -108,10 +94,8 @@ namespace opennest_2
             base.RemovedFromDocument(document);
         }
 
-        // The effective Solver input value WITHOUT a SolveInstance pass: the wired (volatile) value if any,
-        // else the on-canvas (persistent) value, else Auto. Lets OnSolutionEnd decide whether to auto-follow
-        // even when the solver is orange and Grasshopper never pulled the Options input (so NestOptions never
-        // re-solved this pass) — the case where the layout used to stay stuck on the wrong solver.
+        // The value of the input Solver without a solution: the wired one, else the one on the canvas, else -1. Needed in
+        // OnSolutionEnd, when Grasshopper has not solved this component.
         private int CurrentSolverInput()
         {
             try
@@ -139,12 +123,8 @@ namespace opennest_2
         // solver swaps its inputs just like a freshly dropped one.
         private void OnSolutionEnd(object sender, GH_SolutionEventArgs e) => SyncToDownstream();
 
-        // If Solver is Auto and the downstream solver no longer matches the registered layout (output just
-        // wired to a solver — possibly an orange one, or a pasted component still showing the copied layout),
-        // commit the new solver and schedule the input swap + recompute. Reads the Solver input directly (not
-        // a cached flag), so it fires even when NestOptions itself wasn't re-solved this pass. Self-converging:
-        // _solver is committed immediately, so the next solution sees detected == _solver and does nothing —
-        // no re-entry latch that could stick and freeze future swaps (the copy-paste failure mode).
+        // With Solver = -1: when the output goes to another solver than the inputs are for, change the inputs and solve again.
+        // _solver is set at once, so the next solution finds nothing to do.
         private void SyncToDownstream()
         {
             int solverInput = CurrentSolverInput();

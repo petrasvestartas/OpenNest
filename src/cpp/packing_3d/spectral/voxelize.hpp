@@ -1,9 +1,6 @@
-// nest_spectral — solid voxelizer: triangle mesh (interleaved verts + triangle indices) -> binary Grid
-// at a fixed voxel pitch (model units per voxel), shared by every part so collisions are commensurate.
-// The voxels COVER the part: every voxel the surface enters is solid (exact triangle-box test), and so is every voxel
-// whose centre lies inside (for each column (i,j) a ray along +z, filled between an odd and the next crossing). So parts
-// whose voxels are apart are apart themselves. A surface that enters a voxel by less than `tolerance` does not count:
-// a box of whole voxels fills exactly these voxels.
+// Mesh to voxels, with one voxel size for all parts. The voxels cover the part: every voxel the surface enters (exact test of
+// triangle and box) and every voxel whose middle lies inside (rays along +z). So parts whose voxels are apart are apart.
+// Entering by less than `tolerance` does not count: a box of whole voxels fills exactly these.
 #ifndef NSP_VOXELIZE_HPP
 #define NSP_VOXELIZE_HPP
 

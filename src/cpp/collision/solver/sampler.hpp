@@ -42,11 +42,8 @@ inline FRange intersect_range(FRange a, FRange b) {
 // the nester raises it (e.g. 32) for elongated ribbon parts where orientation dominates density.
 inline usize ROT_N_SAMPLES = 16;
 
-// SMART ORIENTATION CANDIDATES (env NP_SMART_ROT=1, set per solve by the C ABI before parts are built).
-// Continuous-rotation parts get a small extra orientation set aligned with their min-area bounding
-// rectangle and their longest outline edge (each + quarter turns); the uniform sampler draws from that
-// set with probability g_smart_rot_p and from the uniform grid otherwise. Off: no smart set is built and
-// no extra random number is drawn.
+// NP_SMART_ROT=1 (off): parts with any angle also get angles that lay their least rectangle or their longest edge along an
+// axis; the sampler takes one of them with probability g_smart_rot_p.
 inline bool g_smart_rot = false;
 inline f32 g_smart_rot_p = 0.5f;
 // NP_SMART_ROT_TILT (degrees, default 3): rotation tolerance around the smart angle for smart_only parts.
@@ -105,10 +102,8 @@ inline std::vector<std::pair<f32, Rect>> rotated_bboxes(const Part& part) {
     return out;
 }
 
-// Smart orientation set of a polygon: theta_mrr (rotating calipers over the convex hull: the hull edge
-// whose alignment with +x gives the smallest bbox area) and theta_le (longest outline edge aligned with
-// +x), each + j*pi/2, normalised to [0, 2pi) and de-duplicated (<= 8 angles). An angle r here is the
-// rotation APPLIED to the part, so r = -edge_angle lays that edge horizontal.
+// Those angles, at most 8, in [0, 2pi): the hull edge with the least box and the longest edge of the outline laid along x,
+// each with its quarter turns.
 inline std::vector<f32> smart_rotation_angles(const Polygon& shape) {
     const auto& V = shape.vertices;
     std::vector<f32> out;

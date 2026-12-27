@@ -168,10 +168,8 @@ namespace NestPhysics
         public static extern int np_last_quality(out int out_overlap_pairs, out int out_out_of_bounds, out int out_unplaced,
                                                  out int out_cancelled, out int out_demoted);
 
-        // Cooperative cancel + progress for running np_nest on a background thread.
-        // np_cancel(): ask the running solve to stop at the next round and return its best-so-far.
-        // np_cancel_reset(): clear the flag (np_nest clears it on entry too).
-        // np_progress(): relaxation rounds done so far (monotonic during a solve) — for a live readout.
+        // np_cancel: end the running solve at the next round with its best layout. np_cancel_reset: clear that request.
+        // np_progress: rounds done so far.
         [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
         public static extern void np_cancel();
 

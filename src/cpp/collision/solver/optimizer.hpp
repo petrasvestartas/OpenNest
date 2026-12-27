@@ -1,7 +1,5 @@
 // Faithful C++ port of solver/src/optimizer/* (LBF builder, separator, explore, compress).
-// DEVIATION: rayon parallelism in relax_round is replaced by SEQUENTIAL execution
-// of the N workers from the shared master state, picking the best by weighted loss. The
-// algorithm (N independent attempts -> best-of) is preserved; only the parallelism is dropped.
+// The workers run in the WorkerPool below in place of rayon.
 #pragma once
 #include "config.hpp"
 #include "evaluator.hpp"
@@ -71,10 +69,8 @@ struct InitialPlacer {
         return std::nullopt;
     }
 
-    // Sparrow's LBF growth limit (lbf.rs): 2 x the summed diameters, here counted from the right end of the last
-    // keep-out (a keep-out can block the strip over its whole length, e.g. the band of a reduced-height pack; sparrow
-    // has no keep-outs). A strip that wide holds every part side by side, so reaching the limit means the part fits
-    // at no width: it is taller than the strip. That used to recurse until the stack overflowed.
+    // Limit for the growth of the strip (lbf.rs): 2 x the sum of all diameters, here from the end of the last keep-out. All
+    // parts fit side by side there, so a part that does not fit is taller than the strip.
     void place_item(usize part_id) {
         while (true) {
             if (auto p = find_placement(part_id)) { prob.place_item(*p); return; }
@@ -170,12 +166,9 @@ inline unsigned worker_threads() {
     return cores == 0 ? 8u : cores - cores / 4;
 }
 
-// ===================== WorkerPool (restores rayon parallelism) =====================
-// DEVIATION-REVERSAL: the port had replaced rayon with sequential best-of-N. This persistent
-// pool runs the N independent workers in parallel again. Workers are independent (each owns its
-// StripProblem/CollisionEngine/OverlapTracker/Rng; the master state is read-only during the batch), and
-// the best-of-N pick is deterministic, so the RESULT is identical to the sequential version —
-// only wall-clock differs. Each thread i runs job(i) once per dispatch generation.
+// ===================== WorkerPool =====================
+// Runs the N workers of a round on threads that stay. Every worker has its own copy of the problem, and the choice of the
+// best does not depend on their order, so the result is the same as one after another.
 #ifdef OPENNEST_WEB
 // The build for the documentation runs in a browser without threads: the same jobs, one after another.
 struct WorkerPool {
@@ -303,11 +296,7 @@ struct Relaxer {
         NP_COUNT(rounds);
         ++g_iter_count; // one relaxation round (the unit of iteration-based termination); thread_local => per-start budget
         g_iter_pub.fetch_add(1, std::memory_order_relaxed); // global sum, host progress readout only
-        // workers==1 IN-PLACE fast path: best-of-1 needs no master snapshot and no best-pick — run
-        // the single worker directly ON the master state by move-stealing it in and out. The baseline
-        // path costs 2 full layout snapshots + 2 tracker copies per round (prob.save -> load-restore
-        // -> save -> restore), all of which reproduce the identical state at best-of-1. The worker's
-        // own Rng advances exactly as before, so this is state- and result-identical, copy-free.
+        // One worker needs no copy and no choice: it works on the master itself, with the same result.
         if (workers.size() == 1) {
             RelaxWorker& w = workers[0];
             w.prob = std::move(prob);
@@ -355,11 +344,8 @@ struct Relaxer {
         return new_pk;
     }
 
-    // `new_holes` (optional): replace the strip's keep-out hole set in the same step (bin_driver.hpp
-    // drops the gap keep-out beyond a shrinking right wall this way). The incremental tracker rebuild
-    // below stays exact for that use: unshifted parts keep their hole losses (a removed hole lying wholly
-    // beyond the new wall could only touch parts with x_max > new width, which are re-queried). Any OTHER
-    // hole change needs a from-scratch tracker (rollback(sol, nullptr)). nullptr => holes unchanged.
+    // new_holes: other keep-outs in the same step, null = as before. The short update below is exact only when the holes taken
+    // away lie wholly beyond the new wall; for any other change call rollback(sol, nullptr).
     void change_strip_width(f32 new_width, std::optional<f32> split_position,
                             const std::vector<Polygon>* new_holes = nullptr) {
         f32 split = split_position.value_or(prob.strip_width() / 2.0f);
@@ -369,10 +355,7 @@ struct Relaxer {
         prob.layout.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) {
             if (pi.shape->centroid().x > split) to_shift.emplace_back(k, pi.d_transf);
         });
-        // SILENT shift: move the geometry (remove+place updates the engine exactly like
-        // relocate_part) but skip the per-part tracker recompute — the engine is rebuilt and the
-        // tracker re-derived right below, so relocate_part's O(collisions) query per shifted part
-        // was pure waste. Remember (old,new) key pairs for the incremental tracker rebuild.
+        // Moves the parts without computing their losses: that is done once for all below.
         std::vector<std::pair<PartKey, PartKey>> remaps;
         remaps.reserve(to_shift.size());
         for (auto& [pik, dtransf] : to_shift) {
@@ -405,10 +388,7 @@ struct Relaxer {
             }
         }
 #endif
-        // Worker refresh. At workers==1 the relax_round fast path move-OVERWRITES the worker's
-        // prob/ct before reading them (write-before-read), so the deep copy here (Layout + quadtree
-        // + O(N^2) tracker) is dead work — reseed only the RNG, consuming rng.next_u64() exactly as
-        // the full refresh would (keeps the deterministic seed stream byte-identical).
+        // A single worker is overwritten before it is read, so it needs only its new seed. The random numbers stay the same.
         for (auto& w : workers) {
             if (workers.size() == 1) w.rng = Rng(rng.next_u64());
             else w = RelaxWorker{instance, prob, ct, Rng(rng.next_u64()), config.sample_config};
@@ -534,18 +514,11 @@ inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
 }
 
 // ===================== conservative minimum strip width (sparrow PR #162) =====================
-// NP_MIN_WIDTH_STOP (default 0 = off, byte-identical): a width below which NO layout of this instance can
-// exist. Exploration stops shrinking (hands over to compression) and compression returns its best feasible
-// as soon as the next width would be below it or would not reduce the current width, so no relax rounds are
-// spent on provably impossible widths.
-//   1 = upstream: max(total collision-shape area / strip height, max over DISCRETE-rotation parts of the
-//       narrowest width among the orientations whose height fits the strip); continuous parts feed the
-//       area term only.
-//   2 = 1 + continuous-rotation parts too: min width over 3600 sampled angles whose height fits, made
-//       conservative by the Lipschitz bound of the rotated extent (|d width / d angle| <= diameter): the
-//       sampled minimum minus diameter * step / 2, heights admitted up to H + diameter * step / 2.
-// Holes / keep-outs are ignored (they only make the true minimum larger), and the result is shrunk by a
-// relative 1e-4 slack, so the bound never exceeds the true minimum.
+// NP_MIN_WIDTH_STOP (0 = off): a width below which no layout can exist; the search stops there.
+//   1 = the larger of: total area / height; the narrowest width of any part with fixed angles that fits the height.
+//   2 = also parts with any angle: least width over 3600 angles, less diameter * step / 2, so that no angle between them
+//       is narrower.
+// Holes are ignored and 1e-4 taken off, so the bound is never too large.
 inline int g_min_width_stop = 0;
 inline f32 strip_min_width_bound(const StripInstance& instance, f32 height) {
     if (!g_min_width_stop || !(height > 0.0f)) return 0.0f;
@@ -604,16 +577,12 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
 
     std::vector<std::pair<StripSolution, f32>> infeas_pool;
 
-    // STEP 3 (g_expl_bisect): adaptive shrink step + feasibility-wall bisection. cur_step grows back toward
-    // the configured shrink_step on success and HALVES on failure (retrying a width between the last-failed
-    // and the best feasible, relaxing the best feasible layout) for up to BISECT_K halvings before falling
-    // through to the perturb path. OFF => cur_step stays == shrink_step and failures perturb (bit-identical).
+    // g_expl_bisect: the step grows after a success and is halved after a failure, up to BISECT_K times from the best layout,
+    // before the layout is disturbed. Off: always shrink_step.
     f32 cur_step = config.shrink_step;
-    // Coarse-to-fine shrinking, above g_coarse_above, or everywhere with NP_EXPL_STEP0=<fraction>. Start with
-    // a large step, keep it while separation succeeds, halve it on every failure (restarting from the best
-    // feasible layout, no perturbation) until it is back at the configured step; from then on the normal
-    // exploration runs. Dunnock (arXiv:2612.29492) cuts 4 % and halves down to 0.2 %; Umetani & Murakami
-    // (arXiv:2104.04525) shrink 2 % on success. sparrow's flat 0.1 % is tuned for 20-minute runs.
+    // Above g_coarse_above parts, or always with NP_EXPL_STEP0: begin with a large step and halve it after every failure down to
+    // the normal one. Dunnock (arXiv:2612.29492) goes from 4 % to 0.2 %; Umetani & Murakami (arXiv:2104.04525) shrink 2 % on
+    // success. sparrow's 0.1 % is meant for runs of 20 minutes.
     const bool coarse_everywhere = g_expl_step0 > config.shrink_step;
     bool coarse = coarse_everywhere || (g_coarse_above > 0.0f && current_width > g_coarse_above);
     if (coarse) cur_step = coarse_everywhere ? g_expl_step0 : COARSE_STEP;

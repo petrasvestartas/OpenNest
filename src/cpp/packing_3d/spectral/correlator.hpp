@@ -1,13 +1,10 @@
-// nest_spectral — reusable spectral correlator for a FIXED tray size. The spectra of the tray and of its
-// distance field phi are kept, so an orientation costs one item transform and at most two inverse ones.
+// Correlation of items with one tray. The spectra of the tray and of its distance field are kept, so an orientation costs
+// one transform of the item and at most two back.
 //
-// Only offsets q that keep the item inside the tray are of interest. There the tray index q + p of every item
-// voxel p stays below the tray size, so a CYCLIC correlation of tray size never wraps around: the CPU path needs no
-// zero padding. It also uses real transforms (half the spectrum) and leaves out the rows that are empty before the
-// transform or not needed after it.
+// Only offsets that keep the item inside the tray count, so nothing wraps around and no padding is needed. The CPU version
+// uses real transforms and leaves out rows that are empty or not asked for.
 //
-// Backends: GPU (cuFFT, device-resident caches + one persistent plan) when NSP_CUDA is built AND a
-// device is present; otherwise CPU (pocketfft). A GPU failure mid-solve falls back to CPU transparently.
+// With NSP_CUDA and a graphics card it uses cuFFT, else pocketfft, also when the card fails in the middle.
 #ifndef NSP_CORRELATOR_HPP
 #define NSP_CORRELATOR_HPP
 

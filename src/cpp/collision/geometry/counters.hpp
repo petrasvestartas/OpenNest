@@ -1,7 +1,5 @@
-// Operation counters for speed work. They exist only in builds with -DNP_COUNTERS (bench/np_prof.cpp prints them);
-// in every other build NP_COUNT expands to nothing, so the shipped library carries no counter and no atomic.
-// Counts are exact and do not depend on the load of the machine, unlike CPU time: use them to see whether a change
-// really removed work. Add a counter by adding one line to NP_COUNTER_LIST.
+// Counters of operations, only in builds with -DNP_COUNTERS. Unlike time they are exact, so they show whether a change
+// really saves work. A new counter is one line in NP_COUNTER_LIST.
 #pragma once
 
 #ifdef NP_COUNTERS

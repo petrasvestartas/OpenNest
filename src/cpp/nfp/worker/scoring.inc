@@ -107,11 +107,8 @@ double hullAreaMergedSorted(const std::vector<HullPt>& A, const std::vector<Hull
     return std::fabs(0.5 * area);
 }
 
-// ---- sliding-compaction ray helpers --------------------------------------------
-// The vertex-replace compaction can only land on feasible-region VERTICES; the
-// score optimum along a slide direction is usually mid-edge. These helpers ray-cast
-// inside the feasible region (first boundary hit) so a part can slide continuously
-// toward the origin (Gomes & Oliveira-style compaction, +1-3pp in the literature).
+// ---- rays for the sliding compaction (Gomes & Oliveira-style) ----
+// The first border of the feasible region in a direction. The other compaction reaches only its vertices.
 
 /// First crossing t > eps of ray R + t*d with any edge of any region loop
 /// (standard crossing test, half-open vertex rule; collinear edges pass through).
@@ -148,12 +145,9 @@ bool regionContains(const std::vector<NFP>& region, double px, double py) {
     return inside;
 }
 
-// ---- touching-perimeter (contact-length) scoring ------------------------------
-// Length of the candidate part's boundary that lies ON other placed parts' (or the
-// sheet's) boundary. Used to re-rank near-tie candidates: the bbox/gravity score is
-// indifferent among flush positions (and among ALL positions inside a hole island);
-// contact length prefers snug, interlocking placements (Burke et al. touching
-// perimeter — literature reports +4-8% utilization over bbox-only scoring).
+// ---- contact length (Burke et al. touching perimeter) ----
+// How much of a part's outline lies on other parts or on the edge of the sheet. Decides between places of nearly equal
+// score, where the box alone sees no difference.
 
 /// Overlap length between segment (p1,p2) and segment (q1,q2) when collinear
 /// within `tol` (perpendicular distance of both endpoints).
@@ -195,12 +189,8 @@ struct PlacedEdges {
     }
 };
 
-/// Contact length of `part` shifted by (sx, sy) against all placed parts + the sheet: the sum,
-/// over the part's edges, of the lengths shared with a placed edge or a sheet edge.
-/// partBox: the part's bounding box as the caller scores it; partExtent: {minx, miny, maxx, maxy}
-/// straight from its vertices. Both unshifted.
-/// For speed the other edges are first reduced to those whose box meets the box of the shifted
-/// part. The dropped pairs would add exactly zero, and the order of the others stays.
+/// Contact length of `part` moved by (sx, sy). partBox: its box as scored; partExtent: {minx, miny, maxx, maxy} from its
+/// points; both before the move. Edges whose box does not meet the part's are left out first, the others keep their order.
 double contactLength(const NFP& part, double sx, double sy, const PlacedEdges& scene, const NFP& sheet, double tol,
                      const std::array<double, 4>& partBox, const std::array<double, 4>& partExtent,
                      std::vector<const PlacedEdges::Edge*>& closeEdges, std::vector<int>& closeSheetEdges) {

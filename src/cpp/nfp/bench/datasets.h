@@ -1,9 +1,5 @@
 #pragma once
-// Seeded synthetic part-set generators + a tiny text loader for the nfp_bench
-// research CLI. Header-only, no deps beyond the standard library.
-//
-// All generators are deterministic in (name, seed): same inputs -> same parts,
-// so every engine change can be A/B-ed on identical data.
+// Made-up part sets for nfp_bench, the same for the same name and seed, and a loader for text files.
 
 #include <cmath>
 #include <cstdint>
@@ -117,13 +113,8 @@ inline BenchData makeRects(uint32_t seed) {
     return d;
 }
 
-// 24 identical 400x300 rectangles on 1000x1000 sheets — six fit per sheet, so a correct layout
-// MUST span four sheets. This is the McNeel Discourse 221362 regression ("OpenNest2 objects only
-// nesting on 1 sheet"): every part AND every sheet is an axis-aligned rectangle, which is exactly
-// the input that takes the MaxRects fast path in nfp_nest_capi.cpp. Run with --sheets 6 and assert
-// the bench reports sheets>1 and overlap=0; the fast path used to report every part on sheet 0
-// (all four sheets' layouts stacked on one). Adding one non-rectangular part — the workaround the
-// forum users found — falls back to the GA path and was never affected.
+// 24 rectangles of 400 x 300 on sheets of 1000 x 1000: six per sheet, so exactly four sheets (McNeel Discourse 221362, where
+// all were reported on one). Run with --sheets 6 --expectSheets 4.
 inline BenchData makeMultiSheet(uint32_t /*seed*/) {
     BenchData d;
     d.name = "multisheet";
@@ -136,28 +127,15 @@ inline BenchData makeMultiSheet(uint32_t /*seed*/) {
     return d;
 }
 
-// Same 24x 400x300 job on 1000x1000 sheets, but sized so it is only solvable with a GAP: at
-// spacing 5 the footprints are 405x305 and still six fit per sheet (2*405=810, 3*305=915), so the
-// optimum is again FOUR sheets. This is the rectangle-fast-path DENSITY regression: BSSF used to
-// prefer a rotated third placement whose 290-unit leftover band was narrower than the part itself,
-// wasting the sixth slot, so a job took 5 sheets with rotation enabled and 4 with it disabled —
-// more freedom producing a strictly worse pack. Pin it with:
-//
-//   nfp_bench --dataset multisheetgap --sheets 6 --spacing 5 --rotations 4 --expectSheets 4
-//
-// and the same at --rotations 1 and 2; all three must report sheets=4, placed=24, overlap=0, oob=0.
-// (The generator is deliberately identical to `multisheet` — the regression lives in the flags,
-// and a named dataset keeps the documented command line self-describing.)
+// The same job for a run with a gap: at spacing 5 six still fit per sheet, with or without rotation.
+//   nfp_bench --dataset multisheetgap --sheets 6 --spacing 5 --rotations 1|2|4 --expectSheets 4
 inline BenchData makeMultiSheetGap(uint32_t /*seed*/) {
     BenchData d = makeMultiSheet(0);
     d.name = "multisheetgap";
     return d;
 }
 
-// 600 axis-aligned rectangle instances on large sheets — the fast path's SCALE case. `rects` and
-// `multisheet` are far too small (28 / 24 parts, ~0.2 ms) to notice a wall-time regression in the
-// packer; this one runs in the 8-20 ms range, where a slowdown is visible, and is the dataset to
-// quote when changing packMaxRects. Use --sheets 6 (three or four sheets are needed).
+// 600 rectangles on large sheets, to measure the time of packMaxRects. Run with --sheets 6.
 inline BenchData makeManyRects(uint32_t seed) {
     BenchData d;
     d.name = "manyrects";
@@ -263,13 +241,9 @@ inline BenchData makeRings(uint32_t seed) {
     return d;
 }
 
-// N star-shaped concave "blobs" on a tight sheet — reproduces the shape class of the
-// Frahan/CNH "blobs-25 tight 95x70" instance that produced an INVALID layout (true
-// overlap + parts out of sheet) from this engine at exactNfp=1. Radial construction
-// r(th) = rBase*(1 + amp*sin(lobes*th + phase))*(1 + 0.1*jitter) guarantees a simple
-// (star-shaped) polygon; concavity comes from the lobed sine term. All parts are
-// uniformly scaled so sum(part areas) = fill * sheetW * sheetH (overfull by design:
-// the competitor instance placed 17-18 of 25). Deterministic in seed.
+// N star-shaped parts on a small sheet, like the "blobs-25 tight 95x70" job of Frahan/CNH that once gave overlaps with
+// exactNfp=1. Radius: rBase*(1 + amp*sin(lobes*th + phase))*(1 + 0.1*jitter). Scaled to `fill` x the area of the sheet, on
+// purpose more than fits.
 inline BenchData makeBlobs(uint32_t seed, int n = 25, double sheetW = 95, double sheetH = 70, double fill = 1.15,
                            int vMin = 12, int vMax = 24, double ampMax = 0.55, int qMax = 1) {
     BenchData d;

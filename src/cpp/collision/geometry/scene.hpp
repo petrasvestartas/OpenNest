@@ -29,10 +29,8 @@ struct Part {
     RotationRange allowed_rotation;
     std::optional<usize> min_quality;
     SurrogateConfig surrogate_config;
-    // Optional cache of (rotation, bbox of the collision shape rotated by it) for every orientation the
-    // uniform sampler enumerates (solver/sampler.hpp rotated_bboxes). Filled once by build_part; the
-    // sampler uses it when its size matches the current rotation list and otherwise recomputes, so a
-    // Part without it (or a stale one) behaves exactly as before. Shared across Part copies.
+    // Box of the part at each angle of the uniform sampler, made once by build_part. The sampler computes the boxes itself when
+    // the angles do not match.
     std::shared_ptr<const std::vector<std::pair<f32, Rect>>> rot_bboxes;
     // SMART orientation candidates (NP_SMART_ROT, continuous-rotation parts only): (r, rotated bbox) for
     // the min-area-bounding-rectangle and longest-edge alignments + their quarter turns. Null => the
@@ -169,13 +167,8 @@ struct Layout {
         for (auto& obstacle : snap.dynamic_hazards) engine.register_obstacle(obstacle);
     }
 
-    // Incremental variant for strip-width changes: when the new container fits inside the current
-    // quadtree root and neither container carries quality zones (holes), only the exterior obstacle
-    // needs replacing — the tree, its partition, and all N registered parts stay untouched (the
-    // caller has already moved any shifted parts via remove/place). Falls back to the full
-    // swap_container otherwise (width GROW past the root, e.g. the InitialPlacer 1.2x expansion,
-    // or hole-bearing sheets). Cross-width rollbacks go through Layout::from_snapshot, which
-    // re-roots the engine exactly, so the kept-root superset never outlives a rollback.
+    // For a new width of the strip: replaces only the outline, when the new container lies inside the root of the quadtree and
+    // neither has holes. Otherwise swap_container.
     void swap_container_incremental(Container c) {
         bool holes_old = false, holes_new = false;
         for (auto& qz : container.quality_zones)

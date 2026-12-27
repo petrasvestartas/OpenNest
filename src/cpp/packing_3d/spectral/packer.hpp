@@ -1,7 +1,6 @@
-// nest_spectral — greedy spectral packer. Sort items by volume (largest first); for each item try a set
-// of 90-degree cube orientations and, via FFT cross-correlation against the tray, pick the lowest-scoring
-// collision-free cell (score = proximity-to-existing-geometry + a cubic height penalty so items settle low).
-// Tray axis k (z) is the "up"/gravity axis. This is the CPU port of psacking's pack loop.
+// Places the items one by one, largest first: tries the orientations by quarter turns and takes the free place with the least
+// score, which is the distance to what is there plus a cubic penalty for height (z is up). This is the CPU port of
+// psacking's pack loop.
 #ifndef NSP_PACKER_HPP
 #define NSP_PACKER_HPP
 

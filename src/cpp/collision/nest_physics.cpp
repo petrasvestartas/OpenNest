@@ -1,12 +1,6 @@
 // Optimize-based 2D nester (100% C++ port; NO Rust executed).
 //
-// Parses the 47 parts from sample_polygons.svg and packs them into a 510x635 sheet using
-// nest's FULL optimize() pipeline (InitialPlacer -> exploration_phase -> compression_phase),
-// not the greedy single-pass placement of main_nest.cpp.
-//
-// The shared nesting machinery (build_part / run_strip / greedy_fill) lives in solver/driver.hpp
-// so the C-ABI shared library (nest_physics_capi.cpp) drives the solver identically. This file is
-// just the CLI: parse geometry -> greedy sequential bin fill -> SVG.
+// Command line for the collision solver: reads parts from an SVG, nests them on sheets of 510 x 635, writes an SVG.
 #include "solver/driver.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -159,12 +153,7 @@ int main(int argc, char** argv) {
     if (argc > 5) nest_physics::g_pole_max = (unsigned)std::atoi(argv[5]);
     // arg 6 (optional): base_seed override for basin sweeps (the spill partition is seed-decided).
     uint64_t base_seed = (argc > 6) ? (uint64_t)std::atoll(argv[6]) : 1ull;
-    // arg 7 (optional): PORTFOLIO size K — run K fully independent solves (base_seed..base_seed+K-1)
-    // in K parallel threads and keep the best (valid first, then fewest sheets, then smallest total
-    // used width). The per-sheet basin is seed-decided (measured spread on parts_510x635: 663..765,
-    // ~13%), so the portfolio makes every run as tight as the best seed in its pool at roughly
-    // single-run wall (threads run concurrently; iteration budgets are per-thread via thread_local
-    // g_iter_count). Deterministic: min over a FIXED seed set.
+    // Argument 7: so many solves at once with seeds one after another; the best one is kept.
     int portfolio_k = (argc > 7) ? std::atoi(argv[7]) : 1;
     if (portfolio_k < 1) portfolio_k = 1;
     std::printf("budget = %.0f %s | workers = %u\n", total_budget,
@@ -173,14 +162,7 @@ int main(int argc, char** argv) {
 
     const f32 SHEET_W = 510.0f, SHEET_H = 635.0f;
     nest_physics::ROT_N_SAMPLES = 32; // finer orientation search for elongated ribbon parts (default 16)
-    // Post-relaxation geometric COMPACTION on each emitted sheet (CG-SHOP 2024 / Shadoks
-    // slide-to-contact). The separator/relax loop stops at zero pole-overlap, not at contact, so it
-    // leaves a few-mm slack everywhere. compact_left reclaims it: multi-directional (-x, -y, toward
-    // layout centroid, toward nearest neighbour) exact-geometry slide-to-contact, strictly
-    // non-widening and re-verified overlap-free in greedy_fill. On parts_510x635 this tightens the
-    // total used width 901.9 -> 887.8 (sheet1 504.5->494.6, sheet2 397.4->393.2) with all parts
-    // still placed and zero overlaps/bounds. The single-edge strip-shrink alone could not close
-    // these interior voids; sliding from multiple directions does.
+    // The search ends without overlap, not with contact: slide the parts together afterwards.
     nest_physics::g_final_compact = true;
     nest_physics::g_compact_multidir = true;
     // In-loop ruin-and-recreate: re-insert spilled parts into the current sheet's free space BEFORE they
@@ -189,10 +171,7 @@ int main(int argc, char** argv) {
     // Best-of-2 on the (now binding) spill sheet: re-solve its fixed carried set at a second seed and keep
     // the post-compaction tighter result. Monotone-safe => packing never worse; wall-only cost.
     nest_physics::g_spill_best_of2 = true;
-    // g_compact_rot (rotational kick at compaction fixpoints) measured NEUTRAL on parts_510x635
-    // (663.0 -> 663.0 at seed 1, 710.9 -> 710.9 at seed 6): orientation is already slide-tight at
-    // the translation fixpoints on this geometry. Left OFF; available for instances where the
-    // relaxer parks parts with orientation slack.
+    // g_compact_rot stays off: it brought nothing here.
 
     // .json => REAL CGSHOP geometry (all entries are parts, x100 scale -> /100 for 510x635 units).
     // .svg  => display catalog (polyline[0] is the container thumbnail; parts are the rest).

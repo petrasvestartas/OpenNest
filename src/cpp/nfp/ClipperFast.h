@@ -154,11 +154,8 @@ inline Paths64 convolution(const Path64& A, const Path64& B, size_t* dense = nul
     return loops;
 }
 
-// The solvers only try the VERTICES of the feasible region. The boundary sweep left every
-// vertex-to-vertex position (a_i - b_j) that lies on the NFP outline as a vertex, also in the
-// middle of a straight run (two corners meeting, flush edges of equal length); the sum from few
-// edges lacks some of them. Put those positions back so both constructions offer the
-// same candidates.
+// The solvers try only the vertices of the feasible region. Positions where two corners meet (a_i - b_j) can lie in the middle
+// of a straight run and are missing from the sum of few edges. They are put back.
 inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path64& negBc) {
     if (loops.empty() || Ac.empty() || negBc.empty()) return;
     if (static_cast<double>(Ac.size()) * negBc.size() > 4e6) return;

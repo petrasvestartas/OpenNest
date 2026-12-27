@@ -13,15 +13,11 @@ namespace nest_physics {
 using namespace nest_physics;
 
 // ---- overlap_proxy.rs : Algorithm 3 ----
-// Four circles at a time (geometry/simd4.hpp):
-//   * no branch: max(pd, eps^2 / (2 eps - min(pd, eps))) IS the paper's decay. For pd >= eps the quotient is eps, for
-//     pd < eps it is >= pd because (eps - pd)^2 >= 0.
-//   * the sum runs over four fixed lanes; circles of radius 0 fill the last four up and add nothing.
+// Four circles at a time (geometry/simd4.hpp). max(pd, eps^2 / (2 eps - min(pd, eps))) is the decay of the paper without a
+// branch; circles of radius 0 fill the last four up.
 //
-// `enough(partial)` is asked after rows 1, 2, 4, 8, ... of sp1 with the value the function would return if the
-// remaining rows added nothing. Every term is positive and float addition never decreases a sum when a positive
-// number is added, so `partial` is a lower bound of the final value: a caller that only needs to know whether the
-// result exceeds a limit can stop here. If `enough` never says so, the result is the same, bit for bit, as without it.
+// `enough(partial)` is asked after rows 1, 2, 4, 8, ... All terms are positive, so `partial` is a lower bound, and a
+// caller that only compares with a limit can stop there. Without a stop the result is the same bits.
 template <class Enough>
 inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon, Enough enough) {
     constexpr usize CAP = 128; // >= max poles generated (the pole-limit caps generation below this)
@@ -98,11 +94,7 @@ inline f32 overlap_depth_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 e
     f32 dist[CAP];
     for (const auto& p1 : sp1.poles) {
         const f32 x1 = p1.center.x, y1 = p1.center.y, r1 = p1.radius;
-        // Phase 1: isolate the hot sqrt into a pure elementwise loop. With no branch/division in
-        // the body GCC auto-vectorizes it to SSE2 sqrtps (4-wide), and since sqrt is a per-element
-        // IEEE op the results are bit-identical to the scalar sqrtss path. (The fused loop the port
-        // shipped never vectorized: the omp-simd pragma is inert without -fopenmp-simd, and GCC
-        // won't reorder the float reduction without -ffast-math, so every sqrt ran scalar.)
+        // The roots in a loop of their own: the compiler then takes four at a time, with the same bits.
         for (usize j = 0; j < n2; ++j) {
             f32 dx = x1 - x2[j], dy = y1 - y2[j];
             dist[j] = std::sqrt(dx * dx + dy * dy);
@@ -129,10 +121,9 @@ inline f32 shape_size_penalty(const Polygon& s1, const Polygon& s2) {
     return std::sqrt(p1 * p2);
 }
 
-// NP_PAIR_LOSS=area (default) | depth. The area proxy is sparrow's: a pair loss of sqrt(area) x hull length, the same
-// length^2 as the container loss, so the balance between the two does not depend on the document unit. The depth proxy
-// is a length^1.5 with a length^2 offset (epsilon^2): in a mm document that constant exceeds the depth itself and
-// flattens the loss, in a metre document it vanishes. Measured in research/EXPERIMENT_LOG_COLLISION.md.
+// NP_PAIR_LOSS=area (default) | depth. area: sqrt(area) x hull length, as sparrow; a length^2 like the loss at the container,
+// so both stay in balance in any unit. depth: length^1.5, whose constant depends on the unit.
+// Measured in research/EXPERIMENT_LOG_COLLISION.md.
 inline bool g_area_loss = true;
 
 // Algorithm 4
@@ -145,10 +136,8 @@ inline f32 pairwise_overlap_loss(const Polygon& s1, const Polygon& s2) {
     return p * std::sqrt(shape_size_penalty(s1, s2));
 }
 
-// pairwise_overlap_loss for a caller that only needs the loss while it is acceptable: `too_much(loss)` is asked with
-// lower bounds of the loss, and once it answers yes that lower bound is returned in place of the loss (see
-// overlap_area_proxy). The square root and the products are monotone, so a lower bound of the proxy gives a lower
-// bound of the loss. Most sampled poses are rejected against the best pose so far after a few rows of poles.
+// pairwise_overlap_loss, but it may stop: `too_much(loss)` is asked with lower bounds, and after a yes that bound is
+// returned. Most poses are rejected after a few rows of circles.
 template <class TooMuch>
 inline f32 pairwise_overlap_loss_capped(const Polygon& s1, const Polygon& s2, TooMuch too_much) {
     if (!g_area_loss) return pairwise_overlap_loss(s1, s2);
@@ -176,17 +165,12 @@ inline f32 containment_overlap_loss(const Polygon& s, Rect c_bbox) {
 struct OverlapEntry {
     f32 loss = 0.0f;
     f32 weight = 1.0f;
-    // Loss-overflow guard (sparrow PR #161 analogue, always on): a GLS weight that escalated to +inf
-    // (x2.0 per round for ~128 rounds on an unpackable width) times a zero loss is NaN, which poisons every
-    // sum and comparison it enters. A zero loss contributes exactly +0 for every finite weight >= 1, so
-    // returning 0 for it is bit-identical on finite values.
+    // Loss-overflow guard (sparrow PR #161 analogue): an infinite weight times a loss of 0 would be NaN.
     f32 weighted_loss() const { return loss == 0.0f ? 0.0f : weight * loss; }
 };
 
-// NP_LOSS_GUARD (default ON; NP_LEGACY=1 or NP_LOSS_GUARD=0 switches it off): cap every GLS weight at
-// g_gls_weight_cap (1e10, the value of sparrow b8ef033 / #190) so weighted losses stay finite. Without it a saturated weight is +inf, every worker's total weighted loss is +inf, and the
-// best-of-N pick in relax_round (`wl < best_wl`) silently degrades to "worker 0". Changes nothing while all
-// weights stay below the cap. g_gls_overflows counts weight updates that ended at +inf (diagnostic only).
+// NP_LOSS_GUARD (on; 0 or NP_LEGACY=1 switches it off): weights end at g_gls_weight_cap (1e10, sparrow b8ef033 / #190). An
+// infinite one would make all workers equal, and always the first would win. g_gls_overflows only counts.
 inline bool g_loss_guard = true;
 inline f32 g_gls_weight_cap = 1e10f;
 inline std::atomic<long long> g_gls_overflows{0};
@@ -252,32 +236,16 @@ struct OverlapTracker {
                 f32 loss = containment_overlap_loss(shape, l.container.collision_outer->bbox);
                 container_collisions[idx].loss = loss;
             } else if (obs.kind == ObstacleKind::Hole) {
-                // Avoiding a sheet hole is identical to avoiding a static part: the part must lie
-                // OUTSIDE the hole. Aggregate penetration into all holes (a part may straddle more
-                // than one) so the relaxation gets a gradient pushing it out. (No-hole runs never
-                // collect a Hole, so this stays exactly 0 and the math below is unchanged.)
+                // A hole of the sheet is like a part that never moves. A part can lie in several, so their losses are added.
                 const Polygon& hole_shape = *l.engine_ref().obstacles_map[okey].shape;
                 hole_collisions[idx].loss += pairwise_overlap_loss(shape, hole_shape);
             }
         });
     }
 
-    // Incremental rebuild after Relaxer::change_strip_width. The from-scratch constructor re-queries
-    // EVERY part against the rebuilt engine, but a width change only moves (a) the parts right of the
-    // split (rigidly co-translated by delta) and (b) the container's RIGHT wall. Everything else is
-    // bit-unchanged:
-    //   - unshifted-vs-unshifted pair losses: pairwise_overlap_loss reads only pole-coordinate
-    //     DIFFERENCES and per-shape constants -> identical inputs -> identical values; keep them.
-    //   - unshifted hole losses: neither the part nor the holes moved; keep them.
-    //   - unshifted container losses: containment_overlap_loss depends on the container bbox only
-    //     through Rect::intersection(s_bbox, c_bbox); only the right wall moves, so a part with
-    //     bbox.x_max <= new wall AND no stale exterior loss keeps an unchanged value. A part that
-    //     straddles the new wall, or had a nonzero loss while the wall moved (grow case: the loss
-    //     may now be 0), is re-queried.
-    //   - shifted parts: full recompute_loss_for_item (covers shifted-vs-shifted and
-    //     shifted-vs-unshifted in both directions via the symmetric PairMatrix, plus exterior+holes).
-    // GLS weights are reset to 1.0 exactly like the from-scratch constructor (cold reset is the
-    // measured optimum; warm-starting weights across a width change packs looser).
+    // After Relaxer::change_strip_width only the parts right of the split have moved, all by the same way, and the right wall.
+    // So the losses are computed again for the moved parts and for parts that reach the new wall or had a loss at the old one.
+    // All others are unchanged to the last bit. The weights start at 1 again; keeping them packed looser.
     void rebuild_after_width_change(const Layout& l, const std::vector<std::pair<PartKey, PartKey>>& remaps) {
         for (const auto& [old_pk, new_pk] : remaps) {
             usize idx = *pk_idx_map.get(old_pk);
@@ -367,11 +335,7 @@ struct OverlapTracker {
         for (usize i = 0; i < size; ++i) pair_loss += pair_collisions.at(idx, i).loss;
         return container_collisions[idx].loss + hole_collisions[idx].loss + pair_loss;
     }
-    // Early-exit equivalent of `get_loss(pk) > 0.0f`. All loss terms are non-negative (penetration
-    // depths / clipped areas), so the sum is positive iff ANY term is positive -> stop at the first
-    // hit instead of summing the whole O(size) triangular row. Bit-identical decision; the relax loop
-    // only ever asks "does this part still overlap?", and for overlapping parts (the candidates) this
-    // returns on the first nonzero entry instead of scanning every neighbour.
+    // get_loss(pk) > 0, but it stops at the first loss: none is negative.
     bool has_loss(PartKey pk) const {
         usize idx = idx_of(pk);
         if (container_collisions[idx].loss > 0.0f) return true;

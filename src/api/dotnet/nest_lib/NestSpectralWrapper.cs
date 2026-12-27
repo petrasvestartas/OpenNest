@@ -2,10 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace opennest_2
 {
-    // P/Invoke surface for the native nest_spectral engine (src/cpp/packing_3d -> nest_spectral.dll).
-    // Mirrors NestPhysicsWrapper exactly: bare-name DllImport (the OS resolves nest_spectral.dll from the
-    // plugin folder next to the .gha), cdecl, a blittable LayoutKind.Sequential params struct passed by ref,
-    // plain managed int[]/double[] for in/out arrays (the marshaller pins them for the call).
+    // The C functions of nest_spectral (src/cpp/packing_3d). The library lies beside the plug-in.
     public static class NestSpectralWrapper
     {
         private const string LIBRARY_NAME = "nest_spectral";

@@ -1,20 +1,7 @@
-# nest_physics — 2D irregular nesting solver (physics/overlap-relaxation, sparrow-style).
-# Header-only solver (geometry/*.hpp + solver/*.hpp); the C-API translation unit pulls it all in and
-# exports a small cdecl C interface (see nest_physics_capi.h) that the OpenNest plugin P/Invokes.
-#
-# Build the shared library (the only thing the plugin needs):
-#     cmake -S . -B build -A x64
+# The solver OpenNestCollision, library nest_physics. Only the standard library and threads.
+#     cmake -S . -B build -A x64                      (Windows)
 #     cmake --build build --config Release
-#   -> build/Release/nest_physics.dll   (Windows)   |   build/libnest_physics.dylib -> nest_physics.dylib (Unix)
-#
-# Portable: only the C++ standard library + threads (no Boost / Eigen / CGAL).
-#
-# SELF-CONTAINED by default: MSVC static-links the CRT (/MT); MinGW/GCC static-links libgcc/libstdc++/
-# libwinpthread (GNU block below) so the produced DLL imports ONLY OS libraries (KERNEL32 + msvcrt) and loads
-# in Rhino with nothing to ship alongside. Verify: objdump -p nest_physics.dll | grep "DLL Name".
-# Canonical MinGW dev one-liner (matches what CMake produces):
-#   g++ -std=c++20 -O3 -march=native -ffp-contract=off -pthread -fopenmp-simd \
-#       -static -static-libgcc -static-libstdc++ -shared -o nest_physics.dll nest_physics_capi.cpp
+# The library holds its C++ runtime, so that it loads in Rhino without another installation.
 cmake_minimum_required(VERSION 3.15)
 cmake_policy(SET CMP0091 NEW)                 # make CMAKE_MSVC_RUNTIME_LIBRARY authoritative
 project(nest_physics LANGUAGES CXX)
@@ -48,17 +35,9 @@ if(MINGW OR (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND WIN32))
     target_link_options(nest_physics PRIVATE -static -static-libgcc -static-libstdc++)
 endif()
 
-# Optional Rhino-free regression harness for the SHIPPED C ABI (bench/np_bench.cpp). It P/Invokes the DLL
-# the same way the Grasshopper component does and reassembles world placements host-side, so it catches
-# host-visible defects the solver's internal checks cannot see — e.g. parts reported on a sheet they don't
-# fit. Off by default; it links nothing (the DLL is loaded at runtime by path).
-#
-# Turning it ON also compiles the DEFECT-INJECTION SEAMS (NP_TEST_POKE / NP_TEST_SHIFT) into the library,
-# because the only way to regression-test the quality GATE through the real shipped ABI is to hand it a
-# broken layout. Those seams make the library emit provably interpenetrating / out-of-sheet geometry on
-# demand, so a build meant for Rhino must NOT enable this option — the plain
-#     cmake -S . -B build -A x64 && cmake --build build --config Release
-# release build leaves NP_TEST_SEAMS undefined and the seams do not exist in the binary at all.
+# np_bench calls the library as the Grasshopper component does and checks the layout by itself. The option also compiles
+# NP_TEST_POKE and NP_TEST_SHIFT into the library, which break a layout on purpose to test the final check.
+# Never ship a library built with it.
 option(NEST_PHYSICS_BUILD_BENCH "Build the np_bench C-ABI regression harness (also arms the DLL's defect-injection seams — NOT for release)" OFF)
 if(NEST_PHYSICS_BUILD_BENCH)
     target_compile_definitions(nest_physics PRIVATE NP_TEST_SEAMS)

@@ -66,14 +66,8 @@ struct CollisionEngine {
         return std::move(*h);
     }
 
-    // Replace the exterior obstacle (container outline) IN PLACE, keeping the existing quadtree
-    // root/partition and every registered part. Used by the incremental container swap on strip
-    // width changes: only the container's right wall moves, so rebuilding the whole engine (and
-    // re-registering all N parts) to re-root the tree is wasted work. The kept root bbox is a
-    // strict superset of the new container (callers guarantee Surrounding), which is semantically
-    // safe: regions outside the new outline become Entire-presence exterior nodes during this
-    // re-registration, exactly as a fresh tree would mark them — only the quadrant geometry
-    // (inherited from the old root) differs.
+    // Replaces the outline of the container and keeps the quadtree and all parts: when the width of the strip changes, only
+    // its right wall moves. The new container must lie inside the root of the tree; what is outside it counts as forbidden.
     void swap_exterior(std::shared_ptr<Polygon> new_outer) {
         deregister_hazard_by_key(okey_exterior);
         ObstacleKey okey = obstacles_map.insert(Obstacle(ObstacleRef::exterior(), std::move(new_outer), false));
@@ -90,12 +84,8 @@ struct CollisionEngine {
         return snap;
     }
 
-    // Make the dynamic obstacles (the placed parts) equal to the snapshot: obstacles that are in both stay, the
-    // others are removed and the missing ones entered. An obstacle of a placed part is found through the slot of
-    // its part key, which at most one registered obstacle carries; comparing every snapshot obstacle with every
-    // registered one cost n x n comparisons per restore. The order of removals and insertions is the order the
-    // pairwise search produced (a matched entry is replaced by the last one), because that order decides which
-    // slots the new obstacles get, and with it the order of float sums later on.
+    // Makes the placed parts equal to the snapshot: what is in both stays. Parts are found by their key. The order of removals
+    // and insertions must not change: it decides the slots, and with them the order of float sums.
     void restore(const CollisionSnapshot& snapshot) {
         std::vector<std::pair<ObstacleKey, ObstacleRef>> hazards_to_remove;
         obstacles_map.for_each([&](ObstacleKey k, const Obstacle& h) {

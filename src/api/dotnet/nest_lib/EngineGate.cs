@@ -4,16 +4,8 @@ using System.Collections.Generic;
 namespace opennest_2
 {
     /// <summary>
-    /// Serializes solves that share a non-reentrant native engine (the engines keep cancel/progress/cache in
-    /// process-global state, so only one solve per engine may run at a time). One acquirer holds the gate;
-    /// others QUEUE and are WOKEN in order when the holder releases — so several nesting components in one
-    /// document run one after another with no manual retry.
-    ///
-    /// There is one gate PER ENGINE:
-    ///   <see cref="Nfp"/>     -> nfp_nest.dll      (OpenNest1 + OpenNest2 share it)
-    ///   <see cref="Physics"/> -> nest_physics.dll  (OpenNestCollision)
-    ///   <see cref="Constructive"/> -> nest_constructive.dll  (OpenNestConstructive)
-    /// Components on DIFFERENT engines never block each other.
+    /// Each engine makes one solve at a time in a process. A solve takes the gate of its engine; others wait in order and
+    /// are woken when it is free. Different engines do not block each other.
     /// </summary>
     public sealed class EngineGate
     {
@@ -26,9 +18,8 @@ namespace opennest_2
         private readonly List<Action> _waiters = new List<Action>();
 
         /// <summary>
-        /// Returns true and takes the gate, or returns false and enqueues <paramref name="wake"/> (which is
-        /// invoked, in FIFO order, when the gate frees). <paramref name="wake"/> MUST be a stable delegate per
-        /// component (cache it in a field) so enqueue/dequeue match by reference.
+        /// Takes the gate and returns true, or puts <paramref name="wake"/> in the queue and returns false. Pass the same
+        /// delegate every time (keep it in a field): the queue compares by reference.
         /// </summary>
         public bool TryAcquire(Action wake)
         {

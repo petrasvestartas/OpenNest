@@ -1,18 +1,7 @@
-# nest_spectral — 3D mesh-mesh nesting (spectral/FFT packing, CPU). Voxelize parts, find collision-free
-# placements by FFT cross-correlation + a distance-field proximity score, greedy largest-first. This is
-# the MIT/Inkbit Spectral Packing method ported off CUDA to pocketfft, so it runs anywhere the other
-# OpenNest engines do (no GPU). The C-API TU pulls in the header-only core and exports a cdecl interface
-# (see nest_spectral_capi.h) that the OpenNest plugin P/Invokes.
-#
-# Build the shared library (the only thing the plugin needs):
-#     cmake -S . -B build -A x64
+# The solver OpenNest3D, library nest_spectral: the MIT/Inkbit Spectral Packing method on the CPU, with pocketfft. Only the
+# standard library, threads and ../third_party/pocketfft.
+#     cmake -S . -B build -A x64                      (Windows)
 #     cmake --build build --config Release
-#   -> build/Release/nest_spectral.dll (Windows) | build/libnest_spectral.dylib (Unix)
-#
-# Portable: C++ standard library + threads + the vendored header-only pocketfft (third_party/, BSD-3).
-# No Boost / Eigen / CGAL / CUDA. MinGW dev one-liner (matches what CMake produces):
-#   g++ -std=c++17 -O3 -pthread -static -static-libgcc -static-libstdc++ -shared \
-#       -I. -o nest_spectral.dll nest_spectral_capi.cpp
 cmake_minimum_required(VERSION 3.15)
 cmake_policy(SET CMP0091 NEW)                 # make CMAKE_MSVC_RUNTIME_LIBRARY authoritative
 project(nest_spectral LANGUAGES CXX)

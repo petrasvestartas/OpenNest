@@ -1,8 +1,5 @@
-// nest_spectral ABI smoke test: pack a handful of box meshes, then VERIFY the returned R*p+t poses by
-// transforming each box's 8 corners and checking (a) every instance lies inside the container, and
-// (b) no two placed instances' world boxes overlap. Because the parts are axis-aligned boxes and R is a
-// 90-degree rotation, each transformed box stays axis-aligned, so its world bbox is exact -> the overlap
-// check is a true correctness test of both the packer and the placement->world transform.
+// Packs a few boxes through the C interface and checks the poses: every box inside the container, no two overlap. Boxes turned
+// by quarter turns stay upright, so the check is exact.
 #include "../nest_spectral_capi.h"
 #include <vector>
 #include <cstdio>

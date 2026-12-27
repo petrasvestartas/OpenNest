@@ -5,12 +5,7 @@ using Rhino.Geometry;
 
 namespace opennest_2
 {
-    // OpenNest3D — 3D mesh-mesh nesting (voxel / FFT "spectral" packing). Sits beside OpenNest1 /
-    // OpenNest2 / OpenNestCollision (same "OpenNest2" panel, primary exposure). Inputs: a list of Meshes
-    // (parts), a container Box, voxel resolution, orientation count, height penalty, per-part quantities,
-    // and a Run gate. Outputs: the parts moved into the container, their placement Transforms, the
-    // container id per instance (-1 = did not fit), and the source part index. The native solve can take
-    // seconds, so it only runs when Run = true.
+    // Packs meshes in a box. Solves only while Run is true, because it can take seconds.
     public class OpenNest3DComponent : GH_Component
     {
         public OpenNest3DComponent()

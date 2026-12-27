@@ -1,7 +1,5 @@
-// nest_spectral — L1 (city-block) distance field of the tray occupancy. phi(cell) = #voxels to the
-// nearest occupied voxel (0 on occupied cells). CPU port of psacking's calculate_distance: a separable
-// forward+backward min-sweep along x, then y, then z gives the exact Manhattan distance transform.
-// Correlating phi with an item rewards placements that hug existing geometry (low summed distance).
+// Distance of every voxel to the nearest occupied one, counted in steps along the axes: a sweep there and back along x, y and
+// z. CPU port of psacking's calculate_distance. Items at small distances lie close to what is there.
 #ifndef NSP_DISTANCE_HPP
 #define NSP_DISTANCE_HPP
 
