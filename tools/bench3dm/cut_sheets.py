@@ -10,8 +10,8 @@ BUILD is a folder with the libraries, such as build/tests. A job is named shape-
     angles   0: no part is turned; 90: quarter turns; free: every part is drawn at any angle
 
 One to three equal sheets, 4 to 30 parts, half of the jobs with spacing and margin, half with only as many sheets as are needed
-(the others: as many as the solver wants). `solved`: all parts on the known number of sheets. The set `closed` has other seeds and
-is only for the last check of a change. Every layout is checked by tools/validation/layout_validator.py on the outlines as drawn.
+(the others: as many as the solver wants). `solved`: all parts on the known number of sheets. The sets `closed` and `closed2` have other seeds and
+are only for the last check of a change, each for one change. Every layout is checked by tools/validation/layout_validator.py on the outlines as drawn.
 """
 
 import argparse
@@ -41,7 +41,7 @@ import layout_validator  # noqa: E402
 import solve_test  # noqa: E402
 
 SHAPES, CUTS, ANGLES = ("rect", "L", "U", "hole", "slant"), ("right", "slanted"), {"0": 1, "90": 4, "free": 0}
-SEEDS = {"dev": 1000, "closed": 77000}
+SEEDS = {"dev": 1000, "closed": 77000, "closed2": 520000}
 VARIANTS = 3  # jobs per shape, cuts and angles
 SOLVERS = ("opennest2", "collision", "constructive")
 LIBRARIES = ("nfp_nest", "nest_physics", "nest_constructive")
@@ -192,9 +192,9 @@ def solve(libraries, job, solver, seed=1, **settings):
     lib = solve_test.load(libraries[0])
     engines = [C.CDLL(p) for p in libraries[1:]]
     names = [(0, "np_nest"), (0, "np_cancel"), (0, "np_last_quality"), (1, "nc_solve"), (1, "nc_cancel"), (1, "nc_last_error")]
-    names += [(0, "np_poll_layout"), (0, "np_progress"), (1, "nc_poll")]  # the fields of on_engines
+    names += [(0, "np_poll_layout"), (0, "np_progress"), (1, "nc_poll"), (0, "np_nest_multi")]  # the fields of on_engines
     addresses = [C.cast(getattr(engines[e], name), C.c_void_p).value for e, name in names]
-    assert lib.on_set_engines(bytes((C.c_int * 2)(80, 0)) + bytes((C.c_void_p * 9)(*addresses))) == 0
+    assert lib.on_set_engines(bytes((C.c_int * 2)(88, 0)) + bytes((C.c_void_p * 10)(*addresses))) == 0
     nest = solve_test.Job(lib)
     sheet = job["sheets"][0]
     nest.drawn_sheet(sheet["outer"], *sheet["holes"], copies=job["known"] if job["exact_stock"] else 0)

@@ -254,8 +254,8 @@ Way wayBack(const NFP& ring, double x, double y, const NFP& edges, double side, 
     return way;
 }
 /// NestConfig::exactFit: the position (px, py) of `part`, taken from a sheet region widened by `slack`, is moved
-/// back so that the part lies on `sheet`: its corners inside the edges of the sheet, the inner corners of the sheet outside the
-/// part. The move is at most a few times `slack`; a position that would need more is left alone.
+/// back so that the part lies on `sheet`: its corners inside the edges of the sheet and outside its holes, the inner corners of the
+/// sheet and the corners of its holes outside the part. The move is at most a few times `slack`; a position that would need more is left alone.
 void snapOntoSheet(const NFP& sheet, const NFP& part, double& px, double& py, double slack) {
     const int n = sheet.length(), m = part.length();
     if (n < 3 || m < 1 || !(slack > 0)) return;
@@ -266,7 +266,7 @@ void snapOntoSheet(const NFP& sheet, const NFP& part, double& px, double& py, do
         size = std::max(size, std::hypot(b.x - a.x, b.y - a.y));
     }
     const double way = area < 0 ? -1.0 : 1.0;
-    bool convex = true;
+    bool convex = sheet.children.empty();
     for (int i = 0; i < n && convex; i++) {
         const auto &a = sheet[i], &b = sheet[(i + 1) % n], &c = sheet[(i + 2) % n];
         convex = way * ((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)) >= -1e-12 * size * size;
@@ -282,6 +282,15 @@ void snapOntoSheet(const NFP& sheet, const NFP& part, double& px, double& py, do
             x -= off.x;
             y -= off.y;
             worst = std::max(in.length, off.length);
+            for (const auto& hole : sheet.children) {
+                const Way out = wayBack(part, x, y, *hole, -1, 8 * slack);
+                x += out.x;
+                y += out.y;
+                const Way beside = wayBack(*hole, -x, -y, part, -1, 8 * slack);
+                x -= beside.x;
+                y -= beside.y;
+                worst = std::max({worst, out.length, beside.length});
+            }
         } else
             for (int i = 0; i < n; i++) {
                 const auto &a = sheet[i], &b = sheet[(i + 1) % n];

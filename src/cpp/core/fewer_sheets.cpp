@@ -33,8 +33,9 @@ bool NestJob::few_parts(int batch, bool solved_already) const {
     const double stock = net_area(sheets[own[0]]);
     // With more parts than a single sheet can hold no search gives room to all of them.
     if (own.size() == 1 && parts > stock * (1 + 1e-6)) return false;
-    const double most = parts >= NO_WASTE * stock * std::ceil(parts / stock - 1e-6) ? MOST_NO_WASTE : MOST_PARTS;
-    return parts > (solved_already ? 0 : NEARLY_FULL * stock) && copies * stock <= most * parts;
+    const double fewest = std::ceil(parts / stock - 1e-6);
+    const bool no_waste = parts >= NO_WASTE * stock * fewest && copies <= MOST_NO_WASTE * fewest;
+    return parts > (solved_already ? 0 : NEARLY_FULL * stock) && (no_waste || copies * stock <= MOST_PARTS * parts);
 }
 
 bool NestJob::room_for_better(int batch, const std::vector<Instance>& parts) const {
@@ -58,8 +59,8 @@ std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, c
     const Point3 move = batch_move(batch);
     std::set<int> loaded;
     for (const Instance& i : parts) if (i.sheet >= 0) loaded.insert(i.sheet);
-    if (loaded.empty()) return parts;
-    const std::vector<int> on(loaded.begin(), loaded.end());
+    std::vector<int> on(loaded.begin(), loaded.end());
+    for (int s = 0; s < static_cast<int>(own.size()); s++) if (!loaded.count(s)) on.push_back(s);
     std::vector<int> number(own.size(), -1);
     std::vector<Point3> corner;
     for (int s : on) {
@@ -78,6 +79,7 @@ std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, c
     if (settings.solid_parts) for (TidyGroup& g : shapes) g.rings.resize(1);
     const TidySheet sheet = tidy_sheet(own[0], sheet_corner(own[0]));
     GroupSearchSettings search = settings.search;
+    search.sheets = static_cast<int>(own.size());
     search.stopped = [this] { return static_cast<bool>(stop_requested); };
     std::optional<Running> now;
     search.other = constructive_fill(shapes, sheet, settings.nc_solve, search.stopped, [&](bool runs) {
@@ -149,6 +151,12 @@ int NestJob::fewer_sheets(FewPartsSettings settings) {
             number[u] = static_cast<int>(kept.size());
             if (own) of_batch[used[u].index] = number[u];
             kept.push_back(used[u]);
+        }
+        for (int s : has) {
+            if (s < 0 || of_batch[s] >= 0) continue;         // else one that was empty
+            of_batch[s] = static_cast<int>(kept.size());
+            kept.push_back({std::min(b, sheet_sets - 1), s, b});
+            show_sheet(b, s);
         }
         for (Instance& i : instances) if (i.sheet >= 0 && groups[i.group].batch != b) i.sheet = number[i.sheet];
         for (size_t k = 0; k < at.size(); k++) {

@@ -201,11 +201,10 @@ double round_sagitta_target(double distance, double units_per_mm) {
     return s < lo ? lo : (s > hi ? hi : s);
 }
 
-std::vector<double> offset_ring(RingView r, double distance, bool shrink, double round_sagitta) {
-    const double d = std::fabs(distance);
+// offset_ring on a grid of `scale` steps a unit.
+static std::vector<double> offset_on_grid(RingView r, double d, bool shrink, double round_sagitta, double scale) {
     double cx, cy, ext;
     if (!ring_frame(r, cx, cy, ext) || !(d > 0)) return {};
-    const double scale = grid_scale(ext, d);
 
     Clipper2Lib::Path64 path;
     path.reserve(r.n);
@@ -250,6 +249,23 @@ std::vector<double> offset_ring(RingView r, double distance, bool shrink, double
         out.push_back(p.y / scale + cy);
     }
     return out;
+}
+
+std::vector<double> offset_ring(RingView r, double distance, bool shrink, double round_sagitta) {
+    const double d = std::fabs(distance);
+    double cx, cy, ext;
+    if (!ring_frame(r, cx, cy, ext)) return {};
+    return offset_on_grid(r, d, shrink, round_sagitta, grid_scale(ext, d));
+}
+
+std::vector<double> margin_ring(RingView r, double distance, bool hole) {
+    if (!(distance > 0.0)) return sheet_ring(r, distance, hole);
+    double cx, cy, ext;
+    if (!ring_frame(r, cx, cy, ext)) return {};
+    const double scale = 1e10 / (ext + distance), less = distance - 2.0 / scale; // what rounding can take is given back
+    // Nothing is left of a distance that is itself rounding, as with a margin of half the spacing in inches.
+    if (!(less > 0.0)) return std::vector<double>(r.xy, r.xy + 2 * r.n);
+    return offset_on_grid(r, less, !hole, 0.0, scale);
 }
 
 // Below 0 what is forbidden, a hole or the outside of the outline, is made smaller by e = -distance, and the parts' own

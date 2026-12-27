@@ -27,6 +27,7 @@ struct GroupSearchSettings {
     double work = 0;         // the end of the search: geometry work, about the number of edge pairs looked at; 0 = by GROUP_WORK
     double seconds = 0;      // > 0: the end by the clock, when that comes first; only then the computer decides about the layout
     bool only_fewer = false; // no search at the fewest sheets by area, where only the rest could get larger
+    int sheets = 0;          // so many there are, when copies wait and some are empty; 0 = only those that hold something
     int seed = 1;
     SheetFill other;         // asked beside the filler below; the one that places more area is taken
     std::function<bool()> stopped;
@@ -38,8 +39,9 @@ struct GroupSearchSettings {
 // Looks for the same parts on fewer sheets. `sheets` are equal and `copies` is a valid layout on them. One sheet fewer is
 // fixed; the parts that find no place wait. One to three sheets, poor ones more often, are emptied and filled again from
 // all that waits, and the layout with the least waiting area is followed. When nothing waits, one more sheet goes.
-// Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them have a place.
-// Where the parts fill the fewest sheets without waste, half of the sheets are filled from one side on without leaving a gap.
+// Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them have a place, and they
+// may go to empty sheets.
+// Where the parts fill the fewest sheets without a gap, full_sheets comes first.
 // The search ends by its work, earlier when nothing improves for long. At the fewest sheets by area a tenth of the work is left.
 // When no further sheet can be saved, the parts that waited last go on one narrow strip of the last sheet.
 // `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet gets larger. Nothing happens

@@ -12,6 +12,7 @@
 #include <unordered_set>
 
 #include "ClipperFast.h"
+#include "full_sheets.h"
 #include "ring_math.h"
 
 namespace on_core {
@@ -137,17 +138,16 @@ public:
         for (const TidyGroup& g : groups) parts_.push_back(make_part(g));
     }
 
-    // cost: per length of outline, for every group. from: not zero = the sheet is filled without waste from this side on, see free_point.
-    struct Rule { int beam = 24, first = -1; std::vector<double> cost; Vec from; };
+    struct Rule { int beam = 24, first = -1; std::vector<double> cost; };   // cost: per length of outline, for every group
     std::vector<double> even_cost() const { return std::vector<double>(parts_.size(), 0.2); }
 
     // By edges alone, and once more begun with the longest part when that one fits the sheet only at some angles.
     State fill(const std::vector<int>& pool, int beam) {
-        State best = fill({}, pool, {beam, -1, even_cost(), {}});
+        State best = fill({}, pool, {beam, -1, even_cost()});
         int longest = -1;
         for (int g : pool) if (longest < 0 || parts_[g].reach > parts_[longest].reach) longest = g;
         if (best.placed.size() < pool.size() && longest >= 0 && !parts_[longest].angles.empty()) {
-            State other = fill({}, pool, {beam, longest, even_cost(), {}});
+            State other = fill({}, pool, {beam, longest, even_cost()});
             if (other.area > best.area) best = std::move(other);
         }
         return best;
@@ -172,11 +172,8 @@ public:
             std::vector<Choice> found;
             for (size_t s = 0; s < states.size(); s++) {
                 std::vector<Choice> own;
-                Vec hole;
-                const bool cover = dot(rule.from, rule.from) > 0 && free_point(states[s], rule.from, hole);
                 for (size_t k = 0; k < states[s].open.size(); k++) {
                     const Pose& p = states[s].open[k];
-                    if (cover && !covers(p, hole)) continue;
                     own.push_back({static_cast<int>(s), k, value(states[s], p), states[s].key + mix(p.name)});
                 }
                 const size_t most = std::min<size_t>(own.size(), 60);
@@ -227,33 +224,6 @@ public:
     }
 
 private:
-    // A point of the free room, beside the corner that lies furthest back along `from`. Without waste one of the parts has to cover it.
-    bool free_point(const State& state, Vec from, Vec& point) {
-        std::vector<std::pair<double, Vec>> corners;
-        for (const Edge& e : sheet_edges_) corners.push_back({dot(e.a, from), e.a});
-        for (const Pose& p : state.placed) for (const Edge& e : p.part->guide) corners.push_back({dot(e.first + p.at, from), e.first + p.at});
-        std::sort(corners.begin(), corners.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-        constexpr int DIRECTIONS = 24;                               // of the half turn ahead of a corner
-        for (const auto& [_, corner] : corners) {
-            int free = 0;                                            // two side by side, for one alone may lie in the seam of two parts
-            for (int k = 0; k < DIRECTIONS; k++) {
-                const double turn = kPi * ((k + 0.5) / DIRECTIONS - 0.5), c = std::cos(turn), s = std::sin(turn);
-                point = corner + Vec{from.x * c - from.y * s, from.x * s + from.y * c} * (5 * near_);
-                work += static_cast<double>(sheet_edges_.size());
-                const bool taken = !inside(sheet_, point) || std::any_of(state.placed.begin(), state.placed.end(), [&](const Pose& p) { return covers(p, point); });
-                free = taken ? 0 : free + 1;
-                if (free == 2) return true;
-            }
-        }
-        return false;
-    }
-    bool covers(const Pose& p, Vec point) {
-        const Vec q = point - p.at;
-        const Box& b = p.part->box;
-        if (q.x < b.x0 || q.x > b.x1 || q.y < b.y0 || q.y > b.y1) return false;
-        work += static_cast<double>(p.part->rings[0].size());
-        return inside(p.part->rings, q);
-    }
 
     Part make_part(const TidyGroup& g) {
         Part p;
@@ -734,7 +704,6 @@ public:
     Layout nearly;                    // one sheet fewer than the result, with little left waiting
     int asked = 0, taken = 0;
     void mean(double part) { mean_ = part; }
-    void no_waste() { no_waste_ = true; }   // the parts fill the fewest sheets: none of these may keep a gap
 
 private:
     static void no_empty_sheet(Layout& l) {
@@ -749,7 +718,7 @@ private:
         for (const Pose& p : worst->placed) l.pool.push_back(p.part->group);
         l.sheets.erase(worst);
     }
-    Filler::Rule plain(int beam) const { return {beam, -1, filler_.even_cost(), {}}; }
+    Filler::Rule plain(int beam) const { return {beam, -1, filler_.even_cost()}; }
     // Fills a sheet from the pool and takes the placed parts out of it.
     Sheet refill(const std::vector<Pose>& kept, std::vector<int>& pool, const Filler::Rule& rule) {
         const double before = filler_.work;
@@ -790,11 +759,6 @@ private:
         double longest = 0;
         for (const Part& p : filler_.parts()) longest = std::max(longest, p.reach);
         for (size_t g = 0; g < rule.cost.size(); g++) rule.cost[g] = 0.1 + 0.2 * chance() - large * filler_.parts()[g].reach / longest;
-        if (no_waste_ && chance() < 0.5) {                           // each layout has far fewer ways on, so more of them are followed
-            const double side = 2 * kPi * chance();
-            rule.from = {std::cos(side), std::sin(side)};
-            rule.beam *= 4;
-        }
         const double kind = chance();
         size_t count = kind < 0.25 ? 1 : kind < 0.75 ? 2 : 3;
         count = std::min(count, n);
@@ -833,7 +797,6 @@ private:
     std::mt19937_64 random_;
     double mean_ = 1, own_work_ = 0, other_work_ = 0;
     int rounds_ = 0, own_count_ = 0;
-    bool no_waste_ = false;
 };
 
 } // namespace
@@ -875,6 +838,28 @@ std::vector<Pose> narrow_strip(const std::vector<TidyGroup>& groups, const std::
 
 } // namespace
 
+namespace {
+
+// All copies on `sheets` sheets without a gap, or nothing.
+GroupSearch::Layout without_gap(const std::vector<TidyGroup>& groups, const TidySheet& sheet, int sheets, std::vector<TidyCopy> copies,
+                                Filler& filler, const GroupSearch& search, const GroupSearchSettings& settings, double& work) {
+    FullSheetsSettings own;
+    own.seed = settings.seed;
+    own.seconds = 0.5 * settings.seconds;
+    own.stopped = settings.stopped;
+    if (!full_sheets(groups, sheet, sheets, copies, own, work)) return {};
+    std::vector<std::vector<Pose>> on(sheets);
+    for (const TidyCopy& c : copies) on[c.sheet].push_back(filler.pose_of(c));
+    GroupSearch::Layout made;
+    for (auto& s : on) {
+        if (!filler.exact(s)) return {};
+        made.sheets.push_back(search.sheet(std::move(s)));
+    }
+    return made;
+}
+
+} // namespace
+
 GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
                                const GroupSearchSettings& given_settings) {
     GroupSearchReport report;
@@ -909,12 +894,19 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
     least = std::max(least, static_cast<int>(std::count_if(areas.begin(), areas.end(), [&](double a) { return 2 * a > full; })));
     for (double sum = 0; together < count && (sum += areas[together]) <= full; together++) {}
     if (together > 0) least = std::max(least, (count + together - 1) / together);
+    // An engine can leave a part out although sheets are empty: one that fits at a single angle, for example.
+    double waiting = 0;
+    for (int g : given.pool) waiting += filler.parts()[g].area;
+    for (; waiting > 0 && static_cast<int>(given.sheets.size()) < settings.sheets; waiting -= filler.sheet_area()) given.sheets.emplace_back();
     if (given.sheets.empty()) return report;
     if (settings.only_fewer && given.pool.empty() && static_cast<int>(given.sheets.size()) <= least) return report;
     search.mean(area / count);
-    if (area >= NO_WASTE * least * filler.sheet_area()) search.no_waste();
     const size_t free_before = given.pool.size();
-    GroupSearch::Layout made = search.run(std::move(given), least, report.rounds);
+    const int sheets = static_cast<int>(given.sheets.size());
+    GroupSearch::Layout made;
+    if (count == static_cast<int>(copies.size()) && sheets >= least && (free_before > 0 || sheets > least))
+        made = without_gap(groups, sheet, least, copies, filler, search, settings, report.work);
+    if (made.sheets.empty()) made = search.run(std::move(given), least, report.rounds);
     report.work += filler.all_work();
     const bool fewest = made.pool.empty() && static_cast<int>(made.sheets.size()) <= least;
     report.clock_ended = !fewest && filler.clock_out() && filler.work_left() > 0 && !(settings.stopped && settings.stopped());

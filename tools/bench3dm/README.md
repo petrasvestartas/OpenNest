@@ -30,7 +30,7 @@ python tools/bench3dm/cut_sheets.py run build/tests --out rows.jsonl          90
 python tools/bench3dm/cut_sheets.py table before.jsonl after.jsonl
 ```
 
-`--set closed` has other seeds, for the last check of a change only. Needs shapely.
+`--set closed` and `--set closed2` have other seeds, for the last check of one change each: both have been used once. Needs shapely.
 
 ## A Rhino job as a benchmark
 

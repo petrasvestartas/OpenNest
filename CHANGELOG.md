@@ -15,6 +15,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   curved parts: 10 of 285 sheets on 14 test jobs with three seeds, 5 of 114 on 18 new ones, and none got worse.
 - L- and U-shaped sheets, sheets with holes and slanted offcuts: all three solvers find most layouts that fill them without waste. They now place parts
   exactly as wide as an arm of the sheet, and the search above also runs for a single sheet, and for up to 30 parts a sheet that leave no waste.
+- OpenNest2 also places a part with an inner corner, such as an L, round the corner of a hole in the sheet. It never did, however much room there was.
+- A part exactly as large as the sheet inside its margin is no longer left out with some sheet sizes, and none waits while a sheet is empty.
 - OpenNest2 makes three searches from different orders of the parts and keeps the best layout, in Grasshopper and the Rhino command too. Jobs of
   more than 1000 parts have one.
 - OpenNestCollision and OpenNestConstructive also try one sheet less when all parts are placed, and find exact rows and grids that they missed

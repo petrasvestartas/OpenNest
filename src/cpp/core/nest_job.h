@@ -330,6 +330,7 @@ private:
 
     struct EngineResult { std::vector<Instance> parts; int sheets_used; bool given; };
     std::vector<EngineResult> engine_results;
+    void show_sheet(int batch, int index);
     void park_left_out();
     bool assembled = false;            // the result comes from assemble()
     std::vector<double> shown_box;     // box around the sheets shown then, lowest and highest corner

@@ -24,17 +24,30 @@ CASES = {  # sheet, parts
     "two bars": (L, [box(0, 0, 1000, 300), box(0, 0, 400, 500)]),
     "an arm of two halves": (L, [box(0, 0, 400, 800), box(0, 0, 600, 150), box(0, 0, 600, 150)]),
     "an L in an L": (L, [L]),
+    "a part with an inner corner on the corner of a hole": (box(0, 0, 1200, 600) - box(330, 170, 510, 360), [box(0, 0, 870, 360) - box(0, 0, 180, 190)]),
     "a frame round a hole": (box(0, 0, 1000, 800) - box(300, 200, 700, 500), [box(0, 0, 1000, 200), box(0, 0, 300, 300), box(0, 0, 300, 300), box(0, 0, 1000, 300)]),
 }
-# Many parts on one sheet or a few: found by the search over which parts share a sheet.
-CUT = ["L-right-90-0", "U-right-90-0", "hole-slanted-90-0", "slant-slanted-90-0", "L-slanted-90-0", "L-right-0-0", "U-slanted-90-1", "hole-right-90-0", "slant-right-90-0"]
+# Many parts on one sheet or a few: found by the search without gaps (full_sheets.h), the first three with 26, 18 and 23 parts.
+CUT = [
+    "L-right-0-0",
+    "U-right-free-2",
+    "hole-right-90-1",
+    "L-right-90-0",
+    "U-right-90-0",
+    "hole-slanted-90-0",
+    "slant-slanted-90-0",
+    "L-slanted-90-0",
+    "U-slanted-90-1",
+    "hole-right-90-0",
+    "slant-right-90-0",
+]
 
 
-def job(sheet, parts):
+def job(sheet, parts, spacing=0.0, margin=0.0):
     return {
         "schema": "opennest.job/1",
-        "spacing": 0.0,
-        "margin": 0.0,
+        "spacing": spacing,
+        "margin": margin,
         "turns": 1,
         "known": 1,
         "exact_stock": True,
@@ -55,6 +68,10 @@ for name, (sheet, parts) in CASES.items():
     check(name, job(sheet, parts), fewer_sheets=0)
     turned = [affinity.rotate(p, 30, origin=(0, 0)) for p in (sheet, *parts)]
     check(name + ", slanted", job(turned[0], turned[1:]), fewer_sheets=0)
+# The margin was computed on a grid of 5e-6, and with these numbers the sheet became smaller than the part.
+check("a part as large as the sheet inside its margin", job(box(0, 0, 1005, 655), [box(0, 0, 995, 645)], spacing=5.0, margin=5.0))
+# Inches: the margin is half the spacing up to rounding.
+check("a margin of half the spacing", job(box(0, 0, 96, 48), [box(0, 0, 90, 40)], spacing=0.78740157, margin=0.39370079))
 for name in CUT[:3] if "--quick" in sys.argv else CUT:
     check(name, cut_sheets.make(name))
 sys.exit(failed)

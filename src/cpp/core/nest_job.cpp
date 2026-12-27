@@ -703,6 +703,18 @@ void NestJob::assemble() {
     park_left_out();
 }
 
+// A sheet that a search has opened after assemble(): the copies without a sheet lie beside it too.
+void NestJob::show_sheet(int batch, int index) {
+    const Box box = box_of(sheets[sheets_of_batch(batch)[index]].rings[0]);
+    const Point3 move = batch_move(batch);
+    const double low[] = {box.lo.x + move.x, box.lo.y + move.y, box.lo.z}, high[] = {box.hi.x + move.x, box.hi.y + move.y, box.hi.z};
+    if (shown_box.empty()) shown_box = {low[0], low[1], low[2], high[0], high[1], high[2]};
+    for (int k = 0; k < 3; k++) {
+        shown_box[k] = std::min(shown_box[k], low[k]);
+        shown_box[k + 3] = std::max(shown_box[k + 3], high[k]);
+    }
+}
+
 // The copies without a sheet lie in a row to the right of all sheets.
 void NestJob::park_left_out() {
     std::vector<double> boxes;

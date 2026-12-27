@@ -332,6 +332,17 @@ Clipper2Lib::Path64 hullOfDifferences(const Clipper2Lib::Path64& hole, const Cli
     return hull;
 }
 
+bool isConvex(const Clipper2Lib::Path64& ring) {
+    const size_t n = ring.size();
+    bool left = false, right = false;
+    for (size_t i = 0; i < n; i++) {
+        const double turn = Clipper2Lib::CrossProduct(ring[i], ring[(i + 1) % n], ring[(i + 2) % n]);
+        left = left || turn > 0;
+        right = right || turn < 0;
+    }
+    return !(left && right);
+}
+
 // The positions of the part at which it overlaps a hole of the sheet: the Minkowski sum H (+) (-B).
 //
 // The zone is inflated by spacing to compensate for the reference-point displacement between offset-adjusted and
@@ -349,9 +360,13 @@ Clipper2Lib::Paths64 zoneOfHole(const Clipper2Lib::Path64& hole, const Clipper2L
         // and let a part drop into the void. Filling every hole only ever over-excludes.
         for (auto& loop : Clipper2Lib::MinkowskiSum(hole, turned, true))
             if (Clipper2Lib::Area(loop) > 0) zone.push_back(std::move(loop));
-    } else {
-        // Exact for convex shapes, conservative (slightly larger) for concave ones. Fast default.
+    } else if (isConvex(hole) && isConvex(part)) {
         zone.push_back(hullOfDifferences(hole, part));
+    } else {
+        // Here the hull would be too large: a part with an inner corner could never lie round a corner of the hole.
+        Clipper2Lib::Path64 turned;
+        for (const auto& b : part) turned.push_back(Clipper2Lib::Point64(-b.x, -b.y));
+        zone = minkowskiNfpLoops(hole, turned);
     }
     if (zone.empty() || zone[0].empty()) return {};
     if (config.spacing > 0) {
@@ -361,6 +376,10 @@ Clipper2Lib::Paths64 zoneOfHole(const Clipper2Lib::Path64& hole, const Clipper2L
         offset.Execute(config.spacing * kNfpScale, inflated);
         if (!inflated.empty()) return inflated;
     }
+    // As wide a step as the outline of the sheet is moved by; snapOntoSheet takes it back.
+    if (config.exactFit)
+        return Clipper2Lib::InflatePaths(zone, -kNfpScale / config.clipperScale, Clipper2Lib::JoinType::Miter,
+                                         Clipper2Lib::EndType::Polygon);
     return zone;
 }
 

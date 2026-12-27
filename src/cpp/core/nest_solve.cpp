@@ -212,7 +212,7 @@ void NestJob::use_drawn(const on_nest_options& o) {
     for (size_t s = 0; s < all_sheets.size(); s++) {
         if (!usable[s] || (o.max_sheets > 0 && taken[all_sheets[s].set]++ >= o.max_sheets)) continue;
         SheetEntry sheet{{}, all_sheets[s].set};
-        for (size_t r = 0; r < xy[s].size(); r++) sheet.rings.push_back(closed(sheet_ring(view(xy[s][r]), edge, r > 0), all_sheets[s].rings[r]));
+        for (size_t r = 0; r < xy[s].size(); r++) sheet.rings.push_back(closed(margin_ring(view(xy[s][r]), edge, r > 0), all_sheets[s].rings[r]));
         sheet.turn = all_sheets[s].turn;
         sheet.about = all_sheets[s].rings[0][0];
         turn_rings(sheet, sheet.turn, sheet.about);
