@@ -1421,6 +1421,29 @@ def filled_holes():
     check(not wrong and moved > 100, f"filled holes stay filled: 24 layouts, {moved} parts moved {wrong[:3]}")
 
 
+def empty_holes():
+    """Parts on open ground go into the holes of other parts: four squares into a square hole that they fill exactly, a disc into a
+    round one, a triangle into a slanted one it only fits turned. With distance and without. A part that may not turn stays outside."""
+    disc = lambda r, x, y, n: [(x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    r, wrong = random.Random(9), []
+    for number in range(16):
+        gap, step = (0.0, 4.0)[number % 2], (4, 0)[number // 2 % 2]
+        side = 164 + 3 * gap
+        wedge = [(40, 40), (228, 40), (228, 185)]
+        groups = [[rect(300, 300), rect(side, side, 60, 60)], [rect(300, 300), disc(100, 150, 150, 48)], [rect(300, 300), wedge],
+                  [rect(82, 82)], [disc(85, 0, 0, 40)], [[(0, 0), (130, 0), (0, 170)]]]
+        at = lambda g, x, y: (g, 0, 0, 0.0, x + r.uniform(0, 6), y + r.uniform(0, 6))
+        copies = [at(0, 8, 8), at(1, 330, 8), at(2, 652, 8)] + [at(3, 30 + 110 * k, 420) for k in range(4)] + [at(4, 580, 480), at(5, 720, 400)]
+        rotations, sheets = [step] * 5 + [1 if number >= 12 else step], [[rect(1000, 700)]]
+        code, after, _ = tidy(groups, sheets, copies, rotations, gap, gap)
+        new = shapes(groups, after)
+        inside = [any(Polygon(q).buffer(0.01).covers(p) for h in new[:3] for q in h.interiors) for p in new[3:]]
+        fault = problem(groups, sheets, copies, after, gap, gap)
+        if code < 0 or fault or inside != [True] * 5 + [number < 12]:
+            wrong.append(f"{number}: {inside} {fault}")
+    check(not wrong, f"empty holes are filled from open ground: 16 layouts {wrong[:3]}")
+
+
 def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
     direct()
@@ -1434,6 +1457,7 @@ def main():
     blocks()
     part_holes()
     filled_holes()
+    empty_holes()
     thin_outlines()
     exact_fit()
     other_solvers(engines)

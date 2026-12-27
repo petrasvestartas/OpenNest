@@ -58,7 +58,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - C API: `on_nest_options` has `max_sheets`, `edge_angles`, `strip`, a list of `angles` and `start_angles`; `on_nest_stage` tells what a solve
   does now (core version 23). In C# and C++: `MaxSheets`, `EdgeAngles`, `Strip`, `Angles`. Structs of older programs are still accepted.
 - `Tidy` no longer takes parts out of the holes of other parts: what lies in a hole stays in holes, unless the layout gets shorter or a sheet
-  is saved.
+  is saved. Parts on open ground, round ones too, now go into holes where they fit, with all three solvers.
 - OpenNestCollision fills the holes of a part that itself lies in a hole, such as a ring in a larger ring. Before, the parts for its hole went to
   the place where it had been.
 - OpenNestConstructive is faster, most of all with rings and other parts with holes drawn with many points. The same number of constructions gives
