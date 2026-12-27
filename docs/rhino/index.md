@@ -12,6 +12,7 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter (or only Enter, then type
 - Click the options in the command line before you pick the parts. **Engine** chooses the solver: NFP, Collision or Constructive. See [Which solver?](../components/which_solver.md)
 - ESC stops and keeps the best layout so far. One Undo removes the whole nest.
 - The command line shows how full every sheet is, as in [Nest Report](../components/nest_report.md).
+- It also says what would go wrong when the nest is cut, as in [Check](../components/check.md).
 
 ## What you can pick
 
@@ -37,6 +38,8 @@ The values stay for the Rhino session. These options work with every engine:
 | **Rest** | Off | On: what is left of every sheet is drawn, for the next job. |
 | **FewerSheets** | Yes | For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. About 30 seconds more, at most 90. |
 | **LaserLayers** | Off | On: the result lies on two layers, one to cut and one to engrave. See [Layers for a laser](#layers-for-a-laser). |
+| **Kerf** | 0 | Full width of the cut (model units). **Spacing** is then at least the kerf, **Margin** at least half of it. With **LaserLayers** the cut layer holds the tool path. See [Kerf](../components/sheets_and_clearance.md#kerf). |
+| **Grain** | Off | On: all parts lie with their grain along that of the sheets. **PartGrain** and **SheetGrain** are the directions as drawn, in degrees from X; **NotOpposite** forbids half turns. **Rotations** does not count then. See [Grain](../components/sheets_and_clearance.md#grain). |
 | **ReplaceLast** | Off | On: the objects of the last result are removed when the new one is drawn. Your own objects, copies you made, `opennest_rest` and what you picked for this run stay. |
 | **Unroll** | Off | NotPlates: polysurfaces that are not flat plates of one thickness are laid flat. All: also solids that could be plates, such as a closed box. |
 
@@ -109,13 +112,16 @@ With **LaserLayers** on, two layers replace `opennest_outlines`, `opennest_attri
 | `opennest_cut` | Outlines, holes, and curves in a part on the layer of its outline, such as slits |
 | `opennest_engrave` | Curves on other layers, text, hatches, points, labels and fold lines |
 
+With a **Kerf**, `opennest_cut` holds the tool path, half a kerf outside the parts and inside their holes; engravings stay. The laser software must not compensate a second time: set its kerf offset to 0.
+
 Objects take the colour of these layers. The sheets stay on `opennest_sheets`, labels on solids in the model on `opennest_labels`.
 
 ## Good to know
 
 - Every vertex is kept and curved edges are divided finely, so placed parts do not overlap their neighbours.
-- **Rotations** is one limit for all parts. For different limits use [Geometry](../components/geometry.md) in Grasshopper.
+- **Rotations** and **PartGrain** are one value for all parts. For different ones use [Geometry](../components/geometry.md) in Grasshopper.
 - Sheets on the layer `opennest_rest` are used once and before the others, also with **Fit** OneSheet.
+- **Grain** does not count for parts taken from solids or laid flat by **Unroll**: their direction is not known. The command line says so.
 - Open curves, text and points that lie in no part are counted in the command line and stay selected.
 - Parts without room for a label are listed in the command line.
 

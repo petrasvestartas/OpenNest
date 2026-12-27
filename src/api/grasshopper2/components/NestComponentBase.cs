@@ -34,6 +34,7 @@ namespace opennest_gh2.components
 
         private volatile RunState _state;
         private volatile string _progress;
+        private string _kerf;       // room made for the kerf of the last solve
         private CancellationTokenSource _cancel;
         private bool _discard;              // Run was switched off during the solve
         private bool _ranBefore;            // Run was true the last time
@@ -214,6 +215,7 @@ namespace opennest_gh2.components
             var inputs = new Inputs { Geometry = parts.Count == 1 ? parts[0] : nest_geo.Merge(parts) };
             if (Choice(options, "batch") != 0) inputs.Batches = OpenNestCore.NestJob.BatchRanges(parts, out inputs.Batch, out inputs.Local);
             if (inputs.Batches < 2) { inputs.Batches = 0; inputs.Batch = inputs.Local = null; }
+            _kerf = nest_geo_util.room_for_kerf(parts, inputs.Geometry, Number(options, "kerf"));
             inputs.Sheets = nest_sheets.for_nest(sheets, parts, inputs.Batches, NestOptionCatalog.Strict(options));
             string note = nest_lib.NestMessages.Branches(inputs.Batches, sheets.Count, inputs.Geometry.by_thickness);
             if (note != null) access.AddWarning("Branches", note);
@@ -293,6 +295,7 @@ namespace opennest_gh2.components
         {
             if (_failure != null) access.AddError("Nest failed", nest_lib.NestMessages.Failure(_failure));
             if (_state == RunState.Solving) access.AddRemark("Nesting", _progress);
+            if (_kerf != null) access.AddRemark("Kerf", _kerf);
             if (_layout == null) return;
             if (_layout.LeftOut != null) access.AddWarning("Parts left out", _layout.LeftOut);
             access.SetTwig(0, _layout.Sheets);
@@ -306,6 +309,7 @@ namespace opennest_gh2.components
 
         private void Clear()
         {
+            _kerf = null;
             _layout = null;
             _failure = null;
             _preview.Stop();

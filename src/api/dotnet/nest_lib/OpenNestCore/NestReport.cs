@@ -123,7 +123,7 @@ namespace OpenNestCore
 
         private static double Percent(CoreNative.SheetReport s) => s.area > 0 ? 100 * s.part_area / s.area : 0;
 
-        private static double[] Points(Curve curve, double tolerance)
+        internal static double[] Points(Curve curve, double tolerance)
         {
             var points = CutLines.Points(curve, tolerance).ToList();
             return CoreGeometry.FlattenXY(points, points.Count);

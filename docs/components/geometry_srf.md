@@ -15,6 +15,8 @@ Prepares planar surfaces as parts. Holes come from the surface.
 | **Offset** | Number | item | Each part grows by this value (model units), so the gap between two parts is **twice** this value. 0 = parts may touch. See [Clearance](sheets_and_clearance.md#clearance). _Default: 0._ |
 | **Rotations** | Integer | list | [Rotation limit](#rotation-limits-per-group): one value, or one per part. Empty or 0 = no limit, 1 = as drawn, 2 = half turns, 4 = quarter turns, N = steps of 360/N degrees. |
 | **Attributes** | Geometry | tree | Drawings, points or text that move with a part: branch i belongs to surface i. Use + for more inputs. |
+| **Grain** | Number | list | Direction of the [grain](sheets_and_clearance.md#grain) in the drawing, in degrees from X, counter-clockwise: one value, or one per part. Empty = no grain, the part turns as **Rotations** allows. |
+| **Not Opposite** | Boolean | item | True = the grain points the same way on every part, for patterns with a top and a bottom. False = half turns are allowed. _Default: false._ |
 
 ## Outputs
 

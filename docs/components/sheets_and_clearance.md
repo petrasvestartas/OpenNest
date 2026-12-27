@@ -10,6 +10,33 @@ For a gap `G` and an edge distance `E`: **Offset** `G / 2` on Geometry, **Offset
 
 **Spacing** on [OpenNest1](opennest1.md) is the gap itself, also to the edge.
 
+## Kerf
+
+<figure class="shot" markdown>
+[![Drawing of a nest: black parts, the cut in white, the tool path in pink in the middle of the cut](img/kerf_grain/kerf.webp)](img/kerf_grain/kerf.webp){ target=_blank }
+<figcaption>Drawing</figcaption>
+</figure>
+
+**Kerf** is the full width of the cut, an option of every solver. It keeps that room between the parts, also with **Offset** 0.
+
+- [Cut Lines](cut_lines.md) with the same **Kerf** gives the tool path. The laser software must not compensate a second time: set its kerf offset to 0.
+- A larger gap wins: with **Offset** 5 and **Kerf** 3 the gap stays 10.
+
+## Grain
+
+<figure class="shot" markdown>
+[![Drawing: four parts as drawn with lines along their grain, and nested with all lines along the sheet](img/kerf_grain/grain.webp)](img/kerf_grain/grain.webp){ target=_blank }
+<figcaption>Drawing</figcaption>
+</figure>
+
+**Grain** on [Geometry](geometry.md) is the direction of the part as drawn, **Sheet Grain** on [Sheets](sheets.md) that of the sheet. The solver lays them along each other, either way round.
+
+- 0 is a direction too: along X. A part without a grain leaves the input empty.
+- **Not Opposite** forbids half turns. It needs more material, most for triangles and L shapes.
+- For a part with a grain the **Rotations** option of the solver does not count, its own **Rotations** does.
+- Sheets of one nest may differ by 90 degrees only. A part without a grain that may not make quarter turns is then refused; the message names it.
+- [Geometry (Solids)](geometry_solids.md) and [Prepare](prepare.md) have no Grain. They lay the long side of a solid along X: their own input **Rotations** 2 keeps it there, for sheets with their grain along X.
+
 ## Holes in parts
 
 **Element Holes** on the solver: **Off** = holes stay empty, **Fill** = small parts may go in (default), **Fill First** = holes first (OpenNestCollision only).

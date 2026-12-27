@@ -16,11 +16,12 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 ## Settings
 
 - `spacing`: distance between parts. Laser: cut width plus a little, often 1 to 3 mm. Router: tool diameter plus 1 to 2 mm. 0 lets parts touch.
+- `kerf`: full width of the cut, or the tool diameter. The spacing is at least the kerf and the margin at least half of it.
 - `sheet_margin`: distance to the sheet edge. Empty = same as spacing. A sheet that is too small for it is not used, and `notes` says so.
-- `rotations`: 0 = free, 1 = never turned (wood grain, brushed metal, printed film), 2 = 0 and 180 degrees, 4 = quarter turns. The limit holds
+- `rotations`: 0 = free, 1 = never turned, 2 = 0 and 180 degrees, 4 = quarter turns. The limit holds
   exactly. A single part can have its own limit.
-- Grain: let the grain of the sheet run along its width (x). `turn` every part that is drawn the other way by 90 degrees, and set
-  `rotations` 2. Do not add sheet holes to force a direction.
+- Grain (wood, brushed metal, printed film): `grain` of a part, or `file_options.grain` for a whole file, is its direction in the drawing in degrees
+  from X. The part then lies with it along the `grain` of the sheet, 0 = along X. `not_opposite` for patterns with a top and a bottom.
 - `input_order`: `off` (default): the solver chooses the order. `loose`: parts are placed in the order given, all copies of one part together;
   a later part may still fill a gap on an earlier sheet. `strict`: a part that does not fit on the current sheet goes to the next sheet, and no
   later part goes back. Loose needs more material than off, strict the most. `nfp` and `constructive`.
@@ -33,11 +34,12 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 
 ## Cut shared edges once
 
-`cut_shared_once` with `spacing` 0: parts touch, and an edge of two parts is cut once. It saves the most with straight parts of similar
+`cut_shared_once` with `kerf`, or with `spacing` 0: an edge of two parts is cut once. It saves the most with straight parts of similar
 size, solver `nfp` and `rotations` 4; round parts save almost nothing. The answer says how much length and how many starts are saved.
 Use it only if the user agrees with this:
 
-- The cut width (kerf) cannot be compensated on a shared edge. Each of the two parts loses half of it. For exact sizes use a spacing.
+- With `kerf` the lines are the path of the tool, and parts keep the size they were drawn with: the kerf offset of the machine must be 0.
+  Without it each of the two parts loses half of the cut width on a shared edge.
 - A part can move once it is cut loose, and its neighbour is then cut wrong. Use tabs, or hold the sheet down.
 
 The `.dxf` and `.svg` have all cuts on layer `CUT_LINES`, every line once. Write a `.json` as well: it has the single parts for `validate_layout`.
@@ -65,3 +67,5 @@ One unit per job: `units`, or the unit of the file. A file in another unit is co
 ## Before cutting
 
 `check` is made without the solver. Do not cut a layout whose `check.ok` is false. Arcs become short lines; the spacing takes that into account.
+`before_cutting` names what would go wrong with a tool as wide as `kerf`: edges it cannot reach, material left in sharp corners, engravings outside
+their part. `must_change` findings come first. Tell the user all of them, and its `summary`: it looks at the geometry, not at clamps, speeds or the machine.

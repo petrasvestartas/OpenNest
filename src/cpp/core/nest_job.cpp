@@ -145,12 +145,14 @@ int batch_ranges(int branch_count, const int* groups_per_branch, int* out_batch,
 }
 
 void NestJob::add_sheet(SheetEntry sheet) {
+    restore_given();
     if (sheet.set < 0) reject("Negative sheet set.");
     sheet_sets = std::max(sheet_sets, sheet.set + 1);
     sheets.push_back(std::move(sheet));
 }
 
 void NestJob::add_group(GroupEntry group) {
+    restore_given();
     if (group.batch < 0 || (!groups.empty() && group.batch < groups.back().batch)) reject("Batches must be added in order.");
     if (group.rings[0].empty()) reject("A part without outline.");
     batches = std::max(batches, group.batch + 1);
@@ -169,9 +171,13 @@ Point3 SearchInput::batch_move(int batch) const {
     if (sheet_sets == 0 || extra <= 0) return {0, 0, 0};
     Box all, own;
     bool any = false;
-    for (const SheetEntry& sheet : sheets) {
-        all.add(sheet.rings[0]);
-        if (sheet.set == sheet_sets - 1) { own.add(sheet.rings[0]); any = true; }
+    for (int s = 0; s < static_cast<int>(sheets.size()); s++) {
+        const std::vector<Point3> outline = outline_as_drawn(s);
+        all.add(outline);
+        if (sheets[s].set == sheet_sets - 1) {
+            own.add(outline);
+            any = true;
+        }
     }
     if (!any) return {0, 0, 0};
     const double width = own.hi.x - own.lo.x, gap = 0.03 * std::hypot(width, own.hi.y - own.lo.y) + 2 * sheet_edge;
@@ -534,7 +540,10 @@ int NestJob::live(int max_out, int* out_groups, on_placement* at) {
     int count = 0;
     for (const Instance& i : layout_now()) {
         if (i.sheet < 0) continue;
-        if (count < max_out) { out_groups[count] = i.group; at[count] = i.at; }
+        if (count < max_out) {
+            out_groups[count] = i.group;
+            at[count] = as_drawn(i, i.sheet);
+        }
         count++;
     }
     return count > max_out ? -count : count;
@@ -638,7 +647,7 @@ void NestJob::assemble() {
         std::vector<int> position(available, -1);
         const Point3 move = batch_move(b);
         for (int s = 0; s < available; s++) {
-            const Box box = box_of(sheets[own[s]].rings[0]);
+            const Box box = box_of(outline_as_drawn(own[s]));
             if (shown[s] || !(copied || sheets[own[s]].spare)) {
                 all_sheets.add({box.lo.x + move.x, box.lo.y + move.y, box.lo.z});
                 all_sheets.add({box.hi.x + move.x, box.hi.y + move.y, box.hi.z});
@@ -686,10 +695,11 @@ void NestJob::park_left_out() {
                                            moves[2 * k + 1], 0.0);
 }
 
-// The engines count angles in single precision. A part with a limit gets the multiple of its step that is meant.
+// The engines count angles in single precision. A part with a limit gets the multiple of its step that is meant. Then the
+// turns for a grain are put back.
 std::vector<Instance> NestJob::exact_result() const {
     std::vector<Instance> all = instances;
-    for (Instance& i : all) i = exact(i);
+    for (Instance& i : all) i = shown(exact(i));
     return all;
 }
 
@@ -1025,7 +1035,7 @@ void NestJob::build_constructive(int batch, const std::vector<int>& on, const st
         const std::vector<std::vector<Point3>> local = local_rings(group);
         for (size_t h = 0; h < (settings.use_holes ? local.size() : 1); h++) add_ring(local[h], owner, h > 0);
         a.quantities.push_back(copies[g]);
-        a.mirrors.push_back(settings.mirror ? 1 : 0);
+        a.mirrors.push_back(settings.mirror && !group.no_mirror ? 1 : 0);
         f.groups.insert(f.groups.end(), a.quantities.back(), g);
         // An empty list leaves the choice of the even steps to the engine.
         a.angle_starts.push_back(static_cast<int>(a.angles.size()));

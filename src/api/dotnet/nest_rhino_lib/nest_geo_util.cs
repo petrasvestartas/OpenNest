@@ -188,13 +188,20 @@ namespace nest_rhino_lib
             return geometry;
         }
 
+        // Room for the kerf in all parts, which `all` holds together. Call it before the sheets are counted. Null = nothing to tell.
+        public static string room_for_kerf(IEnumerable<nest_geo> batches, nest_geo all, double kerf)
+        {
+            foreach (nest_geo batch in batches) if (!ReferenceEquals(batch, all)) batch.room_for_kerf(kerf);
+            return all.room_for_kerf(kerf);
+        }
+
         // The signature of version 2.12, for plug-ins compiled against it.
         public static nest_geo guid_to_nest_geo(List<Guid[]> guids, string boundary_layer, List<int> copies, List<double> simplify_parameters)
             => guid_to_nest_geo(guids, boundary_layer, copies, simplify_parameters, null);
 
         public static nest_geo guid_to_nest_geo(List<Guid[]> guids, string boundary_layer = "outlines", List<int> copies = null, List<double> simplify_parameters = null, List<int> rotations = null)
         {
-            nest_geo nestGeo = new nest_geo();
+            nest_geo nestGeo = new nest_geo { input_branches = new List<int>() };
             List<int> nums = expand_copies(copies, guids.Count);
             // Per-part rotation overrides: one value per guid branch, a shorter list repeats (0 = inherit).
             List<int> rots = expand_rotations(rotations, guids.Count);
@@ -214,6 +221,7 @@ namespace nest_rhino_lib
                     nestGeo.indices.Add(num);
                     nestGeo.copies.Add(nums[i]);
                     nestGeo.rotations.Add(System.Math.Max(0, rots[i]));
+                    nestGeo.input_branches.Add(i);
                     string str = geometry.ObjectType.ToString();
                     if (RhinoDoc.ActiveDoc.Layers.FindIndex(attributes.LayerIndex).Name == boundary_layer)
                     {

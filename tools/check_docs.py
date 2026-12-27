@@ -23,6 +23,7 @@ import align_grasshopper  # noqa: E402
 import check_players  # noqa: E402
 import ghx_version  # noqa: E402
 import pack_grasshopper_examples  # noqa: E402
+from pack_examples import DATA  # noqa: E402
 
 DOCS = os.path.join(ROOT, "docs")
 errors = []
@@ -114,7 +115,7 @@ for lang, src in main.items():
             continue
         with zipfile.ZipFile(path) as z:
             for n in z.namelist():
-                if z.read(n) != read(os.path.join(base, slug if n == src else "_shared", n)):
+                if z.read(n) != read(os.path.join(base, slug if n == src else "../_data" if n in DATA.get(slug, []) else "_shared", n)):
                     errors.append(f"{rel(path)}: {n} is out of date, run tools/docs/pack_examples.py")
 
 # the package server refuses the whole release for one keyword with a space
@@ -124,6 +125,9 @@ for system in ("win", "mac"):
         keywords = re.findall(r"^- (.*)$", f.read().split("\nkeywords:")[1], re.M)
     errors += [f"{rel(path)}: keyword '{k}' may only have letters, numbers, - and _" for k in keywords if not re.fullmatch(r"(guid:)?[\w-]+", k, re.A)]
 
-errors += check_players.check()[0]
+faults, _, old_photos = check_players.check()
+errors += faults
+if old_photos:
+    print(check_players.note(old_photos))
 print("\n".join("ERROR  " + e for e in errors) or "docs check passed")
 sys.exit(bool(errors))

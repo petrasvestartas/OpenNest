@@ -76,8 +76,11 @@ nfp_nest: int on_nest_stage(on_nest* job, int* tidied)
 nfp_nest: int on_nest_verdict(on_nest* job, int* overlaps, int* demoted)
 nfp_nest: int on_nest_add_sheet_drawn(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz, int copies)
 nfp_nest: int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies, int rotations, int rank)
+nfp_nest: int on_nest_part_grain(on_nest* job, int part, double degrees, int one_way)
+nfp_nest: int on_nest_sheet_grain(on_nest* job, int sheet, double degrees)
 nfp_nest: int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* out_copy, int* out_sheet, on_placement* out_at)
 nfp_nest: int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_counts, int* out_ring_sizes, double* out_xyz, int* out_problem)
+nfp_nest: int on_nest_sheets_grain(on_nest* job, int max_out, double* out_degrees)
 nfp_nest: int on_nest_message(on_nest* job, int i, on_message* out)
 nfp_nest: int on_set_engines(const on_engines* engines)
 nfp_nest: double on_sheet_distance(double spacing, double margin)
@@ -126,6 +129,23 @@ nfp_nest: int on_unroll_faces(const on_unroll* unrolled, on_unroll_face* out)
 nfp_nest: int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int* out_kinds, int* out_faces, int* out_sizes, double* out_xy)
 nfp_nest: int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* out_xy)
 nfp_nest: int on_unroll_carried_all(const on_unroll* unrolled, int* out_sizes, double* out_xy)
+nfp_nest: int on_nest_cuts(on_nest* job, int* out_counts, on_cut_ring* out_rings, double* out_xyz)
+nfp_nest: int on_kerf_room(double kerf, double* spacing, double* margin, int max_out, char* out)
+nfp_nest: int on_kerf_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets, double kerf, int* out_states, int max_lines, int* out_sizes, int* out_sources, int* out_kinds, int max_points, double* out_xy, on_kerf_report* report)
+nfp_nest: on_check* on_check_create(double kerf, double tolerance, int first_number)
+nfp_nest: void on_check_destroy(on_check* check)
+nfp_nest: const char* on_check_error(on_check* check)
+nfp_nest: int on_check_add_sheet(on_check* check, int ring_count, const int* ring_sizes, const double* xy, double grain)
+nfp_nest: int on_check_add_part(on_check* check, int ring_count, const int* ring_sizes, const double* xy, int copies)
+nfp_nest: int on_check_part_name(on_check* check, int part, const char* name)
+nfp_nest: int on_check_part_grain(on_check* check, int part, double degrees, int one_way)
+nfp_nest: int on_check_part_marks(on_check* check, int part, int count, const int* sizes, const double* xy)
+nfp_nest: int on_check_part_above(on_check* check, int part, const double* above_xy, double thickness)
+nfp_nest: int on_check_place(on_check* check, int part, int sheet, const on_placement* at)
+nfp_nest: int on_check_lines(on_check* check, int count, const int* sizes, const double* xy)
+nfp_nest: int on_check_run(on_check* check)
+nfp_nest: int on_check_finding(on_check* check, int i, on_finding* out)
+nfp_nest: const char* on_check_summary(on_check* check)
 nest_physics: int np_nest(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
 nest_physics: int np_nest_warm_one(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_present, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
 nest_physics: int np_nest_multi(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_sheet, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, int flags, int legs, const char* checkpoint_path, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets, double* state_tx, double* state_ty, double* state_angle, int* state_sheet)
@@ -303,6 +323,7 @@ struct on_nest_options: int strip
 struct on_nest_options: int angle_count
 struct on_nest_options: const double* angles
 struct on_nest_options: int start_angles
+struct on_nest_options: double kerf
 struct on_message: int struct_size
 struct on_message: int code
 struct on_message: int number
@@ -385,6 +406,40 @@ struct on_unroll_face: double ruling_bend
 struct on_unroll_face: double closure
 struct on_unroll_face: double length_error
 struct on_unroll_face: double area_error
+struct on_cut_ring: int struct_size
+struct on_cut_ring: int part
+struct on_cut_ring: int copy
+struct on_cut_ring: int sheet
+struct on_cut_ring: int hole
+struct on_cut_ring: int points
+struct on_kerf_report: int struct_size
+struct on_kerf_report: int reserved
+struct on_kerf_report: double tolerance
+struct on_kerf_report: int lines
+struct on_kerf_report: int points
+struct on_kerf_report: double smallest_gap
+struct on_kerf_report: double gap_x
+struct on_kerf_report: double gap_y
+struct on_kerf_report: int gap_a
+struct on_kerf_report: int gap_b
+struct on_kerf_report: int gaps
+struct on_kerf_report: int cores
+struct on_finding: int struct_size
+struct on_finding: int kind
+struct on_finding: int level
+struct on_finding: int part
+struct on_finding: int copy
+struct on_finding: int other_part
+struct on_finding: int other_copy
+struct on_finding: int sheet
+struct on_finding: int ring
+struct on_finding: int edge
+struct on_finding: int count
+struct on_finding: int placed
+struct on_finding: double x
+struct on_finding: double y
+struct on_finding: double amount
+struct on_finding: const char* text
 struct NpParams: int num_rotations
 struct NpParams: double spacing
 struct NpParams: double simplify_tolerance

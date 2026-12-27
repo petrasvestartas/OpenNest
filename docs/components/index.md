@@ -37,6 +37,7 @@ Sheets and Geometry go into a solver, the solver gives the layout. Start with [O
 [![](../assets/icons/label.svg)Label](label.md)
 [![](../assets/icons/cut_lines.svg)Cut Lines](cut_lines.md)
 [![](../assets/icons/nest_report.svg)Nest Report](nest_report.md)
+[![](../assets/icons/check.svg)Check](check.md)
 [![](../assets/icons/transform_element_rhino.svg)Transform Object](transform_guid.md)
 
 </div>

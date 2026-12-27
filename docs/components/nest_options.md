@@ -31,6 +31,7 @@ below, and their wires are lost.
 | **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 | **Any Sheet Order** | Integer | 0 | 0 Off, 1 On. The largest sheets first are tried as well. |
 | **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. |
+| **Kerf** | Number | 0 | 0 to 1000. Full width of the cut. See [Kerf](sheets_and_clearance.md#kerf). |
 
 ### OpenNestCollision
 
@@ -46,6 +47,7 @@ below, and their wires are lost.
 | **Batch** | Integer | 1 | 0 Off, 1 On. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
 | **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. |
+| **Kerf** | Number | 0 | 0 to 1000. Full width of the cut. See [Kerf](sheets_and_clearance.md#kerf). |
 
 ### OpenNestConstructive
 
@@ -62,6 +64,7 @@ below, and their wires are lost.
 | **Sheet Font** | Text | `MecSoft_Font-1 1` | Font name and text size of the sheet numbers |
 | **Input Order** | Integer | 0 | 0 Off, 1 Loose, 2 Strict. Whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 | **Fewer Sheets** | Integer | 1 | 0 Off, 1 On. For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. |
+| **Kerf** | Number | 0 | 0 to 1000. Full width of the cut. See [Kerf](sheets_and_clearance.md#kerf). |
 
 ## Outputs
 
@@ -89,11 +92,11 @@ batch 0
 ```
 
 - **OpenNest2:** `num_of_rotations`, `placement_type`, `seed`, `mutation`, `population`, `all_rotations`,
-`element_holes`, `batch`, `font`, `input_order`, `any_sheet_order`, `fewer_sheets`.
+`element_holes`, `batch`, `font`, `input_order`, `any_sheet_order`, `fewer_sheets`, `kerf`.
 - **OpenNestCollision:** `num_of_rotations`, `seed`, `starts`, `element_holes`,
-`poles`, `compact`, `fit`, `batch`, `font`, `fewer_sheets`.
+`poles`, `compact`, `fit`, `batch`, `font`, `fewer_sheets`, `kerf`.
 - **OpenNestConstructive:** `num_of_rotations`, `extra_angles`, `layout_search`,
-`seed`, `threads`, `element_holes`, `mirror`, `batch`, `font`, `input_order`, `fewer_sheets`.
+`seed`, `threads`, `element_holes`, `mirror`, `batch`, `font`, `input_order`, `fewer_sheets`, `kerf`.
 
 The solver warns about lines it does not know.
 

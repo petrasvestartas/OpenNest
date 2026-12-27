@@ -13,6 +13,7 @@ Makes the sheets from planar surfaces. Their holes stay empty.
 | **Rows** | Number | list | Sheets per row; a list sets each row in turn. Empty = one row. |
 | **Count** | Number | list | Empty = as many as the parts need; the solver puts copies to the right. A number is a limit, for the material you have: **total** sheets, not copies of each; only the first value counts. _Default: empty._ |
 | **Offset** | Number | item | Distance the parts keep from the sheet edge and from its holes (model units). 0 = none. _Default: 0._ |
+| **Sheet Grain** | Number | item | Direction of the [grain](sheets_and_clearance.md#grain) of the sheets in the drawing, in degrees from X, counter-clockwise. Only counts for parts with a grain. _Default: 0._ |
 
 ## Outputs
 

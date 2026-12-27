@@ -28,11 +28,11 @@ namespace nest_rhino_lib
         }
 
         // The option Rotations: n = every part only turns by steps of 360 / n degrees, 0 = no limit. Returns the steps for the
-        // solver, free_steps without a limit.
+        // solver, free_steps without a limit. A part with a grain turns as its grain allows.
         public static int limit_rotations(nest_geo parts, int rotations, int free_steps, out bool limited)
         {
             limited = rotations > 0;
-            parts.rotations = parts.copies.Select(c => Math.Max(0, rotations)).ToList();
+            parts.rotations = parts.copies.Select((c, i) => i < parts.grains.Count && !double.IsNaN(parts.grains[i]) ? 0 : Math.Max(0, rotations)).ToList();
             return limited ? rotations : free_steps;
         }
 

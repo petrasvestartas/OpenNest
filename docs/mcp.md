@@ -94,7 +94,9 @@ uvx opennest-mcp --version
 | "I have 5 sheets of 2500 x 1250" | Not more than 5. Without a number: as many as needed |
 | "Use the left-over piece of 800 x 600 first" | Different sheets, in this order |
 | "Keep the clamp at ... free" | Areas without parts |
-| "The grain runs along the sheet and the sides" | Only half turns |
+| "The cut is 3 mm wide" | Room for the cut. With shared edges cut once, also the path of the tool |
+| "The grain runs along the sheet and the sides" | Parts along the grain, half turns allowed |
+| "The pattern has a top and a bottom" | No half turns |
 | "Do not turn the parts" | No rotation |
 | "Place them in the order 1, 2, 3" | [Fixed order](components/fixed_order.md) |
 | "Finish one sheet before the next, do not mix the order" | Strict order |
@@ -129,7 +131,7 @@ First free, then in the order 1 to 12.
 
 ### Cut shared edges once
 
-Shared edges are pink. Each part loses half of the cut width there, and loose parts can move. [More](components/cut_lines.md)
+Shared edges are pink. Each part loses half of the cut width there, unless you say how wide the cut is; the laser software must then not compensate a second time. Loose parts can move. [More](components/cut_lines.md)
 
 --8<-- "mcp_doors.html"
 
@@ -175,6 +177,8 @@ A component of the type `opennest` holds settings as JSON:
 | `units` | Unit, millimetres if missing |
 | `parts` | `guid` or `name`, `copies`, `rotations` (0 = free), `turn` in degrees |
 | `placements` | Result: `guid`, `part`, `copy`, `sheet`, `x`, `y`, `angle`. Counted from 0, from the lower left corner of the sheet |
+
+The grain of parts and sheets is only in the `.json`, not in the session file.
 
 ## Limits
 

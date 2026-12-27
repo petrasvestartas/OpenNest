@@ -31,7 +31,7 @@ RECTANGLE = {"copies": 3, "rings": [[(0, 0), (600, 0), (600, 400), (0, 400)]]}
 OFFCUT = {"copies": 1, "rings": [[(100, 50), (500, 50), (500, 250), (250, 250), (250, 450), (100, 450)]]}
 HOLED = {"copies": 4, "rings": [[(1000, 0), (1600, 0), (1600, 400), (1000, 400)], [(1500, 300), (1560, 300), (1560, 360), (1500, 360)]]}
 SETTINGS = {"seed": 7, "spacing": 0, "margin": 0, "rotations": 4, "order": 0, "use_holes": 1, "mirror": 0, "rounds": 200, "generations": 2,
-            "restarts": 3, "threads": 1, "layout_search": 0, "tidy": 1, "exact_fit": 1}
+            "restarts": 3, "threads": 1, "layout_search": 0, "tidy": 1, "exact_fit": 1, "kerf": 0}
 NAMES = ["NFP", "Collision", "Constructive"]
 TOL = 1e-9
 SMALL = {"copies": 1, "rings": [[(-200, 0), (-170, 0), (-170, 30), (-200, 30)]]}
@@ -44,14 +44,16 @@ def jobs(compas):
     kinds = [("rectangles", [RECTANGLE], {"spacing": 4, "margin": 6}), ("offcut and sheet hole", [OFFCUT, HOLED], {"spacing": 2, "margin": -1}),
              ("any angle", [RECTANGLE], {"rotations": 0, "seed": 3}), ("default angles", [RECTANGLE], {"rotations": -1}), ("empty holes", [RECTANGLE], {"use_holes": 0}),
              ("loose", [RECTANGLE], {"order": 1}), ("strict", [RECTANGLE], {"order": 2}), ("mirror", [RECTANGLE], {"mirror": 1}),
-             ("sheets as needed", [OFFCUT, RECTANGLE | {"copies": 0}, HOLED | {"copies": 0}], {})]
+             ("sheets as needed", [OFFCUT, RECTANGLE | {"copies": 0}, HOLED | {"copies": 0}], {}),
+             ("kerf", [OFFCUT, HOLED], {"spacing": 4, "margin": 0, "kerf": 2}), ("grain", [RECTANGLE | {"copies": 1}, HOLED | {"grain": 90}], {})]
+    grained = [parts[0] | {"rotations": 0, "grain": 90}, parts[1] | {"grain": 30, "not_opposite": True}, parts[2], parts[3] | {"rotations": 0, "grain": 0}]
     for solver in range(3):
         for name, sheets, changed in kinds:
             if solver and "spacing" not in changed:
                 changed = changed | {"tidy": 0}
             if solver == 1 and "order" in changed or solver != 2 and "mirror" in changed:
                 continue
-            yield {"name": name, "solver": solver, "set": SETTINGS | changed, "sheets": sheets, "parts": parts}
+            yield {"name": name, "solver": solver, "set": SETTINGS | changed, "sheets": sheets, "parts": grained if name == "grain" else parts}
     if not compas:      # compas_nest refuses the whole job
         for solver in range(3):
             yield {"name": "sheets too small", "solver": solver, "set": SETTINGS | {"spacing": 4, "margin": 20}, "sheets": [SMALL, RECTANGLE, BROKEN, RECTANGLE], "parts": parts}
@@ -62,12 +64,12 @@ def words(job):
     rings = lambda all: [len(all)] + [v for r in all for v in [len(r), *(c for p in r for c in p)]]
     s = job["set"]
     out = [job["solver"], *(s[k] for k in ("seed", "spacing", "margin", "rotations", "order", "use_holes", "mirror", "rounds", "generations",
-                                           "restarts", "threads", "layout_search", "tidy", "exact_fit")), len(job["sheets"])]
+                                           "restarts", "threads", "layout_search", "tidy", "exact_fit", "kerf")), len(job["sheets"])]
     for sheet in job["sheets"]:
-        out += [sheet["copies"], *rings(sheet["rings"])]
+        out += [sheet["copies"], sheet.get("grain", 0), *rings(sheet["rings"])]
     out.append(len(job["parts"]))
     for part in job["parts"]:
-        out += [part["copies"], part["rotations"], *rings(part["rings"])]
+        out += [part["copies"], part["rotations"], int("grain" in part), part.get("grain", 0), int(part.get("not_opposite", False)), *rings(part["rings"])]
     return " ".join(map(str, out))
 
 
@@ -127,22 +129,22 @@ def main():
             print(f"NOT RUN  MCP server: {answer['mcp_missing']}")
     for i, job in enumerate(all_jobs):
         first = layouts["C++"][i]
-        placed = sum(r[2] >= 0 for r in first)
+        placed = sum(r[0] >= 0 and r[2] >= 0 for r in first)
         faults, note = [], ""
         for name, all_ in layouts.items():
             if name == "compas_nest" and (job["set"]["spacing"] or job["solver"] == 1 and any(s["copies"] == 0 for s in job["sheets"])):
                 note += ", compas_nest places as many"
-                if (n := sum(r[2] >= 0 for r in all_[i])) != placed:
+                if (n := sum(r[0] >= 0 and r[2] >= 0 for r in all_[i])) != placed:
                     faults.append(f"compas_nest places {n}")
             elif text := difference(first, all_[i]):
                 faults.append(f"C++ and {name}: {text}")
             else:
                 note += (" = " if note else "") + name
         faults += [] if placed else ["nothing is placed"]
-        if job["name"] == "sheets too small" and any(r[2] in (0, 4) for r in first):
+        if job["name"] == "sheets too small" and any(r[0] >= 0 and r[2] in (0, 4) for r in first):
             faults.append("a part lies on a sheet that is too small")
         failed += bool(faults)
-        print(f"{'FAIL' if faults else 'ok  '}  {NAMES[job['solver']]:<13}{job['name']:<23}{note}: {placed} of {len(first)} placed",
+        print(f"{'FAIL' if faults else 'ok  '}  {NAMES[job['solver']]:<13}{job['name']:<23}{note}: {placed} of {sum(r[0] >= 0 for r in first)} placed",
               *faults, sep="\n      " if faults else "")
     return 1 if failed else 0
 

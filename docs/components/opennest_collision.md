@@ -60,6 +60,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Batch** | On | On: every Geometry branch gets its own sheets. Off: all together. See [Batches](sheets_and_clearance.md#batches). |
 | **Sheet Font** | `MecSoft_Font-1 1` | Font and size of the [sheet numbers](sheets_and_clearance.md#sheet-numbers). |
 | **Fewer Sheets** | On | On: for equal sheets that hold up to about 13 parts each, or 30 without waste, a search after the solve tries which parts share a sheet, turned to any angle. About 30 seconds more, at most 90. |
+| **Kerf** | 0 | Full width of the cut (model units). The parts keep at least this distance, and half of it from the sheet edge. See [Kerf](sheets_and_clearance.md#kerf). |
 
 ## Good to know
 

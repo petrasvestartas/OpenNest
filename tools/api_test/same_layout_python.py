@@ -21,7 +21,7 @@ def steps(job):
 def solver(job):
     from compas_nest import opennest, opennest_collision, opennest_constructive
     s, turns, order = job["set"], steps(job), ("off", "loose", "strict")[job["set"]["order"]]
-    common = {"spacing": s["spacing"], "sheet_spacing": max(s["margin"], s["spacing"] / 2) if s["margin"] >= 0 else None, "seed": s["seed"],
+    common = {"spacing": s["spacing"], "sheet_spacing": max(s["margin"], s["spacing"] / 2) if s["margin"] >= 0 else None, "seed": s["seed"], "kerf": s["kerf"],
               "tidy": bool(s["tidy"]), "exact_fit": bool(s["exact_fit"]), "verbose": False}
     if job["solver"] == 0:
         return opennest(generations=s["generations"], rotations=turns or 4, use_holes=bool(s["use_holes"]), smart_rotations=True,
@@ -35,13 +35,13 @@ def solver(job):
 
 
 def solve(job):
-    from compas_nest import nest_geo, nest_sheets
+    from compas_nest import check_cuts, nest_geo, nest_sheets
     geo, sheets = nest_geo(), nest_sheets()
     for sheet in job["sheets"]:
-        sheets.add_sheet(polyline(sheet["rings"][0]), holes=[polyline(r) for r in sheet["rings"][1:]], count=sheet["copies"])
+        sheets.add_sheet(polyline(sheet["rings"][0]), holes=[polyline(r) for r in sheet["rings"][1:]], count=sheet["copies"], grain=sheet.get("grain", 0))
     for part in job["parts"]:
         geo.add_part(polyline(part["rings"][0]), holes=[polyline(r) for r in part["rings"][1:]], copies=part["copies"],
-                     rotations=part["rotations"] or steps(job))
+                     rotations=part["rotations"] or (0 if "grain" in part else steps(job)), grain=part.get("grain"), not_opposite=part.get("not_opposite", False))
     result, rows, copies = solver(job).solve(geo, sheets), [], {}
     for p in result.placements:
         copy = copies[p["part_index"]] = copies.get(p["part_index"], -1) + 1
@@ -50,7 +50,8 @@ def solve(job):
             continue
         m = result.transformation(p).matrix
         rows.append([p["part_index"], copy, p["sheet_id"], m[0][0], m[0][1], m[1][0], m[1][1], m[0][3], m[1][3]])
-    return rows
+    found = check_cuts(result, kerf=3).findings
+    return [*rows, [-2, len(found), sum(f.level == 1 for f in found)]]
 
 
 def mcp(job, repeat):

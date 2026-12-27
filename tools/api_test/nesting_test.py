@@ -37,7 +37,11 @@ def check(layout):
     for p in layout["parts"]:
         expect(p["copy"] == count[p["part"]], "copies are not numbered in order")
         count[p["part"]] += 1
-        limit = LIMITS[p["part"]] or (layout["rotations"] if layout["rotations"] >= 0 else 0 if layout["solver"] == "Collision" else 4)
+        grain = {1: (30, 360), 2: (90, 180)}.get(p["part"]) if layout["name"] == "grain" else None
+        if grain and p["sheet"] >= 0:
+            off = (p["angle"] + grain[0] - 90) / grain[1]
+            expect(abs(off - round(off)) < 1e-6, f"part {p['part']} on sheet {p['sheet']} does not lie along the grain: {p['angle']:.4f} degrees")
+        limit = 0 if grain else LIMITS[p["part"]] or (layout["rotations"] if layout["rotations"] >= 0 else 0 if layout["solver"] == "Collision" else 4)
         turns = p["angle"] * limit / 360
         expect(not limit or abs(turns - round(turns)) < 1e-6, f"part {p['part']} is turned by {p['angle']:.4f} degrees, limit {limit}")
         expect(not p["mirrored"] or layout["name"] == "mirror", "a part is mirrored")
@@ -48,7 +52,10 @@ def check(layout):
     expect(count == COPIES, f"copies {count}")
     expect(layout["placed"] == sum(map(len, on.values())) == sum(COPIES), f"{layout['placed']} of {sum(COPIES)} placed")
     expect(layout["used"] == len(on) and layout["overlaps"] == 0, "sheets used or overlaps")
-    margin = max(layout["margin"], layout["spacing"] / 2) if layout["margin"] >= 0 else layout["spacing"]
+    asked, kerf = layout["spacing"], layout["kerf"]
+    layout["spacing"] = max(asked, kerf)
+    expect(any("spacing is" in m for m in layout["messages"]) == (asked < kerf), f"messages {layout['messages']}")
+    margin = max(asked, kerf / 2) if kerf else max(layout["margin"], layout["spacing"] / 2) if layout["margin"] >= 0 else layout["spacing"]
     for s, placed in on.items():
         room = sheets[s]
         for p, shape in placed:
@@ -68,13 +75,22 @@ def check(layout):
         lines = [LineString(ring(line)) for line in layout["cut"][s]]
         cut = unary_union(lines)
         for p, shape in placed:
+            if kerf:
+                expect(abs(shape.distance(cut) - kerf / 2) < 1e-2 * kerf, f"the tool is {shape.distance(cut):.4f} from part {p['part']}, not half of {kerf}")
+                continue
             open_part = shape.boundary.difference(cut.buffer(0.1)).difference(room.boundary.buffer(0.1))
             expect(open_part.length < 0.5, f"{open_part.length:.2f} of part {p['part']} is not cut")
         expect(sum(x.length for x in lines) < cut.length + 0.5, f"lines of sheet {s} are cut twice")
+    if kerf and layout["spacing"] > kerf:       # no shared lines: the report has the length of the tool path
+        whole = sum(LineString(ring(line)).length for lines in layout["cut"] for line in lines)
+        expect(abs(whole - layout["cut_length"]) < 1e-3 * whole, f"cut length {layout['cut_length']} in the report, the lines have {whole}")
     expect(all(not rest for s, rest in enumerate(layout["rests"]) if s not in on), "a rest of an unused sheet")
     expect(layout["on_sheet"] == [len(on.get(s, [])) for s in range(len(sheets))], "parts per sheet in the report")
     expect(abs(layout["part_area"] - sum(x.area for v in on.values() for _, x in v)) < 1, "area in the report")
     expect("Plätte" in layout["csv"], "names in the report")
+    wrong = [f["text"] for f in layout["check"] if f["kind"] != "Corner"]
+    expect(not wrong, f"Check finds {wrong[:3]}")
+    expect("Nothing found in: parts that overlap" in layout["checked_text"] and "machine" in layout["checked_text"], f"Check says {layout['checked_text']}")
     if layout["order"] == 2:
         numbers = [p["sheet"] for p in layout["parts"]]
         expect(numbers == sorted(numbers), f"strict order goes back: {numbers}")

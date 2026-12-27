@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <vector>
 
 // Cutting lines for parts that touch: every piece of line once, joined to as few polylines as possible.
@@ -18,6 +19,9 @@ struct CutReport {
     int starts_before = 0;
     std::vector<int> shared;   // pieces that two or more edges have in common: pairs of input points
 };
+
+// The tolerance of parts of this size (bounding-box diagonal) with coordinates up to `far`.
+inline double tolerance_for(double size, double far) { return std::max(std::min(std::max(1e-4 * size, 3e-5), 2e-3 * size), 1e-13 * far); }
 
 // kinds and sheets may be null: all closed parts, all on one sheet or on the sheet outline around them.
 // A tolerance of 0 or less picks cut_tolerance.

@@ -39,6 +39,7 @@ namespace opennest_2
             pManager[4].Optional = true;
             pManager.AddCurveParameter(OFFCUTS, OFFCUTS, OFFCUTS_HELP, GH_ParamAccess.tree);
             pManager[5].Optional = true;
+            GrainInputs.AddSheet(this);
 
         }
 
@@ -132,6 +133,8 @@ namespace opennest_2
                 : counted ? new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies)
                 : nest_rhino_lib.nest_sheets.as_many_as_needed(plines_list, gap_xy, row_count);
             if (plines_list.Count > 0) nest_sheets.put_offcuts_first(offcuts, gap_xy.Count > 0 ? gap_xy[0] : 0);
+
+            SavedInputs.Get(this, DA, GrainInputs.SHEET_GRAIN, ref nest_sheets.grain);
 
             // Convert array of arrays to a GH_Structure
             Grasshopper.Kernel.Data.GH_Structure<GH_Curve> output_curves = new Grasshopper.Kernel.Data.GH_Structure<GH_Curve>();

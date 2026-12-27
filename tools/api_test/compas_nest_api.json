@@ -33,7 +33,8 @@
    "thin_outlines": "False",
    "attempts": "0",
    "any_sheet_order": "False",
-   "fewer_sheets": "True"
+   "fewer_sheets": "True",
+   "kerf": "0.0"
   },
   "opennest_collision": {
    "iterations": "4000",
@@ -53,7 +54,8 @@
    "n_threads": "0",
    "tidy": "True",
    "exact_fit": "True",
-   "fewer_sheets": "True"
+   "fewer_sheets": "True",
+   "kerf": "0.0"
   },
   "opennest_constructive": {
    "time_budget_secs": "None",
@@ -74,7 +76,8 @@
    "input_order": "False",
    "exact_fit": "True",
    "use_holes": "True",
-   "fewer_sheets": "True"
+   "fewer_sheets": "True",
+   "kerf": "0.0"
   }
  },
  "fields": {

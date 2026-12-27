@@ -26,6 +26,8 @@ namespace OpenNestCore
     {
         private readonly CoreNative.JobHandle handle = CoreNative.on_nest_create();
 
+        private int _sheets, _groups;             // added so far
+
         // Groups of the branches get a batch and a position within it; branches without groups are skipped. Returns
         // the number of batches, or 0 when all parts belong into one nest.
         public static int BatchRanges(List<nest_geo> branches, out int[] batch, out int[] local)
@@ -52,6 +54,8 @@ namespace OpenNestCore
                 double[] xyz = Rings(usable[s], out sizes);
                 Require(sheets.is_spare(s) ? CoreNative.on_nest_add_spare_sheet(handle, set, sizes.Length, sizes, xyz)
                                            : CoreNative.on_nest_add_sheet(handle, set, sizes.Length, sizes, xyz));
+                if (sheets.grain_of(s) != 0) Require(CoreNative.on_nest_sheet_grain(handle, _sheets, sheets.grain_of(s)));
+                _sheets++;
             }
         }
 
@@ -60,6 +64,7 @@ namespace OpenNestCore
         public void AddGroups(nest_geo geo, int[] batch, IList<int> ranks)
         {
             if (geo.by_thickness) Require(CoreNative.on_nest_batch_rows(handle, 1));
+            if (ranks == null && geo.has_grain) ranks = geo.numbers();        // a part without an angle is named by its number
             for (int g = 0; g < geo.boundary_sorted.Count; g++)
             {
                 var outline = new Polyline[geo.boundary_sorted[g].Count];
@@ -72,6 +77,9 @@ namespace OpenNestCore
                 int rank = ranks != null ? ranks[g] : geo.boundary_sorted[g][0].Item1;
                 Require(CoreNative.on_nest_add_group(handle, batch != null ? batch[g] : 0, sizes.Length, sizes, xyz, copies,
                                                      rotations, rank));
+                if (item >= 0 && item < geo.grains.Count && !double.IsNaN(geo.grains[item]))
+                    Require(CoreNative.on_nest_part_grain(handle, _groups, geo.grains[item], geo.not_opposite[item] ? 1 : 0));
+                _groups++;
             }
         }
 
@@ -198,6 +206,9 @@ namespace OpenNestCore
             if (!move.IsZero) moved.Transform(Transform.Translation(move));
             return moved;
         }
+
+        // What the core says about the last Solve, one sentence each. code: only messages of this kind, 0 = all.
+        public List<string> Messages(int code) { return CoreNative.Messages(handle, code); }
 
         public double Fitness { get { return CoreNative.on_nest_fitness(handle); } }
 

@@ -33,6 +33,7 @@ namespace opennest_2
             pManager[2].Optional = true;
             pManager[3].Optional = true;
             pManager[4].Optional = true;
+            GrainInputs.AddSheet(this);
             
 
         }
@@ -113,6 +114,8 @@ namespace opennest_2
             nest_rhino_lib.nest_sheets nest_sheets = count.Count > 0
                 ? new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)count[0])
                 : nest_rhino_lib.nest_sheets.as_many_as_needed(plines_list, gap_xy, row_count, true);
+
+            SavedInputs.Get(this, DA, GrainInputs.SHEET_GRAIN, ref nest_sheets.grain);
 
             // Convert array of arrays to a GH_Structure. Surfaces is LIST access, so GH runs this once per input
             // BRANCH; key the curves by the current iteration (= branch) so a 10-branch input with Count=3 comes

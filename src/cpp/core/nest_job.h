@@ -2,6 +2,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -31,8 +32,15 @@ struct Rings {
     std::vector<std::vector<Point3>> rings;   // as given; the last point may repeat the first one
 };
 
-struct SheetEntry : Rings { int set; bool spare = false; };   // spare: only in the result when it holds parts
-struct GroupEntry : Rings { int batch, copies, rotations, rank; };
+// spare: only in the result when it holds parts. Grain in degrees; turn: by how much the solvers get it turned for that, and about which
+// point, see nest_grain.cpp
+struct SheetEntry : Rings { int set; bool spare = false; double grain = 0, turn = 0; Point3 about{0, 0, 0}; };
+struct GroupEntry : Rings {
+    int batch, copies, rotations, rank;
+    double grain = std::numeric_limits<double>::quiet_NaN(), turn = 0;
+    Point3 about{0, 0, 0};
+    bool one_way = false, no_mirror = false;
+};
 
 struct Instance { int group, sheet; on_placement at; };
 
@@ -102,6 +110,10 @@ struct SearchInput {
     Point3 batch_move(int batch) const;
     // The sheets of the parts are numbered as in the batch, the places are those of the result.
     LayoutValue value(int batch, const std::vector<Instance>& parts) const;
+    // nest_grain.cpp
+    static void turn_rings(Rings& shape, double degrees, const Point3& about);
+    on_placement as_drawn(const Instance& i, int number) const;   // the turns put back; number: of the sheet within the batch, or -1
+    std::vector<Point3> outline_as_drawn(int sheet) const;        // of sheets[sheet], turned back
 };
 
 class NestJob : private SearchInput {
@@ -111,6 +123,7 @@ public:
     using SearchInput::engine_own;
     using SearchInput::EngineSettings;
     NestJob() = default;
+    Point3 move_of_batch(int batch) { std::lock_guard<std::mutex> lock(live_mutex); return batch_move(batch); }     // also beside a solve
     void add_sheet(SheetEntry sheet);
     void add_group(GroupEntry group);
 
@@ -123,6 +136,9 @@ public:
     // sheet, of the part. copies of a sheet: 0 = as many as needed.
     int add_drawn_sheet(SheetEntry sheet, int copies);
     int add_drawn_part(GroupEntry part);
+    // Degrees in the drawing. A part without a grain (NaN, as at the start) turns as it may; one_way: the grain has a direction.
+    void set_part_grain(int part, double degrees, bool one_way);
+    void set_sheet_grain(int sheet, double degrees);
     bool drawn() const { return !drawn_sheets.empty() || !drawn_parts.empty(); }
     struct DrawnResult { std::vector<Instance> parts; std::vector<SheetEntry> sheets; };    // sheet of a part: its place in `sheets`
     DrawnResult drawn_result() const;
@@ -136,6 +152,9 @@ public:
     bool clock_ended = false;                             // the clock ended a search after the solve, not the work,
     bool engine_busy = false;                             // because another solve used Collision
     bool time_given = false;                              // by the user, for the last solve()
+    // Lines to cut of the last solve(), in world coordinates: the outlines as placed, or with a kerf the middle of the tool.
+    struct CutRing { int part, copy, sheet; bool hole; std::vector<Point3> points; };
+    const std::vector<CutRing>& lines_to_cut() { if (cuts.empty()) make_cuts(); return cuts; }
 
     // Several attempts, see plan_attempts. seconds > 0: they all end after that time.
     int  solve_nfp(const on_nfp_settings& settings, bool any_sheet_order = false, double seconds = 0.0);
@@ -206,6 +225,14 @@ private:
     bool regroup_batch(SolvePlan& plan, BatchRun& run);
     void begin_batch(int batch);
     void use_drawn(const on_nest_options& options);       // makes sheets and groups of the drawn ones
+    // nest_grain.cpp. Gives these sheets and parts their turns and the parts their rotations; turns: steps of the others, 0 = any,
+    // angles: or the only ones they may have, in radians. by_rank: how an error calls a part.
+    static void turn_to_grain(std::vector<SheetEntry>& to, std::vector<GroupEntry>& parts, int turns, const std::vector<double>& angles, bool by_rank);
+    void turn_given(int turns);                           // the same for sheets and groups that are not as drawn. They stay turned until
+    void restore_given();                                 // the next solve() or change, for the result
+    bool has_grain() const;
+    Instance shown(Instance i) const;                     // an entry of `instances` with its turns put back
+    void check_grain();                                   // writes a message for parts that do not follow it
     void tell();                                          // writes the messages
     std::vector<Instance> nfp_layout() const;             // the best one of the NFP solve that runs, live_mutex locked
     std::vector<Instance> layout_now();                   // of all batches so far, live_mutex locked
@@ -214,6 +241,8 @@ private:
     // The search of fewer_or_same for these options; false when they leave no room for it.
     bool few_parts_settings(const on_nest_options& options, FewPartsSettings& settings) const;
     void finish(const on_nest_options& options, int rotations);     // the tidy finish
+    on_nest_options with_kerf(const on_nest_options& options);    // nest_kerf.cpp: spacing and margin with room for the tool,
+    void make_cuts();                                             // then the lines to cut. Both write kerf_messages
     void run_collision(int batch, const on_nest_options& options);
     // go_on: the layout of the last run of the engine, in its own order; with one in it the engine goes on from it.
     void run_constructive(int batch, const on_nest_options& options, std::vector<NcPlacement>* go_on = nullptr);
@@ -255,6 +284,11 @@ private:
 
     std::vector<SheetEntry> drawn_sheets, all_sheets;     // as given, then with copies in their places; spare: as many as needed
     std::vector<GroupEntry> drawn_parts;
+    std::vector<SheetEntry> given_sheets;                 // while turn_given holds: as they were
+    std::vector<GroupEntry> given_groups;
+    double kerf = 0;
+    std::vector<CutRing> cuts;
+    std::vector<Message> kerf_messages;
     std::vector<int> sheet_numbers;                       // place in all_sheets, of every sheet the solvers get
 
     std::vector<Instance> instances;

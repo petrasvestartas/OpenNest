@@ -7,6 +7,7 @@ The first line on stdin is the job as JSON. After that, the line `cancel` asks f
 closed stdin (the server is gone) ends the process. The answer is one line of JSON on the original stdout.
 """
 
+import inspect
 import json
 import os
 import sys
@@ -52,6 +53,9 @@ def run(data: dict, stop: threading.Event) -> dict:
     from compas_nest import nest_geo
     from compas_nest import nest_sheets
 
+    if _has_kerf_or_grain(data) and "grain" not in inspect.signature(nest_geo.add_part).parameters:
+        raise ValueError("kerf and grain need a newer compas_nest")
+
     def polyline(ring: list) -> Polyline:
         return Polyline([[x, y, 0.0] for x, y in [*ring, ring[0]]])
 
@@ -60,7 +64,7 @@ def run(data: dict, stop: threading.Event) -> dict:
 
         out = []
         for rings in data["rings"]:  # sheet by sheet, all of them start at (0, 0)
-            cut = cut_lines([polyline(r) for r in rings], tolerance=data["tolerance"])
+            cut = cut_lines([polyline(r) for r in rings], tolerance=data["tolerance"], **({"kerf": data["kerf"]} if data.get("kerf") else {}))
             out.append(
                 {
                     "lines": [[[p.x, p.y] for p in line.points] for line in cut.polylines],
@@ -73,10 +77,15 @@ def run(data: dict, stop: threading.Event) -> dict:
     if data["solver"] == "labels":
         return _labels(data, polyline)
 
+    if data["solver"] == "check_cuts":
+        return _check_cuts(data, polyline)
+
     geo = nest_geo()
     for p in data["parts"]:
-        geo.add_part(polyline(p["outline"]), holes=[polyline(h) for h in p["holes"]], copies=p["copies"], rotations=p["rotations"])
+        grain = {"grain": p["grain"], "not_opposite": p["not_opposite"]} if p.get("grain") is not None else {}
+        geo.add_part(polyline(p["outline"]), holes=[polyline(h) for h in p["holes"]], copies=p["copies"], rotations=p["rotations"], **grain)
 
+    told: list[str] = []
     if data["solver"] == "pack":
         from compas_nest import pack
 
@@ -84,17 +93,26 @@ def run(data: dict, stop: threading.Event) -> dict:
     else:
         sheets = nest_sheets()
         for s in data["sheets"]:
-            sheets.add_sheet(polyline(s["outline"]), holes=[polyline(h) for h in s["holes"]], count=s["count"])
+            sheets.add_sheet(polyline(s["outline"]), holes=[polyline(h) for h in s["holes"]], count=s["count"], **({"grain": s["grain"]} if s.get("grain") else {}))
         handle = _solver(data).start(geo, sheets)
         while handle.is_running():
             if stop.is_set():
                 handle.cancel()
             time.sleep(0.02)
         result = handle.wait()
+        if hasattr(handle._job, "messages"):  # kerf: 6 holes, 7 notches; 9 grain. The rest is in the answer already
+            told = [text for code, text in handle._job.messages() if code in (6, 7, 9)]
     return {
         "placements": [[p["part_index"], p["sheet_id"], p["tx"], p["ty"], p["angle"]] for p in result.placements],
         "overlaps": result.overlaps or 0,
+        "notes": told,
     }
+
+
+def _has_kerf_or_grain(data: dict) -> bool:
+    if data["solver"] == "check_cuts":  # says itself when it is not there
+        return False
+    return bool(data.get("kerf") or any(p.get("grain") is not None for p in data.get("parts", [])) or any(s.get("grain") for s in data.get("sheets", [])))
 
 
 def _labels(data: dict, polyline: Callable) -> dict:
@@ -145,6 +163,44 @@ def _labels(data: dict, polyline: Callable) -> dict:
     }
 
 
+def _check_cuts(data: dict, polyline: Callable) -> dict:
+    """What would go wrong when the nest is cut. The sheets are laid side by side, all of them start at (0, 0)."""
+    from compas.geometry import Polyline
+    from compas_nest import nest_geo
+    from compas_nest import nest_result
+    from compas_nest import nest_sheets
+
+    try:
+        from compas_nest import check_cuts
+    except ImportError:  # an older compas_nest
+        return {"findings": None, "summary": ""}
+
+    def open_line(points: list, dx: float = 0.0) -> Polyline:
+        return Polyline([[x + dx, y, 0.0] for x, y in points])
+
+    geo, sheets, origins, right = nest_geo(), nest_sheets(), [], 0.0
+    for p in data["parts"]:
+        marks = [open_line(m) for m in p["marks"]]
+        grain = {"grain": p["grain"], "not_opposite": p["not_opposite"]} if p["grain"] is not None else {}
+        geo.add_part(polyline(p["outline"]), holes=[polyline(h) for h in p["holes"]], copies=p["copies"], attributes=marks, **grain)
+    for s in data["sheets"]:
+        origins.append((right, 0.0))
+        rings = [polyline([(x + right, y) for x, y in r]) for r in (s["outline"], *s["holes"])]
+        sheets.add_sheet(rings[0], holes=rings[1:], **({"grain": s["grain"]} if s["grain"] else {}))
+        right += 1.1 * max(x for x, _ in s["outline"])
+    placements = [{"part_index": part, "sheet_id": sheet, "tx": x, "ty": y, "angle": angle} for part, sheet, x, y, angle in data["placements"]]
+    lines = [open_line(points, origins[sheet][0]) for sheet, points in data["lines"]]
+    result = nest_result(placements, geo, origins, len(origins), sheets=sheets)
+    check = check_cuts(result, kerf=data["kerf"], lines=lines or None, names=data["names"], first_number=1)
+    keys = ("kind", "level", "part_index", "copy_index", "other_part", "other_copy", "sheet_id", "ring", "edge", "count", "placed", "amount", "text")
+    return {
+        "findings": [
+            {key: getattr(f, key) for key in keys} | {"x": f.point.x - (origins[f.sheet_id][0] if f.placed and f.sheet_id >= 0 else 0.0), "y": f.point.y} for f in check.findings
+        ],
+        "summary": check.summary,
+    }
+
+
 def _solver(data: dict):  # noqa: ANN202 - one of three classes
     common = {
         "spacing": data["spacing"],
@@ -155,6 +211,8 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
     }
     if data.get("seed") is not None:
         common["seed"] = data["seed"]
+    if data.get("kerf"):
+        common["kerf"] = data["kerf"]
     holes = data.get("use_holes", True)
     free = {"rotations": 0}  # parts without their own number; collision has any angle as default
     if data["solver"] == "nfp":

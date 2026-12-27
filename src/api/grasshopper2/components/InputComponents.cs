@@ -58,6 +58,7 @@ namespace opennest_gh2.components
             inputs.AddInteger("Copies", "C", "Total number of sheets, not copies of each, for limited material. Empty (default) = as many as the parts need.", Access.Tree, Requirement.MayBeMissing);
             inputs.AddNumber("Gap", "G", "Gap between arrayed sheets.", Access.Tree, Requirement.MayBeMissing).Set(0.1);
             inputs.AddNumber("Offset", "O", "Inward margin (0 = off).", Access.Tree, Requirement.MayBeMissing).Set(0.0);
+            inputs.AddNumber("Sheet Grain", "Sheet Grain", opennest_2.InputTexts.SHEET_GRAIN, Access.Tree, Requirement.MayBeMissing).Set(0.0);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
@@ -84,7 +85,7 @@ namespace opennest_gh2.components
         {
             var loops = SurfaceLoops(access).Where(l => l.Length > 0).ToList();
             SheetsComponent.SetSheets(access, loops, new List<int>(),
-                NestGh2Util.Number(access, 1), NestGh2Util.First(access, 2, 0.1), NestGh2Util.First(access, 3, 0.0));
+                NestGh2Util.Number(access, 1), NestGh2Util.First(access, 2, 0.1), NestGh2Util.First(access, 3, 0.0), NestGh2Util.First(access, 4, 0.0));
         }
     }
 

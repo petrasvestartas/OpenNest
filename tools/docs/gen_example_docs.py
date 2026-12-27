@@ -22,6 +22,7 @@ EXAMPLES = [
     ("11", "11_nest_3d",       "3D nesting",           "Pack triangle meshes into a box with the 3D engine `nest_spectral` (voxel grid, 24 orientations, clearance)."),
     ("12", "12_rotation_and_order", "Rotation limits and fixed order", "Give every part its own rotation limit, then nest the same parts twice with `nfp_nest_ex`: in the order the solver prefers and in the order you supply."),
     ("13", "13_cut_lines",     "Zero distance and common cut lines", "Nest parts without a gap, then turn them into cutting lines with `on_cut_lines`: a line that two parts share is cut only once."),
+    ("17", "17_timber_plates",   "Timber plates",          "An arch and a folding: the plates laid flat, nested, and back in their places."),
 ]
 
 # C# only, and shorter texts for the C# pages: the code says the rest.
@@ -47,6 +48,7 @@ CSHARP_TEXT = {
     "14_all_solvers": "The class `Nesting`: distance, holes, rotation limits and order, the same for all three solvers. No Rhino needed.",
     "15_exact_fit": "Parts that fill a sheet exactly. `Nesting` always does this; here it is the option `exactFit` of the C function.",
     "16_offcuts": "What is left of a sheet becomes the first sheet of the next job. With a report and cut lines.",
+    "17_timber_plates": "An arch and a folding: the plates laid flat, nested, and back in their places.",
 }
 
 # Extra sentence under the description, for pages that need one.
@@ -59,6 +61,13 @@ NOTES = {
                              "[Input order](../../components/sheets_and_clearance.md#input-order).",
     "13_cut_lines": "The function belongs to the shared core inside `nfp_nest`. What to know before you use it, for example about the kerf: "
                     "[Cut Lines](../../components/cut_lines.md).",
+    "17_timber_plates": "<figure class=\"shot pair\" markdown>\n"
+                      "[![Drawing: an arch of timber plates, 16 of them black](../img/timber_arch_model.webp)](../img/timber_arch_model.webp){ target=_blank }\n"
+                      "[![The nest that the example writes: 16 plates on two sheets](../img/timber_arch_nest.webp)](../img/timber_arch_nest.webp){ target=_blank }\n"
+                      "[![The nest that the example writes: 20 plates of the folding on two sheets](../img/timber_folding_nest.webp)](../img/timber_folding_nest.webp){ target=_blank }\n"
+                      "</figure>\n\n"
+                      "The edges are slanted by up to 58 degrees. Cut upright along the outline they are too large; a tool that leans needs more spacing.\n\n"
+                      "Research: IBOIS, EPFL ([Annen](https://www.epfl.ch/labs/ibois/techtransfers/ongoing-projects/annen-head-office/)).",
 }
 
 LANGS = {
@@ -68,7 +77,7 @@ LANGS = {
 
 def page(num, slug, title, desc, src_rel, fence, code):
     # one project for every OS (CMake/.NET build natively); the zip carries both run scripts.
-    note = f"{NOTES[slug]}\n\n" if slug in NOTES and fence != "csharp" else ""
+    note = f"{NOTES[slug]}\n\n" if slug in NOTES and (fence != "csharp" or slug == "17_timber_plates") else ""
     return (f"# {num} · {title}\n\n{desc}\n\n{note}"
             f"Project: [Download `{slug}.zip`](downloads/{slug}.zip) — Windows `run.bat`, macOS/Linux `./run.command`.\n\n"
             f"```{fence}\n{code.rstrip()}\n```\n")
@@ -77,7 +86,7 @@ def examples(lang):
     """The entries of one language, with its texts."""
     if lang != "csharp":
         return EXAMPLES
-    return [(num, slug, title, CSHARP_TEXT[slug]) for num, slug, title, _ in EXAMPLES + CSHARP_ONLY]
+    return [(num, slug, title, CSHARP_TEXT[slug]) for num, slug, title, _ in sorted(EXAMPLES + CSHARP_ONLY)]
 
 def main():
     for lang, (fname, fence) in LANGS.items():

@@ -35,5 +35,6 @@ next to it. In Rhino the class is in `opennest_2.gha` (namespace `OpenNestCore`)
 | 14 | [All solvers with one class](14_all_solvers.md) | The class `Nesting`: distance, holes, rotation limits and order, the same for all three solvers. No Rhino needed. |
 | 15 | [Exact fit](15_exact_fit.md) | Parts that fill a sheet exactly. `Nesting` always does this; here it is the option `exactFit` of the C function. |
 | 16 | [Offcuts, rest and report](16_offcuts.md) | What is left of a sheet becomes the first sheet of the next job. With a report and cut lines. |
+| 17 | [Timber plates](17_timber_plates.md) | An arch and a folding: the plates laid flat, nested, and back in their places. |
 
 Download an example and run `run.bat` or `./run.command`: the first run builds the solvers. You need the .NET 8 SDK, CMake 3.20, git and a C++20 compiler. All functions: [C API reference](../reference.md).

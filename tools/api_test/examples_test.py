@@ -15,6 +15,7 @@ SAYS = {
     "01_collision": "rc=0", "02_nfp": "placed 12/12", "04_offset": "placed 8/8", "08_text": "stroke(s)", "09_multi_sheet": "fit 3 group & fill  rc=0",
     "10_constructive": "placed 28/28", "11_nest_3d": "placed 20/20", "12_rotation_and_order": "strict", "13_cut_lines": "placed 14/14",
     "14_all_solvers": "Constructive: placed 29/29", "15_exact_fit": "exactFit 1: placed 4/4", "16_offcuts": "lines to cut on the rest",
+    "17_timber_plates": "back in the model to 0.000000 mm",
 }
 
 
@@ -30,6 +31,9 @@ def main():
         work.mkdir(parents=True, exist_ok=True)
         shutil.copy(example / "Program.cs", work)
         shutil.copy(shared, work)
+        for data in (ROOT / "examples/downloads/_data").iterdir():
+            if data.name in (example / "Program.cs").read_text(encoding="utf-8"):
+                shutil.copy(data, work)
         out = work / "bin/Release/net8.0"
         p = subprocess.run([net, "build", str(work / "example.csproj"), "-c", "Release", "-m:1", "-nodeReuse:false", "-p:UseSharedCompilation=false",
                             f"-p:OpenNest={ROOT}"], capture_output=True, text=True)
@@ -41,7 +45,7 @@ def main():
             comparison = Comparison(header, sizes, managed, False)
             comparison.run()
             faults += comparison.faults
-            p = subprocess.run([net, str(out / "example.dll")], capture_output=True, text=True, encoding="utf-8", timeout=300)
+            p = subprocess.run([net, str(out / "example.dll")], capture_output=True, text=True, encoding="utf-8", timeout=300, cwd=work)
             if p.returncode or SAYS.get(example.name, "") not in p.stdout or not p.stdout:
                 faults.append(f"ends with {p.returncode}\n{p.stdout[-1500:]}{p.stderr[-1500:]}")
         failed += bool(faults)

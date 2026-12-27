@@ -22,7 +22,7 @@ namespace opennest_gh2.components
         protected PartsComponent(IReader reader) : base(reader) { }
 
         private const int SIMPLIFY = 1, HULL = 2, COPIES = 3, OFFSET = 4, ROTATIONS = 5;
-        private const string KEEP_ORDER = "Keep Order", ATTRIBUTES = "Attributes";
+        private const string KEEP_ORDER = "Keep Order", ATTRIBUTES = "Attributes", GRAIN = "Grain", NOT_OPPOSITE = "Not Opposite";
 
         // By name: components saved before Keep Order existed do not have that input.
         private int IndexOfInput(string name) => Parameters.Inputs.ToList().FindIndex(p => p.Nomen.Name == name);
@@ -42,7 +42,14 @@ namespace opennest_gh2.components
                 Access.Tree, Requirement.MayBeMissing).Set(0);
             if (keepOrder)
                 inputs.AddBoolean(KEEP_ORDER, "K", "Order of the parts in the output when the outlines come as a flat list.\nTrue = the order you supply them in.\nFalse = largest part first (default).\nA data tree always keeps your order. The solver still chooses the order of placing; for that, see its Input Order option.", Access.Tree, Requirement.MayBeMissing).Set(false);
+            AddGrain(inputs);
             inputs.AddGeneric(ATTRIBUTES, "A", attributesInfo + " Use the +/- on the component to add more Attributes inputs.", Access.Tree, Requirement.MayBeMissing);
+        }
+
+        internal static void AddGrain(InputAdder inputs)
+        {
+            inputs.AddNumber(GRAIN, GRAIN, opennest_2.InputTexts.GRAIN_LIST, Access.Tree, Requirement.MayBeMissing);
+            inputs.AddBoolean(NOT_OPPOSITE, NOT_OPPOSITE, opennest_2.InputTexts.NOT_OPPOSITE, Access.Tree, Requirement.MayBeMissing).Set(false);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -79,6 +86,8 @@ namespace opennest_gh2.components
             if (geometry.input_note != null) access.AddRemark("One value per outline", geometry.input_note);
             int keepOrder = IndexOfInput(KEEP_ORDER);
             if (keepOrder > 0 && NestGh2Util.First(access, keepOrder, false)) geometry.restore_input_order();
+            int grain = IndexOfInput(GRAIN), oneWay = IndexOfInput(NOT_OPPOSITE);
+            if (grain > 0) geometry.set_grain(NestGh2Util.All<double>(access, grain), oneWay > 0 && NestGh2Util.First(access, oneWay, false));
             double offset = NestGh2Util.First(access, OFFSET, 0.0);
             if (offset != 0) geometry.offset_nesting_boundary(offset);
 

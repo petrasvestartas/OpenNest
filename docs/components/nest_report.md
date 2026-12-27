@@ -27,7 +27,7 @@ For a file, give **File** a path and connect a Button to **Write**. The [Rhino c
 | **Geometry** | Generic | tree | The parts you give to the solver: the output of [Geometry](geometry.md). For [OpenNest1](opennest1.md) the same curves or surfaces as in its Geo input. |
 | **Transforms** | Transform | tree | The Transforms output of the solver. |
 | **Sheets** | Curve | tree | The Sheets output of the solver. |
-| **Cut Lines** | Curve | tree | The Lines output of [Cut Lines](cut_lines.md), or any curves you cut, to count their length and starts. Empty = the outlines and holes of the parts, one start each. |
+| **Cut Lines** | Curve | tree | The Lines output of [Cut Lines](cut_lines.md), or any curves you cut, to count their length and starts; with a **Kerf** there, those of the tool path. Empty = the outlines and holes of the parts, one start each. |
 | **Names** | Text | list | One text per part, in the order of your outlines; a shorter list repeats. In a flat list of outlines, holes do not count. Empty = numbers from 0. |
 | **File** | Text | item | Where to write the CSV. An existing file is replaced. Empty = no file. |
 | **Write** | Boolean | item | Write the file: connect a Button. _Default: False._ |

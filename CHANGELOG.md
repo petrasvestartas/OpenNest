@@ -42,6 +42,17 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `Any Sheet Order` of OpenNest2, off by default (`AnySheetOrder` in the Rhino command): the largest sheets first are tried as well.
 - The live preview and `Progress` work for all three solvers in Grasshopper, the Rhino command, C#, C++ and Python.
 
+**Ready for cutting**
+- New option **Kerf** of OpenNest2, OpenNestCollision and OpenNestConstructive (Grasshopper 1 and 2, Rhino command, C#, C++, Python, MCP server): the full
+  width of the cut. The parts keep room for it. 0, the default, changes nothing.
+- Cut Lines has a last input **Kerf**: the lines become the tool path, so that parts get the size they were drawn with, also along shared cuts. The Rhino
+  command draws and measures that path too.
+- New inputs **Grain** and **Not Opposite** of the Geometry components and **Sheet Grain** of the Sheets components, `Grain` in the Rhino command: parts lie with their
+  grain along that of the sheet.
+- New component **Check** (Grasshopper 1 and 2): what would go wrong when a nest is cut, in plain words and with the place. The Rhino command prints the
+  same after every nest. It was tested by simulation, not on a machine.
+- New example Timber plates in C# and C++: plates with slanted edges are laid flat, nested, and put back into the arch.
+
 **C++ examples with real data**
 - `examples/cpp_files`: `from_memory` nests points in the source, `from_file` the shapes of SVG, DXF, JSON and OBJ files, `uv_atlas` packs the
   texture islands of an OBJ file into one square. All check the layout without the solvers and draw it.
@@ -51,7 +62,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   the solver goes on with what the search leaves; below 5 seconds it gets all of it.
 - After OpenNestCollision and OpenNestConstructive the search for exact rows takes a few seconds, up to about 23 on large jobs on a busy computer,
   and at most as long again as a time that is given.
-- C# `Nesting` and C++ `nesting` turn parts to any angle by default (`Rotations` 0), before by quarter turns. Set 4 for the old behaviour, 2 for grain.
+- C# `Nesting` and C++ `nesting` turn parts to any angle by default (`Rotations` 0), before by quarter turns. Set 4 for the old behaviour, 2 for half turns only,
+  or give the parts a grain.
 - C# `Nesting` and C++ `nesting` keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
 
 **Repairs**
@@ -80,6 +92,11 @@ GitHub Releases. Each entry describes what the release actually changed.
   older programs are still accepted, and `on_nest_solve` keeps quarter turns as its default.
 - `NfpOptions.workLimit` limits a search by work instead of seconds. `nfp_clock_ended` and `on_nest_message` tell when the time ended it.
 - `on_bodies_slants` names the slanted edges that Prepare did not engrave (core version 22).
+- `on_nest_options.kerf`, and `on_nest_cuts` and `on_kerf_lines` for the lines to cut (core version 25). `on_kerf_room` gives the spacing and margin with
+  room for the kerf (core version 26). `Kerf` in C#, `kerf` in C++, Python and the MCP server.
+- `on_nest_part_grain` and `on_nest_sheet_grain`, in degrees (core version 26). `Grain` and `SheetGrain` in C#, `grain` and `sheet_grain` in C++.
+- `on_check_create`, `on_check_run`, `on_check_finding` and the functions around them, and `on_nest_sheets_grain` (core version 27). `Check` of a result in C#,
+  `check` in C++, `check_cuts` in compas_nest, `before_cutting` in the MCP server.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets

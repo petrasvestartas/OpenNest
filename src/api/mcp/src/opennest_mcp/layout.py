@@ -42,7 +42,7 @@ def tolerance(job: Job) -> float:
 
 
 def check(job: Job, placed: list[Placed], numbers: bool = True) -> Check:
-    """Overlaps, spacing, sheet margin, sheet holes, rotation limits and numbers of copies."""
+    """Overlaps, spacing, sheet margin, sheet holes, rotation limits, grain and numbers of copies."""
     tol = tolerance(job)
     problems: list[Problem] = []
     by_sheet: dict[int, list[tuple[Placed, Polygon]]] = {}
@@ -86,6 +86,13 @@ def check(job: Job, placed: list[Placed], numbers: bool = True) -> Check:
                 off = abs(angle - step * round(angle / step))
                 if off > 1e-3:
                     problems.append(Problem(kind="rotation", sheet=p.sheet + 1, parts=[p.part + 1], detail=f"Turned by {angle:.4f} degrees, allowed are steps of {step:.6g}."))
+            grain = job.parts[p.part].grain
+            if grain is not None:
+                turn = 360.0 if job.parts[p.part].not_opposite else 180.0
+                away = p.angle + grain - job.sheets[p.sheet].grain
+                away -= turn * round(away / turn)
+                if abs(away) > 1e-3:
+                    problems.append(Problem(kind="grain", sheet=p.sheet + 1, parts=[p.part + 1], detail=f"The grain is {away:.4f} degrees away from that of the sheet."))
         for part, count in Counter(p.part for p in placed).items():
             if count > job.parts[part].copies:
                 problems.append(Problem(kind="copies", parts=[part + 1], detail=f"Placed {count} times, wanted {job.parts[part].copies}."))
@@ -143,6 +150,8 @@ def _reason(job: Job, part: Part) -> str:
     hull = MultiPoint(part.outline).convex_hull
     limit = part.rotations
     angles = [part.turn + 360.0 * k / limit for k in range(limit)] if limit else [float(a) for a in range(180)]
+    if part.grain is not None:
+        limit, angles = 2, [s.grain - part.grain for s in job.sheets]
     boxes = []
     for angle in angles:
         x0, y0, x1, y1 = affinity.rotate(hull, angle, origin=(0, 0)).bounds
@@ -156,7 +165,7 @@ def _reason(job: Job, part: Part) -> str:
     w, h = min(boxes, key=lambda b: b[0] * b[1])
     largest = max(room, key=lambda r: r[0] * r[1])
     turned = "at its allowed angles" if limit else "at any angle"
-    advice = "Use a larger sheet or a smaller margin" + (", or allow more rotations" if limit else "") + "."
+    advice = "Use a larger sheet or a smaller margin" + (", or allow more rotations" if limit and part.grain is None else "") + "."
     return f"Too large {turned}: its box is {w:.6g} x {h:.6g}, the sheet has {largest[0]:.6g} x {largest[1]:.6g} inside the margin. {advice}"
 
 
@@ -173,8 +182,13 @@ def to_json(job: Job, placed: list[Placed], solver: str, cut: CutLines | None = 
         "units": job.units,
         "spacing": job.spacing,
         "sheet_margin": job.sheet_margin,
-        "sheets": [{"outline": s.outline, "holes": s.holes} for s in job.sheets],
-        "parts": [{"name": p.name, "copies": p.copies, "rotations": p.rotations, "turn": p.turn, "outline": p.outline, "holes": p.holes, "marks": p.marks} for p in job.parts],
+        **({"kerf": job.kerf} if job.kerf else {}),
+        "sheets": [{"outline": s.outline, "holes": s.holes, **({"grain": s.grain} if s.grain else {})} for s in job.sheets],
+        "parts": [
+            {"name": p.name, "copies": p.copies, "rotations": p.rotations, "turn": p.turn, "outline": p.outline, "holes": p.holes, "marks": p.marks}
+            | ({"grain": p.grain, "not_opposite": p.not_opposite} if p.grain is not None else {})
+            for p in job.parts
+        ],
         "placements": [{"part": p.part + 1, "copy_number": p.copy + 1, "sheet": p.sheet + 1, "x": p.x, "y": p.y, "angle": p.angle} for p in placed],
     }
     if cut:  # in cutting order, positions as for the placements
@@ -212,13 +226,16 @@ def from_json(path: Path) -> tuple[Job, list[Placed]] | None:
                     int(p["rotations"]),
                     str(p["name"]),
                     turn=float(p.get("turn", 0)),
+                    grain=float(p["grain"]) if p.get("grain") is not None else None,
+                    not_opposite=bool(p.get("not_opposite", False)),
                 )
                 for p in data["parts"]
             ],
-            [Sheet(ring(s["outline"]), [ring(h) for h in s["holes"]]) for s in data["sheets"]],
+            [Sheet(ring(s["outline"]), [ring(h) for h in s["holes"]], grain=float(s.get("grain", 0))) for s in data["sheets"]],
             float(data["spacing"]),
             float(data["sheet_margin"]),
             data["units"] if data["units"] in MM_PER_UNIT else "",
+            kerf=float(data.get("kerf", 0)),
         )
         placed = [Placed(int(p["part"]) - 1, int(p["copy_number"]) - 1, int(p["sheet"]) - 1, float(p["x"]), float(p["y"]), float(p["angle"])) for p in data["placements"]]
         if any(not (0 <= p.part < len(job.parts) and 0 <= p.sheet < len(job.sheets)) for p in placed):

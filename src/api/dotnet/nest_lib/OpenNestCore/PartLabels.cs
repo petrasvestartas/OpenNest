@@ -17,6 +17,8 @@ namespace OpenNestCore
             public Curve[] Markings = new Curve[0];                 // curves to keep clear of where there is room
             public int Number;                                      // place in the user's input
             public int Copies = 1;
+            public double Grain = double.NaN;                       // degrees from X, NaN = none
+            public bool NotOpposite;
         }
 
         public sealed class Item
@@ -60,7 +62,9 @@ namespace OpenNestCore
                 Markings = geometry.geometry_sorted[i].Where(k => k < geometry.geometry_attributes.Count)
                     .SelectMany(k => geometry.geometry_attributes[k]).OfType<Curve>().ToArray(),
                 Number = numbers[i],
-                Copies = geometry.copies[rings[0].Item1]
+                Copies = geometry.copies[rings[0].Item1],
+                Grain = rings[0].Item1 < geometry.grains.Count ? geometry.grains[rings[0].Item1] : double.NaN,
+                NotOpposite = rings[0].Item1 < geometry.not_opposite.Count && geometry.not_opposite[rings[0].Item1]
             }).ToList();
         }
 

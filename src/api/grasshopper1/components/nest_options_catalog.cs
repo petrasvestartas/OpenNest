@@ -34,6 +34,7 @@ namespace opennest_2
             Order(),
             NestOption.Choice("any_sheet_order", "Any Sheet Order", new[] { "Off", "On" }, new[] { "0", "1" }, 0, "On: the sheets may be used in any order; the largest ones first are tried as well. Off: the sheets are filled in the given order. No effect with an Input Order."),
             FewerSheets(),
+            NestOption.Number("kerf", "Kerf", 0, 0, 1000, 3, InputTexts.KERF),
         };
 
         private static NestOption FewerSheets()
@@ -56,6 +57,7 @@ namespace opennest_2
             NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together. ON (default): each Geometry data-tree BRANCH is a batch with its own sheets (geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1, ...; if there are fewer sheet branches, further batches get copies of the last one, placed to the right, or below for parts by thickness). To use only the sheets you have, give every batch its own branch of Sheets. One geometry branch -> one combined nest. OFF: nest everything together (fewest sheets)."),
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
             FewerSheets(),        // after the font on purpose, as in OpenNest2
+            NestOption.Number("kerf", "Kerf", 0, 0, 1000, 3, InputTexts.KERF),
         };
 
         // OpenNestConstructive (part by part, nest_constructive). Read by key; append new rows at the END.
@@ -73,6 +75,7 @@ namespace opennest_2
             // After the font on purpose, as in OpenNest2.
             Order(),
             FewerSheets(),
+            NestOption.Number("kerf", "Kerf", 0, 0, 1000, 3, InputTexts.KERF),
         };
 
         // Value of a number row, and the number a choice row stands for.

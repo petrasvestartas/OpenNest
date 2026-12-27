@@ -39,6 +39,8 @@ class Part:
     name: str = ""
     layer: str = ""
     turn: float = 0.0  # degrees; the rotation limit counts from this position
+    grain: float | None = None  # degrees in the drawing, before turn; then `rotations` is only the part's own number
+    not_opposite: bool = False
 
     def polygon(self) -> Polygon:
         return Polygon(self.outline, self.holes)
@@ -51,6 +53,7 @@ class Sheet:
     outline: Ring
     holes: list[Ring] = field(default_factory=list)
     as_needed: bool = False  # no number was given: as many as the parts need
+    grain: float = 0.0  # degrees in the drawing; matters only for parts with a grain
     added: bool = False  # a copy of such a sheet, see Job.add_sheets
     too_small: bool = False  # nothing is left inside the margin: the engines do not get it, and it keeps its number
 
@@ -71,6 +74,7 @@ class Job:
     units: str = ""
     curve_tolerance: float = 0.0  # how far flattened curves may be from the real ones, 0 = no curves
     notes: list[str] = field(default_factory=list)
+    kerf: float = 0.0  # full width of the cut; spacing and sheet_margin already leave room for it
 
     @property
     def copies(self) -> int:
@@ -82,7 +86,7 @@ class Job:
         given = sum(not s.added for s in self.sheets)
         while again and len(self.sheets) < count:
             s = again[(len(self.sheets) - given) % len(again)]
-            self.sheets.append(Sheet(s.outline, s.holes, added=True))
+            self.sheets.append(Sheet(s.outline, s.holes, added=True, grain=s.grain))
 
 
 @dataclass
@@ -161,7 +165,9 @@ def parts_from_input(parts: Sequence[PartIn], rotations: int = 0) -> list[Part]:
             raise JobError(f"{what} needs both width and height.")
         holes = [clean_ring(h, f"Hole {k} of part {i}") for k, h in enumerate(p.holes, 1)]
         _check_holes(outline, holes, f"part {i}")
-        out.append(Part(outline, holes, [], p.copies, rotations if p.rotations is None else p.rotations, p.name or f"part {i}", turn=p.turn))
+        limit = 0 if p.grain is not None else rotations  # a grain goes before the limit of the job
+        name = p.name or f"part {i}"
+        out.append(Part(outline, holes, [], p.copies, limit if p.rotations is None else p.rotations, name, turn=p.turn, grain=p.grain, not_opposite=p.not_opposite))
     return out
 
 
@@ -180,6 +186,7 @@ def sheets_from_input(sheets: Sequence[SheetIn]) -> list[Sheet]:
         sheet = sheet_at_origin(outline, [clean_ring(h, f"Hole {k} of sheet {i}") for k, h in enumerate(s.holes, 1)])
         _check_holes(sheet.outline, sheet.holes, f"sheet {i}")
         sheet.as_needed = not s.count
+        sheet.grain = s.grain
         out += [sheet] * count
     return out
 

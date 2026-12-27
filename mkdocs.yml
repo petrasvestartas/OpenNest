@@ -91,6 +91,7 @@ nav:
           - "Label": components/label.md
           - "Cut Lines": components/cut_lines.md
           - "Nest Report": components/nest_report.md
+          - "Check": components/check.md
           - "Transform Object": components/transform_guid.md
       - Tools:
           - "Unroll": components/unroll.md
@@ -131,6 +132,7 @@ nav:
           - "11 3D nesting": api/cpp/11_nest_3d.md
           - "12 Rotation limits and fixed order": api/cpp/12_rotation_and_order.md
           - "13 Zero distance and cut lines": api/cpp/13_cut_lines.md
+          - "17 Timber plates": api/cpp/17_timber_plates.md
           - "Files: SVG, DXF, JSON, OBJ": api/cpp/files.md
       - "C#":
           - api/csharp/index.md
@@ -150,6 +152,7 @@ nav:
           - "14 All solvers with one class": api/csharp/14_all_solvers.md
           - "15 Exact fit": api/csharp/15_exact_fit.md
           - "16 Offcuts, rest and report": api/csharp/16_offcuts.md
+          - "17 Timber plates": api/csharp/17_timber_plates.md
       - "Python":
           - api/python/index.md
           - "01 Collision": api/python/01_collision.md

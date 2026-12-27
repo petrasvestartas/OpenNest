@@ -43,6 +43,7 @@ from .job import parts_from_input
 from .job import sheets_from_input
 from .models import CompareResult
 from .models import CutResult
+from .models import CuttingCheck
 from .models import FileOptions
 from .models import InspectResult
 from .models import LabelKind
@@ -88,14 +89,18 @@ Sheets = Annotated[
         max_length=200,
     ),
 ]
-Spacing = Annotated[Length | None, Field(description="Smallest distance between parts, for example the cut width. Default 0, or the value in a session file.")]
+Spacing = Annotated[Length | None, Field(description="Smallest distance between parts, at least the kerf. Default 0, or the value in a session file.")]
 Margin = Annotated[Length | None, Field(description="Smallest distance from parts to the edge and holes of the sheet. Default: same as spacing.")]
+Kerf = Annotated[
+    Length | None,
+    Field(description="Full width of the cut. The spacing is at least the kerf and the margin at least half of it. Default 0 = no room for the cut."),
+]
 Rotations = Annotated[
     int | None,
     Field(
         ge=0,
         le=3600,
-        description="Angles allowed for all parts: 0 = free (default), 1 = never turned, for example because of wood grain, 2 = 0 and 180 degrees, 4 = quarter turns, N = steps of 360/N.",
+        description="Angles allowed for all parts: 0 = free (default), 1 = never turned, 2 = 0 and 180 degrees, 4 = quarter turns, N = steps of 360/N. Does not count for parts with a grain.",
     ),
 ]
 InputOrder = Annotated[
@@ -113,9 +118,10 @@ Picture = Annotated[bool, Field(description="Return a picture of the result.")]
 CutOnce = Annotated[
     bool,
     Field(
-        description="Cut edges that two parts share only once, to save time on a laser. Needs spacing 0. Works best with solver nfp (auto takes only nfp) and rotations 4. "
+        description="Cut edges that two parts share only once, to save time on a laser. Needs spacing 0, or the kerf. Works best with solver nfp (auto takes only nfp) and rotations 4. "
         "A .dxf or .svg then has all cuts on one layer CUT_LINES, every line once, in cutting order, in place of CUT and HOLES. "
-        "Tell the user: the cut width (kerf) cannot be compensated on a shared edge, both parts lose half of it; and parts can move once they are cut loose, so use tabs or hold them down."
+        "With kerf the lines are the tool path, so that parts keep the size they were drawn with: the kerf offset of the machine must be 0. "
+        "Tell the user: without kerf both parts lose half of the cut width on a shared edge; and parts can move once they are cut loose, so use tabs or hold them down."
     ),
 ]
 Labels = Annotated[
@@ -207,6 +213,7 @@ def build_job(
     rotations: int | None,
     units: str | None,
     need_sheets: bool = True,
+    kerf: float | None = None,
 ) -> Job:
     if (parts is None) == (file is None):
         raise JobError("Give either parts or file." if parts is None else "Give parts or file, not both.")
@@ -228,7 +235,8 @@ def build_job(
             part.holes = [drawing.scaled(h, factor) for h in part.holes]
             part.marks = [drawing.scaled(m, factor) for m in part.marks]
             part.copies *= options.copies
-            part.rotations = part.rotations or limit
+            if options.grain is not None:
+                part.grain, part.not_opposite = options.grain, options.not_opposite
         if a.problems:
             a.notes.append(f"{len(a.problems)} broken outlines were left out.")
         for s in options.part_settings:
@@ -240,6 +248,14 @@ def build_job(
                 a.parts[s.part - 1].rotations = s.rotations
             if s.turn is not None:
                 a.parts[s.part - 1].turn = s.turn
+            if s.grain is not None:
+                a.parts[s.part - 1].grain = s.grain
+            if s.not_opposite is not None:
+                a.parts[s.part - 1].not_opposite = s.not_opposite
+        for i, part in enumerate(a.parts, 1):
+            # the limit of the job holds for parts without a grain and without a number of their own
+            if part.grain is None and part.rotations == 0 and not any(s.part == i and s.rotations is not None for s in options.part_settings):
+                part.rotations = limit
         drawn = [Sheet(drawing.scaled(s.outline, factor), [drawing.scaled(h, factor) for h in s.holes]) for s in a.sheets]
         if drawn and sheets:
             a.notes.append(f"{len(drawn)} sheets drawn in the file are not used, because sheets are given.")
@@ -248,6 +264,15 @@ def build_job(
         job.sheets = sheets_from_input(sheets)
     job.spacing = spacing if spacing is not None else settings.get("spacing", 0.0)
     job.sheet_margin = margin if margin is not None else settings.get("sheet_margin", job.spacing)
+    job.kerf = kerf or 0.0
+    if job.spacing < job.kerf:
+        job.spacing = job.kerf
+        if spacing is not None:
+            job.notes.append(f"The spacing is {job.kerf:g}, the kerf: parts need the width of the cut between them.")
+    if job.sheet_margin < job.kerf / 2:
+        job.sheet_margin = job.kerf / 2
+        if margin is not None:
+            job.notes.append(f"The sheet_margin is {job.kerf / 2:g}, half the kerf: the cut needs it beside a part.")
     check_size(job)
     if need_sheets:
         if not job.sheets:
@@ -274,6 +299,14 @@ def _placement_lines(listed: list[PlacementOut], left_out: int) -> list[str]:
     if left_out:
         lines.append(f"... and {left_out} more. A .json output file has all of them.")
     return lines
+
+
+def _before_cutting_lines(found: CuttingCheck | None, left_out: bool = True) -> list[str]:
+    if not found:
+        return []
+    told = [f for f in found.findings if left_out or f.kind != "left_out"]
+    more = [f"{found.finding_count - 20} more, see before_cutting."] if found.finding_count > 20 else []
+    return ["Before cutting:", *(f"- {'Change' if f.must_change else 'Look'}: {f.text}" for f in told[:20]), *more, found.summary]
 
 
 def cut_result(cut: cutting.CutLines) -> CutResult:
@@ -397,6 +430,7 @@ async def nest(
     ] = "auto",
     spacing: Spacing = None,
     sheet_margin: Margin = None,
+    kerf: Kerf = None,
     rotations: Rotations = None,
     input_order: InputOrder = "off",
     use_holes: UseHoles = True,
@@ -418,7 +452,7 @@ async def nest(
     Example: parts=[{"width": 200, "height": 100, "copies": 10}, {"diameter": 60, "copies": 8}], sheets=[{"width": 1000, "height": 500}], spacing=2, units="mm"."""
     started = time.monotonic()
     paths = output.check_outputs(output_files or [], overwrite, [Path(file).expanduser()] if file else [], svg_style)
-    job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units))
+    job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units, kerf=kerf))
     if cut_shared_once:
         cutting.refuse(job, cut_tolerance)
     elif cut_tolerance is not None:
@@ -450,20 +484,26 @@ async def nest(
     if order == "strict" and not engine.sheets_follow_order(placed):
         raise JobError(engine.STRICT_NEEDS_UPDATE)
 
+    notes[:0] = [note for note in job.notes if note not in notes]  # those of the solver
     check = await anyio.to_thread.run_sync(layout.check, job, placed)
     cut = await engine.cut_lines(job, placed, cut_tolerance) if cut_shared_once and placed and check.ok else None
     written_on = await engine.label(job, placed, labels) if labels != "none" and placed and check.ok else None
 
+    before_cutting = await engine.check_cuts(job, placed, cut) if placed and check.ok else None
+
     def finish() -> tuple[NestResult, bytes | None]:
         if cut:
-            wrong = cutting.missing(cutting.rings(job, placed), cut, check.tolerance)
+            wrong = cutting.missing_path(job, placed, cut, check.tolerance) if job.kerf else cutting.missing(cutting.rings(job, placed), cut, check.tolerance)
             if wrong > 1e-6 * cut.length_before + check.tolerance:
                 check.ok = False
                 check.problem_count += 1
                 check.problems.append(Problem(kind="cut_lines", detail=f"The cutting lines differ from the outlines on a length of {wrong:.4g}. Nest without cut_shared_once."))
             notes.append(
-                "Shared edges: the cut width (kerf) cannot be compensated there, each of the two parts loses half of it. Parts can move once they are cut loose: use tabs, or hold them down."
+                "The lines are the path of the tool, parts keep their size: set the kerf offset of the machine to 0."
+                if job.kerf
+                else "Shared edges: the cut width (kerf) cannot be compensated there, each of the two parts loses half of it."
             )
+            notes.append("Parts can move once they are cut loose: use tabs, or hold them down.")
             if used == "collision":
                 notes.append("The collision solver leaves small gaps between parts. With nfp they touch and share more edges.")
             if any(p.rotations == 0 for p in job.parts):
@@ -472,6 +512,8 @@ async def nest(
                 notes.append(
                     f"The drawing has the lines to cut on layer {cutting.LAYER}, not the single parts, so validate_layout cannot check it. It reads the .json and .pb of this call."
                 )
+        elif job.kerf and any(p.suffix.lower() in (".dxf", ".svg") and not look for p, look in paths.items()):
+            notes.append("The drawing has the outlines, with room for the kerf between them: let the machine compensate the cut width, or use cut_shared_once.")
         if written_on and written_on.no_room:
             few = written_on.no_room[:20]
             more = f" and {len(written_on.no_room) - len(few)} more" if len(written_on.no_room) > len(few) else ""
@@ -497,6 +539,7 @@ async def nest(
             placements=listed,
             placements_left_out=left_out,
             cut=cut_result(cut) if cut else None,
+            before_cutting=before_cutting,
             no_label=written_on.no_room[:MAX_LISTED] if written_on else [],
             files=written,
             seconds=round(time.monotonic() - started, 1),
@@ -511,6 +554,7 @@ async def nest(
     lines += [f"Not placed: {n.copies} x part {n.part} ({n.name}). {n.reason}" for n in result.not_placed]
     lines.append("Check passed: no overlaps, spacing, margin and rotation limits hold." if result.check.ok else f"CHECK FAILED, do not cut: {result.check.problem_count} problems.")
     lines += [f"- {p.kind}, sheet {p.sheet}, parts {p.parts}: {p.detail}" for p in result.check.problems[:10]]
+    lines += _before_cutting_lines(result.before_cutting, left_out=False)
     if result.cut:
         c = result.cut
         lines.append(
@@ -529,6 +573,7 @@ async def compare_solvers(
     sheets: Sheets = None,
     spacing: Spacing = None,
     sheet_margin: Margin = None,
+    kerf: Kerf = None,
     rotations: Rotations = None,
     time_limit: Annotated[float, Field(ge=3, le=MAX_SECONDS, description="Seconds for all solvers together, split evenly.")] = 30,
     units: JobUnits = None,
@@ -537,7 +582,7 @@ async def compare_solvers(
     picture: Picture = True,
 ) -> Annotated[CallToolResult, CompareResult]:
     """Run the same job with each solver and compare them in a short table. Writes nothing: call nest with the best solver and the same time to get files."""
-    job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units))
+    job = await anyio.to_thread.run_sync(lambda: build_job(parts, file, file_options, sheets, spacing, sheet_margin, rotations, units, kerf=kerf))
     names = ("nfp", "collision", "constructive")
     possible = [n for n in names if engine.why_not(n, job) is None]
     share = time_limit / len(possible)
@@ -638,15 +683,17 @@ async def validate_layout(
     placements: Annotated[list[PlacementIn] | None, Field(description="With parts and sheets: placements as returned by nest.", max_length=MAX_COPIES)] = None,
     spacing: Annotated[Length | None, Field(description="Distance between parts to check. Default: the value in the file, else 0.")] = None,
     sheet_margin: Annotated[Length | None, Field(description="Distance to the sheet edge to check. Default: the value in the file, else 0.")] = None,
+    kerf: Annotated[Length | None, Field(description="Full width of the cut, or the tool diameter, for the check before cutting. Default: the value in the file, else 0.")] = None,
     units: JobUnits = None,
     file_options: Options = None,
     picture: Picture = True,
 ) -> Annotated[CallToolResult, ValidateResult]:
     """Check a layout without the solver: overlaps, spacing, sheet margin, sheet holes, and for .json files and placements also rotation limits and copies.
+    before_cutting says what would go wrong when it is cut, with kerf also where the tool does not fit.
 
     In a drawing the sheets must be on a layer named SHEET (or file_options.sheet_layer). A part that lies completely inside another one counts as its hole there; the .json file has no such gap. For a layout with cut_shared_once give the .json or .pb file: its .dxf and .svg do not have the single parts."""
 
-    def work() -> tuple[ValidateResult, bytes | None]:
+    def work() -> tuple[Job, list[Placed], ValidateResult, bytes | None]:
         notes: list[str] = []
         lost = 0
         if file is not None:
@@ -678,6 +725,8 @@ async def validate_layout(
             job.spacing = spacing
         if sheet_margin is not None:
             job.sheet_margin = sheet_margin
+        if kerf is not None:
+            job.kerf = kerf
         check = layout.check(job, placed, numbers)
         if lost:
             check.ok = False
@@ -686,12 +735,14 @@ async def validate_layout(
         result = ValidateResult(
             units=job.units, parts=len(placed), sheets=len({p.sheet for p in placed}), spacing=job.spacing, sheet_margin=job.sheet_margin, check=check, notes=notes
         )
-        return result, output.picture(job, placed) if picture and placed else None
+        return job, placed, result, output.picture(job, placed) if picture and placed else None
 
-    result, png = await anyio.to_thread.run_sync(work)
+    job, placed, result, png = await anyio.to_thread.run_sync(work)
+    result.before_cutting = await engine.check_cuts(job, placed) if placed else None
     held = f"spacing {result.spacing:g}, sheet margin {result.sheet_margin:g}, tolerance {result.check.tolerance:.3g}"
     lines = [f"{result.parts} parts on {result.sheets} sheets, {held}: " + ("no problems." if result.check.ok else f"{result.check.problem_count} problems.")]
-    lines += [f"- {p.kind}, sheet {p.sheet}, parts {p.parts}: {p.detail}" for p in result.check.problems] + result.notes
+    lines += [f"- {p.kind}, sheet {p.sheet}, parts {p.parts}: {p.detail}" for p in result.check.problems]
+    lines += _before_cutting_lines(result.before_cutting) + result.notes
     return answer(result, "\n".join(lines), png)
 
 

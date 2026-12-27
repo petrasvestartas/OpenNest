@@ -52,6 +52,48 @@ namespace nest_rhino_lib
         // may only use N discrete orientations (360/N step; 1 = fixed, no rotation).
         public List<int> rotations;
 
+        // Index-aligned with copies, or empty = none: direction of the grain in the drawing, degrees from X counter-clockwise, NaN = no grain;
+        // whether it may only point one way; by how much offset_nesting_boundary has grown the outline.
+        public List<double> grains = new List<double>();
+        public List<bool> not_opposite = new List<bool>();
+        private List<double> grown = new List<double>();
+        internal List<int> input_branches;       // of guid_to_nest_geo: the branch every object came from
+
+        public bool has_grain { get { return grains.Exists(g => !double.IsNaN(g)); } }
+
+        // One value for all parts, or one per part in the order of the input (a shorter list repeats). No value, or NaN, = no grain.
+        public void set_grain(IList<double> degrees, bool one_way)
+        {
+            grains = new List<double>();
+            not_opposite = new List<bool>();
+            if (degrees == null || degrees.Count == 0) return;
+            grains = Enumerable.Repeat(double.NaN, copies.Count).ToList();
+            not_opposite = Enumerable.Repeat(one_way, copies.Count).ToList();
+            List<int> place = input_branches != null ? boundary_sorted.Select(p => input_branches[p[0].Item1]).ToList() : numbers();
+            for (int p = 0; p < boundary_sorted.Count; p++)
+                foreach (var ring in boundary_sorted[p]) grains[ring.Item1] = degrees[place[p] % degrees.Count];
+        }
+
+        // The grain as numbers, for the solvers that watch their input; nothing without a grain.
+        public IEnumerable<double> grain_numbers()
+        {
+            return has_grain ? grains.Select((g, i) => double.IsNaN(g) ? 1e9 : g + (not_opposite[i] ? 1e6 : 0)) : new double[0];
+        }
+
+        // Room for the tool: every outline is grown to at least half the kerf, so that parts lie a kerf apart and half of it from the
+        // edge of the sheet. Returns what the user should know, null = nothing.
+        public string room_for_kerf(double kerf)
+        {
+            if (kerf == 0 || boundary_sorted.Count == 0) return null;
+            double least = boundary_sorted.Min(p => grown_by(p[0].Item1)), spacing = 2 * least, margin = kerf;
+            string told = OpenNestCore.KerfLines.Room(kerf, ref spacing, ref margin);
+            if (told == null) return null;
+            offset_parts(p => Math.Max(0, 0.5 * kerf - grown_by(boundary_sorted[p][0].Item1)));
+            if (last_offset_failures > 0) told += "\n" + last_offset_failures + " outline(s) or hole(s) could not be changed for the kerf and get less room.";
+            return told;
+        }
+        private double grown_by(int item) { return item < grown.Count ? grown[item] : 0; }
+
         // Place of a part in the user's input, holes not counted; index-aligned with copies. Empty: see numbers.
         public List<int> part_numbers = new List<int>();
 
@@ -838,6 +880,10 @@ namespace nest_rhino_lib
                 copies = this.copies,
                 rotations = this.rotations,
                 part_numbers = this.part_numbers,
+                input_branches = this.input_branches,
+                grains = this.grains,
+                not_opposite = this.not_opposite,
+                grown = this.grown.ToList(),
                 by_thickness = this.by_thickness,
                 attributes = this.attributes,
                 geometry_sorted = this.geometry_sorted,
@@ -1227,13 +1273,20 @@ namespace nest_rhino_lib
         // further at every convex corner (up to the mitre limit), which nests parts with more than the
         // requested gap there. Sheets (nest_sheets.offset_sheet_boundary, the Sheets components) keep the
         // mitre/sharp offset.
-        public void offset_nesting_boundary(double distance)
+        public void offset_nesting_boundary(double distance) => offset_parts(part => distance);
+
+        // distance_of: for every part of boundary_sorted.
+        private void offset_parts(Func<int, double> distance_of)
         {
             this.last_offset_failures = 0;
             this.last_offset_rings = 0;
-            if (System.Math.Abs(distance) < 1e-9) return;
             double tol = outline_input.tolerance();
             for (int i = 0; i < this.boundary_sorted.Count; i++)
+            {
+                double distance = distance_of(i);
+                if (System.Math.Abs(distance) < 1e-9) continue;
+                while (grown.Count < copies.Count) grown.Add(0);
+                foreach (var ring in this.boundary_sorted[i]) if (ring.Item1 < grown.Count) grown[ring.Item1] += distance;
                 for (int j = 0; j < this.boundary_sorted[i].Count; j++)
                 {
                     var tup = this.boundary_sorted[i][j];
@@ -1244,6 +1297,7 @@ namespace nest_rhino_lib
                     this.boundary_sorted[i][j] = Tuple.Create<int, Polyline, BoundingBox, Curve>(
                         tup.Item1, off, off.BoundingBox, tup.Item4);
                 }
+            }
         }
 
         // Offset a closed polyline by `distance`: outer => grow (keep the larger-area result), hole => shrink
@@ -1424,6 +1478,13 @@ namespace nest_rhino_lib
                     combined.rotations.AddRange(source.rotations);
                 else
                     for (int ri = 0; ri < source.copies.Count; ri++) combined.rotations.Add(0);
+
+                for (int k = 0; k < source.copies.Count; k++)
+                {
+                    combined.grains.Add(k < source.grains.Count ? source.grains[k] : double.NaN);
+                    combined.not_opposite.Add(k < source.not_opposite.Count && source.not_opposite[k]);
+                    combined.grown.Add(source.grown_by(k));
+                }
 
                 // The parts of this source are counted on from those before.
                 var numbers = source.numbers();

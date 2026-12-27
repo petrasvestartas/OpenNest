@@ -5,6 +5,7 @@ from dataclasses import field
 
 from shapely.geometry import LineString
 from shapely.geometry import MultiLineString
+from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 from .job import Job
@@ -38,9 +39,9 @@ class CutLines:
 
 def refuse(job: Job, tolerance: float | None) -> None:
     """Say before the nesting why shared edges cannot be cut once."""
-    if job.spacing > 0:
+    if job.spacing > job.kerf * (1 + 1e-9):
         raise JobError(
-            f"cut_shared_once needs parts that touch, but the spacing is {job.spacing:g}. Set spacing to 0. Or leave cut_shared_once off: "
+            f"cut_shared_once needs parts that touch, but the spacing is {job.spacing:g}. Set spacing to 0, or to the kerf and give kerf. Or leave cut_shared_once off: "
             "with a distance between the parts there are no shared edges, and the machine can compensate the cut width."
         )
     if tolerance is not None:
@@ -69,4 +70,18 @@ def missing(outlines: dict[int, list[Ring]], cut: CutLines, tolerance: float) ->
         for a, b in ((wanted, lines), (lines, wanted)):
             near = unary_union([g.buffer(reach, quad_segs=2) for g in b.geoms])
             total += a.difference(near).length
+    return total
+
+
+def missing_path(job: Job, placed: list[Placed], cut: CutLines, tolerance: float) -> float:
+    """The same for a job with a kerf, plus length on which the tool damages a part. The path is half the kerf away from the parts. Its corners may be sharp where the one here is round."""
+    half, slack = 0.5 * job.kerf, max(tolerance, cut.tolerance) * 1.5
+    total = 0.0
+    for sheet in {p.sheet for p in placed}:
+        shapes = [Polygon(move(job.parts[p.part].outline, p), [move(h, p) for h in job.parts[p.part].holes]) for p in placed if p.sheet == sheet]
+        wanted = unary_union([s.buffer(half).boundary for s in shapes])
+        lines = MultiLineString([LineString(r) for r in cut.lines.get(sheet, [])])
+        total += wanted.difference(unary_union([g.buffer(slack + half, quad_segs=2) for g in lines.geoms])).length
+        total += lines.difference(wanted.buffer(slack + 2 * half, quad_segs=2)).length
+        total += lines.intersection(unary_union([s.buffer(max(half - slack, 0.0)) for s in shapes])).length
     return total

@@ -581,7 +581,10 @@ struct on_nest_options {
     int    max_sheets, edge_angles, strip, angle_count;
     const double* angles;
     int    start_angles;
+    double kerf;
 };
+struct on_message { int struct_size, code, number, count; const char* text; };
+struct on_cut_ring { int struct_size, part, copy, sheet, hole, points; };
 
 // A nesting job of the OpenNest core, see on_nest_create in on_core_capi.h.
 class core_job {
@@ -620,6 +623,104 @@ struct nested_part {
     }
 };
 
+namespace detail {
+struct on_finding { int struct_size, kind, level, part, copy, other_part, other_copy, sheet, ring, edge, count, placed; double x, y, amount; const char* text; };
+} // namespace detail
+
+enum class finding_kind {
+    too_near = 1,   // two copies overlap or are closer than the kerf. amount: the gap, below 0 = overlap
+    slant = 2,      // the leaning tool of a slanted part cuts into a neighbour. amount: how deep
+    reach = 3,      // a stretch of an edge the tool cannot reach. amount: its length
+    corner = 4,     // material stays in sharp inside corners or on twisted edges, one for each part. amount: the largest
+    sheet = 5,      // over the edge or a hole of the sheet. amount: how far
+    grain = 6,      // against the grain. amount: degrees
+    twice = 7,      // the kerf is set twice, or not at all (level 2)
+    mark = 8,       // an engraving outside its part. amount: length
+    left_out = 9    // copies on no sheet. amount: how many
+};
+struct finding {
+    finding_kind kind = finding_kind::too_near;
+    int    level = 1;                               // 1 = has to be changed, 2 = to be looked at
+    int    part = -1, copy = -1, other_part = -1, other_copy = -1, sheet = -1, ring = -1, edge = -1;    // -1 = none; copy -1 = every copy
+    int    count = 1;                               // corner: number of places, the largest one is given
+    bool   placed = true;                           // `at` is on the sheet, for every copy on that of the first one; false: in the drawing
+    Point  at;
+    double amount = 0;
+    std::string text;
+};
+
+// A nest before it is cut: what would go wrong, in plain words. nesting_result::check fills one with a nest. Geometry only: speed, clamps,
+// tabs and the limits of a machine are not in it. No finding never means that all is fine, so show summary() too.
+class check_cuts {
+public:
+    static constexpr int LEFT_OUT = -1, FIND = -2;  // for the sheet of place(): on none; the one around the copy
+    // kerf: full width of the cut, 0 = not known, then everything about the tool is left out. tolerance: how far the points may be from
+    // the true curves, 0 = exact. first_number: of parts, copies, sheets and edges in the sentences.
+    explicit check_cuts(double kerf, double tolerance = 0, int first_number = 0)
+        : check_(detail::nfp_sym<void* (*)(double, double, int)>("on_check_create")(kerf, tolerance, first_number), detail::nfp_sym<void (*)(void*)>("on_check_destroy")) {
+        if (!check_) throw std::invalid_argument("first_number is 0 or 1");
+    }
+    // The outline first, then the holes. Both return the number.
+    int add_sheet(const std::vector<Ring>& rings, double grain = 0) {
+        const lines_of l(rings, true);
+        return call("on_check_add_sheet", l.count(), l.sizes.data(), l.xy.data(), grain);
+    }
+    // The part as drawn. copies: how many are wanted, 0 = as many as place() gets.
+    int add_part(const std::vector<Ring>& rings, int copies = 0) {
+        const lines_of l(rings, true);
+        points_.push_back(l.sizes);
+        return call("on_check_add_part", l.count(), l.sizes.data(), l.xy.data(), copies);
+    }
+    void name(int part, const std::string& text) { call("on_check_part_name", part, text.c_str()); }
+    void grain(int part, double degrees, bool not_opposite = false) { call("on_check_part_grain", part, degrees, (int)not_opposite); }
+    void marks(int part, const std::vector<Ring>& engravings) { const lines_of l(engravings, false); call("on_check_part_marks", part, l.count(), l.sizes.data(), l.xy.data()); }
+    // Slanted edges: the rings of add_part are the lower face, these are the same points on the upper face.
+    void above(int part, const std::vector<Ring>& rings, double thickness) {
+        const lines_of l(rings, true);
+        if (l.sizes != points_.at((size_t)part)) throw std::invalid_argument("The upper outlines need the same number of points as the lower ones.");
+        call("on_check_part_above", part, l.xy.data(), thickness);
+    }
+    void place(const nested_part& p) {
+        const detail::on_placement at{p.m00, p.m01, p.m10, p.m11, p.x, p.y, 0};
+        call("on_check_place", p.part, p.sheet, &at);
+    }
+    // Lines that will be cut, where they lie: tells when the kerf is in them twice. A closed line ends with its first point.
+    void lines(const std::vector<Ring>& cuts) { const lines_of l(cuts, false); call("on_check_lines", l.count(), l.sizes.data(), l.xy.data()); }
+
+    std::vector<finding> run() {
+        std::vector<finding> out((size_t)call("on_check_run"));
+        for (size_t i = 0; i < out.size(); ++i) {
+            detail::on_finding f{};
+            f.struct_size = (int)sizeof f;
+            call("on_check_finding", (int)i, &f);
+            out[i] = {(finding_kind)f.kind, f.level, f.part, f.copy, f.other_part, f.other_copy, f.sheet, f.ring, f.edge, f.count, f.placed != 0, {f.x, f.y}, f.amount, f.text};
+        }
+        return out;
+    }
+    // After run(): where nothing was found, and what was not looked at and why.
+    std::string summary() const { return detail::nfp_sym<const char* (*)(void*)>("on_check_summary")(check_.get()); }
+
+private:
+    struct lines_of {
+        std::vector<int> sizes; std::vector<double> xy;
+        lines_of(const std::vector<Ring>& rings, bool open) {
+            for (const Ring& r : rings) {
+                const size_t n = r.size() - (open && r.size() > 3 && r.front().x == r.back().x && r.front().y == r.back().y);
+                sizes.push_back((int)n);
+                for (size_t i = 0; i < n; ++i) { xy.push_back(r[i].x); xy.push_back(r[i].y); }
+            }
+        }
+        int count() const { return (int)sizes.size(); }
+    };
+    template <class... Args> int call(const char* function, Args... args) const {
+        const int code = detail::nfp_sym<int (*)(void*, Args...)>(function)(check_.get(), args...);
+        if (code <= -2000000000) throw std::invalid_argument(detail::nfp_sym<const char* (*)(void*)>("on_check_error")(check_.get()));
+        return code;
+    }
+    std::unique_ptr<void, void (*)(void*)> check_;
+    std::vector<std::vector<int>> points_;          // per part and ring
+};
+
 struct nesting_result {
     std::vector<nested_part> parts;   // one per copy, part after part
     int overlaps = 0;                 // pairs of parts that still overlap. Only collision can leave some
@@ -627,6 +728,30 @@ struct nesting_result {
     std::vector<std::vector<Ring>> sheets;
     // Numbers of the sheets that hold no part because they are too small for the margin, or have a hole that cannot be grown by it.
     std::vector<int> not_used;
+    // With a kerf the path of the tool, one entry per outline and hole of every placed part, with the part on its left: half the kerf
+    // outside the outlines and inside the holes. Otherwise empty.
+    struct cut { int part = 0, copy = 0, sheet = 0; bool hole = false; Ring path; };
+    std::vector<cut> cuts;
+    // What a user should know, one sentence each: sheets that are not used, parts left out, a spacing raised to the kerf, holes and
+    // notches that are too narrow for it.
+    std::vector<std::string> messages;
+    // The parts as they were drawn, the grain of every sheet and the kerf of the nest: for check().
+    struct drawn_part { std::vector<Ring> rings; int copies = 1; double grain = std::nan(""); bool not_opposite = false; };
+    std::vector<drawn_part> drawn;
+    std::vector<double> sheet_grains;
+    double kerf = 0;
+    // What would go wrong when this nest is cut: call run() of it, after adding what a nest does not know (marks, above, name, lines).
+    // width: the kerf, when it was not set for the nest; -1 = that of the nest.
+    check_cuts check(double width = -1, int first_number = 0) const {
+        check_cuts out(width < 0 ? kerf : width, 0, first_number);
+        for (size_t s = 0; s < sheets.size(); ++s) out.add_sheet(sheets[s], sheet_grains[s]);
+        for (const drawn_part& p : drawn) {
+            const int number = out.add_part(p.rings, p.copies);
+            if (!std::isnan(p.grain)) out.grain(number, p.grain, p.not_opposite);
+        }
+        for (const nested_part& p : parts) out.place(p);
+        return out;
+    }
     int placed() const { return (int)std::count_if(parts.begin(), parts.end(), [](const nested_part& p) { return p.sheet >= 0; }); }
     int sheets_used() const {
         std::vector<int> on;
@@ -643,6 +768,9 @@ public:
     // To the edge and the holes of a sheet, -1 = as spacing. A sheet that is too small for it
     // is not used, see nesting_result::not_used.
     double margin = -1;
+    // Full width of the cut. The spacing is at least the kerf and the margin at least half of it, and nesting_result::cuts is the path of
+    // the tool. 0 = no room for the cut.
+    double kerf = 0;
     // 0 = any angle the solver finds. Above 0 a limit, in steps of a full turn: 4 = quarter turns, 2 = along the grain, 1 = not
     // turned. A part that fits at none of the given steps is left out. add_part can set another number for a part.
     int    rotations = 0;
@@ -683,15 +811,32 @@ public:
     int add_sheet(const Ring& outline, const std::vector<Ring>& holes = {}, int copies = 0) {
         if (copies < 0) throw std::invalid_argument("copies must not be negative");
         const int first = sheet_count_;
-        sheets_.push_back({rings(outline, holes), copies});
+        sheets_.push_back({rings(outline, holes), copies, 0});
         sheet_count_ += (std::max)(1, copies);
         return first;
     }
     // rotations: 0 = as `rotations` above. Returns the number of the part.
     int add_part(const Ring& outline, const std::vector<Ring>& holes = {}, int copies = 1, int limit = 0) {
         if (copies < 1) throw std::invalid_argument("copies must be at least 1");
-        parts_.push_back({rings(outline, holes), copies, limit});
+        parts_.push_back({rings(outline, holes), copies, limit, std::nan(""), false});
         return (int)parts_.size() - 1;
+    }
+    // Direction of the grain of a part in the drawing, in degrees from X, counter-clockwise: the part lies with it along the grain of the
+    // sheet, and `rotations` does not count for it, only its own number does. not_opposite: the grain points the same way on every
+    // part, for patterns with a top and a bottom; otherwise parts may also be turned by 180 degrees.
+    void grain(int part, double degrees, bool not_opposite = false) {
+        parts_.at((size_t)part).grain = degrees;
+        parts_[(size_t)part].one_way = not_opposite;
+    }
+    // The same of a sheet, by the number add_sheet returned; it counts for all its copies. 0 = along X, as long as nothing is given.
+    // Sheets of one nest may differ by 90 degrees only.
+    void sheet_grain(int number, double degrees) {
+        int first = 0;
+        for (sheet& s : sheets_) {
+            if (first == number) { s.grain = degrees; return; }
+            first += (std::max)(1, s.copies);
+        }
+        throw std::out_of_range("There is no such sheet.");
     }
     // Ends the running solve soon; it returns the best layout so far.
     void stop() { const std::lock_guard<std::mutex> lock(mutex_); if (job_) job_->stop(); }
@@ -699,17 +844,19 @@ public:
     nesting_result solve(solver engine) {
         using namespace detail;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 23) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 27) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
         const running now(*this, job);
         std::vector<int> sizes; std::vector<double> xyz;
         for (const sheet& s : sheets_) {
             flat(s.rings, sizes, xyz);
-            job.call("on_nest_add_sheet_drawn", 0, (int)sizes.size(), (const int*)sizes.data(), (const double*)xyz.data(), s.copies);
+            const int first = job.call("on_nest_add_sheet_drawn", 0, (int)sizes.size(), (const int*)sizes.data(), (const double*)xyz.data(), s.copies);
+            for (int c = 0; s.grain != 0 && c < (std::max)(1, s.copies); ++c) job.call("on_nest_sheet_grain", first + c, s.grain);
         }
         for (size_t p = 0; p < parts_.size(); ++p) {
             flat(parts_[p].rings, sizes, xyz);
             job.call("on_nest_add_part_drawn", 0, (int)sizes.size(), (const int*)sizes.data(), (const double*)xyz.data(), parts_[p].copies, parts_[p].limit, (int)p);
+            if (!std::isnan(parts_[p].grain)) job.call("on_nest_part_grain", (int)p, parts_[p].grain, (int)parts_[p].one_way);
         }
         on_nest_options o{};
         o.struct_size = (int)sizeof o; o.solver = (int)engine; o.rotations = rotations; o.order = (int)order; o.use_holes = use_holes;
@@ -721,14 +868,15 @@ public:
         o.fewer_sheets = fewer_sheets;
         o.max_sheets = max_sheets; o.edge_angles = edge_angles; o.strip = strip;
         o.angle_count = (int)angles.size(); o.angles = angles.data();
+        o.kerf = kerf;
         job.call("on_nest_solve", (const on_nest_options*)&o);
         return read(job);
     }
 
 private:
-    struct shape { std::vector<Ring> rings; int copies, limit; };
+    struct shape { std::vector<Ring> rings; int copies, limit; double grain; bool one_way; };
     std::vector<shape> parts_;
-    struct sheet { std::vector<Ring> rings; int copies; };
+    struct sheet { std::vector<Ring> rings; int copies; double grain; };
     std::vector<sheet> sheets_;
     int sheet_count_ = 0;
     std::mutex mutex_;
@@ -764,6 +912,28 @@ private:
             if (problem[s]) out.not_used.push_back(s);
             out.sheets.emplace_back(rings[s]);
             for (Ring& r : out.sheets.back()) for (int n = *size++; n > 0; --n, p += 3) r.push_back({p[0], p[1]});
+        }
+        out.kerf = kerf;
+        for (const shape& s : parts_) out.drawn.push_back({s.rings, s.copies, s.grain, s.one_way});
+        out.sheet_grains.resize(out.sheets.size());
+        job.call("on_nest_sheets_grain", (int)out.sheets.size(), out.sheet_grains.data());
+        detail::on_message told{(int)sizeof(detail::on_message), 0, 0, 0, nullptr};
+        for (int i = 0; i < job.call("on_nest_message", i, &told); ++i) out.messages.push_back(told.text);
+        if (kerf > 0) {
+            int size_of[2] = {};
+            job.call("on_nest_cuts", (int*)size_of, (detail::on_cut_ring*)nullptr, (double*)nullptr);
+            std::vector<detail::on_cut_ring> lines((size_t)(std::max)(1, size_of[0]));
+            std::vector<double> points(3 * (size_t)size_of[1]);
+            lines[0].struct_size = (int)sizeof(detail::on_cut_ring);
+            job.call("on_nest_cuts", (int*)size_of, lines.data(), points.data());
+            const double* q = points.data();
+            for (int k = 0; k < size_of[0]; ++k) {
+                const detail::on_cut_ring& l = lines[(size_t)k];
+                nesting_result::cut c;
+                c.part = l.part; c.copy = l.copy; c.sheet = l.sheet; c.hole = l.hole != 0;
+                for (int i = 0; i < l.points; ++i, q += 3) c.path.push_back({q[0], q[1]});
+                out.cuts.push_back(std::move(c));
+            }
         }
         return out;
     }

@@ -16,6 +16,8 @@ Prepares curves as parts: outlines, holes and what is drawn on them.
 | **Rotations** | Integer | list | [Rotation limit](geometry_srf.md#rotation-limits-per-group): one value, or one per part. Empty or 0 = no limit, 1 = as drawn, 2 = half turns, 4 = quarter turns, N = steps of 360/N degrees. A part [longer than the sheet](long_parts.md) needs no limit. |
 | **Keep Order** | Boolean | item | For flat lists. True = the parts come out in your order, False = largest first. A tree always keeps its order. For the order of **placing** see [Input order](sheets_and_clearance.md#input-order). _Default: false._ |
 | **Attributes** | Geometry | tree | Drawings, points or text that move with a part: branch i belongs to part i. With a flat list of outlines every attribute goes to every part. |
+| **Grain** | Number | list | Direction of the [grain](sheets_and_clearance.md#grain) in the drawing, in degrees from X, counter-clockwise: one value, or one per part. Empty = no grain, the part turns as **Rotations** allows. |
+| **Not Opposite** | Boolean | item | True = the grain points the same way on every part, for patterns with a top and a bottom. False = half turns are allowed. _Default: false._ |
 
 ## Outputs
 
@@ -26,7 +28,7 @@ Prepares curves as parts: outlines, holes and what is drawn on them.
 
 ## One value per part
 
-In a flat list, **Copies** and **Rotations** follow the order of your outlines, and holes are not counted: for a plate, its hole and a disc, `4, 1` means 4 plates and 1 disc.
+In a flat list, **Copies**, **Rotations** and **Grain** follow the order of your outlines, and holes are not counted: for a plate, its hole and a disc, `4, 1` means 4 plates and 1 disc.
 
 ## Good to know
 

@@ -34,6 +34,7 @@ namespace opennest_gh2.components
                 "1 = fixed, no rotation (e.g. grain direction).",
                 Access.Tree, Requirement.MayBeMissing).Set(0);
             inputs.AddGeneric("Guid", "G", "Objects of the Rhino document, referenced as geometry or as ids; one branch per part.", Access.Tree);
+            PartsComponent.AddGrain(inputs);       // at the end: the inputs are read by their place
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
@@ -57,6 +58,7 @@ namespace opennest_gh2.components
 
             var geometry = found.duplicate();   // the geometry itself belongs to the Rhino document
             double sort = NestGh2Util.First(access, 3, 1.0), offset = NestGh2Util.First(access, 4, 0.0);
+            geometry.set_grain(NestGh2Util.All<double>(access, 7), NestGh2Util.First(access, 8, false));
             if (offset != 0) geometry.offset_nesting_boundary(offset);
             if (sort != 0) geometry.sort_groups(sort == 1);
 

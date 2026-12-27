@@ -8,10 +8,12 @@
 #include <vector>
 
 #include "box_packing.h"
+#include "check_cuts.h"
 #include "clearance.h"
 #include "cut_lines.h"
 #include "engines.h"
 #include "inscribed_circle.h"
+#include "kerf.h"
 #include "nest_job.h"
 #include "nest_report.h"
 #include "drawing.h"
@@ -44,7 +46,9 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 24; }
+ON_API int on_core_version(void) {
+    return 27;
+}
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -441,7 +445,7 @@ ON_API int on_nest_batch_rows(on_nest* job, int rows) {
 }
 ON_API int on_nest_batch_move(on_nest* job, int batch, double* out_xy) {
     if (!job || !out_xy) return ON_ERR_INPUT;
-    const Point3 move = job->batch_move(batch);
+    const Point3 move = job->move_of_batch(batch);
     out_xy[0] = move.x;
     out_xy[1] = move.y;
     return 0;
@@ -587,6 +591,20 @@ ON_API int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const
     return guarded(job, [&] { return job->add_drawn_part({read_rings(ring_count, ring_sizes, xyz), batch, copies, rotations, rank}); });
 }
 
+ON_API int on_nest_part_grain(on_nest* job, int part, double degrees, int one_way) {
+    return guarded(job, [&] {
+        job->set_part_grain(part, degrees, one_way != 0);
+        return 0;
+    });
+}
+
+ON_API int on_nest_sheet_grain(on_nest* job, int sheet, double degrees) {
+    return guarded(job, [&] {
+        job->set_sheet_grain(sheet, degrees);
+        return 0;
+    });
+}
+
 ON_API int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* out_copy, int* out_sheet, on_placement* out_at) {
     return guarded(job, [&] {
         const std::vector<Instance> parts = job->drawn_result().parts;
@@ -613,6 +631,16 @@ ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_cou
         }
         out_counts[0] = static_cast<int>(sheets.size()); out_counts[1] = rings; out_counts[2] = points;
         return 0;
+    });
+}
+
+ON_API int on_nest_sheets_grain(on_nest* job, int max_out, double* out_degrees) {
+    return guarded(job, [&] {
+        const std::vector<SheetEntry> sheets = job->drawn_result().sheets;
+        const int count = static_cast<int>(sheets.size());
+        if (count > max_out || (count > 0 && !out_degrees)) return -count;
+        for (const SheetEntry& sheet : sheets) *out_degrees++ = sheet.grain;
+        return count;
     });
 }
 
@@ -1327,4 +1355,249 @@ ON_API int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* 
 
 ON_API int on_unroll_carried_all(const on_unroll* unrolled, int* out_sizes, double* out_xy) {
     return unrolled ? carried_out(unrolled->result.carried_all, out_sizes, out_xy) : ON_ERR_INPUT;
+}
+
+ON_API int on_nest_cuts(on_nest* job, int* out_counts, on_cut_ring* out_rings, double* out_xyz) {
+    return guarded(job, [&] {
+        if (!out_counts) throw std::invalid_argument("on_nest_cuts needs out_counts.");
+        const int stride = out_rings ? out_rings->struct_size : 0;
+        if (out_rings && stride < static_cast<int>(sizeof(on_cut_ring)))
+            throw std::invalid_argument("on_cut_ring.struct_size is not set.");
+        out_counts[0] = out_counts[1] = 0;
+        for (const NestJob::CutRing& ring : job->lines_to_cut()) {
+            const int points = static_cast<int>(ring.points.size());
+            if (out_rings) {
+                const on_cut_ring entry{stride, ring.part, ring.copy, ring.sheet, ring.hole, points};
+                std::memcpy(reinterpret_cast<char*>(out_rings) +
+                                static_cast<size_t>(stride) * static_cast<size_t>(out_counts[0]),
+                            &entry, sizeof entry);
+            }
+            if (out_xyz)
+                for (const Point3& p : ring.points) {
+                    *out_xyz++ = p.x;
+                    *out_xyz++ = p.y;
+                    *out_xyz++ = p.z;
+                }
+            out_counts[0]++;
+            out_counts[1] += points;
+        }
+        return 0;
+    });
+}
+
+ON_API int on_kerf_room(double kerf, double* spacing, double* margin, int max_out, char* out) try {
+    if (!(kerf >= 0) || std::isinf(kerf) || !spacing || !margin || std::isnan(*spacing) || std::isnan(*margin))
+        return ON_ERR_INPUT;
+    double s = *spacing, m = *margin;
+    std::string text;
+    kerf_room(kerf, s, m, text);
+    const int size = static_cast<int>(text.size());
+    if (size > max_out || (size > 0 && !out)) return -size;
+    std::copy(text.begin(), text.end(), out);
+    *spacing = s;
+    *margin = m;
+    return size;
+} catch (...) {
+    return ON_ERR_SOLVE;
+}
+
+ON_API int on_kerf_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets,
+                         double kerf, int* out_states, int max_lines, int* out_sizes, int* out_sources, int* out_kinds,
+                         int max_points, double* out_xy, on_kerf_report* report) try {
+    if (count < 0 || (count > 0 && (!sizes || !xy)) || !report ||
+        report->struct_size < static_cast<int>(sizeof(on_kerf_report)) || !(kerf >= 0) || std::isinf(kerf))
+        return ON_ERR_INPUT;
+    KerfReport r;
+    const std::vector<KerfPolyline> lines = kerf_polylines(count, sizes, xy, kinds, sheets, kerf, r);
+    const int n = static_cast<int>(lines.size());
+    int points = 0;
+    for (const KerfPolyline& line : lines) points += static_cast<int>(line.xy.size() / 2);
+    *report = {report->struct_size, 0, r.tolerance, n, points, 2 * kerf, 0, 0, -1, -1, 0, r.cores};
+    for (const KerfGap& gap : r.gaps) {
+        report->gaps += gap.tight(kerf);
+        if (gap.width >= report->smallest_gap) continue;
+        report->smallest_gap = gap.width;
+        report->gap_x = gap.x;
+        report->gap_y = gap.y;
+        report->gap_a = gap.a;
+        report->gap_b = gap.b;
+    }
+    if (n > max_lines || points > max_points) return -n;
+    if (n > 0 && (!out_sizes || !out_sources || !out_kinds || !out_xy)) return ON_ERR_INPUT;
+    if (out_states) std::copy(r.states.begin(), r.states.end(), out_states);
+    for (int k = 0; k < n; k++) {
+        out_sizes[k] = static_cast<int>(lines[k].xy.size() / 2);
+        out_sources[k] = lines[k].source;
+        out_kinds[k] = static_cast<int>(lines[k].kind);
+        out_xy = std::copy(lines[k].xy.begin(), lines[k].xy.end(), out_xy);
+    }
+    return n;
+} catch (const std::invalid_argument&) {
+    return ON_ERR_INPUT;
+} catch (...) {
+    return ON_ERR_SOLVE;
+}
+
+struct on_check {
+    CheckInput in;
+    CheckResult result;
+    std::string error;
+
+    CheckPart& part(int i) {
+        if (i < 0 || i >= static_cast<int>(in.parts.size()))
+            throw std::invalid_argument("There is no part " + std::to_string(i) + ".");
+        return in.parts[i];
+    }
+    static PartRings rings(int count, const int* sizes, const double* xy) {
+        if (count < 0 || (count > 0 && (!sizes || !xy))) throw std::invalid_argument("Lines without points.");
+        PartRings out;
+        for (int k = 0; k < count; k++) {
+            if (sizes[k] < 0) throw std::invalid_argument("A line has a negative number of points.");
+            out.emplace_back(xy, xy + 2 * static_cast<size_t>(sizes[k]));
+            xy += 2 * static_cast<size_t>(sizes[k]);
+        }
+        return out;
+    }
+};
+
+template <class F>
+static int checked(on_check* check, F&& call) {
+    if (!check) return ON_ERR_INPUT;
+    try {
+        return call();
+    } catch (const std::invalid_argument& e) {
+        check->error = e.what();
+        return ON_ERR_INPUT;
+    } catch (const std::exception& e) {
+        check->error = e.what();
+        return ON_ERR_SOLVE;
+    }
+}
+
+ON_API on_check* on_check_create(double kerf, double tolerance, int first_number) try {
+    if (first_number != 0 && first_number != 1) return nullptr;
+    on_check* check = new on_check;
+    check->in.kerf = kerf;
+    check->in.tolerance = tolerance;
+    check->in.first_number = first_number;
+    return check;
+} catch (...) {
+    return nullptr;
+}
+
+ON_API void on_check_destroy(on_check* check) {
+    delete check;
+}
+
+ON_API const char* on_check_error(on_check* check) {
+    return check ? check->error.c_str() : "";
+}
+
+ON_API int on_check_add_sheet(on_check* check, int ring_count, const int* ring_sizes, const double* xy, double grain) {
+    return checked(check, [&] {
+        CheckSheet sheet{on_check::rings(ring_count, ring_sizes, xy), grain};
+        if (sheet.rings.empty() || sheet.rings[0].size() < 6 || !std::isfinite(grain))
+            throw std::invalid_argument("A sheet needs an outline and a grain.");
+        check->in.sheets.push_back(std::move(sheet));
+        return static_cast<int>(check->in.sheets.size()) - 1;
+    });
+}
+
+ON_API int on_check_add_part(on_check* check, int ring_count, const int* ring_sizes, const double* xy, int copies) {
+    return checked(check, [&] {
+        CheckPart part;
+        part.rings = on_check::rings(ring_count, ring_sizes, xy);
+        part.copies = copies;
+        if (part.rings.empty() || copies < 0)
+            throw std::invalid_argument("A part needs an outline and 0 copies or more.");
+        check->in.parts.push_back(std::move(part));
+        return static_cast<int>(check->in.parts.size()) - 1;
+    });
+}
+
+ON_API int on_check_part_name(on_check* check, int part, const char* name) {
+    return checked(check, [&] {
+        check->part(part).name = name ? name : "";
+        return 0;
+    });
+}
+
+ON_API int on_check_part_grain(on_check* check, int part, double degrees, int one_way) {
+    return checked(check, [&] {
+        if (std::isinf(degrees)) throw std::invalid_argument("The grain is not a number of degrees.");
+        check->part(part).grain = degrees;
+        check->part(part).one_way = one_way != 0;
+        return 0;
+    });
+}
+
+ON_API int on_check_part_marks(on_check* check, int part, int count, const int* sizes, const double* xy) {
+    return checked(check, [&] {
+        check->part(part).marks = on_check::rings(count, sizes, xy);
+        return 0;
+    });
+}
+
+ON_API int on_check_part_above(on_check* check, int part, const double* above_xy, double thickness) {
+    return checked(check, [&] {
+        CheckPart& to = check->part(part);
+        if (!above_xy || !(thickness > 0) || std::isinf(thickness))
+            throw std::invalid_argument("Slanted edges need the upper face and the thickness.");
+        to.below.clear();
+        to.above.clear();
+        for (const std::vector<double>& ring : to.rings) {
+            to.below.emplace_back();
+            to.above.emplace_back();
+            for (size_t i = 0; i + 1 < ring.size(); i += 2, above_xy += 2) {
+                to.below.back().push_back({ring[i], ring[i + 1]});
+                to.above.back().push_back({above_xy[0], above_xy[1]});
+            }
+        }
+        to.thickness = thickness;
+        return 0;
+    });
+}
+
+ON_API int on_check_place(on_check* check, int part, int sheet, const on_placement* at) {
+    return checked(check, [&] {
+        check->part(part);
+        if (sheet < ON_CHECK_FIND || sheet >= static_cast<int>(check->in.sheets.size()))
+            throw std::invalid_argument("There is no sheet " + std::to_string(sheet) + ".");
+        if (!at && sheet != ON_CHECK_NO_SHEET) throw std::invalid_argument("A copy on a sheet needs its placement.");
+        check->in.placed.push_back({part, sheet, at ? *at : on_placement{1, 0, 0, 1, 0, 0, 0}});
+        return 0;
+    });
+}
+
+ON_API int on_check_lines(on_check* check, int count, const int* sizes, const double* xy) {
+    return checked(check, [&] {
+        for (std::vector<double>& line : on_check::rings(count, sizes, xy)) check->in.lines.push_back(std::move(line));
+        return 0;
+    });
+}
+
+ON_API int on_check_run(on_check* check) {
+    return checked(check, [&] {
+        check->result = CheckResult();
+        check->result = check_cuts(check->in);
+        return static_cast<int>(check->result.findings.size());
+    });
+}
+
+ON_API int on_check_finding(on_check* check, int i, on_finding* out) {
+    return checked(check, [&] {
+        const int count = static_cast<int>(check->result.findings.size());
+        if (out && i >= 0 && i < count) {
+            if (out->struct_size < static_cast<int>(sizeof(on_finding)))
+                throw std::invalid_argument("on_finding.struct_size is not set.");
+            const Finding& f = check->result.findings[i];
+            *out = {out->struct_size, f.kind, f.level, f.part,   f.copy, f.other_part, f.other_copy, f.sheet,
+                    f.ring,           f.edge, f.count, f.placed, f.x,    f.y,          f.amount,     f.text.c_str()};
+        }
+        return count;
+    });
+}
+
+ON_API const char* on_check_summary(on_check* check) {
+    return check ? check->result.summary.c_str() : "";
 }

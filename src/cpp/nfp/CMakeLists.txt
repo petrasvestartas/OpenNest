@@ -87,11 +87,15 @@ endif()
 set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/on_core_capi.cpp
     ${ON_CORE_DIR}/box_packing.cpp
+    ${ON_CORE_DIR}/check_cuts.cpp
     ${ON_CORE_DIR}/cut_lines.cpp
     ${ON_CORE_DIR}/inscribed_circle.cpp
     ${ON_CORE_DIR}/engines.cpp
     ${ON_CORE_DIR}/nest_job.cpp
     ${ON_CORE_DIR}/nest_solve.cpp
+    ${ON_CORE_DIR}/nest_kerf.cpp
+    ${ON_CORE_DIR}/nest_grain.cpp
+    ${ON_CORE_DIR}/kerf.cpp
     ${ON_CORE_DIR}/nest_report.cpp
     ${ON_CORE_DIR}/plates.cpp
     ${ON_CORE_DIR}/mesh_faces.cpp
@@ -106,6 +110,7 @@ set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/constructive_fill.cpp
     ${ON_CORE_DIR}/pack_together.cpp
     ${ON_CORE_DIR}/tidy_layout.cpp
+    ${ON_CORE_DIR}/tool_path.cpp
     ${ON_CORE_DIR}/nurbs_surface.cpp
     ${ON_CORE_DIR}/surface_develop.cpp
     ${ON_CORE_DIR}/unroll.cpp
@@ -153,6 +158,9 @@ if(NFP_BUILD_TESTS)
         target_compile_definitions(nfp_tests PRIVATE _USE_MATH_DEFINES)
         target_compile_options(nfp_tests PRIVATE /W3 /wd4244 /wd4267 /wd4305)
     endif()
+    add_executable(tool_path_run ${ON_CORE_DIR}/tests/tool_path_run.cpp ${ON_CORE_DIR}/tool_path.cpp ${ON_CORE_DIR}/tool_room.cpp)
+    target_link_libraries(tool_path_run PRIVATE Clipper2)
+    target_include_directories(tool_path_run PRIVATE ${ON_CORE_DIR})
     # Every part of the C API compiled alone: none may depend on what was included before it (capi/solve.h).
     set(NFP_CAPI_PARTS capi/search.inc capi/stage_holes.inc capi/stage_tidy.inc capi/stage_exact_fit.inc
         capi/stage_thin_outlines.inc capi/stage_blocks.inc capi/stage_simplified_search.inc)

@@ -73,6 +73,7 @@ namespace opennest_2
             pManager[4].Optional = true;
             pManager[5].Optional = true;   // Rotations
             pManager[6].Optional = true;   // Attributes
+            GrainInputs.Add(this);
         }
 
         // Definitions saved by older versions get the input access registered above, see SavedInputs.
@@ -214,6 +215,7 @@ namespace opennest_2
 
             //Solution
             nest_geo = nest_rhino_lib.nest_geo_util.geo_to_nest_geo(curves, copies, simplify_parameters, attributes_geometries, rotations: rotations, attribute_ports: attr_ports, attribute_port_count: attrPortCount);
+            GrainInputs.Read(this, DA, nest_geo);
             if (offset_distance != 0) nest_geo.offset_nesting_boundary(offset_distance);   // 0 = skip entirely (fast)
 
             //Output
@@ -304,7 +306,7 @@ namespace opennest_2
 
         //////////////////////////////////////////////////////////////////////////////////////////ZoomableComponent
 
-        // The fixed inputs (Surfaces, Simplify, Hull, Copies, Offset, Rotations, Attributes) are locked;
+        // The fixed inputs (Surfaces, Simplify, Hull, Copies, Offset, Rotations, Attributes, Grain, Not Opposite) are locked;
         // +/- only ever adds/removes EXTRA attribute geometry ports AFTER the base "Attributes" port. The
         // base port is found BY NAME so this is robust to legacy instances (Rotations may sit either side).
         private int FirstExtraIndex()
@@ -315,7 +317,7 @@ namespace opennest_2
             if (baseAttr < 0) return Params.Input.Count;          // no base port (shouldn't happen)
             int j = baseAttr + 1;
             if (j < Params.Input.Count && Params.Input[j].Name == "Rotations") j++;   // legacy: Rotations after Attributes
-            return j;
+            return GrainInputs.After(this, j);
         }
 
         // + / - only ever act on the extra attribute ports, never the fixed inputs.

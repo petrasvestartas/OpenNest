@@ -62,6 +62,7 @@ In Grasshopper 1 on the component, in Grasshopper 2 in its input panel.
 | **Input Order** | Off | Off, Loose or Strict: whether the parts keep your order. See [Nest in a given order](fixed_order.md). |
 | **Any Sheet Order** | Off | On: the largest sheets first are tried as well. Off: the sheets are filled in your order. |
 | **Fewer Sheets** | On | On: for equal sheets that hold up to about 13 parts each, or 30 without waste, a search after the solve tries which parts share a sheet, turned to any angle. About 30 seconds more, at most 90. **Rotations** 1, and those of Geometry, stay limits. |
+| **Kerf** | 0 | Full width of the cut (model units). The parts keep at least this distance, and half of it from the sheet edge. See [Kerf](sheets_and_clearance.md#kerf). |
 
 ## Good to know
 

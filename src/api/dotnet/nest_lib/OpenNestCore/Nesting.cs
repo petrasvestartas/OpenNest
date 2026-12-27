@@ -28,13 +28,16 @@ namespace OpenNestCore
     // Solve blocks; Stop may come from another thread. Every solver runs one nest at a time in a process.
     public sealed class Nesting
     {
-        private const int CORE_VERSION = 23;       // the first on_core_version with everything used here
+        private const int CORE_VERSION = 27;       // the first on_core_version with everything used here
 
         // Distance between parts.
         public double Spacing;
         // Distance to the edge and the holes of the sheet. -1 = as Spacing. A sheet that is too small for it
         // is not used, see NestingResult.NotUsed.
         public double Margin = -1;
+        // Full width of the cut. The spacing is at least the kerf and the margin at least half of it. CutLines and Report of the result
+        // then follow the middle of the tool, so that parts keep the size they were drawn with. 0 = no room for the cut.
+        public double Kerf = 0;
         // 0 = any angle the solver finds. Above 0 a limit, in steps of a full turn: 4 = quarter turns, 2 = along the grain, 1 = not
         // turned. A part that fits at none of the given steps is left out. AddPart can set another number for a part.
         public int Rotations = 0;
@@ -91,7 +94,7 @@ namespace OpenNestCore
         // Constructive: one long sheet of which only the used length counts, 1 = in x, 2 = in y, 0 = off.
         public int Strip = 0;
 
-        internal sealed class Shape { public double[][] Rings; public int Copies, Rotations; }
+        internal sealed class Shape { public double[][] Rings; public int Copies, Rotations; public double? Grain; public bool OneWay; }
         private readonly List<Shape> _parts = new List<Shape>();
         private readonly List<Shape> _sheets = new List<Shape>();
         private int _sheetCount;                                   // every copy counts
@@ -119,6 +122,28 @@ namespace OpenNestCore
             return _parts.Count - 1;
         }
 
+        // Direction of the grain of a part in the drawing, in degrees from X, counter-clockwise: the part lies with it along the grain of the
+        // sheet, and Rotations does not count for it, only its own number does. notOpposite: the grain points the same way on every
+        // part, for patterns with a top and a bottom; otherwise parts may also be turned by 180 degrees.
+        public void Grain(int part, double degrees, bool notOpposite = false)
+        {
+            _parts[part].Grain = degrees;
+            _parts[part].OneWay = notOpposite;
+        }
+
+        // The same of a sheet, by the number AddSheet returned; it counts for all its copies. 0 = along X, as long as nothing is given.
+        // Sheets of one nest may differ by 90 degrees only.
+        public void SheetGrain(int sheet, double degrees)
+        {
+            int first = 0;
+            foreach (Shape s in _sheets)
+            {
+                if (first == sheet) { s.Grain = degrees; return; }
+                first += Math.Max(1, s.Copies);
+            }
+            throw new ArgumentOutOfRangeException(nameof(sheet));
+        }
+
         // Ends the running solve soon; it returns the best layout so far.
         public void Stop() { lock (_running) if (_job != null) CoreNative.on_nest_stop(_job); }
 
@@ -140,10 +165,16 @@ namespace OpenNestCore
                     try
                     {
                         foreach (Shape s in _sheets)
-                            Require(job, CoreNative.on_nest_add_sheet_drawn(job, 0, s.Rings.Length, Sizes(s.Rings), Flat(s.Rings), s.Copies));
+                        {
+                            int first = Require(job, CoreNative.on_nest_add_sheet_drawn(job, 0, s.Rings.Length, Sizes(s.Rings), Flat(s.Rings), s.Copies));
+                            for (int c = 0; s.Grain.HasValue && c < Math.Max(1, s.Copies); c++) Require(job, CoreNative.on_nest_sheet_grain(job, first + c, s.Grain.Value));
+                        }
                         for (int p = 0; p < _parts.Count; p++)
+                        {
                             Require(job, CoreNative.on_nest_add_part_drawn(job, 0, _parts[p].Rings.Length, Sizes(_parts[p].Rings), Flat(_parts[p].Rings),
                                                                            _parts[p].Copies, _parts[p].Rotations, p));
+                            if (_parts[p].Grain.HasValue) Require(job, CoreNative.on_nest_part_grain(job, p, _parts[p].Grain.Value, _parts[p].OneWay ? 1 : 0));
+                        }
                         var options = new CoreNative.NestOptions
                         {
                             struct_size = Marshal.SizeOf(typeof(CoreNative.NestOptions)), solver = (int)solver, rotations = Rotations, order = (int)Order,
@@ -154,7 +185,7 @@ namespace OpenNestCore
                             attempts = Attempts, sheet_order = AnySheetOrder ? 1 : 0, time_limit = TimeLimit,
                             fewer_sheets = FewerSheets ? 1 : 0,
                             max_sheets = MaxSheets, edge_angles = EdgeAngles ? 1 : 0, strip = Strip,
-                            angle_count = Angles == null ? 0 : Angles.Length, angles = angles.AddrOfPinnedObject()
+                            angle_count = Angles == null ? 0 : Angles.Length, angles = angles.AddrOfPinnedObject(), kerf = Kerf
                         };
                         Require(job, CoreNative.on_nest_solve(job, ref options));
                         return Read(job);
@@ -200,8 +231,11 @@ namespace OpenNestCore
                 for (int i = 0; i < xy.Length; i += 2, point++) { xy[i] = xyz[3 * point]; xy[i + 1] = xyz[3 * point + 1]; }
                 return xy;
             }
+            var grains = new double[total[0]];
+            Require(job, CoreNative.on_nest_sheets_grain(job, grains.Length, grains));
             double[][][] sheets = rings.Select(n => Enumerable.Range(0, n).Select(_ => Next()).ToArray()).ToArray();
-            return new NestingResult(placed, overlaps, _parts.ToArray(), sheets, Enumerable.Range(0, problem.Length).Where(s => problem[s] != 0).ToArray());
+            return new NestingResult(placed, overlaps, _parts.ToArray(), sheets, grains, Enumerable.Range(0, problem.Length).Where(s => problem[s] != 0).ToArray(),
+                                     Kerf, CoreNative.Messages(job, 0).ToArray());
         }
 
         private static int Require(CoreNative.JobHandle job, int code)
@@ -265,6 +299,9 @@ namespace OpenNestCore
         private readonly int[] _rings, _sizes, _on, _partOf;
         private readonly double[] _xy;
         private readonly int _partCount;
+        private readonly double _kerf;
+        private readonly Nesting.Shape[] _shapes;
+        private readonly double[] _grains;             // per sheet
 
         // One entry per copy, part after part.
         public readonly NestedPart[] Parts;
@@ -272,6 +309,9 @@ namespace OpenNestCore
         public readonly int Overlaps;
         // Numbers of the sheets that hold no part because they are too small for the margin, or have a hole that cannot be grown by it.
         public readonly int[] NotUsed;
+        // What the user should know, one sentence each: sheets that are not used, parts left out, a spacing raised to the kerf, holes and
+        // notches that are too narrow for it.
+        public readonly string[] Messages;
 
         // Outline and holes of every sheet: those that were added, then the copies in use of the ones without a number.
         public double[][][] Sheets { get { return _sheets.Select(s => s.Select(r => (double[])r.Clone()).ToArray()).ToArray(); } }
@@ -279,8 +319,9 @@ namespace OpenNestCore
         public int Placed { get { return Parts.Count(p => p.Sheet >= 0); } }
         public int SheetsUsed { get { return Parts.Where(p => p.Sheet >= 0).Select(p => p.Sheet).Distinct().Count(); } }
 
-        internal NestingResult(NestedPart[] parts, int overlaps, Nesting.Shape[] shapes, double[][][] sheets, int[] notUsed)
+        internal NestingResult(NestedPart[] parts, int overlaps, Nesting.Shape[] shapes, double[][][] sheets, double[] grains, int[] notUsed, double kerf, string[] messages)
         {
+            _kerf = kerf; Messages = messages; _shapes = shapes; _grains = grains;
             Parts = parts; Overlaps = overlaps; NotUsed = notUsed; _sheets = sheets; _partCount = shapes.Length;
             _rings = parts.Select(p => shapes[p.Part].Rings.Length).ToArray();
             _sizes = parts.SelectMany(p => shapes[p.Part].Rings).Select(r => r.Length / 2).ToArray();
@@ -305,6 +346,22 @@ namespace OpenNestCore
             return sizes.Select(n => { at += n; return n == 0 ? null : xy.Skip(2 * (at - n)).Take(2 * n).ToArray(); }).ToArray();
         }
 
+        // What would go wrong when this nest is cut: call Run of it, after adding what a nest does not know (Marks, Above, Name, Lines).
+        // kerf: when it was not set for the nest. firstNumber: of parts, copies, sheets and edges in the sentences.
+        public CheckCuts Check(double? kerf = null, int firstNumber = 0)
+        {
+            var check = new CheckCuts(kerf ?? _kerf, 0, firstNumber);
+            for (int s = 0; s < _sheets.Length; s++) check.AddSheet(_sheets[s], _grains[s]);
+            for (int p = 0; p < _shapes.Length; p++)
+            {
+                check.AddPart(_shapes[p].Rings, _shapes[p].Copies);
+                if (_shapes[p].Grain.HasValue) check.Grain(p, _shapes[p].Grain.Value, _shapes[p].OneWay);
+            }
+            foreach (NestedPart p in Parts)
+                check.Place(p.Part, p.Sheet, new CoreNative.Placement { m00 = p.M00, m01 = p.M01, m10 = p.M10, m11 = p.M11, tx = p.X, ty = p.Y });
+            return check;
+        }
+
         // Numbers per sheet: area, part_area, cut_length, the largest empty rectangle.
         public CoreNative.SheetReport[] Report() { return Report(out _); }
         public CoreNative.SheetReport[] Report(out CoreNative.SheetReport total)
@@ -312,6 +369,24 @@ namespace OpenNestCore
             var sheets = new CoreNative.SheetReport[_sheets.Length];
             CheckCore(CoreNative.on_nest_report(_rings.Length, _rings, _sizes, _xy, _on, _sheets.Length, SheetRings, SheetSizes, SheetXY,
                                                 -1, null, null, sheets, new int[_on.Length], out total));
+            if (_kerf == 0) return sheets;
+            // Sheets may lie at the same place, so the lines are added up here, by the sheet of their part.
+            for (int s = 0; s < sheets.Length; s++) { sheets[s].cut_length = 0; sheets[s].starts = 0; }
+            Rings(false, out int[] sizes, out double[] xy, out int[] kinds, out int[] on);
+            var path = new KerfLines(sizes, xy, kinds, on, _kerf);
+            for (int k = 0, at = 0; k < path.Sizes.Length; at += path.Sizes[k++])
+            {
+                CoreNative.SheetReport sheet = sheets[on[path.Sources[k]]];
+                for (int i = 0, n = path.Sizes[k]; i < n; i++)
+                {
+                    int a = 2 * (at + i), b = 2 * (at + (i + 1) % n);
+                    sheet.cut_length += Math.Sqrt((path.XY[a] - path.XY[b]) * (path.XY[a] - path.XY[b]) + (path.XY[a + 1] - path.XY[b + 1]) * (path.XY[a + 1] - path.XY[b + 1]));
+                }
+                sheet.starts++;
+                sheets[on[path.Sources[k]]] = sheet;
+            }
+            total.cut_length = sheets.Sum(s => s.cut_length);
+            total.starts = sheets.Sum(s => s.starts);
             return sheets;
         }
 
@@ -328,19 +403,18 @@ namespace OpenNestCore
         }
 
         // Per sheet the lines to cut, in cutting order: a line that two parts share comes once. Every part is cut all around, also on the sheet edge.
-        // A closed line ends with its first point. tolerance: edges this close are one line, 0 = automatic.
+        // A closed line ends with its first point. tolerance: edges this close are one line, 0 = automatic. With Kerf the lines are the
+        // path of the tool: half the kerf outside the parts and inside their holes.
         public List<double[]>[] CutLines(double tolerance = 0)
         {
-            var ring = new List<int>();        // sheet of every polyline
-            for (int i = 0; i < _rings.Length; i++) for (int r = 0; r < _rings[i]; r++) ring.Add(_on[i]);
-            var xy = new List<double>(); var sizes = new List<int>(); var kinds = new List<int>(); var on = new List<int>();
-            for (int i = 0, at = 0; i < _sizes.Length; at += 2 * _sizes[i++])
-                if (ring[i] >= 0) { xy.AddRange(_xy.Skip(at).Take(2 * _sizes[i])); sizes.Add(_sizes[i]); kinds.Add(0); on.Add(ring[i]); }
-            for (int s = 0; s < _sheets.Length; s++)
-                foreach (double[] r in _sheets[s]) { xy.AddRange(r); sizes.Add(r.Length / 2); kinds.Add(3); on.Add(s); }
-
-            double[] points = xy.ToArray();
-            int[] size = sizes.ToArray(), kind = kinds.ToArray(), sheet = on.ToArray();
+            Rings(true, out int[] size, out double[] points, out int[] kind, out int[] sheet);
+            if (_kerf != 0)
+            {
+                var path = new KerfLines(size, points, kind, sheet, _kerf);
+                int[] of = sheet;
+                size = path.Sizes; points = path.XY; kind = path.Kinds; sheet = path.Sources.Select(k => of[k]).ToArray();
+                tolerance = path.Tolerance(tolerance);
+            }
             CheckCore(CoreNative.on_cut_lines(size.Length, size, points, kind, sheet, tolerance, 1, 0, null, null, null, 0, null, 0, null, out CoreNative.CutReport need));
             int[] lengths = new int[need.lines], sheets = new int[need.lines], sources = new int[need.lines], used = new int[need.points], shared = new int[2 * need.shared];
             CheckCore(CoreNative.on_cut_lines(size.Length, size, points, kind, sheet, tolerance, 1, need.lines, lengths, sheets, sources, need.points, used, need.shared, shared, out _));
@@ -348,6 +422,19 @@ namespace OpenNestCore
             for (int k = 0, at = 0; k < lengths.Length; at += lengths[k++])
                 lines[sheets[k]].Add(used.Skip(at).Take(lengths[k]).SelectMany(j => new[] { points[2 * j], points[2 * j + 1] }).ToArray());
             return lines;
+        }
+
+        // Outlines and holes of the parts that lie on a sheet, then those of the sheets, as on_cut_lines takes them.
+        private void Rings(bool withSheets, out int[] size, out double[] points, out int[] kind, out int[] sheet)
+        {
+            var ring = new List<int>();        // sheet of every polyline
+            for (int i = 0; i < _rings.Length; i++) for (int r = 0; r < _rings[i]; r++) ring.Add(_on[i]);
+            var xy = new List<double>(); var sizes = new List<int>(); var kinds = new List<int>(); var on = new List<int>();
+            for (int i = 0, at = 0; i < _sizes.Length; at += 2 * _sizes[i++])
+                if (ring[i] >= 0) { xy.AddRange(_xy.Skip(at).Take(2 * _sizes[i])); sizes.Add(_sizes[i]); kinds.Add(0); on.Add(ring[i]); }
+            for (int s = 0; withSheets && s < _sheets.Length; s++)
+                foreach (double[] r in _sheets[s]) { xy.AddRange(r); sizes.Add(r.Length / 2); kinds.Add(3); on.Add(s); }
+            size = sizes.ToArray(); points = xy.ToArray(); kind = kinds.ToArray(); sheet = on.ToArray();
         }
 
         private static void CheckCore(int code)

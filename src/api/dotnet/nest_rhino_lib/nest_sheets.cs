@@ -51,6 +51,10 @@ namespace nest_rhino_lib
         private bool[] spare, unlikely;
         public bool is_spare(int sheet) { return spare != null && spare[sheet]; }
         public bool is_unlikely(int sheet) { return unlikely != null && unlikely[sheet]; }
+        // Direction of the grain in the drawing, degrees from X counter-clockwise. The array only after Merge, index-aligned with sheets.
+        public double grain;
+        private double[] grains;
+        public double grain_of(int sheet) { return grains != null ? grains[sheet] : grain; }
         // The preview of a running solve shows the sheets before this one.
         public void preview_until(int count) { unlikely = Enumerable.Range(0, sheets.Length).Select(i => i >= count).ToArray(); }
         // False when the parts never run out of sheets.
@@ -205,11 +209,12 @@ namespace nest_rhino_lib
             List<nest_sheets> copies = list.Where(s => s != null).Select(s => s.duplicate()).ToList();
             if (copies.Count < 2) return copies.FirstOrDefault();
             var all = copies.Where(s => s.sheets != null).SelectMany(s => s.sheets.Select((rings, i) =>
-                new { rings, offcut = i < s.offcuts, spare = s.is_spare(i), unlikely = s.is_unlikely(i) })).Where(s => s.rings != null && s.rings.Length > 0)
+                new { rings, grain = s.grain_of(i), offcut = i < s.offcuts, spare = s.is_spare(i), unlikely = s.is_unlikely(i) })).Where(s => s.rings != null && s.rings.Length > 0)
                 .OrderBy(s => s.offcut ? 0 : 1).ToList();                // offcuts first, else in the order given
             copies[0].sheets = all.Select(s => s.rings).ToArray();
             copies[0].spare = all.Select(s => s.spare).ToArray();
             copies[0].unlikely = all.Select(s => s.unlikely).ToArray();
+            copies[0].grains = all.Select(s => s.grain).ToArray();
             copies[0].offcuts = all.Count(s => s.offcut);
             copies[0].pattern = new Pattern();
             return copies[0];
@@ -473,6 +478,7 @@ namespace nest_rhino_lib
             List<int> keep = Enumerable.Range(0, sheets.Length).Where(i => !gone.Contains(i)).ToList();
             if (automatic) pattern.standing = keep.Where(i => i < pattern.standing.Count).Select(i => pattern.standing[i]).ToList();
             sheets = keep.Select(i => sheets[i]).ToArray();
+            if (grains != null) grains = keep.Select(i => grains[i]).ToArray();
             if (spare != null) spare = keep.Select(i => spare[i]).ToArray();
             if (unlikely != null) unlikely = keep.Select(i => unlikely[i]).ToArray();
             offcuts = keep.Count(i => i < offcuts);

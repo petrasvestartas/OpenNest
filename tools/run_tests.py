@@ -61,7 +61,9 @@ def tests(full, base):
         ["nfp", "physics"], ["numpy", "shapely"]
     yield "attempts", [[*PY, "src/cpp/core/tests/attempts_test.py", nfp]], ["nfp"], []
     yield "labels", [[*PY, "src/cpp/core/tests/labels_test.py", nfp, *quick]], ["nfp"], ["shapely"]
+    yield "check before cutting", [[*PY, "src/cpp/core/tests/check_test.py", nfp, str(built("nfp", "tool_path_run" + EXE)), *quick]], ["nfp"], ["numpy", "shapely"]
     yield "plates", [[*PY, "src/cpp/core/tests/plates_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
+    yield "tool path", [[*PY, "src/cpp/core/tests/tool_path_test.py", str(built("nfp", "tool_path_run" + EXE)), *quick]], ["nfp"], ["numpy", "shapely"]
     yield "bodies", [[*PY, "src/cpp/core/tests/bodies_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
     yield "drawings", [[*PY, "src/cpp/core/tests/drawing_test.py", nfp]], ["nfp"], ["numpy", "shapely"]
     yield "unroll", [[*PY, "src/cpp/core/tests/unroll_test.py", nfp, *quick]], ["nfp"], ["numpy"]
@@ -109,6 +111,9 @@ def tests(full, base):
     constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))
     api = ["nfp", "physics", "constructive"]
     yield from shared(4, "whole solve", [*PY, "src/cpp/core/tests/solve_test.py", nfp, physics, constructive], api, [])
+    yield "kerf", [[*PY, "src/cpp/core/tests/kerf_test.py", nfp, physics, constructive, *quick]], api, ["shapely"]
+    yield "grain", [[*PY, "src/cpp/core/tests/grain_test.py", nfp, physics, constructive, *quick]], api, ["shapely"]
+    yield "random jobs", [[*PY, "src/cpp/core/tests/random_jobs_test.py", nfp, physics, constructive, *quick]], api, ["numpy", "shapely"]
     yield from shared(4, "batches on their sheets", [*PY, "src/cpp/core/tests/batch_sheets_test.py", nfp, physics, constructive, *quick], api, [])
     yield from shared(4, "round sheets", [*PY, "src/cpp/core/tests/round_sheet_test.py", nfp, constructive, physics, *quick], api, ["shapely"])
     yield "API in step", [[*PY, "tools/api_test/consistency_test.py"]], [], []
@@ -126,6 +131,7 @@ def tests(full, base):
     validation = ROOT / "tools" / "validation"
     if validation.exists():
         yield "layout validator", [[*PY, str(validation / "test_layout_validator.py")]], [], ["numpy"]
+        yield "cutting simulation", [[*PY, str(validation / "test_cut_sim.py"), *quick]], [], ["numpy", "shapely"]
         yield "input order, validator", [[*order, "--only", "validator", "--validator",
                                           str(validation / "layout_validator.py")]], ["nfp"], ["numpy"]
     for file in sorted((ROOT / "tools" / "bench3dm").glob("test_*.py")):
@@ -139,6 +145,10 @@ def tests(full, base):
             ["nfp"], []
         yield "input order as in the base", [[*PY, "src/cpp/nfp/tests/strict_order_test.py", nfp, *quick, "--only-base",
                                               "--base", str(built("nfp", "nfp_nest" + LIB, True))]], ["nfp"], ["shapely"]
+        yield "without kerf and grain as in the base", [[*PY, "src/cpp/core/tests/kerf_test.py", nfp, physics, constructive, "--only-before",
+                                                         str(built("nfp", "nfp_nest" + LIB, True)), *quick]], api, ["shapely"]
+        yield "plain random jobs as in the base", [[*PY, "src/cpp/core/tests/random_jobs_test.py", nfp, physics, constructive, "--only-before",
+                                                    str(built("nfp", "nfp_nest" + LIB, True)), *quick]], api, ["numpy", "shapely"]
         yield "3D layouts as in the base", [[*PY, "src/cpp/packing_3d/tools/pack_bench.py", spectral, *quick, "--base",
                                              str(built("spectral", "nest_spectral" + LIB, True))]], ["spectral"], []
 
@@ -179,6 +189,8 @@ def checkout(ref):
         subprocess.run(["git", "archive", "-o", str(archive), commit, "src"], cwd=ROOT, check=True)
         shutil.unpack_archive(archive, folder)
         archive.unlink()
+        for file in folder.rglob("*"):  # they have the time of the commit: older than the last build, make would keep that one
+            os.utime(file)
         (folder / commit).touch()
     return folder
 

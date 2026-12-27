@@ -27,6 +27,7 @@ namespace opennest_gh2.components
             inputs.AddInteger("Copies", "C", "Total number of sheets, not copies of each, for limited material. Offcuts are not counted. Empty (default) = as many as the parts need.", Access.Tree, Requirement.MayBeMissing);
             inputs.AddNumber("Offset", "O", "Inward MARGIN for nesting (model units; 0 = off). Parts keep this setback from the sheet edge; any sheet holes grow by it.", Access.Tree, Requirement.MayBeMissing).Set(0.0);
             inputs.AddCurve("Offcuts", "Oc", "Optional: rests of earlier jobs, for example the Rest output of Nest Report. Each is used once and before the other sheets. A curve inside another one is a hole. Empty (default) = none.", Access.Tree, Requirement.MayBeMissing);
+            inputs.AddNumber("Sheet Grain", "Sheet Grain", opennest_2.InputTexts.SHEET_GRAIN, Access.Tree, Requirement.MayBeMissing).Set(0.0);
         }
         protected override void AddOutputs(OutputAdder outputs)
         {
@@ -43,7 +44,7 @@ namespace opennest_gh2.components
             string without = unusable.text("offcut curves were");
             if (without != null) access.AddWarning("Offcuts left out", without);
             SetSheets(access, branches, NestGh2Util.All<int>(access, 2).Where(r => r > 0).ToList(),
-                NestGh2Util.Number(access, 3), NestGh2Util.First(access, 1, 0.1), NestGh2Util.First(access, 4, 0.0), offcuts);
+                NestGh2Util.Number(access, 3), NestGh2Util.First(access, 1, 0.1), NestGh2Util.First(access, 4, 0.0), NestGh2Util.First(access, 6, 0.0), offcuts);
         }
 
         private static List<List<Polyline>> Offcuts(Tree<Curve> tree, input_report report)
@@ -53,7 +54,7 @@ namespace opennest_gh2.components
         }
 
         // One sheet per entry: its outline and its holes. copies null = as many as the parts need. Also used by Sheets (Surfaces).
-        internal static void SetSheets(IDataAccess access, IEnumerable<Curve[]> loops, List<int> rows, int? copies, double gap, double margin, List<List<Polyline>> offcuts = null)
+        internal static void SetSheets(IDataAccess access, IEnumerable<Curve[]> loops, List<int> rows, int? copies, double gap, double margin, double grain, List<List<Polyline>> offcuts = null)
         {
             var outlines = new List<List<Polyline>>();
             int leftOut = 0, closed = 0;
@@ -73,6 +74,7 @@ namespace opennest_gh2.components
 
             var gaps = new List<double> { gap, gap };
             var sheets = copies.HasValue ? new nest_sheets(outlines, gaps, rows, Math.Max(1, copies.Value)) : nest_sheets.as_many_as_needed(outlines, gaps, rows);
+            sheets.grain = grain;
             if (offcuts != null) sheets.put_offcuts_first(offcuts, gap);
             sheets.offset_sheet_boundary(margin);
             string told = sheets.last_margin.text("sheet", "Offset", margin);

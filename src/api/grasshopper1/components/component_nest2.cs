@@ -513,6 +513,8 @@ namespace opennest_2
                     if (batchCount >= 2) { _pendingGroupBatch = groupBatch; _pendingGroupLocal = groupLocal; }
                 }
 
+                string kerf = nest_rhino_lib.nest_geo_util.room_for_kerf(batchGeos, merged, NestOptionCatalog.Number(_options, "kerf"));
+                Tell(GH_RuntimeMessageLevel.Remark, kerf);
                 List<nest_rhino_lib.nest_sheets> sheetSets = nest_rhino_lib.nest_sheets.for_nest(sheetBranches, batchGeos, batchCount, inputOrder == (int)PartOrder.Strict);
                 string branches = nest_lib.NestMessages.Branches(batchCount, sheetBranches.Count, merged.by_thickness);
                 if (branches != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, branches);
@@ -962,6 +964,7 @@ namespace opennest_2
                             // Copies and per-part Rotations live beside the outlines: editing only them must re-solve too.
                             if (g.copies != null) { MixI(g.copies.Count); foreach (int v in g.copies) MixI(v); }
                             if (g.rotations != null) { MixI(g.rotations.Count); foreach (int v in g.rotations) MixI(v); }
+                            foreach (double v in g.grain_numbers()) MixD(v);
                             foreach (var part in g.boundary_sorted)
                                 foreach (var loop in part)
                                 {
@@ -980,6 +983,7 @@ namespace opennest_2
                             var s = Unwrap<nest_rhino_lib.nest_sheets>(goo);
                             if (s == null || s.sheets == null) continue;
                             foreach (double v in s.pattern_numbers()) MixD(v);
+                            for (int k = 0; k < s.sheets.Length; k++) MixD(s.grain_of(k));
                             foreach (var arr in s.sheets)
                                 if (arr != null)
                                     foreach (var pl in arr)

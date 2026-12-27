@@ -24,12 +24,15 @@ from .job import Placed
 from .job import Ring
 from .job import Sheet
 from .job import turned
+from .models import CuttingCheck
+from .models import Finding
 
 TIDY_KINDS_PER_SECOND = 10  # with more kinds than this, the search needs the whole time to place the parts at all
 STRICT_NEEDS_UPDATE = (
     f"Strict order needs a newer compas_nest than the installed {version('compas_nest')}: update it, "
     "or use input_order loose, where a later part may still fill a gap on an earlier sheet."
 )
+MAX_FINDINGS = 50
 GRACE = 15.0  # seconds after the time limit until the process is ended
 Progress = Callable[[float, float], Awaitable[None]]
 
@@ -71,6 +74,7 @@ async def solve(
         "solver": solver,
         "spacing": job.spacing + 2 * extra if job.spacing > 0 else 0.0,
         "margin": job.sheet_margin + extra if job.sheet_margin > 0 else 0.0,
+        "kerf": job.kerf,
         "seconds": seconds,
         "threads": threads,
         "input_order": input_order,
@@ -94,6 +98,7 @@ async def cut_lines(job: Job, placed: list[Placed], tolerance: float | None) -> 
         "solver": "cut_lines",
         "rings": [[[(x * scale, y * scale) for x, y in r] for r in here] for here in found.values()],
         "tolerance": tolerance * scale if tolerance else None,
+        "kerf": job.kerf * scale,
     }
     async with _one_at_a_time:
         answer = await _process(json.dumps(data), 60.0, 1, None)
@@ -144,6 +149,58 @@ async def label(job: Job, placed: list[Placed], kind: str) -> labels.Labels:
     return out
 
 
+async def check_cuts(job: Job, placed: list[Placed], cut: cutting.CutLines | None = None) -> CuttingCheck | None:
+    """What would go wrong when the layout is cut, from the core. None with a compas_nest that does not have it."""
+    counts = [sum(p.part == i for p in placed) for i in range(len(job.parts))]
+    # the unit of the job, so that the sentences have it too
+    data = {
+        "solver": "check_cuts",
+        "kerf": job.kerf,
+        "names": [str(i) if p.name in ("", f"part {i}") else p.name for i, p in enumerate(job.parts, 1)],
+        "parts": [
+            {"outline": p.outline, "holes": p.holes, "marks": p.marks, "copies": max(p.copies, n), "grain": p.grain, "not_opposite": p.not_opposite}
+            for p, n in zip(job.parts, counts, strict=True)
+        ],
+        "sheets": [{"outline": s.outline, "holes": s.holes, "grain": s.grain} for s in job.sheets],
+        "placements": [(p.part, p.sheet, p.x, p.y, math.radians(p.angle)) for p in placed],
+        "lines": [(sheet, line) for sheet, lines in cut.lines.items() for line in lines] if cut else [],
+    }
+    async with _one_at_a_time:
+        answer = await _process(json.dumps(data), 60.0, 1, None)
+    if "error" in answer:
+        raise JobError(f"The check before cutting failed: {answer['error']}.")
+    if answer["findings"] is None:
+        return None
+    numbers: dict[int, list[int]] = {}
+    for p in placed:
+        numbers.setdefault(p.part, []).append(p.copy + 1)
+
+    def copy(part: int, k: int) -> int | None:
+        return numbers[part][k] if part in numbers and 0 <= k < len(numbers[part]) else None
+
+    def one(number: int) -> int | None:
+        return number + 1 if number >= 0 else None
+
+    out = [
+        Finding(
+            kind=f["kind"],
+            must_change=f["level"] == 1,
+            text=f["text"],
+            part=one(f["part_index"]),
+            copy_number=copy(f["part_index"], f["copy_index"]),
+            other_part=one(f["other_part"]),
+            other_copy=copy(f["other_part"], f["other_copy"]),
+            sheet=one(f["sheet_id"]),
+            x=f["x"],
+            y=f["y"],
+            in_drawing=not f["placed"],
+            amount=f["amount"],
+        )
+        for f in answer["findings"]
+    ]
+    return CuttingCheck(findings=out[:MAX_FINDINGS], finding_count=len(out), must_change=sum(f.must_change for f in out), summary=answer["summary"])
+
+
 def _from_one(text: str) -> str:
     """A message of the solver, which counts parts from 0, with the part numbers of the answers here, which start at 1."""
     return re.sub(r"(?<=\b[Pp]art )\d+", lambda m: str(int(m[0]) + 1), text)
@@ -159,16 +216,23 @@ async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, pro
         return [((x - corner[0]) * scale, (y - corner[1]) * scale) for x, y in points]
 
     def sheet(s: Sheet) -> dict[str, Any]:
-        return {"outline": ring(s.outline), "holes": [ring(h) for h in s.holes]}
+        return {"outline": ring(s.outline), "holes": [ring(h) for h in s.holes], "grain": s.grain}
 
     data["parts"] = [
-        {"outline": ring(o, c), "holes": [ring(turned(h, p.turn), c) for h in p.holes], "copies": p.copies, "rotations": p.rotations}
+        {
+            "outline": ring(o, c),
+            "holes": [ring(turned(h, p.turn), c) for h in p.holes],
+            "copies": p.copies,
+            "rotations": p.rotations,
+            "grain": None if p.grain is None else p.grain + p.turn,
+            "not_opposite": p.not_opposite,
+        }
         for p, o, c in zip(job.parts, outlines, corners, strict=True)
     ]
     given = sum(not s.added for s in job.sheets)
     used = [i for i, s in enumerate(job.sheets[:given]) if not s.too_small]
     data["sheets"] = [sheet(job.sheets[i]) | {"count": 0 if job.sheets[i].as_needed else 1} for i in used]
-    for key in ("spacing", "margin", "gap", "max_width"):
+    for key in ("spacing", "margin", "gap", "max_width", "kerf"):
         if data.get(key) is not None:
             data[key] *= scale
 
@@ -180,6 +244,7 @@ async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, pro
             raise JobError(f"The solver cannot use this input: {text}.")
         raise JobError(f"The solver failed: {text}. Try another solver.")
 
+    job.notes.extend(note for note in map(_from_one, answer.get("notes", [])) if note not in job.notes)
     placed: list[Placed] = []
     copies: dict[int, int] = {}
     for part, sheet_index, tx, ty, angle in answer["placements"]:

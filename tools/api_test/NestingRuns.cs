@@ -21,6 +21,8 @@ internal static class NestingRuns
             Layout(solver, "quarter turns", n => { n.Rotations = 4; n.Spacing = 2; }),
             Layout(solver, "no holes", n => n.UseHoles = false),
             Layout(solver, "as needed", n => n.Spacing = 3, counted: false),
+            Layout(solver, "kerf", n => { n.Kerf = 3; n.Rotations = 4; }),
+            Layout(solver, "grain", n => { n.Kerf = 2; n.Spacing = 4; n.Grain(1, 30, true); n.Grain(2, 90); n.SheetGrain(0, 90); n.SheetGrain(1, 90); }),
         }).Concat(new[] { Solver.NoFitPolygon, Solver.Constructive }.SelectMany(solver => new[]
         {
             Layout(solver, "loose", n => n.Order = PartOrder.Loose),
@@ -52,14 +54,16 @@ internal static class NestingRuns
         set(nest);
         NestingResult result = nest.Solve(solver);
         var total = new CoreNative.SheetReport();
+        CheckCuts check = result.Check();
         CoreNative.SheetReport[] sheets = result.Report(out total);
         return new
         {
-            solver = solver.ToString(), name, counted, sheets = result.Sheets, spacing = nest.Spacing, margin = nest.Margin, rotations = nest.Rotations, order = (int)nest.Order,
+            solver = solver.ToString(), name, counted, sheets = result.Sheets, spacing = nest.Spacing, margin = nest.Margin, kerf = nest.Kerf, messages = result.Messages, rotations = nest.Rotations, order = (int)nest.Order,
             holes = nest.UseHoles, overlaps = result.Overlaps, placed = result.Placed, used = result.SheetsUsed,
             parts = result.Parts.Select(p => new { part = p.Part, copy = p.Copy, sheet = p.Sheet, angle = p.Angle, mirrored = p.Mirrored,
                 outline = p.Apply(new[] { Plate, Triangle, Ell, Strip }[p.Part]), hole = p.Part == 0 ? p.Apply(Window) : null }).ToList(),
             rests = result.Rests(gap: 5), cut = result.CutLines(), part_area = total.part_area, cut_length = total.cut_length, on_sheet = sheets.Select(s => s.parts).ToList(),
+            check = check.Run().Select(f => new { kind = f.Kind.ToString(), level = f.Level, part = f.Part, text = f.Text }).ToList(), checked_text = check.Summary,
             csv = result.ReportText(true, new[] { "Plätte", "b", "c", "d" })
         };
     }

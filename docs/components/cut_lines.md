@@ -18,7 +18,14 @@ Cuts a line that two parts share only once. Nest with **Offset** 0.
     [![Screenshot of Rhino: the result, baked as black hatches](img/cut_lines/capture_gh2_rhino.webp)](img/cut_lines/capture_gh2_rhino.webp){ target=_blank }
     </figure>
 
-**Not for exact sizes:** both parts lose half a kerf on a shared line. **Parts can move** after the first cut: use tabs or a vacuum table.
+<figure class="shot" markdown>
+[![Drawing: without Kerf the cut takes half its width from both parts, with Kerf both keep their size](img/kerf_grain/cut_lines_kerf.webp)](img/kerf_grain/cut_lines_kerf.webp){ target=_blank }
+<figcaption>Drawing</figcaption>
+</figure>
+
+**Exact sizes:** set the same **Kerf** here and in the solver. **The laser software must not compensate a second time:** set its kerf offset to 0, or the parts get too large.
+
+**Parts can move** after the first cut: use tabs or a vacuum table.
 
 ## Inputs
 
@@ -27,6 +34,7 @@ Cuts a line that two parts share only once. Nest with **Offset** 0.
 | **Borders** | Curve | tree | Outlines of the placed parts: **Borders** of a solver, or any curves in the XY plane. |
 | **Tolerance** | Number | item | Lines closer than this count as one (model units). 0 = automatic, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision: try 0.5 mm. _Default: 0._ |
 | **Sheets** | Curve | tree | **Sheets** of the solver: one branch per sheet. Every part is cut all around, also on the sheet edge. |
+| **Kerf** | Number | item | Full width of the cut (model units), not half of it. **Lines** becomes the tool path, half a Kerf outside the parts and inside their holes. _Default: 0, the outlines themselves._ |
 
 ## Outputs
 
@@ -37,6 +45,12 @@ Cuts a line that two parts share only once. Nest with **Offset** 0.
 | **Saved** | Text | Length saved, and starts before and after |
 | **Starts** | Integer | How often the laser starts |
 | **Shared** | Curve | The shared lines, for display. They are already in Lines. |
+
+## Good to know
+
+- **Warning, parts are closer than the kerf:** set the same **Kerf** in the solver.
+- Holes narrower than the Kerf are not cut. Inside corners keep a radius of half the Kerf.
+- For upright cuts. A tilted tool cuts wider.
 
 ## Which solver
 

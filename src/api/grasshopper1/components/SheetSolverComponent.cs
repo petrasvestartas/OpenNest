@@ -81,6 +81,7 @@ namespace opennest_2
         // a "live — watching" re-expire republishes the cached outputs WITHOUT re-solving — so the overlap /
         // unplaced warnings have to be re-emitted alongside them or they vanish while the layout stays.
         private List<Tuple<GH_RuntimeMessageLevel, string>> _out_messages;
+        private string _kerfRemark;      // room made for the kerf of the running solve
 
         public override void DrawViewportWires(IGH_PreviewArgs args)
         {
@@ -408,6 +409,8 @@ namespace opennest_2
 
                 // Per-batch mode pairs geometry-branch b with sheet-branch b. Batches without their own
                 // sheet branch get copies of the last one, moved aside, so layouts never overlap.
+                _kerfRemark = nest_rhino_lib.nest_geo_util.room_for_kerf(batchGeos, merged, NestOptionCatalog.Number(_options, "kerf"));
+                if (_kerfRemark != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, _kerfRemark);
                 List<nest_rhino_lib.nest_sheets> sheetSets = nest_rhino_lib.nest_sheets.for_nest(sheetBranches, batchGeos, batchCount, NestOptionCatalog.Strict(_options));
                 string branches = nest_lib.NestMessages.Branches(batchCount, sheetBranches.Count, merged.by_thickness);
                 if (branches != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, branches);
@@ -702,6 +705,7 @@ namespace opennest_2
         private void ReportLayout(SheetRun run)
         {
             var messages = new List<Tuple<GH_RuntimeMessageLevel, string>>();
+            if (_kerfRemark != null) messages.Add(Tuple.Create(GH_RuntimeMessageLevel.Remark, _kerfRemark));
             AddQualityMessages(run, messages);
             _out_messages = messages;
             foreach (var m in messages) AddRuntimeMessage(m.Item1, m.Item2);
@@ -772,6 +776,7 @@ namespace opennest_2
                 // Copies and per-part Rotations live beside the outlines: editing only them must re-solve too.
                 if (g.copies != null) { MixI(g.copies.Count); foreach (int v in g.copies) MixI(v); }
                 if (g.rotations != null) { MixI(g.rotations.Count); foreach (int v in g.rotations) MixI(v); }
+                foreach (double v in g.grain_numbers()) MixD(v);
                 foreach (var part in g.boundary_sorted)
                     foreach (var loop in part)
                     {
@@ -802,6 +807,7 @@ namespace opennest_2
                             var s = Unwrap<nest_rhino_lib.nest_sheets>(goo);
                             if (s == null || s.sheets == null) continue;
                             foreach (double v in s.pattern_numbers()) MixD(v);
+                            for (int k = 0; k < s.sheets.Length; k++) MixD(s.grain_of(k));
                             foreach (var arr in s.sheets)
                                 if (arr != null)
                                     foreach (var pl in arr)

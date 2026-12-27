@@ -40,7 +40,7 @@ internal static class Program
     // the ones that came later, and asking for them stops the component. New component: add it here. Never raise a number.
     private static readonly (string Class, int Inputs, int Outputs)[] SavedPorts =
     {
-        ("BinPackingComponent", 2, 2), ("CutLinesComponent", 3, 5), ("GeometryComponent", 1, 0), ("GeometryRhinoComponent", 7, 5),
+        ("BinPackingComponent", 2, 2), ("CheckComponent", 9, 6), ("CutLinesComponent", 3, 5), ("GeometryComponent", 1, 0), ("GeometryRhinoComponent", 7, 5),
         ("GeometrySolidsComponent", 6, 7), ("GeometrySurfacesComponent", 1, 0), ("InscribeCircleComponent", 2, 1), ("LabelComponent", 6, 4),
         ("MergeComponent", 2, 1), ("NestOptionsComponent", 2, 1), ("NestReportComponent", 7, 4), ("OpenNest1Component", 10, 5),
         ("OpenNest2Component", 1, 0), ("OpenNestCollisionComponent", 1, 0), ("OpenNestConstructiveComponent", 1, 0), ("PackComponent", 5, 2),

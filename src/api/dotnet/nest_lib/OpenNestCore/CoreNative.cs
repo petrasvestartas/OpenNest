@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace OpenNestCore
@@ -461,6 +462,7 @@ namespace OpenNestCore
             public int max_sheets, edge_angles, strip, angle_count;
             public IntPtr angles;
             public int start_angles;
+            public double kerf;
         }
 
         // For a program that does not have the libraries nest_physics and nest_constructive next to nfp_nest.
@@ -485,9 +487,15 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_add_part_drawn(JobHandle job, int batch, int ring_count, int[] ring_sizes, double[] xyz, int copies, int rotations, int rank);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_part_grain(JobHandle job, int part, double degrees, int one_way);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_sheet_grain(JobHandle job, int sheet, double degrees);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_result_drawn(JobHandle job, int max_out, [Out] int[] out_part, [Out] int[] out_copy, [Out] int[] out_sheet, [Out] Placement[] out_at);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_sheets_drawn(JobHandle job, [Out] int[] out_counts, [Out] int[] out_ring_counts, [Out] int[] out_ring_sizes, [Out] double[] out_xyz, [Out] int[] out_problem);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_sheets_grain(JobHandle job, int max_out, [Out] double[] out_degrees);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_message(JobHandle job, int i, ref Message message);
 
@@ -514,6 +522,91 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_tidy(JobHandle job, ref TidySettings settings, int rotations, IntPtr report);
 
+        // ---- kerf ----
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct CutRing
+        {
+            public int struct_size, part, copy, sheet, hole, points;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct KerfReport
+        {
+            public int struct_size, reserved;
+            public double tolerance;
+            public int lines, points;
+            public double smallest_gap, gap_x, gap_y;
+            public int gap_a, gap_b, gaps, cores;
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_cuts(JobHandle job, [Out] int[] out_counts, [In, Out] CutRing[] out_rings, [Out] double[] out_xyz);
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_kerf_room(double kerf, ref double spacing, ref double margin, int max_out, [Out] byte[] text);
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_kerf_lines(int count, int[] sizes, double[] xy, int[] kinds, int[] sheets, double kerf,
+                                               [Out] int[] out_states, int max_lines, [Out] int[] out_sizes, [Out] int[] out_sources,
+                                               [Out] int[] out_kinds, int max_points, [Out] double[] out_xy, ref KerfReport report);
+
+        // ---- check before cutting ----
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Finding
+        {
+            public int struct_size, kind, level, part, copy, other_part, other_copy, sheet, ring, edge, count, placed;
+            public double x, y, amount;
+            public IntPtr text;
+        }
+
+        public sealed class CheckHandle : SafeHandle
+        {
+            private CheckHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_check_destroy(handle); return true; }
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern CheckHandle on_check_create(double kerf, double tolerance, int first_number);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_check_destroy(IntPtr check);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern IntPtr on_check_error(CheckHandle check);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_add_sheet(CheckHandle check, int ring_count, int[] ring_sizes, double[] xy, double grain);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_add_part(CheckHandle check, int ring_count, int[] ring_sizes, double[] xy, int copies);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_part_name(CheckHandle check, int part, byte[] name);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_part_grain(CheckHandle check, int part, double degrees, int one_way);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_part_marks(CheckHandle check, int part, int count, int[] sizes, double[] xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_part_above(CheckHandle check, int part, double[] above_xy, double thickness);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_place(CheckHandle check, int part, int sheet, ref Placement at);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_lines(CheckHandle check, int count, int[] sizes, double[] xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_run(CheckHandle check);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_finding(CheckHandle check, int i, ref Finding finding);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern IntPtr on_check_summary(CheckHandle check);
+
+        // UTF-8 with a closing zero, also where .NET has no function for it.
+        internal static string Utf8(IntPtr text)
+        {
+            int n = 0;
+            while (text != IntPtr.Zero && Marshal.ReadByte(text, n) != 0) n++;
+            var bytes = new byte[n];
+            if (n > 0) Marshal.Copy(text, bytes, 0, n);
+            return System.Text.Encoding.UTF8.GetString(bytes);
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         public struct GroupsSettings
         {
@@ -525,6 +618,16 @@ namespace OpenNestCore
         public static extern int on_nest_few_parts(JobHandle job, int input_order);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_fewer_sheets(JobHandle job, ref GroupsSettings settings);
+
+        // What the core says about the last solve, one sentence each. code: only messages of this kind, 0 = all.
+        internal static List<string> Messages(JobHandle job, int code)
+        {
+            var texts = new List<string>();
+            var message = new Message { struct_size = Marshal.SizeOf(typeof(Message)) };
+            for (int i = 0; i < on_nest_message(job, i, ref message); i++)
+                if (code == 0 || message.code == code) texts.Add(Utf8(message.text));
+            return texts;
+        }
 
         // Calls a function that fills a caller buffer, growing the buffer once if the core asks for more.
         // Returns null when the core rejects the input or fails.

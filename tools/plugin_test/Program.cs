@@ -108,6 +108,11 @@ internal static class Program
         Test("Copies empty: strict order", AutoSheetsTest.Strict);
         Test("Copies empty: a change of Copies, Gap or Rows is seen", AutoSheetsTest.Watched);
         Test("Fewer Sheets: no solver uses more sheets with it, all parts are placed", FewerSheetsTest.Run);
+        Test("Grain: along the grain of the sheet in all three solvers", KerfGrainTest.Grain);
+        Test("Kerf: room in all three solvers, once, and a warning where the kerf is wider", KerfGrainTest.Kerf);
+        Test("Kerf: outline, hole, small hole and open line", KerfGrainTest.ToolPath);
+        Test("Rhino command: Rotations does not count for parts with a grain", KerfGrainTest.CommandLimit);
+        Test("Check: a nest without a fault, and three with one", CheckTest.Faults);
         Test("Seconds 10 of older definitions is the default, not a limit", FewerSheetsTest.StoredSeconds);
         Test("Keep Order: parts in the order of the input, their geometry with them", () =>
         {

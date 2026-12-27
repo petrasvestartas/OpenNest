@@ -38,7 +38,7 @@ some programs wait.
 | `nest` | Places the parts, checks the result, returns a picture, writes files if asked. Can cut shared edges of touching parts only once, and write names or numbers on the parts |
 | `compare_solvers` | Runs the same job with every solver and compares |
 | `pack_rows` | Lays parts out in rows, without nesting |
-| `validate_layout` | Checks a layout for overlaps, spacing, margin and rotation limits |
+| `validate_layout` | Checks a layout for overlaps, spacing, margin and rotation limits, and says what would go wrong when it is cut |
 
 Also a guide (`opennest://guide`) and a prompt (`nest_this_file`).
 

@@ -19,6 +19,8 @@ namespace OpenNestCore
         public int LinesOnNoSheet;
         public double Length, LengthBefore, Tolerance;
         public int Starts, StartsBefore;
+        // With a kerf: a warning that parts are too close, and what the tool cannot cut. Null = nothing.
+        public string Close, Remark;
 
         public string Saved
         {
@@ -32,6 +34,12 @@ namespace OpenNestCore
 
         // tolerance 0 = automatic. curve_tolerance: how far the chords of an arc may be from it, usually the document's.
         public static CutLines Run(IEnumerable<Curve> borders, IEnumerable<Curve> sheets, double tolerance, double curve_tolerance)
+        {
+            return Run(borders, sheets, tolerance, curve_tolerance, 0);
+        }
+
+        // kerf: full width of the cut; above 0 the lines are the path of the tool, and arcs become polylines.
+        public static CutLines Run(IEnumerable<Curve> borders, IEnumerable<Curve> sheets, double tolerance, double curve_tolerance, double kerf)
         {
             const int RING = 0, OPEN = 1, SHEET = 3;   // sheets only sort the lines: every part is cut all around
             var curves = new List<Curve>();
@@ -52,6 +60,17 @@ namespace OpenNestCore
 
             double[] xy = CoreGeometry.FlattenXY(points, points.Count);
             int[] kind = kinds.ToArray();
+            KerfLines path = null;
+            if (kerf != 0)
+            {
+                path = new KerfLines(sizes, xy, kind, null, kerf);
+                double[] heights = curves.Select((c, i) => sizes[i] > 0 ? points[starts[i]].Z : 0).ToArray();
+                sizes = path.Sizes; xy = path.XY; kind = path.Kinds;
+                tolerance = path.Tolerance(tolerance);
+                points = path.Sources.SelectMany((from, k) => Enumerable.Repeat(heights[from], sizes[k])).Select((z, i) => new Point3d(xy[2 * i], xy[2 * i + 1], z)).ToList();
+                starts = new int[sizes.Length];
+                for (int i = 1; i < sizes.Length; i++) starts[i] = starts[i - 1] + sizes[i - 1];
+            }
             CoreNative.CutReport r;
             CoreGeometry.Require(CoreNative.on_cut_lines(sizes.Length, sizes, xy, kind, null, tolerance, 1, 0, null, null, null, 0, null, 0, null, out r));
             int[] size = new int[r.lines], sheet = new int[r.lines], source = new int[r.lines], at = new int[r.points], shared = new int[2 * r.shared];
@@ -59,16 +78,16 @@ namespace OpenNestCore
                                                          r.points, at, r.shared, shared, out r));
 
             var result = new CutLines { Length = r.length_after, LengthBefore = r.length_before, Tolerance = r.tolerance,
-                                        Starts = r.lines, StartsBefore = r.starts_before };
+                                        Starts = r.lines, StartsBefore = r.starts_before, Close = path?.Close, Remark = path?.Remark };
             int count = Math.Max(0, sheet.Length == 0 ? 0 : sheet.Max() + 1);
             for (int i = 0; i < count; i++) result.Lines.Add(new List<Curve>());
             var outside = new List<Curve>();
             for (int k = 0, first = 0; k < size.Length; first += size[k++])
             {
                 Curve line;
-                if (source[k] >= 0)
+                if (source[k] >= 0 && (path == null || kind[source[k]] == OPEN))
                 {
-                    line = curves[source[k]].DuplicateCurve();
+                    line = curves[path == null ? source[k] : path.Sources[source[k]]].DuplicateCurve();
                     if (at[first] != starts[source[k]])
                     {
                         double t;
@@ -83,6 +102,33 @@ namespace OpenNestCore
             if (kinds.Contains(SHEET)) result.LinesOnNoSheet = outside.Count;
             if (outside.Count > 0) result.Lines.Add(outside);
             return result;
+        }
+
+        // The path of the tool for parts as drawn, each on its own: per part and curve the lines to cut. Nothing for a hole the tool does not
+        // fit into; open curves stay as they are. remark: what the tool cannot cut, null = nothing.
+        public static List<Curve>[][] ToolPath(IList<List<Curve>> parts, double kerf, double curve_tolerance, out string remark)
+        {
+            var curves = parts.SelectMany((p, i) => p.Select((c, k) => new { Curve = c, Part = i, Place = k })).ToList();
+            List<Point3d>[] points = curves.Select(c => Points(c.Curve, curve_tolerance).ToList()).ToArray();
+            List<Point3d> all = points.SelectMany(p => p).ToList();
+            var path = new KerfLines(points.Select(p => p.Count).ToArray(), CoreGeometry.FlattenXY(all, all.Count), curves.Select(c => c.Curve.IsClosed ? 0 : 1).ToArray(),
+                                     curves.Select(c => c.Part).ToArray(), kerf);
+            remark = path.Remark;
+            List<Curve>[][] lines = parts.Select(p => p.Select(c => new List<Curve>()).ToArray()).ToArray();
+            for (int i = 0, at = 0; i < path.Sizes.Length; at += path.Sizes[i++])
+            {
+                int from = path.Sources[i];
+                Curve line = curves[from].Curve;
+                if (line.IsClosed)
+                {
+                    double z = points[from][0].Z;
+                    var ring = new Polyline(Enumerable.Range(at, path.Sizes[i]).Select(k => new Point3d(path.XY[2 * k], path.XY[2 * k + 1], z)));
+                    ring.Add(ring[0]);
+                    line = new PolylineCurve(ring);
+                }
+                lines[curves[from].Part][curves[from].Place].Add(line);
+            }
+            return lines;
         }
 
         // Arcs and free curves are divided evenly, piece by piece, so that the same arc on two parts gives the same points.

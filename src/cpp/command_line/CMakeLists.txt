@@ -28,8 +28,8 @@ set(ON_CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../core)
 # The job API of the core with the NFP engine behind it: on_nest_exact_fit (parts that fill a sheet exactly).
 set(NFP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../nfp)
 set(ON_CORE_SOURCES ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp ${ON_CORE_DIR}/on_core_capi.cpp
-    ${ON_CORE_DIR}/box_packing.cpp ${ON_CORE_DIR}/cut_lines.cpp ${ON_CORE_DIR}/inscribed_circle.cpp ${ON_CORE_DIR}/nest_job.cpp
-    ${ON_CORE_DIR}/engines.cpp ${ON_CORE_DIR}/nest_solve.cpp ${ON_CORE_DIR}/nest_report.cpp ${ON_CORE_DIR}/plates.cpp ${ON_CORE_DIR}/oriented_box.cpp ${ON_CORE_DIR}/outline_simplify.cpp
+    ${ON_CORE_DIR}/box_packing.cpp ${ON_CORE_DIR}/check_cuts.cpp ${ON_CORE_DIR}/tool_path.cpp ${ON_CORE_DIR}/cut_lines.cpp ${ON_CORE_DIR}/inscribed_circle.cpp ${ON_CORE_DIR}/nest_job.cpp
+    ${ON_CORE_DIR}/engines.cpp ${ON_CORE_DIR}/nest_solve.cpp ${ON_CORE_DIR}/nest_kerf.cpp ${ON_CORE_DIR}/nest_grain.cpp ${ON_CORE_DIR}/kerf.cpp ${ON_CORE_DIR}/nest_report.cpp ${ON_CORE_DIR}/plates.cpp ${ON_CORE_DIR}/oriented_box.cpp ${ON_CORE_DIR}/outline_simplify.cpp
     ${ON_CORE_DIR}/part_labels.cpp ${ON_CORE_DIR}/quick_hull3.cpp ${ON_CORE_DIR}/sheet_layout.cpp ${ON_CORE_DIR}/tidy_layout.cpp
     ${ON_CORE_DIR}/sheet_groups.cpp ${ON_CORE_DIR}/constructive_fill.cpp ${ON_CORE_DIR}/pack_together.cpp ${ON_CORE_DIR}/fewer_sheets.cpp
     ${ON_CORE_DIR}/nurbs_surface.cpp ${ON_CORE_DIR}/surface_develop.cpp ${ON_CORE_DIR}/unroll.cpp

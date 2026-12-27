@@ -34,6 +34,9 @@ namespace opennest_commands
         static int s_nfpRot = 0, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
         static double s_spacing = 0;       // all engines
         static double s_margin = -1;       // to the sheet edge, all engines; below 0 = the same as Spacing
+        static double s_kerf = 0;          // full width of the cut, all engines
+        static bool s_grain = false, s_notOpposite = false;   // all engines; the angles count when s_grain is on
+        static double s_partGrain = 0, s_sheetGrain = 0;      // degrees in the drawing
         static double s_width = 0, s_height = 0;   // of a sheet by size; 0 = not asked yet
         static bool s_labels = false;      // name or number on every part
         static bool s_nfpAllRot = true, s_nfpAnyOrder = false, s_fewerSheets = true;
@@ -42,7 +45,9 @@ namespace opennest_commands
         const string RestLayer = "opennest_rest";
         const string RestHelp = "Rest: what is left of every sheet behind the last part is drawn on the layer " + RestLayer + ". Pick it as a sheet in the next job: sheets from this layer are used once and first.";
         static bool s_laser = false;       // the result on two layers, cut and engraved
-        const string LaserHelp = "LaserLayers: curves in a part on the layer of its outline are cut and go to the layer " + command_result.CUT_LAYER + " with the outlines and holes. Curves on other layers, text and labels go to " + command_result.ENGRAVE_LAYER + ".";
+        const string LaserHelp = "LaserLayers: curves in a part on the layer of its outline are cut and go to the layer " + command_result.CUT_LAYER + " with the outlines and holes. Curves on other layers, text and labels go to " + command_result.ENGRAVE_LAYER + ". With a Kerf the cut layer gets the tool path; engravings stay. Set the kerf offset of the laser software to 0.";
+        const string GrainHelp = "Grain: the parts lie with their grain along the grain of the sheet. PartGrain and SheetGrain are directions in the drawing, in degrees from X, counter-clockwise. " +
+                                 "NotOpposite: the grain points the same way on every part, for patterns with a top and a bottom.";
         static bool s_replace = false;     // the last result goes when the new one comes
         static int s_unroll = 0;           // position in Unrolls
         static readonly string[] Unrolls = { "Off", "NotPlates", "All" };
@@ -164,6 +169,9 @@ namespace opennest_commands
             var batches = new List<nest_geo>();
             if (drawn > 0) batches.Add(nest_geo_util.geo_to_nest_geo(curvesGrouped, copies, new List<double> { 0, 0 }, null, hard_coded_input: false));
             if (plates != null) batches.AddRange(plates.Thickness.Select((t, g) => nest_geo_util.plates_to_nest_geo(plates, g, null, 0, 0)));
+            // Parts out of a model have no direction in the drawing.
+            if (s_grain && drawn > 0) batches[0].set_grain(Enumerable.Range(0, drawn).Select(i => i < drawnParts.Count ? s_partGrain : double.NaN).ToList(), s_notOpposite);
+            if (s_grain && drawnParts.Count < parts.Count) RhinoApp.WriteLine($"OpenNest: {parts.Count - drawnParts.Count} part(s) out of models have no grain: their direction in the drawing is not known.");
             nest_geo geoLocal = nest_geo.Merge(batches);
             int batchCount = OpenNestCore.NestJob.BatchRanges(batches, out int[] groupBatch, out _);
             if (batchCount < 2) { batchCount = 1; groupBatch = null; }
@@ -190,11 +198,13 @@ namespace opennest_commands
             var setBB = BoundingBox.Empty;
             foreach (var s in plinesList) foreach (var pl in s) setBB.Union(pl.BoundingBox);
             double setW = (setBB.IsValid ? (setBB.Max.X - setBB.Min.X) : 0) + gap;
-            double margin = s_margin < 0 ? s_spacing : s_margin;
+            double spacing = s_spacing, margin = s_margin;
+            string room = OpenNestCore.KerfLines.Room(s_kerf, ref spacing, ref margin);
+            if (room != null) foreach (string line in room.Split('\n')) RhinoApp.WriteLine("OpenNest: " + line);
             var partBoxes = parts.SelectMany(p =>
             {
                 var box = p.Outer.GetBoundingBox(false);
-                box.Inflate(Math.Max(s_spacing, margin));        // the part grows by half of the spacing, the sheet shrinks by the rest
+                box.Inflate(Math.Max(spacing, margin));        // the part grows by half of the spacing, the sheet shrinks by the rest
                 return Enumerable.Repeat(box, p.Solids?.Count ?? 1);
             }).ToList();
             var baseSheets = plinesList.Skip(offcuts).ToList();
@@ -203,21 +213,21 @@ namespace opennest_commands
                 foreach (var s in baseSheets)
                     plinesList.Add(s.Select(pl => { var q = new Polyline(pl); q.Transform(Transform.Translation(copy * setW, 0, 0)); return q; }).ToList());
 
-            nest_sheets sheetsLocal = new nest_sheets(plinesList, new List<double> { gap, gap }, new List<int>(), plinesList.Count);
+            nest_sheets sheetsLocal = new nest_sheets(plinesList, new List<double> { gap, gap }, new List<int>(), plinesList.Count) { grain = s_grain ? s_sheetGrain : 0 };
 
             // The gap is made here, as in OpenNest1: parts grow by half of it and sheets shrink by the rest of the
             // margin, the solver gets 0. So parts also stay away from the sheet edge. The frames are baked from the sheets as drawn.
             nest_sheets sheetFrames = sheetsLocal;
-            if (s_spacing > 0 || margin > 0)
+            if (spacing > 0 || margin > 0)
             {
                 sheetsLocal = sheetsLocal.duplicate();
-                if (s_spacing > 0) geoLocal.offset_nesting_boundary(s_spacing * 0.5);
-                sheetsLocal.offset_sheet_boundary(margin - s_spacing * 0.5);
+                if (spacing > 0) geoLocal.offset_nesting_boundary(spacing * 0.5);
+                sheetsLocal.offset_sheet_boundary(margin - spacing * 0.5);
                 sheetFrames.without(sheetsLocal.last_margin.removed);
                 string told = sheetsLocal.last_margin.text("sheet", s_margin < 0 ? "Spacing" : "Margin", margin);
                 if (told != null) RhinoApp.WriteLine("OpenNest: " + told);
                 if (sheetsLocal.last_margin.left == 0) return Result.Failure;
-                int noGap = s_spacing > 0 ? geoLocal.last_offset_failures : 0;
+                int noGap = spacing > 0 ? geoLocal.last_offset_failures : 0;
                 if (noGap > 0) RhinoApp.WriteLine($"OpenNest: Spacing could not be applied to {noGap} outline(s) of parts. They get a smaller gap or none; try a smaller Spacing.");
             }
 
@@ -335,6 +345,23 @@ namespace opennest_commands
                 var labels = s_labels ? Labels(doc, geoLocal, named, names) : new Dictionary<(int, int), Curve[]>();
                 int labelLayer = labels.Count == 0 ? -1 : s_laser ? attrParent : EnsureLayer(doc, "opennest_labels", Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60));
                 int baked = 0;
+                // With a kerf: per part the path of the tool, for its outlines and holes and then for the curves in it that are cut.
+                bool IsCut(Part p, Pick a) => s_laser && !a.Fold && command_result.is_cut(a.Geom is Curve, a.Attr.LayerIndex, p.Attr.LayerIndex);
+                List<Curve>[][] path = null;
+                var cuts = new List<Curve>();
+                if (s_kerf > 0)
+                {
+                    path = OpenNestCore.CutLines.ToolPath(parts.Select(p => p.Rings.Concat(p.Attrs.Where(a => IsCut(p, a)).Select(a => (Curve)a.Geom)).ToList()).ToList(),
+                                                          s_kerf, doc.ModelAbsoluteTolerance, out string remark);
+                    if (remark != null) RhinoApp.WriteLine("OpenNest: " + remark);
+                }
+                List<Curve> Moved(List<Curve> lines, Transform T)
+                {
+                    var moved = lines.Select(l => l.DuplicateCurve()).ToList();
+                    foreach (var l in moved) l.Transform(T);
+                    cuts.AddRange(moved);
+                    return moved;
+                }
                 var placedBoxes = new List<BoundingBox>();   // one per placed copy -> which sheets were used
 
                 for (int i = 0; i < geoLocal.boundary_sorted.Count; i++)
@@ -353,20 +380,33 @@ namespace opennest_commands
                         var copyBox = BoundingBox.Empty;
 
                         // border + holes -> opennest_outlines (sublayer per source layer), source object's attrs
-                        foreach (var ring in part.Rings)
+                        for (int r = 0; r < part.Rings.Length; r++)
                         {
-                            var c = ring.DuplicateCurve(); if (c == null) continue; c.Transform(T);
+                            var c = part.Rings[r].DuplicateCurve(); if (c == null) continue; c.Transform(T);
                             copyBox.Union(c.GetBoundingBox(false));
-                            var at = Marked(stamp, ResultAttr(doc, source, outlineParent));
-                            var id = doc.Objects.AddCurve(c, at);
-                            if (id != Guid.Empty) { guids.Add(id); baked++; }
+                            var tool = path == null ? null : Moved(path[pi][r], T);
+                            foreach (var line in s_laser && tool != null ? tool : new List<Curve> { c })
+                            {
+                                var id = doc.Objects.AddCurve(line, Marked(stamp, ResultAttr(doc, source, outlineParent)));
+                                if (id != Guid.Empty) { guids.Add(id); baked++; }
+                            }
                         }
 
                         // attributes -> opennest_attributes (sublayer per source layer), each keeps its own attrs
+                        int cutCurve = part.Rings.Length;
                         foreach (var a in part.Attrs)
                         {
+                            bool cut = IsCut(part, a);
+                            if (cut && path != null)
+                            {
+                                foreach (var line in Moved(path[pi][cutCurve++], T))
+                                {
+                                    var made = doc.Objects.AddCurve(line, Marked(stamp, ResultAttr(doc, a.Attr, outlineParent)));
+                                    if (made != Guid.Empty) { guids.Add(made); baked++; }
+                                }
+                                continue;
+                            }
                             var g = a.Geom.Duplicate(); if (g == null) continue; g.Transform(T);
-                            bool cut = s_laser && !a.Fold && command_result.is_cut(g is Curve, a.Attr.LayerIndex, part.Attr.LayerIndex);
                             var at = Marked(stamp, ResultAttr(doc, a.Attr, cut ? outlineParent : attrParent));
                             var id = AddGeometry(doc, g, at);
                             if (id != Guid.Empty) { guids.Add(id); baked++; }
@@ -399,18 +439,30 @@ namespace opennest_commands
                 // The layout is in the document by now; a report that fails must not undo that.
                 try
                 {
-                    var report = OpenNestCore.NestReport.Run(named, geoLocal.xforms, names, OpenNestCore.NestJob.Usable(sheetFrames).SelectMany(s => s).Select(r => (Curve)r.ToNurbsCurve()), null,
+                    var report = OpenNestCore.NestReport.Run(named, geoLocal.xforms, names, OpenNestCore.NestJob.Usable(sheetFrames).SelectMany(s => s).Select(r => (Curve)r.ToNurbsCurve()), path == null ? null : cuts,
                                                              doc.ModelAbsoluteTolerance, 1);
                     RhinoApp.WriteLine(report.Text(false));
                     if (s_rest)
                     {
-                        var rests = report.Rests(0, s_spacing).Where(c => c != null).ToList();
+                        var rests = report.Rests(0, spacing).Where(c => c != null).ToList();
                         foreach (Curve rest in rests)
                             doc.Objects.AddCurve(rest, new ObjectAttributes { LayerIndex = EnsureLayer(doc, RestLayer, Guid.Empty, System.Drawing.Color.FromArgb(0xD8, 0x1B, 0x60)) });
                         RhinoApp.WriteLine($"OpenNest: {rests.Count} rest(s) to keep, on the layer {RestLayer}.");
                     }
                 }
                 catch (Exception ex) { RhinoApp.WriteLine("OpenNest: no report, " + ex.Message); }
+                try
+                {
+                    // The cut lines are not given: they are made from the same kerf. Parts that are left out are told above.
+                    var check = OpenNestCore.CheckNest.Run(named, geoLocal.xforms, OpenNestCore.NestJob.Usable(sheetFrames).SelectMany(s => s).Select(r => (Curve)r.ToNurbsCurve()),
+                        new OpenNestCore.CheckNest.Options { Kerf = s_kerf, SheetGrain = new[] { sheetFrames.grain }, Names = names, FirstNumber = 1 }, doc.ModelAbsoluteTolerance);
+                    const int shown = 10;
+                    var found = check.Findings.Where(f => f.Kind != OpenNestCore.FindingKind.LeftOut).ToList();
+                    foreach (var f in found.Take(shown)) RhinoApp.WriteLine("OpenNest check: " + f.Text);
+                    if (found.Count > shown) RhinoApp.WriteLine($"OpenNest check: {found.Count - shown} more. The component Check in Grasshopper lists all of them with their places.");
+                    RhinoApp.WriteLine("OpenNest check: " + check.Summary);
+                }
+                catch (Exception ex) { RhinoApp.WriteLine("OpenNest: not checked, " + ex.Message); }
             }
             finally { doc.EndUndoRecord(undo); }
             ShowMissed(doc, missed);
@@ -557,7 +609,8 @@ namespace opennest_commands
                 return new OpenNestCore.PartLabels.Part
                 {
                     Rings = part.Rings, Markings = part.Attrs.Select(a => a.Geom).OfType<Curve>().ToArray(),
-                    Number = order.IndexOf(part.PickIndex), Copies = geo.xforms[i].Count
+                    Number = order.IndexOf(part.PickIndex), Copies = geo.xforms[i].Count,
+                    Grain = rings[0].Item1 < geo.grains.Count ? geo.grains[rings[0].Item1] : double.NaN
                 };
             }).ToList();
         }
@@ -721,6 +774,11 @@ namespace opennest_commands
                 var oiIter = new OptionInteger(eng == NFP ? s_nfpIter : s_colIter, 1, 1000000);
                 var odSpacing = new OptionDouble(s_spacing, 0, 1e9);
                 var odMargin = new OptionDouble(s_margin, -1, 1e9);
+                var odKerf = new OptionDouble(s_kerf, 0, 1e9);
+                var otGrain = new OptionToggle(s_grain, "Off", "On");
+                var odPartGrain = new OptionDouble(s_partGrain, -360, 360);
+                var odSheetGrain = new OptionDouble(s_sheetGrain, -360, 360);
+                var otNotOpposite = new OptionToggle(s_notOpposite, "No", "Yes");
                 var oiMut = new OptionInteger(s_nfpMut, 0, 100);
                 var oiPop = new OptionInteger(s_nfpPop, 1, 100000);
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
@@ -782,6 +840,14 @@ namespace opennest_commands
                     oFit = go.AddOptionList("Fit", Fits, s_colFit);
                 }
 
+                go.AddOptionDouble("Kerf", ref odKerf, "Full width of the cut, 0 = no room for the cut");
+                go.AddOptionToggle("Grain", ref otGrain);
+                if (s_grain)
+                {
+                    go.AddOptionDouble("PartGrain", ref odPartGrain, "Direction of the grain of the parts in the drawing, degrees from X");
+                    go.AddOptionDouble("SheetGrain", ref odSheetGrain, "Direction of the grain of the sheets in the drawing, degrees from X");
+                    go.AddOptionToggle("NotOpposite", ref otNotOpposite);
+                }
                 go.AddOptionToggle("FewerSheets", ref otFewer);
                 go.AddOptionToggle("Labels", ref otLabels);
                 go.AddOptionToggle("Rest", ref otRest);
@@ -791,6 +857,11 @@ namespace opennest_commands
 
                 var res = go.GetMultiple(1, 0);
                 s_margin = odMargin.CurrentValue;
+                if (odKerf.CurrentValue > 0 && s_kerf == 0) RhinoApp.WriteLine("Kerf: " + opennest_2.InputTexts.KERF);
+                s_kerf = odKerf.CurrentValue;
+                if (otGrain.CurrentValue && !s_grain) RhinoApp.WriteLine(GrainHelp);
+                s_grain = otGrain.CurrentValue;
+                s_partGrain = odPartGrain.CurrentValue; s_sheetGrain = odSheetGrain.CurrentValue; s_notOpposite = otNotOpposite.CurrentValue;
                 s_fewerSheets = otFewer.CurrentValue;
                 if (otLabels.CurrentValue && !s_labels) RhinoApp.WriteLine(LabelsHelp);
                 s_labels = otLabels.CurrentValue;

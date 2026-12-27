@@ -42,6 +42,7 @@ Four engines with plain C functions. Every example is a small project: download 
 | 11 | [3D nesting](11_nest_3d.md) |
 | 12 | [Rotation limits and fixed order](12_rotation_and_order.md) |
 | 13 | [Zero distance and common cut lines](13_cut_lines.md) |
+| 17 | [Timber plates](17_timber_plates.md) |
 
 ## Which engine is in which example
 

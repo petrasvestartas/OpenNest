@@ -153,6 +153,14 @@ void NestJob::use_drawn(const on_nest_options& o) {
     batches = sheet_sets = 0;
     sheet_edge = std::max(0.0, edge);
     all_sheets = drawn_sheets;
+    std::vector<GroupEntry> parts = drawn_parts;
+    if (has_grain()) {
+        turn_to_grain(all_sheets, parts, o.edge_angles && turns_of(o) != 1 ? 0 : turns_of(o), allowed_angles, false);
+        for (GroupEntry& p : parts) {
+            p.about = p.rings[0][0];
+            turn_rings(p, p.turn, p.about);
+        }
+    }
 
     std::vector<std::vector<std::vector<double>>> xy;
     int last_set = 0;
@@ -176,7 +184,7 @@ void NestJob::use_drawn(const on_nest_options& o) {
         for (int batch = set; batch <= (set == last_set ? std::max(set, drawn_parts.back().batch) : set); batch++) {
             std::vector<double> boxes;
             std::vector<int> copies;
-            for (const GroupEntry& p : drawn_parts) {
+            for (const GroupEntry& p : parts) {
                 if (p.batch != batch) continue;
                 const auto [x0, x1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) { return a.x < b.x; });
                 const auto [y0, y1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) { return a.y < b.y; });
@@ -205,14 +213,20 @@ void NestJob::use_drawn(const on_nest_options& o) {
         if (!usable[s] || (o.max_sheets > 0 && taken[all_sheets[s].set]++ >= o.max_sheets)) continue;
         SheetEntry sheet{{}, all_sheets[s].set};
         for (size_t r = 0; r < xy[s].size(); r++) sheet.rings.push_back(closed(sheet_ring(view(xy[s][r]), edge, r > 0), all_sheets[s].rings[r]));
+        sheet.turn = all_sheets[s].turn;
+        sheet.about = all_sheets[s].rings[0][0];
+        turn_rings(sheet, sheet.turn, sheet.about);
         add_sheet(std::move(sheet));
         sheet_numbers.push_back(static_cast<int>(s));
     }
     sheet_sets = last_set + 1;        // also when no sheet of the last sets can be used
     const bool free = !allowed_angles.empty() || (o.edge_angles && turns_of(o) != 1);      // no equal steps
-    for (size_t p = 0; p < drawn_parts.size(); p++) {
-        const GroupEntry& given = drawn_parts[p];
+    for (size_t p = 0; p < parts.size(); p++) {
+        const GroupEntry& given = parts[p];
         GroupEntry part{{}, given.batch, given.copies, given.rotations > 0 ? given.rotations : free ? 0 : turns_of(o), given.rank};
+        part.turn = given.turn;
+        part.about = given.about;
+        part.no_mirror = given.no_mirror;
         for (size_t r = 0; r < given.rings.size(); r++) {
             std::vector<double> ring = flat(given.rings[r]);
             if (half > 0) ring = clearance_ring(view(ring), half, r > 0);
@@ -275,6 +289,7 @@ void NestJob::solve(const on_nest_options& options) {
     if (options.strip < 0 || options.strip > 2 || options.angle_count < 0 || (options.angle_count > 0 && !options.angles))
         throw std::invalid_argument("The direction of the strip or the list of angles cannot be used.");
     clock_ended = engine_busy = false;
+    const on_nest_options o = with_kerf(options);
     tidied = 0;
     stage = ON_STAGE_ENGINE;
     struct Solving {
@@ -292,11 +307,18 @@ void NestJob::solve(const on_nest_options& options) {
         allowed_angles.clear();
         if (options.solver == ON_SOLVER_CONSTRUCTIVE)
             for (int k = 0; k < options.angle_count; k++) allowed_angles.push_back(options.angles[k] * TURN / 360.0);
-        if (drawn()) use_drawn(options);
+        restore_given();
+        if (drawn())
+            use_drawn(o);
+        else
+            turn_given(o.edge_angles && turns_of(o) != 1 ? 0 : turns_of(o));
     }
     const StopRepeater repeater([this] { if (stop_requested) stop(); });
-    solve_once(options);
+    solve_once(o);
+    if (kerf > 0) make_cuts();
     tell();
+    check_grain();
+    messages.insert(messages.end(), kerf_messages.begin(), kerf_messages.end());
 }
 
 bool NestJob::few_parts_settings(const on_nest_options& o, FewPartsSettings& settings) const {
@@ -503,6 +525,7 @@ std::vector<Instance> NestJob::live_drawn() {
         if (i.sheet < 0) continue;
         const std::vector<int> on = sheets_of_batch(groups[i.group].batch);
         out.push_back(exact(i));
+        out.back().at = as_drawn(out.back(), i.sheet);
         out.back().sheet = sheet_numbers[on[i.sheet]];
     }
     return out;

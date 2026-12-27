@@ -33,6 +33,7 @@ namespace opennest_2
             pManager.AddNumberParameter("Tolerance", "Tolerance", "Lines closer than this count as one line, in model units. No line moves further than this. 0 = automatic (default): 1/10000 of the middle part size, enough for OpenNest2 and OpenNestConstructive. OpenNestCollision leaves larger gaps: try 0.5 mm.", GH_ParamAccess.item, 0.0);
             pManager.AddCurveParameter("Sheets", "Sheets", "Optional: the Sheets output of the solver. Only sorts the lines: one branch per sheet. Every part is cut all around, also where it lies on the edge of a sheet. Empty (default) = one branch.", GH_ParamAccess.tree);
             pManager[2].Optional = true;
+            pManager.AddNumberParameter("Kerf", "Kerf", InputTexts.KERF_LINES, GH_ParamAccess.item, 0.0);
         }
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
@@ -44,19 +45,26 @@ namespace opennest_2
             pManager.AddCurveParameter("Shared", "Shared", "The lines that parts have in common, for display. They are already in Lines.", GH_ParamAccess.list);
         }
 
+        // Files saved before Kerf existed.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) => AppendedInputs.Read(this, reader, base.Read);
+
         protected override void BeforeSolveInstance() { _result = null; Message = ""; }
 
         protected override void SolveInstance(IGH_DataAccess DA)
         {
             if (!DA.GetDataTree(0, out GH_Structure<GH_Curve> borders)) return;
-            double tolerance = 0;
+            double tolerance = 0, kerf = 0;
             DA.GetData(1, ref tolerance);
+            DA.GetData(3, ref kerf);
+            if (kerf < 0) { AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Kerf must be 0 or more."); return; }
             DA.GetDataTree(2, out GH_Structure<GH_Curve> sheets);
 
-            _result = CutLines.Run(Curves(borders), Curves(sheets), tolerance, DocumentTolerance());
+            _result = CutLines.Run(Curves(borders), Curves(sheets), tolerance, DocumentTolerance(), kerf);
             var lines = new GH_Structure<GH_Curve>();
             for (int i = 0; i < _result.Lines.Count; i++)
                 lines.AppendRange(_result.Lines[i].Select(c => new GH_Curve(c)), new GH_Path(i));
+            if (_result.Close != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, _result.Close);
+            if (_result.Remark != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, _result.Remark);
             if (_result.LinesOnNoSheet > 0)
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, _result.LinesOnNoSheet + " line(s) lie on no sheet. They are in the last branch.");
             Message = "Tolerance " + _result.Tolerance.ToString("0.#####", CultureInfo.InvariantCulture);

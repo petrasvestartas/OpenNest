@@ -456,6 +456,9 @@ typedef struct on_nest_options {
     int angle_count;         // 0. Constructive: so many `angles`
     const double* angles;    // null. The only angles, in degrees, of groups without their own number, in place of rotations
     int start_angles;        // 0 = 3600. Collision: angles in which a part starts; it ends at any angle unless rotations says otherwise
+    // Since version 25, the same:
+    double kerf;             // 0. Full width of the cut. Spacing is at least the kerf and margin half of it; a margin of -1 is
+                             // the spacing asked for. See on_nest_cuts
 } on_nest_options;
 // Writes the defaults above. struct_size has to be set before; no more than that is written.
 ON_API int on_nest_options_default(int solver, on_nest_options* options);
@@ -486,18 +489,34 @@ ON_API int on_nest_add_sheet_drawn(on_nest* job, int set, int ring_count, const 
 // rotations: 0 = as in the options. rank: position in the user's input. Returns the number of the part.
 ON_API int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies,
                                   int rotations, int rank);
+// Grain (since version 26), after the sheet or the part has been added, also with on_nest_add_sheet and on_nest_add_group: the direction
+// in the drawing in degrees, counter-clockwise from x. Every part with a grain lies with it along the grain of its sheet, either way round; with one_way 1 only the same way round. Parts
+// without one, or with NaN, turn as before. A sheet has 0 as long as nothing else is given. `rotations` of the options does not count for
+// parts with a grain. Their own number does: on_nest_solve refuses a part for which no angle is left. Sheets of one job may differ by
+// quarter turns only. on_nest_sheet_grain: for one copy of a sheet; those made as needed follow it.
+ON_API int on_nest_part_grain(on_nest* job, int part, double degrees, int one_way);
+ON_API int on_nest_sheet_grain(on_nest* job, int sheet, double degrees);
 // Result, one entry per copy, part after part. out_copy: number within the part. out_sheet: as in on_nest_sheets_drawn, -1 = left
 // out. out_at moves the part as drawn. Returns the number of entries, negated when max_out is too small.
 ON_API int on_nest_result_drawn(on_nest* job, int max_out, int* out_part, int* out_copy, int* out_sheet, on_placement* out_at);
 // The sheets a user sees: those that were added, then the copies in use. out_counts: sheets, rings, points. Call it with the other
 // pointers null first, then with room. out_problem: 1, 2 = not used, see on_usable_sheets. Rings do not repeat their first point.
 ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_counts, int* out_ring_sizes, double* out_xyz, int* out_problem);
+// The grain of these sheets in degrees, one per sheet (since version 27). Returns their number.
+ON_API int on_nest_sheets_grain(on_nest* job, int max_out, double* out_degrees);
 
 // What a user should know about the last on_nest_solve (since version 19).
 #define ON_MESSAGE_SHEET_NOT_USED 1    // number: sheet; count: 1 = no room inside the margin, 2 = a hole cannot be grown by it
 #define ON_MESSAGE_PART_LEFT_OUT  2    // number: part; count: copies
 #define ON_MESSAGE_OVERLAPS       3    // number: -1; count: pairs of parts
 #define ON_MESSAGE_CLOCK_ENDED    4    // number: -1; count: 1. The clock ended a search after the solve
+// With a kerf (since version 25):
+#define ON_MESSAGE_KERF_ROOM      5    // number: -1; count: 1 = the spacing was raised to the kerf, 2 = the margin to half of it
+#define ON_MESSAGE_KERF_HOLE      6    // number: part; count: holes the tool does not fit into, they are not cut
+#define ON_MESSAGE_KERF_NARROW    7    // number: part; count: notches and inside corners where more than a quarter of the kerf
+                                       // stays, and shallower notches the tool passes over
+#define ON_MESSAGE_KERF_NEAR      8    // one per place. number, count: the two parts that are closer than the kerf
+#define ON_MESSAGE_GRAIN          9    // number: part; count: copies that do not follow the grain of their sheet. Should never come
 typedef struct on_message {
     int struct_size;         // sizeof(on_message), required
     int code, number, count; // ON_MESSAGE_...
@@ -570,7 +589,7 @@ typedef struct on_cut_report {
 // Line k has out_sizes[k] points. out_points holds their positions in the input, so that the caller finds the exact
 // coordinates; a closed line ends with the index it starts with. out_sheets[k] is -1 when there is no sheet.
 // out_sources[k] is the input polyline when it shares nothing with others and is returned as it is, otherwise -1.
-// With order 1 an open one may run backwards, and a closed one may start at another of its points.
+// With order 1 an open one may run backwards, and a closed one may start at another of its points but keeps its direction.
 // out_shared receives report->shared pairs of point positions: the pieces that parts have in common, for drawing.
 // Returns the number of lines, negated when a buffer is too small: see lines, points and shared in the report. Two
 // calls, the first one with zeros and null pointers, always work.
@@ -925,3 +944,108 @@ ON_API int on_unroll_parts(const on_unroll* unrolled, int* out_line_counts, int*
 ON_API int on_unroll_carried(const on_unroll* unrolled, int* out_sizes, double* out_xy);
 // The same with one flat point per given point, none left out (since version 13).
 ON_API int on_unroll_carried_all(const on_unroll* unrolled, int* out_sizes, double* out_xy);
+
+// ---- kerf --------------------------------------------------------------------------------------------
+// The kerf is the full width of what a laser, a cutter or a saw takes away. Lines to cut are the middle of the tool: half the
+// kerf outside the outlines and inside the holes, so that every part has the size it was drawn with (since version 25).
+// Convex corners are sharp, so that neighbours one kerf apart have the same line along their whole edge. They are round where
+// the corner is sharper than 60 degrees, or where a sharp line would cut into a neighbour. Concave corners keep a radius of half
+// the kerf, with any tool. The lines are for upright cuts; a tilted tool needs more room, which is not in them.
+// The part is always on the left of its lines: outlines run counter-clockwise, holes clockwise. on_cut_lines keeps that for
+// every closed line with a source, one that shares nothing. A shared line has a part on both sides or is joined to one that has.
+
+// Lines to cut of the last on_nest_solve, for sheets and parts as drawn. Without a kerf the outlines and holes as they are placed.
+// One entry per ring of every placed copy. A narrow neck may divide a ring, a hole without room has none; see ON_MESSAGE_KERF_....
+typedef struct on_cut_ring {
+    int struct_size;         // sizeof(on_cut_ring), required in the first one: the distance between two of them. Later fields come at the end
+    int part, copy, sheet;   // as in on_nest_result_drawn
+    int hole;                // 1 = inside a hole of the part
+    int points;              // without the first one again
+} on_cut_ring;
+// out_counts: rings, points. out_xyz: the points, ring after ring. Call it with the other pointers null first, then with room.
+ON_API int on_nest_cuts(on_nest* job, int* out_counts, on_cut_ring* out_rings, double* out_xyz);
+
+// Room for the tool, as on_nest_solve makes it, for a caller that grows the outlines itself: raises the spacing to the kerf and the margin
+// to half of it; a margin below 0 is the spacing asked for. out receives what was changed, UTF-8 without a closing zero, one sentence per line. Returns the size of that text, 0 =
+// nothing was changed; negated when max_out is too small, and then the values stay as they were.
+ON_API int on_kerf_room(double kerf, double* spacing, double* margin, int max_out, char* out);
+
+typedef struct on_kerf_report {
+    int struct_size;         // sizeof(on_kerf_report), required
+    int reserved;            // 0
+    double tolerance;        // for on_cut_lines with these lines: the usual one, but at most a tenth of the kerf
+    int lines, points;       // sizes the output needs
+    double smallest_gap;     // between two parts of a sheet. Two kerfs when none is smaller, 0 without a kerf. Between one and
+                             // two kerfs a thin strip stays there, or is lost
+    double gap_x, gap_y;     // where it is
+    int gap_a, gap_b;        // and the outlines of the two parts, as input polylines; -1 when there is none
+    int gaps;                // places closer than the kerf: pairs of parts, see out_states
+    int cores;               // holes two to three kerfs wide: the piece that falls out is smaller than the tool
+} on_kerf_report;
+
+// The same for any placed parts, for example before on_cut_lines. count, sizes, xy, kinds and sheets as there. Which ring is a
+// hole follows from what lies inside what. Closed parts become the lines to cut, open lines stay, and of the sheets only the
+// place counts (kind 2 becomes 3). A kerf of 0 changes nothing.
+//   out_states   one per polyline given, may be null. Sum of: 1 = a hole the tool does not fit into, not cut; 2 = material
+//                stays in a notch or inside corner; 4 = the part is closer than the kerf to another one, one is damaged
+//   out_sources  the polyline every line comes from, for its sheet and colour; out_kinds as kinds
+// Closed lines do not repeat their first point. Returns the number of lines, negated when a buffer is too small.
+ON_API int on_kerf_lines(int count, const int* sizes, const double* xy, const int* kinds, const int* sheets, double kerf, int* out_states,
+                         int max_lines, int* out_sizes, int* out_sources, int* out_kinds, int max_points, double* out_xy, on_kerf_report* report);
+
+// ---- check before cutting ----------------------------------------------------------------------------
+// What would go wrong when a nest is cut, one finding for each place, in plain words (since version 27). Give the sheets, the parts and
+// where their copies lie, from a nest of any origin, then on_check_run. Geometry only: speed, clamps, tabs and the limits of a machine
+// are not in it, so no finding never means that all is fine. on_check_summary says what was looked at and what was not.
+typedef struct on_check on_check;
+
+#define ON_CHECK_NEAR      1    // two copies overlap, or the gap between them is smaller than the kerf. amount: the gap, below 0 = overlap
+#define ON_CHECK_SLANT     2    // the leaning tool of a slanted part cuts into a neighbour. amount: how deep
+#define ON_CHECK_REACH     3    // a stretch of an edge the tool cannot reach. The part stays joined there, or the waste of a hole or slot. amount: length
+#define ON_CHECK_CORNER    4    // material stays in sharp inside corners or on twisted edges, one finding for each part. amount: the largest
+#define ON_CHECK_SHEET     5    // a copy over the edge or a hole of its sheet. amount: how far
+#define ON_CHECK_GRAIN     6    // a copy against the grain. amount: degrees
+#define ON_CHECK_TWICE     7    // lines to cut a whole kerf beside the parts: set twice. Level 2: on the outlines, not set. amount: the kerf, 0
+#define ON_CHECK_MARK      8    // an engraving outside its part. amount: length
+#define ON_CHECK_LEFT_OUT  9    // copies on no sheet. amount: how many
+
+#define ON_CHECK_NO_SHEET  (-1) // for on_check_place: left out
+#define ON_CHECK_FIND      (-2) // the sheet around the middle of the copy, none = left out
+
+typedef struct on_finding {
+    int struct_size;            // sizeof(on_finding), required
+    int kind, level;            // ON_CHECK_...; 1 = has to be changed, 2 = to be looked at
+    int part, copy;             // copy: number within the part; -1 = every copy, or no part
+    int other_part, other_copy; // the neighbour, -1 = none
+    int sheet;                  // -1 = none
+    int ring, edge;             // of the part, 0 = the outline; an edge runs from its point to the next one. -1 = none
+    int count;                  // ON_CHECK_CORNER: number of places, the largest one is given. Otherwise 1
+    int placed;                 // 1 = x, y lie on the sheet, for every copy on that of the first one. 0 = in the drawing of the part
+    double x, y, amount;
+    const char* text;           // one or more sentences, valid until the next call of on_check_run or on_check_destroy
+} on_finding;
+
+// kerf: full width of the cut, of the laser, the saw or the tool. 0 = not known, then everything about the tool is left out.
+// tolerance: how far the points may be from the true curves; smaller faults are not told. 0 = automatic, for exact points.
+// first_number: of parts, copies, sheets and edges in the sentences, 0 or 1. All numbers in the functions count from 0.
+ON_API on_check* on_check_create(double kerf, double tolerance, int first_number);
+ON_API void on_check_destroy(on_check* check);
+ON_API const char* on_check_error(on_check* check);     // why the last call returned ON_ERR_...
+
+// Rings are x, y, the outline first, then the holes. Both return the number of the sheet or part, from 0.
+ON_API int on_check_add_sheet(on_check* check, int ring_count, const int* ring_sizes, const double* xy, double grain);
+// The part as drawn. copies: how many are wanted, 0 = as many as on_check_place gets.
+ON_API int on_check_add_part(on_check* check, int ring_count, const int* ring_sizes, const double* xy, int copies);
+ON_API int on_check_part_name(on_check* check, int part, const char* name);     // for the sentences, UTF-8; without it the number
+ON_API int on_check_part_grain(on_check* check, int part, double degrees, int one_way);
+ON_API int on_check_part_marks(on_check* check, int part, int count, const int* sizes, const double* xy);   // engravings, as drawn
+// Slanted edges: the rings of on_check_add_part are the lower face, above holds the same points on the upper face.
+ON_API int on_check_part_above(on_check* check, int part, const double* above_xy, double thickness);
+// One copy. sheet: a number, ON_CHECK_NO_SHEET or ON_CHECK_FIND. at may be null for a copy that was left out.
+ON_API int on_check_place(on_check* check, int part, int sheet, const on_placement* at);
+// Lines that will be cut, where they lie, for ON_CHECK_TWICE. A closed line ends with its first point.
+ON_API int on_check_lines(on_check* check, int count, const int* sizes, const double* xy);
+
+ON_API int on_check_run(on_check* check);               // number of findings
+ON_API int on_check_finding(on_check* check, int i, on_finding* out);           // number of findings; out receives finding i, may be null
+ON_API const char* on_check_summary(on_check* check);   // where nothing was found, and what was not looked at and why. UTF-8

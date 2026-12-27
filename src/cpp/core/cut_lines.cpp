@@ -534,8 +534,7 @@ double cut_tolerance(const std::vector<Pt>& pts, const std::vector<Poly>& polys)
     }
     if (sizes.empty()) return 0;
     std::nth_element(sizes.begin(), sizes.begin() + sizes.size() / 2, sizes.end());
-    const double size = sizes[sizes.size() / 2];
-    return std::max(std::min(std::max(1e-4 * size, 3e-5), 2e-3 * size), 1e-13 * far);
+    return tolerance_for(sizes[sizes.size() / 2], far);
 }
 
 } // namespace

@@ -78,6 +78,7 @@ namespace opennest_2
             pManager[5].Optional = true;
             pManager[6].Optional = true;
             pManager[7].Optional = true;
+            GrainInputs.Add(this);
         }
 
         // Definitions saved by older versions get the input access registered above, see SavedInputs.
@@ -200,7 +201,8 @@ namespace opennest_2
             int attrPortCount = 0;
             for (int ai = 4; ai < Params.Input.Count; ai++)
             {
-                if (Params.Input[ai].Name == "Offset" || Params.Input[ai].Name == "Rotations" || Params.Input[ai].Name == KeepOrder) continue;   // not attribute trees
+                if (Params.Input[ai].Name == "Offset" || Params.Input[ai].Name == "Rotations" || Params.Input[ai].Name == KeepOrder
+                    || Params.Input[ai].Name == GrainInputs.GRAIN || Params.Input[ai].Name == GrainInputs.NOT_OPPOSITE) continue;   // not attribute trees
                 int portIdx = attrPortCount++;                        // base = 0, Attributes 2 = 1, ...
                 GH_Structure<IGH_GeometricGoo> t = SavedInputs.Tree(this, ai);
                 if (t.DataCount > 0) { attrTrees.Add(t); attrPorts.Add(portIdx); }
@@ -306,6 +308,7 @@ namespace opennest_2
             nest_geo = nest_rhino_lib.nest_geo_util.geo_to_nest_geo(curves, copies, simplify_parameters, attributes_geometries, !flatList, rotations, attr_ports, attrPortCount);
             if (nest_geo.input_note != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, nest_geo.input_note);
             if (keep_order) nest_geo.restore_input_order();
+            GrainInputs.Read(this, DA, nest_geo);
             if (offset_distance != 0) nest_geo.offset_nesting_boundary(offset_distance);   // 0 = skip entirely (fast)
 
             //Output
@@ -369,13 +372,14 @@ namespace opennest_2
 
         //////////////////////////////////////////////////////////////////////////////////////////ZoomableComponent
 
-        // The fixed inputs (Outlines, Simplify, Hull, Copies, Offset, Rotations, Keep Order, Attributes) are locked;
+        // The fixed inputs (Outlines, Simplify, Hull, Copies, Offset, Rotations, Keep Order, Attributes, Grain, Not Opposite) are locked;
         // +/- only ever adds/removes EXTRA attribute ports AFTER them. Extras always follow the BASE
         // "Attributes" port, found BY NAME so this is robust to component instances saved by older builds:
         //   - before Rotations existed        -> ...Offset, Attributes(5), extras(6+)
         //   - Rotations AFTER Attributes       -> ...Attributes(5), Rotations(6), extras(7+)
         //   - Rotations BEFORE Attributes      -> ...Rotations(5), Attributes(6), extras(7+)
-        //   - current: with Keep Order         -> ...Rotations(5), Keep Order(6), Attributes(7), extras(8+)
+        //   - with Keep Order                  -> ...Rotations(5), Keep Order(6), Attributes(7), extras(8+)
+        //   - current: with Grain              -> ...Attributes(7), Grain(8), Not Opposite(9), extras(10+)
         private int FirstExtraIndex()
         {
             int baseAttr = -1;
@@ -384,7 +388,7 @@ namespace opennest_2
             if (baseAttr < 0) return Params.Input.Count;          // no base port (shouldn't happen)
             int j = baseAttr + 1;
             if (j < Params.Input.Count && Params.Input[j].Name == "Rotations") j++;   // legacy: Rotations sits after Attributes
-            return j;
+            return GrainInputs.After(this, j);
         }
 
         // + is only offered at the end (index >= first extra), so inserting can't shift fixed inputs.

@@ -69,6 +69,7 @@ namespace opennest_2
             for (int i = 2; i < pManager.ParamCount; i++)
                 pManager[i].Optional = true;
             pManager[0].Optional = true;
+            GrainInputs.Add(this);
         }
 
         // Definitions saved by older versions get the input access registered above, see SavedInputs.
@@ -164,6 +165,7 @@ namespace opennest_2
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "No outline to nest: none of the objects is a curve on the layer \"" + layer + "\" (the Layer input is the layer's own name, without its parents).");
                 return;
             }
+            GrainInputs.Read(this, DA, nest_geo);
             if (offset_distance != 0) nest_geo.offset_nesting_boundary(offset_distance);   // 0 = skip entirely (fast)
 
             //if (extend != 0)

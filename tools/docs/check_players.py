@@ -14,6 +14,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 STRING = r'"((?:[^"\\]|\\.)*)"'
 NAMES = {"PackingBoxes": "Box Packing", "InscribeCircle": "Inscribed Circle", "PCA": "Principal Component Analysis", "Project": "Project to Plane", "BBoxEdges": "Bounding Box Edges"}   # name in old files: present name
 
+GRAIN = {"GrainInputs.Add(this);": ("Grain", "Not Opposite"), "GrainInputs.AddSheet(this);": ("Sheet Grain",)}
+
+
+# Inputs that are newer than the photos of the examples. New photos need Rhino: python tools/docs/players/photos.py, then empty this list.
+NO_PHOTO_YET = {"Grain", "Not Opposite", "Sheet Grain", "Kerf"}
+
 
 def block(text, at):
     """The text of the brackets or the => expression that starts behind `at`."""
@@ -63,6 +69,8 @@ class Source:
         body, out = self.method(cls, method), []
         if not order:
             body = re.sub(r"if \(keepOrder\)[^;]*;", "", body)
+        for call, names in GRAIN.items():       # GrainInputs of Grasshopper 1 adds these at its place
+            body = body.replace(call, "".join(f'inputs.AddNumber("{n}", "{n}");' for n in names))
         for m in re.finditer(r"\b(?:pManager|inputs|outputs)\.Add(\w*)\(\s*([^;]*)|(?<!\.)\b((?:Add|Register)\w+)\((?:inputs|outputs|pManager)\b([^;]*)", body):
             if m[3]:
                 out += self.pins(cls, m[3], ", false," not in m[4])
@@ -101,7 +109,8 @@ def options():
 
 
 def check():
-    one, two, faults, seen = Source("grasshopper1", "dotnet"), Source("grasshopper2"), [], set()
+    """Faults, how many components were compared, and the examples whose photos are older than an input."""
+    one, two, faults, seen, old = Source("grasshopper1", "dotnet"), Source("grasshopper2"), [], set(), set()
     for f in sorted(glob.glob(os.path.join(ROOT, "docs", "assets", "players", "*.json"))):
         if f.endswith("_gh1.json"):
             continue
@@ -119,13 +128,17 @@ def check():
             seen.add((second, name))
             for side, method in (("in", "AddInputs" if second else "RegisterInputParams"), ("out", "AddOutputs" if second else "RegisterOutputParams")):
                 want, have = source.pins(cls, method), [p["n"] for p in n[side]]
+                missing = {w for w in want if w[0] in NO_PHOTO_YET and w[1] not in have and w[0] not in have}
+                if missing:
+                    old.add(os.path.basename(f))
+                    want = [w for w in want if w not in missing]
                 if name == "Merge" and side == "in":   # more inputs with the + sign
                     want = want + want[-1:] * (len(have) - len(want))
                     if len(have) == len(want):
                         continue
                 if len(have) != len(want) or any(h not in w for h, w in zip(have, want)):
                     faults.append(f"{os.path.basename(f)}: {name} shows the {side}puts {have}, the source has {[w[0 if second else 1] for w in want]}")
-    return faults, len(seen)
+    return faults, len(seen), sorted(old)
 
 
 def pages():
@@ -136,8 +149,14 @@ def pages():
 PAGES = pages()
 
 
+def note(old):
+    return f"NOTE   {len(old)} examples have photos without the inputs {', '.join(sorted(NO_PHOTO_YET))}: take new ones"
+
+
 def main():
-    found, count = check()
+    found, count, old = check()
+    if old:
+        print(note(old))
     print("\n".join("ERROR  " + e for e in found) or f"players check passed: {count} components")
     return len(found)
 

@@ -145,7 +145,7 @@ namespace nest_lib
 
             var shown = new List<PlacedCopy>();
             // OpenNest1 has settings of its own; every other nest is the complete solve that all interfaces share.
-            bool whole = Tries == 0 && ExactNfp == 1 && _settings.spacing == 0 && LiveSheets.Count > 0 && _copies > 0;
+            bool whole = geo.has_grain || Tries == 0 && ExactNfp == 1 && _settings.spacing == 0 && LiveSheets.Count > 0 && _copies > 0;
             Task<int> solve = Task.Run(() => whole ? _job.Solve(Options()) : _job.SolveNfp(_settings));
             while (Task.WaitAny(new Task[] { solve }, 80) < 0)
             {

@@ -37,6 +37,9 @@ The functions of the four engines. The headers in the source have every detail.
 | `nfp_offset_polygon` | Grow or shrink one polygon | [04](cpp/04_offset.md) |
 | `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](cpp/08_text.md) |
 | `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](cpp/13_cut_lines.md) |
+| `on_kerf_lines` | The path of the tool for placed outlines: half the kerf outside the parts and inside their holes. In `on_nest_solve` it is the field `kerf`, and `on_nest_cuts` gives the path. See [Kerf](../components/sheets_and_clearance.md#kerf). |
+| `on_check_run` | What would go wrong when a nest is cut: `on_check_create`, sheets, parts and places, `on_check_run`, then one `on_finding` for each fault, with its place and a sentence. See [Check](../components/check.md). |
+| `on_nest_part_grain`, `on_nest_sheet_grain` | The grain of a part and of a sheet of a job, in degrees. See [Grain](../components/sheets_and_clearance.md#grain). |
 | `on_place_labels` | Find the place, size and direction of a name or number on every part. `on_move_label` moves it with the part, `on_labels_beside` finds places next to parts without room. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/core/on_core_capi.h). See [Label](../components/label.md). | |
 | `on_nest_report` | Numbers about a finished layout: area used, parts, cut length, starts and the largest empty rectangle per sheet. `on_report_text` writes them as text or CSV, `on_sheets_of_rings` sorts loose outlines into sheets with holes. |
 | `on_sheet_rest` | What is left of every sheet behind one straight cut, as an outline for the next job. |
