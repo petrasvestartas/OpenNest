@@ -570,7 +570,7 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
     std::vector<PP> ps;
     live.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) { ps.push_back({k, *pi.shape, *pi.shape, pi.d_transf, pi.d_transf}); });
     int N = (int)ps.size();
-    if (N < 2) return;
+    if (N < 1) return; // a single part slides too: where the search left it, it can stand out of its sheet by a hair
     auto move_to = [](const PP& p, const RigidTransform& dt, Polygon& out) {
         out.transform_from(p.first, AffineTransform::from_translation(dt.tx - p.first_dt.tx, dt.ty - p.first_dt.ty));
     };

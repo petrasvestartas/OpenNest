@@ -70,6 +70,8 @@ for name, (sheet, parts) in CASES.items():
     check(name + ", slanted", job(turned[0], turned[1:]), fewer_sheets=0)
 # The margin was computed on a grid of 5e-6, and with these numbers the sheet became smaller than the part.
 check("a part as large as the sheet inside its margin", job(box(0, 0, 1005, 655), [box(0, 0, 995, 645)], spacing=5.0, margin=5.0))
+# Alone on its sheet it stood out by 0.015 with Collision, which moved only two parts and more to the edge at its end.
+check("a single bar as long as the sheet", job(box(0, 0, 1200, 600), [box(0, 0, 1200, 170)]), fewer_sheets=0)
 # Inches: the margin is half the spacing up to rounding.
 check("a margin of half the spacing", job(box(0, 0, 96, 48), [box(0, 0, 90, 40)], spacing=0.78740157, margin=0.39370079))
 for name in CUT[:3] if "--quick" in sys.argv else CUT:
