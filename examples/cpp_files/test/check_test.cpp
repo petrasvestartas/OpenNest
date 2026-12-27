@@ -15,7 +15,7 @@ Ring square(double x, double y, double side) {
 
 // The right layout: a frame of 40 with a hole of 20 in it, and a square of 10 beside it, both at twice their size.
 struct Layout {
-    Ring frame = square(5, 5, 40), hole = square(15, 15, 20), small = square(55, 5, 10);
+    Ring frame = square(5, 5, 40), hole = square(15, 15, 20), tile = square(55, 5, 10);
 };
 
 bool finds(const std::string& fault, const std::function<void(Layout&)>& change) {
@@ -25,8 +25,8 @@ bool finds(const std::string& fault, const std::function<void(Layout&)>& change)
     const Rules rules{"Part", "mm", 4, 4, 0.01};
     Check check;
     check_move(square(0, 0, 20), layout.frame, 2, 0, rules, check);
-    check_move(square(0, 0, 5), layout.small, 2, 1, rules, check);
-    check_layout({{0, {{layout.frame, {layout.hole}}}}, {1, {{layout.small, {}}}}}, sheet, rules, check);
+    check_move(square(0, 0, 5), layout.tile, 2, 1, rules, check);
+    check_layout({{0, {{layout.frame, {layout.hole}}}}, {1, {{layout.tile, {}}}}}, sheet, rules, check);
 
     const bool right =
         fault.empty() ? check.passed() : !check.passed() && check.faults[0].find(fault) != std::string::npos;
@@ -38,22 +38,22 @@ bool finds(const std::string& fault, const std::function<void(Layout&)>& change)
 
 int main() {
     bool right = finds("", [](Layout&) {});
-    right &= finds("", [](Layout& l) { l.small = {{65, 5}, {65, 15}, {55, 15}, {55, 5}}; }); // turned
-    right &= finds("", [](Layout& l) { l.small = square(20, 20, 10); });                     // in the hole
-    right &= finds("", [](Layout& l) { l.small = square(49, 5, 10); });                      // exactly the gap
-    right &= finds("another shape", [](Layout& l) { std::swap(l.small[0], l.small[2]); });   // mirrored
-    right &= finds("another shape", [](Layout& l) { l.small[2].x += 5; });
-    right &= finds("another size", [](Layout& l) { l.small = square(55, 5, 12); });
-    right &= finds("too close to Part 2", [](Layout& l) { l.small = square(48, 5, 10); });
-    right &= finds("too close to Part 2", [](Layout& l) { l.small = square(40, 8, 10); });  // edges cross
-    right &= finds("too close to Part 2", [](Layout& l) { l.small = square(17, 17, 10); }); // in the hole
-    right &= finds("too close to the edge", [](Layout& l) { l.small = square(88, 5, 10); });
-    right &= finds("too close to the edge", [](Layout& l) { l.small = square(57, 75, 10); }); // hole of the sheet
-    right &= finds("not on the sheet", [](Layout& l) { l.small = square(75, 75, 10); });      // in that hole
-    right &= finds("not on the sheet", [](Layout& l) { l.small = square(55, 205, 10); });
+    right &= finds("", [](Layout& l) { l.tile = {{65, 5}, {65, 15}, {55, 15}, {55, 5}}; }); // turned
+    right &= finds("", [](Layout& l) { l.tile = square(20, 20, 10); });                     // in the hole
+    right &= finds("", [](Layout& l) { l.tile = square(49, 5, 10); });                      // exactly the gap
+    right &= finds("another shape", [](Layout& l) { std::swap(l.tile[0], l.tile[2]); });    // mirrored
+    right &= finds("another shape", [](Layout& l) { l.tile[2].x += 5; });
+    right &= finds("another size", [](Layout& l) { l.tile = square(55, 5, 12); });
+    right &= finds("too close to Part 2", [](Layout& l) { l.tile = square(48, 5, 10); });
+    right &= finds("too close to Part 2", [](Layout& l) { l.tile = square(40, 8, 10); });  // edges cross
+    right &= finds("too close to Part 2", [](Layout& l) { l.tile = square(17, 17, 10); }); // in the hole
+    right &= finds("too close to the edge", [](Layout& l) { l.tile = square(88, 5, 10); });
+    right &= finds("too close to the edge", [](Layout& l) { l.tile = square(57, 75, 10); }); // hole of the sheet
+    right &= finds("not on the sheet", [](Layout& l) { l.tile = square(75, 75, 10); });      // in that hole
+    right &= finds("not on the sheet", [](Layout& l) { l.tile = square(55, 205, 10); });
     right &= finds("overlaps Part 2", [](Layout& l) {
         l.hole = square(6, 6, 1);
-        l.small = square(20, 20, 10);
+        l.tile = square(20, 20, 10);
     });
     return right ? 0 : 1;
 }

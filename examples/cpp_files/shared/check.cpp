@@ -60,10 +60,10 @@ void check_gaps(const std::vector<Edge>& edges, const Polygon& sheet, const Rule
     for (size_t e = 0; e < edges.size(); ++e) cells.add(edges[e], (int)e);
 
     std::map<std::pair<int, int>, double> too_close; // pairs of pieces, or the sheet and a piece
-    for (const auto& [cell, near] : cells.edges())
-        for (size_t i = 0; i < near.size(); ++i)
-            for (size_t k = i + 1; k < near.size(); ++k) {
-                const Edge &a = edges[near[i]], &b = edges[near[k]];
+    for (const auto& [cell, neighbours] : cells.edges())
+        for (size_t i = 0; i < neighbours.size(); ++i)
+            for (size_t k = i + 1; k < neighbours.size(); ++k) {
+                const Edge &a = edges[neighbours[i]], &b = edges[neighbours[k]];
                 if (a.piece == b.piece) continue;
                 const double gap = gap_between(a, b);
                 check.smallest_gap = std::min(check.smallest_gap, gap);
@@ -125,11 +125,11 @@ void check_move(const Ring& before, const Ring& after, double scale, int number,
     const Faults faults(rules, check);
     if (before.size() != after.size()) return faults.add(number, "has another number of points.");
 
-    const size_t far = farthest_from_first(before);
-    const double length = distance(before[0], before[far]);
+    const size_t farthest = farthest_from_first(before);
+    const double length = distance(before[0], before[farthest]);
     if (length == 0) return; // all points in one place
 
-    const Move move = move_of(before[0], before[far], after[0], after[far]);
+    const Move move = move_of(before[0], before[farthest], after[0], after[farthest]);
     double error = 0;
     for (size_t i = 0; i < before.size(); ++i) error = std::max(error, distance(move(before[i]), after[i]));
     if (error > rules.tolerance) faults.add(number, "has another shape", error);
