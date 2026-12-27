@@ -4,7 +4,7 @@
 
 [<img src="docs/assets/support.png" alt="Support me on Ko-fi" height="60">](https://ko-fi.com/petrasvestartas)
 
-**Start with:** [Rhino and Grasshopper](#rhino-and-grasshopper) · [Python](#python) · [C# and C++](#c-and-c) · [AI assistants](#ai-assistants)<br>**Read more:** [Documentation](https://petrasvestartas.github.io/OpenNest/) · [Forum](https://discourse.mcneel.com/c/grasshopper/opennest/131) · [Changes](CHANGELOG.md)
+**Start with:** [Rhino and Grasshopper](#rhino-and-grasshopper) · [C++](#c) · [Python](#python) · [C#](#c-1) · [AI assistants](#ai-assistants)<br>**Read more:** [Documentation](https://petrasvestartas.github.io/OpenNest/) · [Forum](https://discourse.mcneel.com/c/grasshopper/opennest/131) · [Changes](CHANGELOG.md)
 
 ## Four solvers
 
@@ -21,7 +21,7 @@
 </tr>
 <tr><th colspan="2">OpenNestConstructive</th></tr>
 <tr align="center">
-<td width="50%"><img src="docs/assets/readme/reciprocal_shell.svg" alt="Reciprocal shell, 101 parts, 1 sheet"><br><b>Reciprocal shell</b><br>101 parts, 1 sheet</td>
+<td width="50%"><img src="docs/assets/readme/furniture.svg" alt="Plywood furniture, 33 parts, 1 sheet"><br><b>Plywood furniture</b><br>33 parts, 1 sheet</td>
 <td width="50%"><img src="docs/assets/readme/kitchen.svg" alt="Kitchen cabinets, 68 panels, 4 boards"><br><b>Kitchen cabinets</b><br>68 panels, 4 boards</td>
 </tr>
 <tr><th colspan="2">OpenNest3D</th></tr>
@@ -41,34 +41,7 @@ For Rhino 8 and 9, on Windows and Mac.
 2. Search **OpenNest**, press **Install**, restart Rhino.
 3. Type `OpenNest`, or open an [example for Grasshopper](https://petrasvestartas.github.io/OpenNest/install/).
 
-## Python
-
-For Python 3.12 and newer, on Windows, Mac and Linux.
-
-```sh
-pip install compas_nest
-```
-
-30 triangles, 1 apart, on sheets of 100 x 50:
-
-```python
-from compas.geometry import Polyline
-from compas_nest import nest_geo, nest_sheets, opennest
-
-triangle = [[0, 0, 0], [20, 0, 0], [0, 10, 0], [0, 0, 0]]
-parts = nest_geo()
-parts.add_part(Polyline(triangle), copies=30)
-sheets = nest_sheets.from_size(100, 50)
-
-solver = opennest(spacing=1, verbose=False)
-result = solver.solve(parts, sheets)
-for p in result.placements:
-    print(p["sheet_id"], p["tx"], p["ty"], p["angle"])
-```
-
-Other solvers: `opennest_collision`, `opennest_constructive`.
-
-## C# and C++
+## C++
 
 For Windows, Mac and Linux. You need [Git, CMake and a compiler](examples/README.md#what-you-need).
 
@@ -77,26 +50,10 @@ git clone https://github.com/petrasvestartas/OpenNest
 cd OpenNest
 cmake -S examples/cpp_files -B build/files
 cmake --build build/files --config Release
+build/files/bin/hello
 ```
 
-The same 30 triangles in **C#**, run with `dotnet run --project examples/hello`:
-
-```csharp
-using System;
-using OpenNestCore;
-
-var nest = new Nesting { Spacing = 1 };
-nest.AddSheet(new double[] { 0,0, 100,0, 100,50, 0,50 });
-nest.AddPart(new double[] { 0,0, 20,0, 0,10 }, copies: 30);
-
-var result = nest.Solve(Solver.NoFitPolygon);
-foreach (var p in result.Parts)
-    Console.WriteLine($"{p.Sheet} {p.X} {p.Y} {p.Angle}");
-```
-
-Other solvers: `Solver.Collision`, `Solver.Constructive`.
-
-And in **C++**, run with `build/files/bin/hello`:
+30 triangles, 1 apart, on sheets of 100 x 50:
 
 ```cpp
 #include <iostream>
@@ -117,15 +74,112 @@ int main() {
 
 Other solvers: `solver::collision`, `solver::constructive`.
 
+## Python
+
+For Python 3.12 and newer, on Windows, Mac and Linux.
+
+```sh
+pip install compas_nest
+```
+
+The same 30 triangles:
+
+```python
+from compas.geometry import Polyline
+from compas_nest import nest_geo, nest_sheets, opennest
+
+triangle = [[0, 0, 0], [20, 0, 0], [0, 10, 0], [0, 0, 0]]
+parts = nest_geo()
+parts.add_part(Polyline(triangle), copies=30)
+sheets = nest_sheets.from_size(100, 50)
+
+solver = opennest(spacing=1, verbose=False)
+result = solver.solve(parts, sheets)
+for p in result.placements:
+    print(p["sheet_id"], p["tx"], p["ty"], p["angle"])
+```
+
+Other solvers: `opennest_collision`, `opennest_constructive`.
+
+## C#
+
+For Windows, Mac and Linux. You need [.NET, Git, CMake and a compiler](examples/README.md#what-you-need).
+
+```sh
+git clone https://github.com/petrasvestartas/OpenNest
+cd OpenNest
+cmake -S examples/cpp_files -B build/files
+cmake --build build/files --config Release
+dotnet run --project examples/hello
+```
+
+The same 30 triangles:
+
+```csharp
+using System;
+using OpenNestCore;
+
+var nest = new Nesting { Spacing = 1 };
+nest.AddSheet(new double[] { 0,0, 100,0, 100,50, 0,50 });
+nest.AddPart(new double[] { 0,0, 20,0, 0,10 }, copies: 30);
+
+var result = nest.Solve(Solver.NoFitPolygon);
+foreach (var p in result.Parts)
+    Console.WriteLine($"{p.Sheet} {p.X} {p.Y} {p.Angle}");
+```
+
+Other solvers: `Solver.Collision`, `Solver.Constructive`.
+
 ## AI assistants
 
-For Codex, Antigravity and other assistants.
+OpenNest as an MCP server, for Windows, Mac and Linux.
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
-2. [Add OpenNest to your assistant](https://petrasvestartas.github.io/OpenNest/mcp/).
-3. Say what you need:
+**1.** Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal.
+
+Windows:
+
+```powershell
+winget install astral-sh.uv
+```
+
+Mac and Linux:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**2.** Download the solvers, about 330 MB:
+
+```sh
+uvx opennest-mcp --version
+```
+
+**3.** Add OpenNest to your assistant, with one of these lines:
+
+```sh
+claude mcp add opennest -- uvx opennest-mcp   # Claude Code
+codex mcp add opennest -- uvx opennest-mcp    # Codex
+agy mcp add opennest uvx opennest-mcp         # Antigravity
+```
+
+Any other program: add this to its MCP settings.
+
+```json
+{
+  "mcpServers": {
+    "opennest": {
+      "command": "uvx",
+      "args": ["opennest-mcp"]
+    }
+  }
+}
+```
+
+**4.** Say what you need:
 
 > Nest parts.dxf on sheets of 2500 x 1250, 5 mm apart, and write a DXF and a picture.
+
+[Help and examples](https://petrasvestartas.github.io/OpenNest/mcp/)
 
 ## License
 

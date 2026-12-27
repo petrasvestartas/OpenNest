@@ -38,7 +38,7 @@ $bin/from_file cardboard_shell.svg  --solver opennest2    --width 1700 --height 
 $bin/from_file steel_parts.svg      --solver opennest2    --width 1200 --height 900  --spacing 4 --seconds 40
 $bin/from_file strips.svg           --solver collision    --poles 16 --iterations 10000 --seed 100
 $bin/from_file gaskets.svg          --solver collision    --width 1000 --height 700  --spacing 3 --seconds 40
-$bin/from_file reciprocal_shell.svg --solver constructive --width 1200 --height 600  --spacing 3
+$bin/from_file furniture.svg        --solver constructive --width 3000 --height 1500 --spacing 8 --margin 10 --seconds 30
 $bin/from_file kitchen.svg          --solver constructive --width 2800 --height 2070 --spacing 4 --margin 10 --rotations 4
 $bin/pack_3d machine_parts.stl 180 180 180 0 36
 $bin/pack_3d blocks.stl 100 100 70 2
@@ -119,9 +119,9 @@ Rotation limits are not checked.
 
 ## The files
 
-`stool.svg`, `brackets.dxf`, `frames.json`, `kitchen.svg`, `steel_parts.svg`, `gaskets.svg` and `machine_parts.stl` were drawn for this example. In the kitchen, the steel parts and the gaskets small parts fit into the openings of large ones. `tangram.svg` and `boxes.svg` are puzzles: the parts fill the sheets when the layout is right. `blocks.stl` has 20 solids for
+`stool.svg`, `brackets.dxf`, `frames.json`, `furniture.svg`, `kitchen.svg`, `steel_parts.svg`, `gaskets.svg` and `machine_parts.stl` were drawn for this example. In the kitchen, the steel parts and the gaskets small parts fit into the openings of large ones. `tangram.svg` and `boxes.svg` are puzzles: the parts fill the sheets when the layout is right. `blocks.stl` has 20 solids for
 `pack_3d`. `strips.svg` is a set of 48 curved strips of the CG:SHOP 2024 packing competition, the example of the Shadoks team. `cardboard_shell.svg`
-and `reciprocal_shell.svg` are plates of built structures and studies. The others are 16 plates of a timber arch: as solids in
+has the plates of a shell. The others are 16 plates of a timber arch: as solids in
 `annen_solids.obj`, and as outlines in `annen_plates.obj`, `.svg`, `.dxf` and `.json`. The plates have slanted edges, so each outline
 is the union of the two sides. [`make_annen_plates.py`](data/make_annen_plates.py) makes the outlines from the solids with OpenNest's
 core. Research: IBOIS, EPFL.
