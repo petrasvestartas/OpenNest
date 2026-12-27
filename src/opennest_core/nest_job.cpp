@@ -11,6 +11,7 @@
 #include <stdexcept>
 
 #include "capi/nfp_nest_capi.h"
+#include "EngineTurn.h"
 #include "NfpWorker.h"
 #include "ring_math.h"
 #include "sheet_layout.h"
@@ -184,6 +185,16 @@ int NestJob::solve_nfp(const on_nfp_settings& settings, bool any_sheet_order, do
     assembled = false;
     int copies = 0;
     for (const GroupEntry& g : groups) copies += g.copies;
+    const EngineTurn turn(EngineTurn::nfp, [this] { return !stop_requested; });
+    if (!turn) {                                 // stopped while another solve had the engine
+        instances.clear();
+        used.clear();
+        best_fitness = 0.0;
+        for (int b = 0; b < std::max(1, batches); b++)
+            for (int g = 0; g < static_cast<int>(groups.size()); g++)
+                if (groups[g].batch == b) instances.insert(instances.end(), std::max(1, groups[g].copies), Instance{g, -1, IDENTITY});
+        return solved = 0;
+    }
     const int count = settings.attempts > 0 ? settings.attempts : automatic_attempts(copies);
     try_attempts(plan_attempts(settings.seed, count, any_sheet_order && settings.input_order == 0), seconds,
                  [&](NestJob& job, double left) { job.nfp_all_batches(settings, left); });
@@ -374,7 +385,7 @@ static std::pair<int, int> left_and_used(const std::vector<Instance>& parts) {
     return {left, static_cast<int>(seen.size())};
 }
 
-bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double seconds) {
+bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double seconds, bool typed) {
     if (batch < 0 || batch >= static_cast<int>(engine_results.size()) || !engine_results[batch].given ||
         batch >= static_cast<int>(flats.size()))
         reject("Set the result of the batch first.");
@@ -390,6 +401,14 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
     int needed = 0;                                 // the fewest sheets whose area holds the parts
     for (double sum = 0.0; needed < static_cast<int>(largest.size()) && sum < parts_area; needed++) sum += largest[needed];
     if (left == 0 && used_now <= needed) return false;
+    const auto asked = std::chrono::steady_clock::now();
+    const auto waited = [&] { return typed ? std::chrono::duration<double>(std::chrono::steady_clock::now() - asked).count() : 0.0; };
+    const EngineTurn turn(EngineTurn::nfp, [&] { return !stop_requested && (seconds <= 0 || waited() < seconds); });
+    if (!turn) {
+        clock_ended = clock_ended || !stop_requested;
+        return false;
+    }
+    if (seconds > 0) seconds = std::max(1e-3, seconds - waited());
     // The classic search, as up to 2.110: these few generations are there to place the parts that are left.
     attempt = {settings.seed};
     const long long begun = nest::NfpWorker::Work;

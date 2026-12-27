@@ -60,10 +60,12 @@ std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, c
     const TidySheet sheet = tidy_sheet(own[0], sheet_corner(own[0]));
     GroupSearchSettings search = settings.search;
     search.stopped = [this] { return static_cast<bool>(stop_requested); };
-    search.other = constructive_fill(shapes, sheet, settings.nc_solve, search.stopped);
+    std::optional<Running> now;
+    search.other = constructive_fill(shapes, sheet, settings.nc_solve, search.stopped, [&](bool runs) {
+        if (runs && settings.nc_cancel) now.emplace(*this, settings.nc_cancel, nullptr);
+        else now.reset();
+    });
     {
-        std::optional<Running> now;
-        if (settings.nc_cancel) now.emplace(*this, settings.nc_cancel, nullptr);
         clock_ended = sheet_groups(shapes, sheet, copies, search).clock_ended || clock_ended;
     }
     for (size_t k = 0; k < copies.size(); k++) {

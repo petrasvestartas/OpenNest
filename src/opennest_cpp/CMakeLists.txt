@@ -48,6 +48,7 @@ set(NEST_SOURCES
     src/ClipperUtil.h
     src/ConvexDecomp.h
     src/OuterSimplify.h
+    src/EngineTurn.h
     src/NfpWorker.h
     src/NfpWorker.cpp
     src/Random.h

@@ -64,6 +64,8 @@ def tests(full, base):
                             str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "physics", "constructive"], ["shapely"]
     yield "fewer sheets", [[*PY, "src/opennest_core/tests/sheet_groups_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)), *quick]], \
         ["nfp", "constructive"], ["shapely"]
+    yield "two solves at once", [[*PY, "src/opennest_core/tests/two_solves_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
+                                  str(built("physics", "nest_physics" + LIB)), *quick]], ["nfp", "constructive", "physics"], ["shapely"]
     yield "part rotations", [[*PY, "src/opennest_cpp/tests/part_rotations_test.py", nfp]], ["nfp"], []
     yield "same seed, same layout", [[*PY, "src/opennest_cpp/tests/same_seed_test.py", nfp]], ["nfp"], []
     yield "mixed sheets", [[*PY, "src/opennest_cpp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []
