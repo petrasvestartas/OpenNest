@@ -627,7 +627,8 @@ void NestJob::run_constructive(int batch, const on_nest_options& o, std::vector<
         NcParams p = all;
         constructive_run_params(run, left, p);
         std::vector<NcPlacement> at(run.copy_count);
-        if (resume && go_on->size() == at.size()) { at = *go_on; p.flags |= NC_GO_ON; }
+        if (resume && !(p.flags & NC_LAYOUT_SEARCH)) p.seed = p.seed > 0 ? p.seed - 1 : 1;     // constructions only: others than before
+        else if (resume && go_on->size() == at.size()) { at = *go_on; p.flags |= NC_GO_ON; }
         resume = false;
         NcStats stats{};
         stats.struct_size = static_cast<int>(sizeof stats);
