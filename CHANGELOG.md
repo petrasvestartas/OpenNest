@@ -59,6 +59,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   does now (core version 23). In C# and C++: `MaxSheets`, `EdgeAngles`, `Strip`, `Angles`. Structs of older programs are still accepted.
 - `Tidy` no longer takes parts out of the holes of other parts: what lies in a hole stays in holes, unless the layout gets shorter or a sheet
   is saved.
+- OpenNestCollision fills the holes of a part that itself lies in a hole, such as a ring in a larger ring. Before, the parts for its hole went to
+  the place where it had been.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets

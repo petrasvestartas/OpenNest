@@ -193,7 +193,7 @@ static void fill_cavities(Sheets& res, const std::vector<std::pair<Part, usize>>
 
     // Every cavity (a placed hole) across ALL sheets. Hole geometry comes from the side-table (the
     // engine is solid/hole-unaware), placed via the host's transform.
-    struct Cavity { int host; Polygon poly; int sheet; std::vector<Polygon> occ; f32 area; };
+    struct Cavity { int host; const Polygon* hole; Polygon poly; int sheet; std::vector<Polygon> occ; f32 area; };
     std::vector<Cavity> cavities;
     for (int bi = 0; bi < N; ++bi) {
         usize bc = P[bi].color_id; if (bc >= parts.size() || bc >= part_holes_centered.size()) continue;
@@ -201,7 +201,7 @@ static void fill_cavities(Sheets& res, const std::vector<std::pair<Part, usize>>
         if (bholes.empty()) continue;
         AffineTransform bT = P[bi].d_transf.compose();
         for (const auto& h : bholes) {
-            Cavity cv{bi, h.transform_clone(bT), P[bi].sheet, {}, 0.0f};
+            Cavity cv{bi, &h, h.transform_clone(bT), P[bi].sheet, {}, 0.0f};
             cv.area = cv.poly.area;
             // Seed occupants with any part the RELAXATION already placed (partly) inside this cavity, so
             // a relocated part is checked against them too (otherwise the move could overlap one of them).
@@ -231,6 +231,8 @@ static void fill_cavities(Sheets& res, const std::vector<std::pair<Part, usize>>
         if (post_expired()) break;
         int si = order[oi];
         if (relocated[si]) continue;
+        // A part with others in its holes stays: they would be left behind.
+        if (std::any_of(cavities.begin(), cavities.end(), [&](const Cavity& c) { return c.host == si && !c.occ.empty(); })) continue;
         usize sc = P[si].color_id; if (sc >= parts.size()) continue;
         const Polygon& sshape = *parts[sc].first.collision_shape;
         const std::vector<f32> sangles = post_pass_angles(parts[sc].first, NROT);
@@ -279,6 +281,11 @@ static void fill_cavities(Sheets& res, const std::vector<std::pair<Part, usize>>
                         P[si].sheet = cav.sheet;
                         cav.occ.push_back(std::move(cand));
                         relocated[si] = 1; done = true;
+                        // its own holes go with it (a ring in a larger ring)
+                        for (auto& own : cavities) if (own.host == si) {
+                            own.poly = own.hole->transform_clone(P[si].d_transf.compose());
+                            own.sheet = P[si].sheet;
+                        }
                     }
             }
         }

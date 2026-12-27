@@ -66,6 +66,31 @@ def nest(lib, parts, seed, iterations, seconds=0.0):
     return used.value, overlap, outside, [v for pose in zip(sheet, tx, ty, angle) for v in pose]
 
 
+def rings_in_rings(lib, seed):
+    """Three rings of falling size and a disc, twice each. Returns (how many of the smaller ones lie in a hole, largest overlap)."""
+    def array(kind, values):
+        return (kind * len(values))(*values)
+
+    circle = lambda r, turn=1: [(r * math.cos(turn * 2 * math.pi * k / 48), r * math.sin(turn * 2 * math.pi * k / 48)) for k in range(48)]
+    kinds = [(140, 115), (108, 80), (74, 48), (20, None)] * 2
+    outer, holes = [circle(a) for a, _ in kinds], [circle(b, -1) for _, b in kinds if b]
+    n, flat = len(kinds), lambda rings: array(C.c_double, [v for ring in rings for q in ring for v in q])
+    tx, ty, angle = ((C.c_double * n)() for _ in range(3))
+    sheet, used = (C.c_int * n)(), C.c_int()
+    params = Params(3600, 0, 0, seed, 0.0, 500, 1, 2, 1, 1, 16, 1, 0, 0)
+    code = lib.np_nest(n, array(C.c_int, [48] * n), flat(outer), None, 2, array(C.c_int, [4] * 2),
+                       array(C.c_double, [0, 0, 900, 0, 900, 600, 0, 600] * 2), None, None, None, array(C.c_int, [int(b is not None) for _, b in kinds]),
+                       array(C.c_int, [48] * len(holes)), flat(holes), C.byref(params), tx, ty, angle, sheet, C.byref(used))
+    if code or min(sheet) < 0:
+        raise RuntimeError(f"code {code}, sheets {list(sheet)}")
+    lay = lambda ring, k: affinity.translate(affinity.rotate(Polygon(ring), angle[k], origin=(0, 0), use_radians=True), tx[k], ty[k])
+    full = [lay(outer[k], k) for k in range(n)]
+    hole = [lay(circle(b), k) if b else None for k, (_, b) in enumerate(kinds)]
+    solid = [f.difference(h) if h else f for f, h in zip(full, hole)]
+    inside = sum(any(h and sheet[i] == sheet[k] and h.buffer(1e-3).covers(f) for i, h in enumerate(hole)) for k, f in enumerate(full))
+    return inside, max(solid[i].intersection(solid[k]).area for k in range(n) for i in range(k) if sheet[i] == sheet[k])
+
+
 def main():
     lib = C.CDLL(sys.argv[1])
     if "--poses" in sys.argv:
@@ -77,6 +102,8 @@ def main():
     results = [(f"{one} of {jobs} jobs that nearly fit are on one sheet", one >= 0.75 * jobs),
                ("no part overlaps another", max(r[1] for r in runs) < 1e-6),
                ("no part is outside its sheet", max(r[2] for r in runs) < 2.1e-3)]
+    rings = [rings_in_rings(lib, seed) for seed in (1, 2, 3)]
+    results.append((f"rings in rings: {[r[0] for r in rings]} of 6 smaller parts lie in holes", all(r[0] == 6 and r[1] < 0.5 for r in rings)))
     hard = [[(x * 1.08, y * 1.08) for x, y in p] for p in pieces(1)]      # 93 % full: the search runs to its limits
     lib.np_progress.restype = C.c_longlong
     nest(lib, hard, 1, 500)
