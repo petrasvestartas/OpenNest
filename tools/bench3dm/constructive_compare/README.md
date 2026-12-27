@@ -4,7 +4,7 @@ Answers "did a version get worse?" on public jobs, with the calls and default op
 (job preparation of the core, flags 32768 + 8192 + 16384, 8 rotations, tidy finish; not `on_nest_exact_fit`).
 
 ```
-bash build_versions.sh ROOT v2.107.0.0 today=HEAD          # libraries per version, from git archive
+bash versions.sh ROOT v2.107.0.0 today=HEAD          # libraries per version, from git archive
 python jobs.py ROOT/jobs --instances-py tools/validation/instances.py --strips FOLDER_WITH_STRIP_JSON
 python matrix.py ROOT ROOT/work.jsonl work v2.107.0.0,today JOB,JOB 1,2     # the same work: CPU seconds, layouts
 python matrix.py ROOT ROOT/3s.jsonl 3 v2.107.0.0,today JOB,JOB 1,2          # time limit of 3 s
