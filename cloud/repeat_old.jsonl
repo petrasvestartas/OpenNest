@@ -1,0 +1,2 @@
+{"job": "gardeyn2", "seed": 2, "var": "K", "T": 20.0, "cpu": 20.09, "msg": "", "valid": true, "complete": true, "filled": 80.6324, "sheets": 1, "placed": 50, "parts": 50, "violations": {}, "shortfall": 0.0}
+{"job": "deer_2", "seed": 2, "var": "K", "T": 20.0, "cpu": 20.09, "msg": "", "valid": true, "complete": true, "filled": 53.7952, "sheets": 1, "placed": 26, "parts": 26, "violations": {}, "shortfall": 0.0}
