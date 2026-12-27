@@ -2,11 +2,15 @@ using System;
 using OpenNestCore;
 
 var nest = new Nesting { Spacing = 4 };
-foreach (var s in Polygon.Read("examples/hello/sheet.obj"))
-    nest.AddSheet(s.Outline, s.Holes);
-foreach (var p in Polygon.Read("examples/hello/parts.obj"))
-    nest.AddPart(p.Outline, p.Holes);
+
+foreach (var sheet in Polygon.Read("examples/hello/sheet.obj"))
+    nest.AddSheet(sheet.Outline, sheet.Holes);
+
+foreach (var part in Polygon.Read("examples/hello/parts.obj"))
+    nest.AddPart(part.Outline, part.Holes);
 
 var result = nest.Solve(Solver.OpenNest);
-foreach (var p in result.Parts)
-    Console.WriteLine($"{p.Sheet} {p.X} {p.Y} {p.Angle}");
+
+foreach (var part in result.Parts)
+    Console.WriteLine(
+        $"{part.Sheet} {part.X} {part.Y} {part.Angle}");

@@ -59,21 +59,28 @@ It nests the steel parts of the picture, from two files beside the program: [she
 
 ```cpp
 #include <iostream>
+
 #include "opennest.hpp"
 
 int main() {
     using namespace opennest;
+
     nesting nest;
     nest.spacing = 4;
-    for (auto& s : read_polygons("examples/hello/sheet.obj"))
-        nest.add_sheet(s.outline, s.holes);
-    for (auto& p : read_polygons("examples/hello/parts.obj"))
-        nest.add_part(p.outline, p.holes);
+
+    for (auto& sheet : read_polygons("examples/hello/sheet.obj"))
+        nest.add_sheet(sheet.outline, sheet.holes);
+
+    for (auto& part : read_polygons("examples/hello/parts.obj"))
+        nest.add_part(part.outline, part.holes);
 
     auto result = nest.solve(solver::opennest);
-    for (auto& p : result.parts)
-        std::cout << p.sheet << " " << p.x << " " << p.y
-                  << " " << p.angle() << "\n";
+
+    for (auto& part : result.parts)
+        std::cout << part.sheet << " "
+                  << part.x << " "
+                  << part.y << " "
+                  << part.angle() << "\n";
 }
 ```
 
@@ -91,6 +98,7 @@ The same parts. Save [sheet.json](examples/hello/sheet.json) and [parts.json](ex
 
 ```python
 from compas import json_load
+
 from compas_nest import opennest
 
 sheets = json_load("sheet.json")
@@ -98,8 +106,14 @@ parts = json_load("parts.json")
 
 solver = opennest(spacing=4, verbose=False)
 result = solver.solve(parts, sheets)
-for p in result.placements:
-    print(p["sheet_id"], p["tx"], p["ty"], p["angle"])
+
+for part in result.placements:
+    print(
+        part["sheet_id"],
+        part["tx"],
+        part["ty"],
+        part["angle"],
+    )
 ```
 
 Other solvers: `opennest_collision`, `opennest_constructive`.
@@ -123,14 +137,18 @@ using System;
 using OpenNestCore;
 
 var nest = new Nesting { Spacing = 4 };
-foreach (var s in Polygon.Read("examples/hello/sheet.obj"))
-    nest.AddSheet(s.Outline, s.Holes);
-foreach (var p in Polygon.Read("examples/hello/parts.obj"))
-    nest.AddPart(p.Outline, p.Holes);
+
+foreach (var sheet in Polygon.Read("examples/hello/sheet.obj"))
+    nest.AddSheet(sheet.Outline, sheet.Holes);
+
+foreach (var part in Polygon.Read("examples/hello/parts.obj"))
+    nest.AddPart(part.Outline, part.Holes);
 
 var result = nest.Solve(Solver.OpenNest);
-foreach (var p in result.Parts)
-    Console.WriteLine($"{p.Sheet} {p.X} {p.Y} {p.Angle}");
+
+foreach (var part in result.Parts)
+    Console.WriteLine(
+        $"{part.Sheet} {part.X} {part.Y} {part.Angle}");
 ```
 
 `Polygon.Read` takes OBJ, PLY and JSON files. Other solvers: `Solver.Collision`, `Solver.Constructive`.
