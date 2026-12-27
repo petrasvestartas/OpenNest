@@ -1,13 +1,13 @@
 #pragma once
 #include <stdint.h>
 #ifdef _WIN32
-# ifdef NC_BUILD
-#  define NC_API __declspec(dllexport)
-# else
-#  define NC_API __declspec(dllimport)
-# endif
+#ifdef NC_BUILD
+#define NC_API __declspec(dllexport)
 #else
-# define NC_API __attribute__((visibility("default")))
+#define NC_API __declspec(dllimport)
+#endif
+#else
+#define NC_API __attribute__((visibility("default")))
 #endif
 #ifdef __cplusplus
 extern "C" {
@@ -24,8 +24,9 @@ extern "C" {
    to about 1.5/scale. A caller that needs a strict gap grows the geometry by
    2/scale (and insets the stock by as much), or accepts that tolerance. */
 typedef struct NcParams {
-    int struct_size,max_sheets,beam_width,branch_parts,position_limit;
-    int restarts,workers,seed,rotations,flags; /* bit 0: implicit smart angles; bit 1: conservative NFP proxies;
+    int struct_size, max_sheets, beam_width, branch_parts, position_limit;
+    int restarts, workers, seed, rotations,
+        flags; /* bit 0: implicit smart angles; bit 1: conservative NFP proxies;
         search options, all off by default (values, not bit numbers):
           16    priority feedback: parts left unplaced are ordered earlier in later restarts
           64    every fourth restart keeps the densest sheets of the best layout and rebuilds the emptiest
@@ -57,33 +58,52 @@ typedef struct NcParams {
                 out and the layout search improves that layout for the whole time (without 8192, or on input it does
                 not belong to, no effect)
         4, 8, 32 and 128 are reserved and rejected. */
-    double time_limit,scan_step,scale;
+    double time_limit, scan_step, scale;
 } NcParams;
+
 typedef struct NcPlacement {
-    int part,copy,sheet,mirrored;
-    double tx,ty,angle;
+    int part, copy, sheet, mirrored;
+    double tx, ty, angle;
 } NcPlacement;
+
 typedef struct NcStats {
-    int struct_size,placed,requested,sheets,iterations,cancelled;
-    int64_t nfp_hits,nfp_misses;
+    int struct_size, placed, requested, sheets, iterations, cancelled;
+    int64_t nfp_hits, nfp_misses;
     double elapsed;
 } NcStats;
+
 NC_API const char* nc_version(void);
 NC_API const char* nc_last_error(void);
 NC_API void nc_cancel(void);
 /* 0 complete, 1 valid partial/budget exhaustion, -1 invalid input/error,
    -2 insufficient output capacity, -3 another solve is active. */
-NC_API int nc_solve(const double* xy,int point_count,
-    const int* ring_starts,const int* ring_sizes,const int* ring_parts,const int* ring_holes,int ring_count,
-    const int* quantities,const int* mirror_flags,int part_count,
-    const double* angles,const int* angle_starts,const int* angle_counts,int angle_count,
-    double width,double height,const NcParams* params,
-    NcPlacement* output,int capacity,NcStats* stats);
+NC_API int nc_solve(
+    const double* xy,
+    int point_count,
+    const int* ring_starts,
+    const int* ring_sizes,
+    const int* ring_parts,
+    const int* ring_holes,
+    int ring_count,
+    const int* quantities,
+    const int* mirror_flags,
+    int part_count,
+    const double* angles,
+    const int* angle_starts,
+    const int* angle_counts,
+    int angle_count,
+    double width,
+    double height,
+    const NcParams* params,
+    NcPlacement* output,
+    int capacity,
+    NcStats* stats
+);
 /* For another thread while nc_solve runs: the best layout so far, in the order of nc_solve's output.
    Returns the number of placed copies (0 before the first layout and when no solve runs), or -2 when
    capacity is below the requested quantity. Of stats, which may be null, it sets placed, requested,
    sheets and elapsed; elapsed counts from the start of the solve. */
-NC_API int nc_poll(NcPlacement* output,int capacity,NcStats* stats);
+NC_API int nc_poll(NcPlacement* output, int capacity, NcStats* stats);
 #ifdef __cplusplus
 }
 #endif

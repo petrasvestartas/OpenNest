@@ -28,24 +28,47 @@ class Settings(C.Structure):
 
 class Face(C.Structure):
     _fields_ = [("state", C.c_int), ("part", C.c_int)] + [
-        (name, C.c_double) for name in ("size", "area", "total_curvature", "ruling_bend", "closure", "length_error", "area_error")
+        (name, C.c_double)
+        for name in (
+            "size",
+            "area",
+            "total_curvature",
+            "ruling_bend",
+            "closure",
+            "length_error",
+            "area_error",
+        )
     ]
 
 
 def load(path):
     lib = C.CDLL(path)
     lib.on_unroll_create.restype = C.c_void_p
-    lib.on_unroll_create.argtypes = [C.c_int] + [C.c_void_p] * 7 + [C.c_int, C.c_void_p, C.c_int] + [C.c_void_p] * 4
-    for name, count in (("destroy", 1), ("counts", 2), ("faces", 2), ("parts", 6), ("carried", 3), ("carried_all", 3)):
+    lib.on_unroll_create.argtypes = (
+        [C.c_int] + [C.c_void_p] * 7 + [C.c_int, C.c_void_p, C.c_int] + [C.c_void_p] * 4
+    )
+
+    for name, count in (
+        ("destroy", 1),
+        ("counts", 2),
+        ("faces", 2),
+        ("parts", 6),
+        ("carried", 3),
+        ("carried_all", 3),
+    ):
         getattr(lib, "on_unroll_" + name).argtypes = [C.c_void_p] * count
+
     lib.on_unroll_destroy.restype = None
+
     return lib
 
 
 def read(path):
     """Faces and joints of a file."""
+
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+
     return data["faces"], data.get("joints", [])
 
 
@@ -54,14 +77,18 @@ def _ints(values):
 
 
 def _doubles(values):
-    return np.append(np.concatenate([np.asarray(v, float).reshape(-1) for v in values] + [np.zeros(0)]), 0.0)
+    return np.append(
+        np.concatenate([np.asarray(v, float).reshape(-1) for v in values] + [np.zeros(0)]), 0.0
+    )
 
 
 def create_raw(lib, faces, joints=(), carried=(), settings="default", struct_size=None, **options):
     """The handle of on_unroll_create, None when the core refuses the input."""
     curved = [f for f in faces if f["degree"][0] != 0]
     loops = [loop for f in faces for loop in f["loops"]]
-    points = [np.column_stack([np.asarray(loop, float), np.zeros(len(loop))])[:, :3] for loop in loops]
+    points = [
+        np.column_stack([np.asarray(loop, float), np.zeros(len(loop))])[:, :3] for loop in loops
+    ]
     arrays = [
         _ints([f["degree"] for f in faces]),
         _ints([f.get("count", [0, 0]) for f in faces]),
@@ -72,10 +99,17 @@ def create_raw(lib, faces, joints=(), carried=(), settings="default", struct_siz
         _doubles(points),
     ]
     joint_array, carried_faces = _ints(list(joints)), _ints([c[0] for c in carried])
-    carried_sizes, carried_points = _ints([len(c[1]) for c in carried]), _doubles([c[1] for c in carried])
-    record = Settings(struct_size=C.sizeof(Settings) if struct_size is None else struct_size, gap=-1.0)
+    carried_sizes, carried_points = (
+        _ints([len(c[1]) for c in carried]),
+        _doubles([c[1] for c in carried]),
+    )
+    record = Settings(
+        struct_size=C.sizeof(Settings) if struct_size is None else struct_size, gap=-1.0
+    )
+
     for key, value in options.items():
         setattr(record, key, value)
+
     return lib.on_unroll_create(
         len(faces),
         *[a.ctypes.data for a in arrays],
@@ -95,8 +129,10 @@ def unroll(lib, faces, joints=(), carried=(), **options):
     carried: (face, points in space) each. options: the fields of on_unroll_settings.
     """
     handle = create_raw(lib, faces, joints, carried, **options)
+
     if not handle:
         raise ValueError("on_unroll_create refused the input")
+
     counts = np.zeros(5, dtype=np.int32)
     lib.on_unroll_counts(handle, counts.ctypes.data)
     n_parts, n_lines, n_points, n_faces, n_carried = (int(c) for c in counts)
@@ -105,20 +141,37 @@ def unroll(lib, faces, joints=(), carried=(), **options):
     line_counts = np.zeros(n_parts + 1, dtype=np.int32)
     kinds, line_faces, sizes = (np.zeros(n_lines + 1, dtype=np.int32) for _ in range(3))
     xy = np.zeros((n_points + 1, 2))
-    lib.on_unroll_parts(handle, *[a.ctypes.data for a in (line_counts, kinds, line_faces, sizes, xy)])
-    carried_sizes, carried_xy = np.zeros(len(carried) + 1, dtype=np.int32), np.zeros((n_carried + 1, 2))
+    lib.on_unroll_parts(
+        handle, *[a.ctypes.data for a in (line_counts, kinds, line_faces, sizes, xy)]
+    )
+    carried_sizes, carried_xy = (
+        np.zeros(len(carried) + 1, dtype=np.int32),
+        np.zeros((n_carried + 1, 2)),
+    )
     lib.on_unroll_carried(handle, carried_sizes.ctypes.data, carried_xy.ctypes.data)
-    all_sizes, all_xy = np.zeros(len(carried) + 1, dtype=np.int32), np.zeros((sum(len(c[1]) for c in carried) + 1, 2))
+    all_sizes, all_xy = (
+        np.zeros(len(carried) + 1, dtype=np.int32),
+        np.zeros((sum(len(c[1]) for c in carried) + 1, 2)),
+    )
     lib.on_unroll_carried_all(handle, all_sizes.ctypes.data, all_xy.ctypes.data)
     lib.on_unroll_destroy(handle)
 
     parts, line, at = [], 0, 0
+
     for p in range(n_parts):
         part = {"lines": []}
+
         for _ in range(line_counts[p]):
-            part["lines"].append({"kind": int(kinds[line]), "face": int(line_faces[line]), "points": xy[at : at + sizes[line]].tolist()})
+            part["lines"].append(
+                {
+                    "kind": int(kinds[line]),
+                    "face": int(line_faces[line]),
+                    "points": xy[at : at + sizes[line]].tolist(),
+                }
+            )
             at += sizes[line]
             line += 1
+
         parts.append(part)
 
     def items(sizes, xy):
@@ -127,7 +180,9 @@ def unroll(lib, faces, joints=(), carried=(), **options):
 
     return {
         "parts": parts,
-        "faces": [{name: getattr(records[k], name) for name, _ in Face._fields_} for k in range(n_faces)],
+        "faces": [
+            {name: getattr(records[k], name) for name, _ in Face._fields_} for k in range(n_faces)
+        ],
         "carried": items(carried_sizes, carried_xy),
         "carried_all": items(all_sizes, all_xy),
     }

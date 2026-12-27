@@ -1,10 +1,11 @@
-// opennest_job: reads a nesting job as JSON, solves it with nest_physics and writes the result as JSON.
+// opennest_job: reads a nesting job as JSON, solves it with nest_physics and writes the result as
+// JSON.
 //
 //     opennest_job <job.json|-> <result.json|-> [--events <events.ndjson>] [--events-layout]
 //                  [--interval <s>] [--max-wall <s>] [--quiet]
 //
-// Every field: FORMAT.md. Exit codes: 0 ok or partial (see "status"), 1 error, 2 usage, 124 stopped by time or signal, with
-// the best layout written.
+// Every field: FORMAT.md. Exit codes: 0 ok or partial (see "status"), 1 error, 2 usage, 124 stopped
+// by time or signal, with the best layout written.
 #include "clearance.h"
 #include "sheet_layout.h"
 #include "shrink_outline.h"
@@ -23,6 +24,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <limits>
@@ -40,6 +42,7 @@
 namespace {
 
 using opennest::json::Value;
+
 namespace js = opennest::json;
 
 constexpr const char* kJobSchema = "opennest.job/1";
@@ -79,37 +82,52 @@ std::string platform_id() {
 #endif
 }
 
-// ---------------------------------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------------------------
 // Job model
-// ---------------------------------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------------------------
 using Ring = std::vector<double>; // interleaved x,y, open (no closing duplicate)
 
 double ring_area(const Ring& r) {
     double a = 0.0;
     size_t n = r.size() / 2;
-    for (size_t i = 0, j = n - 1; i < n; j = i++) a += r[2 * j] * r[2 * i + 1] - r[2 * i] * r[2 * j + 1];
+
+    for (size_t i = 0, j = n - 1; i < n; j = i++)
+        a += r[2 * j] * r[2 * i + 1] - r[2 * i] * r[2 * j + 1];
+
     return 0.5 * a;
 }
 
 struct BBox {
-    double x0, y0, x1, y1;
+    double x0;
+    double y0;
+    double x1;
+    double y1;
 };
+
 BBox bbox_of(const Ring& r) {
-    BBox b{r[0], r[1], r[0], r[1]};
+    BBox b{r[0],
+        r[1],
+        r[0],
+        r[1]};
+
     for (size_t k = 0; k + 1 < r.size(); k += 2) {
         b.x0 = std::min(b.x0, r[k]);
         b.x1 = std::max(b.x1, r[k]);
         b.y0 = std::min(b.y0, r[k + 1]);
         b.y1 = std::max(b.y1, r[k + 1]);
     }
+
     return b;
 }
 
 // False for a ring that encloses (almost) nothing relative to its own extent.
 bool ring_has_area(const Ring& r) {
-    if (r.size() < 6) return false;
+    if (r.size() < 6)
+        return false;
+
     BBox b = bbox_of(r);
     double ext2 = (b.x1 - b.x0) * (b.x1 - b.x0) + (b.y1 - b.y0) * (b.y1 - b.y0);
+
     return std::fabs(ring_area(r)) > 1e-9 * ext2 + 1e-12;
 }
 
@@ -119,7 +137,9 @@ struct PartSpec {
     int rotations = 0;
     Ring outer;
     std::vector<Ring> holes;
-    double shift_x = 0.0, shift_y = 0.0; // input bbox min: the rings above are relative to it (see prepare_geometry)
+    double shift_x =
+        0.0; // input bbox min: the rings above are relative to it (see prepare_geometry)
+    double shift_y = 0.0;
 };
 
 struct SheetSpec {
@@ -127,7 +147,8 @@ struct SheetSpec {
     int count = 1;
     Ring outer;              // after prepare_geometry: the usable area's bounding rectangle
     std::vector<Ring> holes; // after prepare_geometry: input holes + keep-outs outside the outline
-    double shift_x = 0.0, shift_y = 0.0;
+    double shift_x = 0.0;
+    double shift_y = 0.0;
     std::string not_used; // after prepare_geometry: why the solver does not get this sheet
 };
 
@@ -140,59 +161,104 @@ struct Job {
     double margin = 0.0;       // minimum distance from a part to a sheet edge or sheet hole
 };
 
-int as_int(const Value& v, const std::string& what, long long lo, long long hi) {
+int as_int(
+    const Value& v,
+    const std::string& what,
+    long long lo,
+    long long hi
+) {
     double d = v.as_number(what.c_str());
-    if (!std::isfinite(d) || d != std::floor(d)) throw std::runtime_error(what + " must be an integer");
+
+    if (!std::isfinite(d) || d != std::floor(d))
+        throw std::runtime_error(what + " must be an integer");
+
     if (d < double(lo) || d > double(hi))
-        throw std::runtime_error(what + " must be in [" + std::to_string(lo) + ", " + std::to_string(hi) + "]");
+        throw std::runtime_error(
+            what + " must be in [" + std::to_string(lo) + ", " + std::to_string(hi) + "]"
+        );
+
     return int(d);
 }
 
 Ring read_ring(const Value& v, const std::string& what) {
-    const auto& pts = v.as_array(what.c_str());
+    const std::vector<Value>& pts = v.as_array(what.c_str());
     Ring r;
     r.reserve(pts.size() * 2);
+
     for (size_t k = 0; k < pts.size(); ++k) {
-        const auto& p = pts[k].as_array((what + "[" + std::to_string(k) + "]").c_str());
-        if (p.size() != 2) throw std::runtime_error(what + "[" + std::to_string(k) + "] must be [x, y]");
-        double x = p[0].as_number("x"), y = p[1].as_number("y");
-        if (!std::isfinite(x) || !std::isfinite(y)) throw std::runtime_error(what + " has a non-finite coordinate");
+        const std::vector<Value>& p =
+            pts[k].as_array((what + "[" + std::to_string(k) + "]").c_str());
+
+        if (p.size() != 2)
+            throw std::runtime_error(what + "[" + std::to_string(k) + "] must be [x, y]");
+
+        double x = p[0].as_number("x");
+        double y = p[1].as_number("y");
+
+        if (!std::isfinite(x) || !std::isfinite(y))
+            throw std::runtime_error(what + " has a non-finite coordinate");
+
         r.push_back(x);
         r.push_back(y);
     }
+
     size_t n = r.size() / 2;
-    if (n > 1 && r[0] == r[2 * (n - 1)] && r[1] == r[2 * (n - 1) + 1]) r.resize(r.size() - 2); // closing duplicate
-    if (r.size() / 2 < 3) throw std::runtime_error(what + " needs at least 3 distinct vertices");
+
+    if (n > 1 && r[0] == r[2 * (n - 1)] && r[1] == r[2 * (n - 1) + 1])
+        r.resize(r.size() - 2); // closing duplicate
+
+    if (r.size() / 2 < 3)
+        throw std::runtime_error(what + " needs at least 3 distinct vertices");
+
     return r;
 }
 
 std::vector<Ring> read_holes(const Value* v, const std::string& what) {
     std::vector<Ring> out;
-    if (!v || v->is_null()) return out;
-    const auto& arr = v->as_array(what.c_str());
+
+    if (!v || v->is_null())
+        return out;
+
+    const std::vector<Value>& arr = v->as_array(what.c_str());
+
     for (size_t k = 0; k < arr.size(); ++k) {
-        // A hole that encloses nothing (fewer than 3 distinct vertices, or collinear) is ignored rather
-        // than rejecting the job: CAD exports and sampled outlines produce them. Everything else that is
-        // wrong with a hole (not numbers, not a ring) is still an error.
+        // A hole that encloses nothing (fewer than 3 distinct vertices, or collinear) is ignored
+        // rather than rejecting the job: CAD exports and sampled outlines produce them. Everything
+        // else that is wrong with a hole (not numbers, not a ring) is still an error.
         Ring r;
+
         try {
             r = read_ring(arr[k], what + "[" + std::to_string(k) + "]");
         } catch (const std::runtime_error& e) {
-            if (std::strstr(e.what(), "at least 3 distinct")) continue;
+            if (std::strstr(e.what(), "at least 3 distinct"))
+                continue;
+
             throw;
         }
-        if (!ring_has_area(r)) continue;
+
+        if (!ring_has_area(r))
+            continue;
+
         out.push_back(std::move(r));
     }
+
     return out;
 }
 
-void check_keys(const Value& obj, const std::string& what, std::initializer_list<const char*> allowed) {
-    if (!obj.is_object()) throw std::runtime_error(what + " must be an object");
-    for (const auto& kv : *obj.obj) {
+void check_keys(
+    const Value& obj, const std::string& what, std::initializer_list<const char*> allowed
+) {
+    if (!obj.is_object())
+        throw std::runtime_error(what + " must be an object");
+
+    for (const std::pair<std::string, opennest::json::Value>& kv : *obj.obj) {
         bool ok = false;
-        for (const char* a : allowed) ok |= (kv.first == a);
-        if (!ok) throw std::runtime_error(what + ": unknown key '" + kv.first + "'");
+
+        for (const char* a : allowed)
+            ok |= (kv.first == a);
+
+        if (!ok)
+            throw std::runtime_error(what + ": unknown key '" + kv.first + "'");
     }
 }
 
@@ -209,127 +275,297 @@ void read_params(const Value* pv, Job& job, int total_sheets) {
     p.pole_max = 48;
     p.final_compact = 1;
     p.fit_mode = 0;
-    if (!pv || pv->is_null()) return;
+
+    if (!pv || pv->is_null())
+        return;
+
     check_keys(
         *pv, "params",
-        {"num_rotations", "spacing", "simplify_tolerance", "seed", "time_budget_secs", "iter_budget", "iter_mode",
-         "max_sheets", "n_starts", "part_holes_mode", "pole_max", "final_compact", "fit_mode", "n_threads"});
+        {"num_rotations",
+            "spacing",
+            "simplify_tolerance",
+            "seed",
+            "time_budget_secs",
+            "iter_budget",
+            "iter_mode",
+            "max_sheets",
+            "n_starts",
+            "part_holes_mode",
+            "pole_max",
+            "final_compact",
+            "fit_mode",
+            "n_threads"}
+    );
     auto num = [&](const char* k, double& dst) {
         if (const Value* v = pv->find(k)) {
             double d = v->as_number(k);
+
             if (!std::isfinite(d) || d < 0)
                 throw std::runtime_error(std::string("params.") + k + " must be finite and >= 0");
+
             dst = d;
         }
     };
-    auto integer = [&](const char* k, int& dst, long long lo, long long hi) {
-        if (const Value* v = pv->find(k)) dst = as_int(*v, std::string("params.") + k, lo, hi);
+    auto integer = [&](const char* k,
+                       int& dst,
+                       long long lo,
+                       long long hi) {
+        if (const Value* v = pv->find(k))
+            dst = as_int(
+                *v,
+                std::string("params.") + k,
+                lo,
+                hi
+            );
     };
-    integer("num_rotations", p.num_rotations, 1, 1000000);
+    integer(
+        "num_rotations",
+        p.num_rotations,
+        1,
+        1000000
+    );
     num("spacing", p.spacing);
     num("simplify_tolerance", p.simplify_tolerance);
-    integer("seed", p.seed, 0, 2147483647);
+    integer(
+        "seed",
+        p.seed,
+        0,
+        2147483647
+    );
     num("time_budget_secs", p.time_budget_secs);
+
     if (const Value* v = pv->find("iter_budget")) {
         double d = v->as_number("params.iter_budget");
+
         if (d != std::floor(d) || d < 1 || d > 1e12)
             throw std::runtime_error("params.iter_budget must be an integer in [1, 1e12]");
+
         p.iter_budget = (long long)d;
     }
-    integer("iter_mode", p.iter_mode, 0, 1);
-    integer("max_sheets", p.max_sheets, 0, 100000);
-    integer("n_starts", p.n_starts, 0, 1024);
-    integer("part_holes_mode", p.part_holes_mode, 0, 2);
-    integer("pole_max", p.pole_max, 0, 4096);
-    integer("final_compact", p.final_compact, 0, 1);
-    integer("fit_mode", p.fit_mode, 0, 3);
-    integer("n_threads", p.n_threads, 0, 1024);
+
+    integer(
+        "iter_mode",
+        p.iter_mode,
+        0,
+        1
+    );
+    integer(
+        "max_sheets",
+        p.max_sheets,
+        0,
+        100000
+    );
+    integer(
+        "n_starts",
+        p.n_starts,
+        0,
+        1024
+    );
+    integer(
+        "part_holes_mode",
+        p.part_holes_mode,
+        0,
+        2
+    );
+    integer(
+        "pole_max",
+        p.pole_max,
+        0,
+        4096
+    );
+    integer(
+        "final_compact",
+        p.final_compact,
+        0,
+        1
+    );
+    integer(
+        "fit_mode",
+        p.fit_mode,
+        0,
+        3
+    );
+    integer(
+        "n_threads",
+        p.n_threads,
+        0,
+        1024
+    );
+
     if (p.iter_mode == 0 && p.time_budget_secs <= 0)
-        throw std::runtime_error("params.time_budget_secs must be > 0 when iter_mode is 0 (wall-clock)");
+        throw std::runtime_error(
+            "params.time_budget_secs must be > 0 when iter_mode is 0 (wall-clock)"
+        );
 }
 
 Job read_job(const Value& root) {
-    check_keys(root, "job", {"schema", "units", "name", "spacing", "margin", "parts", "sheets", "params", "limits"});
+    check_keys(
+        root, "job",
+        {"schema",
+            "units",
+            "name",
+            "spacing",
+            "margin",
+            "parts",
+            "sheets",
+            "params",
+            "limits"}
+    );
     const Value* schema = root.find("schema");
+
     if (!schema || !schema->is_string() || schema->str != kJobSchema)
         throw std::runtime_error(std::string("job.schema must be \"") + kJobSchema + "\"");
+
     Job job;
     const Value* parts = root.find("parts");
-    if (!parts) throw std::runtime_error("job.parts is required");
-    const auto& pa = parts->as_array("job.parts");
-    if (pa.empty()) throw std::runtime_error("job.parts is empty");
+
+    if (!parts)
+        throw std::runtime_error("job.parts is required");
+
+    const std::vector<Value>& pa = parts->as_array("job.parts");
+
+    if (pa.empty())
+        throw std::runtime_error("job.parts is empty");
+
     for (size_t k = 0; k < pa.size(); ++k) {
         std::string w = "parts[" + std::to_string(k) + "]";
-        check_keys(pa[k], w, {"id", "name", "qty", "rotations", "outer", "holes"});
+        check_keys(
+            pa[k], w,
+            {"id",
+                "name",
+                "qty",
+                "rotations",
+                "outer",
+                "holes"}
+        );
         PartSpec ps;
+
         if (const Value* id = pa[k].find("id"))
             ps.id = *id;
         else {
             ps.id.kind = Value::Kind::Number;
             ps.id.num = double(k);
         }
-        if (const Value* q = pa[k].find("qty")) ps.qty = as_int(*q, w + ".qty", 0, 1000000);
-        if (const Value* r = pa[k].find("rotations")) ps.rotations = as_int(*r, w + ".rotations", 0, 1000000);
+
+        if (const Value* q = pa[k].find("qty"))
+            ps.qty = as_int(
+                *q,
+                w + ".qty",
+                0,
+                1000000
+            );
+
+        if (const Value* r = pa[k].find("rotations"))
+            ps.rotations = as_int(
+                *r,
+                w + ".rotations",
+                0,
+                1000000
+            );
+
         const Value* outer = pa[k].find("outer");
-        if (!outer) throw std::runtime_error(w + ".outer is required");
+
+        if (!outer)
+            throw std::runtime_error(w + ".outer is required");
+
         ps.outer = read_ring(*outer, w + ".outer");
         ps.holes = read_holes(pa[k].find("holes"), w + ".holes");
         job.parts.push_back(std::move(ps));
     }
+
     const Value* sheets = root.find("sheets");
-    if (!sheets) throw std::runtime_error("job.sheets is required");
-    const auto& sa = sheets->as_array("job.sheets");
-    if (sa.empty()) throw std::runtime_error("job.sheets is empty");
+
+    if (!sheets)
+        throw std::runtime_error("job.sheets is required");
+
+    const std::vector<Value>& sa = sheets->as_array("job.sheets");
+
+    if (sa.empty())
+        throw std::runtime_error("job.sheets is empty");
+
     int total_sheets = 0;
+
     for (size_t k = 0; k < sa.size(); ++k) {
         std::string w = "sheets[" + std::to_string(k) + "]";
-        check_keys(sa[k], w, {"id", "name", "count", "outer", "holes"});
+        check_keys(
+            sa[k], w,
+            {"id",
+                "name",
+                "count",
+                "outer",
+                "holes"}
+        );
         SheetSpec ss;
+
         if (const Value* id = sa[k].find("id"))
             ss.id = *id;
         else {
             ss.id.kind = Value::Kind::Number;
             ss.id.num = double(k);
         }
-        if (const Value* c = sa[k].find("count")) ss.count = as_int(*c, w + ".count", 0, 100000);
+
+        if (const Value* c = sa[k].find("count"))
+            ss.count = as_int(
+                *c,
+                w + ".count",
+                0,
+                100000
+            );
+
         const Value* outer = sa[k].find("outer");
-        if (!outer) throw std::runtime_error(w + ".outer is required");
+
+        if (!outer)
+            throw std::runtime_error(w + ".outer is required");
+
         ss.outer = read_ring(*outer, w + ".outer");
         ss.holes = read_holes(sa[k].find("holes"), w + ".holes");
         total_sheets += ss.count;
         job.sheets.push_back(std::move(ss));
     }
-    if (total_sheets < 1) throw std::runtime_error("job.sheets has no sheet with count >= 1");
+
+    if (total_sheets < 1)
+        throw std::runtime_error("job.sheets has no sheet with count >= 1");
+
     read_params(root.find("params"), job, total_sheets);
+
     for (const char* k : {"spacing", "margin"}) {
         if (const Value* v = root.find(k)) {
             double d = v->as_number(k);
+
             if (!std::isfinite(d) || d < 0)
                 throw std::runtime_error(std::string("job.") + k + " must be finite and >= 0");
+
             (std::string(k) == "spacing" ? job.spacing : job.margin) = d;
         }
     }
+
     if (const Value* lim = root.find("limits"); lim && !lim->is_null()) {
         check_keys(*lim, "limits", {"wall_seconds"});
+
         if (const Value* ws = lim->find("wall_seconds")) {
             job.wall_seconds = ws->as_number("limits.wall_seconds");
+
             if (!std::isfinite(job.wall_seconds) || job.wall_seconds < 0)
                 throw std::runtime_error("limits.wall_seconds must be finite and >= 0");
         }
     }
+
     return job;
 }
 
 // ---- the outlines for the solver
 //
-// 1. Every part and sheet is moved to its own corner. The solver works in float32: 50 m from the origin that is a grid of
-//    4 um. The move goes back into the result: R*(p - m) + t = R*p + (t - R*m).
-// 2. The solver knows no distances. Parts grow by spacing / 2 and their holes shrink by it; sheets shrink by
+// 1. Every part and sheet is moved to its own corner. The solver works in float32: 50 m from the
+//    origin that is a grid of 4 um. The move goes back into the result: R*(p - m) + t = R*p + (t -
+//    R*m).
+// 2. The solver knows no distances. Parts grow by spacing / 2 and their holes shrink by it; sheets
+//    shrink by
 //    margin - spacing / 2 and their holes grow by it. Every offset goes a little further to the safe side, by `tol` for the
 //    chords of arcs and `eps` for step 3.
-// 3. The solver rejects outlines that touch themselves in float32, and drops such a keep-out without a word. So every
-//    outline is simplified (at most `eps` off) and tested as the solver does it. When it still touches, `eps` is doubled, up
-//    to half the offset; then the job is refused with the name of the outline.
+// 3. The solver rejects outlines that touch themselves in float32, and drops such a keep-out
+//    without a word. So every outline is simplified (at most `eps` off) and tested as the solver
+//    does it. When it still touches, `eps` is doubled, up to half the offset; then the job is
+//    refused with the name of the outline.
 //
 // The solver takes a sheet as its box, so any other shape is that box with keep-outs.
 void shift_ring(Ring& r, double dx, double dy) {
@@ -342,27 +578,64 @@ void shift_ring(Ring& r, double dx, double dy) {
 // The float32 bbox minimum the solver subtracts from a ring's float32 coordinates (build_part / the
 // sheet reader use min_f over the float values, not a double minimum cast afterwards).
 std::pair<float, float> f32_frame(const Ring& r) {
-    float fx = std::numeric_limits<float>::max(), fy = fx;
+    float fx = std::numeric_limits<float>::max();
+    float fy = fx;
+
     for (size_t k = 0; k + 1 < r.size(); k += 2) {
-        float x = float(r[k]), y = float(r[k + 1]);
-        fx = x < fx ? x : fx;
-        fy = y < fy ? y : fy;
+        float x = float(r[k]);
+        float y = float(r[k + 1]);
+
+        if (x < fx)
+            fx = x;
+
+        if (y < fy)
+            fy = y;
     }
+
     return {fx, fy};
 }
 
 // The solver's edge test, float32 arithmetic included (geometry/primitives.hpp edge_intersection).
-bool f32_edges_touch(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4) {
-    auto mn = [](float a, float b) { return a < b ? a : b; };
-    auto mx = [](float a, float b) { return a > b ? a : b; };
-    if (mx(mn(x1, x2), mn(x3, x4)) > mn(mx(x1, x2), mx(x3, x4))) return false;
-    if (mx(mn(y1, y2), mn(y3, y4)) > mn(mx(y1, y2), mx(y3, y4))) return false;
+bool f32_edges_touch(
+    float x1,
+    float y1,
+    float x2,
+    float y2,
+    float x3,
+    float y3,
+    float x4,
+    float y4
+) {
+    auto mn = [](float a, float b) {
+        if (a < b)
+            return a;
+
+        return b;
+    };
+    auto mx = [](float a, float b) {
+        if (a > b)
+            return a;
+
+        return b;
+    };
+
+    if (mx(mn(x1, x2), mn(x3, x4)) > mn(mx(x1, x2), mx(x3, x4)))
+        return false;
+
+    if (mx(mn(y1, y2), mn(y3, y4)) > mn(mx(y1, y2), mx(y3, y4)))
+        return false;
+
     float t_nom = (x2 - x4) * (y4 - y3) - (y2 - y4) * (x4 - x3);
     float t_den = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3);
     float u_nom = (x2 - x4) * (y2 - y1) - (y2 - y4) * (x2 - x1);
     float u_den = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3);
-    if (t_den == 0.0f || u_den == 0.0f) return false; // parallel: the solver accepts these
-    float t = t_nom / t_den, u = u_nom / u_den;
+
+    if (t_den == 0.0f || u_den == 0.0f)
+        return false; // parallel: the solver accepts these
+
+    float t = t_nom / t_den;
+    float u = u_nom / u_den;
+
     return t >= 0.0f && t <= 1.0f && u >= 0.0f && u <= 1.0f;
 }
 
@@ -370,116 +643,206 @@ bool f32_edges_touch(float x1, float y1, float x2, float y2, float x3, float y3,
 // origin (fx, fy), drop consecutive duplicates (clean_ring), then test every pair of non-adjacent
 // edges with the solver's edge test. A swept pair loop keeps this near-linear for long outlines.
 bool solver_rejects(const Ring& r, float fx, float fy) {
-    std::vector<float> x, y;
+    std::vector<float> x;
+    std::vector<float> y;
     x.reserve(r.size() / 2);
     y.reserve(r.size() / 2);
+
     for (size_t k = 0; k + 1 < r.size(); k += 2) {
-        float px = float(r[k]) - fx, py = float(r[k + 1]) - fy;
-        if (!x.empty() && x.back() == px && y.back() == py) continue;
+        float px = float(r[k]) - fx;
+        float py = float(r[k + 1]) - fy;
+
+        if (!x.empty() && x.back() == px && y.back() == py)
+            continue;
+
         x.push_back(px);
         y.push_back(py);
     }
+
     if (x.size() >= 2 && x.front() == x.back() && y.front() == y.back()) {
         x.pop_back();
         y.pop_back();
     }
+
     const size_t n = x.size();
-    if (n < 3) return true;
+
+    if (n < 3)
+        return true;
+
     std::vector<size_t> order(n);
-    for (size_t k = 0; k < n; ++k) order[k] = k;
-    auto lo = [&](size_t e) { return std::min(x[e], x[(e + 1) % n]); };
-    auto hi = [&](size_t e) { return std::max(x[e], x[(e + 1) % n]); };
-    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return lo(a) < lo(b); });
+
+    for (size_t k = 0; k < n; ++k)
+        order[k] = k;
+
+    auto lo = [&](size_t e) {
+        return std::min(x[e], x[(e + 1) % n]);
+    };
+    auto hi = [&](size_t e) {
+        return std::max(x[e], x[(e + 1) % n]);
+    };
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        return lo(a) < lo(b);
+    });
+
     for (size_t ia = 0; ia < n; ++ia) {
-        const size_t i = order[ia], i2 = (i + 1) % n;
+        const size_t i = order[ia];
+        const size_t i2 = (i + 1) % n;
+
         for (size_t ib = ia + 1; ib < n && lo(order[ib]) <= hi(i); ++ib) {
-            const size_t j = order[ib], j2 = (j + 1) % n;
-            if (j == i2 || i == j2) continue; // neighbours share a vertex (the solver skips them too)
-            if (f32_edges_touch(x[i], y[i], x[i2], y[i2], x[j], y[j], x[j2], y[j2])) return true;
+            const size_t j = order[ib];
+            const size_t j2 = (j + 1) % n;
+
+            if (j == i2 || i == j2)
+                continue; // neighbours share a vertex (the solver skips them too)
+
+            if (f32_edges_touch(
+                    x[i],
+                    y[i],
+                    x[i2],
+                    y[i2],
+                    x[j],
+                    y[j],
+                    x[j2],
+                    y[j2]
+                ))
+                return true;
         }
     }
+
     return false;
 }
 
 Clipper2Lib::Path64 to_path64(const Ring& r, double scale) {
     Clipper2Lib::Path64 p;
     p.reserve(r.size() / 2);
+
     for (size_t k = 0; k + 1 < r.size(); k += 2)
-        p.emplace_back(int64_t(std::llround(r[k] * scale)), int64_t(std::llround(r[k + 1] * scale)));
+        p.emplace_back(
+            int64_t(std::llround(r[k] * scale)), int64_t(std::llround(r[k + 1] * scale))
+        );
+
     return p;
 }
 
 Ring to_ring(const Clipper2Lib::Path64& q, double scale) {
     Ring c;
     c.reserve(q.size() * 2);
-    for (const auto& pt : q) {
+
+    for (const Clipper2Lib::Point64& pt : q) {
         c.push_back(double(pt.x) / scale);
         c.push_back(double(pt.y) / scale);
     }
+
     return c;
 }
 
-// Integer grid for Clipper: 1e12 steps across the largest coordinate, so the grid follows the size of the job
-// (a 6 m sheet in metres gets a 1e-11 m grid, in millimetres a 1e-8 mm grid) and stays far inside int64.
-// A fixed grid of 1e-4 units is 0.1 mm in a job drawn in metres and rounds a clearance of 0.1 mm away.
+// Integer grid for Clipper: 1e12 steps across the largest coordinate, so the grid follows the size
+// of the job (a 6 m sheet in metres gets a 1e-11 m grid, in millimetres a 1e-8 mm grid) and stays
+// far inside int64. A fixed grid of 1e-4 units is 0.1 mm in a job drawn in metres and rounds a
+// clearance of 0.1 mm away.
 double grid_scale(double ext) {
     double scale = 1e12;
-    while (scale > 1.0 && ext * scale > 1e12) scale /= 10.0;
+
+    while (scale > 1.0 && ext * scale > 1e12)
+        scale /= 10.0;
+
     return scale;
 }
 
 double ring_extent(const Ring& r) {
     double ext = 0.0;
-    for (double v : r) ext = std::max(ext, std::fabs(v));
+
+    for (double v : r)
+        ext = std::max(ext, std::fabs(v));
+
     return ext;
 }
 
 // Offset a closed ring by `delta` with round joins and simplify the pieces with RDP(eps). The extra
-// `tol + eps` goes to the safe side: outward for an obstacle, inward for a free region. Returns every
-// resulting piece, largest area first (an offset can split a region, or make it vanish).
-std::vector<Ring> offset_ring(const Ring& r, double delta, bool obstacle, double tol, double eps) {
+// `tol + eps` goes to the safe side: outward for an obstacle, inward for a free region. Returns
+// every resulting piece, largest area first (an offset can split a region, or make it vanish).
+std::vector<Ring> offset_ring(
+    const Ring& r,
+    double delta,
+    bool obstacle,
+    double tol,
+    double eps
+) {
     const double scale = grid_scale(ring_extent(r) + std::fabs(delta) + tol + eps + 1.0);
     Clipper2Lib::ClipperOffset co(2.0, std::max(tol * scale, 1.0)); // arc tolerance in grid units
-    // A sheet that grows (margin < spacing / 2) keeps sharp corners. The parts have grown with round ones, so with round corners
-    // a part in the corner of the sheet would no longer fit.
+    // A sheet that grows (margin < spacing / 2) keeps sharp corners. The parts have grown with
+    // round ones, so with round corners a part in the corner of the sheet would no longer fit.
     const bool grows = !obstacle && delta > 0.0;
     const double by = (delta + (obstacle ? 1.0 : -1.0) * (tol + eps)) * scale;
-    co.AddPaths(by < 0 ? on_core::shrinkable(to_path64(r, scale)) : Clipper2Lib::Paths64{to_path64(r, scale)},
-                grows ? Clipper2Lib::JoinType::Miter : Clipper2Lib::JoinType::Round, Clipper2Lib::EndType::Polygon);
+    co.AddPaths(
+        by < 0 ? on_core::shrinkable(to_path64(r, scale))
+               : Clipper2Lib::Paths64{to_path64(r, scale)},
+        grows ? Clipper2Lib::JoinType::Miter : Clipper2Lib::JoinType::Round,
+        Clipper2Lib::EndType::Polygon
+    );
     Clipper2Lib::Paths64 sol;
     co.Execute(by, sol);
     std::vector<Ring> out;
-    for (const auto& q0 : sol) {
-        if (q0.size() < 3) continue;
-        Clipper2Lib::Path64 q = Clipper2Lib::TrimCollinear(Clipper2Lib::RamerDouglasPeucker(q0, eps * scale), false);
-        if (q.size() < 3) continue;
+
+    for (const Clipper2Lib::Path64& q0 : sol) {
+        if (q0.size() < 3)
+            continue;
+
+        Clipper2Lib::Path64 q =
+            Clipper2Lib::TrimCollinear(Clipper2Lib::RamerDouglasPeucker(q0, eps * scale), false);
+
+        if (q.size() < 3)
+            continue;
+
         Ring c = to_ring(q, scale);
-        if (ring_has_area(c)) out.push_back(std::move(c));
+
+        if (ring_has_area(c))
+            out.push_back(std::move(c));
     }
-    std::sort(out.begin(), out.end(),
-              [](const Ring& a, const Ring& b) { return std::fabs(ring_area(a)) > std::fabs(ring_area(b)); });
+
+    std::sort(out.begin(), out.end(), [](const Ring& a, const Ring& b) {
+        return std::fabs(ring_area(a)) > std::fabs(ring_area(b));
+    });
+
     return out;
 }
 
-// The outline of a part or of a cut-out that keeps `delta` around it, or of a part's hole that keeps -delta inside
-// (delta < 0), from the shared core: no corner is closer than that and none more than `eps` further. `round_off`
-// covers the solver's float32 numbers.
-Ring clearance_outline(const Ring& r, double delta, double eps, double round_off) {
-    return on_core::clearance_ring({int(r.size() / 2), r.data()}, std::fabs(delta) + round_off, delta < 0.0, eps);
+// The outline of a part or of a cut-out that keeps `delta` around it, or of a part's hole that
+// keeps -delta inside (delta < 0), from the shared core: no corner is closer than that and none
+// more than `eps` further. `round_off` covers the solver's float32 numbers.
+Ring clearance_outline(
+    const Ring& r,
+    double delta,
+    double eps,
+    double round_off
+) {
+    return on_core::clearance_ring(
+        {int(r.size() / 2), r.data()},
+        std::fabs(delta) + round_off,
+        delta < 0.0,
+        eps
+    );
 }
 
-// eps schedule shared by every ring: starts at the sagitta / float floor, doubles on each retry, and
-// never exceeds half the offset distance (or 64 floors when there is no offset).
+// eps schedule shared by every ring: starts at the sagitta / float floor, doubles on each retry,
+// and never exceeds half the offset distance (or 64 floors when there is no offset).
 struct EpsPlan {
-    double tol, eps, eps_max;
+    double tol;
+    double eps;
+    double eps_max;
+
     EpsPlan(const Ring& r, double delta) {
         tol = std::max(0.002 * std::fabs(delta), 1e-6);
         eps = std::max(tol, (ring_extent(r) + 1.0) * 1e-6);
         eps_max = std::max(0.5 * std::fabs(delta), 64.0 * eps);
     }
+
     bool grow() {
-        if (eps * 2.0 > eps_max) return false;
+        if (eps * 2.0 > eps_max)
+            return false;
+
         eps *= 2.0;
+
         return true;
     }
 };
@@ -488,32 +851,60 @@ static bool g_verbose_geometry = std::getenv("OPENNEST_JOB_GEOMETRY_LOG") != nul
 
 // Offset `r` and make every piece solver-safe. `frame` is the ring whose float32 bbox minimum the
 // solver subtracts (nullptr: each piece's own). Returns "" and the pieces, or the problem.
-std::string make_safe(const Ring& r, double delta, bool obstacle, const Ring* frame, const std::string& what,
-                      std::vector<Ring>& out) {
+std::string make_safe(
+    const Ring& r,
+    double delta,
+    bool obstacle,
+    const Ring* frame,
+    const std::string& what,
+    std::vector<Ring>& out
+) {
     EpsPlan plan(r, delta);
     const double round_off = (ring_extent(r) + 1.0) * 1e-6;
+
     for (int attempt = 0;; ++attempt) {
-        out = offset_ring(r, delta, obstacle, plan.tol, plan.eps);
-        // One piece, as nearly always: the shared outline, which has far fewer points. (A hole that shrinks can fall apart.)
+        out = offset_ring(
+            r,
+            delta,
+            obstacle,
+            plan.tol,
+            plan.eps
+        );
+
+        // One piece, as nearly always: the shared outline, which has far fewer points. (A hole that
+        // shrinks can fall apart.)
         if (out.size() == 1 && delta != 0.0 && obstacle == (delta > 0.0)) {
-            Ring few =
-                clearance_outline(r, delta, std::max(plan.eps, on_core::CLEARANCE_SHARE * std::fabs(delta)), round_off);
-            if (ring_has_area(few)) out[0] = std::move(few);
+            Ring few = clearance_outline(
+                r,
+                delta,
+                std::max(plan.eps, on_core::CLEARANCE_SHARE * std::fabs(delta)),
+                round_off
+            );
+
+            if (ring_has_area(few))
+                out[0] = std::move(few);
         }
+
         bool ok = true;
+
         for (const Ring& c : out) {
             auto [fx, fy] = f32_frame(frame ? *frame : c);
+
             if (solver_rejects(c, fx, fy)) {
                 ok = false;
                 break;
             }
         }
+
         if (ok) {
             if (attempt && g_verbose_geometry)
-                std::fprintf(stderr, "[opennest_job] %s: solver-safe after %d retr%s (eps %.4g)\n", what.c_str(),
-                             attempt, attempt == 1 ? "y" : "ies", plan.eps);
+                std::cerr << "[opennest_job] " << what.c_str() << ": solver-safe after " << attempt
+                          << " retr" << (attempt == 1 ? "y" : "ies") << " (eps "
+                          << std::defaultfloat << std::setprecision(4) << plan.eps << ")\n";
+
             return "";
         }
+
         if (!plan.grow())
             return what + ": edges keep touching at float32 precision even after simplifying by " +
                    js::number(plan.eps) +
@@ -521,97 +912,170 @@ std::string make_safe(const Ring& r, double delta, bool obstacle, const Ring* fr
     }
 }
 
-// Keep-outs of a sheet = bounding rectangle minus the usable pieces. An island of usable sheet enclosed
-// by a cut-out cannot be expressed (a hole inside a keep-out), so it is an error.
-std::string sheet_keepouts(const std::vector<Ring>& usable, const Ring& rect, const std::string& what,
-                           std::vector<Ring>& keepouts) {
+// Keep-outs of a sheet = bounding rectangle minus the usable pieces. An island of usable sheet
+// enclosed by a cut-out cannot be expressed (a hole inside a keep-out), so it is an error.
+std::string sheet_keepouts(
+    const std::vector<Ring>& usable,
+    const Ring& rect,
+    const std::string& what,
+    std::vector<Ring>& keepouts
+) {
     double ext = ring_extent(rect) + 1.0;
     const double scale = grid_scale(ext);
     Clipper2Lib::Clipper64 clip;
     clip.AddSubject({to_path64(rect, scale)});
     Clipper2Lib::Paths64 clips;
-    for (const Ring& u : usable) clips.push_back(to_path64(u, scale));
+
+    for (const Ring& u : usable)
+        clips.push_back(to_path64(u, scale));
+
     clip.AddClip(clips);
     Clipper2Lib::PolyTree64 tree;
     clip.Execute(Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::NonZero, tree);
     keepouts.clear();
-    for (const auto& child : tree) {
+
+    for (const std::unique_ptr<Clipper2Lib::PolyPath64>& child : tree) {
         if (child->Count() > 0)
-            return what + ": a piece of usable sheet lies inside a cut-out; split the sheet into separate sheets";
+            return what +
+                   ": a piece of usable sheet lies inside a cut-out; split the sheet into separate sheets";
+
         Clipper2Lib::Path64 q = Clipper2Lib::TrimCollinear(child->Polygon(), false);
-        if (q.size() < 3) continue;
+
+        if (q.size() < 3)
+            continue;
+
         Ring c = to_ring(q, scale);
-        if (ring_has_area(c)) keepouts.push_back(std::move(c));
+
+        if (ring_has_area(c))
+            keepouts.push_back(std::move(c));
     }
+
     return "";
 }
 
 // Returns "" or a human-readable problem. Always runs (step 1 and 3 apply even without clearances).
 std::string prepare_geometry(Job& job) {
     const double half = 0.5 * job.spacing;
-    const double sheet_d = job.margin - half; // > 0: sheets shrink / sheet holes grow; < 0: the other way
+    const double sheet_d =
+        job.margin - half; // > 0: sheets shrink / sheet holes grow; < 0: the other way
+
     for (size_t k = 0; k < job.parts.size(); ++k) {
         PartSpec& p = job.parts[k];
         const std::string what = "parts[" + std::to_string(k) + "]";
-        if (!ring_has_area(p.outer)) return what + ".outer has no area";
+
+        if (!ring_has_area(p.outer))
+            return what + ".outer has no area";
+
         BBox b = bbox_of(p.outer);
         p.shift_x = b.x0;
         p.shift_y = b.y0;
         shift_ring(p.outer, -b.x0, -b.y0);
-        for (Ring& h : p.holes) shift_ring(h, -b.x0, -b.y0);
+
+        for (Ring& h : p.holes)
+            shift_ring(h, -b.x0, -b.y0);
+
         std::vector<Ring> pieces;
-        if (std::string e = make_safe(p.outer, half, true, nullptr, what + ".outer", pieces); !e.empty()) return e;
-        if (pieces.empty()) return what + ".outer vanished";
-        p.outer = std::move(pieces[0]); // an outward offset has one outer; a pocket it seals is dropped (solid: safe)
+
+        if (std::string e = make_safe(
+                p.outer,
+                half,
+                true,
+                nullptr,
+                what + ".outer",
+                pieces
+            );
+            !e.empty())
+            return e;
+
+        if (pieces.empty())
+            return what + ".outer vanished";
+
+        p.outer = std::move(
+            pieces[0]
+        ); // an outward offset has one outer; a pocket it seals is dropped (solid: safe)
         std::vector<Ring> holes;
+
         for (size_t h = 0; h < p.holes.size(); ++h) {
-            // A hole that cannot be made solver-safe is left out: the solver then treats that area as
-            // solid, which only loses a place to nest small parts, never clearance.
+            // A hole that cannot be made solver-safe is left out: the solver then treats that area
+            // as solid, which only loses a place to nest small parts, never clearance.
             std::vector<Ring> hp;
-            std::string e =
-                make_safe(p.holes[h], -half, false, &p.outer, what + ".holes[" + std::to_string(h) + "]", hp);
+            std::string e = make_safe(
+                p.holes[h],
+                -half,
+                false,
+                &p.outer,
+                what + ".holes[" + std::to_string(h) + "]",
+                hp
+            );
+
             if (!e.empty()) {
-                std::fprintf(stderr, "[opennest_job] %s (hole ignored)\n", e.c_str());
+                std::cerr << "[opennest_job] " << e.c_str() << " (hole ignored)\n";
                 continue;
             }
+
             // a shrinking hole may split: every piece is a cavity
-            for (Ring& piece : hp) holes.push_back(std::move(piece));
+            for (Ring& piece : hp)
+                holes.push_back(std::move(piece));
         }
+
         p.holes = std::move(holes);
     }
+
     for (size_t k = 0; k < job.sheets.size(); ++k) {
         SheetSpec& s = job.sheets[k];
         const std::string what = "sheets[" + std::to_string(k) + "]";
-        if (!ring_has_area(s.outer)) return what + ".outer has no area";
+
+        if (!ring_has_area(s.outer))
+            return what + ".outer has no area";
+
         BBox b = bbox_of(s.outer);
         s.shift_x = b.x0;
         s.shift_y = b.y0;
         shift_ring(s.outer, -b.x0, -b.y0);
-        for (Ring& h : s.holes) shift_ring(h, -b.x0, -b.y0);
+
+        for (Ring& h : s.holes)
+            shift_ring(h, -b.x0, -b.y0);
+
         std::vector<Ring> given{s.outer};
         given.insert(given.end(), s.holes.begin(), s.holes.end());
         const char* small = ": no usable area is left after the margin";
+
         if (const int problem = on_core::sheet_problem(given, sheet_d)) {
             s.not_used = what + (problem == 1 ? small : ": a hole cannot be grown by the margin");
             continue;
         }
-        // Usable area: the outline shrunk by the margin (the solver never tests this ring itself, only
-        // the keep-outs derived from it, so the retry loop below is driven by those).
+
+        // Usable area: the outline shrunk by the margin (the solver never tests this ring itself,
+        // only the keep-outs derived from it, so the retry loop below is driven by those).
         EpsPlan plan(s.outer, -sheet_d);
-        // With margin < spacing / 2 the outline has to grow and the holes to shrink, but no part may pass their corners: the core does it.
+        // With margin < spacing / 2 the outline has to grow and the holes to shrink, but no part
+        // may pass their corners: the core does it.
         const auto widened = [&](const Ring& ring, bool hole) {
-            return sheet_d < 0.0 ? on_core::sheet_ring({int(ring.size() / 2), ring.data()}, sheet_d, hole) : ring;
+            if (sheet_d < 0.0)
+                return on_core::sheet_ring({int(ring.size() / 2), ring.data()}, sheet_d, hole);
+
+            return ring;
         };
         const Ring outline = widened(s.outer, false);
         Ring rect;
         std::vector<Ring> keepouts;
+
         for (;;) {
-            std::vector<Ring> usable = offset_ring(outline, sheet_d < 0.0 ? 0.0 : -sheet_d, false, plan.tol, plan.eps);
+            std::vector<Ring> usable = offset_ring(
+                outline,
+                sheet_d < 0.0 ? 0.0 : -sheet_d,
+                false,
+                plan.tol,
+                plan.eps
+            );
+
             if (usable.empty()) {
                 s.not_used = what + small;
                 break;
             }
+
             BBox u = bbox_of(usable[0]);
+
             for (const Ring& piece : usable) {
                 BBox c = bbox_of(piece);
                 u.x0 = std::min(u.x0, c.x0);
@@ -619,49 +1083,93 @@ std::string prepare_geometry(Job& job) {
                 u.x1 = std::max(u.x1, c.x1);
                 u.y1 = std::max(u.y1, c.y1);
             }
-            rect = {u.x0, u.y0, u.x1, u.y0, u.x1, u.y1, u.x0, u.y1};
-            if (std::string e = sheet_keepouts(usable, rect, what, keepouts); !e.empty()) return e;
+
+            rect = {u.x0,
+                u.y0,
+                u.x1,
+                u.y0,
+                u.x1,
+                u.y1,
+                u.x0,
+                u.y1};
+
+            if (std::string e = sheet_keepouts(
+                    usable,
+                    rect,
+                    what,
+                    keepouts
+                );
+                !e.empty())
+                return e;
+
             auto [fx, fy] = f32_frame(rect);
             bool ok = true;
+
             for (const Ring& ko : keepouts)
                 if (solver_rejects(ko, fx, fy)) {
                     ok = false;
                     break;
                 }
-            if (ok) break;
+
+            if (ok)
+                break;
+
             if (!plan.grow())
                 return what +
                        ".outer: the outline's keep-outs keep touching at float32 precision; simplify the outline";
         }
+
         std::vector<Ring> holes = std::move(keepouts);
-        if (!s.not_used.empty()) continue;
+
+        if (!s.not_used.empty())
+            continue;
+
         for (size_t h = 0; h < s.holes.size(); ++h) {
             std::vector<Ring> hp;
             const std::string hw = what + ".holes[" + std::to_string(h) + "]";
-            if (std::string e = make_safe(widened(s.holes[h], true), std::max(0.0, sheet_d), true, &rect, hw, hp);
+
+            if (std::string e = make_safe(
+                    widened(s.holes[h], true),
+                    std::max(0.0, sheet_d),
+                    true,
+                    &rect,
+                    hw,
+                    hp
+                );
                 !e.empty())
                 return e;
+
             if (sheet_d < 0.0)
-                for (Ring& piece : hp) holes.push_back(std::move(piece));
+                for (Ring& piece : hp)
+                    holes.push_back(std::move(piece));
             else if (!hp.empty())
                 // a grown keep-out has one outer; a pocket it seals stays forbidden (safe)
                 holes.push_back(std::move(hp[0]));
         }
+
         s.outer = std::move(rect);
         s.holes = std::move(holes);
     }
-    // A sheet that is too small for the margin is left out; without any other the job cannot be solved.
+
+    // A sheet that is too small for the margin is left out; without any other the job cannot be
+    // solved.
     std::string first;
+
     for (const SheetSpec& s : job.sheets) {
-        if (s.count > 0 && s.not_used.empty()) return "";
-        if (s.count > 0 && first.empty()) first = s.not_used;
+        if (s.count > 0 && s.not_used.empty())
+            return "";
+
+        if (s.count > 0 && first.empty())
+            first = s.not_used;
     }
+
     return first;
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Flat C-ABI arrays (one solver part per copy, part-major; one solver sheet per sheet copy, sheet-major)
-// ---------------------------------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------------------------
+// Flat C-ABI arrays (one solver part per copy, part-major; one solver sheet per sheet copy,
+// sheet-major)
+// -------------------------------------------------------------------------------------------------
 struct Flat {
     // given: number among all copies of the job
     struct Copy {
@@ -669,14 +1177,31 @@ struct Flat {
         int copy;
         int given = 0;
     };
-    std::vector<Copy> part_copies, sheet_copies;
+
+    std::vector<Copy> part_copies;
+    std::vector<Copy> sheet_copies;
     std::vector<int> not_used; // sheet copies the solver does not get, by that number
+
     int sheet_number(int sheet) const {
-        return sheet >= 0 && size_t(sheet) < sheet_copies.size() ? sheet_copies[size_t(sheet)].given : -1;
+        if (sheet >= 0 && size_t(sheet) < sheet_copies.size())
+            return sheet_copies[size_t(sheet)].given;
+
+        return -1;
     }
-    std::vector<int> pvc, prot, phc, phvc, svc, shc, hvc;
-    std::vector<double> pxy, phxy, sxy, hxy;
-    std::vector<double> sheet_min_x, sheet_min_y; // bbox min of each solved sheet ring (solver frame origin)
+
+    std::vector<int> pvc;
+    std::vector<int> prot;
+    std::vector<int> phc;
+    std::vector<int> phvc;
+    std::vector<int> svc;
+    std::vector<int> shc;
+    std::vector<int> hvc;
+    std::vector<double> pxy;
+    std::vector<double> phxy;
+    std::vector<double> sxy;
+    std::vector<double> hxy;
+    std::vector<double> sheet_min_x; // bbox min of each solved sheet ring (solver frame origin)
+    std::vector<double> sheet_min_y;
 };
 
 void push_ring(const Ring& r, std::vector<int>& counts, std::vector<double>& xy) {
@@ -686,57 +1211,86 @@ void push_ring(const Ring& r, std::vector<int>& counts, std::vector<double>& xy)
 
 Flat flatten(const Job& job) {
     Flat f;
+
     for (size_t s = 0; s < job.parts.size(); ++s) {
         const PartSpec& p = job.parts[s];
+
         for (int c = 0; c < p.qty; ++c) {
             f.part_copies.push_back({s, c});
             push_ring(p.outer, f.pvc, f.pxy);
             f.prot.push_back(p.rotations);
             f.phc.push_back(int(p.holes.size()));
-            for (const Ring& h : p.holes) push_ring(h, f.phvc, f.phxy);
+
+            for (const Ring& h : p.holes)
+                push_ring(h, f.phvc, f.phxy);
         }
     }
+
     int given = 0;
+
     for (size_t s = 0; s < job.sheets.size(); ++s) {
         const SheetSpec& sh = job.sheets[s];
+
         for (int c = 0; c < sh.count; ++c, ++given) {
             if (!sh.not_used.empty()) {
                 f.not_used.push_back(given);
                 continue;
             }
+
             f.sheet_copies.push_back({s, c, given});
-            double mx = sh.outer[0], my = sh.outer[1];
+            double mx = sh.outer[0];
+            double my = sh.outer[1];
+
             for (size_t k = 0; k + 1 < sh.outer.size(); k += 2) {
                 mx = std::min(mx, sh.outer[k]);
                 my = std::min(my, sh.outer[k + 1]);
             }
+
             f.sheet_min_x.push_back(mx);
             f.sheet_min_y.push_back(my);
             push_ring(sh.outer, f.svc, f.sxy);
             f.shc.push_back(int(sh.holes.size()));
-            for (const Ring& h : sh.holes) push_ring(h, f.hvc, f.hxy);
+
+            for (const Ring& h : sh.holes)
+                push_ring(h, f.hvc, f.hxy);
         }
     }
-    // Never hand the ABI an empty vector's data() (may be NULL); the counts arrays say how much is read.
-    for (auto* v : {&f.phvc, &f.hvc})
-        if (v->empty()) v->push_back(0);
-    for (auto* v : {&f.phxy, &f.hxy})
-        if (v->empty()) v->push_back(0.0);
+
+    // Never hand the ABI an empty vector's data() (may be NULL); the counts arrays say how much is
+    // read.
+    for (std::vector<int>* v : {&f.phvc, &f.hvc})
+        if (v->empty())
+            v->push_back(0);
+
+    for (std::vector<double>* v : {&f.phxy, &f.hxy})
+        if (v->empty())
+            v->push_back(0.0);
+
     return f;
 }
 
-// ---------------------------------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------------------------
 // I/O helpers
-// ---------------------------------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------------------------
 std::string read_all(const std::string& path) {
-    if (path == "-") return std::string(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>());
+    if (path == "-")
+        return std::string(
+            std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>()
+        );
+
     std::ifstream in(path, std::ios::binary);
-    if (!in) throw std::runtime_error("cannot open " + path);
+
+    if (!in)
+        throw std::runtime_error("cannot open " + path);
+
     std::ostringstream ss;
     ss << in.rdbuf();
     std::string s = ss.str();
-    if (s.size() >= 3 && (unsigned char)s[0] == 0xEF && (unsigned char)s[1] == 0xBB && (unsigned char)s[2] == 0xBF)
+
+    if (s.size() >= 3 && (unsigned char)s[0] == 0xEF && (unsigned char)s[1] == 0xBB &&
+        (unsigned char)s[2] == 0xBF)
         s.erase(0, 3); // UTF-8 BOM (PowerShell's Out-File writes one)
+
     return s;
 }
 
@@ -746,17 +1300,25 @@ void write_atomic(const std::string& path, const std::string& text) {
         std::cout << text << std::flush;
         return;
     }
+
     std::string tmp = path + ".tmp";
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        if (!out) throw std::runtime_error("cannot write " + tmp);
+
+        if (!out)
+            throw std::runtime_error("cannot write " + tmp);
+
         out << text;
         out.flush();
-        if (!out) throw std::runtime_error("write failed: " + tmp);
+
+        if (!out)
+            throw std::runtime_error("write failed: " + tmp);
     }
     std::error_code ec;
     std::filesystem::rename(tmp, path, ec);
-    if (ec) throw std::runtime_error("cannot rename " + tmp + " -> " + path + ": " + ec.message());
+
+    if (ec)
+        throw std::runtime_error("cannot rename " + tmp + " -> " + path + ": " + ec.message());
 }
 
 class EventLog {
@@ -764,14 +1326,21 @@ public:
     explicit EventLog(const std::string& path) {
         if (!path.empty()) {
             f_ = std::fopen(path.c_str(), "wb");
-            if (!f_) throw std::runtime_error("cannot open events file " + path);
+
+            if (!f_)
+                throw std::runtime_error("cannot open events file " + path);
         }
     }
+
     ~EventLog() {
-        if (f_) std::fclose(f_);
+        if (f_)
+            std::fclose(f_);
     }
+
     void line(const std::string& json) {
-        if (!f_) return;
+        if (!f_)
+            return;
+
         std::lock_guard<std::mutex> lk(m_);
         std::fputs(json.c_str(), f_);
         std::fputc('\n', f_);
@@ -784,7 +1353,11 @@ private:
 };
 
 struct Options {
-    std::string in, out, events, cancel_file, dump_geometry;
+    std::string in;
+    std::string out;
+    std::string events;
+    std::string cancel_file;
+    std::string dump_geometry;
     bool events_layout = false;
     bool quiet = false;
     double interval = 2.0;
@@ -794,30 +1367,37 @@ struct Options {
 };
 
 [[noreturn]] void usage(const char* msg) {
-    if (msg) std::fprintf(stderr, "opennest_job: %s\n", msg);
-    std::fprintf(stderr,
-                 "usage: opennest_job <job.json|-> <result.json|-> [--events <file>] [--events-layout]\n"
-                 "                    [--interval <s>] [--max-wall <s>] [--grace <s>] [--cancel-file <path>] [--quiet] "
-                 "| --version\n");
+    if (msg)
+        std::cerr << "opennest_job: " << msg << "\n";
+
+    std::cerr
+        << "usage: opennest_job <job.json|-> <result.json|-> [--events <file>] [--events-layout]\n                    [--interval <s>] [--max-wall <s>] [--grace <s>] [--cancel-file <path>] [--quiet] | --version\n";
     std::exit(2);
 }
 
 Options parse_args(int argc, char** argv) {
     Options o;
     std::vector<std::string> pos;
+
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto next = [&]() -> std::string {
-            if (i + 1 >= argc) usage(("missing value for " + a).c_str());
+            if (i + 1 >= argc)
+                usage(("missing value for " + a).c_str());
+
             return argv[++i];
         };
         auto next_num = [&]() -> double {
             std::string v = next();
             char* end = nullptr;
             double d = std::strtod(v.c_str(), &end);
-            if (end == v.c_str() || *end || !std::isfinite(d) || d < 0) usage(("bad value for " + a).c_str());
+
+            if (end == v.c_str() || *end || !std::isfinite(d) || d < 0)
+                usage(("bad value for " + a).c_str());
+
             return d;
         };
+
         if (a == "--events")
             o.events = next();
         else if (a == "--cancel-file")
@@ -835,8 +1415,8 @@ Options parse_args(int argc, char** argv) {
         else if (a == "--quiet")
             o.quiet = true;
         else if (a == "--version") {
-            std::printf("opennest_job %s (%s, %s)\n", OPENNEST_JOB_VERSION, platform_id().c_str(),
-                        compiler_id().c_str());
+            std::cout << "opennest_job " << OPENNEST_JOB_VERSION << " (" << platform_id().c_str()
+                      << ", " << compiler_id().c_str() << ")\n";
             std::exit(0);
         } else if (a == "-h" || a == "--help")
             usage(nullptr);
@@ -845,67 +1425,160 @@ Options parse_args(int argc, char** argv) {
         else
             pos.push_back(a);
     }
-    if (pos.size() != 2) usage("expected <job.json> and <result.json>");
+
+    if (pos.size() != 2)
+        usage("expected <job.json> and <result.json>");
+
     o.in = pos[0];
     o.out = pos[1];
-    if (o.interval < 0.05) o.interval = 0.05;
+
+    if (o.interval < 0.05)
+        o.interval = 0.05;
+
     return o;
 }
 
-// Fold the local frames back: the solver placed the part ring relative to its bbox minimum m on a sheet
-// ring relative to its bbox minimum, so placed = R*(p - m) + t_solver + sheet_min + sheet_shift.
-void fold_back(const Job& job, const Flat& f, int k, double& tx, double& ty, double ang, int sheet) {
-    if (sheet < 0 || size_t(sheet) >= f.sheet_copies.size()) return;
+// Fold the local frames back: the solver placed the part ring relative to its bbox minimum m on a
+// sheet ring relative to its bbox minimum, so placed = R*(p - m) + t_solver + sheet_min +
+// sheet_shift.
+void fold_back(
+    const Job& job,
+    const Flat& f,
+    int k,
+    double& tx,
+    double& ty,
+    double ang,
+    int sheet
+) {
+    if (sheet < 0 || size_t(sheet) >= f.sheet_copies.size())
+        return;
+
     const PartSpec& p = job.parts[f.part_copies[size_t(k)].spec];
     const SheetSpec& sh = job.sheets[f.sheet_copies[size_t(sheet)].spec];
-    const double c = std::cos(ang), s = std::sin(ang);
+    const double c = std::cos(ang);
+    const double s = std::sin(ang);
     tx = tx - (c * p.shift_x - s * p.shift_y) + f.sheet_min_x[size_t(sheet)] + sh.shift_x;
     ty = ty - (s * p.shift_x + c * p.shift_y) + f.sheet_min_y[size_t(sheet)] + sh.shift_y;
 }
 
-std::string layout_json(const Job& job, const Flat& f, const std::vector<double>& tx, const std::vector<double>& ty,
-                        const std::vector<double>& ang, const std::vector<int>& sid) {
+std::string layout_json(
+    const Job& job,
+    const Flat& f,
+    const std::vector<double>& tx,
+    const std::vector<double>& ty,
+    const std::vector<double>& ang,
+    const std::vector<int>& sid
+) {
     std::string o = "[";
+
     for (size_t k = 0; k < tx.size(); ++k) {
-        double x = tx[k], y = ty[k];
-        fold_back(job, f, int(k), x, y, ang[k], sid[k]);
-        if (k) o += ",";
-        o += "[" + std::to_string(f.sheet_number(sid[k])) + "," + js::number(x) + "," + js::number(y) + "," +
-             js::number(ang[k]) + "]";
+        double x = tx[k];
+        double y = ty[k];
+        fold_back(
+            job,
+            f,
+            int(k),
+            x,
+            y,
+            ang[k],
+            sid[k]
+        );
+
+        if (k)
+            o += ",";
+
+        o += "[" + std::to_string(f.sheet_number(sid[k])) + "," + js::number(x) + "," +
+             js::number(y) + "," + js::number(ang[k]) + "]";
     }
+
     return o + "]";
 }
 
-// Parts that fill their sheet exactly, as in the plug-ins: when copies are left out or more sheets are used than the area
-// needs, OpenNest2 nests the job (on_nest_exact_fit), and its layout is taken when it places more copies or needs fewer
-// sheets. It gets the outlines of `drawn`, the job before prepare_geometry, whose padding would leave no exact fit. Not with
-// margin < spacing / 2: the sheet would have to grow. seconds: at most so long; stop_now is asked every 20 ms.
+// Parts that fill their sheet exactly, as in the plug-ins: when copies are left out or more sheets
+// are used than the area needs, OpenNest2 nests the job (on_nest_exact_fit), and its layout is
+// taken when it places more copies or needs fewer sheets. It gets the outlines of `drawn`, the job
+// before prepare_geometry, whose padding would leave no exact fit. Not with margin < spacing / 2:
+// the sheet would have to grow. seconds: at most so long; stop_now is asked every 20 ms.
 // Returns 1 taken (tx, ty, ang, sid are new), 0 not, below 0 an error.
 template <class Stop>
-int exact_fit(const Job& drawn, const Job& job, const Flat& f, std::vector<double>& tx, std::vector<double>& ty,
-              std::vector<double>& ang, std::vector<int>& sid, double seconds, Stop stop_now) {
-    const int n = int(f.part_copies.size()), ns = int(f.sheet_copies.size());
+int exact_fit(
+    const Job& drawn,
+    const Job& job,
+    const Flat& f,
+    std::vector<double>& tx,
+    std::vector<double>& ty,
+    std::vector<double>& ang,
+    std::vector<int>& sid,
+    double seconds,
+    Stop stop_now
+) {
+    const int n = int(f.part_copies.size());
+    const int ns = int(f.sheet_copies.size());
     on_nest* nest = on_nest_create();
-    if (!nest) return -1;
+
+    if (!nest)
+        return -1;
+
     struct Free {
         on_nest* p;
-        ~Free() { on_nest_destroy(p); }
+
+        ~Free() {
+            on_nest_destroy(p);
+        }
     } free_nest{nest};
-    const double half = 0.5 * job.spacing, sheet_d = job.margin - half;
-    if (sheet_d < 0.0) return 0;
-    // a ring of the drawn job in the frame of the prepared one (moved by -shift), offset by `distance`; empty: consumed
-    auto offset = [](const Ring& r, double sx, double sy, double distance, bool shrink, bool mitre) {
+
+    const double half = 0.5 * job.spacing;
+    const double sheet_d = job.margin - half;
+
+    if (sheet_d < 0.0)
+        return 0;
+
+    // a ring of the drawn job in the frame of the prepared one (moved by -shift), offset by
+    // `distance`; empty: consumed
+    auto offset = [](const Ring& r,
+                      double sx,
+                      double sy,
+                      double distance,
+                      bool shrink,
+                      bool mitre) {
         std::vector<double> in(r);
+
         for (size_t k = 0; k + 1 < in.size(); k += 2) {
             in[k] -= sx;
             in[k + 1] -= sy;
         }
-        if (distance <= 0.0) return in;
-        const int m = int(in.size() / 2), room = 16 * m + 64;
+
+        if (distance <= 0.0)
+            return in;
+
+        const int m = int(in.size() / 2);
+        const int room = 16 * m + 64;
         std::vector<double> out(2 * size_t(room));
-        const int got = mitre ? on_offset_ring(m, in.data(), distance, shrink ? 1 : 0, 0.0, room, out.data())
-                              : on_clearance_ring(m, in.data(), distance, shrink ? 1 : 0, 0.0, room, out.data());
+        int got;
+
+        if (mitre)
+            got = on_offset_ring(
+                m,
+                in.data(),
+                distance,
+                shrink ? 1 : 0,
+                0.0,
+                room,
+                out.data()
+            );
+        else
+            got = on_clearance_ring(
+                m,
+                in.data(),
+                distance,
+                shrink ? 1 : 0,
+                0.0,
+                room,
+                out.data()
+            );
+
         out.resize(got > 0 && got <= room ? 2 * size_t(got) : 0);
+
         return out;
     };
     std::vector<int> sizes;
@@ -913,82 +1586,201 @@ int exact_fit(const Job& drawn, const Job& job, const Flat& f, std::vector<doubl
     auto add = [&](const Ring& r) {
         const size_t m = r.size() / 2;
         const bool closed = m > 1 && r[0] == r[2 * m - 2] && r[1] == r[2 * m - 1];
+
         for (size_t k = 0; k < m; ++k) {
             xyz.push_back(r[2 * k]);
             xyz.push_back(r[2 * k + 1]);
             xyz.push_back(0.0);
         }
+
         if (!closed) {
             xyz.push_back(r[0]);
             xyz.push_back(r[1]);
             xyz.push_back(0.0);
         }
+
         sizes.push_back(int(m) + (closed ? 0 : 1));
     };
-    for (const auto& sc : f.sheet_copies) {
+
+    for (const Flat::Copy& sc : f.sheet_copies) {
         const SheetSpec& sh = drawn.sheets[sc.spec];
-        const double sx = job.sheets[sc.spec].shift_x, sy = job.sheets[sc.spec].shift_y;
+        const double sx = job.sheets[sc.spec].shift_x;
+        const double sy = job.sheets[sc.spec].shift_y;
         sizes.clear();
         xyz.clear();
-        const Ring outer = offset(sh.outer, sx, sy, sheet_d, true, true);
-        if (outer.size() < 6) return 0;
+        const Ring outer = offset(
+            sh.outer,
+            sx,
+            sy,
+            sheet_d,
+            true,
+            true
+        );
+
+        if (outer.size() < 6)
+            return 0;
+
         add(outer);
+
         for (const Ring& h : sh.holes) {
-            const Ring hole = offset(h, sx, sy, sheet_d, false, false);
-            if (hole.size() < 6) return -1;
+            const Ring hole = offset(
+                h,
+                sx,
+                sy,
+                sheet_d,
+                false,
+                false
+            );
+
+            if (hole.size() < 6)
+                return -1;
+
             add(hole);
         }
-        if (on_nest_add_sheet(nest, 0, int(sizes.size()), sizes.data(), xyz.data()) < 0) return -1;
-    }
-    std::vector<Ring> outers(job.parts.size()); // what the search gets for every part, in the frame of np_nest's part
-    for (size_t k = 0; k < job.parts.size(); ++k) {
-        const PartSpec& p = drawn.parts[k];
-        if (p.qty <= 0) continue;
-        const double sx = job.parts[k].shift_x, sy = job.parts[k].shift_y;
-        sizes.clear();
-        xyz.clear();
-        outers[k] = offset(p.outer, sx, sy, half, false, false);
-        if (outers[k].size() < 6) return -1;
-        add(outers[k]);
-        for (const Ring& h : p.holes) {
-            const Ring hole = offset(h, sx, sy, half, true, false);
-            if (hole.size() >= 6) add(hole); // a hole the spacing closes: the part is solid there
-        }
-        if (on_nest_add_group(nest, 0, int(sizes.size()), sizes.data(), xyz.data(), p.qty, p.rotations, int(k)) < 0)
+
+        if (on_nest_add_sheet(
+                nest,
+                0,
+                int(sizes.size()),
+                sizes.data(),
+                xyz.data()
+            ) < 0)
             return -1;
     }
+
+    std::vector<Ring> outers(
+        job.parts.size()
+    ); // what the search gets for every part, in the frame of np_nest's part
+
+    for (size_t k = 0; k < job.parts.size(); ++k) {
+        const PartSpec& p = drawn.parts[k];
+
+        if (p.qty <= 0)
+            continue;
+
+        const double sx = job.parts[k].shift_x;
+        const double sy = job.parts[k].shift_y;
+        sizes.clear();
+        xyz.clear();
+        outers[k] = offset(
+            p.outer,
+            sx,
+            sy,
+            half,
+            false,
+            false
+        );
+
+        if (outers[k].size() < 6)
+            return -1;
+
+        add(outers[k]);
+
+        for (const Ring& h : p.holes) {
+            const Ring hole = offset(
+                h,
+                sx,
+                sy,
+                half,
+                true,
+                false
+            );
+
+            if (hole.size() >= 6)
+                add(hole); // a hole the spacing closes: the part is solid there
+        }
+
+        if (on_nest_add_group(
+                nest,
+                0,
+                int(sizes.size()),
+                sizes.data(),
+                xyz.data(),
+                p.qty,
+                p.rotations,
+                int(k)
+            ) < 0)
+            return -1;
+    }
+
     on_flat flat{};
-    if (on_nest_flatten(nest, 0, &flat) < 0 || flat.part_count != n) return -1;
-    // The job keeps every part in a frame of its own, moved but not turned; np_nest's poses are for the frame of `outers`.
-    auto least = [](const double* xy, size_t m, double& x, double& y) {
+
+    if (on_nest_flatten(nest, 0, &flat) < 0 || flat.part_count != n)
+        return -1;
+
+    // The job keeps every part in a frame of its own, moved but not turned; np_nest's poses are for
+    // the frame of `outers`.
+    auto least = [](const double* xy,
+                     size_t m,
+                     double& x,
+                     double& y) {
         x = xy[0];
         y = xy[1];
+
         for (size_t k = 1; k < m; ++k) {
             x = std::min(x, xy[2 * k]);
             y = std::min(y, xy[2 * k + 1]);
         }
     };
-    std::vector<double> jx(tx), jy(ty);
+    std::vector<double> jx(tx);
+    std::vector<double> jy(ty);
     size_t at_xy = 0;
+
     for (int k = 0; k < n; ++k) {
         const Ring& mine = outers[f.part_copies[size_t(k)].spec];
-        double ax, ay, bx, by;
-        least(mine.data(), mine.size() / 2, ax, ay);
-        least(flat.part_xy + at_xy, size_t(flat.part_sizes[k]), bx, by);
+        double ax;
+        double ay;
+        double bx;
+        double by;
+        least(
+            mine.data(),
+            mine.size() / 2,
+            ax,
+            ay
+        );
+        least(
+            flat.part_xy + at_xy,
+            size_t(flat.part_sizes[k]),
+            bx,
+            by
+        );
         at_xy += 2 * size_t(flat.part_sizes[k]);
-        const double dx = ax - bx, dy = ay - by, c = std::cos(ang[size_t(k)]), s = std::sin(ang[size_t(k)]);
+        const double dx = ax - bx;
+        const double dy = ay - by;
+        const double c = std::cos(ang[size_t(k)]);
+        const double s = std::sin(ang[size_t(k)]);
         jx[size_t(k)] += c * dx - s * dy;
         jy[size_t(k)] += s * dx + c * dy;
     }
+
     int used = 0;
-    for (int v : sid) used = std::max(used, v + 1);
-    if (on_nest_set_result(nest, 0, jx.data(), jy.data(), ang.data(), sid.data(), used) < 0) return -1;
+
+    for (int v : sid)
+        used = std::max(used, v + 1);
+
+    if (on_nest_set_result(
+            nest,
+            0,
+            jx.data(),
+            jy.data(),
+            ang.data(),
+            sid.data(),
+            used
+        ) < 0)
+        return -1;
 
     const int steps = job.params.num_rotations;
     on_nfp_settings settings{};
     settings.struct_size = int(sizeof(on_nfp_settings));
+
     // no angle the solver did not have
-    settings.rotations = steps > 0 && steps % 4 == 0 ? 4 : steps > 0 && steps % 2 == 0 ? 2 : 1;
+    if (steps > 0 && steps % 4 == 0)
+        settings.rotations = 4;
+    else if (steps > 0 && steps % 2 == 0)
+        settings.rotations = 2;
+    else
+        settings.rotations = 1;
+
     settings.placement = 1;
     settings.seed = job.params.seed;
     settings.mutation = 10;
@@ -997,7 +1789,12 @@ int exact_fit(const Job& drawn, const Job& job, const Flat& f, std::vector<doubl
     settings.attempts = 1;
     settings.all_rotations = 1;
     settings.exact_nfp = 1;
-    settings.use_holes = job.params.part_holes_mode != 0 ? 1 : 0;
+
+    if (job.params.part_holes_mode != 0)
+        settings.use_holes = 1;
+    else
+        settings.use_holes = 0;
+
     settings.tidy = 2;
     settings.rotation_limit = 360.0;
 
@@ -1008,234 +1805,221 @@ int exact_fit(const Job& drawn, const Job& job, const Flat& f, std::vector<doubl
                 on_nest_stop(nest);
                 return;
             }
+
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
     });
-    const int taken = on_nest_exact_fit(nest, 0, &settings, seconds);
+    const int taken = on_nest_exact_fit(
+        nest,
+        0,
+        &settings,
+        seconds
+    );
     over.store(true);
     watch.join();
-    if (taken != 1) return taken;
+
+    if (taken != 1)
+        return taken;
 
     on_nest_assemble(nest);
-    std::vector<int> group(size_t(n), 0), sheet(size_t(n), -1), set_index(2 * size_t(std::max(1, ns)), 0);
+    std::vector<int> group(size_t(n), 0);
+    std::vector<int> sheet(size_t(n), -1);
+    std::vector<int> set_index(2 * size_t(std::max(1, ns)), 0);
     std::vector<on_placement> at(static_cast<size_t>(n));
-    if (on_nest_result(nest, n, group.data(), sheet.data(), at.data()) != n) return -1;
+
+    if (on_nest_result(
+            nest,
+            n,
+            group.data(),
+            sheet.data(),
+            at.data()
+        ) != n)
+        return -1;
+
     const int listed = on_nest_result_sheets(nest, ns, set_index.data());
-    if (listed < 0) return -1;
+
+    if (listed < 0)
+        return -1;
+
     for (int k = 0; k < n; ++k) {
-        const int copy =
-            sheet[size_t(k)] >= 0 && sheet[size_t(k)] < listed ? set_index[2 * size_t(sheet[size_t(k)]) + 1] : -1;
+        int copy;
+
+        if (sheet[size_t(k)] >= 0 && sheet[size_t(k)] < listed)
+            copy = set_index[2 * size_t(sheet[size_t(k)]) + 1];
+        else
+            copy = -1;
+
         if (copy < 0 || copy >= ns) {
             tx[size_t(k)] = ty[size_t(k)] = ang[size_t(k)] = 0.0;
             sid[size_t(k)] = -1;
             continue;
         }
-        // on_nest_result moves the outline as it was added, to the sheet where it was added; np_nest counts from the
-        // sheet's least corner (fold_back adds it again).
+
+        // on_nest_result moves the outline as it was added, to the sheet where it was added;
+        // np_nest counts from the sheet's least corner (fold_back adds it again).
         ang[size_t(k)] = std::atan2(at[size_t(k)].m10, at[size_t(k)].m00);
         tx[size_t(k)] = at[size_t(k)].tx - f.sheet_min_x[size_t(copy)];
         ty[size_t(k)] = at[size_t(k)].ty - f.sheet_min_y[size_t(copy)];
         sid[size_t(k)] = copy;
     }
+
     return 1;
 }
 
-} // namespace
+// One search with one fit mode.
+struct Stage {
+    const char* name;
+    int fit_mode;
+    double cap_end; // seconds from the start of the run, 0 = no limit
+};
 
-int main(int argc, char** argv) {
-    Options opt = parse_args(argc, argv);
-    std::signal(SIGINT, on_signal);
-    std::signal(SIGTERM, on_signal);
-
-    auto t0 = std::chrono::steady_clock::now();
-    auto elapsed = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
-
-    auto fail_result = [&](const std::string& msg) -> int {
-        std::fprintf(stderr, "opennest_job: error: %s\n", msg.c_str());
-        std::string doc = std::string("{\"schema\":") + js::quote(kResultSchema) +
-                          ",\"status\":\"error\",\"error\":" + js::quote(msg) + ",\"placements\":[]}\n";
-        try {
-            write_atomic(opt.out, doc);
-        } catch (const std::exception& e) {
-            std::fprintf(stderr, "opennest_job: %s\n", e.what());
-        }
-        return 1;
-    };
-
-    Job job;
-    try {
-        job = read_job(js::parse(read_all(opt.in)));
-    } catch (const std::exception& e) {
-        return fail_result(std::string("invalid job: ") + e.what());
-    }
-    const Job drawn = job; // the outlines as given, for exact_fit
-    if (std::string err = prepare_geometry(job); !err.empty()) return fail_result("invalid job: " + err);
-    if (!opt.dump_geometry.empty()) { // debug: the exact rings the solver receives (after clearances)
-        auto ring_json = [](const Ring& r) {
-            std::string o = "[";
-            for (size_t k = 0; k + 1 < r.size(); k += 2)
-                o += (k ? ",[" : "[") + js::number(r[k]) + "," + js::number(r[k + 1]) + "]";
-            return o + "]";
-        };
-        std::string d = "{\"parts\":[";
-        for (size_t k = 0; k < job.parts.size(); ++k) {
-            d += (k ? "," : "") + std::string("{\"id\":") + js::dump(job.parts[k].id) +
-                 ",\"outer\":" + ring_json(job.parts[k].outer) + ",\"holes\":[";
-            for (size_t h = 0; h < job.parts[k].holes.size(); ++h)
-                d += (h ? "," : "") + ring_json(job.parts[k].holes[h]);
-            d += "]}";
-        }
-        d += "],\"sheets\":[";
-        for (size_t k = 0; k < job.sheets.size(); ++k)
-            d += (k ? "," : "") + std::string("{\"outer\":") + ring_json(job.sheets[k].outer) + "}";
-        d += "]}\n";
-        try {
-            write_atomic(opt.dump_geometry, d);
-        } catch (const std::exception& e) {
-            return fail_result(e.what());
-        }
-    }
-    Flat f = flatten(job);
-    const int n = int(f.part_copies.size());
-    const int ns = int(f.sheet_copies.size());
-    if (n == 0) return fail_result("invalid job: every part has qty 0");
-    for (const SheetSpec& s : job.sheets)
-        if (s.count > 0 && !s.not_used.empty())
-            std::fprintf(stderr, "[opennest_job] %s (sheet not used)\n", s.not_used.c_str());
-
-    double cap = job.wall_seconds;
-    if (opt.max_wall > 0 && (cap <= 0 || opt.max_wall < cap)) cap = opt.max_wall;
-
-    std::unique_ptr<EventLog> events;
-    try {
-        events = std::make_unique<EventLog>(opt.events);
-    } catch (const std::exception& e) {
-        return fail_result(e.what());
-    }
-    events->line("{\"event\":\"start\",\"t\":0,\"parts\":" + std::to_string(n) + ",\"sheets\":" + std::to_string(ns) +
-                 ",\"fit_mode\":" + std::to_string(job.params.fit_mode) + ",\"wall_cap\":" + js::number(cap) + "}");
-    if (!opt.quiet)
-        std::fprintf(
-            stderr,
-            "[opennest_job] %s %s | parts %d (copies) sheets %d fit_mode %d iter_budget %lld seed %d cap %.0fs\n",
-            platform_id().c_str(), OPENNEST_JOB_VERSION, n, ns, job.params.fit_mode, job.params.iter_budget,
-            job.params.seed, cap);
-
-    std::vector<double> tx(n, 0.0), ty(n, 0.0), ang(n, 0.0);
-    std::vector<int> sid(n, -1);
+// What a stage found, in the coordinates of the input.
+struct Layout {
+    bool have = false;
+    bool completed = false;
+    std::string stage;
+    std::vector<double> tx;
+    std::vector<double> ty;
+    std::vector<double> ang;
+    std::vector<int> sid;
     int n_sheets = 0;
+    int unplaced = 0;
+    bool clean = false;
+    int q_overlap = -1;
+    int q_oob = -1;
+    int q_unplaced = -1;
+    int q_demoted = -1;
+    long long rounds = 0;
+    std::vector<double> raw_tx; // tx, ty as np_nest gave them (before fold_back), for exact_fit
+    std::vector<double> raw_ty;
+    int fit_mode = 0;
+};
 
-    // ---- stages
-    // Fit modes 2 and 3 have no layout for a long time. So a sheet-by-sheet search runs first, for at most 40 % of the time, and
-    // the better result counts. cap_end: seconds, 0 = no limit.
-    struct Stage {
-        const char* name;
-        int fit_mode;
-        double cap_end;
-    };
-    static const char* kNames[4] = {"sheet by sheet", "one sheet", "global bin pack", "group-and-fill"};
-    const int fm = std::clamp(job.params.fit_mode, 0, 3);
+// Sheets that hold a part. The solver's own number is the last used sheet + 1, which counts the
+// empty ones before it.
+int sheets_in_use(const std::vector<int>& sid) {
+    std::vector<int> ids;
+
+    for (int s : sid)
+        if (s >= 0)
+            ids.push_back(s);
+
+    std::sort(ids.begin(), ids.end());
+
+    return int(std::unique(ids.begin(), ids.end()) - ids.begin());
+}
+
+bool better(const Layout& a, const Layout& b) {
+    if (!b.have)
+        return a.have;
+
+    if (!a.have)
+        return false;
+
+    if (a.unplaced != b.unplaced)
+        return a.unplaced < b.unplaced;
+
+    return a.n_sheets < b.n_sheets;
+}
+
+std::string ring_json(const Ring& r) {
+    std::string o = "[";
+
+    for (size_t k = 0; k + 1 < r.size(); k += 2)
+        o += (k ? ",[" : "[") + js::number(r[k]) + "," + js::number(r[k + 1]) + "]";
+
+    return o + "]";
+}
+
+// For debugging: the exact rings the solver receives, after the clearances.
+std::string geometry_json(const Job& job) {
+    std::string d = "{\"parts\":[";
+
+    for (size_t k = 0; k < job.parts.size(); ++k) {
+        const PartSpec& part = job.parts[k];
+        d += (k ? "," : "") + std::string("{\"id\":") + js::dump(part.id) +
+             ",\"outer\":" + ring_json(part.outer) + ",\"holes\":[";
+
+        for (size_t h = 0; h < part.holes.size(); ++h)
+            d += (h ? "," : "") + ring_json(part.holes[h]);
+
+        d += "]}";
+    }
+
+    d += "],\"sheets\":[";
+
+    for (size_t k = 0; k < job.sheets.size(); ++k)
+        d += (k ? "," : "") + std::string("{\"outer\":") + ring_json(job.sheets[k].outer) + "}";
+
+    return d + "]}\n";
+}
+
+// From a job that was read to a written result: the stages, the exact fit after them, and a thread
+// that watches each stage.
+class JobRun {
+public:
+    using Time = std::chrono::steady_clock::time_point;
+
+    // drawn: the outlines as given. prepared: the same after prepare_geometry. start: reading the
+    // job counts too.
+    JobRun(
+        const Options& options,
+        const Job& drawn,
+        const Job& prepared,
+        Time start
+    )
+        : start(start),
+          opt(options),
+          drawn(drawn),
+          job(prepared),
+          f(flatten(job)),
+          n(int(f.part_copies.size())),
+          ns(int(f.sheet_copies.size())),
+          cap(job.wall_seconds) {
+        if (opt.max_wall > 0 && (cap <= 0 || opt.max_wall < cap))
+            cap = opt.max_wall;
+    }
+
+    // The exit code. Throws std::runtime_error with the reason when there is no result.
+    int run() {
+        if (n == 0)
+            throw std::runtime_error("invalid job: every part has qty 0");
+
+        for (const SheetSpec& s : job.sheets)
+            if (s.count > 0 && !s.not_used.empty())
+                std::cerr << "[opennest_job] " << s.not_used << " (sheet not used)\n";
+
+        events = std::make_unique<EventLog>(opt.events);
+        tell_start();
+        plan_stages();
+        t_stages = elapsed();
+
+        for (size_t si = 0; si < stages.size() && !stopped; ++si)
+            run_stage(si);
+
+        try_exact_fit();
+
+        return finish();
+    }
+
+private:
+    const Time start;
+    const Options& opt;
+    const Job& drawn;
+    const Job& job;
+    const Flat f;
+    const int n;  // copies of parts
+    const int ns; // copies of sheets
+    double cap;   // wall seconds for the whole run, 0 = no limit
+    std::unique_ptr<EventLog> events;
     std::vector<Stage> stages;
-    if (fm >= 2) stages.push_back({kNames[0], 0, cap > 0 ? 0.4 * cap : 0.0});
-    stages.push_back({kNames[fm], fm, cap});
+    double t_stages = 0.0;    // when the first stage began
+    Layout best;              // written between stages only; the monitor reads it during one
+    int last_rc = 0;          // of np_nest
+    bool stopped = false;     // cap, file or signal: the run ends after the current stage
+    bool exact_taken = false; // the best layout is that of the exact fit
 
-    struct Layout {
-        bool have = false, completed = false;
-        std::string stage;
-        std::vector<double> tx, ty, ang;
-        std::vector<int> sid;
-        int n_sheets = 0, unplaced = 0;
-        bool clean = false;
-        int q_overlap = -1, q_oob = -1, q_unplaced = -1, q_demoted = -1;
-        long long rounds = 0;
-        std::vector<double> raw_tx, raw_ty; // tx, ty as np_nest gave them (before fold_back), for exact_fit
-        int fit_mode = 0;
-    };
-    // Sheets that hold a part. The solver's own number is the last used sheet + 1, which counts the empty ones before it.
-    auto sheets_in_use = [](const std::vector<int>& sid) {
-        std::vector<int> ids;
-        for (int s : sid)
-            if (s >= 0) ids.push_back(s);
-        std::sort(ids.begin(), ids.end());
-        return int(std::unique(ids.begin(), ids.end()) - ids.begin());
-    };
-    auto better = [](const Layout& a, const Layout& b) {
-        if (!b.have) return a.have;
-        if (!a.have) return false;
-        if (a.unplaced != b.unplaced) return a.unplaced < b.unplaced;
-        return a.n_sheets < b.n_sheets;
-    };
-    Layout best; // written by the main thread between stages only; read by the monitor during a stage
-
-    // The opennest.result/1 document. Placements are expected already folded back to input coordinates.
-    auto result_doc = [&](const std::string& status, const std::string& reason, const std::string& error, double wall,
-                          const Layout& L, const std::string& note) {
-        std::string o;
-        o.reserve(256 + size_t(n) * 160);
-        o += "{\n \"schema\": " + js::quote(kResultSchema) + ",\n";
-        o += " \"status\": " + js::quote(status) + ",\n";
-        if (!error.empty()) o += " \"error\": " + js::quote(error) + ",\n";
-        if (!reason.empty()) o += " \"cancel_reason\": " + js::quote(reason) + ",\n";
-        o += " \"strategy_used\": " + js::quote(L.stage) + ",\n";
-        if (!note.empty()) o += " \"note\": " + js::quote(note) + ",\n";
-        o += " \"engine\": {\"name\": \"nest_physics\", \"runner\": " +
-             js::quote(std::string("opennest_job ") + OPENNEST_JOB_VERSION) +
-             ", \"platform\": " + js::quote(platform_id()) + ", \"compiler\": " + js::quote(compiler_id()) + "},\n";
-        o += " \"wall_s\": " + js::number(wall) + ",\n";
-        o += " \"rounds\": " + std::to_string(L.rounds) + ",\n";
-        std::vector<int> used;
-        for (int k = 0; k < n; ++k)
-            if (L.have && L.sid[size_t(k)] >= 0 && std::find(used.begin(), used.end(), L.sid[size_t(k)]) == used.end())
-                used.push_back(L.sid[size_t(k)]);
-        std::sort(used.begin(), used.end());
-        o += " \"n_sheets\": " + std::to_string(L.n_sheets > 0 ? L.n_sheets : int(used.size())) + ",\n";
-        o += " \"sheets_used\": [";
-        for (size_t k = 0; k < used.size(); ++k) o += (k ? "," : "") + std::to_string(f.sheet_number(used[k]));
-        o += "],\n";
-        if (!f.not_used.empty()) {
-            o += " \"sheets_not_used\": [";
-            for (size_t k = 0; k < f.not_used.size(); ++k) o += (k ? "," : "") + std::to_string(f.not_used[k]);
-            o += "],\n";
-        }
-        o += " \"quality\": {\"clean\": " + std::string(L.clean ? "true" : "false") +
-             ", \"overlap_pairs\": " + std::to_string(L.q_overlap) + ", \"out_of_bounds\": " + std::to_string(L.q_oob) +
-             ", \"unplaced\": " + std::to_string(L.have ? L.unplaced : n) +
-             ", \"demoted\": " + std::to_string(L.q_demoted) + "},\n";
-        o += " \"frame\": " + js::quote(kFrame) + ",\n";
-        o += " \"clearance\": {\"spacing\": " + js::number(job.spacing) + ", \"margin\": " + js::number(job.margin) +
-             "},\n";
-        o += " \"placements\": [\n";
-        for (int k = 0; k < n; ++k) {
-            const auto& pc = f.part_copies[size_t(k)];
-            const int sk = L.have ? L.sid[size_t(k)] : -1;
-            o += "  {\"part\": " + js::dump(job.parts[pc.spec].id) + ", \"copy\": " + std::to_string(pc.copy) +
-                 ", \"sheet\": " + std::to_string(f.sheet_number(sk));
-            if (sk >= 0 && sk < ns) {
-                const auto& sc = f.sheet_copies[size_t(sk)];
-                o += ", \"sheet_id\": " + js::dump(job.sheets[sc.spec].id) +
-                     ", \"sheet_copy\": " + std::to_string(sc.copy);
-            }
-            const double x = L.have ? L.tx[size_t(k)] : 0.0, y = L.have ? L.ty[size_t(k)] : 0.0,
-                         a = L.have ? L.ang[size_t(k)] : 0.0;
-            o += ", \"tx\": " + js::number(x) + ", \"ty\": " + js::number(y) + ", \"angle\": " + js::number(a) + "}";
-            o += (k + 1 < n ? ",\n" : "\n");
-        }
-        o += " ]\n}\n";
-        return o;
-    };
-    auto layout_json_folded = [&](const std::vector<double>& ftx, const std::vector<double>& fty,
-                                  const std::vector<double>& fang, const std::vector<int>& fsid) {
-        std::string o = "[";
-        for (size_t k = 0; k < ftx.size(); ++k) {
-            if (k) o += ",";
-            o += "[" + std::to_string(f.sheet_number(fsid[k])) + "," + js::number(ftx[k]) + "," + js::number(fty[k]) +
-                 "," + js::number(fang[k]) + "]";
-        }
-        return o + "]";
-    };
-
-    // Monitor thread (one per stage): progress events, the wall cap, the stage's own time share, and
-    // re-issuing a signal's cancel (np_nest clears the cancel flag on entry).
+    // shared with the monitor thread
     std::mutex mu;
     std::condition_variable cv;
     bool done = false;
@@ -1244,246 +2028,662 @@ int main(int argc, char** argv) {
     std::atomic<bool> stage_timeout{false};
     double stage_cap = 0.0;
     std::string stage_name;
-    auto monitor_fn = [&] {
-        std::vector<double> ptx(n), pty(n), pang(n);
-        std::vector<int> psid(n);
-        double next_event = opt.interval;
-        unsigned file_checks = 0;
-        double cancel_at = -1.0; // when the first cancel was issued in this stage
-        std::unique_lock<std::mutex> lk(mu);
-        while (!done) {
-            cv.wait_for(lk, std::chrono::milliseconds(50), [&] { return done; });
-            if (done) break;
-            double t = elapsed();
-            if (g_signal_stop.load()) np_cancel();
-            if (!opt.cancel_file.empty() && !file_stop.load() && ++file_checks % 5 == 0) {
-                std::error_code ec;
-                if (std::filesystem::exists(opt.cancel_file, ec)) {
-                    file_stop.store(true);
-                    events->line("{\"event\":\"cancel\",\"t\":" + js::number(t) + "}");
-                }
-            }
-            if (file_stop.load()) np_cancel();
-            if (cap > 0 && t >= cap && !cap_hit.exchange(true)) {
-                np_cancel();
-                events->line("{\"event\":\"cap\",\"t\":" + js::number(t) + "}");
-            }
-            if (cap_hit.load()) np_cancel();
-            if (stage_cap > 0 && t >= stage_cap && !stage_timeout.exchange(true)) {
-                np_cancel();
-                events->line("{\"event\":\"stage_end\",\"t\":" + js::number(t) + ",\"stage\":" + js::quote(stage_name) +
-                             "}");
-            }
-            if (stage_timeout.load()) np_cancel();
-            if (cancel_at < 0 && (g_signal_stop.load() || file_stop.load() || cap_hit.load() || stage_timeout.load()))
-                cancel_at = t;
-            // A solver phase that does not look at the cancel flag for a long time must not turn a budget
-            // overrun into a lost result: after `grace`, write the best layout known and leave.
-            if (cancel_at >= 0 && t - cancel_at >= opt.grace) {
-                int pns = 0;
-                int placed = np_poll_layout(n, ptx.data(), pty.data(), pang.data(), psid.data(), &pns);
-                for (int k = 0; k < n; ++k) fold_back(job, f, k, ptx[k], pty[k], pang[k], psid[k]);
-                Layout snap;
-                snap.have = placed > 0;
-                snap.stage = stage_name;
-                snap.tx = ptx;
-                snap.ty = pty;
-                snap.ang = pang;
-                snap.sid = psid;
-                snap.n_sheets = sheets_in_use(psid);
-                snap.unplaced = n - placed;
-                snap.rounds = np_progress();
-                const Layout& chosen = better(best, snap) ? best : snap;
-                std::string reason = g_signal_stop.load() ? "signal" : file_stop.load() ? "cancel_file" : "wall_cap";
-                std::string note = stage_name + " did not stop within the grace period; " +
-                                   (&chosen == &best ? "the earlier " + best.stage + " layout is returned"
-                                                     : "the last polled snapshot is returned (unverified)");
-                std::string o = result_doc("cancelled", reason, "", t, chosen, note);
-                try {
-                    write_atomic(opt.out, o);
-                } catch (...) {
-                }
-                events->line("{\"event\":\"done\",\"t\":" + js::number(t) +
-                             ",\"status\":\"cancelled\",\"n_sheets\":" + std::to_string(chosen.n_sheets) +
-                             ",\"unplaced\":" + std::to_string(chosen.have ? chosen.unplaced : n) +
-                             ",\"forced\":true}");
-                if (!opt.quiet)
-                    std::fprintf(stderr,
-                                 "[opennest_job] cancelled: %s unresponsive for %.0fs after the cancel; wrote the best "
-                                 "known layout and exiting\n",
-                                 stage_name.c_str(), opt.grace);
-                std::fflush(stderr);
-                std::_Exit(124);
-            }
-            if (t >= next_event) {
-                next_event = t + opt.interval;
-                int pns = 0;
-                int placed = np_poll_layout(n, ptx.data(), pty.data(), pang.data(), psid.data(), &pns);
-                std::string ev =
-                    "{\"event\":\"progress\",\"t\":" + js::number(t) + ",\"stage\":" + js::quote(stage_name) +
-                    ",\"rounds\":" + std::to_string(np_progress()) + ",\"placed\":" + std::to_string(placed) +
-                    ",\"n_sheets\":" + std::to_string(placed > 0 ? sheets_in_use(psid) : pns);
-                if (opt.events_layout) {
-                    // while this stage has nothing yet, show the best layout from the earlier stage
-                    if (placed == 0 && best.have) {
-                        ev += ",\"placed\":" + std::to_string(n - best.unplaced) +
-                              ",\"n_sheets\":" + std::to_string(best.n_sheets) +
-                              ",\"layout\":" + layout_json_folded(best.tx, best.ty, best.ang, best.sid);
-                    } else {
-                        ev += ",\"layout\":" + layout_json(job, f, ptx, pty, pang, psid);
-                    }
-                }
-                events->line(ev + "}");
-            }
-        }
-    };
 
-    int last_rc = 0;
-    bool stopped = false; // a global cancel (cap, file, signal) ends the run after the current stage
-    const double t_stages = elapsed();
-    for (size_t si = 0; si < stages.size() && !stopped; ++si) {
+    double elapsed() const {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    }
+
+    bool stop_asked() const {
+        return g_signal_stop.load() || file_stop.load() || cap_hit.load();
+    }
+
+    std::string stop_reason() const {
+        if (g_signal_stop.load())
+            return "signal";
+
+        if (file_stop.load())
+            return "cancel_file";
+
+        return "wall_cap";
+    }
+
+    bool cancel_file_there() const {
+        std::error_code ec;
+
+        return std::filesystem::exists(opt.cancel_file, ec);
+    }
+
+    void tell_start() {
+        events->line(
+            "{\"event\":\"start\",\"t\":0,\"parts\":" + std::to_string(n) + ",\"sheets\":" +
+            std::to_string(ns) + ",\"fit_mode\":" + std::to_string(job.params.fit_mode) +
+            ",\"wall_cap\":" + js::number(cap) + "}"
+        );
+
+        if (!opt.quiet)
+            std::cerr << "[opennest_job] " << platform_id() << " " << OPENNEST_JOB_VERSION
+                      << " | parts " << n << " (copies) sheets " << ns << " fit_mode "
+                      << job.params.fit_mode << " iter_budget " << job.params.iter_budget
+                      << " seed " << job.params.seed << " cap " << std::fixed
+                      << std::setprecision(0) << cap << "s\n";
+    }
+
+    // Fit modes 2 and 3 have no layout for a long time. So a sheet-by-sheet search runs first, for
+    // at most 40 % of the time, and the better result counts.
+    void plan_stages() {
+        static const char* kNames[4] = {"sheet by sheet",
+            "one sheet",
+            "global bin pack",
+            "group-and-fill"};
+        const int fm = std::clamp(job.params.fit_mode, 0, 3);
+
+        if (fm >= 2)
+            stages.push_back({kNames[0], 0, cap > 0 ? 0.4 * cap : 0.0});
+
+        stages.push_back({kNames[fm], fm, cap});
+    }
+
+    // A time budget is for the whole job: stage 1 gets 40 % of it (the share it has of a wall cap)
+    // and stage 2 what is left; with all of it for each, "10 s" would take 19 s. Iteration budgets
+    // stay per stage.
+    NpParams stage_params(size_t si) const {
+        NpParams p = job.params;
+        p.fit_mode = stages[si].fit_mode;
+
+        if (p.iter_mode != 0 || stages.size() != 2)
+            return p;
+
+        const double total = job.params.time_budget_secs;
+
+        if (si == 0)
+            p.time_budget_secs = 0.4 * total;
+        else
+            p.time_budget_secs = std::max(0.05 * total, total - (elapsed() - t_stages));
+
+        return p;
+    }
+
+    void run_stage(size_t si) {
         const Stage& st = stages[si];
-        if (st.cap_end > 0 && elapsed() >= st.cap_end) continue; // stage 1 used everything: no time left
+
+        if (st.cap_end > 0 && elapsed() >= st.cap_end)
+            return; // stage 1 used everything: no time left
+
         // only a stage with a successor has a share
-        stage_cap = st.cap_end > 0 && si + 1 < stages.size() ? st.cap_end : 0.0;
+        if (st.cap_end > 0 && si + 1 < stages.size())
+            stage_cap = st.cap_end;
+        else
+            stage_cap = 0.0;
+
         stage_name = st.name;
         stage_timeout.store(false);
-        NpParams p = job.params;
-        p.fit_mode = st.fit_mode;
-        // A time budget is for the whole job: stage 1 gets 40 % of it (the share it has of a wall cap) and stage 2
-        // what is left; with all of it for each, "10 s" would take 19 s. Iteration budgets stay per stage.
-        if (p.iter_mode == 0 && stages.size() == 2) {
-            const double total = job.params.time_budget_secs;
-            p.time_budget_secs = si == 0 ? 0.4 * total : std::max(0.05 * total, total - (elapsed() - t_stages));
-        }
-        std::fill(tx.begin(), tx.end(), 0.0);
-        std::fill(ty.begin(), ty.end(), 0.0);
-        std::fill(ang.begin(), ang.end(), 0.0);
-        std::fill(sid.begin(), sid.end(), -1);
-        n_sheets = 0;
-        events->line("{\"event\":\"stage\",\"t\":" + js::number(elapsed()) + ",\"stage\":" + js::quote(st.name) +
-                     ",\"fit_mode\":" + std::to_string(st.fit_mode) + "}");
-        if (!opt.quiet) std::fprintf(stderr, "[opennest_job] stage %zu/%zu: %s\n", si + 1, stages.size(), st.name);
+        NpParams p = stage_params(si);
+        events->line(
+            "{\"event\":\"stage\",\"t\":" + js::number(elapsed()) + ",\"stage\":" +
+            js::quote(st.name) + ",\"fit_mode\":" + std::to_string(st.fit_mode) + "}"
+        );
+
+        if (!opt.quiet)
+            std::cerr << "[opennest_job] stage " << si + 1 << "/" << stages.size() << ": "
+                      << st.name << "\n";
+
+        const Layout found = solve_stage(st, p);
+
+        if (better(found, best))
+            best = found;
+
+        stopped = stop_asked();
+    }
+
+    Layout solve_stage(const Stage& st, NpParams& p) {
+        Layout L;
+        L.stage = st.name;
+        L.fit_mode = st.fit_mode;
+        L.tx.assign(size_t(n), 0.0);
+        L.ty.assign(size_t(n), 0.0);
+        L.ang.assign(size_t(n), 0.0);
+        L.sid.assign(size_t(n), -1);
+        int n_sheets = 0;
         {
             std::lock_guard<std::mutex> lk(mu);
             done = false;
         }
-        std::thread monitor(monitor_fn);
+
+        std::thread monitor(&JobRun::watch, this);
         np_cancel_reset();
-        int rc = np_nest(n, f.pvc.data(), f.pxy.data(), f.prot.data(), ns, f.svc.data(), f.sxy.data(), f.shc.data(),
-                         f.hvc.data(), f.hxy.data(), f.phc.data(), f.phvc.data(), f.phxy.data(), &p, tx.data(),
-                         ty.data(), ang.data(), sid.data(), &n_sheets);
+        last_rc = np_nest(
+            n,
+            f.pvc.data(),
+            f.pxy.data(),
+            f.prot.data(),
+            ns,
+            f.svc.data(),
+            f.sxy.data(),
+            f.shc.data(),
+            f.hvc.data(),
+            f.hxy.data(),
+            f.phc.data(),
+            f.phvc.data(),
+            f.phxy.data(),
+            &p,
+            L.tx.data(),
+            L.ty.data(),
+            L.ang.data(),
+            L.sid.data(),
+            &n_sheets
+        );
         {
             std::lock_guard<std::mutex> lk(mu);
             done = true;
         }
         cv.notify_all();
         monitor.join();
-        last_rc = rc;
-        Layout L;
-        L.raw_tx = tx;
-        L.raw_ty = ty;
-        L.fit_mode = st.fit_mode;
-        for (int k = 0; k < n; ++k) fold_back(job, f, k, tx[k], ty[k], ang[k], sid[k]);
-        L.have = rc == 0;
-        L.stage = st.name;
-        L.tx = tx;
-        L.ty = ty;
-        L.ang = ang;
-        L.sid = sid;
-        L.n_sheets = rc == 0 ? sheets_in_use(sid) : n_sheets;
-        int q_cancelled = -1;
-        L.clean = np_last_quality(&L.q_overlap, &L.q_oob, &L.q_unplaced, &q_cancelled, &L.q_demoted) != 0;
-        L.unplaced = L.q_unplaced >= 0 ? L.q_unplaced : int(std::count(sid.begin(), sid.end(), -1));
-        L.rounds = np_progress();
-        L.completed = rc == 0 && q_cancelled != 1 && !stage_timeout.load() && !cap_hit.load() && !file_stop.load() &&
-                      !g_signal_stop.load();
+        L.have = last_rc == 0;
+        L.raw_tx = L.tx;
+        L.raw_ty = L.ty;
+        fold_back_all(L);
+        read_quality(L, n_sheets);
+
         if (!opt.quiet)
-            std::fprintf(stderr, "[opennest_job] stage %s: rc=%d sheets=%d unplaced=%d clean=%d %s\n", st.name, rc,
-                         n_sheets, L.unplaced, L.clean, L.completed ? "(completed)" : "(stopped)");
-        if (better(L, best)) best = L;
-        stopped = cap_hit.load() || file_stop.load() || g_signal_stop.load();
+            std::cerr << "[opennest_job] stage " << st.name << ": rc=" << last_rc
+                      << " sheets=" << n_sheets << " unplaced=" << L.unplaced
+                      << " clean=" << L.clean << " " << (L.completed ? "(completed)" : "(stopped)")
+                      << "\n";
+
+        return L;
     }
-    // Parts that fill a sheet exactly. Not after a stop, and not for "one sheet" (the other search knows nothing of
-    // it). At most a tenth of the time the solver took, between 0.25 and 3 seconds, and never beyond the wall cap;
-    // signal, cancel file and cap end it at once.
-    bool exact_taken = false;
-    if (best.have && !stopped && best.fit_mode != 1 && (best.unplaced > 0 || best.n_sheets > 1)) {
-        double limit = std::max(0.25, std::min(3.0, 0.1 * (elapsed() - t_stages)));
-        if (cap > 0) limit = std::min(limit, cap - elapsed());
-        if (limit > 0.05) {
-            std::vector<double> ftx = best.raw_tx, fty = best.raw_ty, fang = best.ang;
-            std::vector<int> fsid = best.sid;
-            auto stop_now = [&] {
-                if (!opt.cancel_file.empty() && !file_stop.load()) {
-                    std::error_code ec;
-                    if (std::filesystem::exists(opt.cancel_file, ec)) file_stop.store(true);
-                }
-                if (cap > 0 && elapsed() >= cap) cap_hit.store(true);
-                return g_signal_stop.load() || file_stop.load() || cap_hit.load();
-            };
-            const double t0 = elapsed();
-            events->line("{\"event\":\"exact_fit_start\",\"t\":" + js::number(t0) + ",\"limit\":" + js::number(limit) +
-                         "}");
-            const int taken = exact_fit(drawn, job, f, ftx, fty, fang, fsid, limit, stop_now);
-            stopped = stop_now();
-            if (taken == 1) {
-                for (int k = 0; k < n; ++k)
-                    fold_back(job, f, k, ftx[size_t(k)], fty[size_t(k)], fang[size_t(k)], fsid[size_t(k)]);
-                Layout L = best;
-                L.tx = ftx;
-                L.ty = fty;
-                L.ang = fang;
-                L.sid = fsid;
-                L.n_sheets = sheets_in_use(fsid);
-                L.unplaced = int(std::count(fsid.begin(), fsid.end(), -1));
-                // the search places part by part where nothing overlaps and nothing leaves the sheet
-                L.clean = true;
-                L.q_overlap = 0;
-                L.q_oob = 0;
-                L.q_unplaced = L.unplaced;
-                L.q_demoted = 0;
-                if (better(L, best)) {
-                    best = L;
-                    exact_taken = true;
-                }
+
+    // The solver's own check of its last layout. n_sheets: as np_nest gave it.
+    void read_quality(Layout& L, int n_sheets) {
+        if (L.have)
+            L.n_sheets = sheets_in_use(L.sid);
+        else
+            L.n_sheets = n_sheets;
+
+        int q_cancelled = -1;
+        L.clean = np_last_quality(
+                      &L.q_overlap,
+                      &L.q_oob,
+                      &L.q_unplaced,
+                      &q_cancelled,
+                      &L.q_demoted
+                  ) != 0;
+
+        if (L.q_unplaced >= 0)
+            L.unplaced = L.q_unplaced;
+        else
+            L.unplaced = int(std::count(L.sid.begin(), L.sid.end(), -1));
+
+        L.rounds = np_progress();
+        L.completed = L.have && q_cancelled != 1 && !stage_timeout.load() && !stop_asked();
+    }
+
+    void fold_back_all(Layout& L) const {
+        for (int k = 0; k < n; ++k)
+            fold_back(
+                job,
+                f,
+                k,
+                L.tx[size_t(k)],
+                L.ty[size_t(k)],
+                L.ang[size_t(k)],
+                L.sid[size_t(k)]
+            );
+    }
+
+    // The monitor thread, one per stage: progress events, the wall cap, the stage's own share of
+    // the time, and a signal's cancel again, because np_nest clears the flag on entry.
+    void watch() {
+        double next_event = opt.interval;
+        unsigned file_checks = 0;
+        double cancel_at = -1.0; // when the first cancel was issued in this stage
+        std::unique_lock<std::mutex> lk(mu);
+
+        while (!done) {
+            cv.wait_for(lk, std::chrono::milliseconds(50), [&] {
+                return done;
+            });
+
+            if (done)
+                break;
+
+            const double t = elapsed();
+            ++file_checks;
+            look_for_stop(t, file_checks % 5 == 0);
+            const bool cancelled = stop_asked() || stage_timeout.load();
+
+            if (cancelled)
+                np_cancel();
+
+            if (cancel_at < 0 && cancelled)
+                cancel_at = t;
+
+            // A solver phase that does not look at the cancel flag for a long time must not turn a
+            // budget overrun into a lost result.
+            if (cancel_at >= 0 && t - cancel_at >= opt.grace)
+                leave_with_best(t);
+
+            if (t >= next_event) {
+                next_event = t + opt.interval;
+                tell_progress(t);
             }
-            events->line("{\"event\":\"exact_fit\",\"t\":" + js::number(elapsed()) + ",\"seconds\":" +
-                         js::number(elapsed() - t0) + ",\"taken\":" + (exact_taken ? "true" : "false") + "}");
         }
     }
-    double wall = elapsed();
 
-    if (!best.have)
-        return fail_result(last_rc == 0 ? "stopped before there was a layout; allow more wall time"
-                                        : "np_nest returned " + std::to_string(last_rc));
-    const bool cancelled = stopped;
-    std::string status = cancelled ? "cancelled" : (best.unplaced > 0 ? "partial" : "ok");
-    std::string reason = !cancelled             ? ""
-                         : g_signal_stop.load() ? "signal"
-                         : file_stop.load()     ? "cancel_file"
-                                                : "wall_cap";
-    std::string note;
-    if (stages.size() == 2 && best.stage == stages[0].name)
-        note = std::string(stages[1].name) +
-               (stopped ? " did not finish within the time budget" : " did not improve on it") + "; layout from " +
-               best.stage;
-    else if (!best.completed && !exact_taken)
-        note = best.stage + " was stopped before it finished; best layout so far";
-    if (exact_taken) note = "parts that fill a sheet exactly: layout of the exact-fit search (on_nest_exact_fit)";
-    std::string o = result_doc(status, reason, "", wall, best, note);
-    try {
-        write_atomic(opt.out, o);
-    } catch (const std::exception& e) {
-        return fail_result(e.what());
+    void look_for_stop(double t, bool look_at_file) {
+        if (look_at_file && !opt.cancel_file.empty() && !file_stop.load() && cancel_file_there()) {
+            file_stop.store(true);
+            events->line("{\"event\":\"cancel\",\"t\":" + js::number(t) + "}");
+        }
+
+        if (cap > 0 && t >= cap && !cap_hit.exchange(true))
+            events->line("{\"event\":\"cap\",\"t\":" + js::number(t) + "}");
+
+        if (stage_cap > 0 && t >= stage_cap && !stage_timeout.exchange(true))
+            events->line(
+                "{\"event\":\"stage_end\",\"t\":" + js::number(t) +
+                ",\"stage\":" + js::quote(stage_name) + "}"
+            );
     }
-    events->line("{\"event\":\"done\",\"t\":" + js::number(wall) + ",\"status\":" + js::quote(status) +
-                 ",\"n_sheets\":" + std::to_string(best.n_sheets) + ",\"unplaced\":" + std::to_string(best.unplaced) +
-                 ",\"strategy_used\":" + js::quote(best.stage) + "}");
-    if (!opt.quiet)
-        std::fprintf(stderr,
-                     "[opennest_job] %s wall=%.1fs sheets=%d unplaced=%d overlaps=%d clean=%d strategy=%s%s%s\n",
-                     status.c_str(), wall, best.n_sheets, best.unplaced, best.q_overlap, best.clean, best.stage.c_str(),
-                     note.empty() ? "" : " | ", note.c_str());
-    return cancelled ? 124 : 0;
+
+    // The layout np_nest has at this moment, in the solver's coordinates. last_sheet: its number
+    // of sheets.
+    Layout poll(int& last_sheet) const {
+        Layout L;
+        L.tx.resize(size_t(n));
+        L.ty.resize(size_t(n));
+        L.ang.resize(size_t(n));
+        L.sid.resize(size_t(n));
+        last_sheet = 0;
+        const int placed = np_poll_layout(
+            n,
+            L.tx.data(),
+            L.ty.data(),
+            L.ang.data(),
+            L.sid.data(),
+            &last_sheet
+        );
+        L.have = placed > 0;
+        L.stage = stage_name;
+        L.unplaced = n - placed;
+        L.rounds = np_progress();
+
+        return L;
+    }
+
+    // Writes the best layout known and ends the program.
+    [[noreturn]] void leave_with_best(double t) {
+        int last_sheet = 0;
+        Layout snap = poll(last_sheet);
+        fold_back_all(snap);
+        snap.n_sheets = sheets_in_use(snap.sid);
+        const bool earlier = better(best, snap);
+        const Layout& chosen = earlier ? best : snap;
+        std::string note = stage_name + " did not stop within the grace period; ";
+
+        if (earlier)
+            note += "the earlier " + best.stage + " layout is returned";
+        else
+            note += "the last polled snapshot is returned (unverified)";
+
+        const std::string o = result_doc(
+            "cancelled",
+            stop_reason(),
+            t,
+            chosen,
+            note
+        );
+
+        try {
+            write_atomic(opt.out, o);
+        } catch (...) {
+        }
+
+        events->line(
+            "{\"event\":\"done\",\"t\":" + js::number(t) +
+            ",\"status\":\"cancelled\",\"n_sheets\":" + std::to_string(chosen.n_sheets) +
+            ",\"unplaced\":" + std::to_string(chosen.have ? chosen.unplaced : n) +
+            ",\"forced\":true}"
+        );
+
+        if (!opt.quiet)
+            std::cerr << "[opennest_job] cancelled: " << stage_name << " unresponsive for "
+                      << std::fixed << std::setprecision(0) << opt.grace
+                      << "s after the cancel; wrote the best known layout and exiting\n";
+
+        std::cerr.flush();
+        std::_Exit(124);
+    }
+
+    void tell_progress(double t) {
+        int last_sheet = 0;
+        const Layout now = poll(last_sheet);
+        const int placed = n - now.unplaced;
+        std::string ev =
+            "{\"event\":\"progress\",\"t\":" + js::number(t) +
+            ",\"stage\":" + js::quote(stage_name) + ",\"rounds\":" + std::to_string(now.rounds) +
+            ",\"placed\":" + std::to_string(placed) +
+            ",\"n_sheets\":" + std::to_string(placed > 0 ? sheets_in_use(now.sid) : last_sheet);
+
+        // while this stage has nothing yet, show the best layout from the earlier stage
+        if (opt.events_layout && placed == 0 && best.have)
+            ev += ",\"placed\":" + std::to_string(n - best.unplaced) +
+                  ",\"n_sheets\":" + std::to_string(best.n_sheets) +
+                  ",\"layout\":" + best_layout_json();
+        else if (opt.events_layout)
+            ev += ",\"layout\":" + layout_json(
+                                       job,
+                                       f,
+                                       now.tx,
+                                       now.ty,
+                                       now.ang,
+                                       now.sid
+                                   );
+
+        events->line(ev + "}");
+    }
+
+    std::string best_layout_json() const {
+        std::string o = "[";
+
+        for (size_t k = 0; k < best.tx.size(); ++k)
+            o += (k ? ",[" : "[") + std::to_string(f.sheet_number(best.sid[k])) + "," +
+                 js::number(best.tx[k]) + "," + js::number(best.ty[k]) + "," +
+                 js::number(best.ang[k]) + "]";
+
+        return o + "]";
+    }
+
+    // Parts that fill a sheet exactly. Not after a stop, and not for "one sheet" (the other search
+    // knows nothing of it). At most a tenth of the time the solver took, between 0.25 and 3
+    // seconds, and never beyond the wall cap; signal, cancel file and cap end it at once.
+    void try_exact_fit() {
+        if (!best.have || stopped || best.fit_mode == 1)
+            return;
+
+        if (best.unplaced == 0 && best.n_sheets <= 1)
+            return;
+
+        double limit = std::max(0.25, std::min(3.0, 0.1 * (elapsed() - t_stages)));
+
+        if (cap > 0)
+            limit = std::min(limit, cap - elapsed());
+
+        if (limit <= 0.05)
+            return;
+
+        const double begin = elapsed();
+        events->line(
+            "{\"event\":\"exact_fit_start\",\"t\":" + js::number(begin) +
+            ",\"limit\":" + js::number(limit) + "}"
+        );
+        run_exact_fit(limit);
+        events->line(
+            "{\"event\":\"exact_fit\",\"t\":" + js::number(elapsed()) + ",\"seconds\":" +
+            js::number(elapsed() - begin) + ",\"taken\":" + (exact_taken ? "true" : "false") + "}"
+        );
+    }
+
+    void run_exact_fit(double limit) {
+        Layout L = best;
+        L.tx = best.raw_tx;
+        L.ty = best.raw_ty;
+        auto stop_now = [&] {
+            if (!opt.cancel_file.empty() && !file_stop.load() && cancel_file_there())
+                file_stop.store(true);
+
+            if (cap > 0 && elapsed() >= cap)
+                cap_hit.store(true);
+
+            return stop_asked();
+        };
+        const int taken = exact_fit(
+            drawn,
+            job,
+            f,
+            L.tx,
+            L.ty,
+            L.ang,
+            L.sid,
+            limit,
+            stop_now
+        );
+        stopped = stop_now();
+
+        if (taken != 1)
+            return;
+
+        fold_back_all(L);
+        L.n_sheets = sheets_in_use(L.sid);
+        L.unplaced = int(std::count(L.sid.begin(), L.sid.end(), -1));
+        // the search places part by part where nothing overlaps and nothing leaves the sheet
+        L.clean = true;
+        L.q_overlap = 0;
+        L.q_oob = 0;
+        L.q_unplaced = L.unplaced;
+        L.q_demoted = 0;
+        exact_taken = better(L, best);
+
+        if (exact_taken)
+            best = L;
+    }
+
+    int finish() {
+        const double wall = elapsed();
+
+        if (!best.have && last_rc == 0)
+            throw std::runtime_error("stopped before there was a layout; allow more wall time");
+
+        if (!best.have)
+            throw std::runtime_error("np_nest returned " + std::to_string(last_rc));
+
+        std::string status = "ok";
+        std::string reason;
+
+        if (stopped) {
+            status = "cancelled";
+            reason = stop_reason();
+        } else if (best.unplaced > 0) {
+            status = "partial";
+        }
+
+        const std::string note = final_note();
+        write_atomic(
+            opt.out, result_doc(
+                         status,
+                         reason,
+                         wall,
+                         best,
+                         note
+                     )
+        );
+        events->line(
+            "{\"event\":\"done\",\"t\":" + js::number(wall) + ",\"status\":" + js::quote(status) +
+            ",\"n_sheets\":" + std::to_string(best.n_sheets) + ",\"unplaced\":" +
+            std::to_string(best.unplaced) + ",\"strategy_used\":" + js::quote(best.stage) + "}"
+        );
+
+        if (!opt.quiet)
+            std::cerr << "[opennest_job] " << status << " wall=" << std::fixed
+                      << std::setprecision(1) << wall << "s sheets=" << best.n_sheets
+                      << " unplaced=" << best.unplaced << " overlaps=" << best.q_overlap
+                      << " clean=" << best.clean << " strategy=" << best.stage
+                      << (note.empty() ? "" : " | ") << note << "\n";
+
+        if (stopped)
+            return 124;
+
+        return 0;
+    }
+
+    std::string final_note() const {
+        if (exact_taken)
+            return "parts that fill a sheet exactly: layout of the exact-fit search (on_nest_exact_fit)";
+
+        if (stages.size() == 2 && best.stage == stages[0].name) {
+            std::string note = stages[1].name;
+
+            if (stopped)
+                note += " did not finish within the time budget";
+            else
+                note += " did not improve on it";
+
+            return note + "; layout from " + best.stage;
+        }
+
+        if (!best.completed)
+            return best.stage + " was stopped before it finished; best layout so far";
+
+        return "";
+    }
+
+    // The opennest.result/1 document. The placements of L lie in the coordinates of the input.
+    std::string result_doc(
+        const std::string& status,
+        const std::string& reason,
+        double wall,
+        const Layout& L,
+        const std::string& note
+    ) const {
+        std::string o;
+        o.reserve(256 + size_t(n) * 160);
+        o += "{\n \"schema\": " + js::quote(kResultSchema) + ",\n";
+        o += " \"status\": " + js::quote(status) + ",\n";
+
+        if (!reason.empty())
+            o += " \"cancel_reason\": " + js::quote(reason) + ",\n";
+
+        o += " \"strategy_used\": " + js::quote(L.stage) + ",\n";
+
+        if (!note.empty())
+            o += " \"note\": " + js::quote(note) + ",\n";
+
+        o += " \"engine\": {\"name\": \"nest_physics\", \"runner\": " +
+             js::quote(std::string("opennest_job ") + OPENNEST_JOB_VERSION) +
+             ", \"platform\": " + js::quote(platform_id()) +
+             ", \"compiler\": " + js::quote(compiler_id()) + "},\n";
+        o += " \"wall_s\": " + js::number(wall) + ",\n";
+        o += " \"rounds\": " + std::to_string(L.rounds) + ",\n";
+        o += sheets_doc(L);
+        o += " \"quality\": {\"clean\": " + std::string(L.clean ? "true" : "false") +
+             ", \"overlap_pairs\": " + std::to_string(L.q_overlap) +
+             ", \"out_of_bounds\": " + std::to_string(L.q_oob) +
+             ", \"unplaced\": " + std::to_string(L.have ? L.unplaced : n) +
+             ", \"demoted\": " + std::to_string(L.q_demoted) + "},\n";
+        o += " \"frame\": " + js::quote(kFrame) + ",\n";
+        o += " \"clearance\": {\"spacing\": " + js::number(job.spacing) +
+             ", \"margin\": " + js::number(job.margin) + "},\n";
+        o += " \"placements\": [\n";
+
+        for (int k = 0; k < n; ++k)
+            o += placement_doc(L, k) + (k + 1 < n ? ",\n" : "\n");
+
+        return o + " ]\n}\n";
+    }
+
+    std::string sheets_doc(const Layout& L) const {
+        std::vector<int> used;
+
+        for (int sheet : L.sid)
+            if (L.have && sheet >= 0 && std::find(used.begin(), used.end(), sheet) == used.end())
+                used.push_back(sheet);
+
+        std::sort(used.begin(), used.end());
+        const int count = L.n_sheets > 0 ? L.n_sheets : int(used.size());
+        std::string o = " \"n_sheets\": " + std::to_string(count) + ",\n \"sheets_used\": [";
+
+        for (size_t k = 0; k < used.size(); ++k)
+            o += (k ? "," : "") + std::to_string(f.sheet_number(used[k]));
+
+        o += "],\n";
+
+        if (f.not_used.empty())
+            return o;
+
+        o += " \"sheets_not_used\": [";
+
+        for (size_t k = 0; k < f.not_used.size(); ++k)
+            o += (k ? "," : "") + std::to_string(f.not_used[k]);
+
+        return o + "],\n";
+    }
+
+    std::string placement_doc(const Layout& L, int k) const {
+        const Flat::Copy& part = f.part_copies[size_t(k)];
+        int sheet = -1;
+        double x = 0.0;
+        double y = 0.0;
+        double a = 0.0;
+
+        if (L.have) {
+            sheet = L.sid[size_t(k)];
+            x = L.tx[size_t(k)];
+            y = L.ty[size_t(k)];
+            a = L.ang[size_t(k)];
+        }
+
+        std::string o = "  {\"part\": " + js::dump(job.parts[part.spec].id) +
+                        ", \"copy\": " + std::to_string(part.copy) +
+                        ", \"sheet\": " + std::to_string(f.sheet_number(sheet));
+
+        if (sheet >= 0 && sheet < ns) {
+            const Flat::Copy& copy = f.sheet_copies[size_t(sheet)];
+            o += ", \"sheet_id\": " + js::dump(job.sheets[copy.spec].id) +
+                 ", \"sheet_copy\": " + std::to_string(copy.copy);
+        }
+
+        return o + ", \"tx\": " + js::number(x) + ", \"ty\": " + js::number(y) +
+               ", \"angle\": " + js::number(a) + "}";
+    }
+};
+
+int fail_result(const std::string& path, const std::string& msg) {
+    std::cerr << "opennest_job: error: " << msg << "\n";
+    const std::string doc = std::string("{\"schema\":") + js::quote(kResultSchema) +
+                            ",\"status\":\"error\",\"error\":" + js::quote(msg) +
+                            ",\"placements\":[]}\n";
+
+    try {
+        write_atomic(path, doc);
+    } catch (const std::exception& e) {
+        std::cerr << "opennest_job: " << e.what() << "\n";
+    }
+
+    return 1;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    const JobRun::Time start = std::chrono::steady_clock::now();
+    const Options opt = parse_args(argc, argv);
+    std::signal(SIGINT, on_signal);
+    std::signal(SIGTERM, on_signal);
+    Job drawn;
+
+    try {
+        drawn = read_job(js::parse(read_all(opt.in)));
+    } catch (const std::exception& e) {
+        return fail_result(opt.out, std::string("invalid job: ") + e.what());
+    }
+
+    Job job = drawn;
+
+    if (std::string err = prepare_geometry(job); !err.empty())
+        return fail_result(opt.out, "invalid job: " + err);
+
+    try {
+        if (!opt.dump_geometry.empty())
+            write_atomic(opt.dump_geometry, geometry_json(job));
+
+        return JobRun(
+            opt,
+            drawn,
+            job,
+            start
+        )
+            .run();
+    } catch (const std::exception& e) {
+        return fail_result(opt.out, e.what());
+    }
 }

@@ -28,7 +28,12 @@ public:
 
     // --- Polygon processing ---
     static NFP simplifyFunction(const NFP& polygon, bool inside, const NestConfig& config);
-    static void offsetTree(NFP& t, double offset, const NestConfig& config, std::optional<bool> inside = std::nullopt);
+    static void offsetTree(
+        NFP& t,
+        double offset,
+        const NestConfig& config,
+        std::optional<bool> inside = std::nullopt
+    );
     static std::vector<NFP> polygonOffsetDeepNest(const NFP& polygon, double offset);
     static NFP cleanPolygon2(const NFP& polygon, bool drop_steps = true);
     static NFP cloneTree(const NFP& tree);
@@ -49,7 +54,8 @@ public:
     NfpWorker background;
     std::unique_ptr<GeneticAlgorithm> ga;
     std::vector<SheetPlacement> nests;
-    // Research prototype (NestConfig::jostle): layout-derived packing orders, see injectJostle() in the .cpp.
+    // Research prototype (NestConfig::jostle): layout-derived packing orders, see injectJostle() in
+    // the .cpp.
     void injectJostle();
     double jostleLastFitness_ = 0;
     bool jostleSeen_ = false;
@@ -61,7 +67,12 @@ private:
     NestConfig configFor(const PopulationItem& individual, int index) const;
     std::vector<DataInfo> pendingCandidates(const DataInfo& sheets);
     void prewarm(const std::vector<DataInfo>& datas, int from, int to);
-    void evaluate(const std::vector<DataInfo>& datas, int from, int to, std::vector<SheetPlacement>& results);
+    void evaluate(
+        const std::vector<DataInfo>& datas,
+        int from,
+        int to,
+        std::vector<SheetPlacement>& results
+    );
 };
 
 } // namespace nest

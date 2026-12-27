@@ -29,6 +29,12 @@ OpenNestCollision is a C++ port of these two projects, with our own additions.
   <https://cgshop.ibr.cs.tu-bs.de/competition/cg-shop-2024/>
 - …and **many other references** on irregular nesting and restart/diversification strategies.
 
+## 3D packing (method behind `nest_spectral`)
+
+- **Spectral packing** — *"Dense, Interlocking‑Free and Scalable Spectral Packing of Generic 3D Objects"*, Qiaodong Cui,
+  Victor Rong, Desai Chen & Wojciech Matusik (MIT, Inkbit), SIGGRAPH 2023.
+- **psacking** — Vrroom (MIT). OpenNest3D is a CPU port of it. <https://github.com/Vrroom/psacking>
+
 ## Geometry methods
 
 - **Convolution of two outlines** — Leonidas Guibas, Lyle Ramshaw & Jorge Stolfi, *"A kinetic framework for computational geometry"*, FOCS 1983;
@@ -39,6 +45,9 @@ OpenNestCollision is a C++ port of these two projects, with our own additions.
 
 - **Clipper2** — Angus Johnson. Polygon clipping & offsetting. Vendored unchanged in `src/cpp/third_party/clipper2`: version 2.0.1 with the
   repairs after it, commit `46f63917` of 4 March 2026 (without the triangulation source, which is not used). <https://github.com/AngusJohnson/Clipper2>
+
+- **pocketfft** — Martin Reinecke (BSD‑3). Fourier transforms, unchanged in `src/cpp/third_party/pocketfft`.
+  <https://github.com/mreineck/pocketfft>
 
 ## OpenNest
 

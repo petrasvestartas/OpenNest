@@ -13,36 +13,62 @@ namespace on_core {
 namespace {
 
 struct P2 {
-    double x, y;
+    double x;
+    double y;
 };
 
 double dist(P2 a, P2 b) {
-    const double dx = a.x - b.x, dy = a.y - b.y;
+    const double dx = a.x - b.x;
+    const double dy = a.y - b.y;
+
     return std::sqrt(dx * dx + dy * dy);
 }
 
 double cross_sum(const std::vector<P2>& p) {
     double a = 0.0;
+
     for (size_t i = 0; i < p.size(); i++) {
-        const P2 u = p[i], w = p[(i + 1) % p.size()];
+        const P2 u = p[i];
+        const P2 w = p[(i + 1) % p.size()];
         a += u.x * w.y - w.x * u.y;
     }
+
     return std::fabs(a) * 0.5;
 }
 
 // One slab piece: left edge from (l0, y0) to (l1, y1), right edge from (r0, y0) to (r1, y1).
-void add_trapezoid(std::vector<std::vector<double>>& out, double l0, double l1, double r0, double r1, double y0,
-                   double y1, double area_tol) {
+void add_trapezoid(
+    std::vector<std::vector<double>>& out,
+    double l0,
+    double l1,
+    double r0,
+    double r1,
+    double y0,
+    double y1,
+    double area_tol
+) {
     std::vector<P2> p;
-    for (const P2 q : {P2{l0, y0}, P2{r0, y0}, P2{r1, y1}, P2{l1, y1}})
-        if (p.empty() || dist(p.back(), q) > 1e-9) p.push_back(q);
-    if (p.size() > 1 && dist(p[0], p.back()) < 1e-9) p.pop_back();
-    if (p.size() < 3 || cross_sum(p) < area_tol) return;
+
+    for (const P2 q : {P2{l0, y0},
+             P2{r0, y0},
+             P2{r1, y1},
+             P2{l1, y1}})
+        if (p.empty() || dist(p.back(), q) > 1e-9)
+            p.push_back(q);
+
+    if (p.size() > 1 && dist(p[0], p.back()) < 1e-9)
+        p.pop_back();
+
+    if (p.size() < 3 || cross_sum(p) < area_tol)
+        return;
+
     std::vector<double> xy;
+
     for (const P2 q : p) {
         xy.push_back(q.x);
         xy.push_back(q.y);
     }
+
     out.push_back(std::move(xy));
 }
 
@@ -50,76 +76,175 @@ void add_trapezoid(std::vector<std::vector<double>>& out, double l0, double l1, 
 
 static std::vector<std::vector<double>> frame_pieces(int count, const double* xy, bool as_given) {
     std::vector<P2> v;
+
     for (int i = 0; i < count; i++) {
         const P2 p{xy[2 * i], xy[2 * i + 1]};
-        if (v.empty() || !(dist(v.back(), p) < 1e-9)) v.push_back(p);
-    }
-    if (v.size() > 1 && dist(v[0], v.back()) < 1e-9) v.pop_back();
-    const size_t n = v.size();
-    if (n < 3) return {};
 
-    double x0 = v[0].x, x1 = x0, y0 = v[0].y, y1 = y0;
+        if (v.empty() || !(dist(v.back(), p) < 1e-9))
+            v.push_back(p);
+    }
+
+    if (v.size() > 1 && dist(v[0], v.back()) < 1e-9)
+        v.pop_back();
+
+    const size_t n = v.size();
+
+    if (n < 3)
+        return {};
+
+    double x0 = v[0].x;
+    double x1 = x0;
+    double y0 = v[0].y;
+    double y1 = y0;
+
     for (const P2 p : v) {
         x0 = std::min(x0, p.x);
         x1 = std::max(x1, p.x);
         y0 = std::min(y0, p.y);
         y1 = std::max(y1, p.y);
     }
-    const double w = x1 - x0, h = y1 - y0;
-    if (w <= 1e-9 || h <= 1e-9) return {};
-    // Heights closer than a millionth of the box are one. A round outline that was offset is not quite the same left and right,
-    // and each difference would give a strip too thin for the solvers. The lowest and highest height stay.
+
+    const double w = x1 - x0;
+    const double h = y1 - y0;
+
+    if (w <= 1e-9 || h <= 1e-9)
+        return {};
+
+    // Heights closer than a millionth of the box are one. A round outline that was offset is not
+    // quite the same left and right, and each difference would give a strip too thin for the
+    // solvers. The lowest and highest height stay.
     const double same = std::max(w, h) * 1e-6;
     std::vector<P2*> by_height;
-    for (P2& p : v) by_height.push_back(&p);
-    std::sort(by_height.begin(), by_height.end(), [](const P2* a, const P2* b) { return a->y < b->y; });
+
+    for (P2& p : v)
+        by_height.push_back(&p);
+
+    std::sort(by_height.begin(), by_height.end(), [](const P2* a, const P2* b) {
+        return a->y < b->y;
+    });
     double moved = 0;
+
     for (size_t i = 0, j; i < n; i = j) {
         for (j = i + 1; j < n && by_height[j]->y - by_height[i]->y <= same; j++) {
         }
-        const double level = j == n ? y1 : by_height[i]->y;
+
+        double level;
+
+        if (j == n)
+            level = y1;
+        else
+            level = by_height[i]->y;
+
         for (size_t k = i; k < j; k++) {
             moved = std::max(moved, std::fabs(by_height[k]->y - level));
             by_height[k]->y = level;
         }
     }
-    const double box_area = w * h;
-    if (cross_sum(v) >= box_area * (1.0 - 1e-6)) return {};
 
-    const double eps = std::max(1e-7, h * 1e-9), area_tol = std::max(1e-4, box_area * 1e-9);
-    // A point that moved may have moved outwards. Then the outline is first made smaller by as much as a point can move,
-    // so that no part comes nearer to the outline as given than the pieces of that outline would let it.
+    const double box_area = w * h;
+
+    if (cross_sum(v) >= box_area * (1.0 - 1e-6))
+        return {};
+
+    const double eps = std::max(1e-7, h * 1e-9);
+    const double area_tol = std::max(1e-4, box_area * 1e-9);
+
+    // A point that moved may have moved outwards. Then the outline is first made smaller by as much
+    // as a point can move, so that no part comes nearer to the outline as given than the pieces of
+    // that outline would let it.
     if (as_given && moved > eps) {
-        const std::vector<double> inner = offset_ring({count, xy}, same, true, 0.0);
-        if (inner.size() >= 6) return frame_pieces(static_cast<int>(inner.size() / 2), inner.data(), false);
+        const std::vector<double> inner = offset_ring(
+            {count, xy},
+            same,
+            true,
+            0.0
+        );
+
+        if (inner.size() >= 6)
+            return frame_pieces(static_cast<int>(inner.size() / 2), inner.data(), false);
     }
 
     // Cut into horizontal slabs at every vertex, so each edge crosses a slab as one straight piece.
     std::set<double> levels;
-    for (const P2 p : v) levels.insert(p.y);
+
+    for (const P2 p : v)
+        levels.insert(p.y);
+
     struct Crossing {
-        double mid, low, high;
+        double mid;
+        double low;
+        double high;
     };
+
     std::vector<std::vector<double>> out;
+
     for (auto it = levels.begin(), next = std::next(it); next != levels.end(); it = next++) {
-        const double lo = *it, hi = *next, mid = 0.5 * (lo + hi);
-        if (hi - lo <= eps) continue;
+        const double lo = *it;
+        const double hi = *next;
+        const double mid = 0.5 * (lo + hi);
+
+        if (hi - lo <= eps)
+            continue;
+
         std::vector<Crossing> c;
+
         for (size_t i = 0; i < n; i++) {
-            const P2 a = v[i], b = v[(i + 1) % n];
-            const double low = std::min(a.y, b.y), high = std::max(a.y, b.y);
-            if (mid < low || mid > high || high - low <= eps) continue;
-            const auto x_at = [a, b](double y) { return a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y)); };
+            const P2 a = v[i];
+            const P2 b = v[(i + 1) % n];
+            const double low = std::min(a.y, b.y);
+            const double high = std::max(a.y, b.y);
+
+            if (mid < low || mid > high || high - low <= eps)
+                continue;
+
+            const auto x_at = [a, b](double y) {
+                return a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y));
+            };
             c.push_back({x_at(mid), x_at(lo), x_at(hi)});
         }
-        if (c.size() < 2) continue;
-        std::stable_sort(c.begin(), c.end(), [](const Crossing& p, const Crossing& q) { return p.mid < q.mid; });
+
+        if (c.size() < 2)
+            continue;
+
+        std::stable_sort(c.begin(), c.end(), [](const Crossing& p, const Crossing& q) {
+            return p.mid < q.mid;
+        });
         // Inside the outline between crossings 0-1, 2-3, ...; everything else belongs to the frame.
-        add_trapezoid(out, x0, x0, c[0].low, c[0].high, lo, hi, area_tol);
+        add_trapezoid(
+            out,
+            x0,
+            x0,
+            c[0].low,
+            c[0].high,
+            lo,
+            hi,
+            area_tol
+        );
+
         for (size_t i = 1; i + 1 < c.size(); i += 2)
-            add_trapezoid(out, c[i].low, c[i].high, c[i + 1].low, c[i + 1].high, lo, hi, area_tol);
-        add_trapezoid(out, c.back().low, c.back().high, x1, x1, lo, hi, area_tol);
+            add_trapezoid(
+                out,
+                c[i].low,
+                c[i].high,
+                c[i + 1].low,
+                c[i + 1].high,
+                lo,
+                hi,
+                area_tol
+            );
+
+        add_trapezoid(
+            out,
+            c.back().low,
+            c.back().high,
+            x1,
+            x1,
+            lo,
+            hi,
+            area_tol
+        );
     }
+
     return out;
 }
 
@@ -127,27 +252,49 @@ std::vector<std::vector<double>> frame_keepouts(int count, const double* xy) {
     return frame_pieces(count, xy, true);
 }
 
-void sheet_grid(const std::vector<double>& widths, const std::vector<double>& heights, double gap_x,
-                const std::vector<int>& row_counts, int count, double* dx, double* dy, bool clear) {
+void sheet_grid(
+    const std::vector<double>& widths,
+    const std::vector<double>& heights,
+    double gap_x,
+    const std::vector<int>& row_counts,
+    int count,
+    double* dx,
+    double* dy,
+    bool clear
+) {
     std::vector<char> starts_row(count, 0);
+
     for (int i = 0, next = 0, row = 0; i < count; i++) {
-        if (i != next) continue;
+        if (i != next)
+            continue;
+
         starts_row[i] = 1;
         next += row_counts[row++ % row_counts.size()];
     }
-    double x = 0, y = 0, tallest = 0;
+
+    double x = 0;
+    double y = 0;
+    double tallest = 0;
     int row_begin = 0;
+
     for (int i = 0; i < count; i++) {
-        if (starts_row[i]) x = 0;
+        if (starts_row[i])
+            x = 0;
+
         x += widths[i % widths.size()];
         dx[i] = x - gap_x;
         // The tallest cell so far is carried from row to row, not reset.
         tallest = std::max(tallest, heights[i % heights.size()]);
+
         if (i + 1 == count || starts_row[i + 1]) {
-            for (int j = row_begin; j <= i; j++) dy[j] = y;
+            for (int j = row_begin; j <= i; j++)
+                dy[j] = y;
+
             double next_row = 0;
+
             for (int j = i + 1; clear && j < count && (j == i + 1 || !starts_row[j]); j++)
                 next_row = std::max(next_row, heights[j % heights.size()]);
+
             y += std::max(tallest, next_row);
             row_begin = i + 1;
         }
@@ -159,28 +306,52 @@ int sheet_copies(double part_area, double sheet_area) {
     return static_cast<int>(std::min(40.0, std::max(3.0, wanted)));
 }
 
-int sheet_supply(int sheet_count, const double* sheet_boxes, const double* sheet_fill, int part_count,
-                 const double* part_boxes, const int* copies, bool strict, int at_least, int& expected) {
-    double rounds = 0.0, all_copies = 0.0;
+int sheet_supply(
+    int sheet_count,
+    const double* sheet_boxes,
+    const double* sheet_fill,
+    int part_count,
+    const double* part_boxes,
+    const int* copies,
+    bool strict,
+    int at_least,
+    int& expected
+) {
+    double rounds = 0.0;
+    double all_copies = 0.0;
+
     for (int p = 0; p < part_count; p++) {
-        const double w = part_boxes[2 * p], h = part_boxes[2 * p + 1], count = std::max(1, copies[p]);
+        const double w = part_boxes[2 * p];
+        const double h = part_boxes[2 * p + 1];
+        const double count = std::max(1, copies[p]);
         double on_round = 0.0; // so many of these parts go on one round of sheets
+
         for (int s = 0; s < sheet_count; s++) {
-            const double sw = sheet_boxes[2 * s] * (1 + 1e-9), sh = sheet_boxes[2 * s + 1] * (1 + 1e-9);
+            const double sw = sheet_boxes[2 * s] * (1 + 1e-9);
+            const double sh = sheet_boxes[2 * s + 1] * (1 + 1e-9);
             const auto grid = [&](double a, double b) {
-                return std::floor(sw / std::max(a, 1e-9 * sw)) * std::floor(sh / std::max(b, 1e-9 * sh));
+                return std::floor(sw / std::max(a, 1e-9 * sw)) *
+                       std::floor(sh / std::max(b, 1e-9 * sh));
             };
             on_round += std::max(grid(w, h), grid(h, w)) * sheet_fill[s];
         }
+
         // Below one: too large, or on the sheets only at an angle.
         rounds += count / std::max(1.0, on_round);
         all_copies += count;
     }
-    if (strict) rounds *= 2;
-    const double most = 1e6, enough = std::min(most, all_copies * sheet_count);
+
+    if (strict)
+        rounds *= 2;
+
+    const double most = 1e6;
+    const double enough = std::min(most, all_copies * sheet_count);
     const double estimate = std::min(enough, std::ceil(rounds) * sheet_count);
     expected = static_cast<int>(std::max<double>(sheet_count, estimate));
-    if (2 * estimate <= at_least) return std::max(sheet_count, at_least);
+
+    if (2 * estimate <= at_least)
+        return std::max(sheet_count, at_least);
+
     return static_cast<int>(std::max<double>(std::max(sheet_count, at_least), enough));
 }
 
@@ -188,25 +359,54 @@ namespace {
 
 struct Placed { // a ring moved by dx, dy, and the source it belongs to (-1: stays)
     const std::vector<double>* ring;
-    double dx, dy, x0, y0, x1, y1;
+    double dx;
+    double dy;
+    double x0;
+    double y0;
+    double x1;
+    double y1;
     int source;
 };
 
-Placed place_ring(const std::vector<double>& ring, double dx, double dy, int source) {
-    Placed p{&ring, dx, dy, INFINITY, INFINITY, -INFINITY, -INFINITY, source};
+Placed place_ring(
+    const std::vector<double>& ring,
+    double dx,
+    double dy,
+    int source
+) {
+    Placed p{&ring,
+        dx,
+        dy,
+        INFINITY,
+        INFINITY,
+        -INFINITY,
+        -INFINITY,
+        source};
+
     for (size_t i = 0; i + 1 < ring.size(); i += 2) {
         p.x0 = std::min(p.x0, ring[i] + dx);
         p.x1 = std::max(p.x1, ring[i] + dx);
         p.y0 = std::min(p.y0, ring[i + 1] + dy);
         p.y1 = std::max(p.y1, ring[i + 1] + dy);
     }
+
     return p;
 }
 
 // Sheets that only touch do not overlap; far from the origin coordinates are coarser.
 double slack(const Placed& a, const Placed& b) {
     double size = 0;
-    for (double v : {a.x0, a.y0, a.x1, a.y1, b.x0, b.y0, b.x1, b.y1}) size = std::max(size, std::fabs(v));
+
+    for (double v : {a.x0,
+             a.y0,
+             a.x1,
+             a.y1,
+             b.x0,
+             b.y0,
+             b.x1,
+             b.y1})
+        size = std::max(size, std::fabs(v));
+
     return 1e-9 * size;
 }
 
@@ -216,80 +416,151 @@ bool boxes_overlap(const Placed& a, const Placed& b) {
 }
 
 bool overlap(const Placed& a, const Placed& b) {
-    if (!boxes_overlap(a, b)) return false;
-    const double scale = 1e8 / std::max({a.x1 - a.x0, a.y1 - a.y0, b.x1 - b.x0, b.y1 - b.y0});
+    if (!boxes_overlap(a, b))
+        return false;
+
+    const double scale = 1e8 / std::max(
+                                   {a.x1 - a.x0,
+                                       a.y1 - a.y0,
+                                       b.x1 - b.x0,
+                                       b.y1 - b.y0}
+                               );
     const auto path = [&](const Placed& p) {
         Clipper2Lib::Path64 out;
+
         for (size_t i = 0; i + 1 < p.ring->size(); i += 2)
-            out.emplace_back(std::llround(((*p.ring)[i] + p.dx - a.x0) * scale),
-                             std::llround(((*p.ring)[i + 1] + p.dy - a.y0) * scale));
+            out.emplace_back(
+                std::llround(((*p.ring)[i] + p.dx - a.x0) * scale),
+                std::llround(((*p.ring)[i + 1] + p.dy - a.y0) * scale)
+            );
+
         return Clipper2Lib::Paths64{out};
     };
-    const Clipper2Lib::Paths64 pa = path(a), pb = path(b);
-    const double common = std::fabs(Clipper2Lib::Area(Clipper2Lib::Intersect(pa, pb, Clipper2Lib::FillRule::NonZero)));
-    return common > 1e-6 * std::min(std::fabs(Clipper2Lib::Area(pa)), std::fabs(Clipper2Lib::Area(pb)));
+    const Clipper2Lib::Paths64 pa = path(a);
+    const Clipper2Lib::Paths64 pb = path(b);
+    const double common = std::fabs(
+        Clipper2Lib::Area(Clipper2Lib::Intersect(pa, pb, Clipper2Lib::FillRule::NonZero))
+    );
+
+    return common >
+           1e-6 * std::min(std::fabs(Clipper2Lib::Area(pa)), std::fabs(Clipper2Lib::Area(pb)));
 }
 
 } // namespace
 
-std::vector<double> sheet_places(const std::vector<std::vector<double>>& rings, int kept,
-                                 const std::vector<SheetSource>& sources) {
+std::vector<double> sheet_places(
+    const std::vector<std::vector<double>>& rings, int kept, const std::vector<SheetSource>& sources
+) {
     struct State {
-        int first_ring = 0, first_move = 0;
-        bool beside = false;                 // copies go to the right of everything
-        std::vector<double> dx, dy, row_end; // the rows of the source; row_end: right end of a row there
+        int first_ring = 0;
+        int first_move = 0;
+        bool beside = false;    // copies go to the right of everything
+        std::vector<double> dx; // the rows of the source; row_end: right end of a row there
+        std::vector<double> dy;
+        std::vector<double> row_end;
         std::vector<int> row;
     };
+
     std::vector<State> state(sources.size());
-    std::multimap<double, Placed> placed; // by right end, so that a sheet is only compared with those near it
+    std::multimap<double, Placed>
+        placed; // by right end, so that a sheet is only compared with those near it
     double widest = 0;
     const auto put = [&](const Placed& p) {
         placed.emplace(p.x1, p);
         widest = std::max(widest, p.x1 - p.x0);
     };
     const auto near = [&](const Placed& p, auto&& visit) {
-        for (auto o = placed.lower_bound(p.x0); o != placed.end() && o->first <= p.x1 + widest; ++o) visit(o->second);
+        for (auto o = placed.lower_bound(p.x0); o != placed.end() && o->first <= p.x1 + widest; ++o)
+            visit(o->second);
     };
-    for (int k = 0; k < kept; k++) put(place_ring(rings[k], 0, 0, -1));
 
-    int ring = kept, moves_count = 0;
+    for (int k = 0; k < kept; k++)
+        put(place_ring(
+            rings[k],
+            0,
+            0,
+            -1
+        ));
+
+    int ring = kept;
+    int moves_count = 0;
+
     for (size_t s = 0; s < sources.size(); s++) {
         state[s].first_ring = ring;
         state[s].first_move = moves_count;
         ring += sources[s].offcuts + sources[s].sheets;
         moves_count += sources[s].offcuts + std::max(sources[s].sheets, sources[s].count);
     }
+
     std::vector<double> moves(2 * static_cast<size_t>(moves_count), 0.0);
 
     // What is there: it stays, unless it lies on a sheet of another source.
     std::vector<std::pair<int, int>> crowded; // source, number among its rings
+
     for (size_t s = 0; s < sources.size(); s++) {
         for (int k = 0; k < sources[s].offcuts + sources[s].sheets; k++) {
-            const Placed p = place_ring(rings[state[s].first_ring + k], 0, 0, static_cast<int>(s));
+            const Placed p = place_ring(
+                rings[state[s].first_ring + k],
+                0,
+                0,
+                static_cast<int>(s)
+            );
             bool free = true;
-            near(p, [&](const Placed& o) { free = free && (o.source == p.source || !overlap(p, o)); });
+            near(p, [&](const Placed& o) {
+                free = free && (o.source == p.source || !overlap(p, o));
+            });
+
             if (free)
                 put(p);
             else
                 crowded.push_back({static_cast<int>(s), k});
         }
     }
+
     double right = -INFINITY;
-    for (const std::vector<double>& r : rings) right = std::max(right, place_ring(r, 0, 0, -1).x1);
+
+    for (const std::vector<double>& r : rings)
+        right = std::max(
+            right, place_ring(
+                       r,
+                       0,
+                       0,
+                       -1
+                   )
+                       .x1
+        );
 
     // To the right from x on, one gap behind whatever is in the way.
-    const auto beside = [&](const std::vector<double>& outline, double x, double y, double gap, int source) {
-        const Placed given = place_ring(outline, 0, 0, source);
+    const auto beside = [&](const std::vector<double>& outline,
+                            double x,
+                            double y,
+                            double gap,
+                            int source) {
+        const Placed given = place_ring(
+            outline,
+            0,
+            0,
+            source
+        );
+
         for (;;) {
-            const Placed p = place_ring(outline, x - given.x0, y - given.y0, source);
+            const Placed p = place_ring(
+                outline,
+                x - given.x0,
+                y - given.y0,
+                source
+            );
             double next = x;
             near(p, [&](const Placed& o) {
-                if (boxes_overlap(p, o)) next = std::max(next, o.x1 + gap);
+                if (boxes_overlap(p, o))
+                    next = std::max(next, o.x1 + gap);
             });
+
             if (!(next > x)) {
                 put(p);
                 return p;
             }
+
             x = next;
         }
     };
@@ -297,134 +568,295 @@ std::vector<double> sheet_places(const std::vector<std::vector<double>>& rings, 
         moves[2 * index] = p.dx;
         moves[2 * index + 1] = p.dy;
     };
+
     for (const auto& [s, k] : crowded) {
         const std::vector<double>& outline = rings[state[s].first_ring + k];
-        keep_move(state[s].first_move + k,
-                  beside(outline, right + sources[s].gap_x, place_ring(outline, 0, 0, s).y0, sources[s].gap_x, -1));
+        keep_move(
+            state[s].first_move + k, beside(
+                                         outline,
+                                         right + sources[s].gap_x,
+                                         place_ring(
+                                             outline,
+                                             0,
+                                             0,
+                                             s
+                                         )
+                                             .y0,
+                                         sources[s].gap_x,
+                                         -1
+                                     )
+        );
     }
 
     int most = 0;
+
     for (size_t s = 0; s < sources.size(); s++) {
         const SheetSource& source = sources[s];
         State& at = state[s];
-        if (source.sheets < 1 || source.count <= source.sheets) continue;
+
+        if (source.sheets < 1 || source.count <= source.sheets)
+            continue;
+
         most = std::max(most, source.count);
-        std::vector<double> widths, heights;
+        std::vector<double> widths;
+        std::vector<double> heights;
+
         for (int k = 0; k < source.sheets; k++) {
-            const Placed p = place_ring(rings[at.first_ring + source.offcuts + k], 0, 0, -1);
+            const Placed p = place_ring(
+                rings[at.first_ring + source.offcuts + k],
+                0,
+                0,
+                -1
+            );
             widths.push_back(p.x1 - p.x0 + source.gap_x);
             heights.push_back(p.y1 - p.y0 + source.gap_y);
         }
+
         at.beside = source.as_drawn;
-        const int cells = source.as_drawn ? source.count - source.sheets : source.count;
+        int cells;
+
+        if (source.as_drawn)
+            cells = source.count - source.sheets;
+        else
+            cells = source.count;
+
         at.dx.resize(cells);
         at.dy.resize(cells);
-        sheet_grid(widths, heights, source.gap_x, source.rows.empty() ? std::vector<int>{cells} : source.rows, cells,
-                   at.dx.data(), at.dy.data(), true);
-        for (int i = 0; i < cells; i++) at.row.push_back(i == 0 ? 0 : at.row.back() + (at.dy[i] != at.dy[i - 1]));
+        sheet_grid(
+            widths,
+            heights,
+            source.gap_x,
+            source.rows.empty() ? std::vector<int>{cells} : source.rows,
+            cells,
+            at.dx.data(),
+            at.dy.data(),
+            true
+        );
+
+        for (int i = 0; i < cells; i++)
+            at.row.push_back(i == 0 ? 0 : at.row.back() + (at.dy[i] != at.dy[i - 1]));
+
         at.row_end.assign(at.row.back() + 1, right);
     }
-    // First the copies that will likely be used, together for every source, then the others in turn.
+
+    // First the copies that will likely be used, together for every source, then the others in
+    // turn.
     std::vector<std::pair<int, int>> order; // source, number among its copies
+
     for (size_t s = 0; s < sources.size(); s++)
         for (int k = 0; sources[s].sheets + k < std::min(sources[s].likely, sources[s].count); k++)
             order.push_back({static_cast<int>(s), k});
+
     for (int k = 0; k < most; k++)
         for (size_t s = 0; s < sources.size(); s++)
-            if (sources[s].sheets + k >= sources[s].likely) order.push_back({static_cast<int>(s), k});
+            if (sources[s].sheets + k >= sources[s].likely)
+                order.push_back({static_cast<int>(s), k});
+
     for (const auto& [s, k] : order) {
         const SheetSource& source = sources[s];
         State& at = state[s];
-        const int i = source.sheets + k, cell = source.as_drawn ? k : i;
-        if (source.sheets < 1 || i >= source.count) continue;
-        const std::vector<double>& outline = rings[at.first_ring + source.offcuts + i % source.sheets];
-        const Placed first = place_ring(rings[at.first_ring + source.offcuts], 0, 0, -1),
-                     given = place_ring(outline, 0, 0, -1);
+        const int i = source.sheets + k;
+        int cell;
+
+        if (source.as_drawn)
+            cell = k;
+        else
+            cell = i;
+
+        if (source.sheets < 1 || i >= source.count)
+            continue;
+
+        const std::vector<double>& outline =
+            rings[at.first_ring + source.offcuts + i % source.sheets];
+        const Placed first = place_ring(
+            rings[at.first_ring + source.offcuts],
+            0,
+            0,
+            -1
+        );
+        const Placed given = place_ring(
+            outline,
+            0,
+            0,
+            -1
+        );
         const double y = first.y0 - at.dy[cell];
         const int index = at.first_move + source.offcuts + i;
+
         if (!at.beside) {
-            const Placed p = place_ring(outline, first.x0 + at.dx[cell] - given.x1, y - given.y0, s);
-            near(p, [&](const Placed& o) { at.beside = at.beside || (o.source != p.source && overlap(p, o)); });
+            const Placed p = place_ring(
+                outline,
+                first.x0 + at.dx[cell] - given.x1,
+                y - given.y0,
+                s
+            );
+            near(p, [&](const Placed& o) {
+                at.beside = at.beside || (o.source != p.source && overlap(p, o));
+            });
+
             if (!at.beside) {
                 put(p);
                 keep_move(index, p);
                 continue;
             }
         }
+
         double& end = at.row_end[at.row[cell]];
-        const Placed p = beside(outline, end + source.gap_x, y, source.gap_x, s);
+        const Placed p = beside(
+            outline,
+            end + source.gap_x,
+            y,
+            source.gap_x,
+            s
+        );
         keep_move(index, p);
         end = p.x1;
     }
+
     return moves;
 }
 
-std::vector<SheetCopy> sheets_as_needed(const std::vector<std::vector<std::vector<double>>>& sheets,
-                                        const std::vector<char>& open, const std::vector<double>& gaps, double margin,
-                                        int part_count, const double* part_boxes, const int* copies, bool strict) {
+std::vector<SheetCopy> sheets_as_needed(
+    const std::vector<std::vector<std::vector<double>>>& sheets,
+    const std::vector<char>& open,
+    const std::vector<double>& gaps,
+    double margin,
+    int part_count,
+    const double* part_boxes,
+    const int* copies,
+    bool strict
+) {
     std::vector<int> repeated;
-    std::vector<std::vector<double>> rings, last; // outlines of the sheets that stay, then of the open ones
-    std::vector<double> boxes, fill, own_gaps;
+    std::vector<std::vector<double>> rings;
+    std::vector<std::vector<double>>
+        last; // outlines of the sheets that stay, then of the open ones
+    std::vector<double> boxes;
+    std::vector<double> fill;
+    std::vector<double> own_gaps;
+
     for (size_t s = 0; s < sheets.size(); s++) {
         if (!open[s]) {
             rings.push_back(sheets[s][0]);
             continue;
         }
-        const Placed box = place_ring(sheets[s][0], 0, 0, 0);
-        const double w = box.x1 - box.x0, h = box.y1 - box.y0;
+
+        const Placed box = place_ring(
+            sheets[s][0],
+            0,
+            0,
+            0
+        );
+        const double w = box.x1 - box.x0;
+        const double h = box.y1 - box.y0;
         double area = 0;
+
         for (size_t r = 0; r < sheets[s].size(); r++)
-            area +=
-                (r ? -1 : 1) * std::fabs(ring_area({static_cast<int>(sheets[s][r].size() / 2), sheets[s][r].data()}));
+            area += (r ? -1 : 1) *
+                    std::fabs(
+                        ring_area({static_cast<int>(sheets[s][r].size() / 2), sheets[s][r].data()})
+                    );
+
         repeated.push_back(static_cast<int>(s));
         last.push_back(sheets[s][0]);
         boxes.insert(boxes.end(), {std::max(0.0, w - 2 * margin), std::max(0.0, h - 2 * margin)});
         fill.push_back(std::max(0.0, area) / std::max(1e-300, w * h));
         own_gaps.push_back(gaps[s] >= 0 ? gaps[s] : 0.1 * w);
     }
+
     std::vector<SheetCopy> out;
-    for (size_t s = 0; s < sheets.size(); s++) out.push_back({static_cast<int>(s), 0, 0});
-    if (repeated.empty()) return out;
+
+    for (size_t s = 0; s < sheets.size(); s++)
+        out.push_back({static_cast<int>(s), 0, 0});
+
+    if (repeated.empty())
+        return out;
 
     double all_copies = 0;
-    for (int p = 0; p < part_count; p++) all_copies += std::max(1, copies[p]);
-    const int kinds = static_cast<int>(repeated.size()), kept = static_cast<int>(rings.size());
+
+    for (int p = 0; p < part_count; p++)
+        all_copies += std::max(1, copies[p]);
+
+    const int kinds = static_cast<int>(repeated.size());
+    const int kept = static_cast<int>(rings.size());
     int expected;
-    const int supply =
-        sheet_supply(kinds, boxes.data(), fill.data(), part_count, part_boxes, copies, strict, 100, expected);
-    const int rounds =
-        static_cast<int>(std::max(1.0, std::min(all_copies, std::ceil(static_cast<double>(supply) / kinds))));
+    const int supply = sheet_supply(
+        kinds,
+        boxes.data(),
+        fill.data(),
+        part_count,
+        part_boxes,
+        copies,
+        strict,
+        100,
+        expected
+    );
+    const int rounds = static_cast<int>(
+        std::max(1.0, std::min(all_copies, std::ceil(static_cast<double>(supply) / kinds)))
+    );
     rings.insert(rings.end(), last.begin(), last.end());
     std::vector<SheetSource> sources;
-    for (double gap : own_gaps) sources.push_back({0, 1, rounds, 0, true, gap, gap, {}});
+
+    for (double gap : own_gaps)
+        sources.push_back(
+            {0,
+                1,
+                rounds,
+                0,
+                true,
+                gap,
+                gap, {}}
+        );
+
     const std::vector<double> moves = sheet_places(rings, kept, sources);
+
     for (int k = 0; k < rounds; k++)
         for (int s = 0; s < kinds; s++) {
-            const SheetCopy copy{repeated[s], moves[2 * (s * rounds + k)], moves[2 * (s * rounds + k) + 1]};
+            const SheetCopy copy{
+                repeated[s], moves[2 * (s * rounds + k)], moves[2 * (s * rounds + k) + 1]};
+
             if (k == 0)
                 out[repeated[s]] = copy;
             else
                 out.push_back(copy);
         }
+
     return out;
 }
 
 int sheet_problem(const std::vector<std::vector<double>>& rings, double margin) {
     for (size_t r = 0; margin > 0 && r < rings.size(); r++)
-        if (offset_ring({static_cast<int>(rings[r].size() / 2), rings[r].data()}, margin, r == 0, 0.0).size() < 6)
+        if (offset_ring(
+                {static_cast<int>(rings[r].size() / 2), rings[r].data()},
+                margin,
+                r == 0,
+                0.0
+            )
+                .size() < 6)
             return r == 0 ? 1 : 2;
+
     return 0;
 }
 
-void overflow_row(const double* sheets_box, int count, const double* part_boxes, double* moves) {
-    double gap = 1.0, x = 0.0, y = 0.0;
+void overflow_row(
+    const double* sheets_box,
+    int count,
+    const double* part_boxes,
+    double* moves
+) {
+    double gap = 1.0;
+    double x = 0.0;
+    double y = 0.0;
+
     if (sheets_box) {
         const double* b = sheets_box;
-        gap = 0.03 *
-              std::sqrt((b[3] - b[0]) * (b[3] - b[0]) + (b[4] - b[1]) * (b[4] - b[1]) + (b[5] - b[2]) * (b[5] - b[2]));
+        gap = 0.03 * std::sqrt(
+                         (b[3] - b[0]) * (b[3] - b[0]) + (b[4] - b[1]) * (b[4] - b[1]) +
+                         (b[5] - b[2]) * (b[5] - b[2])
+                     );
         x = b[3] + gap;
         y = b[1];
     }
+
     for (int i = 0; i < count; i++, part_boxes += 4, moves += 2) {
         moves[0] = x - part_boxes[0];
         moves[1] = y - part_boxes[1];
@@ -432,21 +864,42 @@ void overflow_row(const double* sheets_box, int count, const double* part_boxes,
     }
 }
 
-bool slit_cuts(double p0, double p1, double q0, double q1, SlitCut& cut_p, SlitCut& cut_q) {
+bool slit_cuts(
+    double p0,
+    double p1,
+    double q0,
+    double q1,
+    SlitCut& cut_p,
+    SlitCut& cut_q
+) {
     cut_p = cut_q = SlitCut::None;
-    if (!(p0 <= q1 && q0 <= p1)) return false;
+
+    if (!(p0 <= q1 && q0 <= p1))
+        return false;
+
     // Q lies within P
     if (p0 < q0 && p1 > q1) {
         cut_p = SlitCut::Through;
         return true;
     }
+
     if (q0 < p0 && q1 > p1) {
         cut_q = SlitCut::Through;
         return true;
     }
+
     const bool p_after = q0 <= p0 && p1 >= q1;
-    cut_p = p_after ? SlitCut::Forward : SlitCut::Backward;
-    cut_q = p_after ? SlitCut::Backward : SlitCut::Forward;
+
+    if (p_after)
+        cut_p = SlitCut::Forward;
+    else
+        cut_p = SlitCut::Backward;
+
+    if (p_after)
+        cut_q = SlitCut::Backward;
+    else
+        cut_q = SlitCut::Forward;
+
     return true;
 }
 

@@ -18,23 +18,36 @@ public:
     static Clipper2Lib::Path64 ScaleUpPaths(const std::vector<Point>& points, double scale = 1.0) {
         Clipper2Lib::Path64 result;
         result.reserve(points.size());
-        for (const auto& pt : points) {
+
+        for (const Point& pt : points) {
             result.emplace_back(std::llround(pt.x * scale), std::llround(pt.y * scale));
         }
+
         return result;
     }
 
     /// Scale NFP points to Clipper2 integer coordinates.
-    static Clipper2Lib::Path64 ScaleUpPaths(const NFP& p, double scale = 1.0) { return ScaleUpPaths(p.Points, scale); }
+    static Clipper2Lib::Path64 ScaleUpPaths(const NFP& p, double scale = 1.0) {
+        return ScaleUpPaths(p.Points, scale);
+    }
 
     /// Scale + shift NFP points to Clipper2 integer coordinates in one pass.
     /// Eliminates the need to clone+shift an NFP before converting.
-    static Clipper2Lib::Path64 ScaleUpPathsShifted(const NFP& p, double scale, double dx, double dy) {
+    static Clipper2Lib::Path64 ScaleUpPathsShifted(
+        const NFP& p,
+        double scale,
+        double dx,
+        double dy
+    ) {
         Clipper2Lib::Path64 result;
         result.reserve(p.Points.size());
-        for (const auto& pt : p.Points) {
-            result.emplace_back(std::llround((pt.x + dx) * scale), std::llround((pt.y + dy) * scale));
+
+        for (const Point& pt : p.Points) {
+            result.emplace_back(
+                std::llround((pt.x + dx) * scale), std::llround((pt.y + dy) * scale)
+            );
         }
+
         return result;
     }
 };

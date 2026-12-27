@@ -21,7 +21,13 @@ HAS_KERF = "grain" in inspect.signature(nest_geo.add_part).parameters
 needs_kerf = pytest.mark.skipif(not HAS_KERF, reason="compas_nest without kerf and grain")
 PARTS = [
     {"name": "panel", "width": 300, "height": 200, "copies": 6},
-    {"name": "frame", "width": 200, "height": 200, "copies": 2, "holes": [[[50, 50], [150, 50], [150, 150], [50, 150]]]},
+    {
+        "name": "frame",
+        "width": 200,
+        "height": 200,
+        "copies": 2,
+        "holes": [[[50, 50], [150, 50], [150, 150], [50, 150]]],
+    },
 ]
 
 
@@ -29,15 +35,34 @@ PARTS = [
 @pytest.mark.parametrize("solver", ["nfp", "collision", "constructive"])
 async def test_kerf(tmp_path, solver):
     files = [str(tmp_path / "a.dxf"), str(tmp_path / "a.json")]
-    job = {"parts": PARTS, "sheets": [{"width": 1200, "height": 800}], "units": "mm", "rotations": 4, "time_limit": 5, "kerf": 2, "cut_shared_once": True}
+    job = {
+        "parts": PARTS,
+        "sheets": [{"width": 1200, "height": 800}],
+        "units": "mm",
+        "rotations": 4,
+        "time_limit": 5,
+        "kerf": 2,
+        "cut_shared_once": True,
+    }
     async with connect() as client:
-        data = (await call(client, "nest", job | {"solver": solver, "spacing": 0, "output_files": files})).structured_content
+        data = (
+            await call(
+                client, "nest", job | {"solver": solver, "spacing": 0, "output_files": files}
+            )
+        ).structured_content
     assert data["check"]["ok"] and data["placed"] == data["total"]
-    assert any("The spacing is 2" in n for n in data["notes"]) and any("kerf offset" in n for n in data["notes"])
-    parts, lines = placed_polygons(PARTS, data)[1], unary_union(dxf_lines(tmp_path / "a.dxf")["CUT_LINES"])
+    assert any("The spacing is 2" in n for n in data["notes"]) and any(
+        "kerf offset" in n for n in data["notes"]
+    )
+    parts, lines = (
+        placed_polygons(PARTS, data)[1],
+        unary_union(dxf_lines(tmp_path / "a.dxf")["CUT_LINES"]),
+    )
     assert all(abs(p.distance(lines) - 1) < 0.02 for p in parts)
     found = layout.from_json(tmp_path / "a.json")
-    assert found and found[0].kerf == 2 and json.loads((tmp_path / "a.json").read_text())["kerf"] == 2
+    assert (
+        found and found[0].kerf == 2 and json.loads((tmp_path / "a.json").read_text())["kerf"] == 2
+    )
 
 
 async def test_path_check_finds_damage():
@@ -57,7 +82,9 @@ async def test_path_check_finds_damage():
 
 
 @pytest.mark.skipif(HAS_KERF, reason="compas_nest with kerf and grain")
-@pytest.mark.parametrize("more", [{"kerf": 2}, {"parts": [{"width": 90, "height": 60, "grain": 0}]}])
+@pytest.mark.parametrize(
+    "more", [{"kerf": 2}, {"parts": [{"width": 90, "height": 60, "grain": 0}]}]
+)
 async def test_an_older_compas_nest_is_said(more):
     async with connect() as client:
         job = {"parts": PARTS, "sheets": [{"width": 1200, "height": 800}], "units": "mm"}
@@ -66,15 +93,35 @@ async def test_an_older_compas_nest_is_said(more):
 
 @needs_kerf
 async def test_holes_too_narrow():
-    parts = [{"width": 90, "height": 60}, {"width": 100, "height": 50, "holes": [[[10, 10], [11, 10], [11, 40], [10, 40]]]}]
+    parts = [
+        {"width": 90, "height": 60},
+        {"width": 100, "height": 50, "holes": [[[10, 10], [11, 10], [11, 40], [10, 40]]]},
+    ]
     async with connect() as client:
-        data = (await call(client, "nest", {"parts": parts, "sheets": [{"width": 400, "height": 300}], "units": "mm", "time_limit": 2, "kerf": 2})).structured_content
+        data = (
+            await call(
+                client,
+                "nest",
+                {
+                    "parts": parts,
+                    "sheets": [{"width": 400, "height": 300}],
+                    "units": "mm",
+                    "time_limit": 2,
+                    "kerf": 2,
+                },
+            )
+        ).structured_content
     assert any(n.startswith("Part 2: 1 hole") for n in data["notes"]), data["notes"]
 
 
 async def test_spacing_and_shared_lines():
     async with connect() as client:
-        job = {"parts": PARTS, "sheets": [{"width": 1200, "height": 800}], "units": "mm", "cut_shared_once": True}
+        job = {
+            "parts": PARTS,
+            "sheets": [{"width": 1200, "height": 800}],
+            "units": "mm",
+            "cut_shared_once": True,
+        }
         assert "kerf" in await error(client, "nest", job | {"spacing": 5, "kerf": 2})
 
 
@@ -86,33 +133,62 @@ async def test_grain(tmp_path, solver):
         {"outline": L_SHAPE, "copies": 4, "grain": 0, "not_opposite": True},
         {"width": 90, "height": 60, "copies": 6},
     ]
-    sheets = [{"width": 1000, "height": 500, "count": 1}, {"width": 500, "height": 1000, "grain": 90}]
+    sheets = [
+        {"width": 1000, "height": 500, "count": 1},
+        {"width": 500, "height": 1000, "grain": 90},
+    ]
     async with connect() as client:
-        job = {"parts": parts, "sheets": sheets, "units": "mm", "rotations": 4, "time_limit": 4, "solver": solver, "spacing": 2, "output_files": [str(tmp_path / "a.json")]}
+        job = {
+            "parts": parts,
+            "sheets": sheets,
+            "units": "mm",
+            "rotations": 4,
+            "time_limit": 4,
+            "solver": solver,
+            "spacing": 2,
+            "output_files": [str(tmp_path / "a.json")],
+        }
         data = (await call(client, "nest", job)).structured_content
         assert data["check"]["ok"], data["check"]
         assert data["placed"] == data["total"], data["notes"]
+
         for p in data["placements"]:
             along = 0 if p["sheet"] == 1 else 90
+
             if p["part"] == 1:
                 assert abs((p["angle"] + 90 - along + 1) % 180 - 1) < 1e-3
+
             if p["part"] == 2:
                 assert abs((p["angle"] - along + 1) % 360 - 1) < 1e-3
-        # a part without a grain has only the turns of Rotations, too few for sheets of both directions; parts count from 1
-        assert "Part 3: its rotation limit" in await error(client, "nest", job | {"rotations": 1, "output_files": []})
+
+        # a part without a grain has only the turns of Rotations, too few for sheets of both
+        # directions; parts count from 1
+        assert "Part 3: its rotation limit" in await error(
+            client, "nest", job | {"rotations": 1, "output_files": []}
+        )
         # the check sees a part that lies across the grain
         saved = json.loads((tmp_path / "a.json").read_text())
         saved["parts"][0]["grain"] = 45
         (tmp_path / "b.json").write_text(json.dumps(saved))
-        wrong = (await call(client, "validate_layout", {"file": str(tmp_path / "b.json")})).structured_content
-        assert not wrong["check"]["ok"] and {p["kind"] for p in wrong["check"]["problems"]} == {"grain"}
+        wrong = (
+            await call(client, "validate_layout", {"file": str(tmp_path / "b.json")})
+        ).structured_content
+        assert not wrong["check"]["ok"] and {p["kind"] for p in wrong["check"]["problems"]} == {
+            "grain"
+        }
 
 
 @needs_kerf
 async def test_grain_of_a_file(bracket_dxf):
     async with connect() as client:
-        job = {"file": str(bracket_dxf), "sheets": [{"width": 1000, "height": 500}], "time_limit": 3, "file_options": {"grain": 90, "part_settings": [{"part": 1, "grain": 0}]}}
+        job = {
+            "file": str(bracket_dxf),
+            "sheets": [{"width": 1000, "height": 500}],
+            "time_limit": 3,
+            "file_options": {"grain": 90, "part_settings": [{"part": 1, "grain": 0}]},
+        }
         data = (await call(client, "nest", job)).structured_content
         assert data["check"]["ok"]
+
         for p in data["placements"]:
             assert abs((p["angle"] + (0 if p["part"] == 1 else 90) + 1) % 180 - 1) < 1e-3

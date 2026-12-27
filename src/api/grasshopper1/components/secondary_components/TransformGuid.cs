@@ -1,9 +1,8 @@
 using System;
 using System.Collections.Generic;
-
+using System.Linq;
 using Grasshopper.Kernel;
 using Rhino.Geometry;
-using System.Linq;
 
 namespace opennest_2
 {
@@ -17,27 +16,45 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon
         {
-            get
-            {
-                return Properties.Resources.transform_element_rhino;
-            }
+            get { return Properties.Resources.transform_element_rhino; }
         }
 
-        public TransformGuid() : base("Transform Object", "TGuid", "Adds a moved copy of a Rhino object to the document, with all of its properties. The original stays.", "Params", "OpenNest2")
-        {
-        }
+        public TransformGuid()
+            : base(
+                "Transform Object",
+                "TGuid",
+                "Adds a moved copy of a Rhino object to the document, with all of its properties. The original stays.",
+                "Params",
+                "OpenNest2"
+            ) { }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             IGH_Param geometryAsGuid = new Grasshopper.Kernel.Parameters.Param_Guid();
-            pManager.AddParameter(geometryAsGuid, "Guid", "Guid", "Referenced geometry as guid", GH_ParamAccess.item);
-            pManager.AddTransformParameter("Transform", "Transform", "Transformation to apply to the object", GH_ParamAccess.item);
-            pManager.AddBooleanParameter("Run", "Run", "True applies the transform every time the component solves: use a Button, not a Toggle", GH_ParamAccess.item);
+            pManager.AddParameter(
+                geometryAsGuid,
+                "Guid",
+                "Guid",
+                "Referenced geometry as guid",
+                GH_ParamAccess.item
+            );
+            pManager.AddTransformParameter(
+                "Transform",
+                "Transform",
+                "Transformation to apply to the object",
+                GH_ParamAccess.item
+            );
+            pManager.AddBooleanParameter(
+                "Run",
+                "Run",
+                "True applies the transform every time the component solves: use a Button, not a Toggle",
+                GH_ParamAccess.item
+            );
         }
 
-        protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
-        {
-        }
+        protected override void RegisterOutputParams(
+            GH_Component.GH_OutputParamManager pManager
+        ) { }
 
         protected override void SolveInstance(IGH_DataAccess DA)
         {
@@ -50,7 +67,7 @@ namespace opennest_2
 
             if (run)
             {
-                Rhino.RhinoDoc.ActiveDoc.Objects.Transform(guid, transform, false);//bake objects
+                Rhino.RhinoDoc.ActiveDoc.Objects.Transform(guid, transform, false); //bake objects
             }
         }
     }

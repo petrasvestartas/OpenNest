@@ -13,7 +13,10 @@ Solver = Literal["auto", "nfp", "collision", "constructive"]
 Number = Annotated[float, Field(allow_inf_nan=False)]
 Length = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 Size = Annotated[float, Field(gt=0, allow_inf_nan=False)]
-Outline = Annotated[list[Annotated[list[Number], Field(min_length=2, max_length=3)]], Field(min_length=3, max_length=20_000)]
+Outline = Annotated[
+    list[Annotated[list[Number], Field(min_length=2, max_length=3)]],
+    Field(min_length=3, max_length=20_000),
+]
 
 
 class Input(BaseModel):
@@ -23,7 +26,10 @@ class Input(BaseModel):
 class PartIn(Input):
     """One kind of part. Give exactly one shape: outline, or width and height, or diameter."""
 
-    outline: Outline | None = Field(None, description="Points [x, y] in order around the part. The last point need not repeat the first.")
+    outline: Outline | None = Field(
+        None,
+        description="Points [x, y] in order around the part. The last point need not repeat the first.",
+    )
     width: Size | None = Field(None, description="Rectangle: width.")
     height: Size | None = Field(None, description="Rectangle: height.")
     diameter: Size | None = Field(None, description="Circle: diameter. The centre is at (0, 0).")
@@ -33,7 +39,10 @@ class PartIn(Input):
     )
     copies: int = Field(1, ge=1, le=3000, description="How many of this part.")
     rotations: int | None = Field(
-        None, ge=0, le=3600, description="Limit for this part, in place of the rotations of the job: 1 = never turned, 2 = 0 and 180 degrees, 4 = quarter turns, 0 = free."
+        None,
+        ge=0,
+        le=3600,
+        description="Limit for this part, in place of the rotations of the job: 1 = never turned, 2 = 0 and 180 degrees, 4 = quarter turns, 0 = free.",
     )
     turn: Number = Field(
         0,
@@ -47,8 +56,15 @@ class PartIn(Input):
         le=360,
         description="Direction of the grain of the part in the drawing, in degrees from X, counter-clockwise. The part lies with it along the grain of the sheet. Default: no grain, the part turns as rotations allows.",
     )
-    not_opposite: bool = Field(False, description="true = the grain points the same way on every part, for patterns with a top and a bottom. Default: parts may also be turned by 180 degrees.")
-    name: str | None = Field(None, max_length=80, description="Name shown in the result. Up to 4 letters or digits, as 7 or A3, are also written on the part in the picture.")
+    not_opposite: bool = Field(
+        False,
+        description="true = the grain points the same way on every part, for patterns with a top and a bottom. Default: parts may also be turned by 180 degrees.",
+    )
+    name: str | None = Field(
+        None,
+        max_length=80,
+        description="Name shown in the result. Up to 4 letters or digits, as 7 or A3, are also written on the part in the picture.",
+    )
 
 
 class SheetIn(Input):
@@ -56,10 +72,19 @@ class SheetIn(Input):
 
     width: Size | None = None
     height: Size | None = None
-    outline: Outline | None = Field(None, description="Points [x, y] around a sheet that is not a rectangle, for example a leftover.")
-    holes: list[Outline] = Field(default_factory=list, description="Areas of the sheet that stay empty, such as defects or clamps.")
+    outline: Outline | None = Field(
+        None,
+        description="Points [x, y] around a sheet that is not a rectangle, for example a leftover.",
+    )
+    holes: list[Outline] = Field(
+        default_factory=list,
+        description="Areas of the sheet that stay empty, such as defects or clamps.",
+    )
     count: int | None = Field(
-        None, ge=0, le=200, description="How many of these sheets are available. Default: as many as the parts need. Always give the number for a leftover: 1 if there is one."
+        None,
+        ge=0,
+        le=200,
+        description="How many of these sheets are available. Default: as many as the parts need. Always give the number for a leftover: 1 if there is one.",
     )
     grain: Number = Field(
         0,
@@ -71,8 +96,12 @@ class SheetIn(Input):
 
 class PartSetting(Input):
     part: int = Field(ge=1, description="Number of the part as listed by inspect_parts.")
-    copies: int | None = Field(None, ge=0, le=3000, description="Copies of this part, 0 = leave it out.")
-    rotations: int | None = Field(None, ge=0, le=3600, description="Rotation limit of this part, as in the job.")
+    copies: int | None = Field(
+        None, ge=0, le=3000, description="Copies of this part, 0 = leave it out."
+    )
+    rotations: int | None = Field(
+        None, ge=0, le=3600, description="Rotation limit of this part, as in the job."
+    )
     turn: Number | None = Field(
         None,
         ge=-360,
@@ -85,15 +114,26 @@ class PartSetting(Input):
         le=360,
         description="Direction of the grain of the part in the drawing, in degrees from X, counter-clockwise. The part lies with it along the grain of the sheet. Default: no grain, the part turns as rotations allows.",
     )
-    not_opposite: bool | None = Field(None, description="true = the grain points the same way on every part, for patterns with a top and a bottom. Default: parts may also be turned by 180 degrees.")
+    not_opposite: bool | None = Field(
+        None,
+        description="true = the grain points the same way on every part, for patterns with a top and a bottom. Default: parts may also be turned by 180 degrees.",
+    )
 
 
 class FileOptions(Input):
     """How to read a DXF or SVG file. Everything is optional."""
 
-    units: Units | None = Field(None, description="Real unit of the drawing, when the file gives none or a wrong one.")
-    layers: list[str] | None = Field(None, description="Read parts from these layers only (SVG: id or label of the group). Default: all visible layers.")
-    sheet_layer: str | None = Field(None, description="Layer with the outlines of the sheets, if the sheets are drawn in the file.")
+    units: Units | None = Field(
+        None, description="Real unit of the drawing, when the file gives none or a wrong one."
+    )
+    layers: list[str] | None = Field(
+        None,
+        description="Read parts from these layers only (SVG: id or label of the group). Default: all visible layers.",
+    )
+    sheet_layer: str | None = Field(
+        None,
+        description="Layer with the outlines of the sheets, if the sheets are drawn in the file.",
+    )
     copies: int = Field(1, ge=1, le=3000, description="Copies of every part in the file.")
     grain: Number | None = Field(
         None,
@@ -101,13 +141,25 @@ class FileOptions(Input):
         le=360,
         description="Grain of every part in the file: direction of the grain of the part in the drawing, in degrees from X, counter-clockwise. The part lies with it along the grain of the sheet. Default: no grain, the part turns as rotations allows.",
     )
-    not_opposite: bool = Field(False, description="true = the grain points the same way on every part, for patterns with a top and a bottom. Default: parts may also be turned by 180 degrees.")
-    part_settings: list[PartSetting] = Field(default_factory=list, description="Other copies, rotations or grain for single parts.")
-    join_tolerance: Length | None = Field(
-        None, description="Ends of lines closer than this are joined, in the unit of the file. Default 0.1 mm, or 1/20000 of the drawing size without a unit."
+    not_opposite: bool = Field(
+        False,
+        description="true = the grain points the same way on every part, for patterns with a top and a bottom. Default: parts may also be turned by 180 degrees.",
     )
-    curve_tolerance: Size | None = Field(None, description="Arcs and splines become polylines no further than this from the curve, in the unit of the file. Default 0.05 mm.")
-    skip_broken: bool = Field(False, description="Leave out open or crossing outlines. By default they stop the job, so that no part is lost unnoticed.")
+    part_settings: list[PartSetting] = Field(
+        default_factory=list, description="Other copies, rotations or grain for single parts."
+    )
+    join_tolerance: Length | None = Field(
+        None,
+        description="Ends of lines closer than this are joined, in the unit of the file. Default 0.1 mm, or 1/20000 of the drawing size without a unit.",
+    )
+    curve_tolerance: Size | None = Field(
+        None,
+        description="Arcs and splines become polylines no further than this from the curve, in the unit of the file. Default 0.05 mm.",
+    )
+    skip_broken: bool = Field(
+        False,
+        description="Leave out open or crossing outlines. By default they stop the job, so that no part is lost unnoticed.",
+    )
 
 
 class PlacementOut(BaseModel):
@@ -135,8 +187,12 @@ class SheetUse(BaseModel):
     parts: int
     width: float
     height: float
-    used_percent: float = Field(description="Area of the parts, without their holes, in percent of the sheet.")
-    cut_length: float = Field(description="Length to cut on this sheet: outlines and holes, or the cutting lines with cut_shared_once. Without engraving and moves.")
+    used_percent: float = Field(
+        description="Area of the parts, without their holes, in percent of the sheet."
+    )
+    cut_length: float = Field(
+        description="Length to cut on this sheet: outlines and holes, or the cutting lines with cut_shared_once. Without engraving and moves."
+    )
     starts: int = Field(description="How often the machine starts on this sheet.")
 
 
@@ -148,7 +204,9 @@ class NotPlaced(BaseModel):
 
 
 class Problem(BaseModel):
-    kind: str = Field(description="overlap, spacing, margin, outside, rotation, grain, copies or cut_lines")
+    kind: str = Field(
+        description="overlap, spacing, margin, outside, rotation, grain, copies or cut_lines"
+    )
     sheet: int | None = None
     parts: list[int] = Field(default_factory=list)
     detail: str
@@ -177,8 +235,13 @@ class Finding(BaseModel):
     sheet: int | None = None
     x: float = Field(description="Where, on the sheet; for every copy, on the first one.")
     y: float
-    in_drawing: bool = Field(False, description="true = x and y are in the drawing of the part, of which no copy is on a sheet.")
-    amount: float = Field(description="Gap, depth or length in the unit of the job, degrees (grain) or copies (left_out).")
+    in_drawing: bool = Field(
+        False,
+        description="true = x and y are in the drawing of the part, of which no copy is on a sheet.",
+    )
+    amount: float = Field(
+        description="Gap, depth or length in the unit of the job, degrees (grain) or copies (left_out)."
+    )
 
 
 class CuttingCheck(BaseModel):
@@ -187,7 +250,9 @@ class CuttingCheck(BaseModel):
     findings: list[Finding] = Field(default_factory=list, description="At most 50.")
     finding_count: int = 0
     must_change: int = Field(0, description="Findings that have to be changed before cutting.")
-    summary: str = Field(description="Where nothing was found, and what was not looked at. No findings do not mean that all is fine.")
+    summary: str = Field(
+        description="Where nothing was found, and what was not looked at. No findings do not mean that all is fine."
+    )
 
 
 class CutResult(BaseModel):
@@ -196,7 +261,9 @@ class CutResult(BaseModel):
     length_before: float
     length_after: float
     saved_percent: float
-    starts_before: int = Field(description="How often the machine starts, one start per outline and hole.")
+    starts_before: int = Field(
+        description="How often the machine starts, one start per outline and hole."
+    )
     starts_after: int
     tolerance: float = Field(description="Lines closer than this count as one.")
 
@@ -210,11 +277,18 @@ class NestResult(BaseModel):
     sheets: list[SheetUse]
     not_placed: list[NotPlaced]
     check: Check
-    placements: list[PlacementOut] = Field(description="At most 200. A .json output file has all of them.")
+    placements: list[PlacementOut] = Field(
+        description="At most 200. A .json output file has all of them."
+    )
     placements_left_out: int = 0
     cut: CutResult | None = Field(None, description="With cut_shared_once.")
-    before_cutting: CuttingCheck | None = Field(None, description="What would go wrong when it is cut.")
-    no_label: list[str] = Field(default_factory=list, description="With labels: names or numbers of parts that have no room for one. At most 200.")
+    before_cutting: CuttingCheck | None = Field(
+        None, description="What would go wrong when it is cut."
+    )
+    no_label: list[str] = Field(
+        default_factory=list,
+        description="With labels: names or numbers of parts that have no room for one. At most 200.",
+    )
     files: list[str] = Field(default_factory=list, description="Files written.")
     seconds: float
     notes: list[str] = Field(default_factory=list)
@@ -225,15 +299,22 @@ class SolverRow(BaseModel):
     placed: int = 0
     total: int
     sheets_used: int = 0
-    used_percent: float = Field(0.0, description="Area of the parts in percent of the sheets in use.")
-    last_sheet_percent: float = Field(0.0, description="Part of the last sheet covered by the bounding box of its parts. Less means a larger rest.")
+    used_percent: float = Field(
+        0.0, description="Area of the parts in percent of the sheets in use."
+    )
+    last_sheet_percent: float = Field(
+        0.0,
+        description="Part of the last sheet covered by the bounding box of its parts. Less means a larger rest.",
+    )
     valid: bool = False
     seconds: float = 0.0
     note: str = ""
 
 
 class CompareResult(BaseModel):
-    best: str | None = Field(description="Solver of the best layout: most part area placed, then fewest sheets, then the largest rest on the last sheet.")
+    best: str | None = Field(
+        description="Solver of the best layout: most part area placed, then fewest sheets, then the largest rest on the last sheet."
+    )
     units: str
     table: list[SolverRow]
     notes: list[str] = Field(default_factory=list)
@@ -242,13 +323,17 @@ class CompareResult(BaseModel):
 class PartInfo(BaseModel):
     part: int
     name: str
-    layer: str = Field(description="Layer of the outline. Holes and marks may be on others, see layers and notes.")
+    layer: str = Field(
+        description="Layer of the outline. Holes and marks may be on others, see layers and notes."
+    )
     width: float
     height: float
     area: float
     holes: int
     points: int
-    marks: int = Field(0, description="Open curves inside the part, such as engraving. They move with it.")
+    marks: int = Field(
+        0, description="Open curves inside the part, such as engraving. They move with it."
+    )
     copies: int = 1
 
 
@@ -271,7 +356,9 @@ class InspectResult(BaseModel):
     units: str = Field(description="Unit of the lengths in this result, empty if unknown.")
     width: float
     height: float
-    layers: dict[str, int] = Field(description="Closed outlines of parts and holes on each layer of the drawing.")
+    layers: dict[str, int] = Field(
+        description="Closed outlines of parts and holes on each layer of the drawing."
+    )
     parts: list[PartInfo] = Field(description="At most 200.")
     part_count: int
     sheets: list[SheetInfo]
@@ -299,5 +386,7 @@ class ValidateResult(BaseModel):
     spacing: float
     sheet_margin: float
     check: Check
-    before_cutting: CuttingCheck | None = Field(None, description="What would go wrong when it is cut.")
+    before_cutting: CuttingCheck | None = Field(
+        None, description="What would go wrong when it is cut."
+    )
     notes: list[str] = Field(default_factory=list)

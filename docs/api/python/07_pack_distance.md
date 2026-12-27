@@ -16,9 +16,12 @@ from compas_nest import nest_geo, pack
 
 BLUE = Color.from_hex("#0072B2")
 
+
 def rect(x0, y0, w, h):
-    return Polyline([[x0, y0, 0], [x0 + w, y0, 0],
-                     [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]])
+    return Polyline(
+        [[x0, y0, 0], [x0 + w, y0, 0], [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]]
+    )
+
 
 # 1) parts (one with a hole) with several copies each
 geo = nest_geo()

@@ -24,11 +24,18 @@ struct ExplorationConfig {
     f32 large_item_ch_area_cutoff_percentile;
 };
 
-enum class ShrinkDecayKind { TimeBased, FailureBased };
+enum class ShrinkDecayKind {
+    TimeBased,
+    FailureBased
+};
+
 struct ShrinkDecayStrategy {
     ShrinkDecayKind kind;
     f32 failure_ratio; // valid iff FailureBased
-    static ShrinkDecayStrategy time_based() { return {ShrinkDecayKind::TimeBased, 0.0f}; }
+
+    static ShrinkDecayStrategy time_based() {
+        return {ShrinkDecayKind::TimeBased, 0.0f};
+    }
 };
 
 struct CompressionConfig {
@@ -51,19 +58,33 @@ struct SolverConfig {
 inline SolverConfig default_solver_config() {
     SolverConfig c;
     c.rng_seed = std::nullopt;
-    c.expl_cfg = ExplorationConfig{
-        0.001f, 9.0 * 60.0, std::nullopt, 0.25f, RelaxConfig{200, 3, 3, 0, SampleConfig{50, 25, 3}}, 0.75f};
+    c.expl_cfg = ExplorationConfig{0.001f,
+        9.0 * 60.0,
+        std::nullopt,
+        0.25f,
+        RelaxConfig{200,
+            3,
+            3,
+            0,
+            SampleConfig{50, 25, 3}},
+        0.75f};
     c.cmpr_cfg = CompressionConfig{{0.0005f, 0.00001f},
-                                   60.0,
-                                   ShrinkDecayStrategy::time_based(),
-                                   RelaxConfig{100, 5, 3, 0, SampleConfig{50, 25, 3}}};
+        60.0,
+        ShrinkDecayStrategy::time_based(),
+        RelaxConfig{100,
+            5,
+            3,
+            0,
+            SampleConfig{50, 25, 3}}};
     c.collision_config = CollisionConfig{};
     c.collision_config.quadtree_depth = 4;
     c.collision_config.cd_threshold = 16;
-    c.collision_config.part_surrogate_config = SurrogateConfig{{{{64, 0.0f}, {16, 0.8f}, {8, 0.9f}}}, 1, 0};
+    c.collision_config.part_surrogate_config =
+        SurrogateConfig{{{{64, 0.0f}, {16, 0.8f}, {8, 0.9f}}}, 1, 0};
     c.poly_simpl_tolerance = 0.001f;
     c.narrow_concavity_cutoff_ratio = std::make_pair(0.01f, 0.01f);
     c.min_part_separation = std::nullopt;
+
     return c;
 }
 

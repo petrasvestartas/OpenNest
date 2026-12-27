@@ -1,5 +1,6 @@
 #pragma once
-// The numbers of a run, in the order in which they are added: as text for people and as JSON for other programs.
+// The numbers of a run, in the order in which they are added: as text for people and as JSON for
+// other programs.
 #include <filesystem>
 #include <iosfwd>
 #include <string>

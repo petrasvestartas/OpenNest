@@ -20,9 +20,13 @@ def load():
     """How many times slower the wall clock is than the work, measured now on a loop of 0.03 s: 1 on an idle computer. A solver
     ends by the clock on the wall; how much later than its limit may grow with this factor."""
     worst = 1.0
+
     for _ in range(4):
         clock = Clock()
+
         while time.process_time() - clock.cpu < 0.03:
             pass
+
         worst = max(worst, clock.wall() / 0.03)
+
     return worst

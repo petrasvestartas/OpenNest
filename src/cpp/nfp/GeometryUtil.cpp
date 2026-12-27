@@ -1,4 +1,5 @@
 #include "GeometryUtil.h"
+#include "Constants.h"
 #include <cmath>
 #include <algorithm>
 
@@ -27,21 +28,28 @@ PolygonBounds GeometryUtil::getPolygonBounds(const std::vector<Point>& polygon) 
             xmax = polygon[i].x;
         else if (polygon[i].x < xmin)
             xmin = polygon[i].x;
+
         if (polygon[i].y > ymax)
             ymax = polygon[i].y;
         else if (polygon[i].y < ymin)
             ymin = polygon[i].y;
     }
 
-    return PolygonBounds(xmin, ymin, xmax - xmin, ymax - ymin);
+    return PolygonBounds(
+        xmin,
+        ymin,
+        xmax - xmin,
+        ymax - ymin
+    );
 }
 
 PolygonWithBounds GeometryUtil::rotatePolygon(const NFP& polygon, float angle) {
-    float rad = static_cast<float>(angle * M_PI / 180.0);
+    float rad = static_cast<float>(angle * PI / 180.0);
     float cosA = std::cos(rad);
     float sinA = std::sin(rad);
 
     PolygonWithBounds ret;
+
     for (size_t i = 0; i < polygon.Points.size(); i++) {
         double x = polygon.Points[i].x;
         double y = polygon.Points[i].y;
@@ -50,20 +58,24 @@ PolygonWithBounds GeometryUtil::rotatePolygon(const NFP& polygon, float angle) {
         ret.AddPoint(Point(x1, y1));
     }
 
-    auto bounds = getPolygonBounds(ret);
+    PolygonBounds bounds = getPolygonBounds(ret);
     ret.bx = bounds.x;
     ret.by = bounds.y;
     ret.width = bounds.width;
     ret.height = bounds.height;
+
     return ret;
 }
 
 double GeometryUtil::polygonArea(const NFP& polygon) {
     double area = 0;
     int n = static_cast<int>(polygon.Points.size());
+
     for (int i = 0, j = n - 1; i < n; j = i++) {
-        area += (polygon.Points[j].x + polygon.Points[i].x) * (polygon.Points[j].y - polygon.Points[i].y);
+        area += (polygon.Points[j].x + polygon.Points[i].x) *
+                (polygon.Points[j].y - polygon.Points[i].y);
     }
+
     return 0.5 * area;
 }
 
@@ -75,6 +87,7 @@ std::optional<bool> GeometryUtil::pointInPolygon(const Point& point, const NFP& 
     bool inside = false;
 
     int n = static_cast<int>(polygon.Points.size());
+
     for (int i = 0, j = n - 1; i < n; j = i++) {
         double xi = polygon.Points[i].x;
         double yi = polygon.Points[i].y;
@@ -93,8 +106,11 @@ std::optional<bool> GeometryUtil::pointInPolygon(const Point& point, const NFP& 
             continue; // ignore very small lines
         }
 
-        bool intersects = ((yi > point.y) != (yj > point.y)) && (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi);
-        if (intersects) inside = !inside;
+        bool intersects = ((yi > point.y) != (yj > point.y)) &&
+                          (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi);
+
+        if (intersects)
+            inside = !inside;
     }
 
     return inside;
@@ -107,6 +123,7 @@ bool GeometryUtil::_onSegment(const Point& A, const Point& B, const Point& p) {
             p.y > std::min(B.y, A.y)) {
             return true;
         }
+
         return false;
     }
 
@@ -116,30 +133,36 @@ bool GeometryUtil::_onSegment(const Point& A, const Point& B, const Point& p) {
             p.x > std::min(B.x, A.x)) {
             return true;
         }
+
         return false;
     }
 
     // range check
-    if ((p.x < A.x && p.x < B.x) || (p.x > A.x && p.x > B.x) || (p.y < A.y && p.y < B.y) || (p.y > A.y && p.y > B.y)) {
+    if ((p.x < A.x && p.x < B.x) || (p.x > A.x && p.x > B.x) || (p.y < A.y && p.y < B.y) ||
+        (p.y > A.y && p.y > B.y)) {
         return false;
     }
 
     // exclude end points
-    if ((_almostEqual(p.x, A.x) && _almostEqual(p.y, A.y)) || (_almostEqual(p.x, B.x) && _almostEqual(p.y, B.y))) {
+    if ((_almostEqual(p.x, A.x) && _almostEqual(p.y, A.y)) ||
+        (_almostEqual(p.x, B.x) && _almostEqual(p.y, B.y))) {
         return false;
     }
 
     double cross = (p.y - A.y) * (B.x - A.x) - (p.x - A.x) * (B.y - A.y);
+
     if (std::fabs(cross) > TOL) {
         return false;
     }
 
     double dot = (p.x - A.x) * (B.x - A.x) + (p.y - A.y) * (B.y - A.y);
+
     if (dot < 0 || _almostEqual(dot, 0)) {
         return false;
     }
 
     double len2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y);
+
     if (dot > len2 || _almostEqual(dot, len2)) {
         return false;
     }

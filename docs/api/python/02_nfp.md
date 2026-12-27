@@ -20,9 +20,12 @@ from compas_nest import nest_geo, nest_sheets, opennest
 BLACK = Color.from_hex("#000000")
 BLUE = Color.from_hex("#0072B2")
 
+
 def rect(x0, y0, w, h):
-    return Polyline([[x0, y0, 0], [x0 + w, y0, 0],
-                     [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]])
+    return Polyline(
+        [[x0, y0, 0], [x0 + w, y0, 0], [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]]
+    )
+
 
 # 1) a richer mix of parts (one with a hole, triangles, an L) + a sheet with a hole
 geo = nest_geo()
@@ -30,8 +33,10 @@ geo.add_part(rect(0, 0, 30, 12), copies=4)
 geo.add_part(rect(0, 0, 20, 20), holes=[rect(6, 6, 8, 8)], copies=3)
 geo.add_part(rect(0, 0, 40, 8), copies=3)
 geo.add_part(Polyline([[0, 0, 0], [24, 0, 0], [0, 24, 0], [0, 0, 0]]), copies=5)
-geo.add_part(Polyline([[0, 0, 0], [24, 0, 0], [24, 8, 0], [8, 8, 0],
-                       [8, 24, 0], [0, 24, 0], [0, 0, 0]]), copies=2)
+geo.add_part(
+    Polyline([[0, 0, 0], [24, 0, 0], [24, 8, 0], [8, 8, 0], [8, 24, 0], [0, 24, 0], [0, 0, 0]]),
+    copies=2,
+)
 
 sheets = nest_sheets()
 sheets.add_sheet(rect(0, 0, 150, 150), holes=[rect(60, 60, 20, 20)])

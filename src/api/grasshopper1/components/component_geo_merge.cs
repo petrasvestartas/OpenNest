@@ -1,10 +1,10 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
 using Grasshopper.Kernel.Types;
 using Rhino.Geometry;
-using System;
-using System.Collections.Generic;
-using System.Drawing;
 
 namespace opennest_2
 {
@@ -16,20 +16,34 @@ namespace opennest_2
         }
 
         public component_geo_merge()
-          : base("Merge", "Merge",
-            "Combines two or more OpenNest Geometry streams into one. Zoom in and use + to add inputs.",
-             "Params", "OpenNest2")
-        {
-        }
+            : base(
+                "Merge",
+                "Merge",
+                "Combines two or more OpenNest Geometry streams into one. Zoom in and use + to add inputs.",
+                "Params",
+                "OpenNest2"
+            ) { }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddGenericParameter("Geometry", "G", "OpenNest Geometry.", GH_ParamAccess.list);
-            pManager.AddGenericParameter("Geometry", "G", "OpenNest Geometry.", GH_ParamAccess.list);
+            pManager.AddGenericParameter(
+                "Geometry",
+                "G",
+                "OpenNest Geometry.",
+                GH_ParamAccess.list
+            );
+            pManager.AddGenericParameter(
+                "Geometry",
+                "G",
+                "OpenNest Geometry.",
+                GH_ParamAccess.list
+            );
         }
 
-        // Definitions saved by older versions get the input access registered above, see SavedInputs.
-        public override bool Read(GH_IO.Serialization.GH_IReader reader) => SavedInputs.Read(this, reader, base.Read);
+        // Definitions saved by older versions get the input access registered above, see
+        // SavedInputs.
+        public override bool Read(GH_IO.Serialization.GH_IReader reader) =>
+            SavedInputs.Read(this, reader, base.Read);
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
@@ -42,9 +56,11 @@ namespace opennest_2
 
             for (int i = 0; i < this.Params.Input.Count; i++)
             {
-                List<nest_rhino_lib.nest_geo> nest_geo_list_temp = new List<nest_rhino_lib.nest_geo>();
+                List<nest_rhino_lib.nest_geo> nest_geo_list_temp =
+                    new List<nest_rhino_lib.nest_geo>();
                 DA.GetDataList(i, nest_geo_list_temp);
-                foreach (var geo in nest_geo_list_temp)
+
+                foreach (nest_rhino_lib.nest_geo geo in nest_geo_list_temp)
                 {
                     if (geo != null)
                         nest_geo_list.Add(geo);

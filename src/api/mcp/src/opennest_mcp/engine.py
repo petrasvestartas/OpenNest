@@ -27,7 +27,9 @@ from .job import turned
 from .models import CuttingCheck
 from .models import Finding
 
-TIDY_KINDS_PER_SECOND = 10  # with more kinds than this, the search needs the whole time to place the parts at all
+TIDY_KINDS_PER_SECOND = (
+    10  # with more kinds than this, the search needs the whole time to place the parts at all
+)
 STRICT_NEEDS_UPDATE = (
     f"Strict order needs a newer compas_nest than the installed {version('compas_nest')}: update it, "
     "or use input_order loose, where a later part may still fill a gap on an earlier sheet."
@@ -47,13 +49,16 @@ def order_name(input_order: bool | str) -> str:
 def sheets_follow_order(placed: list[Placed]) -> bool:
     """No part is on an earlier sheet than a part before it."""
     sheets = [p.sheet for p in sorted(placed, key=lambda p: (p.part, p.sheet))]
+
     return sheets == sorted(sheets)
 
 
 def why_not(solver: str, job: Job, input_order: str = "off") -> str | None:
     """Why a solver cannot take this job, or None."""
+
     if solver == "collision" and input_order != "off":
         return "the collision solver does not keep the input order"
+
     return None
 
 
@@ -80,8 +85,11 @@ async def solve(
         "input_order": input_order,
         "seed": seed,
         "use_holes": use_holes,
-        "tidy": solver != "nfp" or len(job.parts) <= TIDY_KINDS_PER_SECOND * seconds,  # nfp takes time from its search for it
+        "tidy": solver != "nfp"
+        or len(job.parts)
+        <= TIDY_KINDS_PER_SECOND * seconds,  # nfp takes time from its search for it
     }
+
     return await _run(job, data, seconds, threads, progress)
 
 
@@ -96,12 +104,15 @@ async def cut_lines(job: Job, placed: list[Placed], tolerance: float | None) -> 
     found = cutting.rings(job, placed)
     data = {
         "solver": "cut_lines",
-        "rings": [[[(x * scale, y * scale) for x, y in r] for r in here] for here in found.values()],
+        "rings": [
+            [[(x * scale, y * scale) for x, y in r] for r in here] for here in found.values()
+        ],
         "tolerance": tolerance * scale if tolerance else None,
         "kerf": job.kerf * scale,
     }
     async with _one_at_a_time:
         answer = await _process(json.dumps(data), 60.0, 1, None)
+
     if "error" in answer:
         raise JobError(f"No cutting lines: {answer['error']}. Nest without cut_shared_once.")
 
@@ -109,6 +120,7 @@ async def cut_lines(job: Job, placed: list[Placed], tolerance: float | None) -> 
         return [[(x / scale, y / scale) for x, y in line] for line in lines]
 
     cut = cutting.CutLines()
+
     for sheet, one in zip(found, answer["sheets"], strict=True):
         before, after, starts, used = one["report"]
         cut.lines[sheet], cut.shared[sheet] = back(one["lines"]), back(one["shared"])
@@ -116,6 +128,7 @@ async def cut_lines(job: Job, placed: list[Placed], tolerance: float | None) -> 
         cut.length_after += after / scale
         cut.starts_before += starts
         cut.tolerance = max(cut.tolerance, used / scale)
+
     return cut
 
 
@@ -130,48 +143,93 @@ async def label(job: Job, placed: list[Placed], kind: str) -> labels.Labels:
     middle = math.sqrt(statistics.median(job.parts[p.part].polygon().area for p in placed)) * scale
     data = {
         "solver": "labels",
-        "shown_height": 0.2 * middle,  # to be read on a picture of the whole sheet; parts with less room get a smaller text
-        "parts": [{"outline": ring(p.outline), "holes": [ring(h) for h in p.holes], "marks": [ring(m) for m in p.marks]} for p in job.parts],
-        "placements": [(p.part, p.sheet, p.x * scale, p.y * scale, math.radians(p.angle), text) for p, text in zip(placed, texts, strict=True)],
+        "shown_height": 0.2
+        * middle,  # to be read on a picture of the whole sheet; parts with less room get a smaller text
+        "parts": [
+            {
+                "outline": ring(p.outline),
+                "holes": [ring(h) for h in p.holes],
+                "marks": [ring(m) for m in p.marks],
+            }
+            for p in job.parts
+        ],
+        "placements": [
+            (p.part, p.sheet, p.x * scale, p.y * scale, math.radians(p.angle), text)
+            for p, text in zip(placed, texts, strict=True)
+        ],
     }
     async with _one_at_a_time:
         answer = await _process(json.dumps(data), 60.0, 1, None)
+
     if "error" in answer:
         raise JobError(f"No labels: {answer['error']}. Nest with labels none.")
+
     out = labels.Labels(unknown=answer["unknown"])
+
     for found, wanted in ((answer["labels"], out.placed), (answer["shown"], out.shown)):
         for i, x, y, angle, height, strokes in found:
             p = placed[i]
             lines = [[(u / scale, v / scale) for u, v in line] for line in strokes]
-            wanted.append(labels.Label(p.part, p.copy, p.sheet, texts[i], x / scale, y / scale, math.degrees(angle) % 360.0, height / scale, lines))
+            wanted.append(
+                labels.Label(
+                    p.part,
+                    p.copy,
+                    p.sheet,
+                    texts[i],
+                    x / scale,
+                    y / scale,
+                    math.degrees(angle) % 360.0,
+                    height / scale,
+                    lines,
+                )
+            )
+
     done = {i for i, *_ in answer["labels"]}
     out.no_room = [text for i, text in enumerate(texts) if i not in done and text.strip()]
+
     return out
 
 
-async def check_cuts(job: Job, placed: list[Placed], cut: cutting.CutLines | None = None) -> CuttingCheck | None:
+async def check_cuts(
+    job: Job, placed: list[Placed], cut: cutting.CutLines | None = None
+) -> CuttingCheck | None:
     """What would go wrong when the layout is cut, from the core. None with a compas_nest that does not have it."""
     counts = [sum(p.part == i for p in placed) for i in range(len(job.parts))]
     # the unit of the job, so that the sentences have it too
     data = {
         "solver": "check_cuts",
         "kerf": job.kerf,
-        "names": [str(i) if p.name in ("", f"part {i}") else p.name for i, p in enumerate(job.parts, 1)],
+        "names": [
+            str(i) if p.name in ("", f"part {i}") else p.name for i, p in enumerate(job.parts, 1)
+        ],
         "parts": [
-            {"outline": p.outline, "holes": p.holes, "marks": p.marks, "copies": max(p.copies, n), "grain": p.grain, "not_opposite": p.not_opposite}
+            {
+                "outline": p.outline,
+                "holes": p.holes,
+                "marks": p.marks,
+                "copies": max(p.copies, n),
+                "grain": p.grain,
+                "not_opposite": p.not_opposite,
+            }
             for p, n in zip(job.parts, counts, strict=True)
         ],
         "sheets": [{"outline": s.outline, "holes": s.holes, "grain": s.grain} for s in job.sheets],
         "placements": [(p.part, p.sheet, p.x, p.y, math.radians(p.angle)) for p in placed],
-        "lines": [(sheet, line) for sheet, lines in cut.lines.items() for line in lines] if cut else [],
+        "lines": [(sheet, line) for sheet, lines in cut.lines.items() for line in lines]
+        if cut
+        else [],
     }
     async with _one_at_a_time:
         answer = await _process(json.dumps(data), 60.0, 1, None)
+
     if "error" in answer:
         raise JobError(f"The check before cutting failed: {answer['error']}.")
+
     if answer["findings"] is None:
         return None
+
     numbers: dict[int, list[int]] = {}
+
     for p in placed:
         numbers.setdefault(p.part, []).append(p.copy + 1)
 
@@ -198,7 +256,13 @@ async def check_cuts(job: Job, placed: list[Placed], cut: cutting.CutLines | Non
         )
         for f in answer["findings"]
     ]
-    return CuttingCheck(findings=out[:MAX_FINDINGS], finding_count=len(out), must_change=sum(f.must_change for f in out), summary=answer["summary"])
+
+    return CuttingCheck(
+        findings=out[:MAX_FINDINGS],
+        finding_count=len(out),
+        must_change=sum(f.must_change for f in out),
+        summary=answer["summary"],
+    )
 
 
 def _from_one(text: str) -> str:
@@ -206,7 +270,9 @@ def _from_one(text: str) -> str:
     return re.sub(r"(?<=\b[Pp]art )\d+", lambda m: str(int(m[0]) + 1), text)
 
 
-async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, progress: Progress | None) -> list[Placed]:
+async def _run(
+    job: Job, data: dict[str, Any], seconds: float, threads: int, progress: Progress | None
+) -> list[Placed]:
     # Engines get millimetres, and parts with their corner at (0, 0), whatever the drawing uses
     scale = MM_PER_UNIT.get(job.units, 1.0)
     outlines = [turned(p.outline, p.turn) for p in job.parts]
@@ -231,37 +297,58 @@ async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, pro
     ]
     given = sum(not s.added for s in job.sheets)
     used = [i for i, s in enumerate(job.sheets[:given]) if not s.too_small]
-    data["sheets"] = [sheet(job.sheets[i]) | {"count": 0 if job.sheets[i].as_needed else 1} for i in used]
+    data["sheets"] = [
+        sheet(job.sheets[i]) | {"count": 0 if job.sheets[i].as_needed else 1} for i in used
+    ]
+
     for key in ("spacing", "margin", "gap", "max_width", "kerf"):
         if data.get(key) is not None:
             data[key] *= scale
 
     async with _one_at_a_time:
         answer = await _process(json.dumps(data), seconds, threads, progress)
+
     if "error" in answer:
         text = _from_one(answer["error"]).rstrip(".")
+
         if answer.get("expected"):
             raise JobError(f"The solver cannot use this input: {text}.")
+
         raise JobError(f"The solver failed: {text}. Try another solver.")
 
-    job.notes.extend(note for note in map(_from_one, answer.get("notes", [])) if note not in job.notes)
+    job.notes.extend(
+        note for note in map(_from_one, answer.get("notes", [])) if note not in job.notes
+    )
     placed: list[Placed] = []
     copies: dict[int, int] = {}
+
     for part, sheet_index, tx, ty, angle in answer["placements"]:
         copy = copies.get(part, 0)
         copies[part] = copy + 1
+
         if sheet_index < 0:
             continue
-        sheet_index = used[sheet_index] if sheet_index < len(used) else given + sheet_index - len(used)
+
+        sheet_index = (
+            used[sheet_index] if sheet_index < len(used) else given + sheet_index - len(used)
+        )
         c, s = math.cos(angle), math.sin(angle)
         cx, cy = corners[part]
         x, y = tx / scale - (c * cx - s * cy), ty / scale - (s * cx + c * cy)
-        placed.append(Placed(part, copy, sheet_index, x, y, (math.degrees(angle) + job.parts[part].turn) % 360.0))
+        placed.append(
+            Placed(
+                part, copy, sheet_index, x, y, (math.degrees(angle) + job.parts[part].turn) % 360.0
+            )
+        )
+
     job.add_sheets(max((p.sheet for p in placed), default=-1) + 1)
+
     return placed
 
 
-async def _process(line: str, seconds: float, threads: int, progress: Progress | None) -> dict[str, Any]:
+async def _process(
+    line: str, seconds: float, threads: int, progress: Progress | None
+) -> dict[str, Any]:
     env = os.environ | {
         "NFP_THREADS": str(threads),
         "NP_WORKERS": str(threads),
@@ -274,7 +361,14 @@ async def _process(line: str, seconds: float, threads: int, progress: Progress |
     # -P: do not import from the current folder, which may be anybody's
     command = [sys.executable, "-P", "-m", "opennest_mcp.worker"]
     flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
-    process = await anyio.open_process(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, **flags)
+    process = await anyio.open_process(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        **flags,
+    )
     assert process.stdin and process.stdout and process.stderr
     out, tail = bytearray(), bytearray()
 
@@ -285,37 +379,50 @@ async def _process(line: str, seconds: float, threads: int, progress: Progress |
 
     async def watch() -> None:
         started = anyio.current_time()
+
         while True:
             await anyio.sleep(1.0)
             passed = anyio.current_time() - started
+
             if progress:
                 await progress(min(passed, seconds), seconds)
+
             if passed > seconds + 5.0:
                 break
+
         await process.stdin.send(b"cancel\n")  # the engine is late: ask for the best layout so far
 
     timed_out = False
+
     try:
         with anyio.move_on_after(seconds + GRACE) as scope:
             async with anyio.create_task_group() as tasks:
                 tasks.start_soon(read_errors, process.stderr)
                 tasks.start_soon(watch)
+
                 try:
                     await process.stdin.send(line.encode() + b"\n")
                     async for chunk in process.stdout:
                         out.extend(chunk)
                 except (anyio.BrokenResourceError, anyio.ClosedResourceError):
                     pass  # it has ended early, see below
+
                 tasks.cancel_scope.cancel()
+
         timed_out = scope.cancelled_caught
     finally:
         with anyio.CancelScope(shield=True):
             if process.returncode is None:
                 process.kill()
+
             code = await process.wait()
             await process.aclose()
+
     if timed_out:
-        raise JobError(f"The solver did not stop within {seconds + GRACE:.0f} seconds and was ended. Use fewer or simpler parts, or another solver.")
+        raise JobError(
+            f"The solver did not stop within {seconds + GRACE:.0f} seconds and was ended. Use fewer or simpler parts, or another solver."
+        )
+
     try:
         return json.loads(out)
     except ValueError:

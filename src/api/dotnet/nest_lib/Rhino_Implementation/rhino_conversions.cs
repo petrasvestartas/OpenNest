@@ -1,7 +1,7 @@
-using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Rhino.Geometry;
 
 namespace nest_lib
 {
@@ -33,7 +33,9 @@ namespace nest_lib
 
         public static double FastDistance(Point3d p1, Point3d p2)
         {
-            return (p2.X - p1.X) * (p2.X - p1.X) + (p2.Y - p1.Y) * (p2.Y - p1.Y) + (p2.Z - p1.Z) * (p2.Z - p1.Z);
+            return (p2.X - p1.X) * (p2.X - p1.X)
+                + (p2.Y - p1.Y) * (p2.Y - p1.Y)
+                + (p2.Z - p1.Z) * (p2.Z - p1.Z);
         }
 
         public static Polyline[] BrepLoops(Brep B)
@@ -56,7 +58,12 @@ namespace nest_lib
                 Array.Sort(len, polylines);
 
                 int n = polylines.Length - 1;
-                if (polylines[n].IsValid && polylines[n].Count > 2 && FastDistance(polylines[n][0], polylines[n][polylines[n].Count - 1]) < 0.01)
+
+                if (
+                    polylines[n].IsValid
+                    && polylines[n].Count > 2
+                    && FastDistance(polylines[n][0], polylines[n][polylines[n].Count - 1]) < 0.01
+                )
                 {
                     return polylines;
                 }
@@ -70,6 +77,7 @@ namespace nest_lib
                 Mesh[] meshes = Mesh.CreateFromBrep(B);
 
                 Mesh mesh = new Mesh();
+
                 foreach (Mesh m in meshes)
                     mesh.Append(m);
 
@@ -81,6 +89,7 @@ namespace nest_lib
                 {
                     len[i] = polylines[i].Length;
                 }
+
                 Array.Sort(len, polylines);
 
                 return new Polyline[] { polylines[polylines.Length - 1] };
@@ -97,6 +106,7 @@ namespace nest_lib
             {
                 len[i] = polylines[i].Length;
             }
+
             Array.Sort(len, polylines);
 
             return new Polyline[] { polylines[polylines.Length - 1] };
@@ -136,7 +146,12 @@ namespace nest_lib
                 Point3d point3d = p[num];
                 Point3d point3d1 = p[item1];
                 Point3d item2 = p[i];
-                vector3d = vector3d + Vector3d.CrossProduct(new Vector3d(item2 - point3d), new Vector3d(point3d1 - item2));
+                vector3d =
+                    vector3d
+                    + Vector3d.CrossProduct(
+                        new Vector3d(item2 - point3d),
+                        new Vector3d(point3d1 - item2)
+                    );
             }
 
             if (vector3d.X == 0 & vector3d.Y == 0 & vector3d.Z == 0)
@@ -175,7 +190,10 @@ namespace nest_lib
             return new Tuple<Polyline, Plane>(projectedPolyline, plane);
         }
 
-        public static List<Polyline> ToPolylines(this IEnumerable<Curve> nurbsCurves, bool collapseShortSegments = true)
+        public static List<Polyline> ToPolylines(
+            this IEnumerable<Curve> nurbsCurves,
+            bool collapseShortSegments = true
+        )
         {
             List<Polyline> p = new List<Polyline>(nurbsCurves.Count());
 
@@ -190,9 +208,12 @@ namespace nest_lib
 
         public static Polyline ToPolyline(this Curve curve, bool collapseShortSegments = true)
         {
-            if (curve == null || !curve.TryGetPolyline(out Polyline polyline)) return null;
+            if (curve == null || !curve.TryGetPolyline(out Polyline polyline))
+                return null;
+
             if (collapseShortSegments)
                 polyline.CollapseShortSegments(nest_rhino_lib.outline_input.tolerance());
+
             return polyline;
         }
 
@@ -212,10 +233,14 @@ namespace nest_lib
         {
             Polyline newPolyline = new Polyline(polyline);
             newPolyline.Transform(transform);
+
             return newPolyline;
         }
 
-        public static Polyline[] TransformPolylines(this List<Polyline> polylines, Transform[] transform)
+        public static Polyline[] TransformPolylines(
+            this List<Polyline> polylines,
+            Transform[] transform
+        )
         {
             Polyline[] polylinesNew = new Polyline[polylines.Count];
 
@@ -227,7 +252,10 @@ namespace nest_lib
             return polylinesNew;
         }
 
-        public static Polyline[] TransformPolylines(this Polyline[] polylines, Transform[] transform)
+        public static Polyline[] TransformPolylines(
+            this Polyline[] polylines,
+            Transform[] transform
+        )
         {
             Polyline[] polylinesNew = new Polyline[polylines.Length];
 

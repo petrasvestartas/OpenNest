@@ -88,7 +88,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release      # Windows: -A x64 instead; M
 cmake --build build --config Release
 ```
 
-One alone: its folder has a README with the commands. The libraries hold their C++ runtime, so that they load in Rhino without another installation.
+One alone: `cmake -S src/cpp/nfp -B build/nfp`, then build it the same way. The libraries hold their C++ runtime, so that they load in Rhino without another installation.
 
 | Library | Folder | C functions |
 |---|---|---|
@@ -162,7 +162,8 @@ A commit with `[skip ci]` in its message publishes nothing.
   the command are the same Rhino 8 build in all four; Grasshopper 2 is only in the two for Rhino 9.
 - **`rh8_0-win` has two folders,** `net48/` and `net7.0/`, because Rhino 8 on Windows runs on .NET Framework or on .NET. Its root must have no `.rhp` or
   `.gha`: with one, Rhino ignores the folders ([RH-76604](https://mcneel.myjetbrains.com/youtrack/issue/RH-76604)). The other packages are flat.
-- **Ids in the manifest** are written by hand. Grasshopper's [Package Restore](https://developer.rhino3d.com/guides/yak/package-restore-in-grasshopper/)
+- **Manifests** (`grasshopper_plugin/*/manifest.yml`): ASCII only, and `version:` with a number only once, because the release replaces every such place.
+- **Ids in the manifest** are written by hand under `keywords:`. Grasshopper's [Package Restore](https://developer.rhino3d.com/guides/yak/package-restore-in-grasshopper/)
   finds the package only by them.
 - **Check before the push to Yak:** the step "Verify Yak package contents" opens every package and compares files, frameworks and ids. Up to 2.93 a package
   without the `net48/` folder went out, and many users of Rhino 8 saw no components.
@@ -196,28 +197,26 @@ red when a step is more than two days behind: `python tools/check_chain.py`.
 `.github/workflows/docs.yml` builds the website with MkDocs on every push to `main` that touches `docs/` or `mkdocs.yml`, and writes it to `gh-pages`.
 Preview: `pip install mkdocs-material`, then `mkdocs serve`.
 
-Pictures, example pages, downloads and the interactive examples are made by scripts: [tools/docs](tools/docs/README.md).
+Pictures, example pages, downloads and the interactive examples are made by scripts: [tools](tools/README.md).
 
 ## 10. Contributing
 
-1. Work on a feature/fix **branch** (or a fork).
-2. Open a **pull request** using `.github/PULL_REQUEST_TEMPLATE.md`: builds locally (native engines from source + the `.gha`), tested in Rhino with real geometry, docs updated if behavior/inputs/options changed, and no prebuilt binaries committed (CI builds from source).
-3. File **issues** with the templates in `.github/ISSUE_TEMPLATE/` (attach a `.gh`/`.ghx` or `.3dm` for bugs).
-
-> **Note**
->
-> Don't commit built binaries — CI builds everything from source and publishes on merge to `main`.
+One topic per pull request, tests run, tried in Rhino, docs updated when behaviour changes, no built binaries. For a bug attach the `.gh`,
+`.ghx` or `.3dm` file. Code or an idea from elsewhere: name the source in the file and in [CREDITS.md](CREDITS.md), and keep the
+notices that are there.
 
 ### Style of the code
 
-The style follows [COMPAS](https://github.com/compas-dev/compas_framework/tree/c3-upgrade). Tools do the formatting:
+The style follows [COMPAS](https://github.com/compas-dev/compas_framework/tree/c3-upgrade). `python tools/format_code.py`
+formats everything: C++ with `.clang-format`, C# with CSharpier, Python with Ruff. What the tools do not do:
 
-| | Tool | Command |
-| --- | --- | --- |
-| C++ | `.clang-format` | `git clang-format` |
-| C# | `.editorconfig` | `dotnet format whitespace` |
-| Python | `ruff.toml` | `ruff format`, `ruff check` |
-
+- **Lines** have at most 100 columns. More than three arguments: one per line. The body of `if` and `for` has its own line.
+- **Blank lines** separate setup, every loop or branch, and the return.
+- **One variable per line**, also in classes, with its comment on the right.
+- **Types are written out.** `auto` only for iterators, lambdas and pairs taken apart; no `var` in C#.
+- **`if` and `else`** instead of `? :` for a returned value. A lambda only when it is shorter than a function.
+- **Text output** goes through `std::cout` and `std::cerr`, not `printf`.
+- **No chains.** An intermediate result gets a name when the line would be too long.
 - **Simple first.** The simplest code that does all that is needed. No options, layers or hooks for later, no dead code.
 - **Functions** have one task and fit on a screen. A block that needs a heading becomes a function with that name. Return early.
 - **Files** have one subject, named in their first lines.

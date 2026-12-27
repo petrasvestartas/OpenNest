@@ -7,11 +7,16 @@
 struct Tag {
     std::string name;
     std::map<std::string, std::string> attributes;
-    bool opens = true, closes = false; // <g> opens, </g> closes, <path/> does both
+    bool opens = true; // <g> opens, </g> closes, <path/> does both
+    bool closes = false;
 
     std::string text(const std::string& attribute) const {
         const auto entry = attributes.find(attribute);
-        return entry == attributes.end() ? "" : entry->second;
+
+        if (entry == attributes.end())
+            return "";
+
+        return entry->second;
     }
 };
 

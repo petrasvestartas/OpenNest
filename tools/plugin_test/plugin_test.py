@@ -22,8 +22,22 @@ build = [net, "build", "-c", "Release", "-m:1", "-nodeReuse:false", "-p:UseShare
 output([*build, HERE / "plugin_test.csproj", f"-p:NfpNest={libraries[0]}"])
 folder = HERE / "bin" / "Release" / "net8.0"
 shutil.copy(HERE / "forms" / "bin" / "Release" / "net8.0" / "System.Windows.Forms.dll", folder)
+
 for library in libraries:
     shutil.copy(library, folder / "plugin")
-output([os.environ.get("CC") or "cc", "-shared", "-fPIC", HERE / "rhino_stub.c", "-o", folder / "rhcommon_c.so", "-lm"])
-run = subprocess.run([net, str(folder / "plugin_test.dll"), *sys.argv[4:]], cwd=HERE.parent.parent, timeout=600)
+
+output(
+    [
+        os.environ.get("CC") or "cc",
+        "-shared",
+        "-fPIC",
+        HERE / "rhino_stub.c",
+        "-o",
+        folder / "rhcommon_c.so",
+        "-lm",
+    ]
+)
+run = subprocess.run(
+    [net, str(folder / "plugin_test.dll"), *sys.argv[4:]], cwd=HERE.parent.parent, timeout=600
+)
 sys.exit(run.returncode)

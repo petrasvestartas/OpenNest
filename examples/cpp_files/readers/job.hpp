@@ -1,6 +1,6 @@
 #pragma once
-// What every reader returns, and what a program with points in its source fills in itself: parts and sheets in the
-// types of opennest.hpp, nothing that belongs to a file format.
+// What every reader returns, and what a program with points in its source fills in itself: parts
+// and sheets in the types of opennest.hpp, nothing that belongs to a file format.
 #include "shapes.hpp"
 
 #include <filesystem>
@@ -15,17 +15,21 @@ struct Part {
 
 struct Job {
     std::vector<Part> parts;
-    std::vector<Polygon> sheets;      // outlines with holes. Two sheets may lie in the same place
-    double spacing = 0, margin = -1;  // a margin of -1 is as large as the spacing
-    std::string units = "units";      // of all lengths, when the file names them. Nothing is converted
-    double tolerance = 0;             // largest distance between a curve and its points, 0 = the file has only points
+    std::vector<Polygon> sheets; // outlines with holes. Two sheets may lie in the same place
+    double spacing = 0;          // a margin of -1 is as large as the spacing
+    double margin = -1;
+    std::string units = "units"; // of all lengths, when the file names them. Nothing is converted
+    double tolerance =
+        0; // largest distance between a curve and its points, 0 = the file has only points
     std::vector<std::string> remarks; // what was left out or changed. One sentence each
 };
 
 struct ReadOptions {
-    double tolerance = 0;              // for curves, in units of the file. 0 = 1/100000 of the size of the drawing
-    double gap = 0;                    // ends of lines that are not farther apart are joined
-    std::string sheet_layer = "sheet"; // shapes on this layer (DXF) or in this group (SVG) are sheets
+    double tolerance =
+        0;          // for curves, in units of the file. 0 = 1/100000 of the size of the drawing
+    double gap = 0; // ends of lines that are not farther apart are joined
+    std::string sheet_layer =
+        "sheet"; // shapes on this layer (DXF) or in this group (SVG) are sheets
 
     bool is_sheet_layer(const std::string& layer) const; // capital and small letters are the same
 };

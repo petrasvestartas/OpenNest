@@ -30,8 +30,13 @@ public:
     int PlacedPartsCount = 0;
     int Iterations = 0;
 
-    SheetPlacement Current() const { return current; }
-    bool HasCurrent() const { return hasCurrent; }
+    SheetPlacement Current() const {
+        return current;
+    }
+
+    bool HasCurrent() const {
+        return hasCurrent;
+    }
 
     void StartNest();
     void init();
@@ -49,10 +54,15 @@ public:
     //   (used for time-budget / cooperative cancel). stagnationGens (optional, >0): a seed stops
     //   once its best fitness has not improved for that many iterations AND all parts are placed.
     static NestingContext RunParallelSeeds(
-        const std::vector<std::shared_ptr<NFP>>& polygons, const std::vector<std::shared_ptr<NFP>>& sheets,
-        const NestConfig& baseConfig, int numSeeds, int iterationsPerSeed,
+        const std::vector<std::shared_ptr<NFP>>& polygons,
+        const std::vector<std::shared_ptr<NFP>>& sheets,
+        const NestConfig& baseConfig,
+        int numSeeds,
+        int iterationsPerSeed,
         std::function<void(int seed, int iter, const NestingContext&)> progressCallback = nullptr,
-        std::function<bool()> shouldStop = nullptr, int stagnationGens = 0);
+        std::function<bool()> shouldStop = nullptr,
+        int stagnationGens = 0
+    );
 
     NestConfig config; // per-context config (different seed for multi-seed)
     NestingEngine Nest;

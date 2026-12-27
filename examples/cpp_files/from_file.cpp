@@ -2,7 +2,8 @@
 //
 //     from_file parts.dxf --width 1000 --height 600 --spacing 5
 //
-// Sheets are the shapes on the layer "sheet" of the file, or rectangles of the given size. See README.md.
+// Sheets are the shapes on the layer "sheet" of the file, or rectangles of the given size. See
+// README.md.
 #include "arguments.hpp"
 #include "job.hpp"
 #include "report.hpp"
@@ -31,34 +32,90 @@ const char* const usage =
     "  --out FOLDER           where the results go, default: the present folder\n";
 
 opennest::solver solver_named(const std::string& name) {
-    if (name == "opennest" || name == "opennest2") return opennest::solver::opennest;
-    if (name == "collision") return opennest::solver::collision;
-    if (name == "constructive") return opennest::solver::constructive;
+    if (name == "opennest" || name == "opennest2")
+        return opennest::solver::opennest;
+
+    if (name == "collision")
+        return opennest::solver::collision;
+
+    if (name == "constructive")
+        return opennest::solver::constructive;
+
     throw std::runtime_error("There is no solver \"" + name + "\".");
 }
 
 ReadOptions read_options(const Arguments& arguments) {
     ReadOptions options;
-    options.tolerance = arguments.number("--tolerance", options.tolerance, 0, 1e9);
-    options.gap = arguments.number("--gap", options.gap, 0, 1e9);
+    options.tolerance = arguments.number(
+        "--tolerance",
+        options.tolerance,
+        0,
+        1e9
+    );
+    options.gap = arguments.number(
+        "--gap",
+        options.gap,
+        0,
+        1e9
+    );
     options.sheet_layer = arguments.text("--sheet-layer", options.sheet_layer);
+
     return options;
 }
 
 // What the command line says goes before what the file says.
 void change_job(const Arguments& arguments, Job& job) {
-    job.spacing = arguments.number("--spacing", job.spacing, 0, 1e9);
-    job.margin = arguments.number("--margin", job.margin, 0, 1e9);
-    for (Part& part : job.parts) part.copies *= arguments.whole_number("--copies", 1, 1, 10000);
+    job.spacing = arguments.number(
+        "--spacing",
+        job.spacing,
+        0,
+        1e9
+    );
+    job.margin = arguments.number(
+        "--margin",
+        job.margin,
+        0,
+        1e9
+    );
+
+    for (Part& part : job.parts)
+        part.copies *= arguments.whole_number(
+            "--copies",
+            1,
+            1,
+            10000
+        );
 }
 
 // The sheets of the file, one of each, or as many as needed of the given size.
 void add_sheets(const Arguments& arguments, const Job& job, opennest::nesting& nest) {
-    const double width = arguments.number("--width", 0, 0, 1e9), height = arguments.number("--height", 0, 0, 1e9);
-    if ((width > 0) != (height > 0)) throw std::runtime_error("Give both --width and --height.");
+    const double width = arguments.number(
+        "--width",
+        0,
+        0,
+        1e9
+    );
+    const double height = arguments.number(
+        "--height",
+        0,
+        0,
+        1e9
+    );
+
+    if ((width > 0) != (height > 0))
+        throw std::runtime_error("Give both --width and --height.");
+
     const bool size_given = width > 0;
-    const std::vector<Polygon> sheets = size_given ? std::vector<Polygon>{rectangle(width, height)} : job.sheets;
-    if (sheets.empty()) throw std::runtime_error("The file has no sheet. Give --width and --height.");
+    std::vector<Polygon> sheets;
+
+    if (size_given)
+        sheets = std::vector<Polygon>{rectangle(width, height)};
+    else
+        sheets = job.sheets;
+
+    if (sheets.empty())
+        throw std::runtime_error("The file has no sheet. Give --width and --height.");
+
     for (const Polygon& sheet : sheets) {
         check_sheet_size(sheet);
         nest.add_sheet(sheet.outer, sheet.holes, size_given ? 0 : 1);
@@ -68,27 +125,66 @@ void add_sheets(const Arguments& arguments, const Job& job, opennest::nesting& n
 // Returns whether the layout passed the check.
 bool nest_file(const Arguments& arguments) {
     Job job = read_job(arguments.file(), read_options(arguments));
-    for (const std::string& remark : job.remarks) std::cout << remark << "\n";
-    if (job.parts.empty()) throw std::runtime_error("The file has no parts: no closed outlines, or no flat objects.");
+
+    for (const std::string& remark : job.remarks)
+        std::cout << remark << "\n";
+
+    if (job.parts.empty())
+        throw std::runtime_error("The file has no parts: no closed outlines, or no flat objects.");
+
     change_job(arguments, job);
 
     opennest::nesting nest;
     nest.spacing = job.spacing;
     nest.margin = job.margin;
-    nest.rotations = arguments.whole_number("--rotations", 0, 0, 360);
-    nest.seed = arguments.whole_number("--seed", 1, 0, 1000000);
-    nest.seconds = nest.time_limit = arguments.number("--seconds", 20, 1, 1e6);
-    nest.rounds = arguments.whole_number("--iterations", nest.rounds, 0, 1000000);
-    nest.poles = arguments.whole_number("--poles", nest.poles, 0, 1000);
-    for (const Part& part : job.parts) nest.add_part(part.shape.outer, part.shape.holes, part.copies, part.rotations);
+    nest.rotations = arguments.whole_number(
+        "--rotations",
+        0,
+        0,
+        360
+    );
+    nest.seed = arguments.whole_number(
+        "--seed",
+        1,
+        0,
+        1000000
+    );
+    nest.seconds = nest.time_limit = arguments.number(
+        "--seconds",
+        20,
+        1,
+        1e6
+    );
+    nest.rounds = arguments.whole_number(
+        "--iterations",
+        nest.rounds,
+        0,
+        1000000
+    );
+    nest.poles = arguments.whole_number(
+        "--poles",
+        nest.poles,
+        0,
+        1000
+    );
+
+    for (const Part& part : job.parts)
+        nest.add_part(
+            part.shape.outer,
+            part.shape.holes,
+            part.copies,
+            part.rotations
+        );
+
     add_sheets(arguments, job, nest);
 
     const std::string solver = arguments.text("--solver", "collision");
-    const auto start = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     const opennest::nesting_result result = nest.solve(solver_named(solver));
     const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - start;
 
-    const std::filesystem::path input = arguments.file(), folder = arguments.text("--out", ".");
+    const std::filesystem::path input = arguments.file();
+    const std::filesystem::path folder = arguments.text("--out", ".");
     std::filesystem::create_directories(folder);
     Numbers numbers;
     numbers.add("file", input.filename().string());
@@ -97,7 +193,14 @@ bool nest_file(const Arguments& arguments) {
     numbers.add("rotations", nest.rotations);
     numbers.add("seconds", seconds.count());
     numbers.add("seed", nest.seed);
-    return report(job, nest, result, numbers, folder / (input.stem().string() + "_nested"));
+
+    return report(
+        job,
+        nest,
+        result,
+        numbers,
+        folder / (input.stem().string() + "_nested")
+    );
 }
 
 } // namespace
@@ -105,13 +208,35 @@ bool nest_file(const Arguments& arguments) {
 // 0 = nested and checked, 1 = wrong input, 2 = the layout did not pass the check.
 int main(int count, char** words) {
     try {
-        const Arguments arguments(count, words,
-                                  {"--width", "--copies", "--height", "--sheet-layer", "--solver", "--spacing", "--iterations", "--poles",
-                                   "--margin", "--rotations", "--seconds", "--seed", "--tolerance", "--gap", "--out"});
-        return nest_file(arguments) ? 0 : 2;
+        const Arguments arguments(
+            count, words,
+            {"--width",
+                "--copies",
+                "--height",
+                "--sheet-layer",
+                "--solver",
+                "--spacing",
+                "--iterations",
+                "--poles",
+                "--margin",
+                "--rotations",
+                "--seconds",
+                "--seed",
+                "--tolerance",
+                "--gap",
+                "--out"}
+        );
+
+        if (nest_file(arguments))
+            return 0;
+
+        return 2;
     } catch (const std::exception& error) {
         std::cerr << error.what() << "\n";
-        if (count < 2) std::cerr << usage;
+
+        if (count < 2)
+            std::cerr << usage;
+
         return 1;
     }
 }

@@ -28,13 +28,20 @@ class Label:
 @dataclass
 class Labels:
     placed: list[Label] = field(default_factory=list)  # for a machine: DXF, SVG and JSON
-    shown: list[Label] = field(default_factory=list)  # larger, to be read on a screen: picture and session file
+    shown: list[Label] = field(
+        default_factory=list
+    )  # larger, to be read on a screen: picture and session file
     no_room: list[str] = field(default_factory=list)  # their texts
     unknown: str = ""  # characters the engraving font does not have
 
 
 def texts(job: Job, placed: list[Placed], kind: str) -> list[str]:
     """What to write on every placed copy. Numbers are those of the placements: part, or part.copy where there are several."""
+
     if kind == "names":
         return [job.parts[p.part].name for p in placed]
-    return [f"{p.part + 1}.{p.copy + 1}" if job.parts[p.part].copies > 1 else str(p.part + 1) for p in placed]
+
+    return [
+        f"{p.part + 1}.{p.copy + 1}" if job.parts[p.part].copies > 1 else str(p.part + 1)
+        for p in placed
+    ]

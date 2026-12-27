@@ -40,13 +40,37 @@ ANGLES = 240  # most angles of a freely turning part
 
 def library():
     source, clipper = HERE / "missed_fit.cpp", ROOT / "src" / "cpp" / "third_party"
-    target = ROOT / "build" / "bench" / f"missed_{hashlib.sha256(source.read_bytes()).hexdigest()[:10]}.so"
+    target = (
+        ROOT
+        / "build"
+        / "bench"
+        / f"missed_{hashlib.sha256(source.read_bytes()).hexdigest()[:10]}.so"
+    )
+
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
-        files = [str(clipper / "clipper2" / f"clipper.{n}.cpp") for n in ("engine", "offset", "rectclip")]
-        subprocess.run(["g++", "-std=c++17", "-O2", "-shared", "-fPIC", f"-I{clipper}", "-o", str(target), str(source), *files], check=True)
+        files = [
+            str(clipper / "clipper2" / f"clipper.{n}.cpp") for n in ("engine", "offset", "rectclip")
+        ]
+        subprocess.run(
+            [
+                "g++",
+                "-std=c++17",
+                "-O2",
+                "-shared",
+                "-fPIC",
+                f"-I{clipper}",
+                "-o",
+                str(target),
+                str(source),
+                *files,
+            ],
+            check=True,
+        )
+
     lib = C.CDLL(str(target))
     lib.mf_space.restype, lib.mf_area.restype = C.c_void_p, C.c_double
+
     return lib
 
 
@@ -67,7 +91,10 @@ def flat(rings):
 
 def moved(p, r):
     c, s = math.cos(r["angle"]), math.sin(r["angle"])
-    return [[(c * x - s * y + r["tx"], s * x + c * y + r["ty"]) for x, y in ring] for ring in [p["outer"], *(p.get("holes") or [])]]
+    return [
+        [(c * x - s * y + r["tx"], s * x + c * y + r["ty"]) for x, y in ring]
+        for ring in [p["outer"], *(p.get("holes") or [])]
+    ]
 
 
 class Layout:
@@ -80,8 +107,16 @@ class Layout:
         self.at = [dict(r) for r in placements]
         self.size = max(max(v) - min(v) for s in self.sheets for v in zip(*s["outer"]))
         self.tol = TOL * (bench_jobs.HEIGHT if self.job["measure"] == "length" else self.size)
-        self.area = {k: abs(bench_jobs.part_area(dict(p, holes=p.get("holes") or []))) for k, p in self.parts.items()}
-        thin = [2 * self.area[k] / sum(math.dist(a, b) for a, b in zip(p["outer"], p["outer"][1:] + p["outer"][:1])) for k, p in self.parts.items()]
+        self.area = {
+            k: abs(bench_jobs.part_area(dict(p, holes=p.get("holes") or [])))
+            for k, p in self.parts.items()
+        }
+        thin = [
+            2
+            * self.area[k]
+            / sum(math.dist(a, b) for a, b in zip(p["outer"], p["outer"][1:] + p["outer"][:1]))
+            for k, p in self.parts.items()
+        ]
         self.step = min(max(min(thin) / 8, self.size / 1000), self.size / 250)
         self.spaces = {}
 
@@ -93,19 +128,40 @@ class Layout:
 
     def space(self, sheet, without=None):
         """The free space of a sheet, kept until something on it moves."""
+
         if without is None and sheet in self.spaces:
             return self.spaces[sheet]
+
         s, rings, kind, keep = self.sheets[sheet], [], [], []
+
         for k, r in enumerate([s["outer"], *(s.get("holes") or [])]):
             rings.append(r), kind.append(min(k, 1)), keep.append(self.job.get("margin", 0))
+
         for r in self.on(sheet):
             if r is not without:
                 for k, ring in enumerate(moved(self.parts[r["part"]], r)):
-                    rings.append(ring), kind.append(3 if k else 2), keep.append(self.job.get("spacing", 0))
+                    (
+                        rings.append(ring),
+                        kind.append(3 if k else 2),
+                        keep.append(self.job.get("spacing", 0)),
+                    )
+
         sizes, xy = flat(rings)
-        h = C.c_void_p(LIB.mf_space(len(rings), sizes, ints(kind), dbls(keep), xy, C.c_double(self.tol), C.c_double(self.step)))
+        h = C.c_void_p(
+            LIB.mf_space(
+                len(rings),
+                sizes,
+                ints(kind),
+                dbls(keep),
+                xy,
+                C.c_double(self.tol),
+                C.c_double(self.step),
+            )
+        )
+
         if without is None:
             self.spaces[sheet] = h
+
         return h
 
     def changed(self, *sheets):
@@ -120,7 +176,20 @@ class Layout:
         steps = p.get("rotations") or 0
         first = [] if angle is None or (steps and not only) else [angle]
         far = 1e9 * self.size
-        n = LIB.mf_fit(space, 1 + len(p.get("holes") or []), sizes, xy, -1 if only else steps, len(first), dbls(first), ANGLES, dbls(box or [-far, -far, far, far]), goal, out)
+        n = LIB.mf_fit(
+            space,
+            1 + len(p.get("holes") or []),
+            sizes,
+            xy,
+            -1 if only else steps,
+            len(first),
+            dbls(first),
+            ANGLES,
+            dbls(box or [-far, -far, far, far]),
+            goal,
+            out,
+        )
+
         return tuple(out) if n else None
 
     def place(self, r, sheet, found):
@@ -134,13 +203,21 @@ class Layout:
     def fits(self):
         """Every copy that fits on an earlier sheet (a copy without a sheet: on any), with the first such sheet."""
         out, known, used = [], {}, self.used()
+
         for r in sorted(self.at, key=lambda r: -self.area[r["part"]]):
-            for sheet in used + ([s for s in range(len(self.sheets)) if s not in used] if r["sheet"] < 0 else []):
+            for sheet in used + (
+                [s for s in range(len(self.sheets)) if s not in used] if r["sheet"] < 0 else []
+            ):
                 if 0 <= r["sheet"] <= sheet:
                     break
+
                 key = (r["part"], sheet)
+
                 if key not in known:
-                    known[key] = self.fit(self.space(sheet), r["part"], r["angle"] if r["sheet"] >= 0 else None)
+                    known[key] = self.fit(
+                        self.space(sheet), r["part"], r["angle"] if r["sheet"] >= 0 else None
+                    )
+
                 if known[key]:
                     out.append(
                         {
@@ -156,43 +233,78 @@ class Layout:
                         }
                     )
                     break
+
         return out
 
     def move_to_earlier(self, donors, targets):
         """Copies of the donor sheets go to the first target sheet with a place, large ones first, to its lower left."""
         count, never = 0, set()
-        for r in sorted((r for r in self.at if r["sheet"] in donors), key=lambda r: -self.area[r["part"]]):
+
+        for r in sorted(
+            (r for r in self.at if r["sheet"] in donors), key=lambda r: -self.area[r["part"]]
+        ):
             for sheet in targets(r["sheet"]):
                 if (r["part"], sheet) in never:
                     continue
-                found = self.fit(self.space(sheet), r["part"], r["angle"] if r["sheet"] >= 0 else None)
+
+                found = self.fit(
+                    self.space(sheet), r["part"], r["angle"] if r["sheet"] >= 0 else None
+                )
+
                 if not found:
                     never.add((r["part"], sheet))
                     continue
-                self.place(r, sheet, self.fit(self.space(sheet), r["part"], found[0], 1, only=True) or found)
+
+                self.place(
+                    r,
+                    sheet,
+                    self.fit(self.space(sheet), r["part"], found[0], 1, only=True) or found,
+                )
                 count += 1
                 break
+
         return count
 
     def empty_sheets(self):
         """Tries to empty whole sheets, the one with the least on it first, for a minute at most. Returns how many."""
         saved, end = 0, time.process_time() + 60
-        room = {s: abs(bench_jobs.area(self.sheets[s]["outer"])) - sum(abs(bench_jobs.area(h)) for h in self.sheets[s].get("holes") or []) for s in self.used()}
-        for sheet in sorted(self.used(), key=lambda s: sum(self.area[r["part"]] for r in self.on(s))):
+        room = {
+            s: abs(bench_jobs.area(self.sheets[s]["outer"]))
+            - sum(abs(bench_jobs.area(h)) for h in self.sheets[s].get("holes") or [])
+            for s in self.used()
+        }
+
+        for sheet in sorted(
+            self.used(), key=lambda s: sum(self.area[r["part"]] for r in self.on(s))
+        ):
             others = [s for s in self.used() if s != sheet]
+
             if not others:
                 break
-            if sum(room[s] for s in others) < sum(self.area[r["part"]] for r in self.at if r["sheet"] >= 0):
+
+            if sum(room[s] for s in others) < sum(
+                self.area[r["part"]] for r in self.at if r["sheet"] >= 0
+            ):
                 continue
+
             before = [dict(r) for r in self.at]
-            for r in sorted(self.on(sheet), key=lambda r: -self.area[r["part"]]):  # the first that finds no place ends it
+
+            for r in sorted(
+                self.on(sheet), key=lambda r: -self.area[r["part"]]
+            ):  # the first that finds no place ends it
                 for s in others if time.process_time() < end else []:
                     found = self.fit(self.space(s), r["part"], r["angle"])
+
                     if found:
-                        self.place(r, s, self.fit(self.space(s), r["part"], found[0], 1, only=True) or found)
+                        self.place(
+                            r,
+                            s,
+                            self.fit(self.space(s), r["part"], found[0], 1, only=True) or found,
+                        )
                         break
                 else:
                     break
+
             if self.on(sheet):
                 for r, old in zip(self.at, before):
                     if r != old:
@@ -200,27 +312,41 @@ class Layout:
                         r.update(old)
             else:
                 saved += 1
+
         return saved
 
     def shorten(self, most=40):
         """Moves the front parts of the last sheet (or of the strip) back while its used length gets shorter."""
         used = self.used()
+
         if not used:
             return 0
 
         def box(rs):
-            return [f(v) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1)) for v in [[q[k] for r in rs for q in moved(self.parts[r["part"]], r)[0]]]]
+            return [
+                f(v)
+                for f, k in ((min, 0), (min, 1), (max, 0), (max, 1))
+                for v in [[q[k] for r in rs for q in moved(self.parts[r["part"]], r)[0]]]
+            ]
 
         rest = {}
+
         for s in used:
             b, (xs, ys) = box(self.on(s)), zip(*self.sheets[s]["outer"])
             w, h = max(xs) - min(xs), max(ys) - min(ys)
-            ways = {1: (b[2] - min(xs)) / w, 2: (b[3] - min(ys)) / h, 3: (max(xs) - b[0]) / w, 4: (max(ys) - b[1]) / h}
+            ways = {
+                1: (b[2] - min(xs)) / w,
+                2: (b[3] - min(ys)) / h,
+                3: (max(xs) - b[0]) / w,
+                4: (max(ys) - b[1]) / h,
+            }
             way = 1 if self.job["measure"] == "length" else min(ways, key=ways.get)
             rest[s] = ((1 - ways[way]) * w * h, way)
+
         sheet = max(rest, key=lambda s: rest[s][0])
         way, count, side = rest[sheet][1], 0, {1: 2, 2: 3, 3: 0, 4: 1}[rest[sheet][1]]
         sign = 1 if way < 3 else -1
+
         while count < most:
             r = max(self.on(sheet), key=lambda r: sign * box([r])[side])
             limit, far = box([r])[side], 1e9 * self.size
@@ -229,10 +355,13 @@ class Layout:
             space = self.space(sheet, without=r)
             found = self.fit(space, r["part"], r["angle"], way, window)
             LIB.mf_free(space)
+
             if not found:
                 break
+
             self.place(r, sheet, found)
             count += 1
+
         return count
 
     def gaps(self):
@@ -242,18 +371,37 @@ class Layout:
         between, edge, loose, spare = math.inf, math.inf, 0, []
         spacing, margin = self.job.get("spacing", 0), self.job.get("margin", 0)
         middle = math.sqrt(statistics.median(self.area.values()))
+
         for s in self.used():
-            shapes = [shapely.Polygon(q[0], q[1:]) for q in (moved(self.parts[r["part"]], r) for r in self.on(s))]
-            border = shapely.union_all([shapely.LinearRing(q) for q in [self.sheets[s]["outer"], *(self.sheets[s].get("holes") or [])]])
+            shapes = [
+                shapely.Polygon(q[0], q[1:])
+                for q in (moved(self.parts[r["part"]], r) for r in self.on(s))
+            ]
+            border = shapely.union_all(
+                [
+                    shapely.LinearRing(q)
+                    for q in [self.sheets[s]["outer"], *(self.sheets[s].get("holes") or [])]
+                ]
+            )
             tree = shapely.STRtree(shapes)
+
             for k, a in enumerate(shapes):
                 near = [j for j in tree.query(a.buffer(spacing + 0.1 * middle)) if j != k]
-                d, e = min((a.distance(shapes[j]) for j in near), default=math.inf), a.distance(border)
+                d, e = (
+                    min((a.distance(shapes[j]) for j in near), default=math.inf),
+                    a.distance(border),
+                )
                 between, edge = min(between, d), min(edge, e)
                 extra = min(d - spacing, e - margin)
                 loose += extra > 0.01 * middle
                 spare.append(min(extra, 0.1 * middle) / middle)
-        return {"gap": between if between < math.inf else None, "edge": edge, "loose": loose, "extra": round(100 * statistics.fmean(spare), 3)}
+
+        return {
+            "gap": between if between < math.inf else None,
+            "edge": edge,
+            "loose": loose,
+            "extra": round(100 * statistics.fmean(spare), 3),
+        }
 
 
 def examine(job, placements, save=None):
@@ -262,15 +410,24 @@ def examine(job, placements, save=None):
     before, row = x.measure(), {}
     row["gaps"] = x.gaps()
     fits = x.fits()
-    row["fits"], row["left_out"] = [f for f in fits if f["from"] >= 0], [f for f in fits if f["from"] < 0]
+    row["fits"], row["left_out"] = (
+        [f for f in fits if f["from"] >= 0],
+        [f for f in fits if f["from"] < 0],
+    )
     row["moved"] = 0
+
     if row["left_out"]:
-        row["moved"] += x.move_to_earlier({-1}, lambda s: x.used() + [k for k in range(len(x.sheets)) if k not in x.used()])
+        row["moved"] += x.move_to_earlier(
+            {-1}, lambda s: x.used() + [k for k in range(len(x.sheets)) if k not in x.used()]
+        )
+
     row["emptied"] = x.empty_sheets()
     more = len(row["fits"])
+
     while more:  # a sheet that gave parts away has room for parts of later ones
         more = x.move_to_earlier(set(x.used()[1:]), lambda s: [k for k in x.used() if k < s])
         row["moved"] += more
+
     middle = x.measure()
     row["shortened"] = x.shorten()
     after = x.measure()
@@ -282,31 +439,50 @@ def examine(job, placements, save=None):
         filled=[before["filled"], middle["filled"], after["filled"]],
         seconds=round(time.process_time() - start, 1),
     )
+
     if not after["valid"]:
         row["violations"] = after["violations"]
+
     if save:
         Path(save).write_text(json.dumps({"job": job, "placements": x.at}))
+
     return row
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("layouts", nargs="+")
-    ap.add_argument("--out", help="rows are added here; a layout that is there already is not examined again")
+    ap.add_argument(
+        "--out", help="rows are added here; a layout that is there already is not examined again"
+    )
     ap.add_argument("--save", help="folder for the layouts after the moves")
     a = ap.parse_args()
     out = Path(a.out) if a.out else None
-    done = {json.loads(line)["layout"] for line in out.read_text().splitlines()} if out and out.exists() else set()
+    done = (
+        {json.loads(line)["layout"] for line in out.read_text().splitlines()}
+        if out and out.exists()
+        else set()
+    )
+
     if a.save:
         Path(a.save).mkdir(parents=True, exist_ok=True)
+
     for name in map(Path, a.layouts):
         if name.stem in done:
             continue
+
         doc = json.loads(name.read_text())
-        row = {"layout": name.stem, **examine(doc["job"], doc["placements"], Path(a.save) / name.name if a.save else None)}
+        row = {
+            "layout": name.stem,
+            **examine(doc["job"], doc["placements"], Path(a.save) / name.name if a.save else None),
+        }
+
         if out:
             with out.open("a") as f:
                 f.write(json.dumps(row) + "\n")
+
         g = row["gaps"]
         print(
             f"{name.stem:42} fits {len(row['fits']):2} left out that fit {len(row['left_out'])}  sheets {row['sheets'][0]} -> {row['sheets'][1]}  "

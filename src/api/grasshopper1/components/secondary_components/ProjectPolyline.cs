@@ -13,11 +13,14 @@ namespace opennest_2
     public class Project : GH_Component
     {
         public Project()
-          : base("Project to Plane", "Project",
-              "Projects a polyline onto its best-fit plane and returns that plane.",
-              "Params", "OpenNest2")
-        {
-        }
+            : base(
+                "Project to Plane",
+                "Project",
+                "Projects a polyline onto its best-fit plane and returns that plane.",
+                "Params",
+                "OpenNest2"
+            ) { }
+
         public override GH_Exposure Exposure => GH_Exposure.octonary;
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
@@ -33,9 +36,12 @@ namespace opennest_2
 
         public Polyline ToPolyline(Curve curve, bool collapseShortSegments = true)
         {
-            if (curve == null || !curve.TryGetPolyline(out Polyline polyline)) return null;
+            if (curve == null || !curve.TryGetPolyline(out Polyline polyline))
+                return null;
+
             if (collapseShortSegments)
                 polyline.CollapseShortSegments(nest_rhino_lib.outline_input.tolerance());
+
             return polyline;
         }
 
@@ -51,7 +57,12 @@ namespace opennest_2
                 Point3d point3d = p[num];
                 Point3d point3d1 = p[item1];
                 Point3d item2 = p[i];
-                vector3d = vector3d + Vector3d.CrossProduct(new Vector3d(item2 - point3d), new Vector3d(point3d1 - item2));
+                vector3d =
+                    vector3d
+                    + Vector3d.CrossProduct(
+                        new Vector3d(item2 - point3d),
+                        new Vector3d(point3d1 - item2)
+                    );
             }
 
             if (vector3d.X == 0 & vector3d.Y == 0 & vector3d.Z == 0)
@@ -86,12 +97,17 @@ namespace opennest_2
             DA.GetData(0, ref curve);
 
             Polyline polyline = ToPolyline(curve, true);
+
             if (polyline == null || polyline.Count < 4)
             {
-                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Needs a closed polyline with at least three corners. Convert a curve with the Curve To Polyline component first.");
+                AddRuntimeMessage(
+                    GH_RuntimeMessageLevel.Error,
+                    "Needs a closed polyline with at least three corners. Convert a curve with the Curve To Polyline component first."
+                );
                 return;
             }
-            var fitPoly = FitPolylineToPlane2(polyline);
+
+            Tuple<Polyline, Plane> fitPoly = FitPolylineToPlane2(polyline);
 
             DA.SetData(0, fitPoly.Item1);
             DA.SetData(1, fitPoly.Item2);
@@ -99,10 +115,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon
         {
-            get
-            {
-                return Properties.Resources.project;
-            }
+            get { return Properties.Resources.project; }
         }
 
         public override Guid ComponentGuid

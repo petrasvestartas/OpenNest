@@ -22,10 +22,17 @@ EXAMPLE = Path(__file__).parent / "data/clearance_session.pb"
 
 def layout_file(tmp_path):
     frame = Part(rectangle(40, 40), [[(10, 10), (30, 10), (30, 30), (10, 30)]], [], 1, 0, "frame")
-    job = Job([Part(rectangle(20, 10), [], [[(2, 2), (8, 2)]], 2, 2, "bar"), frame], [Sheet(rectangle(200, 100), [])] * 2, 1.0, 2.0, "mm")
+    job = Job(
+        [Part(rectangle(20, 10), [], [[(2, 2), (8, 2)]], 2, 2, "bar"), frame],
+        [Sheet(rectangle(200, 100), [])] * 2,
+        1.0,
+        2.0,
+        "mm",
+    )
     placed = [Placed(0, 0, 0, 5, 5, 0), Placed(0, 1, 1, 50, 20, 180), Placed(1, 0, 1, 60, 5, 0)]
     path = tmp_path / "layout.pb"
     path.write_bytes(output.render(".pb", job, placed, "nfp"))
+
     return path
 
 
@@ -38,34 +45,64 @@ def small_session(flat: bool) -> pb.Session:
     s = pb.Session(name="t")
     s.objects.polylines.add(guid="S", name="stock", coords=closed(rectangle(100, 50)))
     s.objects.polylines.add(guid="P", name="plate", coords=closed(rectangle(20, 10)))
-    s.objects.polylines.add(guid="H", name="plate hole", coords=closed([(2, 2), (5, 2), (5, 5), (2, 5)]))
+    s.objects.polylines.add(
+        guid="H", name="plate hole", coords=closed([(2, 2), (5, 2), (5, 5), (2, 5)])
+    )
     s.objects.polylines.add(guid="O", name="open", coords=[0, 90, 0, 9, 90, 0])
     s.objects.meshes.append(b"")
     s.objects.breps.append(b"")
     s.objects.components.add(
-        type_name="opennest", json_data=json.dumps({"spacing": 3, "margin": 4, "rotations": 4, "future": 1, "parts": [{"name": "plate", "copies": 5, "rotations": 2}]})
+        type_name="opennest",
+        json_data=json.dumps(
+            {
+                "spacing": 3,
+                "margin": 4,
+                "rotations": 4,
+                "future": 1,
+                "parts": [{"name": "plate", "copies": 5, "rotations": 2}],
+            }
+        ),
     )
-    s.xforms.add(guid="g-parts").xform.matrix.extend([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1000, 0, 0, 1])  # by node guid: move
+    s.xforms.add(guid="g-parts").xform.matrix.extend(
+        [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1000, 0, 0, 1]
+    )  # by node guid: move
+
     for guid in ("P", "H"):
-        s.xforms.add(guid=guid).xform.matrix.extend([0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])  # by object guid: quarter turn
+        s.xforms.add(guid=guid).xform.matrix.extend(
+            [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+        )  # by object guid: quarter turn
+
     if flat:
         s.version = 1
-        for guid, name, parent in [("r", "root", 0), ("g-sheets", "Sheets", 0), ("n1", "S", 1), ("g-parts", "parts", 0), ("n2", "P", 3), ("n3", "H", 3), ("n4", "O", 3)]:
+
+        for guid, name, parent in [
+            ("r", "root", 0),
+            ("g-sheets", "Sheets", 0),
+            ("n1", "S", 1),
+            ("g-parts", "parts", 0),
+            ("n2", "P", 3),
+            ("n3", "H", 3),
+            ("n4", "O", 3),
+        ]:
             s.tree.nodes.add(guid=guid, name=name, parent_index=parent)
     else:
         root = s.tree.root
         root.guid, root.name = "r", "root"
         root.children.add(guid="g-sheets", name="Sheets").children.add(guid="n1", name="S")
         parts = root.children.add(guid="g-parts", name="parts")
+
         for guid, name in (("n2", "P"), ("n3", "H"), ("n4", "O")):
             parts.children.add(guid=guid, name=name)
+
     return s
 
 
 @pytest.mark.parametrize("flat", [False, True])
 def test_groups_transforms_settings_and_unknown_things(tmp_path, flat):
     path = tmp_path / "a.pb"
-    path.write_bytes(small_session(flat).SerializeToString() + b"\xfa\x3e\x03abc")  # an unknown field
+    path.write_bytes(
+        small_session(flat).SerializeToString() + b"\xfa\x3e\x03abc"
+    )  # an unknown field
     d = drawing.read(path)
     a = drawing.arrange(d)
     assert [s.size for s in a.sheets] == [(100, 50)]
@@ -86,7 +123,12 @@ def test_file_written_by_another_program():
 
 @pytest.mark.skipif(not shutil.which("protoc"), reason="needs protoc")
 def test_protoc_reads_our_file(tmp_path):
-    text = subprocess.run(["protoc", "--decode_raw"], input=layout_file(tmp_path).read_bytes(), capture_output=True, check=True).stdout.decode()
+    text = subprocess.run(
+        ["protoc", "--decode_raw"],
+        input=layout_file(tmp_path).read_bytes(),
+        capture_output=True,
+        check=True,
+    ).stdout.decode()
     assert "opennest" in text and "bar #0" in text and "sheet 1" in text
 
 
@@ -94,8 +136,25 @@ def test_session_py_reads_our_file_and_we_read_its_file(tmp_path):
     session_py = pytest.importorskip("session_py")
     session = session_py.Session.pb_load(str(layout_file(tmp_path)))
     names = sorted(p.name for p in session.objects.polylines)
-    assert names == sorted(["sheet", "sheet", "bar #0", "bar #0 mark", "bar #1", "bar #1 mark", "frame #0", "frame #0 hole"])
-    assert sorted(m.name for m in session.objects.meshes) == ["bar #0 face", "bar #1 face", "frame #0 face", "sheet face", "sheet face"]
+    assert names == sorted(
+        [
+            "sheet",
+            "sheet",
+            "bar #0",
+            "bar #0 mark",
+            "bar #1",
+            "bar #1 mark",
+            "frame #0",
+            "frame #0 hole",
+        ]
+    )
+    assert sorted(m.name for m in session.objects.meshes) == [
+        "bar #0 face",
+        "bar #1 face",
+        "frame #0 face",
+        "sheet face",
+        "sheet face",
+    ]
     settings = next(c for c in session.objects.components if c.type_name == "opennest").extra
     assert settings["spacing"] == 1.0 and len(settings["placements"]) == 3
 
@@ -103,8 +162,11 @@ def test_session_py_reads_our_file_and_we_read_its_file(tmp_path):
     sheets, parts = s.add_group("sheets"), s.add_group("parts")
 
     def ring(points, name):
-        polyline = session_py.Polyline([session_py.Point(x, y, 7.0) for x, y in [*points, points[0]]])
+        polyline = session_py.Polyline(
+            [session_py.Point(x, y, 7.0) for x, y in [*points, points[0]]]
+        )
         polyline.name = name
+
         return polyline
 
     s.add_polyline(ring(rectangle(100, 50), "stock"), sheets)
@@ -125,8 +187,10 @@ def test_session_py_reads_our_file_and_we_read_its_file(tmp_path):
 def test_turn_is_kept(tmp_path):
     session = small_session(False)
     settings = json.loads(session.objects.components[0].json_data)
+
     for part in settings["parts"]:
         part["turn"] = 90
+
     session.objects.components[0].json_data = json.dumps(settings)
     path = tmp_path / "turn.pb"
     path.write_bytes(session.SerializeToString())
@@ -137,23 +201,45 @@ def test_parts_are_black_faces_with_open_holes(tmp_path):
     path = layout_file(tmp_path)
     session = pb.Session.FromString(path.read_bytes())
     faces = {}
+
     for data in session.objects.meshes:
         mesh = pb.Mesh.FromString(data)
         area = 0.0
+
         for f in mesh.faces.values():
-            (ax, ay), (bx, by), (cx, cy) = [(mesh.vertices[k].x, mesh.vertices[k].y) for k in f.vertices]
+            (ax, ay), (bx, by), (cx, cy) = [
+                (mesh.vertices[k].x, mesh.vertices[k].y) for k in f.vertices
+            ]
             turn = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
             assert turn > 0  # seen from above
             area += turn / 2
+
         x, y = [v.x for v in mesh.vertices.values()], [v.y for v in mesh.vertices.values()]
-        faces.setdefault(mesh.name, []).append((area, min(x), min(y), max(x), max(y), {v.z for v in mesh.vertices.values()}, mesh.objectcolor.r))
+        faces.setdefault(mesh.name, []).append(
+            (
+                area,
+                min(x),
+                min(y),
+                max(x),
+                max(y),
+                {v.z for v in mesh.vertices.values()},
+                mesh.objectcolor.r,
+            )
+        )
+
     lines = {p.name: p for p in session.objects.polylines}
+
     for name, area in (("bar #0", 200), ("bar #1", 200), ("frame #0", 40 * 40 - 20 * 20)):
         ((found, *box, z, grey),) = faces[name + " face"]
         c = lines[name].coords
-        assert found == pytest.approx(area) and box == pytest.approx([min(c[::3]), min(c[1::3]), max(c[::3]), max(c[1::3])])
+        assert found == pytest.approx(area) and box == pytest.approx(
+            [min(c[::3]), min(c[1::3]), max(c[::3]), max(c[1::3])]
+        )
         assert max(z) < 0 and grey < 0.05 and lines[name].linecolor.r > 0.9
-    assert [f[0] for f in faces["sheet face"]] == pytest.approx([20000, 20000]) and all(f[6] > 0.9 for f in faces["sheet face"])
+
+    assert [f[0] for f in faces["sheet face"]] == pytest.approx([20000, 20000]) and all(
+        f[6] > 0.9 for f in faces["sheet face"]
+    )
     assert max(z for f in faces["sheet face"] for z in f[5]) < min(faces["bar #0 face"][0][5])
     assert all(z == 0 for p in session.objects.polylines for z in p.coords[2::3])
     shown = {c.name for g in session.tree.root.children for c in g.children}
@@ -164,4 +250,7 @@ def test_parts_are_black_faces_with_open_holes(tmp_path):
 def test_very_large_layout_has_only_outlines(tmp_path, monkeypatch):
     monkeypatch.setattr("opennest_mcp.session_file.MAX_FACE_POINTS", 10)
     path = layout_file(tmp_path)
-    assert not pb.Session.FromString(path.read_bytes()).objects.meshes and len(drawing.arrange(drawing.read(path)).parts) == 3
+    assert (
+        not pb.Session.FromString(path.read_bytes()).objects.meshes
+        and len(drawing.arrange(drawing.read(path)).parts) == 3
+    )

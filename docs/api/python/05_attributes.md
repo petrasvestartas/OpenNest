@@ -21,12 +21,16 @@ BLACK = Color.from_hex("#000000")
 BLUE = Color.from_hex("#0072B2")
 RED = Color.from_hex("#C0392B")
 
+
 def rect(x0, y0, w, h):
-    return Polyline([[x0, y0, 0], [x0 + w, y0, 0],
-                     [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]])
+    return Polyline(
+        [[x0, y0, 0], [x0 + w, y0, 0], [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]]
+    )
+
 
 def centroid(polyline):
     return Point(*centroid_points(list(polyline.points)[:-1]))
+
 
 # 1) several parts, each carrying a centroid point that travels with the placement
 geo = nest_geo()
@@ -34,9 +38,10 @@ for outline in [
     rect(0, 0, 30, 12),
     rect(0, 0, 20, 20),
     rect(0, 0, 40, 8),
-    Polyline([[0, 0, 0], [24, 0, 0], [0, 24, 0], [0, 0, 0]]),                 # triangle
-    Polyline([[0, 0, 0], [24, 0, 0], [24, 8, 0], [8, 8, 0],
-              [8, 24, 0], [0, 24, 0], [0, 0, 0]]),                            # L-shape
+    Polyline([[0, 0, 0], [24, 0, 0], [0, 24, 0], [0, 0, 0]]),  # triangle
+    Polyline(
+        [[0, 0, 0], [24, 0, 0], [24, 8, 0], [8, 8, 0], [8, 24, 0], [0, 24, 0], [0, 0, 0]]
+    ),  # L-shape
 ]:
     geo.add_part(outline, attributes=[centroid(outline)], copies=3)
 

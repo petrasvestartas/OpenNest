@@ -13,9 +13,22 @@ namespace nest {
 
 /// Bounding box of a polygon.
 struct PolygonBounds {
-    double x, y, width, height;
-    PolygonBounds() : x(0), y(0), width(0), height(0) {}
-    PolygonBounds(double _x, double _y, double _w, double _h) : x(_x), y(_y), width(_w), height(_h) {}
+    double x;
+    double y;
+    double width;
+    double height;
+
+    PolygonBounds() : x(0), y(0), width(0), height(0) {
+    }
+
+    PolygonBounds(
+        double _x,
+        double _y,
+        double _w,
+        double _h
+    )
+        : x(_x), y(_y), width(_w), height(_h) {
+    }
 };
 
 /// NFP subclass with bounding box fields (returned by rotatePolygon).

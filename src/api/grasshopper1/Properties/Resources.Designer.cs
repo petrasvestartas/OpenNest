@@ -42,6 +42,7 @@ namespace opennest_2.Properties {
                     global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("opennest_2.Properties.Resources", typeof(Resources).Assembly);
                     resourceMan = temp;
                 }
+
                 return resourceMan;
             }
         }

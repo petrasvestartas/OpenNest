@@ -28,9 +28,12 @@ def run_case(seed, sheets, parts, tmp):
     d = Path(tmp) / f"case_{seed}_{sheets}"
     d.mkdir(parents=True, exist_ok=True)
     (d / "instance.json").write_text(json.dumps(inst))
-    (d / "known.json").write_text(json.dumps({"schema": "opennest.bench3dm.placements/1", "instances": known}))
+    (d / "known.json").write_text(
+        json.dumps({"schema": "opennest.bench3dm.placements/1", "instances": known})
+    )
     os.environ["NP_MS_VERBOSE"] = "0"
     library = os.environ.get("BENCH3DM_NP_DLL", str(M.DEFAULT_DLL))
+
     for strategy in ("0", "1"):
         os.environ["NP_MS_STRATEGY"] = strategy
         out = d / f"run_{strategy}"
@@ -57,7 +60,13 @@ def run_case(seed, sheets, parts, tmp):
         )
         s = json.loads((out / "summary.json").read_text())
         assert s["strict_valid"], (seed, sheets, strategy, s)
-        assert s["placed"] == s["total"] == len(inst["parts"]), (seed, sheets, strategy, s["placed"], s["total"])
+        assert s["placed"] == s["total"] == len(inst["parts"]), (
+            seed,
+            sheets,
+            strategy,
+            s["placed"],
+            s["total"],
+        )
         assert rc == 0, (seed, sheets, strategy, rc)
 
 

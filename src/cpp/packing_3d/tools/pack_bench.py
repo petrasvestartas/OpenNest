@@ -32,9 +32,11 @@ def prism(ring, height):
     n = len(ring)
     v = [(x, y, z) for z in (0.0, height) for x, y in ring]
     t = [(0, i + 1, i) for i in range(1, n - 1)] + [(n, n + i, n + i + 1) for i in range(1, n - 1)]
+
     for i in range(n):
         j = (i + 1) % n
         t += [(i, j, n + j), (i, n + j, n + i)]
+
     return v, t
 
 
@@ -53,18 +55,27 @@ def torus(r, s, n=24, m=12):
         for q in (2 * math.pi * j / m for j in range(m))
     ]
     t = []
+
     for i in range(n):
         for j in range(m):
-            a, b, c, d = i * m + j, (i + 1) % n * m + j, (i + 1) % n * m + (j + 1) % m, i * m + (j + 1) % m
+            a, b, c, d = (
+                i * m + j,
+                (i + 1) % n * m + j,
+                (i + 1) % n * m + (j + 1) % m,
+                i * m + (j + 1) % m,
+            )
             t += [(a, b, c), (a, c, d)]
+
     return v, t
 
 
 def mixed(rng, kinds):
     out = []
+
     for k in range(kinds):
         a, b, c = (rng.uniform(8, 28) for _ in range(3))
         out.append([box(a, b, c), ell(a + 8, b + 8, 6, c), torus(a / 2 + 4, 3)][k % 3])
+
     return out
 
 
@@ -75,12 +86,22 @@ def jobs(quick):
     whole = [box(16, 12, 10), box(10, 10, 20), box(24, 8, 8), box(14, 14, 14)]
     yield "whole voxels", whole, 6, (48, 40, 36), 48, 6, 0
     yield "whole voxels, clearance 2", whole, 3, (60, 48, 40), 30, 24, 2.0
-    yield "boxes, 6 turns", [box(16, 12, 10), box(10, 10, 20), box(24, 8, 8), box(14, 14, 14)], 5, (60, 60, 60), 40, 6, 0
+    yield (
+        "boxes, 6 turns",
+        [box(16, 12, 10), box(10, 10, 20), box(24, 8, 8), box(14, 14, 14)],
+        5,
+        (60, 60, 60),
+        40,
+        6,
+        0,
+    )
     yield "mixed, no turns", few, 4, (100, 80, 70), 48, 1, 0
     yield "mixed, 24 turns", few, 2, (90, 80, 70), 32, 24, 0
     yield "mixed, clearance 2", few, 2, (100, 80, 70), 48, 4, 2.0
+
     if quick:
         return
+
     yield "mixed, resolution 64", many, 2, (110, 100, 90), 64, 6, 0
     yield "container too small", many, 4, (60, 50, 40), 48, 6, 0
     yield "large, resolution 96", few, 3, (120, 100, 90), 96, 6, 0
@@ -116,6 +137,7 @@ def solve(lib, parts, copies, container, res, turns, clearance, threads):
     t = time.process_time()
     placed = lib.nest_spectral(*args)
     seconds = time.process_time() - t
+
     return seconds, placed, [list(o) for o in out] + [list(cid), list(idx)]
 
 
@@ -123,25 +145,32 @@ def outside(parts, container, res, result):
     """Largest distance by which a placed vertex leaves the container, in voxels."""
     tx, ty, tz, rot, cid, idx = result
     worst = 0.0
+
     for i, c in enumerate(cid):
         if c < 0:
             continue
+
         r = rot[9 * i : 9 * i + 9]
+
         for p in parts[idx[i]][0]:
             for d, move in enumerate((tx[i], ty[i], tz[i])):
                 q = sum(r[3 * d + k] * p[k] for k in range(3)) + move
                 worst = max(worst, -q, q - container[d])
+
     return worst * res / max(container)
 
 
 def overlapping(lib):
     """Does the engine lay two boxes of 10.4 voxels into each other?"""
     _, placed, (tx, *_) = solve(lib, [box(10.4, 10.4, 10.4)], 2, (40, 11, 11), 40, 1, 0, 1)
+
     return placed == 2 and abs(tx[0] - tx[1]) < 10.4
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("lib")
     ap.add_argument("--base")
     ap.add_argument("--quick", action="store_true")
@@ -151,18 +180,32 @@ def main():
     libs = [C.CDLL(p) for p in (a.lib, a.base) if p]
     old = a.base and overlapping(libs[1])
     bad = overlapping(libs[0])
+
     for name, parts, copies, container, res, turns, clearance in jobs(a.quick):
         rows = []
+
         for lib in libs:
-            runs = [solve(lib, parts, copies, container, res, turns, clearance, a.threads) for _ in range(a.repeat)]
+            runs = [
+                solve(lib, parts, copies, container, res, turns, clearance, a.threads)
+                for _ in range(a.repeat)
+            ]
             rows.append((statistics.median(r[0] for r in runs), runs[0][1], runs[0][2]))
+
         seconds, placed, result = rows[0]
         far = outside(parts, container, res, result)
         same = all(r[1:] == rows[0][1:] for r in rows)
         ok = placed > 0 and far <= 1e-3 and (same or old and not name.startswith("whole"))
         bad += not ok
-        base = f", base {rows[1][0]:.3f} s, {rows[1][0] / max(seconds, 1e-9):.1f} times, {rows[1][1]} placed{'' if same else ', other layout'}" if a.base else ""
-        print(f"{'ok  ' if ok else 'FAIL'} {name}: {placed} of {len(parts) * copies} placed, {seconds:.3f} s{base}", flush=True)
+        base = (
+            f", base {rows[1][0]:.3f} s, {rows[1][0] / max(seconds, 1e-9):.1f} times, {rows[1][1]} placed{'' if same else ', other layout'}"
+            if a.base
+            else ""
+        )
+        print(
+            f"{'ok  ' if ok else 'FAIL'} {name}: {placed} of {len(parts) * copies} placed, {seconds:.3f} s{base}",
+            flush=True,
+        )
+
     return 1 if bad else 0
 
 

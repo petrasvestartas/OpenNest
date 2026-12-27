@@ -42,6 +42,7 @@ namespace nest_rhino_lib.Properties {
                     global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("nest_rhino_lib.Properties.Resources", typeof(Resources).Assembly);
                     resourceMan = temp;
                 }
+
                 return resourceMan;
             }
         }

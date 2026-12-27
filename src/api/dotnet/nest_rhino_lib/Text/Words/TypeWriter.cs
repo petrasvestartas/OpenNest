@@ -1,10 +1,10 @@
-using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Rhino.Geometry;
 
 namespace nest_rhino_lib
 {
@@ -12,18 +12,21 @@ namespace nest_rhino_lib
     {
         static Typewriter()
         {
-            var regularFont = Font.Load(new StringReader(opennest_2.Properties.Resources.regular));
-            var boldFont = Font.Load(new StringReader(opennest_2.Properties.Resources.bold));
+            Font regularFont = Font.Load(new StringReader(opennest_2.Properties.Resources.regular));
+            Font boldFont = Font.Load(new StringReader(opennest_2.Properties.Resources.bold));
 
             Regular = new Typewriter(regularFont);
             Bold = new Typewriter(boldFont);
 
             // Regular has a 0 and an 8 with sides so close that they run together in small texts.
             Label = new Typewriter(regularFont);
-            foreach (var letter in Font.Load(new StringReader(OpenDigits)).Letters) Label.Letters[letter.Character] = letter;
+
+            foreach (Letter letter in Font.Load(new StringReader(OpenDigits)).Letters)
+                Label.Letters[letter.Character] = letter;
         }
 
-        private const string OpenDigits = @"<bbfont name=""label"" style=""regular"" version=""1"">
+        private const string OpenDigits =
+            @"<bbfont name=""label"" style=""regular"" version=""1"">
   <letter code=""48"" start=""0.1"" end=""0.6"">
     <path x=""0.15"" y=""0.25""><to x=""0.55"" y=""0.25"" b=""-1"" /><to x=""0.55"" y=""0.75"" /><to x=""0.15"" y=""0.75"" b=""-1"" /><to x=""0.15"" y=""0.25"" /></path>
   </letter>
@@ -46,22 +49,29 @@ namespace nest_rhino_lib
 
         private Dictionary<char, Letter> Letters { get; set; }
 
-        public IEnumerable<Curve> Write(string text, Point3d position, Vector3d unitX, Vector3d unitY, int hAlign, int vAlign)
+        public IEnumerable<Curve> Write(
+            string text,
+            Point3d position,
+            Vector3d unitX,
+            Vector3d unitY,
+            int hAlign,
+            int vAlign
+        )
         {
-            var hSpacing = 0.1;
-            var vSpacing = 1.4;
+            double hSpacing = 0.1;
+            double vSpacing = 1.4;
 
-            var lines = System.Text.RegularExpressions.Regex.Split(text, "\r\n|\r|\n");
+            string[] lines = System.Text.RegularExpressions.Regex.Split(text, "\r\n|\r|\n");
 
             for (int i = 0; i < lines.Length; i++)
             {
-                var line = lines[i];
+                string line = lines[i];
 
-                var lineLetters = new List<Letter>(line.Length);
+                List<Letter> lineLetters = new List<Letter>(line.Length);
 
-                foreach (var c in line)
+                foreach (char c in line)
                 {
-                    var letter = default(Letter);
+                    Letter letter = default(Letter);
 
                     if (!Letters.TryGetValue(c, out letter))
                         letter = Letters['\0'];
@@ -69,9 +79,10 @@ namespace nest_rhino_lib
                     lineLetters.Add(letter);
                 }
 
-                var lineWidth = lineLetters.Sum(o => o.Width) + (lineLetters.Count - 1) * hSpacing;
+                double lineWidth =
+                    lineLetters.Sum(o => o.Width) + (lineLetters.Count - 1) * hSpacing;
 
-                var linePosition = position;
+                Point3d linePosition = position;
 
                 switch (vAlign)
                 {
@@ -101,9 +112,9 @@ namespace nest_rhino_lib
                         break;
                 }
 
-                foreach (var letter in lineLetters)
+                foreach (Letter letter in lineLetters)
                 {
-                    foreach (var curve in letter.Write(ref linePosition, unitX, unitY))
+                    foreach (Curve curve in letter.Write(ref linePosition, unitX, unitY))
                         yield return curve;
 
                     linePosition += unitX * hSpacing;

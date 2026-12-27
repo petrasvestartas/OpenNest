@@ -391,11 +391,13 @@ template<typename T> class sincos_2pibyn
       {
       if (2*idx<=N)
         {
-        auto x1=v1[idx&mask], x2=v2[idx>>shift];
+        auto x1=v1[idx&mask];
+        auto x2=v2[idx>>shift];
         return cmplx<T>(T(x1.r*x2.r-x1.i*x2.i), T(x1.r*x2.i+x1.i*x2.r));
         }
       idx = N-idx;
-      auto x1=v1[idx&mask], x2=v2[idx>>shift];
+      auto x1=v1[idx&mask];
+      auto x2=v2[idx>>shift];
       return cmplx<T>(T(x1.r*x2.r-x1.i*x2.i), -T(x1.r*x2.i+x1.i*x2.r));
       }
   };
@@ -1074,8 +1076,8 @@ template<bool fwd, typename T> void pass3 (size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const cmplx<T0> * POCKETFFT_RESTRICT wa) const
   {
-  constexpr T0 tw1r=-0.5,
-               tw1i= (fwd ? -1: 1) * T0(0.8660254037844386467637231707529362L);
+  constexpr T0 tw1r=-0.5;
+  constexpr T0 tw1i= (fwd ? -1: 1) * T0(0.8660254037844386467637231707529362L);
 
   auto CH = [ch,ido,l1](size_t a, size_t b, size_t c) -> T&
     { return ch[a+ido*(b+l1*c)]; };
@@ -1123,7 +1125,10 @@ template<bool fwd, typename T> void pass4 (size_t ido, size_t l1,
   if (ido==1)
     for (size_t k=0; k<l1; ++k)
       {
-      T t1, t2, t3, t4;
+      T t1;
+      T t2;
+      T t3;
+      T t4;
       PM(t2,t1,CC(0,0,k),CC(0,2,k));
       PM(t3,t4,CC(0,1,k),CC(0,3,k));
       ROTX90<fwd>(t4);
@@ -1134,7 +1139,10 @@ template<bool fwd, typename T> void pass4 (size_t ido, size_t l1,
     for (size_t k=0; k<l1; ++k)
       {
       {
-      T t1, t2, t3, t4;
+      T t1;
+      T t2;
+      T t3;
+      T t4;
       PM(t2,t1,CC(0,0,k),CC(0,2,k));
       PM(t3,t4,CC(0,1,k),CC(0,3,k));
       ROTX90<fwd>(t4);
@@ -1143,8 +1151,14 @@ template<bool fwd, typename T> void pass4 (size_t ido, size_t l1,
       }
       for (size_t i=1; i<ido; ++i)
         {
-        T t1, t2, t3, t4;
-        T cc0=CC(i,0,k), cc1=CC(i,1,k),cc2=CC(i,2,k),cc3=CC(i,3,k);
+        T t1;
+        T t2;
+        T t3;
+        T t4;
+        T cc0=CC(i,0,k);
+        T cc1=CC(i,1,k);
+        T cc2=CC(i,2,k);
+        T cc3=CC(i,3,k);
         PM(t2,t1,cc0,cc2);
         PM(t3,t4,cc1,cc3);
         ROTX90<fwd>(t4);
@@ -1187,10 +1201,10 @@ template<bool fwd, typename T> void pass5 (size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const cmplx<T0> * POCKETFFT_RESTRICT wa) const
   {
-  constexpr T0 tw1r= T0(0.3090169943749474241022934171828191L),
-               tw1i= (fwd ? -1: 1) * T0(0.9510565162951535721164393333793821L),
-               tw2r= T0(-0.8090169943749474241022934171828191L),
-               tw2i= (fwd ? -1: 1) * T0(0.5877852522924731291687059546390728L);
+  constexpr T0 tw1r= T0(0.3090169943749474241022934171828191L);
+  constexpr T0 tw1i= (fwd ? -1: 1) * T0(0.9510565162951535721164393333793821L);
+  constexpr T0 tw2r= T0(-0.8090169943749474241022934171828191L);
+  constexpr T0 tw2i= (fwd ? -1: 1) * T0(0.5877852522924731291687059546390728L);
 
   auto CH = [ch,ido,l1](size_t a, size_t b, size_t c) -> T&
     { return ch[a+ido*(b+l1*c)]; };
@@ -1258,12 +1272,12 @@ template<bool fwd, typename T> void pass7(size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const cmplx<T0> * POCKETFFT_RESTRICT wa) const
   {
-  constexpr T0 tw1r= T0(0.6234898018587335305250048840042398L),
-               tw1i= (fwd ? -1 : 1) * T0(0.7818314824680298087084445266740578L),
-               tw2r= T0(-0.2225209339563144042889025644967948L),
-               tw2i= (fwd ? -1 : 1) * T0(0.9749279121818236070181316829939312L),
-               tw3r= T0(-0.9009688679024191262361023195074451L),
-               tw3i= (fwd ? -1 : 1) * T0(0.433883739117558120475768332848359L);
+  constexpr T0 tw1r= T0(0.6234898018587335305250048840042398L);
+  constexpr T0 tw1i= (fwd ? -1 : 1) * T0(0.7818314824680298087084445266740578L);
+  constexpr T0 tw2r= T0(-0.2225209339563144042889025644967948L);
+  constexpr T0 tw2i= (fwd ? -1 : 1) * T0(0.9749279121818236070181316829939312L);
+  constexpr T0 tw3r= T0(-0.9009688679024191262361023195074451L);
+  constexpr T0 tw3i= (fwd ? -1 : 1) * T0(0.433883739117558120475768332848359L);
 
   auto CH = [ch,ido,l1](size_t a, size_t b, size_t c) -> T&
     { return ch[a+ido*(b+l1*c)]; };
@@ -1335,7 +1349,14 @@ template<bool fwd, typename T> void pass8 (size_t ido, size_t l1,
   if (ido==1)
     for (size_t k=0; k<l1; ++k)
       {
-      T a0, a1, a2, a3, a4, a5, a6, a7;
+      T a0;
+      T a1;
+      T a2;
+      T a3;
+      T a4;
+      T a5;
+      T a6;
+      T a7;
       PM(a1,a5,CC(0,1,k),CC(0,5,k));
       PM(a3,a7,CC(0,3,k),CC(0,7,k));
       PMINPLACE(a1,a3);
@@ -1358,7 +1379,14 @@ template<bool fwd, typename T> void pass8 (size_t ido, size_t l1,
     for (size_t k=0; k<l1; ++k)
       {
       {
-      T a0, a1, a2, a3, a4, a5, a6, a7;
+      T a0;
+      T a1;
+      T a2;
+      T a3;
+      T a4;
+      T a5;
+      T a6;
+      T a7;
       PM(a1,a5,CC(0,1,k),CC(0,5,k));
       PM(a3,a7,CC(0,3,k),CC(0,7,k));
       PMINPLACE(a1,a3);
@@ -1379,7 +1407,14 @@ template<bool fwd, typename T> void pass8 (size_t ido, size_t l1,
       }
       for (size_t i=1; i<ido; ++i)
         {
-        T a0, a1, a2, a3, a4, a5, a6, a7;
+        T a0;
+        T a1;
+        T a2;
+        T a3;
+        T a4;
+        T a5;
+        T a6;
+        T a7;
         PM(a1,a5,CC(i,1,k),CC(i,5,k));
         PM(a3,a7,CC(i,3,k),CC(i,7,k));
         ROTX90<fwd>(a7);
@@ -1438,16 +1473,16 @@ template<bool fwd, typename T> void pass11 (size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const cmplx<T0> * POCKETFFT_RESTRICT wa) const
   {
-  constexpr T0 tw1r= T0(0.8412535328311811688618116489193677L),
-               tw1i= (fwd ? -1 : 1) * T0(0.5406408174555975821076359543186917L),
-               tw2r= T0(0.4154150130018864255292741492296232L),
-               tw2i= (fwd ? -1 : 1) * T0(0.9096319953545183714117153830790285L),
-               tw3r= T0(-0.1423148382732851404437926686163697L),
-               tw3i= (fwd ? -1 : 1) * T0(0.9898214418809327323760920377767188L),
-               tw4r= T0(-0.6548607339452850640569250724662936L),
-               tw4i= (fwd ? -1 : 1) * T0(0.7557495743542582837740358439723444L),
-               tw5r= T0(-0.9594929736144973898903680570663277L),
-               tw5i= (fwd ? -1 : 1) * T0(0.2817325568414296977114179153466169L);
+  constexpr T0 tw1r= T0(0.8412535328311811688618116489193677L);
+  constexpr T0 tw1i= (fwd ? -1 : 1) * T0(0.5406408174555975821076359543186917L);
+  constexpr T0 tw2r= T0(0.4154150130018864255292741492296232L);
+  constexpr T0 tw2i= (fwd ? -1 : 1) * T0(0.9096319953545183714117153830790285L);
+  constexpr T0 tw3r= T0(-0.1423148382732851404437926686163697L);
+  constexpr T0 tw3i= (fwd ? -1 : 1) * T0(0.9898214418809327323760920377767188L);
+  constexpr T0 tw4r= T0(-0.6548607339452850640569250724662936L);
+  constexpr T0 tw4i= (fwd ? -1 : 1) * T0(0.7557495743542582837740358439723444L);
+  constexpr T0 tw5r= T0(-0.9594929736144973898903680570663277L);
+  constexpr T0 tw5i= (fwd ? -1 : 1) * T0(0.2817325568414296977114179153466169L);
 
   auto CH = [ch,ido,l1](size_t a, size_t b, size_t c) -> T&
     { return ch[a+ido*(b+l1*c)]; };
@@ -1546,7 +1581,8 @@ template<bool fwd, typename T> void passg (size_t ido, size_t ip,
       }
 
     size_t iwal=2*l;
-    size_t j=3, jc=ip-3;
+    size_t j=3;
+    size_t jc=ip-3;
     for (; j<ipph-1; j+=2, jc-=2)
       {
       iwal+=l; if (iwal>ip) iwal-=ip;
@@ -1580,7 +1616,8 @@ template<bool fwd, typename T> void passg (size_t ido, size_t ip,
     for (size_t j=1, jc=ip-1; j<ipph; ++j, --jc)
       for (size_t ik=0; ik<idl1; ++ik)
         {
-        T t1=CX2(ik,j), t2=CX2(ik,jc);
+        T t1=CX2(ik,j);
+        T t2=CX2(ik,jc);
         PM(CX2(ik,j),CX2(ik,jc),t1,t2);
         }
   else
@@ -1588,11 +1625,13 @@ template<bool fwd, typename T> void passg (size_t ido, size_t ip,
     for (size_t j=1, jc=ip-1; j<ipph; ++j,--jc)
       for (size_t k=0; k<l1; ++k)
         {
-        T t1=CX(0,k,j), t2=CX(0,k,jc);
+        T t1=CX(0,k,j);
+        T t2=CX(0,k,jc);
         PM(CX(0,k,j),CX(0,k,jc),t1,t2);
         for (size_t i=1; i<ido; ++i)
           {
-          T x1, x2;
+          T x1;
+          T x2;
           PM(x1,x2,CX(i,k,j),CX(i,k,jc));
           size_t idij=(j-1)*(ido-1)+i-1;
           special_mul<fwd>(x1,wa[idij],CX(i,k,j));
@@ -1608,7 +1647,8 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
   if (length==1) { c[0]*=fct; return; }
   size_t l1=1;
   arr<T> ch(length);
-  T *p1=c, *p2=ch.data();
+  T *p1=c;
+  T *p2=ch.data();
 
   for(size_t k1=0; k1<fact.size(); k1++)
     {
@@ -1681,10 +1721,12 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
 
     size_t twsize() const
       {
-      size_t twsize=0, l1=1;
+      size_t twsize=0;
+      size_t l1=1;
       for (size_t k=0; k<fact.size(); ++k)
         {
-        size_t ip=fact[k].fct, ido= length/(l1*ip);
+        size_t ip=fact[k].fct;
+        size_t ido= length/(l1*ip);
         twsize+=(ip-1)*(ido-1);
         if (ip>11)
           twsize+=ip;
@@ -1700,7 +1742,8 @@ template<bool fwd, typename T> void pass_all(T c[], T0 fct) const
       size_t memofs=0;
       for (size_t k=0; k<fact.size(); ++k)
         {
-        size_t ip=fact[k].fct, ido=length/(l1*ip);
+        size_t ip=fact[k].fct;
+        size_t ido=length/(l1*ip);
         fact[k].tw=mem.data()+memofs;
         memofs+=(ip-1)*(ido-1);
         for (size_t j=1; j<ip; ++j)
@@ -1777,7 +1820,8 @@ template<typename T> void radf2 (size_t ido, size_t l1,
     for (size_t i=2; i<ido; i+=2)
       {
       size_t ic=ido-i;
-      T tr2, ti2;
+      T tr2;
+      T ti2;
       MULPM (tr2,ti2,WA(0,i-2),WA(0,i-1),CC(i-1,k,1),CC(i,k,1));
       PM (CH(i-1,0,k),CH(ic-1,1,k),CC(i-1,k,0),tr2);
       PM (CH(i  ,0,k),CH(ic  ,1,k),ti2,CC(i  ,k,0));
@@ -1795,7 +1839,8 @@ template<typename T> void radf3(size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const T0 * POCKETFFT_RESTRICT wa) const
   {
-  constexpr T0 taur=-0.5, taui=T0(0.8660254037844386467637231707529362L);
+  constexpr T0 taur=-0.5;
+  constexpr T0 taui=T0(0.8660254037844386467637231707529362L);
 
   auto WA = [wa,ido](size_t x, size_t i) { return wa[i+x*(ido-1)]; };
   auto CC = [cc,ido,l1](size_t a, size_t b, size_t c) -> const T&
@@ -1815,7 +1860,10 @@ template<typename T> void radf3(size_t ido, size_t l1,
     for (size_t i=2; i<ido; i+=2)
       {
       size_t ic=ido-i;
-      T di2, di3, dr2, dr3;
+      T di2;
+      T di3;
+      T dr2;
+      T dr3;
       MULPM (dr2,di2,WA(0,i-2),WA(0,i-1),CC(i-1,k,1),CC(i,k,1)); // d2=conj(WA0)*CC1
       MULPM (dr3,di3,WA(1,i-2),WA(1,i-1),CC(i-1,k,2),CC(i,k,2)); // d3=conj(WA1)*CC2
       POCKETFFT_REARRANGE(dr2, di2, dr3, di3);
@@ -1844,7 +1892,8 @@ template<typename T> void radf4(size_t ido, size_t l1,
 
   for (size_t k=0; k<l1; k++)
     {
-    T tr1,tr2;
+    T tr1;
+    T tr2;
     PM (tr1,CH(0,2,k),CC(0,k,3),CC(0,k,1));
     PM (tr2,CH(ido-1,1,k),CC(0,k,0),CC(0,k,2));
     PM (CH(0,0,k),CH(ido-1,3,k),tr2,tr1);
@@ -1862,7 +1911,20 @@ template<typename T> void radf4(size_t ido, size_t l1,
     for (size_t i=2; i<ido; i+=2)
       {
       size_t ic=ido-i;
-      T ci2, ci3, ci4, cr2, cr3, cr4, ti1, ti2, ti3, ti4, tr1, tr2, tr3, tr4;
+      T ci2;
+      T ci3;
+      T ci4;
+      T cr2;
+      T cr3;
+      T cr4;
+      T ti1;
+      T ti2;
+      T ti3;
+      T ti4;
+      T tr1;
+      T tr2;
+      T tr3;
+      T tr4;
       MULPM(cr2,ci2,WA(0,i-2),WA(0,i-1),CC(i-1,k,1),CC(i,k,1));
       MULPM(cr3,ci3,WA(1,i-2),WA(1,i-1),CC(i-1,k,2),CC(i,k,2));
       MULPM(cr4,ci4,WA(2,i-2),WA(2,i-1),CC(i-1,k,3),CC(i,k,3));
@@ -1881,10 +1943,10 @@ template<typename T> void radf5(size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const T0 * POCKETFFT_RESTRICT wa) const
   {
-  constexpr T0 tr11= T0(0.3090169943749474241022934171828191L),
-               ti11= T0(0.9510565162951535721164393333793821L),
-               tr12= T0(-0.8090169943749474241022934171828191L),
-               ti12= T0(0.5877852522924731291687059546390728L);
+  constexpr T0 tr11= T0(0.3090169943749474241022934171828191L);
+  constexpr T0 ti11= T0(0.9510565162951535721164393333793821L);
+  constexpr T0 tr12= T0(-0.8090169943749474241022934171828191L);
+  constexpr T0 ti12= T0(0.5877852522924731291687059546390728L);
 
   auto WA = [wa,ido](size_t x, size_t i) { return wa[i+x*(ido-1)]; };
   auto CC = [cc,ido,l1](size_t a, size_t b, size_t c) -> const T&
@@ -1894,7 +1956,10 @@ template<typename T> void radf5(size_t ido, size_t l1,
 
   for (size_t k=0; k<l1; k++)
     {
-    T cr2, cr3, ci4, ci5;
+    T cr2;
+    T cr3;
+    T ci4;
+    T ci5;
     PM (cr2,ci5,CC(0,k,4),CC(0,k,1));
     PM (cr3,ci4,CC(0,k,3),CC(0,k,2));
     CH(0,0,k)=CC(0,k,0)+cr2+cr3;
@@ -1907,7 +1972,14 @@ template<typename T> void radf5(size_t ido, size_t l1,
   for (size_t k=0; k<l1;++k)
     for (size_t i=2, ic=ido-2; i<ido; i+=2, ic-=2)
       {
-      T di2, di3, di4, di5, dr2, dr3, dr4, dr5;
+      T di2;
+      T di3;
+      T di4;
+      T di5;
+      T dr2;
+      T dr3;
+      T dr4;
+      T dr5;
       MULPM (dr2,di2,WA(0,i-2),WA(0,i-1),CC(i-1,k,1),CC(i,k,1));
       MULPM (dr3,di3,WA(1,i-2),WA(1,i-1),CC(i-1,k,2),CC(i,k,2));
       MULPM (dr4,di4,WA(2,i-2),WA(2,i-1),CC(i-1,k,3),CC(i,k,3));
@@ -1956,20 +2028,22 @@ template<typename T> void radfg(size_t ido, size_t ip, size_t l1,
     {
     for (size_t j=1, jc=ip-1; j<ipph; ++j,--jc)              // 114
       {
-      size_t is=(j-1)*(ido-1),
-             is2=(jc-1)*(ido-1);
+      size_t is=(j-1)*(ido-1);
+      size_t is2=(jc-1)*(ido-1);
       for (size_t k=0; k<l1; ++k)                            // 113
         {
         size_t idij=is;
         size_t idij2=is2;
         for (size_t i=1; i<=ido-2; i+=2)                      // 112
           {
-          T t1=C1(i,k,j ), t2=C1(i+1,k,j ),
-            t3=C1(i,k,jc), t4=C1(i+1,k,jc);
-          T x1=wa[idij]*t1 + wa[idij+1]*t2,
-            x2=wa[idij]*t2 - wa[idij+1]*t1,
-            x3=wa[idij2]*t3 + wa[idij2+1]*t4,
-            x4=wa[idij2]*t4 - wa[idij2+1]*t3;
+          T t1=C1(i,k,j );
+          T t2=C1(i+1,k,j );
+          T t3=C1(i,k,jc);
+          T t4=C1(i+1,k,jc);
+          T x1=wa[idij]*t1 + wa[idij+1]*t2;
+          T x2=wa[idij]*t2 - wa[idij+1]*t1;
+          T x3=wa[idij2]*t3 + wa[idij2+1]*t4;
+          T x4=wa[idij2]*t4 - wa[idij2+1]*t3;
           PM(C1(i,k,j),C1(i+1,k,jc),x3,x1);
           PM(C1(i+1,k,j),C1(i,k,jc),x2,x4);
           idij+=2;
@@ -1994,17 +2068,22 @@ template<typename T> void radfg(size_t ido, size_t ip, size_t l1,
       CH2(ik,lc) = csarr[2*l+1]*C2(ik,ip-1)+csarr[4*l+1]*C2(ik,ip-2);
       }
     size_t iang = 2*l;
-    size_t j=3, jc=ip-3;
+    size_t j=3;
+    size_t jc=ip-3;
     for (; j<ipph-3; j+=4,jc-=4)              // 126
       {
       iang+=l; if (iang>=ip) iang-=ip;
-      T0 ar1=csarr[2*iang], ai1=csarr[2*iang+1];
+      T0 ar1=csarr[2*iang];
+      T0 ai1=csarr[2*iang+1];
       iang+=l; if (iang>=ip) iang-=ip;
-      T0 ar2=csarr[2*iang], ai2=csarr[2*iang+1];
+      T0 ar2=csarr[2*iang];
+      T0 ai2=csarr[2*iang+1];
       iang+=l; if (iang>=ip) iang-=ip;
-      T0 ar3=csarr[2*iang], ai3=csarr[2*iang+1];
+      T0 ar3=csarr[2*iang];
+      T0 ai3=csarr[2*iang+1];
       iang+=l; if (iang>=ip) iang-=ip;
-      T0 ar4=csarr[2*iang], ai4=csarr[2*iang+1];
+      T0 ar4=csarr[2*iang];
+      T0 ai4=csarr[2*iang+1];
       for (size_t ik=0; ik<idl1; ++ik)                       // 125
         {
         CH2(ik,l ) += ar1*C2(ik,j )+ar2*C2(ik,j +1)
@@ -2016,9 +2095,11 @@ template<typename T> void radfg(size_t ido, size_t ip, size_t l1,
     for (; j<ipph-1; j+=2,jc-=2)              // 126
       {
       iang+=l; if (iang>=ip) iang-=ip;
-      T0 ar1=csarr[2*iang], ai1=csarr[2*iang+1];
+      T0 ar1=csarr[2*iang];
+      T0 ai1=csarr[2*iang+1];
       iang+=l; if (iang>=ip) iang-=ip;
-      T0 ar2=csarr[2*iang], ai2=csarr[2*iang+1];
+      T0 ar2=csarr[2*iang];
+      T0 ai2=csarr[2*iang+1];
       for (size_t ik=0; ik<idl1; ++ik)                       // 125
         {
         CH2(ik,l ) += ar1*C2(ik,j )+ar2*C2(ik,j +1);
@@ -2028,7 +2109,8 @@ template<typename T> void radfg(size_t ido, size_t ip, size_t l1,
     for (; j<ipph; ++j,--jc)              // 126
       {
       iang+=l; if (iang>=ip) iang-=ip;
-      T0 ar=csarr[2*iang], ai=csarr[2*iang+1];
+      T0 ar=csarr[2*iang];
+      T0 ai=csarr[2*iang+1];
       for (size_t ik=0; ik<idl1; ++ik)                       // 125
         {
         CH2(ik,l ) += ar*C2(ik,j );
@@ -2098,7 +2180,8 @@ template<typename T> void radb2(size_t ido, size_t l1,
     for (size_t i=2; i<ido; i+=2)
       {
       size_t ic=ido-i;
-      T ti2, tr2;
+      T ti2;
+      T tr2;
       PM (CH(i-1,k,0),tr2,CC(i-1,0,k),CC(ic-1,1,k));
       PM (ti2,CH(i  ,k,0),CC(i  ,0,k),CC(ic  ,1,k));
       MULPM (CH(i,k,1),CH(i-1,k,1),WA(0,i-2),WA(0,i-1),ti2,tr2);
@@ -2109,7 +2192,8 @@ template<typename T> void radb3(size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const T0 * POCKETFFT_RESTRICT wa) const
   {
-  constexpr T0 taur=-0.5, taui=T0(0.8660254037844386467637231707529362L);
+  constexpr T0 taur=-0.5;
+  constexpr T0 taui=T0(0.8660254037844386467637231707529362L);
 
   auto WA = [wa,ido](size_t x, size_t i) { return wa[i+x*(ido-1)]; };
   auto CC = [cc,ido](size_t a, size_t b, size_t c) -> const T&
@@ -2137,7 +2221,10 @@ template<typename T> void radb3(size_t ido, size_t l1,
       CH(i  ,k,0)=CC(i  ,0,k)+ti2;
       T cr3=taui*(CC(i-1,2,k)-CC(ic-1,1,k));// c3=taui*(CC(i)-conj(CC(ic)))
       T ci3=taui*(CC(i  ,2,k)+CC(ic  ,1,k));
-      T di2, di3, dr2, dr3;
+      T di2;
+      T di3;
+      T dr2;
+      T dr3;
       PM(dr3,dr2,cr2,ci3); // d2= (cr2-ci3, ci2+cr3) = c2+i*c3
       PM(di2,di3,ci2,cr3); // d3= (cr2+ci3, ci2-cr3) = c2-i*c3
       MULPM(CH(i,k,1),CH(i-1,k,1),WA(0,i-2),WA(0,i-1),di2,dr2); // ch = WA*d2
@@ -2159,7 +2246,8 @@ template<typename T> void radb4(size_t ido, size_t l1,
 
   for (size_t k=0; k<l1; k++)
     {
-    T tr1, tr2;
+    T tr1;
+    T tr2;
     PM (tr2,tr1,CC(0,0,k),CC(ido-1,3,k));
     T tr3=2*CC(ido-1,1,k);
     T tr4=2*CC(0,2,k);
@@ -2169,7 +2257,10 @@ template<typename T> void radb4(size_t ido, size_t l1,
   if ((ido&1)==0)
     for (size_t k=0; k<l1; k++)
       {
-      T tr1,tr2,ti1,ti2;
+      T tr1;
+      T tr2;
+      T ti1;
+      T ti2;
       PM (ti1,ti2,CC(0    ,3,k),CC(0    ,1,k));
       PM (tr2,tr1,CC(ido-1,0,k),CC(ido-1,2,k));
       CH(ido-1,k,0)=tr2+tr2;
@@ -2181,7 +2272,20 @@ template<typename T> void radb4(size_t ido, size_t l1,
   for (size_t k=0; k<l1;++k)
     for (size_t i=2; i<ido; i+=2)
       {
-      T ci2, ci3, ci4, cr2, cr3, cr4, ti1, ti2, ti3, ti4, tr1, tr2, tr3, tr4;
+      T ci2;
+      T ci3;
+      T ci4;
+      T cr2;
+      T cr3;
+      T cr4;
+      T ti1;
+      T ti2;
+      T ti3;
+      T ti4;
+      T tr1;
+      T tr2;
+      T tr3;
+      T tr4;
       size_t ic=ido-i;
       PM (tr2,tr1,CC(i-1,0,k),CC(ic-1,3,k));
       PM (ti1,ti2,CC(i  ,0,k),CC(ic  ,3,k));
@@ -2201,10 +2305,10 @@ template<typename T> void radb5(size_t ido, size_t l1,
   const T * POCKETFFT_RESTRICT cc, T * POCKETFFT_RESTRICT ch,
   const T0 * POCKETFFT_RESTRICT wa) const
   {
-  constexpr T0 tr11= T0(0.3090169943749474241022934171828191L),
-               ti11= T0(0.9510565162951535721164393333793821L),
-               tr12= T0(-0.8090169943749474241022934171828191L),
-               ti12= T0(0.5877852522924731291687059546390728L);
+  constexpr T0 tr11= T0(0.3090169943749474241022934171828191L);
+  constexpr T0 ti11= T0(0.9510565162951535721164393333793821L);
+  constexpr T0 tr12= T0(-0.8090169943749474241022934171828191L);
+  constexpr T0 ti12= T0(0.5877852522924731291687059546390728L);
 
   auto WA = [wa,ido](size_t x, size_t i) { return wa[i+x*(ido-1)]; };
   auto CC = [cc,ido](size_t a, size_t b, size_t c) -> const T&
@@ -2221,7 +2325,8 @@ template<typename T> void radb5(size_t ido, size_t l1,
     CH(0,k,0)=CC(0,0,k)+tr2+tr3;
     T cr2=CC(0,0,k)+tr11*tr2+tr12*tr3;
     T cr3=CC(0,0,k)+tr12*tr2+tr11*tr3;
-    T ci4, ci5;
+    T ci4;
+    T ci5;
     MULPM(ci5,ci4,ti5,ti4,ti11,ti12);
     PM(CH(0,k,4),CH(0,k,1),cr2,ci5);
     PM(CH(0,k,3),CH(0,k,2),cr3,ci4);
@@ -2230,7 +2335,14 @@ template<typename T> void radb5(size_t ido, size_t l1,
   for (size_t k=0; k<l1;++k)
     for (size_t i=2, ic=ido-2; i<ido; i+=2, ic-=2)
       {
-      T tr2, tr3, tr4, tr5, ti2, ti3, ti4, ti5;
+      T tr2;
+      T tr3;
+      T tr4;
+      T tr5;
+      T ti2;
+      T ti3;
+      T ti4;
+      T ti5;
       PM(tr2,tr5,CC(i-1,2,k),CC(ic-1,1,k));
       PM(ti5,ti2,CC(i  ,2,k),CC(ic  ,1,k));
       PM(tr3,tr4,CC(i-1,4,k),CC(ic-1,3,k));
@@ -2241,10 +2353,20 @@ template<typename T> void radb5(size_t ido, size_t l1,
       T ci2=CC(i  ,0,k)+tr11*ti2+tr12*ti3;
       T cr3=CC(i-1,0,k)+tr12*tr2+tr11*tr3;
       T ci3=CC(i  ,0,k)+tr12*ti2+tr11*ti3;
-      T ci4, ci5, cr5, cr4;
+      T ci4;
+      T ci5;
+      T cr5;
+      T cr4;
       MULPM(cr5,cr4,tr5,tr4,ti11,ti12);
       MULPM(ci5,ci4,ti5,ti4,ti11,ti12);
-      T dr2, dr3, dr4, dr5, di2, di3, di4, di5;
+      T dr2;
+      T dr3;
+      T dr4;
+      T dr5;
+      T di2;
+      T di3;
+      T di4;
+      T di5;
       PM(dr4,dr3,cr3,ci4);
       PM(di3,di4,ci3,cr4);
       PM(dr5,dr2,cr2,ci5);
@@ -2311,17 +2433,22 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
       C2(ik,lc) = csarr[2*l+1]*CH2(ik,ip-1)+csarr[4*l+1]*CH2(ik,ip-2);
       }
     size_t iang=2*l;
-    size_t j=3,jc=ip-3;
+    size_t j=3;
+    size_t jc=ip-3;
     for(; j<ipph-3; j+=4,jc-=4)
       {
       iang+=l; if(iang>ip) iang-=ip;
-      T0 ar1=csarr[2*iang], ai1=csarr[2*iang+1];
+      T0 ar1=csarr[2*iang];
+      T0 ai1=csarr[2*iang+1];
       iang+=l; if(iang>ip) iang-=ip;
-      T0 ar2=csarr[2*iang], ai2=csarr[2*iang+1];
+      T0 ar2=csarr[2*iang];
+      T0 ai2=csarr[2*iang+1];
       iang+=l; if(iang>ip) iang-=ip;
-      T0 ar3=csarr[2*iang], ai3=csarr[2*iang+1];
+      T0 ar3=csarr[2*iang];
+      T0 ai3=csarr[2*iang+1];
       iang+=l; if(iang>ip) iang-=ip;
-      T0 ar4=csarr[2*iang], ai4=csarr[2*iang+1];
+      T0 ar4=csarr[2*iang];
+      T0 ai4=csarr[2*iang+1];
       for (size_t ik=0; ik<idl1; ++ik)
         {
         C2(ik,l ) += ar1*CH2(ik,j )+ar2*CH2(ik,j +1)
@@ -2333,9 +2460,11 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
     for(; j<ipph-1; j+=2,jc-=2)
       {
       iang+=l; if(iang>ip) iang-=ip;
-      T0 ar1=csarr[2*iang], ai1=csarr[2*iang+1];
+      T0 ar1=csarr[2*iang];
+      T0 ai1=csarr[2*iang+1];
       iang+=l; if(iang>ip) iang-=ip;
-      T0 ar2=csarr[2*iang], ai2=csarr[2*iang+1];
+      T0 ar2=csarr[2*iang];
+      T0 ai2=csarr[2*iang+1];
       for (size_t ik=0; ik<idl1; ++ik)
         {
         C2(ik,l ) += ar1*CH2(ik,j )+ar2*CH2(ik,j +1);
@@ -2345,7 +2474,8 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
     for(; j<ipph; ++j,--jc)
       {
       iang+=l; if(iang>ip) iang-=ip;
-      T0 war=csarr[2*iang], wai=csarr[2*iang+1];
+      T0 war=csarr[2*iang];
+      T0 wai=csarr[2*iang+1];
       for (size_t ik=0; ik<idl1; ++ik)
         {
         C2(ik,l ) += war*CH2(ik,j );
@@ -2382,7 +2512,8 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
       size_t idij = is;
       for (size_t i=1; i<=ido-2; i+=2)
         {
-        T t1=CH(i,k,j), t2=CH(i+1,k,j);
+        T t1=CH(i,k,j);
+        T t2=CH(i+1,k,j);
         CH(i  ,k,j) = wa[idij]*t1-wa[idij+1]*t2;
         CH(i+1,k,j) = wa[idij]*t2+wa[idij+1]*t1;
         idij+=2;
@@ -2413,7 +2544,8 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
       if (length==1) { c[0]*=fct; return; }
       size_t nf=fact.size();
       arr<T> ch(length);
-      T *p1=c, *p2=ch.data();
+      T *p1=c;
+      T *p2=ch.data();
 
       if (r2hc)
         for(size_t k1=0, l1=length; k1<nf;++k1)
@@ -2437,8 +2569,8 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
       else
         for(size_t k=0, l1=1; k<nf; k++)
           {
-          size_t ip = fact[k].fct,
-                 ido= length/(ip*l1);
+          size_t ip = fact[k].fct;
+          size_t ido= length/(ip*l1);
           if(ip==4)
             radb4(ido, l1, p1, p2, fact[k].tw);
           else if(ip==2)
@@ -2480,10 +2612,12 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
 
     size_t twsize() const
       {
-      size_t twsz=0, l1=1;
+      size_t twsz=0;
+      size_t l1=1;
       for (size_t k=0; k<fact.size(); ++k)
         {
-        size_t ip=fact[k].fct, ido=length/(l1*ip);
+        size_t ip=fact[k].fct;
+        size_t ido=length/(l1*ip);
         twsz+=(ip-1)*(ido-1);
         if (ip>5) twsz+=2*ip;
         l1*=ip;
@@ -2498,7 +2632,8 @@ template<typename T> void radbg(size_t ido, size_t ip, size_t l1,
       T0 *ptr=mem.data();
       for (size_t k=0; k<fact.size(); ++k)
         {
-        size_t ip=fact[k].fct, ido=length/(l1*ip);
+        size_t ip=fact[k].fct;
+        size_t ido=length/(l1*ip);
         if (k<fact.size()-1) // last factor doesn't need twiddles
           {
           fact[k].tw=ptr; ptr+=(ip-1)*(ido-1);
@@ -2732,7 +2867,8 @@ template<typename T0> class T_dct1
       int /*type*/, bool /*cosine*/) const
       {
       constexpr T0 sqrt2=T0(1.414213562373095048801688724209698L);
-      size_t N=fftplan.length(), n=N/2+1;
+      size_t N=fftplan.length();
+      size_t n=N/2+1;
       if (ortho)
         { c[0]*=sqrt2; c[n-1]*=sqrt2; }
       arr<T> tmp(N);
@@ -2762,7 +2898,8 @@ template<typename T0> class T_dst1
     template<typename T> POCKETFFT_NOINLINE void exec(T c[], T0 fct,
       bool /*ortho*/, int /*type*/, bool /*cosine*/) const
       {
-      size_t N=fftplan.length(), n=N/2-1;
+      size_t N=fftplan.length();
+      size_t n=N/2-1;
       arr<T> tmp(N);
       tmp[0] = tmp[n+1] = c[0]*0;
       for (size_t i=0; i<n; ++i)
@@ -2829,7 +2966,8 @@ template<typename T0> class T_dcst23
             std::swap(c[k], c[kc]);
         for (size_t k=1, kc=N-1; k<NS2; ++k, --kc)
           {
-          T t1=c[k]+c[kc], t2=c[k]-c[kc];
+          T t1=c[k]+c[kc];
+          T t2=c[k]-c[kc];
           c[k] = twiddle[k-1]*t2+twiddle[kc-1]*t1;
           c[kc]= twiddle[k-1]*t1-twiddle[kc-1]*t2;
           }
@@ -2885,7 +3023,8 @@ template<typename T0> class T_dcst4
 
         arr<T> y(N);
         {
-        size_t i=0, m=n2;
+        size_t i=0;
+        size_t m=n2;
         for (; m<N; ++i, m+=4)
           y[i] = c[m];
         for (; m<2*N; ++i, m+=4)
@@ -2905,7 +3044,9 @@ template<typename T0> class T_dcst4
            return (i&2) ? -sqrt2 : sqrt2;
            };
         c[n2] = y[0]*SGN(n2+1);
-        size_t i=0, i1=1, k=1;
+        size_t i=0;
+        size_t i1=1;
+        size_t k=1;
         for (; k<n2; ++i, ++i1, k+=2)
           {
           c[i    ] = y[2*k-1]*SGN(i1)     + y[2*k  ]*SGN(i);
@@ -3368,7 +3509,9 @@ template <typename T, size_t vlen> void copy_hartley(const multi_iter<vlen> &it,
   {
   for (size_t j=0; j<vlen; ++j)
     dst[it.oofs(j,0)] = src[0][j];
-  size_t i=1, i1=1, i2=it.length_out()-1;
+  size_t i=1;
+  size_t i1=1;
+  size_t i2=it.length_out()-1;
   for (i=1; i<it.length_out()-1; i+=2, ++i1, --i2)
     for (size_t j=0; j<vlen; ++j)
       {
@@ -3384,7 +3527,9 @@ template <typename T, size_t vlen> void copy_hartley(const multi_iter<vlen> &it,
   const T *POCKETFFT_RESTRICT src, ndarr<T> &dst)
   {
   dst[it.oofs(0)] = src[0];
-  size_t i=1, i1=1, i2=it.length_out()-1;
+  size_t i=1;
+  size_t i1=1;
+  size_t i2=it.length_out()-1;
   for (i=1; i<it.length_out()-1; i+=2, ++i1, --i2)
     {
     dst[it.oofs(i1)] = src[i]+src[i+1];
@@ -3399,7 +3544,9 @@ template <typename T, size_t vlen> void copy_FHT(const multi_iter<vlen> &it,
   {
   for (size_t j=0; j<vlen; ++j)
     dst[it.oofs(j,0)] = src[0][j];
-  size_t i=1, i1=1, i2=it.length_out()-1;
+  size_t i=1;
+  size_t i1=1;
+  size_t i2=it.length_out()-1;
   for (i=1; i<it.length_out()-1; i+=2, ++i1, --i2)
     for (size_t j=0; j<vlen; ++j)
       {
@@ -3415,7 +3562,9 @@ template <typename T, size_t vlen> void copy_FHT(const multi_iter<vlen> &it,
   const T *POCKETFFT_RESTRICT src, ndarr<T> &dst)
   {
   dst[it.oofs(0)] = src[0];
-  size_t i=1, i1=1, i2=it.length_out()-1;
+  size_t i=1;
+  size_t i1=1;
+  size_t i2=it.length_out()-1;
   for (i=1; i<it.length_out()-1; i+=2, ++i1, --i2)
     {
     dst[it.oofs(i1)] = src[i]-src[i+1];
@@ -3486,7 +3635,8 @@ template<typename T> POCKETFFT_NOINLINE void general_r2c(
         plan->exec(tdatav, fct, true);
         for (size_t j=0; j<vlen; ++j)
           out[it.oofs(j,0)].Set(tdatav[0][j]);
-        size_t i=1, ii=1;
+        size_t i=1;
+        size_t ii=1;
         if (forward)
           for (; i<len-1; i+=2, ++ii)
             for (size_t j=0; j<vlen; ++j)
@@ -3507,7 +3657,8 @@ template<typename T> POCKETFFT_NOINLINE void general_r2c(
       copy_input(it, in, tdata);
       plan->exec(tdata, fct, true);
       out[it.oofs(0)].Set(tdata[0]);
-      size_t i=1, ii=1;
+      size_t i=1;
+      size_t ii=1;
       if (forward)
         for (; i<len-1; i+=2, ++ii)
           out[it.oofs(ii)].Set(tdata[i], tdata[i+1]);
@@ -3540,7 +3691,8 @@ template<typename T> POCKETFFT_NOINLINE void general_c2r(
           for (size_t j=0; j<vlen; ++j)
             tdatav[0][j]=in[it.iofs(j,0)].r;
           {
-          size_t i=1, ii=1;
+          size_t i=1;
+          size_t ii=1;
           if (forward)
             for (; i<len-1; i+=2, ++ii)
               for (size_t j=0; j<vlen; ++j)
@@ -3569,7 +3721,8 @@ template<typename T> POCKETFFT_NOINLINE void general_c2r(
         auto tdata = reinterpret_cast<T *>(storage.data());
         tdata[0]=in[it.iofs(0)].r;
         {
-        size_t i=1, ii=1;
+        size_t i=1;
+        size_t ii=1;
         if (forward)
           for (; i<len-1; i+=2, ++ii)
             {

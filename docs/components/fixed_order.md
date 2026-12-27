@@ -67,8 +67,17 @@ OpenNestCollision has no Input Order. False and True of older files mean Off and
     from compas.geometry import Polyline
     from compas_nest import nest_geo, nest_sheets, opennest
 
-    sizes = [(420, 170), (560, 130), (300, 240), (230, 160),
-             (340, 260), (100, 90), (380, 230), (480, 300), (90, 60)]
+    sizes = [
+        (420, 170),
+        (560, 130),
+        (300, 240),
+        (230, 160),
+        (340, 260),
+        (100, 90),
+        (380, 230),
+        (480, 300),
+        (90, 60),
+    ]
 
     parts = nest_geo()
     for w, h in sizes:  # the first part added is placed first

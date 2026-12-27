@@ -5,16 +5,32 @@ Standard: c++20
 BasedOnStyle: Google
 IndentWidth: 4
 AccessModifierOffset: -4
-ColumnLimit: 120
+ColumnLimit: 100
 DerivePointerAlignment: false
 PointerAlignment: Left
 SortIncludes: Never
 IncludeBlocks: Preserve
 ReflowComments: false
-AllowShortFunctionsOnASingleLine: Inline
-AllowShortIfStatementsOnASingleLine: WithoutElse
-AllowShortLoopsOnASingleLine: true
-AllowShortLambdasOnASingleLine: All
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: Empty
+AllowShortEnumsOnASingleLine: false
+AllowShortRecordOnASingleLine: Never
+# more than three arguments: one per line, the closing bracket on its own line
+PackArguments:
+  BinPack: UseBreakAfter
+  BreakAfter: 3
+PackParameters:
+  BinPack: UseBreakAfter
+  BreakAfter: 3
+AlignAfterOpenBracket: false
+BreakAfterOpenBracketFunction: true
+BreakBeforeCloseBracketFunction: true
+SeparateDefinitionBlocks: Always
+KeepEmptyLines:
+  AtStartOfBlock: true
 SpacesBeforeTrailingComments: 1
 FixNamespaceComments: false
 SortUsingDeclarations: Never
+BreakStringLiterals: false

@@ -10,7 +10,7 @@
 | `nest_geo_harness/` | the C# geometry that prepares curves for the solvers |
 | `validation/` | checks a layout without the solvers: overlap, spacing, margin, rotations, missing parts; `cut_sim.py` cuts it in the computer |
 | [`bench3dm/`](bench3dm/README.md) | measures whether a change makes a solver better |
-| [`docs/`](docs/README.md) | makes the pictures, examples and numbers of the website |
+| `docs/` | makes the pictures, examples and numbers of the website |
 | `web/` | the solvers for the browser (WebAssembly) and the figures of the solver pages |
 
 ```bash
@@ -19,3 +19,22 @@ python tools/run_tests.py             # quick set
 ```
 
 A test of one solver lies beside it: `src/cpp/<solver>/tests`, `tools` or `bench`.
+
+## Website
+
+The scripts of `docs/` make its pictures, examples and downloads; the results are committed.
+
+| Change | Run |
+|---|---|
+| example under `examples/downloads` | `gen_example_docs.py` (pages for C++ and C#), `pack_examples.py` (downloads) |
+| Grasshopper example | `ghx_version.py`, `align_grasshopper.py`, `pack_grasshopper_examples.py`; `derive_ghx.py` writes the examples made by script |
+| figures in `docs/_figures` | `gen_figures.py --libs FOLDER_WITH_THE_LIBRARIES` (needs shapely) |
+| pictures of the home page | `gen_home_pictures.py` |
+| picture of the order of parts | `gen_order_picture.py NFP_LIB` |
+| numbers, chart and map of the home page | `download_stats.py LIST.csv` (the list is not public) |
+| talks of the MCP page | `gen_mcp_sessions.py` |
+| interactive examples | `gen_players.py`, see [players](docs/players/README.md) |
+| a solver, for the live examples | `tools/web/wasm.sh` (needs Emscripten), then `tools/web/check.py`, which compares with the native solvers |
+
+
+At the end: `python tools/check_docs.py`, then `mkdocs build --strict`.

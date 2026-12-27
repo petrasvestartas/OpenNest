@@ -1,5 +1,6 @@
 #pragma once
-// UV islands: groups of faces that hang together in the texture. A packer moves each of them as one piece.
+// UV islands: groups of faces that hang together in the texture. A packer moves each of them as one
+// piece.
 #include "model.hpp"
 #include "shapes.hpp"
 
@@ -16,9 +17,10 @@ struct Island {
     bool outside = false;   // it lies partly outside the square from 0 to 1
 };
 
-// Islands that lie on each other in the texture but belong to different places of the model are separate islands.
+// Islands that lie on each other in the texture but belong to different places of the model are
+// separate islands.
 std::vector<Island> find_islands(const Model& model);
 
-// Share of the square from 0 to 1 that the shapes cover. Places covered twice count once, places outside the
-// square do not count.
+// Share of the square from 0 to 1 that the shapes cover. Places covered twice count once, places
+// outside the square do not count.
 double covered_share(const std::vector<Polygon>& shapes);

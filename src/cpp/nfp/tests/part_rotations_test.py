@@ -89,12 +89,14 @@ def solve(lib, parts, rots, qty, rotations, seed, all_rot, sheet=(400, 300), she
         C.byref(fit),
     )
     assert rc >= 0, rc
+
     return [(idx[k], ang[k] % 360.0) for k in range(n) if sid[k] >= 0]
 
 
 def off_grid(angle, n):
     step = 360.0 / n
     r = angle % step
+
     return min(r, step - r) > 1e-2
 
 
@@ -112,20 +114,34 @@ def tilted_only(lib):
     """Number of wrong results for parts that fit a sheet at some of their steps only."""
     bad = total = 0
     small = [(0, 0), (200, 0), (200, 150), (0, 150)]
+
     for shape in (PLATE, CUT):
         for limit in (1, 2, 4, 8, 9, 12, 13, 16, 36, 72, 360):
             fits = any(
-                1250 * abs(math.cos(a)) + 100 * abs(math.sin(a)) < 1200 and 1250 * abs(math.sin(a)) + 100 * abs(math.cos(a)) < 800
+                1250 * abs(math.cos(a)) + 100 * abs(math.sin(a)) < 1200
+                and 1250 * abs(math.sin(a)) + 100 * abs(math.cos(a)) < 800
                 for a in (2 * math.pi * k / limit for k in range(limit))
             )
+
             for all_rot in (0, 1):
                 for seed in (1, 2, 3):
-                    for parts, rots, qty in (([shape], [limit], [1]), ([shape, small], [limit, 1], [2, 3])):
-                        got = solve(lib, parts, rots, qty, 4, seed, all_rot, sheet=(1200, 800), sheets=3)
+                    for parts, rots, qty in (
+                        ([shape], [limit], [1]),
+                        ([shape, small], [limit, 1], [2, 3]),
+                    ):
+                        got = solve(
+                            lib, parts, rots, qty, 4, seed, all_rot, sheet=(1200, 800), sheets=3
+                        )
                         placed = [a for i, a in got if i == 0]
                         total += 1
-                        bad += len(placed) != (qty[0] if fits else 0) or any(off_grid(a, limit) for a in placed) or len(got) - len(placed) != sum(qty[1:])
+                        bad += (
+                            len(placed) != (qty[0] if fits else 0)
+                            or any(off_grid(a, limit) for a in placed)
+                            or len(got) - len(placed) != sum(qty[1:])
+                        )
+
     print(f"{'FAIL' if bad else 'ok  '} parts that only fit tilted: {bad} of {total} jobs wrong")
+
     return bad
 
 
@@ -133,16 +149,27 @@ def odd_steps(lib):
     """360/7 degrees has no short decimal form: such angles once missed the fast no-fit polygons (100 times slower)."""
 
     def ring(r, bite):
-        return [((r - bite * (k % 10 < 3)) * math.cos(math.pi * k / 30), (r - bite * (k % 10 < 3)) * math.sin(math.pi * k / 30)) for k in range(60)]
+        return [
+            (
+                (r - bite * (k % 10 < 3)) * math.cos(math.pi * k / 30),
+                (r - bite * (k % 10 < 3)) * math.sin(math.pi * k / 30),
+            )
+            for k in range(60)
+        ]
 
     parts, used = [ring(20 + 2 * k, 5) for k in range(8)], []
+
     for rotations in (8, 7):
         start = time.process_time()
         placed = solve(lib, parts, [0] * 8, [1] * 8, rotations, 1, 0)
         used.append(time.process_time() - start)
         assert len(placed) == 8
+
     slow = used[1] > 0.2 + 6 * used[0]
-    print(f"{'FAIL' if slow else 'ok  '} 7 rotations take about as long as 8: {used[1]:.2f} s and {used[0]:.2f} s")
+    print(
+        f"{'FAIL' if slow else 'ok  '} 7 rotations take about as long as 8: {used[1]:.2f} s and {used[0]:.2f} s"
+    )
+
     return slow
 
 
@@ -160,20 +187,28 @@ def main():
         ("rectangles: 3", [RECT, STRIP], [3, 3], [14, 10], 4, 0),
         ("rectangles: 4 / fixed", [RECT, STRIP], [4, 1], [14, 10], 4, 0),
     ]
+
     for name, parts, rots, qty, solver, all_rot in cases:
         wrong, seen, free = 0, 0, set()
+
         for seed in (1, 2, 3):
             for i, a in solve(lib, parts, rots, qty, solver, seed, all_rot):
                 seen += 1
+
                 if rots[i] and off_grid(a, rots[i]):
                     wrong += 1
                 elif not rots[i]:
                     free.add(round(a, 1))
+
         bad += wrong > 0
         extra = f", free parts used {len(free)} angles" if free else ""
-        print(f"{'FAIL' if wrong else 'ok  '} {name}: {wrong} of {seen} placed parts at a forbidden angle{extra}")
+        print(
+            f"{'FAIL' if wrong else 'ok  '} {name}: {wrong} of {seen} placed parts at a forbidden angle{extra}"
+        )
+
     bad += tilted_only(lib)
     bad += odd_steps(lib)
+
     return 1 if bad else 0
 
 

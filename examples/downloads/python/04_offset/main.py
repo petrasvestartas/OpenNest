@@ -8,11 +8,14 @@ from compas_nest import nest_geo, nest_sheets, opennest_collision, offset_geo, o
 
 BLACK = Color.from_hex("#000000")
 BLUE = Color.from_hex("#0072B2")
-CLEARANCE = 1.0   # gap (model units) around every element and from the sheet edges
+CLEARANCE = 1.0  # gap (model units) around every element and from the sheet edges
+
 
 def rect(x0, y0, w, h):
-    return Polyline([[x0, y0, 0], [x0 + w, y0, 0],
-                     [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]])
+    return Polyline(
+        [[x0, y0, 0], [x0 + w, y0, 0], [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]]
+    )
+
 
 # 1) parts + a single sheet
 geo = nest_geo()
@@ -28,9 +31,12 @@ result = opennest_collision().solve(offset_g, offset_s)
 # 3) draw the ORIGINAL parts at the solved poses, so the clearance gaps are visible
 scene = Scene()
 scene.clear()
+
 for sheet in sheets.sheets:
     scene.add(sheet["outline"], color=BLACK)
-for group in result.placed_polylines(geo):    # pass the original geo for un-offset outlines
+
+for group in result.placed_polylines(geo):  # pass the original geo for un-offset outlines
     for part in group["parts"]:
         scene.add(part["outline"], color=BLUE)
+
 scene.draw()

@@ -25,7 +25,14 @@ COUNTRIES = (
 ).split()
 # Mail services of one country whose address does not end in its letters.
 SERVICES = {"qq.com": "cn", "163.com": "cn", "126.com": "cn", "naver.com": "kr"}
-SOLD_TO_ALL = {"co", "me", "la", "ml", "io", "tv"}  # a country only in names of three parts, such as uni.edu.co
+SOLD_TO_ALL = {
+    "co",
+    "me",
+    "la",
+    "ml",
+    "io",
+    "tv",
+}  # a country only in names of three parts, such as uni.edu.co
 
 
 def number(n):
@@ -40,30 +47,55 @@ def chart(downloads, users):
     ]
     years = sorted(downloads)
     step = 696 / len(years)
+
     for i, year in enumerate(years):
         middle = 48 + step * (i + 0.5)
-        for values, left, opacity, size, text in ((downloads, -24, "0.85", "9.5", "0.85"), (users, 1.5, "0.40", "8.5", "0.55")):
+
+        for values, left, opacity, size, text in (
+            (downloads, -24, "0.85", "9.5", "0.85"),
+            (users, 1.5, "0.40", "8.5", "0.55"),
+        ):
             h = 254 * values[year] / top
-            out.append(f'<rect x="{middle + left:.1f}" y="{base - h:.1f}" width="22.5" height="{h:.1f}" rx="2" fill="{PINK}" fill-opacity="{opacity}"/>')
+            out.append(
+                f'<rect x="{middle + left:.1f}" y="{base - h:.1f}" width="22.5" height="{h:.1f}" rx="2" fill="{PINK}" fill-opacity="{opacity}"/>'
+            )
             out.append(
                 f'<text x="{middle + left + 11.25:.1f}" y="{base - h - 4:.1f}" text-anchor="middle" font-size="{size}" fill="currentColor" fill-opacity="{text}">{number(values[year])}</text>'
             )
-        out.append(f'<text x="{middle:.1f}" y="310" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity="0.6">{year}</text>')
+
+        out.append(
+            f'<text x="{middle:.1f}" y="310" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity="0.6">{year}</text>'
+        )
+
     for x, opacity, name in ((48, "0.85", "downloads"), (198, "0.40", "users")):
-        out.append(f'<rect x="{x}" y="14" width="11" height="11" rx="2" fill="{PINK}" fill-opacity="{opacity}"/>')
-        out.append(f'<text x="{x + 16}" y="23" font-size="12" fill="currentColor" fill-opacity="0.75">{name}</text>')
+        out.append(
+            f'<rect x="{x}" y="14" width="11" height="11" rx="2" fill="{PINK}" fill-opacity="{opacity}"/>'
+        )
+        out.append(
+            f'<text x="{x + 16}" y="23" font-size="12" fill="currentColor" fill-opacity="0.75">{name}</text>'
+        )
+
     return "\n".join(out + ["</svg>"])
 
 
 def replace_once(text, pattern, new):
     text, n = re.subn(pattern, lambda _: new, text, flags=re.S)
+
     if n != 1:
         raise SystemExit(f"{n} places instead of one for {pattern}")
+
     return text
 
 
 def main(path):
-    downloads, users, countries, known, last = collections.Counter(), collections.Counter(), collections.Counter(), 0, ""
+    downloads, users, countries, known, last = (
+        collections.Counter(),
+        collections.Counter(),
+        collections.Counter(),
+        0,
+        "",
+    )
+
     with open(path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             n, when = int(row["#downloads"]), row["Last download"]
@@ -72,36 +104,66 @@ def main(path):
             last = max(last, when)
             domain = row["email"].strip().lower().split("@")[-1]
             country = SERVICES.get(domain, domain.split(".")[-1])
+
             if len(country) == 2 and (country not in SOLD_TO_ALL or domain.count(".") > 1):
                 countries[country] += n
                 known += 1
+
     everybody = sum(users.values())
 
     page = DOCS / "index.md"
     text = page.read_text(encoding="utf-8")
-    text = replace_once(text, r"(?<=stat-num\">)[\d']+(?=</span><span class=\"stat-label\">downloads)", number(sum(downloads.values())))
-    text = replace_once(text, r"(?<=stat-num\">)[\d']+(?=</span><span class=\"stat-label\">users)", number(everybody))
-    text = replace_once(text, r'<svg viewBox="0 0 760 340" class="dlchart".*?</svg>', chart(downloads, users))
-    text = replace_once(text, r"<figcaption>food4Rhino.*?</figcaption>", f"<figcaption>food4Rhino, 2018 to {last[:4]}. Users by year of their last download.</figcaption>")
-    text = replace_once(text, r"<figcaption>By country.*?</figcaption>", f"<figcaption>By country, known for {100 * known / everybody:.0f} % of the users.</figcaption>")
+    text = replace_once(
+        text,
+        r"(?<=stat-num\">)[\d']+(?=</span><span class=\"stat-label\">downloads)",
+        number(sum(downloads.values())),
+    )
+    text = replace_once(
+        text,
+        r"(?<=stat-num\">)[\d']+(?=</span><span class=\"stat-label\">users)",
+        number(everybody),
+    )
+    text = replace_once(
+        text, r'<svg viewBox="0 0 760 340" class="dlchart".*?</svg>', chart(downloads, users)
+    )
+    text = replace_once(
+        text,
+        r"<figcaption>food4Rhino.*?</figcaption>",
+        f"<figcaption>food4Rhino, 2018 to {last[:4]}. Users by year of their last download.</figcaption>",
+    )
+    text = replace_once(
+        text,
+        r"<figcaption>By country.*?</figcaption>",
+        f"<figcaption>By country, known for {100 * known / everybody:.0f} % of the users.</figcaption>",
+    )
     page.write_text(text, encoding="utf-8")
 
     world = DOCS / "assets" / "world_downloads.svg"
     svg = world.read_text(encoding="utf-8")
     shapes = re.findall(r'<path d="([^"]+)"[^>]*/>', svg)
+
     if len(shapes) != len(COUNTRIES):
         raise SystemExit("the map has other countries than this script")
+
     top = max(countries[c] for c in COUNTRIES)
     paths = iter(
         [
             f'<path d="{d}" '
-            + (f'fill="{PINK}" fill-opacity="{0.18 + 0.77 * math.sqrt(countries[c] / top):.3f}"' if countries[c] else 'fill="none"')
+            + (
+                f'fill="{PINK}" fill-opacity="{0.18 + 0.77 * math.sqrt(countries[c] / top):.3f}"'
+                if countries[c]
+                else 'fill="none"'
+            )
             + ' stroke="#888" stroke-width="0.3" stroke-opacity="0.45"/>'
             for d, c in zip(shapes, COUNTRIES)
         ]
     )
-    world.write_text(re.sub(r'<path d="[^"]+"[^>]*/>', lambda _: next(paths), svg), encoding="utf-8")
-    print(f"{number(sum(downloads.values()))} downloads, {number(everybody)} users, {len(countries)} countries, country known for {100 * known / everybody:.0f} %")
+    world.write_text(
+        re.sub(r'<path d="[^"]+"[^>]*/>', lambda _: next(paths), svg), encoding="utf-8"
+    )
+    print(
+        f"{number(sum(downloads.values()))} downloads, {number(everybody)} users, {len(countries)} countries, country known for {100 * known / everybody:.0f} %"
+    )
 
 
 if __name__ == "__main__":

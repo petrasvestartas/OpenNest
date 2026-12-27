@@ -29,7 +29,12 @@ def bracket_dxf(tmp_path):
     m.add_circle((100, 20), 8, dxfattribs={"layer": "holes"})
     m.add_line((30, 20), (70, 20), dxfattribs={"layer": "engrave"})
     # rectangle with a round corner as a polyline with a bulge
-    m.add_lwpolyline([(200, 0, 0), (280, 0, 0.41421356237), (300, 20, 0), (300, 60, 0), (200, 60, 0)], format="xyb", close=True, dxfattribs={"layer": "cut"})
+    m.add_lwpolyline(
+        [(200, 0, 0), (280, 0, 0.41421356237), (300, 20, 0), (300, 60, 0), (200, 60, 0)],
+        format="xyb",
+        close=True,
+        dxfattribs={"layer": "cut"},
+    )
     block = doc.blocks.new("TRI")
     block.add_lwpolyline([(0, 0), (50, 0), (0, 50)], close=True)
     m.add_blockref("TRI", (0, 100), dxfattribs={"layer": "cut"})
@@ -38,4 +43,5 @@ def bracket_dxf(tmp_path):
     m.add_lwpolyline([(500, 0), (600, 0), (600, 50)], close=True, dxfattribs={"layer": "OFF"})
     path = tmp_path / "bracket.dxf"
     doc.saveas(path)
+
     return path

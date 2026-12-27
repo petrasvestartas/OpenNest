@@ -13,6 +13,11 @@ struct Hull3 {
 //
 // The order of the faces decides which box oriented_box picks for symmetric solids, so this follows
 // MIConvexHull step by step instead of using a simpler hull.
-bool quick_hull3(int n, const double* xyz, double tolerance, Hull3& out);
+bool quick_hull3(
+    int n,
+    const double* xyz,
+    double tolerance,
+    Hull3& out
+);
 
 } // namespace on_core

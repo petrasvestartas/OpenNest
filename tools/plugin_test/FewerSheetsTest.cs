@@ -8,7 +8,8 @@ using opennest_2;
 using OpenNestCore;
 using Rhino.Geometry;
 
-// Fewer Sheets in the three solvers of the plug-in: 16 parts, cut from 4 sheets and turned by any angle.
+// Fewer Sheets in the three solvers of the plug-in: 16 parts, cut from 4 sheets and turned by any
+// angle.
 internal static class FewerSheetsTest
 {
     private static readonly double[][] Outlines =
@@ -28,61 +29,119 @@ internal static class FewerSheetsTest
         new double[] { 0.19, -0.23, 15.77, -201.75, 178.73, -278.27, 188.49, 14.32 },
         new double[] { -154.58, 18.87, -145.39, 228.34, -374.48, 233.39, -396.85, 48.14 },
         new double[] { -0.27, -0.07, -214.38, 88.01, -258.72, -78.83, -59.29, -143.56 },
-        new double[] { 186.36, -34.03, 102.83, -314.61, 325.78, -445.20, 393.34, -71.44 }
+        new double[] { 186.36, -34.03, 102.83, -314.61, 325.78, -445.20, 393.34, -71.44 },
     };
 
     private static Polyline Ring(double[] xy)
     {
-        var ring = new Polyline(Enumerable.Range(0, xy.Length / 2).Select(i => new Point3d(xy[2 * i], xy[2 * i + 1], 0)));
+        Polyline ring = new Polyline(
+            Enumerable.Range(0, xy.Length / 2).Select(i => new Point3d(xy[2 * i], xy[2 * i + 1], 0))
+        );
         ring.Add(ring[0]);
+
         return ring;
     }
 
     // The sheets used and the parts left out.
     private static (int Sheets, int Left) Nest(int solver, bool fewer)
     {
-        var parts = new nest_geo();
+        nest_geo parts = new nest_geo();
+
         for (int i = 0; i < Outlines.Length; i++)
         {
             Polyline p = Ring(Outlines[i]);
-            parts.boundary_sorted.Add(new List<Tuple<int, Polyline, BoundingBox, Curve>> { Tuple.Create(i, p, p.BoundingBox, (Curve)null) });
+            parts.boundary_sorted.Add(
+                new List<Tuple<int, Polyline, BoundingBox, Curve>>
+                {
+                    Tuple.Create(i, p, p.BoundingBox, (Curve)null),
+                }
+            );
             parts.geometry_sorted.Add(new List<int> { i });
             parts.copies.Add(1);
             parts.rotations.Add(0);
         }
-        var sheets = new nest_sheets(new List<List<Polyline>> { new List<Polyline> { Ring(new double[] { 0, 0, 600, 0, 600, 400, 0, 400 }) } }, new List<double> { 1 }, new List<int>(), 12);
+
+        nest_sheets sheets = new nest_sheets(
+            new List<List<Polyline>>
+            {
+                new List<Polyline> { Ring(new double[] { 0, 0, 600, 0, 600, 400, 0, 400 }) },
+            },
+            new List<double> { 1 },
+            new List<int>(),
+            12
+        );
         List<List<int>> ids;
+
         if (solver == 0)
         {
-            var nest = new rhino_example(ref sheets, ref parts, new List<double> { 4, 0, 1, 0, 1, 0, 10, 10, 0 }, 2) { FewerSheets = fewer, AnyAngle = true };
+            rhino_example nest = new rhino_example(
+                ref sheets,
+                ref parts,
+                new List<double> { 4, 0, 1, 0, 1, 0, 10, 10, 0 },
+                2
+            )
+            {
+                FewerSheets = fewer,
+                AnyAngle = true,
+            };
             nest.static_solver(ref parts);
             ids = nest.output_polygon_sheet_ids;
         }
         else
         {
             SheetRun run;
-            if (solver == 1) { var c = new NpRun(); c.SetParameters(new List<double> { 4, 1, 1 }, 300); run = c; }
-            else { var c = new NcRun(); c.SetParameters(10, 4, 1, 2, true, false, true, true); run = c; }
-            run.FewerSheets = fewer; run.AnyAngle = true;
+
+            if (solver == 1)
+            {
+                NpRun c = new NpRun();
+                c.SetParameters(new List<double> { 4, 1, 1 }, 300);
+                run = c;
+            }
+            else
+            {
+                NcRun c = new NcRun();
+                c.SetParameters(10, 4, 1, 2, true, false, true, true);
+                run = c;
+            }
+
+            run.FewerSheets = fewer;
+            run.AnyAngle = true;
             run.Setup(sheets, parts);
             run.Solve();
             run.Assemble();
             ids = run.output_polygon_sheet_ids;
         }
-        var all = ids.SelectMany(s => s).ToList();
-        return (all.Where(s => s >= 0).Distinct().Count(), Outlines.Length - all.Count(s => s >= 0));
+
+        List<int> all = ids.SelectMany(s => s).ToList();
+
+        return (
+            all.Where(s => s >= 0).Distinct().Count(),
+            Outlines.Length - all.Count(s => s >= 0)
+        );
     }
 
     public static bool Run()
     {
         bool ok = true;
+
         for (int solver = 0; solver < 3; solver++)
         {
-            var off = Nest(solver, false);
-            var on = Nest(solver, true);
-            Console.WriteLine(new[] { "OpenNest2", "OpenNestCollision", "OpenNestConstructive" }[solver] + ": " + off.Sheets + " -> " + on.Sheets + " sheets, left out " + off.Left + ", " + on.Left);
+            (int Sheets, int Left) off = Nest(solver, false);
+            (int Sheets, int Left) on = Nest(solver, true);
+            Console.WriteLine(
+                new[] { "OpenNest2", "OpenNestCollision", "OpenNestConstructive" }[solver]
+                    + ": "
+                    + off.Sheets
+                    + " -> "
+                    + on.Sheets
+                    + " sheets, left out "
+                    + off.Left
+                    + ", "
+                    + on.Left
+            );
             ok &= on.Left == 0 && on.Sheets <= off.Sheets && on.Sheets <= 5;
         }
+
         return ok;
     }
 
@@ -91,10 +150,20 @@ internal static class FewerSheetsTest
     {
         double Limit(double seconds)
         {
-            var run = new NcRun();
+            NcRun run = new NcRun();
             run.SetParameters(seconds, 4, 1, 2, true, false, false, true);
-            return ((CoreNative.NestOptions)typeof(NcRun).GetField("_options", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(run)).seconds;
+
+            return (
+                (CoreNative.NestOptions)
+                    typeof(NcRun)
+                        .GetField("_options", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .GetValue(run)
+            ).seconds;
         }
-        return Limit(10) == 0 && Limit(0) == 0 && Limit(5) == 5 && Limit(30) == 30 && Limit(0.5) == 1;
+        return Limit(10) == 0
+            && Limit(0) == 0
+            && Limit(5) == 5
+            && Limit(30) == 30
+            && Limit(0.5) == 1;
     }
 }

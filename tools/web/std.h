@@ -1,4 +1,5 @@
-// Headers that other standard libraries pull in by themselves; wasm.sh includes this file in front of every source.
+// Headers that other standard libraries pull in by themselves; wasm.sh includes this file in front
+// of every source.
 #include <algorithm>
 #include <array>
 #include <chrono>

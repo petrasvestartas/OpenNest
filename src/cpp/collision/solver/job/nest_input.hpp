@@ -1,4 +1,5 @@
-// The arrays of one call of np_nest, np_nest_prio, np_nest_warm_one or np_nest_multi, as the host gave them.
+// The arrays of one call of np_nest, np_nest_prio, np_nest_warm_one or np_nest_multi, as the host
+// gave them.
 #pragma once
 #include "../../nest_physics_capi.h"
 
@@ -7,15 +8,22 @@ namespace nest_physics {
 // np_nest_warm_one: which parts lie on the sheet already, and where.
 struct WarmSeed {
     const int* present;
-    const double *tx, *ty, *angle;
+    const double* tx;
+    const double* ty;
+    const double* angle;
 };
 
 // np_nest_multi (solver/multi_sheet.hpp): the sheet (-1 = none) and the pose a part starts from.
 struct MultiSeed {
     const int* sheet; // null = no start
-    const double *tx, *ty, *angle;
-    int flags; // bit 0: the state to continue from is the layout with the largest valid subset, not the least-loss one
-    bool emit; // no search: that state of the search before (g_ms_resume) goes through the output pipeline
+    const double* tx;
+    const double* ty;
+    const double* angle;
+    // bit 0: the state to continue from is the layout with the largest valid subset, not the
+    // least-loss one
+    int flags;
+    // no search: that state of the search before (g_ms_resume) goes through the output pipeline
+    bool emit;
 };
 
 // Described in nest_physics_capi.h. The arrays of holes, turns and priorities may be null.
@@ -41,7 +49,9 @@ struct NestInput {
 
 // One entry per input part. Any of them may be null.
 struct NestOutput {
-    double *tx, *ty, *angle;
+    double* tx;
+    double* ty;
+    double* angle;
     int* sheet; // -1 = not placed
     int* sheets_used;
 };

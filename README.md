@@ -68,19 +68,16 @@ int main() {
     nesting nest;
     nest.spacing = 4;
 
-    for (auto& sheet : read_polygons("examples/hello/sheet.obj"))
+    for (polygon& sheet : read_polygons("examples/hello/sheet.obj"))
         nest.add_sheet(sheet.outline, sheet.holes);
 
-    for (auto& part : read_polygons("examples/hello/parts.obj"))
+    for (polygon& part : read_polygons("examples/hello/parts.obj"))
         nest.add_part(part.outline, part.holes);
 
-    auto result = nest.solve(solver::opennest);
+    nesting_result result = nest.solve(solver::opennest);
 
-    for (auto& part : result.parts)
-        std::cout << part.sheet << " "
-                  << part.x << " "
-                  << part.y << " "
-                  << part.angle() << "\n";
+    for (nested_part& part : result.parts)
+        std::cout << part.sheet << " " << part.x << " " << part.y << " " << part.angle() << "\n";
 }
 ```
 
@@ -136,19 +133,18 @@ The same parts, from the same files:
 using System;
 using OpenNestCore;
 
-var nest = new Nesting { Spacing = 4 };
+Nesting nest = new Nesting { Spacing = 4 };
 
-foreach (var sheet in Polygon.Read("examples/hello/sheet.obj"))
+foreach (Polygon sheet in Polygon.Read("examples/hello/sheet.obj"))
     nest.AddSheet(sheet.Outline, sheet.Holes);
 
-foreach (var part in Polygon.Read("examples/hello/parts.obj"))
+foreach (Polygon part in Polygon.Read("examples/hello/parts.obj"))
     nest.AddPart(part.Outline, part.Holes);
 
-var result = nest.Solve(Solver.OpenNest);
+NestingResult result = nest.Solve(Solver.OpenNest);
 
-foreach (var part in result.Parts)
-    Console.WriteLine(
-        $"{part.Sheet} {part.X} {part.Y} {part.Angle}");
+foreach (NestedPart part in result.Parts)
+    Console.WriteLine($"{part.Sheet} {part.X} {part.Y} {part.Angle}");
 ```
 
 `Polygon.Read` takes OBJ, PLY and JSON files. Other solvers: `Solver.Collision`, `Solver.Constructive`.

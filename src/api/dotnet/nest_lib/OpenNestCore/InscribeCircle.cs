@@ -14,21 +14,30 @@ namespace nest_rhino_lib
             Plane plane = PlaneOf(outlines[0]);
             Transform to_xy = Transform.PlaneToPlane(plane, Plane.WorldXY);
 
-            var counts = new int[outlines.Count];
-            var points = new List<Point3d>();
+            int[] counts = new int[outlines.Count];
+            List<Point3d> points = new List<Point3d>();
+
             for (int i = 0; i < outlines.Count; i++)
             {
-                var local = new Polyline(outlines[i]);
+                Polyline local = new Polyline(outlines[i]);
                 local.Transform(to_xy);
                 counts[i] = local.Count;
                 points.AddRange(local);
             }
 
-            var c = new double[3];
-            CoreGeometry.Require(CoreNative.on_inscribed_circle(outlines.Count, counts, CoreGeometry.Flatten(points),
-                                                                precision, c));
-            var circle = new Circle(new Point3d(c[0], c[1], 0), c[2]);
+            double[] c = new double[3];
+            CoreGeometry.Require(
+                CoreNative.on_inscribed_circle(
+                    outlines.Count,
+                    counts,
+                    CoreGeometry.Flatten(points),
+                    precision,
+                    c
+                )
+            );
+            Circle circle = new Circle(new Point3d(c[0], c[1], 0), c[2]);
             circle.Transform(Transform.PlaneToPlane(Plane.WorldXY, plane));
+
             return circle;
         }
 
@@ -36,12 +45,15 @@ namespace nest_rhino_lib
         private static Plane PlaneOf(Polyline p)
         {
             int n = p.Count - 1;
-            var normal = new Vector3d();
+            Vector3d normal = new Vector3d();
+
             for (int i = 0; i < n; i++)
                 normal += Vector3d.CrossProduct(p[i] - p[(i - 1 + n) % n], p[(i + 1) % n] - p[i]);
+
             normal.Unitize();
             Vector3d x = p[1] - p[0];
             x.Unitize();
+
             return new Plane(p.CenterPoint(), x, Vector3d.CrossProduct(x, normal));
         }
     }

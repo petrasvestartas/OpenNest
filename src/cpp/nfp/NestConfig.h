@@ -32,17 +32,20 @@ struct NestConfig {
     int seed = -1;
     int startOrder = 0; // see sortParts
 
-    // Faithful mode (C-API mode 0): mirror the canonical C# GeneticAlgorithm.cs + Background.placeParts
-    // fitness EXACTLY (same RNG call order, single elitism, canonical fitness) for parity verification.
-    // When true, the divergent C++ heuristics (clustering/SA/rebuild/adaptive mutation) are bypassed.
+    // Faithful mode (C-API mode 0): mirror the canonical C# GeneticAlgorithm.cs +
+    // Background.placeParts fitness EXACTLY (same RNG call order, single elitism, canonical
+    // fitness) for parity verification. When true, the divergent C++ heuristics
+    // (clustering/SA/rebuild/adaptive mutation) are bypassed.
     bool faithful = false;
 
-    // Exact fit (NfpOptions::exactFit): a part exactly as wide as the sheet or an arm of it, or as the room left on it, is placed.
-    // The sheet region is widened by one step of clipperScale and the chosen position moved back onto the sheet.
+    // Exact fit (NfpOptions::exactFit): a part exactly as wide as the sheet or an arm of it, or as
+    // the room left on it, is placed. The sheet region is widened by one step of clipperScale and
+    // the chosen position moved back onto the sheet.
     bool exactFit = false;
 
-    // Exact NFP: nest full-resolution parts (no Douglas-Peucker reduction, no conservative dilation).
-    // NFP guarantees non-collision directly -> tightest packing (parts touch, no gap), but slower.
+    // Exact NFP: nest full-resolution parts (no Douglas-Peucker reduction, no conservative
+    // dilation). NFP guarantees non-collision directly -> tightest packing (parts touch, no gap),
+    // but slower.
     bool exactNfp = false;
 
     // Exact void/hole forbidden zones: compute the inner-fit hole exclusion as the true Minkowski
@@ -53,7 +56,8 @@ struct NestConfig {
 
     // Placement improvements
     int edgeSamples = 2; // 0=off, N=samples per edge of feasible region
-    // 4 passes instead of 2: +0.6 points of density on concave parts, +0.2 on rectangles (10 seeds, 10 s each).
+    // 4 passes instead of 2: +0.6 points of density on concave parts, +0.2 on rectangles (10 seeds,
+    // 10 s each).
     int compactionPasses = 4;   // 0=off, N=compaction iterations after placement
     double gravityWeight = 0.1; // 0=off, weight for origin-distance scoring
     // Gravity placement scores a position by 2 * width + heightWeight * height of the layout's
@@ -63,8 +67,8 @@ struct NestConfig {
     // Height weight used for the FITNESS of a finished sheet (NaN = heightWeight). Lets individuals
     // placed with different heightWeight values be compared on one scale.
     double fitnessHeightWeight = std::numeric_limits<double>::quiet_NaN();
-    // The FITNESS counts the last used sheet only, by the share of it that one straight cut, along or across, has to
-    // leave to the parts. For a strip that is its length.
+    // The FITNESS counts the last used sheet only, by the share of it that one straight cut, along
+    // or across, has to leave to the parts. For a strip that is its length.
     bool fitnessRest = false;
     // The GA also searches over the placement criterion: each individual carries one of
     // policyHeightWeights() as its heightWeight, inherited and occasionally mutated. Which
@@ -73,6 +77,7 @@ struct NestConfig {
     // the order stays, each part picks its own rule).
     int policyGene = 0;
     static constexpr int policyCount = 3;
+
     double policyHeightWeight(int policy) const {
         switch (policy) {
             case 1:
@@ -83,17 +88,19 @@ struct NestConfig {
                 return heightWeight;
         }
     }
-    // Try every rotation of a part and take the best instead of the first that fits: +1.8 points of density on concave
-    // parts, +0.35 on rectangles in the same 10 s.
+
+    // Try every rotation of a part and take the best instead of the first that fits: +1.8 points of
+    // density on concave parts, +0.35 on rectangles in the same 10 s.
     bool tryAllRotations = true;
-    // Compaction also slides a part along a ray towards the origin until it touches. The best place is usually in the
-    // middle of an edge of the free region, where a move from corner to corner cannot stop. +0.2 points, same time.
+    // Compaction also slides a part along a ray towards the origin until it touches. The best place
+    // is usually in the middle of an edge of the free region, where a move from corner to corner
+    // cannot stop. +0.2 points, same time.
     bool slideCompaction = true;
 
     // ---- Search (all off in faithful mode) ----
     // Every step below that decides or alters the ORDER of parts is skipped when inputOrder is set.
-    // Layout-derived orders ("jostle"): on a new best layout, 1-3 unevaluated individuals of the next
-    // generation take the order in which that layout's parts appear along the sheet (see
+    // Layout-derived orders ("jostle"): on a new best layout, 1-3 unevaluated individuals of the
+    // next generation take the order in which that layout's parts appear along the sheet (see
     // NestingEngine::injectJostle). 0 = off.
     int jostle = 0;
     // Never evaluate the same individual twice: two individuals are the same when their sequences
@@ -132,25 +139,28 @@ struct NestConfig {
     double rotationTiltDeg = 0;
 
     // A part that looks the same after a turn of 360/k (a rectangle or slot: k = 2, a square: 4, a
-    // disc drawn as a regular polygon: its vertex count) gives the same layout at angles that differ
-    // by that turn, so only one of them is evaluated. Not in faithful mode. The reported angle of
-    // such a part can differ from the one chosen with the option off; the shape on the sheet is the same.
+    // disc drawn as a regular polygon: its vertex count) gives the same layout at angles that
+    // differ by that turn, so only one of them is evaluated. Not in faithful mode. The reported
+    // angle of such a part can differ from the one chosen with the option off; the shape on the
+    // sheet is the same.
     bool skipEquivalentRotations = true;
 
-    // Keep input order (default: false). True: parts are placed one after another in the order they are
-    // supplied, copies of one part together; only rotation and position are optimised. A later part may still
-    // fill a gap on an earlier sheet, so sheets do not strictly follow the order. A part that fits nowhere is
-    // left out and the sequence goes on. Usually packs less tightly. False: the solver chooses the order.
+    // Keep input order (default: false). True: parts are placed one after another in the order they
+    // are supplied, copies of one part together; only rotation and position are optimised. A later
+    // part may still fill a gap on an earlier sheet, so sheets do not strictly follow the order. A
+    // part that fits nowhere is left out and the sequence goes on. Usually packs less tightly.
+    // False: the solver chooses the order.
     //
-    // Filling a gap on an earlier sheet saves material and never takes space from a part that comes earlier.
-    // strictOrder below is the mode without it.
-    // How: no largest-first seed, no order mutation, no size sorting in the rectangle fast path; the GA
-    // searches rotations only (PopulationItem::rotationLocked).
+    // Filling a gap on an earlier sheet saves material and never takes space from a part that comes
+    // earlier. strictOrder below is the mode without it.
+    // How: no largest-first seed, no order mutation, no size sorting in the rectangle fast path;
+    // the GA searches rotations only (PopulationItem::rotationLocked).
     bool inputOrder = false;
-    // Only with inputOrder. The sheet number never falls along the order: a part without room on the sheet being
-    // filled closes it and goes to the next sheet that can take it, sheets in between stay empty, and no later part
-    // goes back. Before a sheet is closed its parts are placed once more together with the new one, largest first
-    // (NfpWorker::placeParts). A part that no sheet from here on can take is left out and closes nothing.
+    // Only with inputOrder. The sheet number never falls along the order: a part without room on
+    // the sheet being filled closes it and goes to the next sheet that can take it, sheets in
+    // between stay empty, and no later part goes back. Before a sheet is closed its parts are
+    // placed once more together with the new one, largest first (NfpWorker::placeParts). A part
+    // that no sheet from here on can take is left out and closes nothing.
     bool strictOrder = false;
     // inputOrder only: angles (degrees, NaN = free) for the first individual, one per part instance
     // in input order, taken as locked rotation genes. Used to place a known order and rotations

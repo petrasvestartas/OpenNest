@@ -35,15 +35,25 @@ constexpr double TURN = 2.0 * 3.14159265358979323846;
 // The engines clear a stop when they start, so it is repeated until the solve has ended.
 class StopRepeater {
 public:
-    explicit StopRepeater(std::function<void()> look) : thread_([this, look] {
-        std::unique_lock<std::mutex> lock(mutex_);
-        while (!ended_.wait_for(lock, std::chrono::milliseconds(20), [this] { return done_; })) look();
-    }) {}
+    explicit StopRepeater(std::function<void()> look)
+        : thread_([this, look] {
+              std::unique_lock<std::mutex> lock(mutex_);
+              while (!ended_.wait_for(lock, std::chrono::milliseconds(20), [this] {
+                  return done_;
+              }))
+                  look();
+          }) {
+    }
+
     ~StopRepeater() {
-        { std::lock_guard<std::mutex> lock(mutex_); done_ = true; }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            done_ = true;
+        }
         ended_.notify_one();
         thread_.join();
     }
+
 private:
     std::mutex mutex_;
     std::condition_variable ended_;
@@ -52,64 +62,132 @@ private:
 };
 
 // Steps of a full turn; 0 = the solver decides.
-int turns_of(const on_nest_options& o) { return o.rotations >= 0 ? o.rotations : o.solver == ON_SOLVER_COLLISION ? 0 : 4; }
-// The same for the finish and the exact fit, where 0 = any angle.
-int steps_of(const on_nest_options& o) { return turns_of(o) > 0 ? turns_of(o) : o.solver == ON_SOLVER_COLLISION ? 0 : 8; }
-// For the search which parts share a sheet: with edge angles the steps are no limit, but nobody types 1 or 2 without a reason (grain).
-int search_turns(const on_nest_options& o) { return o.edge_angles && turns_of(o) > 2 ? 0 : turns_of(o); }
-// The most equal steps of a full turn that lead from every allowed angle to an allowed angle; 1 = no turn does.
-bool allowed(const std::vector<double>& angles, double a) {
-    return std::any_of(angles.begin(), angles.end(), [a](double b) { return std::fabs(std::remainder(a - b, TURN)) < 1e-9; });
+int turns_of(const on_nest_options& o) {
+    if (o.rotations >= 0)
+        return o.rotations;
+
+    if (o.solver == ON_SOLVER_COLLISION)
+        return 0;
+
+    return 4;
 }
+
+// The same for the finish and the exact fit, where 0 = any angle.
+int steps_of(const on_nest_options& o) {
+    if (turns_of(o) > 0)
+        return turns_of(o);
+
+    if (o.solver == ON_SOLVER_COLLISION)
+        return 0;
+
+    return 8;
+}
+
+// For the search which parts share a sheet: with edge angles the steps are no limit, but nobody
+// types 1 or 2 without a reason (grain).
+int search_turns(const on_nest_options& o) {
+    if (o.edge_angles && turns_of(o) > 2)
+        return 0;
+
+    return turns_of(o);
+}
+
+// The most equal steps of a full turn that lead from every allowed angle to an allowed angle; 1 =
+// no turn does.
+bool allowed(const std::vector<double>& angles, double a) {
+    return std::any_of(angles.begin(), angles.end(), [a](double b) {
+        return std::fabs(std::remainder(a - b, TURN)) < 1e-9;
+    });
+}
+
 int equal_steps(const std::vector<double>& angles) {
     for (int n = static_cast<int>(angles.size()); n > 1; n--)
-        if (std::all_of(angles.begin(), angles.end(), [&](double a) { return allowed(angles, a + TURN / n); })) return n;
+        if (std::all_of(angles.begin(), angles.end(), [&](double a) {
+                return allowed(angles, a + TURN / n);
+            }))
+            return n;
+
     return 1;
 }
-// The finest of quarter turns, half turns and none, counted from 0 degrees, that are all allowed; 0 = not even 0 degrees is.
+
+// The finest of quarter turns, half turns and none, counted from 0 degrees, that are all allowed; 0
+// = not even 0 degrees is.
 int quarter_steps(const std::vector<double>& angles) {
-    if (!allowed(angles, 0.0)) return 0;
-    if (!allowed(angles, TURN / 2)) return 1;
-    return allowed(angles, TURN / 4) && allowed(angles, 3 * TURN / 4) ? 4 : 2;
+    if (!allowed(angles, 0.0))
+        return 0;
+
+    if (!allowed(angles, TURN / 2))
+        return 1;
+
+    if (allowed(angles, TURN / 4) && allowed(angles, 3 * TURN / 4))
+        return 4;
+
+    return 2;
 }
 
 using Ring = std::vector<Point3>;
 
 std::vector<double> flat(const Ring& ring) {
     std::vector<double> xy;
-    for (const Point3& p : ring) { xy.push_back(p.x); xy.push_back(p.y); }
+
+    for (const Point3& p : ring) {
+        xy.push_back(p.x);
+        xy.push_back(p.y);
+    }
+
     return xy;
 }
-RingView view(const std::vector<double>& xy) { return {static_cast<int>(xy.size() / 2), xy.data()}; }
+
+RingView view(const std::vector<double>& xy) {
+    return {static_cast<int>(xy.size() / 2), xy.data()};
+}
 
 // With the first point again at the end, at the height of the ring it was made from.
 Ring closed(const std::vector<double>& xy, const Ring& from) {
     Ring ring;
-    for (size_t i = 0; i < xy.size(); i += 2) ring.push_back({xy[i], xy[i + 1], from[0].z});
-    if (!ring.empty()) ring.push_back(ring.front());
+
+    for (size_t i = 0; i < xy.size(); i += 2)
+        ring.push_back({xy[i], xy[i + 1], from[0].z});
+
+    if (!ring.empty())
+        ring.push_back(ring.front());
+
     return ring;
 }
 
 // Without closing points.
 void open_rings(Rings& shape) {
     for (Ring& r : shape.rings) {
-        if (r.size() >= 2 && r.front().x == r.back().x && r.front().y == r.back().y) r.pop_back();
-        if (r.size() < 3) throw std::invalid_argument("An outline needs at least three points.");
+        if (r.size() >= 2 && r.front().x == r.back().x && r.front().y == r.back().y)
+            r.pop_back();
+
+        if (r.size() < 3)
+            throw std::invalid_argument("An outline needs at least three points.");
     }
 }
 
-struct Moves {        // the output of nc_solve in columns
+struct Moves { // the output of nc_solve in columns
+
     explicit Moves(const std::vector<NcPlacement>& at) {
         for (const NcPlacement& a : at) {
-            tx.push_back(a.tx); ty.push_back(a.ty); angle.push_back(a.angle);
-            sheet.push_back(a.sheet); mirrored.push_back(a.mirrored);
+            tx.push_back(a.tx);
+            ty.push_back(a.ty);
+            angle.push_back(a.angle);
+            sheet.push_back(a.sheet);
+            mirrored.push_back(a.mirrored);
         }
     }
-    std::vector<double> tx, ty, angle;
-    std::vector<int> sheet, mirrored;
+
+    std::vector<double> tx;
+    std::vector<double> ty;
+    std::vector<double> angle;
+    std::vector<int> sheet;
+    std::vector<int> mirrored;
 };
 
-bool one_sheet(const on_nest_options& o) { return o.solver == ON_SOLVER_COLLISION && o.fit == 1; }
+bool one_sheet(const on_nest_options& o) {
+    return o.solver == ON_SOLVER_COLLISION && o.fit == 1;
+}
 
 } // namespace
 
@@ -120,42 +198,74 @@ on_nest_options default_options(int solver) {
     o.rotations = -1;
     o.use_holes = o.tidy = o.exact_fit = 1;
     o.seed = 1;
-    o.generations = 10; o.placement = 1; o.mutation = 10; o.population = 10; o.all_rotations = 1;
-    o.rounds = 4000; o.starts = 1; o.compact = 1;
-    o.threads = 2; o.layout_search = 1;
+    o.generations = 10;
+    o.placement = 1;
+    o.mutation = 10;
+    o.population = 10;
+    o.all_rotations = 1;
+    o.rounds = 4000;
+    o.starts = 1;
+    o.compact = 1;
+    o.threads = 2;
+    o.layout_search = 1;
     o.margin = -1;
-    o.fewer_sheets = 1;              // the rest is 0: off, or what the solver takes
+    o.fewer_sheets = 1; // the rest is 0: off, or what the solver takes
+
     return o;
 }
 
 int NestJob::add_drawn_sheet(SheetEntry sheet, int copies) {
-    if (sheet.set < 0 || copies < 0) throw std::invalid_argument("The set and the number of a sheet must not be negative.");
-    if (!drawn() && !sheets.empty()) throw std::invalid_argument("The job has sheets that are not as drawn.");
+    if (sheet.set < 0 || copies < 0)
+        throw std::invalid_argument("The set and the number of a sheet must not be negative.");
+
+    if (!drawn() && !sheets.empty())
+        throw std::invalid_argument("The job has sheets that are not as drawn.");
+
     open_rings(sheet);
     sheet.spare = copies == 0;
     const int first = static_cast<int>(drawn_sheets.size());
     drawn_sheets.insert(drawn_sheets.end(), std::max(1, copies), sheet);
+
     return first;
 }
 
 int NestJob::add_drawn_part(GroupEntry part) {
-    if (part.copies < 1) throw std::invalid_argument("A part needs at least one copy.");
-    if (part.batch < 0 || (!drawn_parts.empty() && part.batch < drawn_parts.back().batch)) throw std::invalid_argument("Batches must be added in order.");
-    if (!drawn() && !groups.empty()) throw std::invalid_argument("The job has parts that are not as drawn.");
+    if (part.copies < 1)
+        throw std::invalid_argument("A part needs at least one copy.");
+
+    if (part.batch < 0 || (!drawn_parts.empty() && part.batch < drawn_parts.back().batch))
+        throw std::invalid_argument("Batches must be added in order.");
+
+    if (!drawn() && !groups.empty())
+        throw std::invalid_argument("The job has parts that are not as drawn.");
+
     open_rings(part);
     drawn_parts.push_back(std::move(part));
+
     return static_cast<int>(drawn_parts.size()) - 1;
 }
 
 void NestJob::use_drawn(const on_nest_options& o) {
-    const double half = 0.5 * std::max(0.0, o.spacing), edge = sheet_distance(o.spacing, o.margin);
-    sheets.clear(); groups.clear(); sheet_numbers.clear(); problems.clear();
+    const double half = 0.5 * std::max(0.0, o.spacing);
+    const double edge = sheet_distance(o.spacing, o.margin);
+    sheets.clear();
+    groups.clear();
+    sheet_numbers.clear();
+    problems.clear();
     batches = sheet_sets = 0;
     sheet_edge = std::max(0.0, edge);
     all_sheets = drawn_sheets;
     std::vector<GroupEntry> parts = drawn_parts;
+
     if (has_grain()) {
-        turn_to_grain(all_sheets, parts, o.edge_angles && turns_of(o) != 1 ? 0 : turns_of(o), allowed_angles, false);
+        turn_to_grain(
+            all_sheets,
+            parts,
+            o.edge_angles && turns_of(o) != 1 ? 0 : turns_of(o),
+            allowed_angles,
+            false
+        );
+
         for (GroupEntry& p : parts) {
             p.about = p.rings[0][0];
             turn_rings(p, p.turn, p.about);
@@ -164,75 +274,160 @@ void NestJob::use_drawn(const on_nest_options& o) {
 
     std::vector<std::vector<std::vector<double>>> xy;
     int last_set = 0;
+
     for (const SheetEntry& s : all_sheets) {
         xy.emplace_back();
-        for (const Ring& r : s.rings) xy.back().push_back(flat(r));
+
+        for (const Ring& r : s.rings)
+            xy.back().push_back(flat(r));
+
         problems.push_back(sheet_problem(xy.back(), edge));
         last_set = std::max(last_set, s.set);
     }
-    if (std::find(problems.begin(), problems.end(), 0) == problems.end())
-        throw std::invalid_argument("No sheet can be used: there is no room left inside the margin, or a hole cannot be grown by it.");
-    std::vector<char> usable;
-    for (int p : problems) usable.push_back(p == 0);
 
-    // copies of the sheets without a number, set after set, as many as the largest of its batches needs
+    if (std::find(problems.begin(), problems.end(), 0) == problems.end())
+        throw std::invalid_argument(
+            "No sheet can be used: there is no room left inside the margin, or a hole cannot be grown by it."
+        );
+
+    std::vector<char> usable;
+
+    for (int p : problems)
+        usable.push_back(p == 0);
+
+    // copies of the sheets without a number, set after set, as many as the largest of its batches
+    // needs
     for (int set = 0; set <= last_set; set++) {
         std::vector<char> open;
-        for (size_t s = 0; s < all_sheets.size(); s++) open.push_back(all_sheets[s].set == set && all_sheets[s].spare && usable[s]);
-        if (std::find(open.begin(), open.end(), 1) == open.end()) continue;
+
+        for (size_t s = 0; s < all_sheets.size(); s++)
+            open.push_back(all_sheets[s].set == set && all_sheets[s].spare && usable[s]);
+
+        if (std::find(open.begin(), open.end(), 1) == open.end())
+            continue;
+
         std::vector<SheetCopy> most;
-        for (int batch = set; batch <= (set == last_set ? std::max(set, drawn_parts.back().batch) : set); batch++) {
+
+        for (int batch = set;
+            batch <= (set == last_set ? std::max(set, drawn_parts.back().batch) : set); batch++) {
             std::vector<double> boxes;
             std::vector<int> copies;
+
             for (const GroupEntry& p : parts) {
-                if (p.batch != batch) continue;
-                const auto [x0, x1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) { return a.x < b.x; });
-                const auto [y0, y1] = std::minmax_element(p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) { return a.y < b.y; });
+                if (p.batch != batch)
+                    continue;
+
+                const auto [x0, x1] = std::minmax_element(
+                    p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) {
+                        return a.x < b.x;
+                    }
+                );
+                const auto [y0, y1] = std::minmax_element(
+                    p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) {
+                        return a.y < b.y;
+                    }
+                );
                 boxes.insert(boxes.end(), {x1->x - x0->x + 2 * half, y1->y - y0->y + 2 * half});
                 copies.push_back(p.copies);
             }
-            if (copies.empty()) continue;
-            std::vector<SheetCopy> found = sheets_as_needed(xy, open, std::vector<double>(xy.size(), -1.0), edge, static_cast<int>(copies.size()),
-                                                            boxes.data(), copies.data(), o.order == 2);
-            if (found.size() > most.size()) most = std::move(found);
+
+            if (copies.empty())
+                continue;
+
+            std::vector<SheetCopy> found = sheets_as_needed(
+                xy,
+                open,
+                std::vector<double>(xy.size(), -1.0),
+                edge,
+                static_cast<int>(copies.size()),
+                boxes.data(),
+                copies.data(),
+                o.order == 2
+            );
+
+            if (found.size() > most.size())
+                most = std::move(found);
         }
+
         const std::vector<SheetEntry> before = all_sheets;
+
         for (size_t i = 0; i < most.size(); i++) {
             SheetEntry copy = before[most[i].sheet];
-            for (Ring& r : copy.rings) for (Point3& p : r) { p.x += most[i].dx; p.y += most[i].dy; }
-            if (i == all_sheets.size()) { all_sheets.emplace_back(); xy.emplace_back(); usable.push_back(1); }
-            copy.spare = copy.spare && i < before.size();             // a copy is not copied again
+
+            for (Ring& r : copy.rings)
+                for (Point3& p : r) {
+                    p.x += most[i].dx;
+                    p.y += most[i].dy;
+                }
+
+            if (i == all_sheets.size()) {
+                all_sheets.emplace_back();
+                xy.emplace_back();
+                usable.push_back(1);
+            }
+
+            copy.spare = copy.spare && i < before.size(); // a copy is not copied again
             all_sheets[i] = copy;
             xy[i].clear();
-            for (const Ring& r : copy.rings) xy[i].push_back(flat(r));
+
+            for (const Ring& r : copy.rings)
+                xy[i].push_back(flat(r));
         }
     }
 
     std::vector<int> taken(last_set + 1, 0);
+
     for (size_t s = 0; s < all_sheets.size(); s++) {
-        if (!usable[s] || (o.max_sheets > 0 && taken[all_sheets[s].set]++ >= o.max_sheets)) continue;
+        if (!usable[s] || (o.max_sheets > 0 && taken[all_sheets[s].set]++ >= o.max_sheets))
+            continue;
+
         SheetEntry sheet{{}, all_sheets[s].set};
-        for (size_t r = 0; r < xy[s].size(); r++) sheet.rings.push_back(closed(margin_ring(view(xy[s][r]), edge, r > 0), all_sheets[s].rings[r]));
+
+        for (size_t r = 0; r < xy[s].size(); r++)
+            sheet.rings.push_back(
+                closed(margin_ring(view(xy[s][r]), edge, r > 0), all_sheets[s].rings[r])
+            );
+
         sheet.turn = all_sheets[s].turn;
         sheet.about = all_sheets[s].rings[0][0];
         turn_rings(sheet, sheet.turn, sheet.about);
         add_sheet(std::move(sheet));
         sheet_numbers.push_back(static_cast<int>(s));
     }
-    sheet_sets = last_set + 1;        // also when no sheet of the last sets can be used
-    const bool free = !allowed_angles.empty() || (o.edge_angles && turns_of(o) != 1);      // no equal steps
+
+    sheet_sets = last_set + 1; // also when no sheet of the last sets can be used
+    const bool free =
+        !allowed_angles.empty() || (o.edge_angles && turns_of(o) != 1); // no equal steps
+
     for (size_t p = 0; p < parts.size(); p++) {
         const GroupEntry& given = parts[p];
-        GroupEntry part{{}, given.batch, given.copies, given.rotations > 0 ? given.rotations : free ? 0 : turns_of(o), given.rank};
+        GroupEntry part{{},
+            given.batch,
+            given.copies,
+            given.rotations > 0 ? given.rotations
+            : free              ? 0
+                                : turns_of(o),
+            given.rank};
         part.turn = given.turn;
         part.about = given.about;
         part.no_mirror = given.no_mirror;
+
         for (size_t r = 0; r < given.rings.size(); r++) {
             std::vector<double> ring = flat(given.rings[r]);
-            if (half > 0) ring = clearance_ring(view(ring), half, r > 0);
-            if (ring.size() >= 6) part.rings.push_back(closed(ring, given.rings[r]));      // a hole that closes is material
-            else if (r == 0) throw std::invalid_argument("Part " + std::to_string(p) + " has no usable outline.");
+
+            if (half > 0)
+                ring = clearance_ring(view(ring), half, r > 0);
+
+            if (ring.size() >= 6)
+                part.rings.push_back(
+                    closed(ring, given.rings[r])
+                ); // a hole that closes is material
+            else if (r == 0)
+                throw std::invalid_argument(
+                    "Part " + std::to_string(p) + " has no usable outline."
+                );
         }
+
         add_group(std::move(part));
     }
 }
@@ -242,60 +437,141 @@ NestJob::DrawnResult NestJob::drawn_result() const {
     // number of a sheet of the result, -1 for one of a batch that nests on a copy of the last set
     const auto number = [&](int at) {
         const SheetRef& ref = used[at];
-        return ref.batch >= sheet_sets ? -1 : sheet_numbers[sheets_of_batch(ref.set)[ref.index]];
+
+        if (ref.batch >= sheet_sets)
+            return -1;
+
+        return sheet_numbers[sheets_of_batch(ref.set)[ref.index]];
     };
     int shown = static_cast<int>(drawn_sheets.size());
-    for (const Instance& p : out.parts) if (p.sheet >= 0) shown = std::max(shown, number(p.sheet) + 1);
-    out.sheets.assign(all_sheets.begin(), all_sheets.begin() + std::min<size_t>(shown, all_sheets.size()));
-    // the copies batch after batch, and in a batch in the order the sheets are filled, whatever the order of the parts
-    std::vector<int> places(used.size(), -1), copies;
-    for (const Instance& p : out.parts) if (p.sheet >= 0 && number(p.sheet) < 0 && places[p.sheet] < 0) { places[p.sheet] = 0; copies.push_back(p.sheet); }
-    std::sort(copies.begin(), copies.end(), [&](int a, int b) { return std::tie(used[a].batch, used[a].index) < std::tie(used[b].batch, used[b].index); });
+
+    for (const Instance& p : out.parts)
+        if (p.sheet >= 0)
+            shown = std::max(shown, number(p.sheet) + 1);
+
+    out.sheets.assign(
+        all_sheets.begin(), all_sheets.begin() + std::min<size_t>(shown, all_sheets.size())
+    );
+    // the copies batch after batch, and in a batch in the order the sheets are filled, whatever the
+    // order of the parts
+    std::vector<int> places(used.size(), -1);
+    std::vector<int> copies;
+
+    for (const Instance& p : out.parts)
+        if (p.sheet >= 0 && number(p.sheet) < 0 && places[p.sheet] < 0) {
+            places[p.sheet] = 0;
+            copies.push_back(p.sheet);
+        }
+
+    std::sort(copies.begin(), copies.end(), [&](int a, int b) {
+        return std::tie(used[a].batch, used[a].index) < std::tie(used[b].batch, used[b].index);
+    });
+
     for (int at : copies) {
         places[at] = static_cast<int>(out.sheets.size());
         SheetEntry sheet = all_sheets[sheet_numbers[sheets_of_batch(used[at].set)[used[at].index]]];
         const Point3 move = batch_move(used[at].batch);
-        for (Ring& r : sheet.rings) for (Point3& q : r) { q.x += move.x; q.y += move.y; }
+
+        for (Ring& r : sheet.rings)
+            for (Point3& q : r) {
+                q.x += move.x;
+                q.y += move.y;
+            }
+
         out.sheets.push_back(std::move(sheet));
     }
-    for (Instance& p : out.parts) if (p.sheet >= 0) p.sheet = places[p.sheet] >= 0 ? places[p.sheet] : number(p.sheet);
+
+    for (Instance& p : out.parts)
+        if (p.sheet >= 0)
+            p.sheet = places[p.sheet] >= 0 ? places[p.sheet] : number(p.sheet);
+
     return out;
 }
 
 void NestJob::tell() {
     messages.clear();
+
     for (size_t s = 0; s < problems.size(); s++)
-        if (problems[s]) messages.push_back({ON_MESSAGE_SHEET_NOT_USED, static_cast<int>(s), problems[s], "Sheet " + std::to_string(s) +
-            (problems[s] == 1 ? " is not used: nothing is left of it inside the margin." : " is not used: a hole cannot be grown by the margin.")});
+        if (problems[s])
+            messages.push_back(
+                {ON_MESSAGE_SHEET_NOT_USED,
+                    static_cast<int>(s),
+                    problems[s],
+                    "Sheet " + std::to_string(s) +
+                        (problems[s] == 1 ? " is not used: nothing is left of it inside the margin."
+                                          : " is not used: a hole cannot be grown by the margin.")}
+            );
+
     std::map<int, int> left_out;
-    for (const Instance& i : instances) if (i.sheet < 0) left_out[i.group]++;
+
+    for (const Instance& i : instances)
+        if (i.sheet < 0)
+            left_out[i.group]++;
+
     for (const auto& [part, count] : left_out)
-        messages.push_back({ON_MESSAGE_PART_LEFT_OUT, part, count, "Part " + std::to_string(part) + ": " + std::to_string(count) +
-                            (count == 1 ? " copy is left out." : " copies are left out.")});
+        messages.push_back(
+            {ON_MESSAGE_PART_LEFT_OUT,
+                part,
+                count,
+                "Part " + std::to_string(part) + ": " + std::to_string(count) +
+                    (count == 1 ? " copy is left out." : " copies are left out.")}
+        );
+
     if (verdict.overlaps > 0)
-        messages.push_back({ON_MESSAGE_OVERLAPS, -1, verdict.overlaps, std::to_string(verdict.overlaps) +
-                            (verdict.overlaps == 1 ? " pair of parts overlaps." : " pairs of parts overlap.")});
+        messages.push_back(
+            {ON_MESSAGE_OVERLAPS,
+                -1,
+                verdict.overlaps,
+                std::to_string(verdict.overlaps) + (verdict.overlaps == 1
+                                                           ? " pair of parts overlaps."
+                                                           : " pairs of parts overlap.")}
+        );
+
     if (clock_ended)
-        messages.push_back({ON_MESSAGE_CLOCK_ENDED, -1, 1, std::string(engine_busy ? "Another solve used Collision until the time given was over, so a search after the solve was cut short"
-                            : time_given ? "The time given ended the search after the solve early"
-                            : "The computer was too busy for the whole search after the solve") + ": the same seed may give another layout."});
+        messages.push_back(
+            {ON_MESSAGE_CLOCK_ENDED,
+                -1,
+                1,
+                std::string(
+                    engine_busy
+                        ? "Another solve used Collision until the time given was over, so a search after the solve was cut short"
+                    : time_given ? "The time given ended the search after the solve early"
+                                 : "The computer was too busy for the whole search after the solve"
+                ) + ": the same seed may give another layout."}
+        );
 }
 
 void NestJob::solve(const on_nest_options& options) {
-    if (drawn() ? drawn_sheets.empty() || drawn_parts.empty() : sheets.empty() || groups.empty()) throw std::invalid_argument("Add sheets and parts first.");
-    if (options.solver < ON_SOLVER_NFP || options.solver > ON_SOLVER_CONSTRUCTIVE) throw std::invalid_argument("There is no such solver.");
+    if (drawn() ? drawn_sheets.empty() || drawn_parts.empty() : sheets.empty() || groups.empty())
+        throw std::invalid_argument("Add sheets and parts first.");
+
+    if (options.solver < ON_SOLVER_NFP || options.solver > ON_SOLVER_CONSTRUCTIVE)
+        throw std::invalid_argument("There is no such solver.");
+
     if (options.solver == ON_SOLVER_COLLISION && options.order != 0)
         throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
-    if (options.strip < 0 || options.strip > 2 || options.angle_count < 0 || (options.angle_count > 0 && !options.angles))
-        throw std::invalid_argument("The direction of the strip or the list of angles cannot be used.");
+
+    if (options.strip < 0 || options.strip > 2 || options.angle_count < 0 ||
+        (options.angle_count > 0 && !options.angles))
+        throw std::invalid_argument(
+            "The direction of the strip or the list of angles cannot be used."
+        );
+
     clock_ended = engine_busy = false;
     const on_nest_options o = with_kerf(options);
     tidied = 0;
     stage = ON_STAGE_ENGINE;
+
     struct Solving {
         NestJob& job;
-        ~Solving() { std::lock_guard<std::mutex> lock(job.live_mutex); job.solving = false; job.stage = 0; }
+
+        ~Solving() {
+            std::lock_guard<std::mutex> lock(job.live_mutex);
+            job.solving = false;
+            job.stage = 0;
+        }
     } end{*this};
+
     {
         std::lock_guard<std::mutex> lock(live_mutex);
         live_before.clear();
@@ -305,34 +581,52 @@ void NestJob::solve(const on_nest_options& options) {
         solving = true;
         counts_rounds = options.solver != ON_SOLVER_NFP;
         allowed_angles.clear();
+
         if (options.solver == ON_SOLVER_CONSTRUCTIVE)
-            for (int k = 0; k < options.angle_count; k++) allowed_angles.push_back(options.angles[k] * TURN / 360.0);
+            for (int k = 0; k < options.angle_count; k++)
+                allowed_angles.push_back(options.angles[k] * TURN / 360.0);
+
         restore_given();
+
         if (drawn())
             use_drawn(o);
         else
             turn_given(o.edge_angles && turns_of(o) != 1 ? 0 : turns_of(o));
     }
-    const StopRepeater repeater([this] { if (stop_requested) stop(); });
+    const StopRepeater repeater([this] {
+        if (stop_requested)
+            stop();
+    });
     solve_once(o);
-    if (kerf > 0) make_cuts();
+
+    if (kerf > 0)
+        make_cuts();
+
     tell();
     check_grain();
     messages.insert(messages.end(), kerf_messages.begin(), kerf_messages.end());
 }
 
 bool NestJob::few_parts_settings(const on_nest_options& o, FewPartsSettings& settings) const {
-    if (!o.fewer_sheets || o.order != 0 || !allowed_angles.empty()) return false;      // it knows steps, no lists
-    if (o.solver == ON_SOLVER_COLLISION && (o.fit == 1 || o.fit == 2)) return false;      // the user says how the sheets are filled
+    if (!o.fewer_sheets || o.order != 0 || !allowed_angles.empty())
+        return false; // it knows steps, no lists
+
+    if (o.solver == ON_SOLVER_COLLISION && (o.fit == 1 || o.fit == 2))
+        return false; // the user says how the sheets are filled
+
     settings.search.seed = o.seed;
     settings.rotations = search_turns(o);
     settings.solid_parts = o.use_holes == 0;
+
     try {
         const Engines engine = constructive_engine();
         settings.nc_solve = reinterpret_cast<const void*>(engine.nc_solve);
         settings.nc_cancel = engine.nc_cancel;
-    } catch (const std::runtime_error&) {}                   // without that library its own filler has to do
+    } catch (const std::runtime_error&) {
+    } // without that library its own filler has to do
+
     settings.together = true;
+
     return true;
 }
 
@@ -342,22 +636,36 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
-// The seconds the user gave, 0 = none. The searches after the solve take at most as long again; without it they end by work.
+// The seconds the user gave, 0 = none. The searches after the solve take at most as long again;
+// without it they end by work.
 double given_seconds(const on_nest_options& o) {
-    if (o.solver != ON_SOLVER_CONSTRUCTIVE) return std::max(0.0, o.time_limit);
-    return o.seconds > 0 && o.restarts <= 0 ? std::max(1.0, o.seconds) : 0;
+    if (o.solver != ON_SOLVER_CONSTRUCTIVE)
+        return std::max(0.0, o.time_limit);
+
+    if (o.seconds > 0 && o.restarts <= 0)
+        return std::max(1.0, o.seconds);
+
+    return 0;
 }
 
 EngineTurn::Engine engine_of(const on_nest_options& o) {
-    return o.solver == ON_SOLVER_COLLISION ? EngineTurn::collision : EngineTurn::constructive;
+    if (o.solver == ON_SOLVER_COLLISION)
+        return EngineTurn::collision;
+
+    return EngineTurn::constructive;
 }
 
 } // namespace
 
 void NestJob::solve_once(const on_nest_options& options) {
-    SolvePlan plan{options, {}, false, given_seconds(options)};
+    SolvePlan plan{options, {},
+        false,
+        given_seconds(options)};
     on_nest_options& o = plan.options;
-    if (!(o.seconds > 0)) o.seconds = 10;
+
+    if (!(o.seconds > 0))
+        o.seconds = 10;
+
     // nothing of a solve before
     engine_results.clear();
     flats.clear();
@@ -365,114 +673,231 @@ void NestJob::solve_once(const on_nest_options& options) {
     verdict = {};
     plan.search = few_parts_settings(o, plan.few);
     time_given = plan.given > 0;
+
     if (o.solver == ON_SOLVER_NFP) {
         solve_with_nfp(plan);
         return;
     }
+
     const int count = std::max(1, batches);
     engine_results.resize(count);
     bool regrouped = false;
+
     for (int b = 0; b < count && !(stop_requested && b > 0); b++) {
-        const bool has_parts = std::any_of(groups.begin(), groups.end(), [b](const GroupEntry& g) { return g.batch == b; });
-        if (has_parts && !sheets_of_batch(b).empty()) regrouped |= solve_batch(b, plan);
+        const bool has_parts = std::any_of(groups.begin(), groups.end(), [b](const GroupEntry& g) {
+            return g.batch == b;
+        });
+
+        if (has_parts && !sheets_of_batch(b).empty())
+            regrouped |= solve_batch(b, plan);
     }
+
     assemble();
-    finish(o, regrouped ? search_turns(o) : steps_of(o));       // the search turns a part to any angle it may have
+    finish(
+        o, regrouped ? search_turns(o) : steps_of(o)
+    ); // the search turns a part to any angle it may have
 }
 
 // All batches in one call: the engine has the exact fit and the attempts itself.
 void NestJob::solve_with_nfp(SolvePlan& plan) {
     const on_nest_options& o = plan.options;
-    on_nfp_settings s = exact_fit_settings(4, o.seed, o.use_holes != 0, o.order);
-    s.rotations = turns_of(o) > 0 ? turns_of(o) : 4;
+    on_nfp_settings s = exact_fit_settings(
+        4,
+        o.seed,
+        o.use_holes != 0,
+        o.order
+    );
+
+    if (turns_of(o) > 0)
+        s.rotations = turns_of(o);
+    else
+        s.rotations = 4;
+
     s.placement = o.placement;
     s.mutation = o.mutation;
     s.population = o.population;
     s.generations = std::max(1, o.generations);
     s.all_rotations = o.all_rotations;
-    s.tidy = o.tidy && o.order == 0 ? 3 : 0;     // the engine has the finish itself
+
+    // the engine has the finish itself
+    if (o.tidy && o.order == 0)
+        s.tidy = 3;
+    else
+        s.tidy = 0;
+
     s.attempts = std::max(0, o.attempts);
     // the time the user gave begins with the solve, not while another one has the engine
-    std::optional<EngineTurn> turn(std::in_place, EngineTurn::nfp, [this] { return !stop_requested; });
-    const auto started = std::chrono::steady_clock::now();
-    const bool few = plan.search && few_parts();      // then the search gets most of the time
+    std::optional<EngineTurn> turn(std::in_place, EngineTurn::nfp, [this] {
+        return !stop_requested;
+    });
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+    const bool few = plan.search && few_parts(); // then the search gets most of the time
     solve_nfp(s, o.sheet_order != 0, few ? solver_seconds(plan.given) : plan.given);
     turn.reset();
-    if (!plan.search || stop_requested) return;
+
+    if (!plan.search || stop_requested)
+        return;
+
     bool wanted = few;
-    for (int b = 0; b < std::max(1, batches); b++) wanted = wanted || (few_parts(b, true) && room_for_better(b, kept_of(b).parts));
-    if (!wanted) return;
+
+    for (int b = 0; b < std::max(1, batches); b++)
+        wanted = wanted || (few_parts(b, true) && room_for_better(b, kept_of(b).parts));
+
+    if (!wanted)
+        return;
+
     // once, on the best of all attempts
-    if (plan.given > 0 && (plan.few.search.seconds = plan.given - seconds_since(started)) < 0.05 * plan.given) return;
+    if (plan.given > 0 &&
+        (plan.few.search.seconds = plan.given - seconds_since(started)) < 0.05 * plan.given)
+        return;
+
     stage = ON_STAGE_FEWER_SHEETS;
-    if (fewer_sheets(plan.few) > 0) finish(o, search_turns(o));
+
+    if (fewer_sheets(plan.few) > 0)
+        finish(o, search_turns(o));
 }
 
-// One batch with Collision or Constructive: the engine, the exact fit, the search for fewer sheets. True when that search
-// has made the layout.
+// One batch with Collision or Constructive: the engine, the exact fit, the search for fewer sheets.
+// True when that search has made the layout.
 bool NestJob::solve_batch(int b, SolvePlan& plan) {
     const on_nest_options& o = plan.options;
     const double given = plan.given;
     begin_batch(b);
-    BatchRun run{b, o, plan.search && few_parts(b, false), verdict, {}, {}};
-    if (run.few) run.options.time_limit = solver_seconds(o.time_limit);       // of Collision, for an engine with a limit in seconds
-    if (run.few && given > 0) run.options.seconds = solver_seconds(given);    // of Constructive; the search and the rest of the solve follow
+    BatchRun run{b,
+        o,
+        plan.search && few_parts(b, false),
+        verdict, {}, {}};
+
+    if (run.few)
+        run.options.time_limit =
+            solver_seconds(o.time_limit); // of Collision, for an engine with a limit in seconds
+
+    if (run.few && given > 0)
+        run.options.seconds =
+            solver_seconds(given); // of Constructive; the search and the rest of the solve follow
+
     // the time the user gave begins with the first solve, not while another one has the engine
-    std::optional<EngineTurn> turn(std::in_place, engine_of(o), [this] { return !stop_requested; });
+    std::optional<EngineTurn> turn(std::in_place, engine_of(o), [this] {
+        return !stop_requested;
+    });
     run.started = std::chrono::steady_clock::now();
     stage = ON_STAGE_ENGINE;
-    if (o.solver == ON_SOLVER_COLLISION) run_collision(b, run.options); else run_constructive(b, run.options, &run.layout);
-    turn.reset();                                // never held while waiting for another engine
+
+    if (o.solver == ON_SOLVER_COLLISION)
+        run_collision(b, run.options);
+    else
+        run_constructive(b, run.options, &run.layout);
+
+    turn.reset(); // never held while waiting for another engine
     show(engine_results[b].parts);
     stage = ON_STAGE_EXACT_FIT;
-    const int quarters = allowed_angles.empty() ? steps_of(o) : quarter_steps(allowed_angles);
+    int quarters;
+
+    if (allowed_angles.empty())
+        quarters = steps_of(o);
+    else
+        quarters = quarter_steps(allowed_angles);
+
     double most = exact_fit_seconds(seconds_since(run.started));
-    if (given > 0) most = std::min(most, run.few ? SOLVER_SHARE * given : given);
-    on_nfp_settings after = exact_fit_settings(quarters, o.seed, o.use_holes != 0, o.order);
-    if (o.solver == ON_SOLVER_COLLISION) after.tidy |= 4;       // Constructive has rows of its own
-    if (o.exact_fit && !stop_requested && !one_sheet(o) && (quarters > 0 || allowed_angles.empty()) &&
-        exact_fit(b, after, most, given > 0)) {
-        verdict = run.before;                    // that layout has no overlaps
+
+    if (given > 0)
+        most = std::min(most, run.few ? SOLVER_SHARE * given : given);
+
+    on_nfp_settings after = exact_fit_settings(
+        quarters,
+        o.seed,
+        o.use_holes != 0,
+        o.order
+    );
+
+    if (o.solver == ON_SOLVER_COLLISION)
+        after.tidy |= 4; // Constructive has rows of its own
+
+    if (o.exact_fit && !stop_requested && !one_sheet(o) &&
+        (quarters > 0 || allowed_angles.empty()) &&
+        exact_fit(
+            b,
+            after,
+            most,
+            given > 0
+        )) {
+        verdict = run.before; // that layout has no overlaps
         show(engine_results[b].parts);
     }
-    if (!plan.search || !few_parts(b, true) || !(run.few || room_for_better(b, engine_results[b].parts))) return false;
-    if (verdict.overlaps > run.before.overlaps) return false;      // the search takes a layout without overlaps only
+
+    if (!plan.search || !few_parts(b, true) ||
+        !(run.few || room_for_better(b, engine_results[b].parts)))
+        return false;
+
+    if (verdict.overlaps > run.before.overlaps)
+        return false; // the search takes a layout without overlaps only
+
     return regroup_batch(plan, run);
 }
 
-// The search for fewer sheets on the layout of the batch. The time it leaves goes back to Constructive, which goes on from
-// its layout.
+// The search for fewer sheets on the layout of the batch. The time it leaves goes back to
+// Constructive, which goes on from its layout.
 bool NestJob::regroup_batch(SolvePlan& plan, BatchRun& run) {
     const int b = run.batch;
     const double given = plan.given;
     const bool constructive = plan.options.solver == ON_SOLVER_CONSTRUCTIVE;
-    const auto left = [&] { return given - seconds_since(run.started); };
+    const auto left = [&] {
+        return given - seconds_since(run.started);
+    };
     stage = ON_STAGE_FEWER_SHEETS;
-    plan.few.search.seconds = given > 0 ? std::max(0.0, left()) : 0;
-    plan.few.search.only_fewer = given > 0 && constructive;      // then the solve has a better use for the time
+
+    if (given > 0)
+        plan.few.search.seconds = std::max(0.0, left());
+    else
+        plan.few.search.seconds = 0;
+
+    plan.few.search.only_fewer =
+        given > 0 && constructive; // then the solve has a better use for the time
     const std::vector<Instance> made = engine_results[b].parts;
     std::vector<Instance> parts = made;
-    if (given <= 0 || left() >= 0.05 * given) parts = fewer_or_same(b, made, plan.few);
+
+    if (given <= 0 || left() >= 0.05 * given)
+        parts = fewer_or_same(b, made, plan.few);
+
     const bool found = better(value(b, parts), value(b, made));
-    if (found) verdict = run.before;
-    if (!found && run.few && constructive && !stop_requested && left() >= std::max(1.0, 0.05 * given)) {
+
+    if (found)
+        verdict = run.before;
+
+    if (!found && run.few && constructive && !stop_requested &&
+        left() >= std::max(1.0, 0.05 * given)) {
         stage = ON_STAGE_ENGINE;
         const double wait = 0.9 * left();
-        const auto asked = std::chrono::steady_clock::now();
-        const EngineTurn turn(engine_of(plan.options), [&] { return !stop_requested && seconds_since(asked) < wait; });
+        const std::chrono::steady_clock::time_point asked = std::chrono::steady_clock::now();
+        const EngineTurn turn(engine_of(plan.options), [&] {
+            return !stop_requested && seconds_since(asked) < wait;
+        });
+
         if (turn) {
-            if (b < static_cast<int>(runs.size())) runs[b] = {};
+            if (b < static_cast<int>(runs.size()))
+                runs[b] = {};
+
             run.options.seconds = left();
             run_constructive(b, run.options, &run.layout);
-            if (better(value(b, engine_results[b].parts), value(b, parts))) parts = engine_results[b].parts;
-        } else clock_ended = clock_ended || !stop_requested;
+
+            if (better(value(b, engine_results[b].parts), value(b, parts)))
+                parts = engine_results[b].parts;
+        } else
+            clock_ended = clock_ended || !stop_requested;
     }
-    if (parts.empty()) return false;
+
+    if (parts.empty())
+        return false;
+
     int last = -1;
-    for (const Instance& i : parts) last = std::max(last, i.sheet);
+
+    for (const Instance& i : parts)
+        last = std::max(last, i.sheet);
+
     engine_results[b].parts = std::move(parts);
     engine_results[b].sheets_used = last + 1;
     show(engine_results[b].parts);
+
     return true;
 }
 
@@ -482,20 +907,31 @@ void NestJob::begin_batch(int b) {
     live_before.insert(live_before.end(), live_parts.begin(), live_parts.end());
     live_parts.clear();
     live_batch = b;
-    if (b < static_cast<int>(runs.size())) runs[b] = {};
+
+    if (b < static_cast<int>(runs.size()))
+        runs[b] = {};
 }
 
 void NestJob::finish(const on_nest_options& o, int rotations) {
     // the finish knows no "leave holes empty" and would put loose parts into them
-    const bool holes = std::any_of(groups.begin(), groups.end(), [](const GroupEntry& g) { return g.rings.size() > 1; });
-    if (!o.tidy || stop_requested || (holes && !o.use_holes)) return;
+    const bool holes = std::any_of(groups.begin(), groups.end(), [](const GroupEntry& g) {
+        return g.rings.size() > 1;
+    });
+
+    if (!o.tidy || stop_requested || (holes && !o.use_holes))
+        return;
+
     TidySettings t;
     t.pairs = true;
     const int fill = tidy_fill(o.order, !one_sheet(o));
     t.fill = static_cast<TidyFill>((fill >> 1) & 3);
     t.free_sheets = (fill & 8) != 0;
-    // a strip saves length in one direction, the finish would choose the direction of the rest itself
-    if (o.solver == ON_SOLVER_CONSTRUCTIVE && o.strip) t.fill = TidyFill::none;
+
+    // a strip saves length in one direction, the finish would choose the direction of the rest
+    // itself
+    if (o.solver == ON_SOLVER_CONSTRUCTIVE && o.strip)
+        t.fill = TidyFill::none;
+
     stage = ON_STAGE_TIDY;
     tidied = tidy(t, allowed_angles.empty() ? rotations : equal_steps(allowed_angles)).moved;
 }
@@ -506,46 +942,69 @@ void NestJob::show(std::vector<Instance> parts) {
 }
 
 std::vector<Instance> NestJob::layout_now() {
-    if (!searched.empty()) return searched;
+    if (!searched.empty())
+        return searched;
+
     std::vector<Instance> now;
+
     if (running) {
         // of the search after another engine only the end tells whether it is taken
-        if (!live_after || !solving) now = nfp_layout();
+        if (!live_after || !solving)
+            now = nfp_layout();
     } else if (poll_engine) {
         now = poll_engine();
     }
-    if (!now.empty()) live_parts = std::move(now);       // an engine has nothing to show just after its end
+
+    if (!now.empty())
+        live_parts = std::move(now); // an engine has nothing to show just after its end
+
     std::vector<Instance> all = live_before;
     all.insert(all.end(), live_parts.begin(), live_parts.end());
+
     return all;
 }
 
 std::vector<Instance> NestJob::live_drawn() {
     std::lock_guard<std::mutex> lock(live_mutex);
     std::vector<Instance> out;
+
     for (const Instance& i : layout_now()) {
-        if (i.sheet < 0) continue;
+        if (i.sheet < 0)
+            continue;
+
         const std::vector<int> on = sheets_of_batch(groups[i.group].batch);
         out.push_back(exact(i));
         out.back().at = as_drawn(out.back(), i.sheet);
         out.back().sheet = sheet_numbers[on[i.sheet]];
     }
+
     return out;
 }
 
 NestJob::Kept NestJob::kept_of(int batch) const {
     Kept k;
-    for (const SheetRef& s : used) if (s.batch == batch) k.sheets.push_back(s.index);
+
+    for (const SheetRef& s : used)
+        if (s.batch == batch)
+            k.sheets.push_back(s.index);
+
     for (Instance i : instances) {
-        if (groups[i.group].batch != batch) continue;
-        if (i.sheet >= 0) i.sheet = used[i.sheet].index;
+        if (groups[i.group].batch != batch)
+            continue;
+
+        if (i.sheet >= 0)
+            i.sheet = used[i.sheet].index;
+
         k.parts.push_back(i);
     }
+
     k.value = value(batch, k.parts);
+
     return k;
 }
 
-// How many attempts run at the same time. Each needs the memory of a solve, and the engine has threads of its own.
+// How many attempts run at the same time. Each needs the memory of a solve, and the engine has
+// threads of its own.
 static size_t attempts_at_once() {
 #ifdef OPENNEST_WEB
     return 1;
@@ -554,77 +1013,154 @@ static size_t attempts_at_once() {
 #endif
 }
 
-void NestJob::try_attempts(const std::vector<Attempt>& plan, double seconds, const std::function<void(NestJob&, double)>& once) {
-    const auto start = std::chrono::steady_clock::now();
-    const nest::NfpStore::Keep polygons;            // the attempts share their no-fit polygons
+void NestJob::try_attempts(
+    const std::vector<Attempt>& plan, double seconds,
+    const std::function<void(NestJob&, double)>& once
+) {
+    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    const nest::NfpStore::Keep polygons; // the attempts share their no-fit polygons
     const int count = std::max(1, batches);
+
     struct Clear {
         NestJob& job;
-        ~Clear() { std::lock_guard<std::mutex> lock(job.live_mutex); job.kept.clear(); job.beside.clear(); job.live_attempt = 0; }
+
+        ~Clear() {
+            std::lock_guard<std::mutex> lock(job.live_mutex);
+            job.kept.clear();
+            job.beside.clear();
+            job.live_attempt = 0;
+        }
     } clear{*this};
+
     double fitness = 0;
     int most = 0;
     const auto keep_best = [&](const NestJob& made) {
         most = std::max(most, made.solved);
+
         for (int b = 0; b < count; b++) {
             Kept now = made.kept_of(b);
-            if (static_cast<int>(kept.size()) > b && !better(now.value, kept[b].value)) continue;
-            now.order = made.attempt.sheets != SheetOrder::as_best ? made.attempt.sheets
-                      : static_cast<int>(kept.size()) > b ? kept[b].order : SheetOrder::given;
-            if (static_cast<int>(kept.size()) <= b) kept.emplace_back();
+
+            if (static_cast<int>(kept.size()) > b && !better(now.value, kept[b].value))
+                continue;
+
+            if (made.attempt.sheets != SheetOrder::as_best)
+                now.order = made.attempt.sheets;
+            else if (static_cast<int>(kept.size()) > b)
+                now.order = kept[b].order;
+            else
+                now.order = SheetOrder::given;
+
+            if (static_cast<int>(kept.size()) <= b)
+                kept.emplace_back();
+
             kept[b] = std::move(now);
-            if (b == count - 1) fitness = made.best_fitness;
+
+            if (b == count - 1)
+                fitness = made.best_fitness;
         }
     };
-    const size_t at_once = seconds > 0 ? 1 : attempts_at_once();
+    size_t at_once;
+
+    if (seconds > 0)
+        at_once = 1;
+    else
+        at_once = attempts_at_once();
+
     for (size_t a = 0, end; a < plan.size(); a = end) {
         const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
-        const double left = seconds > 0 ? std::max(1e-3, seconds - spent.count()) : 0.0;      // 0 would be no limit
-        if (a > 0 && (stop_requested || (seconds > 0 && left < 0.05 * seconds))) break;
+        // 0 would be no limit
+        double left;
+
+        if (seconds > 0)
+            left = std::max(1e-3, seconds - spent.count());
+        else
+            left = 0.0;
+
+        if (a > 0 && (stop_requested || (seconds > 0 && left < 0.05 * seconds)))
+            break;
+
         // the attempts that go on with the better order of the sheets wait until it is known
         bool open = plan[a].sheets == SheetOrder::largest_first;
-        for (end = a + 1; end < plan.size() && end - a < at_once && !(open && plan[end].sheets == SheetOrder::as_best); end++)
+
+        for (end = a + 1; end < plan.size() && end - a < at_once &&
+                          !(open && plan[end].sheets == SheetOrder::as_best);
+            end++)
             open = open || plan[end].sheets == SheetOrder::largest_first;
         {
             std::lock_guard<std::mutex> lock(live_mutex);
             attempt = plan[a];
             live_attempt = static_cast<int>(a);
             beside.clear();
-            for (size_t k = a + 1; k < end; k++) beside.emplace_back(new NestJob(*this, plan[k]));
-            for (const auto& job : beside) job->stop_requested = stop_requested.load();
+
+            for (size_t k = a + 1; k < end; k++)
+                beside.emplace_back(new NestJob(*this, plan[k]));
+
+            for (const std::unique_ptr<NestJob>& job : beside)
+                job->stop_requested = stop_requested.load();
         }
+
         std::atomic<bool> ended{false};
         std::vector<std::exception_ptr> errors(beside.size() + 1);
         std::vector<std::thread> threads;
+
         for (size_t k = 0; k < beside.size(); k++)
             threads.emplace_back([&, k] {
-                // the first layout is there as early as from one attempt: until then this one has all cores
-                while (a == 0 && !ended && !stop_requested && nfp_progress() < 1) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                // the first layout is there as early as from one attempt: until then this one has
+                // all cores
+                while (a == 0 && !ended && !stop_requested && nfp_progress() < 1)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
                 const nfp_capi::Beside own;
-                try { once(*beside[k], left); } catch (...) { errors[k + 1] = std::current_exception(); }
+                try {
+                    once(*beside[k], left);
+                } catch (...) {
+                    errors[k + 1] = std::current_exception();
+                }
             });
-        try { once(*this, left); } catch (...) { errors[0] = std::current_exception(); }
+
+        try {
+            once(*this, left);
+        } catch (...) {
+            errors[0] = std::current_exception();
+        }
+
         ended = true;
-        for (std::thread& t : threads) t.join();
-        for (const std::exception_ptr& e : errors) if (e) std::rethrow_exception(e);
-        if (plan.size() == 1) return;
+
+        for (std::thread& t : threads)
+            t.join();
+
+        for (const std::exception_ptr& e : errors)
+            if (e)
+                std::rethrow_exception(e);
+
+        if (plan.size() == 1)
+            return;
+
         std::lock_guard<std::mutex> lock(live_mutex);
         keep_best(*this);
-        for (const auto& job : beside) keep_best(*job);
+
+        for (const std::unique_ptr<NestJob>& job : beside)
+            keep_best(*job);
     }
+
     instances.clear();
     used.clear();
+
     for (int b = 0; b < count; b++) {
         std::map<int, int> position;
+
         for (int s : kept[b].sheets) {
             position[s] = static_cast<int>(used.size());
             used.push_back({std::min(b, sheet_sets - 1), s, b});
         }
+
         for (Instance i : kept[b].parts) {
-            if (i.sheet >= 0) i.sheet = position[i.sheet];
+            if (i.sheet >= 0)
+                i.sheet = position[i.sheet];
+
             instances.push_back(i);
         }
     }
+
     solved = most;
     best_fitness = fitness;
 }
@@ -634,7 +1170,14 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
     on_flat f{};
     flatten(batch, f);
     NpParams p{};
-    p.num_rotations = o.rotations > 0 ? o.rotations : o.start_angles > 0 ? o.start_angles : 3600;
+
+    if (o.rotations > 0)
+        p.num_rotations = o.rotations;
+    else if (o.start_angles > 0)
+        p.num_rotations = o.start_angles;
+    else
+        p.num_rotations = 3600;
+
     p.seed = o.seed;
     p.n_starts = std::max(1, o.starts);
     p.iter_mode = 1;
@@ -644,93 +1187,275 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
     p.pole_max = std::max(0, o.poles);
     p.final_compact = o.compact;
     p.fit_mode = o.fit;
-    std::vector<double> tx(f.part_count), ty(f.part_count), angle(f.part_count);
+    std::vector<double> tx(f.part_count);
+    std::vector<double> ty(f.part_count);
+    std::vector<double> angle(f.part_count);
     std::vector<int> sheet(f.part_count, -1);
+
     if (engine_own.collision) {
         p = *engine_own.collision;
-        if (p.time_budget_secs > 0 && o.time_limit > 0) p.time_budget_secs = o.time_limit;
-        p.max_sheets = p.max_sheets > 0 ? std::min(p.max_sheets, f.sheet_count) : f.sheet_count;    // 0 means six to the engine
+
+        if (p.time_budget_secs > 0 && o.time_limit > 0)
+            p.time_budget_secs = o.time_limit;
+
+        // 0 means six to the engine
+        if (p.max_sheets > 0)
+            p.max_sheets = std::min(p.max_sheets, f.sheet_count);
+        else
+            p.max_sheets = f.sheet_count;
     }
+
     // Tolerances meant for millimetres: a model in metres or inches is seen larger.
     FlatBatch& k = flats[batch];
     const double enlarged = nfp_enlargement(k.sheet_xy);
+
     if (enlarged != 1.0)
-        for (std::vector<double>* xy : {&k.part_xy, &k.part_hole_xy, &k.sheet_xy, &k.sheet_hole_xy}) for (double& v : *xy) v *= enlarged;
+        for (std::vector<double>* xy : {&k.part_xy,
+                 &k.part_hole_xy,
+                 &k.sheet_xy,
+                 &k.sheet_hole_xy})
+            for (double& v : *xy)
+                v *= enlarged;
+
     p.simplify_tolerance *= enlarged;
-    const auto smaller = [enlarged](std::vector<double>& moves) { for (double& v : moves) v /= enlarged; };
+    const auto smaller = [enlarged](std::vector<double>& moves) {
+        for (double& v : moves)
+            v /= enlarged;
+    };
     const auto poll = [&]() -> std::vector<Instance> {
-        std::vector<double> x(f.part_count), y(f.part_count), a(f.part_count);
+        std::vector<double> x(f.part_count);
+        std::vector<double> y(f.part_count);
+        std::vector<double> a(f.part_count);
         std::vector<int> on(f.part_count, -1);
         int count = 0;
-        if (!engine.np_poll_layout || engine.np_poll_layout(f.part_count, x.data(), y.data(), a.data(), on.data(), &count) <= 0) return {};
+
+        if (!engine.np_poll_layout || engine.np_poll_layout(
+                                          f.part_count,
+                                          x.data(),
+                                          y.data(),
+                                          a.data(),
+                                          on.data(),
+                                          &count
+                                      ) <= 0)
+            return {};
+
         smaller(x);
         smaller(y);
-        return place(batch, x.data(), y.data(), a.data(), on.data());
+
+        return place(
+            batch,
+            x.data(),
+            y.data(),
+            a.data(),
+            on.data()
+        );
     };
-    int sheets_used = 0, code;
-    const EngineTurn turn(EngineTurn::collision, [this] { return !stop_requested; });
-    if (!turn) { set_result(batch, tx.data(), ty.data(), angle.data(), sheet.data(), 0); return; }       // stopped while it waited
+    int sheets_used = 0;
+    int code;
+    const EngineTurn turn(EngineTurn::collision, [this] {
+        return !stop_requested;
+    });
+
+    if (!turn) {
+        set_result(
+            batch,
+            tx.data(),
+            ty.data(),
+            angle.data(),
+            sheet.data(),
+            0
+        );
+        return;
+    } // stopped while it waited
     {
-        const Running now(*this, engine.np_cancel, poll, engine.np_progress);
-        code = engine.np_nest(f.part_count, f.part_sizes, f.part_xy, f.part_rotations, f.sheet_count, f.sheet_sizes, f.sheet_xy,
-                              f.sheet_hole_counts, f.sheet_hole_sizes, f.sheet_hole_xy, f.part_hole_counts, f.part_hole_sizes,
-                              f.part_hole_xy, &p, tx.data(), ty.data(), angle.data(), sheet.data(), &sheets_used);
+        const Running now(
+            *this,
+            engine.np_cancel,
+            poll,
+            engine.np_progress
+        );
+        code = engine.np_nest(
+            f.part_count,
+            f.part_sizes,
+            f.part_xy,
+            f.part_rotations,
+            f.sheet_count,
+            f.sheet_sizes,
+            f.sheet_xy,
+            f.sheet_hole_counts,
+            f.sheet_hole_sizes,
+            f.sheet_hole_xy,
+            f.part_hole_counts,
+            f.part_hole_sizes,
+            f.part_hole_xy,
+            &p,
+            tx.data(),
+            ty.data(),
+            angle.data(),
+            sheet.data(),
+            &sheets_used
+        );
     }
-    if (engine.np_progress) { std::lock_guard<std::mutex> lock(live_mutex); rounds_before += engine.np_progress(); }
-    if (code != 0) throw std::runtime_error("The solver could not use the outlines (code " + std::to_string(code) + ").");
+
+    if (engine.np_progress) {
+        std::lock_guard<std::mutex> lock(live_mutex);
+        rounds_before += engine.np_progress();
+    }
+
+    if (code != 0)
+        throw std::runtime_error(
+            "The solver could not use the outlines (code " + std::to_string(code) + ")."
+        );
+
     smaller(tx);
     smaller(ty);
-    int overlaps = 0, demoted = 0;
-    engine.np_last_quality(&overlaps, nullptr, nullptr, nullptr, &demoted);
+    int overlaps = 0;
+    int demoted = 0;
+    engine.np_last_quality(
+        &overlaps,
+        nullptr,
+        nullptr,
+        nullptr,
+        &demoted
+    );
     verdict.overlaps += overlaps;
     verdict.demoted += demoted;
-    set_result(batch, tx.data(), ty.data(), angle.data(), sheet.data(), sheets_used);
+    set_result(
+        batch,
+        tx.data(),
+        ty.data(),
+        angle.data(),
+        sheet.data(),
+        sheets_used
+    );
 }
 
-void NestJob::run_constructive(int batch, const on_nest_options& o, std::vector<NcPlacement>* go_on) {
+void NestJob::run_constructive(
+    int batch, const on_nest_options& o, std::vector<NcPlacement>* go_on
+) {
     const Engines engine = constructive_engine();
     const int turns = turns_of(o);
-    on_constructive_settings s{static_cast<int>(sizeof s), turns > 0 ? turns : 8, o.mirror, o.use_holes, (turns == 0 || o.edge_angles) && allowed_angles.empty(), o.order};
-    NcParams all = constructive_params(s, o.seconds, o.seed, o.threads, o.layout_search != 0, o.restarts);
+    on_constructive_settings s{static_cast<int>(sizeof s),
+        turns > 0 ? turns : 8,
+        o.mirror,
+        o.use_holes, (turns == 0 || o.edge_angles) && allowed_angles.empty(),
+        o.order};
+    NcParams all = constructive_params(
+        s,
+        o.seconds,
+        o.seed,
+        o.threads,
+        o.layout_search != 0,
+        o.restarts
+    );
+
     if (engine_own.constructive) {
         all = *engine_own.constructive;
-        if (all.time_limit > 0) all.time_limit = o.seconds;         // a share of it when the search of fewer_sheets follows
+
+        if (all.time_limit > 0)
+            all.time_limit = o.seconds; // a share of it when the search of fewer_sheets follows
     }
+
     all.struct_size = static_cast<int>(sizeof all);
-    if (o.strip) all.flags |= o.strip == 1 ? NC_STRIP_X : NC_STRIP_Y;
-    double left = all.time_limit;            // for all runs
+
+    if (o.strip)
+        all.flags |= o.strip == 1 ? NC_STRIP_X : NC_STRIP_Y;
+
+    double left = all.time_limit; // for all runs
     bool resume = go_on && !go_on->empty();
+
     do {
         on_constructive_batch run{};
-        if (constructive_run(batch, s, run) == 0) return;
+
+        if (constructive_run(batch, s, run) == 0)
+            return;
+
         const on_constructive_input& in = run.input;
         NcParams p = all;
         constructive_run_params(run, left, p);
         std::vector<NcPlacement> at(run.copy_count);
-        for (NcPlacement& q : at) q.sheet = -1;
-        if (resume && !(p.flags & NC_LAYOUT_SEARCH)) p.seed = p.seed > 0 ? p.seed - 1 : 1;     // constructions only: others than before
-        else if (resume && go_on->size() == at.size()) { at = *go_on; p.flags |= NC_GO_ON; }
+
+        for (NcPlacement& q : at)
+            q.sheet = -1;
+
+        if (resume && !(p.flags & NC_LAYOUT_SEARCH))
+            p.seed = p.seed > 0 ? p.seed - 1 : 1; // constructions only: others than before
+        else if (resume && go_on->size() == at.size()) {
+            at = *go_on;
+            p.flags |= NC_GO_ON;
+        }
+
         resume = false;
         NcStats stats{};
         stats.struct_size = static_cast<int>(sizeof stats);
         int code = 0;
-        if (const EngineTurn turn(EngineTurn::constructive, [this] { return !stop_requested; }); turn) {      // else stopped while it waited
+
+        if (const EngineTurn turn(
+                EngineTurn::constructive,
+                [this] {
+                    return !stop_requested;
+                }
+            );
+            turn) { // else stopped while it waited
             const auto poll = [&]() -> std::vector<Instance> {
                 std::vector<NcPlacement> shown(run.copy_count);
-                if (!engine.nc_poll || engine.nc_poll(shown.data(), run.copy_count, nullptr) <= 0) return {};
+
+                if (!engine.nc_poll || engine.nc_poll(shown.data(), run.copy_count, nullptr) <= 0)
+                    return {};
+
                 const Moves m(shown);
-                return place(batch, m.tx.data(), m.ty.data(), m.angle.data(), m.sheet.data(), m.mirrored.data());
+
+                return place(
+                    batch,
+                    m.tx.data(),
+                    m.ty.data(),
+                    m.angle.data(),
+                    m.sheet.data(),
+                    m.mirrored.data()
+                );
             };
             const Running now(*this, engine.nc_cancel, poll);
-            code = engine.nc_solve(in.xy, in.point_count, in.ring_starts, in.ring_sizes, in.ring_groups, in.ring_holes, in.ring_count,
-                                   in.quantities, in.mirrors, in.group_count, in.angles, in.angle_starts, in.angle_counts, in.angle_count,
-                                   in.width, in.height, &p, at.data(), run.copy_count, &stats);
+            code = engine.nc_solve(
+                in.xy,
+                in.point_count,
+                in.ring_starts,
+                in.ring_sizes,
+                in.ring_groups,
+                in.ring_holes,
+                in.ring_count,
+                in.quantities,
+                in.mirrors,
+                in.group_count,
+                in.angles,
+                in.angle_starts,
+                in.angle_counts,
+                in.angle_count,
+                in.width,
+                in.height,
+                &p,
+                at.data(),
+                run.copy_count,
+                &stats
+            );
         }
-        if (code < 0) throw std::runtime_error(engine.nc_last_error());
+
+        if (code < 0)
+            throw std::runtime_error(engine.nc_last_error());
+
         left = std::max(0.1, left - stats.elapsed);
-        if (go_on) *go_on = at;
+
+        if (go_on)
+            *go_on = at;
+
         const Moves m(at);
-        set_run(batch, m.tx.data(), m.ty.data(), m.angle.data(), m.sheet.data(), m.mirrored.data());
+        set_run(
+            batch,
+            m.tx.data(),
+            m.ty.data(),
+            m.angle.data(),
+            m.sheet.data(),
+            m.mirrored.data()
+        );
         show(engine_results[batch].parts);
     } while (!stop_requested);
 }

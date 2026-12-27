@@ -10,27 +10,54 @@ namespace opennest_2
     public class BBoxEdges : GH_Component
     {
         public BBoxEdges()
-          : base("Bounding Box Edges", "BBoxEdges",
-              "Returns the two base edges and their lengths for an object's oriented bounding box.",
-               "Params", "OpenNest2")
-        {
-        }
+            : base(
+                "Bounding Box Edges",
+                "BBoxEdges",
+                "Returns the two base edges and their lengths for an object's oriented bounding box.",
+                "Params",
+                "OpenNest2"
+            ) { }
 
         public override GH_Exposure Exposure => GH_Exposure.octonary;
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddGeometryParameter("G", "Geo", "Geometry to bound", GH_ParamAccess.item);
-            pManager.AddPlaneParameter("P", "Plane", "Orientation plane for the box", GH_ParamAccess.item);
+            pManager.AddPlaneParameter(
+                "P",
+                "Plane",
+                "Orientation plane for the box",
+                GH_ParamAccess.item
+            );
             pManager[1].Optional = true;
         }
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
-            pManager.AddLineParameter("L0", "Line0", "First bounding box base edge", GH_ParamAccess.item);
-            pManager.AddLineParameter("L1", "Line1", "Second bounding box base edge", GH_ParamAccess.item);
-            pManager.AddNumberParameter("D0", "Dist0", "Length of the first base edge", GH_ParamAccess.item);
-            pManager.AddNumberParameter("D1", "Dist1", "Length of the second base edge", GH_ParamAccess.item);
+            pManager.AddLineParameter(
+                "L0",
+                "Line0",
+                "First bounding box base edge",
+                GH_ParamAccess.item
+            );
+            pManager.AddLineParameter(
+                "L1",
+                "Line1",
+                "Second bounding box base edge",
+                GH_ParamAccess.item
+            );
+            pManager.AddNumberParameter(
+                "D0",
+                "Dist0",
+                "Length of the first base edge",
+                GH_ParamAccess.item
+            );
+            pManager.AddNumberParameter(
+                "D1",
+                "Dist1",
+                "Length of the second base edge",
+                GH_ParamAccess.item
+            );
             pManager.AddBoxParameter("B", "Box", "Oriented bounding box", GH_ParamAccess.item);
         }
 
@@ -63,10 +90,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon
         {
-            get
-            {
-                return Properties.Resources.bbox_edges;
-            }
+            get { return Properties.Resources.bbox_edges; }
         }
 
         /// <summary>

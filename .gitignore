@@ -42,11 +42,8 @@ __pycache__/
 *.orig
 *.rej
 
-# Results of nfp_bench: only the named ones are kept
-src/cpp/nfp/out/*
-!src/cpp/nfp/out/baseline.csv
-!src/cpp/nfp/out/part5.txt
-!src/cpp/nfp/out/tshape.txt
+# Results of nfp_bench
+src/cpp/nfp/out/
 
 # Models are built files elsewhere, here they belong to an example
 !examples/cpp_files/data/*.obj

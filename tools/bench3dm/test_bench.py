@@ -17,7 +17,11 @@ import bench  # noqa: E402
 import bench_jobs  # noqa: E402
 import few_jobs  # noqa: E402
 
-BUILD = Path(sys.argv.pop(1)) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else bench.ROOT / "build" / "tests"
+BUILD = (
+    Path(sys.argv.pop(1))
+    if len(sys.argv) > 1 and not sys.argv[1].startswith("-")
+    else bench.ROOT / "build" / "tests"
+)
 
 
 def SILENT(*a, **k):
@@ -35,7 +39,10 @@ JOB = {
     "units": "units",
     "spacing": 1.0,
     "margin": 0.0,
-    "parts": [{"id": 0, "qty": 2, "rotations": 4, "outer": square(40, 100), "holes": []}, {"id": 1, "qty": 1, "rotations": 1, "outer": square(30, 30), "holes": []}],
+    "parts": [
+        {"id": 0, "qty": 2, "rotations": 4, "outer": square(40, 100), "holes": []},
+        {"id": 1, "qty": 1, "rotations": 1, "outer": square(30, 30), "holes": []},
+    ],
     "sheets": [{"count": 2, "outer": square(200, 100), "holes": []}],
 }
 
@@ -50,12 +57,16 @@ GOOD = [AT(0, 0, 0, 0.0, 0.0), AT(0, 1, 0, 41.0, 0.0), AT(1, 0, 0, 82.0, 0.0)]
 def decide(rng, gains, sigma, passes=6, **kw):
     """The verdict of a whole test whose instances truly gain `gains` points."""
     pairs = {k: [] for k in range(len(gains))}
+
     for n in range(passes):
         for k, g in enumerate(gains):
             pairs[k].append(rng.gauss(g, sigma * 2**0.5))
+
         v = bench.judge(pairs, n + 1, last=n + 1 == passes, samples=200, **kw)
+
         if v["verdict"] != "not sure":
             break
+
     return v["verdict"]
 
 
@@ -110,6 +121,7 @@ class Layouts(unittest.TestCase):
             m = bench.measure(JOB, layout)
             self.assertFalse(m["valid"], change)
             self.assertIn(kind, m["violations"])
+
         self.assertFalse(bench.measure(JOB, GOOD[:2])["valid"])  # a part that is not even mentioned
 
     def test_left_out_never_pays(self):
@@ -121,8 +133,17 @@ class Layouts(unittest.TestCase):
 
 class Sets(unittest.TestCase):
     def test_sizes(self):
-        self.assertEqual([len(bench_jobs.select(s)) for s in ("dev", "strips", "sheets", "held", "quick", "slow", "few", "few_held")], [24, 10, 14, 16, 6, 2, 9, 5])
-        self.assertFalse({i["name"] for i in bench_jobs.select("dev")} & {i["name"] for i in bench_jobs.select("held")})
+        self.assertEqual(
+            [
+                len(bench_jobs.select(s))
+                for s in ("dev", "strips", "sheets", "held", "quick", "slow", "few", "few_held")
+            ],
+            [24, 10, 14, 16, 6, 2, 9, 5],
+        )
+        self.assertFalse(
+            {i["name"] for i in bench_jobs.select("dev")}
+            & {i["name"] for i in bench_jobs.select("held")}
+        )
 
 
 class FewParts(unittest.TestCase):
@@ -133,8 +154,10 @@ class FewParts(unittest.TestCase):
                 m = bench.measure(job, layout)
                 self.assertTrue(m["valid"] and m["complete"], (i["name"], m["violations"]))
                 self.assertEqual(m["sheets"], i["best"])
+
                 if i["kind"] == "cut":  # the area alone proves that fewer sheets cannot do
                     self.assertEqual(job["bound"], i["best"])
+
                 self.assertEqual(job, bench_jobs.build("", i))  # the same job every time
 
     def test_other_jobs_are_as_before(self):
@@ -143,9 +166,26 @@ class FewParts(unittest.TestCase):
                 self.assertFalse({"bound", "best"} & set(bench_jobs.build(bench.DATA, i)))
 
     def test_table(self):
-        row = {"instance": "x", "label": "A", "budget": "5 s", "bound": 4, "best": 5, "valid": True, "complete": True, "sheets": 5}
+        row = {
+            "instance": "x",
+            "label": "A",
+            "budget": "5 s",
+            "bound": 4,
+            "best": 5,
+            "valid": True,
+            "complete": True,
+            "sheets": 5,
+        }
         lines = []
-        bench.few_table([row, row | {"sheets": 6}, row | {"complete": False, "sheets": 4}, {"instance": "y", "sheets": 1}], lines.append)
+        bench.few_table(
+            [
+                row,
+                row | {"sheets": 6},
+                row | {"complete": False, "sheets": 4},
+                {"instance": "y", "sheets": 1},
+            ],
+            lines.append,
+        )
         self.assertEqual(len(lines), 2)
         self.assertRegex(lines[1], r"5\.50 +4 +\+1\.50 +5 +1/3  1 not valid or incomplete")
 
@@ -157,21 +197,58 @@ class Fake:
         self.pool, self.rows = ThreadPoolExecutor(1), rows
 
     def budgeted(self, engine, instance, seed, work, cpu):
-        row = {"filled": 70.0, "valid": True, "complete": True, "violations": {}, "layout": f"{engine.label}{seed}", "sheets": 1, "cpu": 1.0, "budget": "1"}
-        return row | {"instance": instance, "seed": seed, "label": engine.label} | self.rows.get((engine.label, instance), {})
+        row = {
+            "filled": 70.0,
+            "valid": True,
+            "complete": True,
+            "violations": {},
+            "layout": f"{engine.label}{seed}",
+            "sheets": 1,
+            "cpu": 1.0,
+            "budget": "1",
+        }
+        return (
+            row
+            | {"instance": instance, "seed": seed, "label": engine.label}
+            | self.rows.get((engine.label, instance), {})
+        )
 
 
 class Failures(unittest.TestCase):
-    NONE = {"filled": 0.0, "valid": False, "complete": False, "violations": {"no_result": 1}, "layout": "", "cpu": 0.0}
+    NONE = {
+        "filled": 0.0,
+        "valid": False,
+        "complete": False,
+        "violations": {"no_result": 1},
+        "layout": "",
+        "cpu": 0.0,
+    }
     OVERLAP = {"valid": False, "violations": {"overlap": 1}}
 
     def verdict(self, rows, passes=5):
         a, b = SimpleNamespace(label="A", solver="s"), SimpleNamespace(label="B", solver="s")
-        return bench.compare(Fake(rows), a, b, [{"name": "x"}, {"name": "y"}, {"name": "z"}], 1, None, passes, 1, 0, False, False, 0.5, False, SILENT)
+        return bench.compare(
+            Fake(rows),
+            a,
+            b,
+            [{"name": "x"}, {"name": "y"}, {"name": "z"}],
+            1,
+            None,
+            passes,
+            1,
+            0,
+            False,
+            False,
+            0.5,
+            False,
+            SILENT,
+        )
 
     def test_no_layout_from_either(self):  # must neither drop a good change nor count as a gain
         better = {("B", n): {"filled": 72.0} for n in "xy"}
-        self.assertEqual(self.verdict(better | {(e, "z"): self.NONE for e in "AB"})["verdict"], "keep")
+        self.assertEqual(
+            self.verdict(better | {(e, "z"): self.NONE for e in "AB"})["verdict"], "keep"
+        )
 
     def test_no_layout_from_the_new_one(self):
         self.assertEqual(self.verdict({("B", "z"): self.NONE})["verdict"], "drop")
@@ -182,12 +259,32 @@ class Failures(unittest.TestCase):
         self.assertIn("nor with A", v["why"])
 
 
-@unittest.skipUnless(BUILD.exists() and all(bench_jobs.file_of(bench.DATA, i).exists() for i in bench_jobs.select("albano,mao")), "needs engines and instances")
+@unittest.skipUnless(
+    BUILD.exists()
+    and all(bench_jobs.file_of(bench.DATA, i).exists() for i in bench_jobs.select("albano,mao")),
+    "needs engines and instances",
+)
 class Engines(unittest.TestCase):
     def verdict(self, solver, work, a=(), b=(), shift=0, cpu=None, passes=3):
         runner = bench.Runner(None, bench.DATA, 2, 600)
         A, B = bench.Engine("A", BUILD, solver, a), bench.Engine("B", BUILD, solver, b)
-        return bench.compare(runner, A, B, bench_jobs.select("albano,mao,bins_mao"), work, cpu, passes, 1, shift, False, False, 0.5, False, SILENT)
+
+        return bench.compare(
+            runner,
+            A,
+            B,
+            bench_jobs.select("albano,mao,bins_mao"),
+            work,
+            cpu,
+            passes,
+            1,
+            shift,
+            False,
+            False,
+            0.5,
+            False,
+            SILENT,
+        )
 
     def test_same_engine(self):
         for solver, work in (("opennest2", 2), ("collision", 500)):

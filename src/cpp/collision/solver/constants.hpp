@@ -4,40 +4,46 @@
 
 namespace nest_physics {
 using nest_physics::f32;
+
 using nest_physics::usize;
+
 using nest_physics::PI_F;
 
 inline constexpr f32 to_radians(f32 deg) {
     return deg * (PI_F / 180.0f);
 }
 
-// The values are sparrow's (solver/src/consts.rs); they were tuned there on the public strip instances, and a
-// change here is a change of the search that has to be measured (tools/bench3dm/bench.py, paired seeds).
-// Constants that belong to one driver only stay in that driver's file, beside the code that uses them.
+// The values are sparrow's (solver/src/consts.rs); they were tuned there on the public strip
+// instances, and a change here is a change of the search that has to be measured
+// (tools/bench3dm/bench.py, paired seeds). Constants that belong to one driver only stay in that
+// driver's file, beside the code that uses them.
 
-// Weights of pairs that overlap grow after each round, the worst pair by MAX, a barely touching one by MIN. Weights of
-// pairs that came apart decay, so an old conflict does not steer the search for ever.
+// Weights of pairs that overlap grow after each round, the worst pair by MAX, a barely touching one
+// by MIN. Weights of pairs that came apart decay, so an old conflict does not steer the search for
+// ever.
 inline constexpr f32 GLS_WEIGHT_MAX_INC_RATIO = 2.0f;
 inline constexpr f32 GLS_WEIGHT_MIN_INC_RATIO = 1.2f;
 inline constexpr f32 GLS_WEIGHT_DECAY = 0.95f;
-// Floor of the pair loss, as a fraction of the part's diameter: two parts that only touch still have a small
-// loss, which keeps the loss smooth at contact and gives the descent a direction away from it.
+// Floor of the pair loss, as a fraction of the part's diameter: two parts that only touch still
+// have a small loss, which keeps the loss smooth at contact and gives the descent a direction away
+// from it.
 inline constexpr f32 OVERLAP_PROXY_EPSILON_DIAM_RATIO = 0.01f;
 
-// Coordinate descent on a sampled pose (solver/sampler.hpp): a step that improved is made 10 % longer, a step
-// that did not is halved.
+// Coordinate descent on a sampled pose (solver/sampler.hpp): a step that improved is made 10 %
+// longer, a step that did not is halved.
 inline constexpr f32 CD_STEP_SUCCESS = 1.1f;
 inline constexpr f32 CD_STEP_FAIL = 0.5f;
 
-// Start and end step of the two refinements of the best samples: translation as a fraction of the part's
-// smaller bounding-box side, rotation in radians. The first one is coarse and runs on several samples, the
-// second one is fine and runs on the best pose only.
+// Start and end step of the two refinements of the best samples: translation as a fraction of the
+// part's smaller bounding-box side, rotation in radians. The first one is coarse and runs on
+// several samples, the second one is fine and runs on the best pose only.
 inline constexpr std::pair<f32, f32> PRE_REFINE_CD_TL_RATIOS{0.25f, 0.02f};
 inline const std::pair<f32, f32> PRE_REFINE_CD_R_STEPS{to_radians(5.0f), to_radians(1.0f)};
 inline constexpr std::pair<f32, f32> SND_REFINE_CD_TL_RATIOS{0.01f, 0.001f};
 inline const std::pair<f32, f32> SND_REFINE_CD_R_STEPS{to_radians(0.5f), to_radians(0.05f)};
 
-// Two samples closer than this fraction of the part's size count as the same pose; only one is refined.
+// Two samples closer than this fraction of the part's size count as the same pose; only one is
+// refined.
 inline constexpr f32 UNIQUE_SAMPLE_THRESHOLD = 0.05f;
 
 } // namespace nest_physics

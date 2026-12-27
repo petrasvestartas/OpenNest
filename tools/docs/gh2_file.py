@@ -8,7 +8,20 @@ import struct
 import uuid
 import zipfile
 
-SIZE = {0x1: 1, 0x2: 1, 0x4: 4, 0x10: 1, 0x20: 2, 0x40: 8, 0x80: 16, 0x100: 4, 0x200: 4, 0x400: 8, 0x500: 4, 0x800: 16}
+SIZE = {
+    0x1: 1,
+    0x2: 1,
+    0x4: 4,
+    0x10: 1,
+    0x20: 2,
+    0x40: 8,
+    0x80: 16,
+    0x100: 4,
+    0x200: 4,
+    0x400: 8,
+    0x500: 4,
+    0x800: 16,
+}
 TEXT = 0x4000  # a negative type is a list
 
 
@@ -35,24 +48,30 @@ def parse(data):
     def number():
         nonlocal p
         p += 4
+
         return struct.unpack_from("<i", data, p - 4)[0]
 
     def text():
         nonlocal p
         n = shift = 0
+
         while True:
             c = data[p]
             p += 1
             n |= (c & 127) << shift
             shift += 7
+
             if c < 128:
                 break
+
         p += n
+
         return data[p - n : p].decode()
 
     def raw(n):
         nonlocal p
         p += n
+
         return data[p - n : p]
 
     def chunk():
@@ -62,8 +81,10 @@ def parse(data):
         c = Chunk(text(), number(), None)
         c.flag = raw(1)
         items, chunks = number(), number()
+
         for _ in range(items):
             name, index, kind = text(), number(), number()
+
             if kind == TEXT:
                 value = text()
             elif kind == -TEXT:
@@ -72,12 +93,16 @@ def parse(data):
                 value = raw(SIZE[kind])
             else:
                 value = raw(number() * SIZE[-kind])
+
             c.items.append([name, index, kind, value])
+
         c.chunks = [chunk() for _ in range(chunks)]
+
         return c
 
     root = chunk()
     assert p == len(data), "rest after the document"
+
     return root
 
 
@@ -90,9 +115,11 @@ def build(root):
     def text(v):
         v = v.encode()
         n = len(v)
+
         while n > 127:
             out.append(n & 127 | 128)
             n >>= 7
+
         out.append(n)
         out.extend(v)
 
@@ -103,24 +130,30 @@ def build(root):
         out.extend(c.flag)
         number(len(c.items))
         number(len(c.chunks))
+
         for name, index, kind, value in c.items:
             text(name)
             number(index)
             number(kind)
+
             if kind == TEXT:
                 text(value)
             elif kind == -TEXT:
                 number(len(value))
+
                 for v in value:
                     text(v)
             else:
                 if kind < 0:
                     number(len(value) // SIZE[-kind])
+
                 out.extend(value)
+
         for k in c.chunks:
             chunk(k)
 
     chunk(root)
+
     return bytes(out)
 
 
@@ -131,8 +164,10 @@ def load(path):
 
 def save(path, root):
     """Puts the document into the file at path; the other parts of the file stay."""
+
     with zipfile.ZipFile(path) as z:
         parts = [(i, z.read(i.filename)) for i in z.infolist()]
+
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for info, data in parts:
             z.writestr(info, build(root) if info.filename == "Document.root" else data)
@@ -148,15 +183,19 @@ def ids(value):
 
 def objects(root):
     """[(type name, blob, object)] of a document"""
-    return [(b.get("name").split(".")[-1], b, b.one("obj")) for b in root.one("Objects").all("blob")]
+    return [
+        (b.get("name").split(".")[-1], b, b.one("obj")) for b in root.one("Objects").all("blob")
+    ]
 
 
 def custom(chunk, key):
     """Place of a custom value in its chunk: (CustomValues, index)"""
     c = chunk.one("CustomValues")
+
     for i in c.items if c else []:
         if i[0] == "Key" and i[3] == key:
             return c, i[1]
+
     return None
 
 

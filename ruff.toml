@@ -1,9 +1,12 @@
-line-length = 179
+line-length = 100
 target-version = "py312"
 extend-exclude = ["src/cpp/third_party/clipper2", "src/cpp/third_party/pocketfft"]
 
 [lint]
 select = ["E", "F", "I"]
+
+[lint.pycodestyle]
+max-line-length = 179 # texts only, the code is broken at line-length
 
 [lint.isort]
 force-single-line = true

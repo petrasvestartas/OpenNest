@@ -24,12 +24,20 @@ def part(pid, w, h, qty=1, holes=None):
 
 
 def instance(parts, w=20, h=10):
-    return {"parts": parts, "sheet": {"w": w, "h": h, "count": 2}, "solve_sheet": {"w": w, "h": h, "inset": 0}, "margin": 0, "clearance": 0}
+    return {
+        "parts": parts,
+        "sheet": {"w": w, "h": h, "count": 2},
+        "solve_sheet": {"w": w, "h": h, "inset": 0},
+        "margin": 0,
+        "clearance": 0,
+    }
 
 
 class AdapterTests(unittest.TestCase):
     def test_abi_and_quantity_hole_angle_arrays(self):
-        self.assertEqual([ctypes.sizeof(c) for c in (nc.NcParams, nc.NcPlacement, nc.NcStats)], [64, 40, 48])
+        self.assertEqual(
+            [ctypes.sizeof(c) for c in (nc.NcParams, nc.NcPlacement, nc.NcStats)], [64, 40, 48]
+        )
         p = part(42, 10, 10, 2, [[[2, 2], [8, 2], [8, 8], [2, 8]]])
         p.update(allowed_angles=[0.25, 0.75], mirror_allowed=True)
         data = nc.flatten(instance([p]))
@@ -42,17 +50,33 @@ class AdapterTests(unittest.TestCase):
         inst = instance([part(2, 4, 2)])
         data = nc.flatten(inst)
         # Native local X reflection +tx4 gives rectangle [0,4]x[0,2].
-        doc = {"instances": [{"part": 2, "copy": 0, "sheet": 0, "tx": 4, "ty": 0, "angle_rad": math.pi, "mirrored": True}], "n_sheets": 1}
+        doc = {
+            "instances": [
+                {
+                    "part": 2,
+                    "copy": 0,
+                    "sheet": 0,
+                    "tx": 4,
+                    "ty": 0,
+                    "angle_rad": math.pi,
+                    "mirrored": True,
+                }
+            ],
+            "n_sheets": 1,
+        }
         self.assertTrue(nc.validate(inst, doc, data, 1)["passed_sampled_polygons"])
 
     def test_missing_offsets_and_bad_angles_rejected(self):
         inst = instance([part(2, 4, 2)])
         inst["clearance"] = 10
         del inst["parts"][0]["solve"]
+
         with self.assertRaisesRegex(ValueError, "pre-offset"):
             nc.flatten(inst)
+
         inst = instance([part(2, 4, 2)])
         inst["parts"][0]["allowed_angles"] = [float("nan")]
+
         with self.assertRaisesRegex(ValueError, "finite"):
             nc.flatten(inst)
 
@@ -64,7 +88,19 @@ class NativeIntegrationTests(unittest.TestCase):
         cls.lib = nc.load_dll()
 
     def run_case(self, inst, **options):
-        return nc.solve(self.lib, inst, seconds=2, max_sheets=1, beam=4, branch=3, positions=24, restarts=1, workers=1, scan_step=1, **options)
+        return nc.solve(
+            self.lib,
+            inst,
+            seconds=2,
+            max_sheets=1,
+            beam=4,
+            branch=3,
+            positions=24,
+            restarts=1,
+            workers=1,
+            scan_step=1,
+            **options,
+        )
 
     def test_quantities_and_fixed_angles_complete_source_valid(self):
         doc, strict = self.run_case(instance([part(11, 4, 4, 3)]))

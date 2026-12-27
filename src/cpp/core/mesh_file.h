@@ -12,6 +12,7 @@ struct MeshObject {
     std::vector<std::vector<int>> faces; // corners in order, as numbers of points
     std::vector<std::vector<int>> lines; // a closed line ends with its first point
 };
+
 struct MeshFile {
     std::vector<Point3a> points;
     std::vector<MeshObject> objects; // none is empty
@@ -19,6 +20,8 @@ struct MeshFile {
 
 // Both throw std::runtime_error for a file that is damaged.
 MeshFile read_obj(const std::string& text); // objects are "o", or "g" in a file without "o"
-MeshFile read_ply(const std::string& text); // ascii or binary; the whole file is one object without a name
+MeshFile read_ply(
+    const std::string& text
+); // ascii or binary; the whole file is one object without a name
 
 } // namespace on_core

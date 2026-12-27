@@ -31,6 +31,7 @@ def blocked_plate_job():
     parts = [dict(outer=rect(400, 300), rot=0, holes=[])]
     parts += [dict(outer=rect(260, 200), rot=0, holes=[]) for _ in range(4)]
     parts += [dict(outer=rect(60 + 7 * i, 40 + 3 * i), rot=0, holes=[]) for i in range(10)]
+
     return dict(
         name="fit3_blocked_plate",
         group="test",
@@ -47,20 +48,40 @@ def run(job, library, tmp, seed=1, rounds=600):
     path, out = Path(tmp) / (job["name"] + ".json"), Path(tmp) / (job["name"] + ".jsonl")
     path.write_text(json.dumps(job))
     p = subprocess.run(
-        [sys.executable, "-I", str(HERE / "np_versions.py"), "run", library, str(path), str(seed), str(rounds), str(out)], capture_output=True, text=True, timeout=900
+        [
+            sys.executable,
+            "-I",
+            str(HERE / "np_versions.py"),
+            "run",
+            library,
+            str(path),
+            str(seed),
+            str(rounds),
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=900,
     )
-    assert p.returncode == 0, f"{job['name']}: the solver ended the process (exit {p.returncode})\n{p.stderr[-600:]}"
+    assert p.returncode == 0, (
+        f"{job['name']}: the solver ended the process (exit {p.returncode})\n{p.stderr[-600:]}"
+    )
+
     return json.loads(out.read_text().splitlines()[-1])
 
 
 def test_blocked_plate():
     library = os.environ.get("BENCH3DM_NP_DLL")
     assert library, "set BENCH3DM_NP_DLL to the nest_physics library"
+
     with tempfile.TemporaryDirectory() as tmp:
         for fit in (3, 0):
             row = run(dict(blocked_plate_job(), fit_mode=fit), library, tmp)
             assert row["valid"], (fit, row)  # what is placed is placed correctly
-            assert row["placed"] == row["n"] - 1, (fit, row)  # everything but the plate that fits nowhere
+            assert row["placed"] == row["n"] - 1, (
+                fit,
+                row,
+            )  # everything but the plate that fits nowhere
 
 
 if __name__ == "__main__":

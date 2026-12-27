@@ -13,7 +13,8 @@ public:
 
     Point() = default;
 
-    Point(double _x, double _y) : x(_x), y(_y) {}
+    Point(double _x, double _y) : x(_x), y(_y) {
+    }
 };
 
 } // namespace nest

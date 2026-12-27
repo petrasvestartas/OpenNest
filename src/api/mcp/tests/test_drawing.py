@@ -20,7 +20,9 @@ def test_dxf_lines_arcs_blocks_holes(bracket_dxf):
     assert d.units == "mm" and not a.problems
     assert len(a.parts) == 4
     slot = next(p for p in a.parts if len(p.holes) == 2)
-    assert slot.polygon().area == pytest.approx(100 * 40 + math.pi * 400 - 2 * math.pi * 64, rel=2e-3)
+    assert slot.polygon().area == pytest.approx(
+        100 * 40 + math.pi * 400 - 2 * math.pi * 64, rel=2e-3
+    )
     assert len(slot.marks) == 1
     corner = max((p for p in a.parts if p is not slot), key=lambda p: p.polygon().area)
     assert corner.polygon().area == pytest.approx(100 * 60 - (400 - math.pi * 100), rel=1e-3)
@@ -35,7 +37,9 @@ def test_flattened_curves_stay_within_the_tolerance(tmp_path):
     doc.modelspace().add_circle((0, 0), 500)
     doc.saveas(tmp_path / "c.dxf")
     ring = Polygon(drawing.read(tmp_path / "c.dxf").curves[0].points)
-    assert 500 - 0.0501 <= ring.exterior.distance(Polygon([(-1e-9, 0), (1e-9, 0), (0, 1e-9)])) <= 500
+    assert (
+        500 - 0.0501 <= ring.exterior.distance(Polygon([(-1e-9, 0), (1e-9, 0), (0, 1e-9)])) <= 500
+    )
 
 
 @pytest.mark.parametrize("code, unit", [(1, "in"), (4, "mm"), (5, "cm"), (6, "m"), (0, "")])
@@ -51,8 +55,12 @@ def test_open_and_crossing_outlines_are_reported(tmp_path):
     doc = ezdxf.new()
     doc.units = 4
     m = doc.modelspace()
-    m.add_lwpolyline([(0, 0), (100, 0), (100, 50), (0, 50), (0, 0.5)], dxfattribs={"layer": "gap"})  # 0.5 mm open
-    m.add_lwpolyline([(200, 0), (300, 50), (300, 0), (200, 50)], close=True, dxfattribs={"layer": "bow"})
+    m.add_lwpolyline(
+        [(0, 0), (100, 0), (100, 50), (0, 50), (0, 0.5)], dxfattribs={"layer": "gap"}
+    )  # 0.5 mm open
+    m.add_lwpolyline(
+        [(200, 0), (300, 50), (300, 0), (200, 50)], close=True, dxfattribs={"layer": "bow"}
+    )
     m.add_lwpolyline([(400, 0), (500, 0), (500, 50), (400, 50)], close=True)
     path = tmp_path / "bad.dxf"
     doc.saveas(path)
@@ -78,8 +86,10 @@ def test_same_outline_twice_counts_once(tmp_path):
 def test_part_inside_a_hole_is_a_part(tmp_path):
     doc = ezdxf.new()
     m = doc.modelspace()
+
     for r in (100, 80, 30, 10):
         m.add_circle((0, 0), r)
+
     doc.saveas(tmp_path / "rings.dxf")
     parts = arranged(tmp_path / "rings.dxf").parts
     assert [len(p.holes) for p in parts] == [1, 1]
@@ -89,8 +99,10 @@ def test_part_that_touches_a_hole_is_a_part(tmp_path):
     """A nested part sticks out of the hole around it by the rounding of the engine."""
     doc = ezdxf.new()
     m = doc.modelspace()
+
     for x0, y0, x1, y1 in [(0, 0, 300, 300), (50, 50, 250, 250), (50 - 1e-5, 60, 150, 160)]:
         m.add_lwpolyline([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], close=True)
+
     doc.saveas(tmp_path / "frame.dxf")
     parts = arranged(tmp_path / "frame.dxf").parts
     assert [len(p.holes) for p in parts] == [1, 0]
@@ -99,13 +111,16 @@ def test_part_that_touches_a_hole_is_a_part(tmp_path):
 def test_sheet_layer(tmp_path):
     doc = ezdxf.new()
     m = doc.modelspace()
-    m.add_lwpolyline([(-10, -10), (500, -10), (500, 300), (-10, 300)], close=True, dxfattribs={"layer": "Stock"})
+    m.add_lwpolyline(
+        [(-10, -10), (500, -10), (500, 300), (-10, 300)], close=True, dxfattribs={"layer": "Stock"}
+    )
     m.add_circle((400, 200), 20, dxfattribs={"layer": "Stock"})
     m.add_lwpolyline([(0, 0), (100, 0), (100, 50), (0, 50)], close=True)
     doc.saveas(tmp_path / "s.dxf")
     a = arranged(tmp_path / "s.dxf", sheet_layer="stock")
     assert len(a.parts) == 1 and len(a.sheets) == 1
     assert a.sheets[0].size == pytest.approx((510, 310)) and len(a.sheets[0].holes) == 1
+
     with pytest.raises(JobError, match="no layer 'x'.*Stock"):
         arranged(tmp_path / "s.dxf", sheet_layer="x")
 
@@ -127,18 +142,26 @@ def test_svg_units_transforms_holes(tmp_path):
     assert d.units == "mm" and not a.problems
     areas = sorted(p.polygon().area for p in a.parts)
     # the view box is twice the size on paper, so areas count a quarter
-    assert areas == pytest.approx(sorted([(800 - math.pi * 25) / 4, (1200 - math.pi * 9) / 4, 800 / 4]), rel=3e-3)
+    assert areas == pytest.approx(
+        sorted([(800 - math.pi * 25) / 4, (1200 - math.pi * 9) / 4, 800 / 4]), rel=3e-3
+    )
     assert {p.layer for p in a.parts} == {"cut", ""}
     path.write_text(SVG.format(size=""))
     d = drawing.read(path)
-    assert d.units == "" and max(p.polygon().area for p in drawing.arrange(d).parts) == pytest.approx(1200 - math.pi * 9, rel=3e-3)
+    assert d.units == "" and max(
+        p.polygon().area for p in drawing.arrange(d).parts
+    ) == pytest.approx(1200 - math.pi * 9, rel=3e-3)
 
 
 def test_svg_is_not_mirrored(tmp_path):
     """An L that is upright on the screen is upright in the job, where y points up."""
-    (tmp_path / "l.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="40mm" viewBox="0 0 30 40"><path d="M0 0 H10 V30 H30 V40 H0 Z"/></svg>')
+    (tmp_path / "l.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="40mm" viewBox="0 0 30 40"><path d="M0 0 H10 V30 H30 V40 H0 Z"/></svg>'
+    )
     part = arranged(tmp_path / "l.svg").parts[0]
-    assert max(p[1] for p in part.outline if p[0] > 20) == pytest.approx(min(p[1] for p in part.outline) + 10, abs=1e-4)
+    assert max(p[1] for p in part.outline if p[0] > 20) == pytest.approx(
+        min(p[1] for p in part.outline) + 10, abs=1e-4
+    )
 
 
 def test_compas_json(tmp_path):
@@ -152,7 +175,9 @@ def test_compas_json(tmp_path):
     hole = Polyline([[5, 5, 0], [15, 5, 0], [15, 15, 0], [5, 15, 0], [5, 5, 0]])
     geo = nest_geo()
     geo.add_part(ring, holes=[hole], copies=3, rotations=2, attributes=[Point(1, 1, 0)])
-    compas.json_dump({"parts": geo, "sheets": nest_sheets.from_size(100, 50, 2)}, tmp_path / "job.json")
+    compas.json_dump(
+        {"parts": geo, "sheets": nest_sheets.from_size(100, 50, 2)}, tmp_path / "job.json"
+    )
     a = arranged(tmp_path / "job.json")
     assert [(p.copies, p.rotations, len(p.holes)) for p in a.parts] == [(3, 2, 1)]
     assert [s.size for s in a.sheets] == [(100, 50), (100, 50)]
@@ -161,16 +186,27 @@ def test_compas_json(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "name, content", [("a.dxf", b"no dxf"), ("a.svg", b"<svg"), ("a.pb", b"\xff\xff\xff"), ("a.pb", b""), ("a.json", b"{"), ("a.json", b"[1]"), ("a.step", b"")]
+    "name, content",
+    [
+        ("a.dxf", b"no dxf"),
+        ("a.svg", b"<svg"),
+        ("a.pb", b"\xff\xff\xff"),
+        ("a.pb", b""),
+        ("a.json", b"{"),
+        ("a.json", b"[1]"),
+        ("a.step", b""),
+    ],
 )
 def test_bad_files_give_a_clear_error(tmp_path, name, content):
     (tmp_path / name).write_bytes(content)
+
     with pytest.raises(JobError):
         arranged(tmp_path / name)
 
 
 def test_dwg_is_told_to_become_dxf(tmp_path):
     (tmp_path / "a.DWG").write_bytes(b"AC1032")
+
     with pytest.raises(JobError, match="Save the drawing as DXF"):
         drawing.read(tmp_path / "a.DWG")
 
@@ -183,12 +219,21 @@ def test_reading_writes_nothing(tmp_path, bracket_dxf):
 
     home = tmp_path / "home"
     home.mkdir()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("XDG")} | {"HOME": str(home), "USERPROFILE": str(home), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("XDG")} | {
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
     code = f"from opennest_mcp import drawing, server; from pathlib import Path; print(len(drawing.read(Path({json.dumps(str(bracket_dxf))})).curves))"
-    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    out = subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True
+    )
     assert int(out.stdout) > 5
     assert list(home.rglob("*")) == []
 
 
 def test_circle_encloses_the_real_circle():
-    assert Polygon(circle(10)).exterior.distance(Polygon([(-1e-9, 0), (1e-9, 0), (0, 1e-9)])) >= 5 - 1e-6
+    assert (
+        Polygon(circle(10)).exterior.distance(Polygon([(-1e-9, 0), (1e-9, 0), (0, 1e-9)]))
+        >= 5 - 1e-6
+    )

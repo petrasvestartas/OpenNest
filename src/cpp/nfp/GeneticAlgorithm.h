@@ -14,8 +14,9 @@
 
 namespace nest {
 
-// Canonical SVGnest/DeepNest genetic algorithm over the order of the parts and their angles: one elite, crossover, mutation
-// per gene. The random numbers are drawn in the order of the original C# engine.
+// Canonical SVGnest/DeepNest genetic algorithm over the order of the parts and their angles: one
+// elite, crossover, mutation per gene. The random numbers are drawn in the order of the original C#
+// engine.
 class GeneticAlgorithm {
 public:
     std::vector<PopulationItem> population;
@@ -42,7 +43,8 @@ private:
     std::unordered_set<uint64_t> statKeys;
 
 public:
-    long statCreated = 0, statNew = 0;
+    long statCreated = 0;
+    long statNew = 0;
 
 private:
     uint64_t keyOf(const PopulationItem& p) const;

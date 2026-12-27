@@ -20,9 +20,12 @@ from compas_nest import nest_geo, nest_sheets, opennest
 
 BLUE = Color.from_hex("#0072B2")
 
+
 def rect(x0, y0, w, h):
-    return Polyline([[x0, y0, 0], [x0 + w, y0, 0],
-                     [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]])
+    return Polyline(
+        [[x0, y0, 0], [x0 + w, y0, 0], [x0 + w, y0 + h, 0], [x0, y0 + h, 0], [x0, y0, 0]]
+    )
+
 
 # 1) a handful of parts on one sheet
 geo = nest_geo()
@@ -34,9 +37,9 @@ sheets = nest_sheets.from_size(200, 200, count=1)
 handle = opennest(generations=200, rotations=8, seed=7, verbose=False).start(geo, sheets)
 while handle.is_running():
     time.sleep(0.1)
-    snap = handle.snapshot()                 # current best layout (a nest_result)
+    snap = handle.snapshot()  # current best layout (a nest_result)
     print("gen", handle.progress(), "placed", len(snap.placed))
-result = handle.wait()                        # block for the final best
+result = handle.wait()  # block for the final best
 
 # 3) draw the final layout (elements blue)
 scene = Scene()

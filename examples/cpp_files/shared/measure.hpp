@@ -7,7 +7,8 @@
 #include <vector>
 
 struct Edge {
-    Point start, end;
+    Point start;
+    Point end;
     int piece; // the number of what it belongs to
 };
 
@@ -28,14 +29,21 @@ Point point_inside(const Polygon& polygon);
 // The sheet divided into square cells, each with the edges near it: only those have to be compared.
 class Cells {
 public:
-    Cells(double size, double reach) : size_(size), reach_(reach) {}
+    Cells(double size, double reach) : size_(size), reach_(reach) {
+    }
 
     void add(const Edge& edge, int number);
-    const std::map<std::pair<int, int>, std::vector<int>>& edges() const { return edges_; }
+
+    const std::map<std::pair<int, int>, std::vector<int>>& edges() const {
+        return edges_;
+    }
 
 private:
-    int cell(double value) const { return (int)std::floor(value / size_); }
+    int cell(double value) const {
+        return (int)std::floor(value / size_);
+    }
 
-    double size_, reach_;
+    double size_;
+    double reach_;
     std::map<std::pair<int, int>, std::vector<int>> edges_;
 };

@@ -21,7 +21,10 @@ TOLERANCE = 1e-3
 
 
 def circle(x, y, r):
-    return [(x + r * math.cos(2 * math.pi * i / CHORDS), y + r * math.sin(2 * math.pi * i / CHORDS)) for i in range(CHORDS)]
+    return [
+        (x + r * math.cos(2 * math.pi * i / CHORDS), y + r * math.sin(2 * math.pi * i / CHORDS))
+        for i in range(CHORDS)
+    ]
 
 
 def solve(lib, seed):
@@ -86,44 +89,60 @@ def solve(lib, seed):
         C.byref(fit),
     )
     assert rc >= 0, rc
+
     # every part is drawn around the origin, so its translation is its centre
     return [(idx[k] < RINGS, sid[k], tx[k], ty[k]) for k in range(n)], time.time() - start
 
 
 def to_edge(x, y, ring):
     best = math.inf
+
     for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
         t = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)
         t = min(1.0, max(0.0, t))
         best = min(best, math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y))
+
     return best
 
 
 def worst_gap(parts):
     flat = math.cos(math.pi / CHORDS)  # a chord polygon lies between r * flat and r
     gap = math.inf
+
     for i, (ring, sheet, x, y) in enumerate(parts):
         gap = min(gap, to_edge(x, y, SHEET) - (RING if ring else DISC) * flat)
+
         for other, on, u, v in parts[:i]:
             if on != sheet:
                 continue
+
             d, ra, rb = math.hypot(x - u, y - v), RING if ring else DISC, RING if other else DISC
             apart = d - (ra + rb) * flat
+
             if ring != other:
                 apart = max(apart, HOLE - DISC * flat - d)
+
             gap = min(gap, apart)
+
     return gap
 
 
 def main():
     lib, bad = C.CDLL(sys.argv[1]), 0
+
     for seed in (30, 7):
         parts, seconds = solve(lib, seed)
         left, gap = sum(s < 0 for _, s, _, _ in parts), worst_gap([p for p in parts if p[1] >= 0])
-        inside = sum(not r and any(q and s == t and math.hypot(x - u, y - v) < HOLE for q, t, u, v in parts) for r, s, x, y in parts)
+        inside = sum(
+            not r and any(q and s == t and math.hypot(x - u, y - v) < HOLE for q, t, u, v in parts)
+            for r, s, x, y in parts
+        )
         ok = left == 0 and gap > -TOLERANCE and inside > 0 and seconds < LIMIT
         bad += not ok
-        print(f"{'ok  ' if ok else 'FAIL'} seed {seed}: {left} parts left out, smallest gap {gap:.4f}, {inside} discs in holes, {seconds:.1f} s")
+        print(
+            f"{'ok  ' if ok else 'FAIL'} seed {seed}: {left} parts left out, smallest gap {gap:.4f}, {inside} discs in holes, {seconds:.1f} s"
+        )
+
     return 1 if bad else 0
 
 

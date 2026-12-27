@@ -1,8 +1,8 @@
-using Grasshopper.Kernel;
-using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Grasshopper.Kernel;
+using Rhino.Geometry;
 
 namespace opennest_2
 {
@@ -12,21 +12,39 @@ namespace opennest_2
         /// Initializes a new instance of the InscribeCircle class.
         /// </summary>
         public InscribeCircleInPolygon()
-          : base("Inscribed Circle", "InscribeCircle",
-              "Finds the largest circle that fits inside each closed polyline.",
-          "Params", "OpenNest2")
-        {
-        }
+            : base(
+                "Inscribed Circle",
+                "InscribeCircle",
+                "Finds the largest circle that fits inside each closed polyline.",
+                "Params",
+                "OpenNest2"
+            ) { }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddCurveParameter("Polylines", "P", "Closed polylines to inscribe circles in", GH_ParamAccess.list);
-            pManager.AddNumberParameter("Tolerance", "T", "Fineness of the search: higher is finer. The radius is at most 1/T units or 0.1 % of the outline's width too small.", GH_ParamAccess.item, 10);
+            pManager.AddCurveParameter(
+                "Polylines",
+                "P",
+                "Closed polylines to inscribe circles in",
+                GH_ParamAccess.list
+            );
+            pManager.AddNumberParameter(
+                "Tolerance",
+                "T",
+                "Fineness of the search: higher is finer. The radius is at most 1/T units or 0.1 % of the outline's width too small.",
+                GH_ParamAccess.item,
+                10
+            );
         }
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
-            pManager.AddCircleParameter("Circle", "C", "Largest inscribed circle", GH_ParamAccess.list);
+            pManager.AddCircleParameter(
+                "Circle",
+                "C",
+                "Largest inscribed circle",
+                GH_ParamAccess.list
+            );
         }
 
         protected override void SolveInstance(IGH_DataAccess DA)
@@ -36,24 +54,31 @@ namespace opennest_2
             List<Curve> curves = new List<Curve>();
             DA.GetDataList(0, curves);
             List<Polyline> plines = new List<Polyline>();
+
             foreach (Curve c in curves)
             {
-                if (c != null && c.TryGetPolyline(out Polyline p) && p != null) plines.Add(p);
+                if (c != null && c.TryGetPolyline(out Polyline p) && p != null)
+                    plines.Add(p);
             }
+
             if (plines.Count < curves.Count)
-                AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Only closed polylines are used; other curves were skipped.");
-            if (plines.Count == 0) return;
+                AddRuntimeMessage(
+                    GH_RuntimeMessageLevel.Warning,
+                    "Only closed polylines are used; other curves were skipped."
+                );
+
+            if (plines.Count == 0)
+                return;
+
             DA.SetData(0, nest_rhino_lib.InscribeCircle.Compute(plines, tolerance));
         }
 
         protected override System.Drawing.Bitmap Icon
         {
-            get
-            {
-                return Properties.Resources.inscribe_circle;
-            }
+            get { return Properties.Resources.inscribe_circle; }
         }
         public override GH_Exposure Exposure => GH_Exposure.octonary;
+
         /// <summary>
         /// Gets the unique ID for this component. Do not change this ID after release.
         /// </summary>

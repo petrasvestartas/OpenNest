@@ -7,18 +7,22 @@
 
 All processes have to ask before the same pieces in the same order. Then every piece is done by exactly one of them.
 """
+
 import itertools
 import sys
 
 
 def own_part():
     """The two numbers after --part, taken out of the command line: the tests read the rest of it by position."""
+
     if "--part" not in sys.argv:
         return 1, 1
+
     at = sys.argv.index("--part")
     part, parts = map(int, sys.argv[at + 1].split("/"))
     assert 1 <= part <= parts
-    del sys.argv[at:at + 2]
+    del sys.argv[at : at + 2]
+
     return part, parts
 
 

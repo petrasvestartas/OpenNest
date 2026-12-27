@@ -5,7 +5,11 @@
 #include <optional>
 #include <vector>
 
-enum class Solver { opennest2, collision, constructive };
+enum class Solver {
+    opennest2,
+    collision,
+    constructive
+};
 
 struct PackOptions {
     Solver solver = Solver::collision;
@@ -17,7 +21,13 @@ struct PackOptions {
     int threads = 2;
 };
 
-// The moves of all islands, from the coordinates around their centre to the square from 0 to 1. Nothing when they do
-// not all fit at this scale. Throws std::runtime_error when the solver reports an error.
-std::optional<std::vector<Move>> fit(const std::vector<Island>& islands, const PackOptions& options, double scale,
-                                     int seed, double seconds);
+// The moves of all islands, from the coordinates around their centre to the square from 0 to 1.
+// Nothing when they do not all fit at this scale. Throws std::runtime_error when the solver reports
+// an error.
+std::optional<std::vector<Move>> fit(
+    const std::vector<Island>& islands,
+    const PackOptions& options,
+    double scale,
+    int seed,
+    double seconds
+);

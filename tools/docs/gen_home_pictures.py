@@ -13,7 +13,11 @@ OUT = os.path.join(ROOT, "docs", "assets", "home")
 
 
 def path(ring):
-    return f"M{ring[0]} {ring[1]}" + "".join(f"l{ring[i]} {ring[i + 1]}" for i in range(2, len(ring), 2)) + "z"
+    return (
+        f"M{ring[0]} {ring[1]}"
+        + "".join(f"l{ring[i]} {ring[i + 1]}" for i in range(2, len(ring), 2))
+        + "z"
+    )
 
 
 def picture(example, layout=None, crop=None, turn=False, sheet=0):
@@ -31,13 +35,19 @@ def picture(example, layout=None, crop=None, turn=False, sheet=0):
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-m:.0f} {h - ch - (0 if crop else m):.0f} {cw + (1 if crop and cw < w else 2) * m:.0f} {ch + (1 if crop else 2) * m:.0f}">'
     ]
-    out.append(f'<rect width="{w}" height="{h}" fill="#f4f4f4" stroke="#9e9e9e" stroke-width="{W / 700:.0f}"/>')
+    out.append(
+        f'<rect width="{w}" height="{h}" fill="#f4f4f4" stroke="#9e9e9e" stroke-width="{W / 700:.0f}"/>'
+    )
     lie = f" translate({H} 0) rotate(90)" if turn else ""
-    out.append(f'<g fill="#000" fill-rule="evenodd" stroke="#f4f4f4" stroke-width="{W / 900:.0f}" stroke-linejoin="round" transform="translate(0 {h}) scale(1 -1){lie}">')
+    out.append(
+        f'<g fill="#000" fill-rule="evenodd" stroke="#f4f4f4" stroke-width="{W / 900:.0f}" stroke-linejoin="round" transform="translate(0 {h}) scale(1 -1){lie}">'
+    )
+
     for k, x, y, a, *_ in rows:
         out.append(
             f'<g transform="translate({x - sx + W / 2:g} {y - sy + H / 2:g}) rotate({math.degrees(a / 1e5):.3f})"><path d="{"".join(path(r) for r in d["shapes"][k]["r"])}"/></g>'
         )
+
     return "\n".join(out) + "\n</g>\n</svg>\n"
 
 
@@ -49,6 +59,7 @@ PICTURES = {
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+
     for name, args in PICTURES.items():
         text = picture(*args)
         open(os.path.join(OUT, name + ".svg"), "w").write(text)

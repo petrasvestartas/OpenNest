@@ -49,7 +49,6 @@ target_compile_definitions(opennest_job PRIVATE OPENNEST_JOB_VERSION="${OPENNEST
 # one machine runs on any x86-64 server and iteration-count results stay reproducible.
 if(MSVC)
     target_compile_options(opennest_job PRIVATE /O2 /utf-8)
-    target_compile_definitions(opennest_job PRIVATE _USE_MATH_DEFINES)
 else()
     set_source_files_properties(${ON_CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")   # as in nfp_nest
     target_compile_options(opennest_job PRIVATE -O3)

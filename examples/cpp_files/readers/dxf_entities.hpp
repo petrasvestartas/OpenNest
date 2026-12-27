@@ -18,18 +18,37 @@ struct Entity {
 
     std::string text(int code, const std::string& otherwise) const {
         for (const Pair& pair : pairs)
-            if (pair.code == code) return pair.value;
+            if (pair.code == code)
+                return pair.value;
+
         return otherwise;
     }
+
     double number(int code, double otherwise) const {
         const std::string value = text(code, "");
-        return value.empty() ? otherwise : std::stod(value);
+
+        if (value.empty())
+            return otherwise;
+
+        return std::stod(value);
     }
-    Point point(int code) const { return {number(code, 0), number(code + 10, 0)}; }
-    std::string layer() const { return text(8, "0"); }
-    bool closed() const { return ((int)number(70, 0) & 1) != 0; }
+
+    Point point(int code) const {
+        return {number(code, 0), number(code + 10, 0)};
+    }
+
+    std::string layer() const {
+        return text(8, "0");
+    }
+
+    bool closed() const {
+        return ((int)number(70, 0) & 1) != 0;
+    }
+
     // Mirrored shapes are stored with their z axis downwards, then x runs to the left.
-    bool mirrored() const { return number(230, 1) < 0; }
+    bool mirrored() const {
+        return number(230, 1) < 0;
+    }
 };
 
 struct DxfFile {

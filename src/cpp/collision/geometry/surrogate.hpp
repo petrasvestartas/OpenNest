@@ -17,15 +17,24 @@ struct SurrogateConfig {
 
     static SurrogateConfig none() {
         SurrogateConfig c;
-        for (auto& l : c.n_pole_limits) l = {0, 0.0f};
+
+        for (auto& l : c.n_pole_limits)
+            l = {0, 0.0f};
+
         c.n_ff_poles = 0;
         c.n_ff_piers = 0;
+
         return c;
     }
+
     bool operator==(const SurrogateConfig& o) const {
-        return n_pole_limits == o.n_pole_limits && n_ff_poles == o.n_ff_poles && n_ff_piers == o.n_ff_piers;
+        return n_pole_limits == o.n_pole_limits && n_ff_poles == o.n_ff_poles &&
+               n_ff_piers == o.n_ff_piers;
     }
-    bool operator!=(const SurrogateConfig& o) const { return !(*this == o); }
+
+    bool operator!=(const SurrogateConfig& o) const {
+        return !(*this == o);
+    }
 };
 
 struct Polygon; // fwd
@@ -42,14 +51,22 @@ struct Surrogate {
     static Surrogate make(const Polygon& simple_poly, const SurrogateConfig& config);
 
     void transform(const AffineTransform& t) {
-        for (auto& c : poles) c.transform(t);
-        for (auto& p : piers) p.transform(t);
+        for (Circle& c : poles)
+            c.transform(t);
+
+        for (Edge& p : piers)
+            p.transform(t);
     }
+
     void transform_from(const Surrogate& ref, const AffineTransform& t) {
         assert(poles.size() == ref.poles.size());
         assert(piers.size() == ref.piers.size());
-        for (usize i = 0; i < poles.size(); ++i) poles[i].transform_from(ref.poles[i], t);
-        for (usize i = 0; i < piers.size(); ++i) piers[i].transform_from(ref.piers[i], t);
+
+        for (usize i = 0; i < poles.size(); ++i)
+            poles[i].transform_from(ref.poles[i], t);
+
+        for (usize i = 0; i < piers.size(); ++i)
+            piers[i].transform_from(ref.piers[i], t);
     }
 };
 

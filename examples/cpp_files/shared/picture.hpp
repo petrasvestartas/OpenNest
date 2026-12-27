@@ -8,7 +8,8 @@
 
 struct Panel {
     std::string title;
-    std::vector<Polygon> sheets, parts;
+    std::vector<Polygon> sheets;
+    std::vector<Polygon> parts;
 };
 
 void write_svg(const std::filesystem::path& file, const std::vector<Panel>& panels);

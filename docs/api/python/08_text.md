@@ -20,7 +20,9 @@ BLUE = Color.from_hex("#0072B2")
 frame = Frame([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
 
 # 2) render text to single-stroke polylines (OpenNest font) on that frame, 10-unit cap height
-strokes = text_to_polylines("compas_nest\n0 1 2 3 4 5 6 7 8 9", height=10.0, font="regular", frame=frame)
+strokes = text_to_polylines(
+    "compas_nest\n0 1 2 3 4 5 6 7 8 9", height=10.0, font="regular", frame=frame
+)
 
 # 3) draw the stroke polylines (blue)
 scene = Scene()

@@ -24,7 +24,7 @@ struct DbCacheKey {
     float ARotation = 0;
     float BRotation = 0;
     std::vector<std::shared_ptr<NFP>> nfp; // owned copies (cloned on insert)
-    int Type = 0;                          // 0 = outer pair NFP, 1 = inner-fit entry (sheet/part source spaces overlap)
+    int Type = 0; // 0 = outer pair NFP, 1 = inner-fit entry (sheet/part source spaces overlap)
 };
 
 // ---------- NfpPair ----------
@@ -56,16 +56,19 @@ struct SheetPlacementItem {
 };
 
 // ---------- PopulationItem ----------
-/// inputOrder only: one float per rotation cache key (1/1024 degree, or the part's own N-step grid). The
-/// NFP caches keep the geometry of whichever thread asks first, so two floats sharing a key made the last
-/// digits of a layout depend on thread timing. 1/1024 like normalizeOwnAngle: only those angles use the
-/// symmetric pair cache (NfpWorker::latticeAngle), and without it rounded parts took 100 times as long.
+/// inputOrder only: one float per rotation cache key (1/1024 degree, or the part's own N-step
+/// grid). The NFP caches keep the geometry of whichever thread asks first, so two floats sharing a
+/// key made the last digits of a layout depend on thread timing. 1/1024 like normalizeOwnAngle:
+/// only those angles use the symmetric pair cache (NfpWorker::latticeAngle), and without it rounded
+/// parts took 100 times as long.
 inline float canonicalAngle(float degrees, int rotationCount) {
     if (rotationCount > 0) {
         long k = std::lround(degrees / (360.0f / rotationCount)) % rotationCount;
         return static_cast<float>(k < 0 ? k + rotationCount : k) * (360.0f / rotationCount);
     }
+
     long k = std::lround(degrees * 1024.0) % 368640;
+
     return static_cast<float>((k < 0 ? k + 368640 : k) / 1024.0);
 }
 
@@ -73,15 +76,17 @@ struct PopulationItem {
     bool processing = false; // C# uses 'object processing = null'; we use bool flag
     std::optional<double> fitness;
     std::vector<float> Rotation;
-    // NestConfig::inputOrder only (all 0 otherwise), parallel to Rotation. 0 = the placement picks the
-    // best of all candidate angles; 1 = the gene's angle is used whenever the part fits at it. With the
-    // order fixed and tryAllRotations on, this is what makes candidates differ from each other.
+    // NestConfig::inputOrder only (all 0 otherwise), parallel to Rotation. 0 = the placement picks
+    // the best of all candidate angles; 1 = the gene's angle is used whenever the part fits at it.
+    // With the order fixed and tryAllRotations on, this is what makes candidates differ from each
+    // other.
     std::vector<char> rotationLocked;
     std::vector<std::shared_ptr<NFP>> placements;
     // Placement-policy gene (NestConfig::policyGene): index into the engine's table of height
     // weights for the gravity score; -1 = the configured one.
     int policy = -1;
-    // Same, one per part (policyGene == 2); empty = not used. Travels with the part like its rotation.
+    // Same, one per part (policyGene == 2); empty = not used. Travels with the part like its
+    // rotation.
     std::vector<signed char> partPolicy;
 };
 
@@ -90,14 +95,20 @@ struct SheetPlacement {
     std::optional<double> fitness;
     std::vector<std::vector<SheetPlacementItem>> placements;
     int index = 0;
-    int missing = 0; // parts without a place in a layout that a limit cut off; 0 when every part had its turn
+    int missing =
+        0; // parts without a place in a layout that a limit cut off; 0 when every part had its turn
 };
 
-// A layout that was cut off has paid for the few sheets it came to only, so its fitness says nothing beside a finished
-// one.
+// A layout that was cut off has paid for the few sheets it came to only, so its fitness says
+// nothing beside a finished one.
 inline bool better(const SheetPlacement& a, const SheetPlacement& b) {
-    if (!a.fitness || !b.fitness) return false;
-    return a.missing != b.missing ? a.missing < b.missing : *a.fitness < *b.fitness;
+    if (!a.fitness || !b.fitness)
+        return false;
+
+    if (a.missing != b.missing)
+        return a.missing < b.missing;
+
+    return *a.fitness < *b.fitness;
 }
 
 // ---------- NestItem ----------
@@ -149,9 +160,12 @@ public:
 
 class dbCache {
 public:
-    explicit dbCache(NfpCache* w) : window(w) {}
+    explicit dbCache(NfpCache* w) : window(w) {
+    }
 
-    void setWindow(NfpCache* w) { window = w; }
+    void setWindow(NfpCache* w) {
+        window = w;
+    }
 
     bool has(const DbCacheKey& obj);
     bool insert(const DbCacheKey& obj, bool inner = false); // false: it was there already
@@ -162,7 +176,8 @@ private:
 
     NfpCache* window;
     // shared_mutex: concurrent has()/find() (the placeParts hot path) take a shared lock and run in
-    // parallel; only insert() takes an exclusive lock. Critical for the parallel-population place phase.
+    // parallel; only insert() takes an exclusive lock. Critical for the parallel-population place
+    // phase.
     std::shared_mutex lockobj;
 };
 

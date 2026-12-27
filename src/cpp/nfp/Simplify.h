@@ -15,6 +15,7 @@ public:
     static double getSqDist(const Point& p1, const Point& p2) {
         double dx = p1.x - p2.x;
         double dy = p1.y - p2.y;
+
         return dx * dx + dy * dy;
     }
 
@@ -27,6 +28,7 @@ public:
 
         if (dx != 0 || dy != 0) {
             double t = ((p.x - x) * dx + (p.y - y) * dy) / (dx * dx + dy * dy);
+
             if (t > 1) {
                 x = p2.x;
                 y = p2.y;
@@ -38,19 +40,29 @@ public:
 
         dx = p.x - x;
         dy = p.y - y;
+
         return dx * dx + dy * dy;
     }
 
     /// Basic distance-based simplification.
-    static NFP simplifyRadialDist(const NFP& points, double sqTolerance, const std::vector<bool>& markedFlags = {}) {
+    static NFP simplifyRadialDist(
+        const NFP& points, double sqTolerance, const std::vector<bool>& markedFlags = {}
+    ) {
         Point prevPoint = points[0];
         NFP newPoints;
         newPoints.AddPoint(prevPoint);
 
         Point point = points[0];
+
         for (int i = 1; i < points.length(); i++) {
             point = points[i];
-            bool isMarked = (!markedFlags.empty() && i < static_cast<int>(markedFlags.size())) ? markedFlags[i] : false;
+            bool isMarked;
+
+            if (!markedFlags.empty() && i < static_cast<int>(markedFlags.size()))
+                isMarked = markedFlags[i];
+            else
+                isMarked = false;
+
             if (isMarked || getSqDist(point, prevPoint) > sqTolerance) {
                 newPoints.AddPoint(point);
                 prevPoint = point;
@@ -66,12 +78,19 @@ public:
     }
 
     /// Douglas-Peucker step (recursive).
-    static void simplifyDPStep(const NFP& points, int first, int last, double sqTolerance, NFP& simplified) {
+    static void simplifyDPStep(
+        const NFP& points,
+        int first,
+        int last,
+        double sqTolerance,
+        NFP& simplified
+    ) {
         double maxSqDist = sqTolerance;
         int index = -1;
 
         for (int i = first + 1; i < last; i++) {
             double sqDist = getSqSegDist(points[i], points[first], points[last]);
+
             if (sqDist > maxSqDist) {
                 index = i;
                 maxSqDist = sqDist;
@@ -79,9 +98,25 @@ public:
         }
 
         if (maxSqDist > sqTolerance) {
-            if (index - first > 1) simplifyDPStep(points, first, index, sqTolerance, simplified);
+            if (index - first > 1)
+                simplifyDPStep(
+                    points,
+                    first,
+                    index,
+                    sqTolerance,
+                    simplified
+                );
+
             simplified.push(points[index]);
-            if (last - index > 1) simplifyDPStep(points, index, last, sqTolerance, simplified);
+
+            if (last - index > 1)
+                simplifyDPStep(
+                    points,
+                    index,
+                    last,
+                    sqTolerance,
+                    simplified
+                );
         }
     }
 
@@ -90,19 +125,42 @@ public:
         int last = points.length() - 1;
         NFP simplified;
         simplified.AddPoint(points[0]);
-        simplifyDPStep(points, 0, last, sqTolerance, simplified);
+        simplifyDPStep(
+            points,
+            0,
+            last,
+            sqTolerance,
+            simplified
+        );
         simplified.push(points[last]);
+
         return simplified;
     }
 
     /// Both algorithms combined.
-    static NFP simplify(const NFP& points, std::optional<double> tolerance, bool highestQuality,
-                        const std::vector<bool>& markedFlags = {}) {
-        if (points.length() <= 2) return points;
+    static NFP simplify(
+        const NFP& points,
+        std::optional<double> tolerance,
+        bool highestQuality,
+        const std::vector<bool>& markedFlags = {}
+    ) {
+        if (points.length() <= 2)
+            return points;
 
-        double sqTolerance = tolerance.has_value() ? (tolerance.value() * tolerance.value()) : 1.0;
+        double sqTolerance;
 
-        NFP result = highestQuality ? points : simplifyRadialDist(points, sqTolerance, markedFlags);
+        if (tolerance.has_value())
+            sqTolerance = (tolerance.value() * tolerance.value());
+        else
+            sqTolerance = 1.0;
+
+        NFP result;
+
+        if (highestQuality)
+            result = points;
+        else
+            result = simplifyRadialDist(points, sqTolerance, markedFlags);
+
         result = simplifyDouglasPeucker(result, sqTolerance);
 
         return result;

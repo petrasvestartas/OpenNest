@@ -21,7 +21,9 @@ from part_rotations_test import TRI
 from part_rotations_test import L
 from part_rotations_test import Params
 
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "tests"))
+sys.path.append(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "tests")
+)
 from fair_time import Clock  # noqa: E402
 
 SMALL, BIG = (15, 15), (300, 200)
@@ -101,6 +103,7 @@ def solve(lib, parts, qty, sheets, holes=None, mode=1, order=0, seconds=0.0):
     )
     assert rc >= 0, rc
     assert rc == sum(i >= 0 for i in sid), "the return value is the number of placed copies"
+
     return list(sid), ns.value, fit.value, [(tx[k], ty[k], ang[k]) for k in range(n)]
 
 
@@ -112,16 +115,20 @@ def main():
     def check(ok, *text):
         nonlocal bad
         bad += not ok
+
         if not ok:
             print("FAIL", *text)
+
         return ok
 
     for mode in (0, 1, 2):
         for order in (0, 1):
             where = f"mode {mode}, input order {order}:"
             wrong = bad
+
             for kind, parts in (("rectangles", [RECT]), ("shapes", [L, TRI])):
                 qty = [4] * len(parts)
+
                 for name, sheets, allowed in (
                     ("small first", [SMALL, BIG, BIG], {1}),
                     ("small between", [BIG, SMALL, BIG], {0}),
@@ -129,37 +136,129 @@ def main():
                     ("three kinds of small", [SMALL, (20, 10), SMALL, (10, 20), BIG], {4}),
                 ):
                     ids, used, _, _ = solve(lib, parts, qty, sheets, mode=mode, order=order)
-                    check(set(ids) <= allowed and used == 1, where, kind, "/", name, "sheet ids", sorted(ids), "sheets", used)
-                ids, used, _, _ = solve(lib, parts, [40 // len(parts)] * len(parts), [BIG, SMALL, BIG, BIG], mode=mode, order=order)
-                check(set(ids) == {0, 2} and used == 2, where, kind, "/ more than one sheet, small second:", {i: ids.count(i) for i in set(ids)}, "sheets", used)
+                    check(
+                        set(ids) <= allowed and used == 1,
+                        where,
+                        kind,
+                        "/",
+                        name,
+                        "sheet ids",
+                        sorted(ids),
+                        "sheets",
+                        used,
+                    )
+
+                ids, used, _, _ = solve(
+                    lib,
+                    parts,
+                    [40 // len(parts)] * len(parts),
+                    [BIG, SMALL, BIG, BIG],
+                    mode=mode,
+                    order=order,
+                )
+                check(
+                    set(ids) == {0, 2} and used == 2,
+                    where,
+                    kind,
+                    "/ more than one sheet, small second:",
+                    {i: ids.count(i) for i in set(ids)},
+                    "sheets",
+                    used,
+                )
                 # a part that fits no sheet, first in the list: left out, and the others are placed
-                ids, used, _, _ = solve(lib, [HUGE] + parts, [1] + qty, [SMALL, BIG], mode=mode, order=order)
-                check(ids[0] == -1 and set(ids[1:]) == {1} and used == 1, where, kind, "/ part too large for every sheet:", ids)
+                ids, used, _, _ = solve(
+                    lib, [HUGE] + parts, [1] + qty, [SMALL, BIG], mode=mode, order=order
+                )
+                check(
+                    ids[0] == -1 and set(ids[1:]) == {1} and used == 1,
+                    where,
+                    kind,
+                    "/ part too large for every sheet:",
+                    ids,
+                )
                 # the time limit ends the search, not the walk through the sheets
-                ids, used, _, _ = solve(lib, parts, qty, [SMALL] * 50 + [BIG], mode=mode, order=order, seconds=0.5)
-                check(set(ids) == {50} and used == 1, where, kind, "/ time limit, 50 small sheets first:", sorted(ids))
+                ids, used, _, _ = solve(
+                    lib, parts, qty, [SMALL] * 50 + [BIG], mode=mode, order=order, seconds=0.5
+                )
+                check(
+                    set(ids) == {50} and used == 1,
+                    where,
+                    kind,
+                    "/ time limit, 50 small sheets first:",
+                    sorted(ids),
+                )
+
             # sheets with holes: a small one before a holed one, and a sheet that is nearly all hole
             for name, sheets, holes, allowed in (
                 ("small, then one with a hole", [SMALL, BIG], [[], [HOLE]], {1}),
                 ("nearly all hole, then a whole one", [BIG, BIG], [[WINDOW], []], {1}),
                 ("all hole between", [BIG, BIG, BIG], [[WINDOW], [WINDOW], []], {2}),
             ):
-                ids, used, _, _ = solve(lib, [L, TRI], [4, 4], sheets, holes, mode=mode, order=order)
-                check(set(ids) == allowed and used == 1, where, "holes /", name, "sheet ids", sorted(ids), "sheets", used)
+                ids, used, _, _ = solve(
+                    lib, [L, TRI], [4, 4], sheets, holes, mode=mode, order=order
+                )
+                check(
+                    set(ids) == allowed and used == 1,
+                    where,
+                    "holes /",
+                    name,
+                    "sheet ids",
+                    sorted(ids),
+                    "sheets",
+                    used,
+                )
+
             # a skipped sheet costs nothing: the same places and the same fitness as without it
             _, _, fit, places = solve(lib, [L, TRI], [4, 4], [BIG, BIG], mode=mode, order=order)
-            for name, sheets in (("one small first", [SMALL, BIG, BIG]), ("small ones around", [SMALL, (20, 10), BIG, SMALL, BIG])):
+
+            for name, sheets in (
+                ("one small first", [SMALL, BIG, BIG]),
+                ("small ones around", [SMALL, (20, 10), BIG, SMALL, BIG]),
+            ):
                 _, _, fit2, places2 = solve(lib, [L, TRI], [4, 4], sheets, mode=mode, order=order)
-                same = all(abs(u - v) < 1e-9 for p, q in zip(places, places2) for u, v in zip(p, q))  # sheets lie elsewhere
-                check(same and fit2 == fit, where, "skipped sheets change the result /", name, "fitness", fit, fit2)
+                same = all(
+                    abs(u - v) < 1e-9 for p, q in zip(places, places2) for u, v in zip(p, q)
+                )  # sheets lie elsewhere
+                check(
+                    same and fit2 == fit,
+                    where,
+                    "skipped sheets change the result /",
+                    name,
+                    "fitness",
+                    fit,
+                    fit2,
+                )
+
             # thousands of sheets that take nothing: decided once for the shape, not sheet by sheet
             clock = Clock()
-            ids, used, _, _ = solve(lib, [L, TRI], [4, 4], [SMALL] * 1500 + [BIG] + [SMALL] * 1500, mode=mode, order=order)
+            ids, used, _, _ = solve(
+                lib,
+                [L, TRI],
+                [4, 4],
+                [SMALL] * 1500 + [BIG] + [SMALL] * 1500,
+                mode=mode,
+                order=order,
+            )
             seconds = clock.work()
-            check(set(ids) == {1500} and used == 1 and seconds < 2.0, where, f"3000 small sheets: {seconds:.1f} s, sheet ids", set(ids))
+            check(
+                set(ids) == {1500} and used == 1 and seconds < 2.0,
+                where,
+                f"3000 small sheets: {seconds:.1f} s, sheet ids",
+                set(ids),
+            )
             ids, used, _, _ = solve(lib, [HUGE, L], [1, 4], [BIG] * 3000, mode=mode, order=order)
-            check(ids == [-1, 0, 0, 0, 0] and used == 1, where, "3000 equal sheets, one part too large:", ids)
-            print("ok  " if bad == wrong else "FAIL", where, "small sheets, holes, a part too large, fitness, 3000 sheets")
+            check(
+                ids == [-1, 0, 0, 0, 0] and used == 1,
+                where,
+                "3000 equal sheets, one part too large:",
+                ids,
+            )
+            print(
+                "ok  " if bad == wrong else "FAIL",
+                where,
+                "small sheets, holes, a part too large, fitness, 3000 sheets",
+            )
+
     sys.exit(bad > 0)
 
 
