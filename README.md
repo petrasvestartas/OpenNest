@@ -119,7 +119,7 @@ Other solvers: `solver::collision`, `solver::constructive`.
 
 ## AI assistants
 
-For Claude, Codex, Antigravity and others.
+For Codex, Antigravity and other assistants.
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. [Add OpenNest to your assistant](https://petrasvestartas.github.io/OpenNest/mcp/).
