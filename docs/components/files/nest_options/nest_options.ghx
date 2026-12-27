@@ -7694,7 +7694,7 @@ Use data-tree, one list of additional geometry per branch..</item>
                     </chunk>
                     <chunk name="param_input" index="12">
                       <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">On: for equal sheets that hold up to about 13 parts each, a search after the solve tries which parts share a sheet, edge against edge. It takes about 30 seconds more, at most 90. It turns parts to any angle, but Rotations 1 and 2 and the Rotations of the Geometry component stay limits. No effect with an Input Order. Values: 0=Off, 1=On. Default 1.</item>
+                        <item name="Description" type_name="gh_string" type_code="10">On: for equal sheets that hold up to about 13 parts each, a search after the solve tries which parts share a sheet, edge against edge. It takes about 30 seconds more, at most 90. It turns parts to any angle, but Rotations 1 and the Rotations of the Geometry component stay limits. No effect with an Input Order. Values: 0=Off, 1=On. Default 1.</item>
                         <item name="InstanceGuid" type_name="gh_guid" type_code="9">205b5b12-b539-4642-9518-ce0a36b80e6b</item>
                         <item name="Name" type_name="gh_string" type_code="10">Fewer Sheets</item>
                         <item name="NickName" type_name="gh_string" type_code="10">Fewer Sheets</item>

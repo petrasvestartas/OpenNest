@@ -30,7 +30,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 
 **New options**
 - `Fewer Sheets` of OpenNest2, OpenNestCollision and OpenNestConstructive, on by default (`FewerSheets` in the Rhino command). It turns parts to any
-  angle; `Rotations` 1 and 2, and the `Rotations` of Geometry, stay exact limits.
+  angle; `Rotations` 1, and the `Rotations` of Geometry, stay exact limits. Above 1 the `Rotations` of a Grasshopper solver is a hint, as before.
 - `Any Sheet Order` of OpenNest2, off by default (`AnySheetOrder` in the Rhino command): the largest sheets first are tried as well.
 - The live preview and `Progress` work for all three solvers in Grasshopper, the Rhino command, C#, C++ and Python.
 

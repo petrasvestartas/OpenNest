@@ -37,7 +37,7 @@ namespace opennest_2
         };
 
         private static NestOption FewerSheets()
-            => NestOption.Choice("fewer_sheets", "Fewer Sheets", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "On: for equal sheets that hold up to about 13 parts each, a search after the solve tries which parts share a sheet, edge against edge. It takes about 30 seconds more, at most 90. It turns parts to any angle, but Rotations 1 and 2 and the Rotations of the Geometry component stay limits. No effect with an Input Order.");
+            => NestOption.Choice("fewer_sheets", "Fewer Sheets", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "On: for equal sheets that hold up to about 13 parts each, a search after the solve tries which parts share a sheet, edge against edge. It takes about 30 seconds more, at most 90. It turns parts to any angle, but Rotations 1 and the Rotations of the Geometry component stay limits. No effect with an Input Order.");
 
         private static NestOption Order()
             => NestOption.Choice("input_order", "Input Order", PartOrders.Names, new[] { "0", "1", "2" }, 0, PartOrders.Info + "\nWith Batch ON the order holds within each batch.");
