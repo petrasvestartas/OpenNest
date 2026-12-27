@@ -16,7 +16,7 @@ Start with OpenNest2. If a sheet matters, run a second one: the differences are 
 
 | | [OpenNest2](opennest2.md) | [OpenNestCollision](opennest_collision.md) | [OpenNestConstructive](opennest_constructive.md) |
 | --- | --- | --- | --- |
-| **Engine** in the Rhino command | NFP | Collision | Constructive |
+| **Engine** in the Rhino command | OpenNest | Collision | Constructive |
 | How it works | Places part by part, tries many orders | Lets parts overlap, pushes them apart | Places part by part, then moves and swaps parts |
 | Sheets | Any shape, any mix | Any shape, any mix | Any shape; equal ones are searched together, different ones in turn |
 | Angles | Even steps, and lined up edges | Any | Even steps, and lined up edges |

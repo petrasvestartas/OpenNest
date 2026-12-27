@@ -30,7 +30,9 @@ namespace opennest_commands
         static int s_engine = 0;        // position in Engines
         const int NFP = 0, COLLISION = 1, CONSTRUCTIVE = 2;
         // OpenNest2, OpenNestCollision, OpenNestConstructive in Grasshopper
-        static readonly string[] Engines = { "NFP", "Collision", "Constructive" };
+        static readonly string[] Engines = { "OpenNest", "Collision", "Constructive" };
+        // NFP is the older name of OpenNest: scripts that type it have to go on.
+        static readonly string[] EngineChoices = Engines.Append("NFP").ToArray();
         static int s_nfpRot = 0, s_nfpPlace = 1, s_nfpSeed = 30, s_nfpIter = 10, s_nfpMut = 10, s_nfpPop = 10, s_nfpHoles = 1;
         static double s_spacing = 0;       // all engines
         static double s_margin = -1;       // to the sheet edge, all engines; below 0 = the same as Spacing
@@ -767,7 +769,7 @@ namespace opennest_commands
                 int eng = s_engine;
                 go.SetCommandPrompt("Select PARTS + markup to nest — set options below, then pick and press Enter");
                 go.ClearCommandOptions();
-                int oEngine = go.AddOptionList("Engine", Engines, s_engine);
+                int oEngine = go.AddOptionList("Engine", EngineChoices, s_engine);
 
                 var oiRot = new OptionInteger(eng == NFP ? s_nfpRot : eng == COLLISION ? s_colRot : s_conRot, 0, eng == CONSTRUCTIVE ? 360 : 3600);
                 var oiSeed = new OptionInteger(eng == NFP ? s_nfpSeed : eng == COLLISION ? s_colSeed : s_conSeed, 0, 1000000);
@@ -892,7 +894,7 @@ namespace opennest_commands
                 if (res == GetResult.Option)
                 {
                     int idx = go.OptionIndex();
-                    if (idx == oEngine) s_engine = go.Option().CurrentListOptionIndex;
+                    if (idx == oEngine) s_engine = go.Option().CurrentListOptionIndex % Engines.Length;
                     else if (idx == oUnroll) s_unroll = go.Option().CurrentListOptionIndex;
                     else if (idx == oPlace) s_nfpPlace = go.Option().CurrentListOptionIndex;
                     else if (idx == oOrder)

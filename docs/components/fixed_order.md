@@ -22,7 +22,7 @@ Ten test jobs needed 5 % more sheets with Loose and 14 % more with Strict than w
 | --- | --- |
 | [OpenNest2](opennest2.md), [OpenNestConstructive](opennest_constructive.md) | Option **Input Order**: Off, Loose or Strict |
 | [NestOptions](nest_options.md), [OpenNest1](opennest1.md) | **Input Order**: 0, 1 or 2 |
-| [Rhino command](../rhino/index.md) | Engine NFP or Constructive, **InputOrder**; the order in which you pick the parts |
+| [Rhino command](../rhino/index.md) | Engine OpenNest or Constructive, **InputOrder**; the order in which you pick the parts |
 | [compas_nest](https://github.com/petrasvestartas/compas_nest) | `input_order`: `"off"`, `"loose"` or `"strict"` |
 | [MCP server](../mcp.md) | `input_order`: `"off"`, `"loose"` or `"strict"` |
 

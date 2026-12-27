@@ -9,7 +9,7 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter (or only Enter, then type
 
 **InputOrder** Loose, **Labels** and **Rest** on. The command draws outlines; the black is a hatch.
 
-- Click the options in the command line before you pick the parts. **Engine** chooses the solver: NFP, Collision or Constructive. See [Which solver?](../components/which_solver.md)
+- Click the options in the command line before you pick the parts. **Engine** chooses the solver: OpenNest, Collision or Constructive. See [Which solver?](../components/which_solver.md)
 - ESC stops and keeps the best layout so far. One Undo removes the whole nest.
 - The command line shows how full every sheet is, as in [Nest Report](../components/nest_report.md).
 - It also says what would go wrong when the nest is cut, as in [Check](../components/check.md).
