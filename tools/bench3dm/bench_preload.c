@@ -6,6 +6,7 @@
                             not offer; BENCH_NFP_LIB names the library that is being measured. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,22 @@ __attribute__((constructor)) static void read_settings(void) {
 int clock_gettime(clockid_t id, struct timespec* out) {
     if (cpu_clock && id == CLOCK_MONOTONIC) id = CLOCK_PROCESS_CPUTIME_ID;
     return (int)syscall(SYS_clock_gettime, id, out);
+}
+
+/* A wait with a deadline on that clock: the deadline goes back to the real clock, or the wait would end at once and a thread
+   that looks every few milliseconds would take processor time all along. */
+int pthread_cond_clockwait(pthread_cond_t* c, pthread_mutex_t* m, clockid_t id, const struct timespec* until) {
+    static int (*real)(pthread_cond_t*, pthread_mutex_t*, clockid_t, const struct timespec*);
+    struct timespec t = *until, shown, now;
+    if (!real) real = (int (*)(pthread_cond_t*, pthread_mutex_t*, clockid_t, const struct timespec*))dlsym(RTLD_NEXT, "pthread_cond_clockwait");
+    if (cpu_clock && id == CLOCK_MONOTONIC) {
+        clock_gettime(id, &shown);
+        syscall(SYS_clock_gettime, id, &now);
+        const long long ns = (until->tv_sec - shown.tv_sec + now.tv_sec) * 1000000000LL + until->tv_nsec - shown.tv_nsec + now.tv_nsec;
+        t.tv_sec = ns / 1000000000LL;
+        t.tv_nsec = ns % 1000000000LL;
+    }
+    return real(c, m, id, &t);
 }
 
 typedef const void* P;
