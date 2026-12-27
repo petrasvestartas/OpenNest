@@ -19,11 +19,9 @@ namespace OpenNestConsole
         private const double SheetH = 635.0;
         private const int MaxSheets = 6;
 
-        private const string DefaultSvg = @"C:\pc\3_code\code_cpp\shadoks-CGSHOP2024\sample_polygons.svg";
-
         private static int Main(string[] args)
         {
-            string svgPath = args.Length > 0 ? args[0] : DefaultSvg;
+            string svgPath = args.Length > 0 ? args[0] : "";
             int budget = args.Length > 1 && int.TryParse(args[1], out int b) ? b : 2000;
 
             Console.WriteLine("OpenNest standalone console demo");
@@ -66,7 +64,7 @@ namespace OpenNestConsole
                     return rings;
                 }
             }
-            Console.WriteLine($"SVG not found or empty ('{svgPath}'); generating a fallback set of rectangles.");
+            Console.WriteLine($"No outlines read from '{svgPath}'; nesting a set of rectangles.");
             return FallbackRectangles();
         }
 

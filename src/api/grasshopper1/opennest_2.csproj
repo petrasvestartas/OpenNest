@@ -38,7 +38,6 @@
     <Company>opennest_2 Authors</Company>
     <Description>Description of opennest_2</Description>
     <BaseOutputPath></BaseOutputPath>
-    <!-- <BaseOutputPath>C:\Users\petras\AppData\Roaming\Grasshopper\Libraries</BaseOutputPath> -->
   </PropertyGroup>
   
   <ItemGroup>
