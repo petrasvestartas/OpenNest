@@ -314,6 +314,7 @@ namespace OpenNestCore
             public int struct_size, rotations, placement, seed, mutation, population, generations, attempts;
             public int all_rotations, exact_nfp, use_holes, simplify, input_order, tidy;
             public double spacing, curve_tolerance, rotation_limit;
+            public int sheet_order;
         }
 
         // The arrays belong to the job.
@@ -457,17 +458,22 @@ namespace OpenNestCore
             public int attempts, sheet_order;
             public double time_limit;
             public int fewer_sheets, reserved;
+            public int max_sheets, edge_angles, strip, angle_count;
+            public IntPtr angles;
+            public int start_angles;
         }
 
         // For a program that does not have the libraries nest_physics and nest_constructive next to nfp_nest.
         [StructLayout(LayoutKind.Sequential)]
-        public struct Engines { public int struct_size, reserved; public IntPtr np_nest, np_cancel, np_last_quality, nc_solve, nc_cancel, nc_last_error; }
+        public struct Engines { public int struct_size, reserved; public IntPtr np_nest, np_cancel, np_last_quality, nc_solve, nc_cancel, nc_last_error, np_poll_layout, np_progress, nc_poll; }
 
         // struct_size has to be set before.
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_options_default(int solver, ref NestOptions options);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_solve(JobHandle job, ref NestOptions options);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_nest_stage(JobHandle job, out int tidied);
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_nest_verdict(JobHandle job, out int overlaps, out int demoted);
 

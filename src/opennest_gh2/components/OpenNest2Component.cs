@@ -41,7 +41,9 @@ namespace opennest_gh2.components
                 ExactNfp = 1,
                 TryAllRotations = Choice(options, "all_rotations"),
                 UseHoles = Choice(options, "element_holes"),
-                InputOrder = Choice(options, "input_order")
+                InputOrder = Choice(options, "input_order"),
+                AnySheetOrder = Choice(options, "any_sheet_order") != 0,
+                FewerSheets = Choice(options, "fewer_sheets") != 0
             };
             _inputs = inputs;
             _geometry = inputs.Geometry;
@@ -56,7 +58,7 @@ namespace opennest_gh2.components
         {
             Done = _nest.CurrentBatch * _generations + _nest.CurrentGeneration,
             Total = Math.Max(1, _inputs.Batches) * _generations,
-            Text = (_inputs.Batches > 0 ? "batch " + (_nest.CurrentBatch + 1) + " / " + _inputs.Batches + "   " : "") + "generation " + _nest.CurrentGeneration + " / " + _generations + "   fit " + _nest.CurrentFitness.ToString("F3") + "   (ESC = stop)",
+            Text = (_inputs.Batches > 0 ? "batch " + (_nest.CurrentBatch + 1) + " / " + _inputs.Batches + "   " : "") + (_nest.SearchingSheets ? "fewer sheets" : "generation " + _nest.CurrentGeneration + " / " + _generations) + "   fit " + _nest.CurrentFitness.ToString("F3") + "   (ESC = stop)",
             Sheets = _nest.LiveSheets,
             Borders = _nest.LiveBorders
         };

@@ -578,6 +578,9 @@ struct on_nest_options {
     int    attempts, sheet_order;
     double time_limit;
     int    fewer_sheets, reserved;
+    int    max_sheets, edge_angles, strip, angle_count;
+    const double* angles;
+    int    start_angles;
 };
 
 // A nesting job of the OpenNest core, see on_nest_create in on_core_capi.h.
@@ -640,9 +643,9 @@ public:
     // To the edge and the holes of a sheet, -1 = as spacing. A sheet that is too small for it
     // is not used, see nesting_result::not_used.
     double margin = -1;
-    // Steps of a full turn a part may take: 4 = quarter turns, 1 = not turned. 0 = the solver decides, and with collision
-    // parts end at any angle. -1 = 4 steps, and 0 with collision. add_part can set another number for a part.
-    int    rotations = -1;
+    // 0 = any angle the solver finds. Above 0 a limit, in steps of a full turn: 4 = quarter turns, 2 = along the grain, 1 = not
+    // turned. A part that fits at none of the given steps is left out. add_part can set another number for a part.
+    int    rotations = 0;
     // loose: the parts in the order they were added, gaps on earlier sheets may still be filled. strict: no part goes back
     // to an earlier sheet. Not with collision.
     part_order order = part_order::off;
@@ -660,14 +663,19 @@ public:
     // nfp: complete searches from different orders of the parts, the best layout is kept. 0 = 3, and 1 for more than 1000 copies
     int    attempts = 0;
     double time_limit = 0;              // nfp: seconds for all attempts, 0 = none
-    // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 15 seconds more, at most 50
+    // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 30 seconds more, at most about 90.
+    // It turns parts to any angle when rotations is 0, and gains most then
     bool   fewer_sheets = true;
     bool   any_sheet_order = false;     // nfp: the largest sheets first are tried as well. false: in the order they were added
+    int    max_sheets = 0;              // the first ones that can be used, 0 = all
+    bool   edge_angles = false;         // nfp, constructive: parts also turn to the directions of their own edges
     int    starts = 1, poles = 0;       // collision: runs with other seeds; inscribed circles per part, 0 = 48
     int    compact = 1;                 // collision: 0 off, 1 down and left, 2 in several directions
     int    fit = 0;                     // collision: 0 fewest sheets, 1 one sheet, 2 all sheets at once, 3 group and fill
     bool   layout_search = true;        // constructive: most of the time goes into improving whole layouts
     int    restarts = 0;                // constructive: 0 = until the seconds are over; N = so many constructions, no time limit
+    std::vector<double> angles;         // constructive: the only angles, in degrees, in place of `rotations`
+    int    strip = 0;                   // constructive: one long sheet of which only the used length counts, 1 = in x, 2 = in y
 
     // Holes stay empty. Returns the number of the first copy.
     // copies: as many as you have, all in the same place. 0 = as many as the parts need: the first where it is drawn, the others
@@ -691,7 +699,7 @@ public:
     nesting_result solve(solver engine) {
         using namespace detail;
         if (sheets_.empty() || parts_.empty()) throw std::invalid_argument("Add sheets and parts first.");
-        if (nfp_sym<int (*)()>("on_core_version")() < 21) throw std::runtime_error("The library nfp_nest is older than this header.");
+        if (nfp_sym<int (*)()>("on_core_version")() < 23) throw std::runtime_error("The library nfp_nest is older than this header.");
         core_job job;
         const running now(*this, job);
         std::vector<int> sizes; std::vector<double> xyz;
@@ -711,6 +719,8 @@ public:
         o.restarts = restarts; o.seconds = seconds; o.spacing = spacing; o.margin = margin;
         o.attempts = attempts; o.sheet_order = any_sheet_order; o.time_limit = time_limit;
         o.fewer_sheets = fewer_sheets;
+        o.max_sheets = max_sheets; o.edge_angles = edge_angles; o.strip = strip;
+        o.angle_count = (int)angles.size(); o.angles = angles.data();
         job.call("on_nest_solve", (const on_nest_options*)&o);
         return read(job);
     }

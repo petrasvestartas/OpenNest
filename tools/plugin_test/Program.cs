@@ -107,6 +107,8 @@ internal static class Program
         Test("Copies empty: no sheet on another one, parts on their sheets, copies one gap apart", AutoSheetsTest.Places);
         Test("Copies empty: strict order", AutoSheetsTest.Strict);
         Test("Copies empty: a change of Copies, Gap or Rows is seen", AutoSheetsTest.Watched);
+        Test("Fewer Sheets: no solver uses more sheets with it, all parts are placed", FewerSheetsTest.Run);
+        Test("Seconds 10 of older definitions is the default, not a limit", FewerSheetsTest.StoredSeconds);
         Test("Keep Order: parts in the order of the input, their geometry with them", () =>
         {
             var geo = new nest_rhino_lib.nest_geo();

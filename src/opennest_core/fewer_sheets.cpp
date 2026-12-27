@@ -63,8 +63,8 @@ std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, c
     search.other = constructive_fill(shapes, sheet, settings.nc_solve, search.stopped);
     {
         std::optional<Running> now;
-        if (settings.nc_cancel) now.emplace(*this, settings.nc_cancel);
-        sheet_groups(shapes, sheet, copies, search);
+        if (settings.nc_cancel) now.emplace(*this, settings.nc_cancel, nullptr);
+        clock_ended = sheet_groups(shapes, sheet, copies, search).clock_ended || clock_ended;
     }
     for (size_t k = 0; k < copies.size(); k++) {
         const TidyCopy& c = copies[k];
@@ -93,7 +93,12 @@ int NestJob::fewer_sheets(FewPartsSettings settings) {
     settings.search.seconds /= std::max(1, todo);
     const auto left_out = [&] { return std::count_if(instances.begin(), instances.end(), [](const Instance& i) { return i.sheet < 0; }); };
     struct Shown {
-        explicit Shown(NestJob& of) : job(of) { std::lock_guard<std::mutex> lock(job.live_mutex); job.searched = job.instances; }
+        explicit Shown(NestJob& of) : job(of) {
+            std::vector<Instance> now = job.instances;          // the sheets numbered as in their batch, as everywhere in the preview
+            for (Instance& i : now) if (i.sheet >= 0) i.sheet = job.used[i.sheet].index;
+            std::lock_guard<std::mutex> lock(job.live_mutex);
+            job.searched = std::move(now);
+        }
         ~Shown() { std::lock_guard<std::mutex> lock(job.live_mutex); job.searched.clear(); }
         NestJob& job;
     } shown(*this);

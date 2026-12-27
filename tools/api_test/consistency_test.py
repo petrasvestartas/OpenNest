@@ -89,6 +89,7 @@ def grasshopper():
     """solver -> key -> default. The text of every solver's list in the catalog, and the input that limits the search."""
     text, out = read(CATALOG), {}
     order = re.search(r'NestOption Order\(\)\s*=> NestOption\.Choice\("(\w+)".*?new\[\] \{([^}]*)\}, (\d+)', text, re.S)
+    fewer = re.search(r'NestOption FewerSheets\(\)\s*=> NestOption\.Choice\("(\w+)", "[^"]*", new\[\] \{[^}]*\}, new\[\] \{([^}]*)\}, (\d+)', text)
     for solver, method in (("NFP", "OpenNest2"), ("Collision", "Collision"), ("Constructive", "Constructive")):
         body, found = block(text, f"List<NestOption> {method}()", "};"), {}
         for key, default in re.findall(r'NestOption\.Number\("(\w+)", "[^"]*", ([\d.]+),', body):
@@ -98,6 +99,8 @@ def grasshopper():
         found.update({key: default for key, default in re.findall(r'NestOption\.Text\("(\w+)", "[^"]*", "([^"]*)"', body)})
         if re.search(r"^\s*Order\(\),", body, re.M):
             found[order[1]] = re.findall(r'"(.*?)"', order[2])[int(order[3])]
+        if re.search(r"^\s*FewerSheets\(\),", body, re.M):
+            found[fewer[1]] = re.findall(r'"(.*?)"', fewer[2])[int(fewer[3])]
         out[solver] = found
     return out
 

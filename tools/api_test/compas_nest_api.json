@@ -2,7 +2,7 @@
  "solvers": {
   "opennest": {
    "generations": "10",
-   "rotations": "8",
+   "rotations": "0",
    "placement_type": "1",
    "spacing": "0.0",
    "seed": "30",
@@ -30,7 +30,10 @@
    "extended_search": "False",
    "tidy": "True",
    "exact_fit": "True",
-   "thin_outlines": "False"
+   "thin_outlines": "False",
+   "attempts": "0",
+   "any_sheet_order": "False",
+   "fewer_sheets": "True"
   },
   "opennest_collision": {
    "iterations": "4000",
@@ -49,11 +52,12 @@
    "sheet_spacing": "None",
    "n_threads": "0",
    "tidy": "True",
-   "exact_fit": "True"
+   "exact_fit": "True",
+   "fewer_sheets": "True"
   },
   "opennest_constructive": {
-   "time_budget_secs": "10.0",
-   "rotations": "8",
+   "time_budget_secs": "None",
+   "rotations": "0",
    "angles": "None",
    "mirror": "False",
    "spacing": "0.0",
@@ -69,7 +73,8 @@
    "tidy": "True",
    "input_order": "False",
    "exact_fit": "True",
-   "use_holes": "True"
+   "use_holes": "True",
+   "fewer_sheets": "True"
   }
  },
  "fields": {
@@ -81,7 +86,6 @@
    "exactNfp",
    "exactVoids",
    "generations",
-   "maxSheets",
    "mode",
    "mutationRate",
    "numSeeds",
@@ -112,7 +116,6 @@
    "fit_mode",
    "iter_budget",
    "iter_mode",
-   "max_sheets",
    "n_starts",
    "n_threads",
    "num_rotations",
@@ -126,7 +129,6 @@
    "beam_width",
    "branch_parts",
    "flags",
-   "max_sheets",
    "position_limit",
    "restarts",
    "rotations",

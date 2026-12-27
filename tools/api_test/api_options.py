@@ -36,9 +36,9 @@ GRASSHOPPER = "The Grasshopper components always do this; there is no input for 
 OPTIONS = [
     # ---- NFP: OpenNest1 and OpenNest2 ----
     row(N, "Rotations", "Steps of a full turn, 1 to 3600, 1 = not turned. Python: exactly these angles. Elsewhere, above 1, the directions of a part's own edges are tried as well; "
-        "`nesting`, `Nesting` and MCP then hold the number as a limit for every part. -1 in C++ and C# is 4 for NFP and Constructive, any angle for Collision. 0 or None (MCP) = the solver decides, 8 steps in Python. Rhino command: 0 = no limit, 8 steps and the own edges; another number is a limit for every part.",
+        "`nesting`, `Nesting` and MCP then hold the number as a limit for every part. -1 in the C function is 4 for NFP and Constructive, any angle for Collision. 0 or None (MCP) = the solver decides, 8 steps in Python; Fewer sheets then turns to any angle. Rhino command: 0 = no limit, 8 steps and the own edges; another number is a limit for every part.",
         "harmless", "4 or 8 steps.",
-        c="NfpParams.rotations", cpp="rotations=-1", small="rotations=4", cs="Rotations=-1", py="rotations=8", gh="num_of_rotations=4", gh1="Rotations=4", rhino="s_nfpRot=0", mcp="rotations=None"),
+        c="NfpParams.rotations", cpp="rotations=0", small="rotations=4", cs="Rotations=0", py="rotations=0", gh="num_of_rotations=4", gh1="Rotations=4", rhino="s_nfpRot=0", mcp="rotations=None"),
     row(N, "Placement", "0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left", "intended", "MCP and the simple C++ struct use 1.",
         c="NfpParams.placementType", cpp="placement=1", cs="Placement=1", py="placement_type=1", gh="placement_type=1", gh1="Placement=1", rhino="s_nfpPlace=1"),
     row(N, "Generations", "Rounds of the search, at least 1. The same number and seed give the same layout.", "harmless",
@@ -59,12 +59,12 @@ OPTIONS = [
         c="NfpParams.curveTolerance", small="curve_tolerance=0.3", py="curve_tolerance=0.3", gh1="Tolerance=0.1"),
     row(N, "Thin outlines", "Circles and free curves are searched with fewer points", "intended", GRASSHOPPER + " On in C# and C++ `nesting`. Off in Python so that layouts stay as they were.",
         c="NfpOptions.thinOutlines", py="thin_outlines=False"),
-    row(N, "Angles of the own edges", "The directions of the edges of a part are tried as well", "harmless", "On everywhere but in Python and the simple C++ struct, there without an option. Never with Rotations 1.",
-        c="NfpParams.smartRotations", py="smart_rotations=False"),
+    row(N, "Angles of the own edges", "The directions of the edges of a part are tried as well", "harmless", "On in Grasshopper and the Rhino command, without an option. Never with Rotations 1.",
+        c="NfpParams.smartRotations", cpp="edge_angles=false", cs="EdgeAngles=false", py="smart_rotations=False"),
     row(N, "Attempts", "Complete searches from different orders of the parts; every batch keeps the best layout: more parts placed, then less sheet area, then the larger rest", "intended",
-        "0 = 3, and 1 for more than 1000 copies. OpenNest1: 1. Grasshopper and the Rhino command have no option. Not in Python yet.", c="on_nest_options.attempts", cpp="attempts=0", cs="Attempts=0"),
-    row(N, "Any sheet order", "The largest sheets first are tried as well. Off: the sheets are filled in the given order.", "intended", "No effect with an input order. Not in Python yet.",
-        c="on_nest_options.sheet_order", cpp="any_sheet_order=false", cs="AnySheetOrder=false"),
+        "0 = 3, and 1 for more than 1000 copies. OpenNest1: 1. Grasshopper and the Rhino command have no option.", c="on_nest_options.attempts", cpp="attempts=0", cs="Attempts=0", py="attempts=0"),
+    row(N, "Any sheet order", "The largest sheets first are tried as well. Off: the sheets are filled in the given order.", "intended", "No effect with an input order.",
+        c="on_nest_options.sheet_order", cpp="any_sheet_order=false", cs="AnySheetOrder=false", py="any_sheet_order=False", gh="any_sheet_order=0", rhino="s_nfpAnyOrder=false"),
     row(N, "Threads", "Mode 0: one thread, mode 1: several", "intended", "MCP sets the number of threads. The number does not change the layout.",
         c="NfpParams.useParallel", py="use_parallel=True", mcp="threads=2"),
     row(N, "Mode", "0 = one greedy pass, 1 = search", "intended", EXPERT, c="NfpParams.mode", small="mode=1", py="mode=1"),
@@ -78,9 +78,9 @@ OPTIONS = [
     row(N, "Rotation limit", "No effect", "harmless", "Kept so that old scripts run.", c="NfpParams.rotationLimit", py="rotation_limit=360"),
 
     # ---- Collision ----
-    row(P, "Start angles", "Number of start angles, 1 to 3600; parts end at any angle. 1 = not turned. C# and C++ `nesting`: -1 and 0 = any angle, another number is a limit for every part. Rhino command and Python: the same with 0.",
+    row(P, "Start angles", "Number of start angles, 1 to 3600; parts end at any angle. 1 = not turned. C#, C++ `nesting`, Rhino command and Python: 0 = any angle, another number is a limit for every part.",
         "harmless", "Any angle everywhere. The simple C++ struct has 64 start angles.",
-        c="NpParams.num_rotations", cpp="rotations=-1", small="num_rotations=64", cs="Rotations=-1", py="num_rotations=3600", gh="num_of_rotations=3600", rhino="s_colRot=0", mcp="rotations=None"),
+        c="NpParams.num_rotations", cpp="rotations=0", small="num_rotations=64", cs="Rotations=0", py="num_rotations=3600", gh="num_of_rotations=3600", rhino="s_colRot=0", mcp="rotations=None"),
     row(P, "Rounds", "Rounds of pushing parts apart, at least 1. Below 500 = a quick look. Each round makes 4 attempts, 12 with Fit 1 to 3. The number of "
         "attempts is not an option; the environment variable NP_WORKERS changes it, and the layout.",
         "harmless", "The simple C++ struct stops earlier. MCP limits the time instead, and makes as many attempts as it has threads.",
@@ -100,13 +100,13 @@ OPTIONS = [
     row(P, "Threads", "For Fit 3. 0 = 4.", "intended", "Without an option 4. MCP limits all threads.", c="NpParams.n_threads", py="n_threads=0", mcp="threads=2"),
 
     # ---- Constructive ----
-    row(K, "Rotations", "Steps of a full turn, 1 to 360, 1 = not turned. C++ and C#: -1 = 4, 0 = 8 steps and the extra angles, in the Rhino command too; Python: 0 = 8 steps.", "harmless", "4 or 8 steps. MCP: None = 8.",
-        c="NcParams.rotations", cpp="rotations=-1", cs="Rotations=-1", py="rotations=8", gh="num_of_rotations=8", rhino="s_conRot=0", mcp="rotations=None"),
-    row(K, "Angles", "A list of angles in degrees instead of steps", "intended", "Python only.", py="angles=None"),
+    row(K, "Rotations", "Steps of a full turn, 1 to 360, 1 = not turned. C++, C#, Python and the Rhino command: 0 = 8 steps, and any angle in Fewer sheets; all but Python also try the extra angles. The C function: -1 = 4.", "harmless", "4 or 8 steps. MCP: None = 8.",
+        c="NcParams.rotations", cpp="rotations=0", cs="Rotations=0", py="rotations=0", gh="num_of_rotations=8", rhino="s_conRot=0", mcp="rotations=None"),
+    row(K, "Angles", "A list of angles in degrees instead of steps", "intended", "C++, C# and Python.", c="on_nest_options.angles", cpp="~angles", cs="~Angles", py="angles=None"),
     row(K, "Extra angles", "Parts drawn at an angle also stand upright; Grasshopper, Rhino: a part that fits in no other way is tilted", "trap",
         "Off in Python and MCP. C++ and C#: on when Rotations is 0. Rhino command: only with Rotations 0.", c="on_constructive_settings.extra_angles", cpp="~rotations = 0", cs="~Rotations = 0", py="align_rotations=False", gh="extra_angles=1", rhino="s_conExtraAngles=true"),
-    row(K, "Seconds", "Time limit, all of it is used, also for a small job. Python: 0 = none. MCP 1 to 600, the others at least 1.", "harmless",
-        "MCP: 20 s for every solver. C, C++ and C#: 0 = 10 seconds and Fewer sheets on top; above 0 a limit for both.", c="NcParams.time_limit", cpp="seconds=0", cs="Seconds=0", py="time_budget_secs=10.0", gh="Seconds=10", rhino="s_conSeconds=10", mcp="time_limit=20"),
+    row(K, "Seconds", "Time limit, all of it is used, also for a small job. Python: 0 = none, None = 10. MCP 1 to 600, C, C++, C#: 0 or at least 1, Grasshopper and Rhino at least 1.", "harmless",
+        "MCP: 20 s for every solver. 0 (Python: None) = 10 seconds and Fewer sheets on top; above 0 a limit for both. Grasshopper and the Rhino command read their default 10 as 0, also from older files.", c="NcParams.time_limit", cpp="seconds=0", cs="Seconds=0", py="time_budget_secs=None", gh="Seconds=10", rhino="s_conSeconds=10", mcp="time_limit=20"),
     row(K, "Constructions", "Per thread. 0 = until the time is over. Above 0 C++ and C# have no time limit; Python then needs time_budget_secs = 0 for that, and has 4 where both are 0. "
         "Without a time limit and with one thread the same seed gives the same layout.", "intended",
         "For scripts and tests. MCP has 4, which ends only jobs with an order before the time.", c="NcParams.restarts", cpp="restarts=0", cs="Restarts=0", py="restarts=0"),
@@ -117,7 +117,7 @@ OPTIONS = [
         c="NcParams.workers", cpp="threads=2", cs="Threads=2", py="workers=1", gh="threads=2", rhino="s_conThreads=2", mcp="threads=2"),
     row(K, "Mirror", "Parts may be turned over", "intended", "MCP: never, its check and its files know no mirrored parts.",
         c="on_constructive_settings.mirror", cpp="mirror=false", cs="Mirror=false", py="mirror=False", gh="mirror=0", rhino="s_conMirror=false"),
-    row(K, "Strip", "One long sheet of which only the used length counts", "intended", "Python only.", c="~NcParams.flags 2048, 4096", py="strip=None"),
+    row(K, "Strip", "One long sheet of which only the used length counts", "intended", "C++, C# and Python.", c="on_nest_options.strip", cpp="strip=0", cs="Strip=0", py="strip=None"),
 
     # ---- all solvers ----
     row(N + ", " + K, "Input order", "0 off, 1 loose: gaps on earlier sheets may still be filled, 2 strict: no part goes back. Collision has none and refuses it.", "same",
@@ -138,12 +138,12 @@ OPTIONS = [
     row("all", "Exact fit", "Also search for parts that fill a sheet exactly. C++ and C#: always with NFP.", "intended", GRASSHOPPER + " Not in the simple C++ structs.",
         c="~NfpOptions.exactFit, on_nest_exact_fit", cpp="exact_fit=true", cs="ExactFit=true", py="exact_fit=True"),
     row("all", "Fewer sheets", "Up to about 13 parts a sheet, equal sheets: after the solve a search over which parts share a sheet", "intended",
-        "Typically 15, at most 50 s more, ends by work. Off with an input order. Turns parts only as far as Rotations allows: 0 gains most. Not in Grasshopper, the Rhino command and Python yet.",
-        c="on_nest_options.fewer_sheets", cpp="fewer_sheets=true", cs="FewerSheets=true"),
+        "Typically 30, at most 90 s more, ends by work. Off with an input order. Turns parts to any angle with Rotations 0, which gains most, and above 2 where the own edges count (Grasshopper); else in the steps of Rotations. Python: not with `mode` 0 and 2 of NFP. Not in OpenNest1 and MCP.",
+        c="on_nest_options.fewer_sheets", cpp="fewer_sheets=true", cs="FewerSheets=true", py="fewer_sheets=True", gh="fewer_sheets=1", rhino="s_fewerSheets=true"),
     row(N + ", " + P, "Time limit", "Seconds, 0 = none", "intended", "The rounds are the limit, so that a seed gives the same layout; every interface can stop a solve. C++ and C#: for NFP only, all attempts together. MCP must answer in time.",
         c="~NfpParams.timeBudgetSecs, NpParams.time_budget_secs, on_nest_options.time_limit", cpp="time_limit=0", cs="TimeLimit=0", py="time_budget_secs=0.0", mcp="time_limit=20"),
     row("all", "Sheets to use", "At most this many, 0 = all that are given", "intended", "Elsewhere the sheets that are given are the limit. The C function np_nest takes 0 for 6 sheets.",
-        c="~maxSheets, max_sheets", small="max_sheets=0", py="max_sheets=0"),
+        c="on_nest_options.max_sheets", cpp="max_sheets=0", small="max_sheets=0", cs="MaxSheets=0", py="max_sheets=0"),
     row("all", "Number of sheets, none given", "0, None or no number = as many as the parts need; a number is a limit. The copies stand to the right and are numbered after the sheets that were given.", "intended",
         "`add_sheet` of Python adds one sheet, with count=None as many as needed. The simple C++ structs: one. Offcuts exist once: give 1.",
         c="~on_sheets_as_needed, on_sheet_supply", cpp="~add_sheet(copies) = 0", small="~from_size(count) = 1", cs="~AddSheet(copies) = 0", py="~from_size(count) = None, add_sheet(count) = 1", gh="~Copies of Sheets, empty", gh1="~as many as needed", rhino="~as many as needed", mcp="~sheets[].count = None"),
@@ -192,8 +192,8 @@ NO_FIELD = {
 
 # Fields of the C structs that the Python modules of compas_nest do not offer.
 NOT_BOUND = {
-    "NfpParams": {"spacing": "the outlines are grown instead", "sheetSpacing": "the same", "rotationLimit": "no effect"},
+    "NfpParams": {"spacing": "the outlines are grown instead", "sheetSpacing": "the same", "rotationLimit": "no effect", "maxSheets": "the core sets it"},
     "NfpOptions": {"structSize": "set by the module", "workLimit": "the core sets it", "startOrder": "the attempts of the core use it"},
-    "NpParams": {"spacing": "the engine ignores it"},
-    "NcParams": {"struct_size": "set by the module", "scan_step": "the core sets it", "scale": "the core sets it"},
+    "NpParams": {"spacing": "the engine ignores it", "max_sheets": "the core sets it"},
+    "NcParams": {"struct_size": "set by the module", "max_sheets": "the core sets it", "scan_step": "the core sets it", "scale": "the core sets it"},
 }

@@ -22,7 +22,7 @@ namespace OpenNestCore
 
     // Sheets and parts of one nest on their way to an engine, and the world transforms on their way back. The work is
     // done in C++ (src/opennest_core/nest_job.h). Only Stop, Progress and Live may be called during a solve.
-    public sealed class NestJob
+    public sealed partial class NestJob
     {
         private readonly CoreNative.JobHandle handle = CoreNative.on_nest_create();
 
@@ -94,22 +94,39 @@ namespace OpenNestCore
             return Require(CoreNative.on_nest_solve_nfp(handle, ref settings));
         }
 
+        // Every step of a nest with any of the solvers, for all batches. Returns the number of copies left out.
+        public int Solve(CoreNative.NestOptions options)
+        {
+            options.struct_size = Marshal.SizeOf(typeof(CoreNative.NestOptions));
+            return Require(CoreNative.on_nest_solve(handle, ref options));
+        }
+
+        // The defaults of on_nest_solve.
+        public static CoreNative.NestOptions Options(Solver solver)
+        {
+            var options = new CoreNative.NestOptions { struct_size = Marshal.SizeOf(typeof(CoreNative.NestOptions)) };
+            CoreNative.on_nest_options_default((int)solver, ref options);
+            return options;
+        }
+
+        // Pairs of parts that overlap, and parts taken off a sheet again, after Solve with Collision.
+        public void Verdict(out int overlaps, out int demoted) { Require(CoreNative.on_nest_verdict(handle, out overlaps, out demoted)); }
+
+        // While Solve runs its finish; and how many copies that finish moved, afterwards.
+        public bool Finishing { get { return CoreNative.on_nest_stage(handle, out _) == 3; } }
+        // While Solve searches which parts share a sheet, after the solver.
+        public bool FewerSheets { get { return CoreNative.on_nest_stage(handle, out _) == 4; } }
+        public int TidyMoved { get { CoreNative.on_nest_stage(handle, out int moved); return moved; } }
+
         public void Stop() { CoreNative.on_nest_stop(handle); }
 
         public bool Progress(out int batch, out int attempt, out long generation, out double fitness)
         { return CoreNative.on_nest_progress(handle, out batch, out attempt, out generation, out fitness) != 0; }
 
-        // Placed copies of the running NFP solve's best layout.
+        // Placed copies of the running solve's best layout.
         public List<PlacedCopy> Live(int count)
         {
             return Placed(count, (int max, int[] group, CoreNative.Placement[] at) => CoreNative.on_nest_live(handle, max, group, at));
-        }
-
-        // Placed copies among a collision engine output.
-        public List<PlacedCopy> Place(int batch, double[] tx, double[] ty, double[] angle, int[] sheet)
-        {
-            return Placed(sheet.Length, (int max, int[] group, CoreNative.Placement[] at) =>
-                CoreNative.on_nest_place(handle, batch, tx, ty, angle, sheet, max, group, at));
         }
 
         // Previews keep their outlines, and Rhino does not redraw, while the layout stays the same.
@@ -133,43 +150,8 @@ namespace OpenNestCore
             return result;
         }
 
-        public CoreNative.Flat Flatten(int batch)
-        {
-            CoreNative.Flat flat;
-            Require(CoreNative.on_nest_flatten(handle, batch, out flat));
-            return flat;
-        }
-
-        // After SetResult of a batch of OpenNestCollision or OpenNestConstructive: when copies are left out, or more
-        // sheets are used than the area of the parts asks for, OpenNest2 nests the batch (on_nest_exact_fit); its result
-        // is taken only with more copies placed or fewer sheets. rotations: the steps of the solver that ran; of
-        // these the quarter or half turns are used, so no part gets an angle it may not have.
-        // seconds: the most it may take; Stop() ends it at once.
-        // inputOrder: 0 off, 1 loose, 2 strict, as the solver that ran had it; the search keeps it.
-        public bool ExactFit(int batch, int rotations, int seed, bool useHoles, double seconds, int inputOrder)
-        {
-            CoreNative.NfpSettings settings = SolverSettings.ExactFit(rotations, seed, useHoles, inputOrder);
-            return Require(CoreNative.on_nest_exact_fit(handle, batch, ref settings, seconds)) == 1;
-        }
-
-        public void SetResult(int batch, double[] tx, double[] ty, double[] angle, int[] sheet, int sheets_used)
-        { Require(CoreNative.on_nest_set_result(handle, batch, tx, ty, angle, sheet, sheets_used)); }
-
         // Returns the number of copies without a sheet.
         public int Assemble() { return Require(CoreNative.on_nest_assemble(handle)); }
-
-        // Puts loose parts where they touch most, after Assemble. The outlines of the job are those the solver nested, so
-        // a distance between parts is already in them. rotations: steps of parts without their own number, 0 = any angle.
-        public int Tidy(int rotations) { return TidyWith(rotations, 0); }
-        // The same, and at its end free places are filled as inputOrder (0 off, 1 loose, 2 strict) allows it; Result and
-        // ResultSheets change with it, and parts left out may have found a place.
-        public int Tidy(int rotations, int inputOrder, bool freeSheets) { return TidyWith(rotations, CoreNative.TidySettings.Fill(inputOrder, freeSheets)); }
-
-        private int TidyWith(int rotations, int reserved)
-        {
-            var settings = new CoreNative.TidySettings { struct_size = Marshal.SizeOf(typeof(CoreNative.TidySettings)), pairs = 1, reserved = reserved };
-            return Require(CoreNative.on_nest_tidy(handle, ref settings, rotations, IntPtr.Zero));
-        }
 
         // One entry per copy, group after group.
         public List<PlacedCopy> Result()
@@ -218,41 +200,6 @@ namespace OpenNestCore
         }
 
         public double Fitness { get { return CoreNative.on_nest_fitness(handle); } }
-
-        // The arrays for the part-by-part solver: the next run of equal sheets and the copies that are left. copy_count is 0
-        // when nothing is left. Its result goes to SetRun.
-        public CoreNative.ConstructiveBatch NextRun(int batch, CoreNative.ConstructiveSettings settings)
-        {
-            CoreNative.ConstructiveBatch arrays;
-            Require(CoreNative.on_nest_constructive_run(handle, batch, ref settings, out arrays));
-            return arrays;
-        }
-
-        // Placed copies among an output of the part-by-part solver, with those of the runs before. count: copies of the batch.
-        public List<PlacedCopy> Place(int batch, NestConstructive.Native.Placement[] output, int count)
-        {
-            double[] tx, ty, angle; int[] sheet, mirrored;
-            Columns(output, out tx, out ty, out angle, out sheet, out mirrored);
-            return Placed(count, (int max, int[] group, CoreNative.Placement[] at) =>
-                CoreNative.on_nest_place_mirrored(handle, batch, tx, ty, angle, sheet, mirrored, max, group, at));
-        }
-
-        public void SetRun(int batch, NestConstructive.Native.Placement[] output)
-        {
-            double[] tx, ty, angle; int[] sheet, mirrored;
-            Columns(output, out tx, out ty, out angle, out sheet, out mirrored);
-            Require(CoreNative.on_nest_set_run(handle, batch, tx, ty, angle, sheet, mirrored));
-        }
-
-        private static void Columns(NestConstructive.Native.Placement[] output, out double[] tx, out double[] ty,
-                                    out double[] angle, out int[] sheet, out int[] mirrored)
-        {
-            tx = Array.ConvertAll(output, p => p.tx);
-            ty = Array.ConvertAll(output, p => p.ty);
-            angle = Array.ConvertAll(output, p => p.angle);
-            sheet = Array.ConvertAll(output, p => p.sheet);
-            mirrored = Array.ConvertAll(output, p => p.mirrored);
-        }
 
         private int Require(int code)
         {

@@ -2,37 +2,33 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.InteropServices;
-using NestConstructive;
 using OpenNestCore;
 
 namespace opennest_2
 {
-    // Drives the C++ nest_constructive solver for OpenNestConstructive and the OpenNest command.
+    // OpenNestConstructive for the components and the OpenNest command.
     public sealed class NcRun : SheetRun
     {
-        private sealed class Batch
-        {
-            public CoreNative.ConstructiveBatch job;
-            public Native.Placement[] output;
-            public int copies;                       // of the whole batch
-        }
-
-        private readonly List<Batch> _batches = new List<Batch>();
-        private readonly object _runs = new object();    // the preview reads a run while the solve goes on to the next one
         private readonly Stopwatch _clock = new Stopwatch();
-        private CoreNative.ConstructiveSettings _settings;
-        protected override int TidyRotations { get { return Math.Max(1, _settings.rotations); } }
-        protected override int InputOrder { get { return _settings.input_order; } }
-        protected override bool FillHoles { get { return _settings.use_holes != 0; } }
-        private Native.Parameters _parameters;
+        private CoreNative.NestOptions _options = NestJob.Options(Solver.Constructive);
 
-        // Call it before Setup. seconds: for every batch. order: of the groups in Setup, or of the ranks given there.
+        protected override Solver Engine { get { return Solver.Constructive; } }
+        protected override CoreNative.NestOptions Options() { return _options; }
+
+        // Call it before Setup. seconds: for every batch, the search of FewerSheets included. The default 10, which older
+        // files have stored, and 0 are no limit of the user: 10 seconds, and that search on top. order: of the groups in Setup, or of the ranks given there.
         public void SetParameters(double seconds, int rotations, int seed, int threads, bool elementHoles, bool mirror,
                                   bool extraAngles, bool layoutSearch, PartOrder order = PartOrder.Off)
         {
-            _settings = SolverSettings.Constructive(rotations, elementHoles, mirror, extraAngles, (int)order);
-            _parameters = SolverSettings.Constructive(_settings, seconds, seed, threads, layoutSearch);
+            _options.seconds = seconds <= 0 || seconds == OpenNestConstructiveComponent.DefaultSeconds ? 0 : Math.Max(1.0, seconds);
+            _options.rotations = Math.Max(1, rotations);
+            _options.edge_angles = extraAngles && rotations > 1 ? 1 : 0;
+            _options.seed = seed;
+            _options.threads = threads;
+            _options.use_holes = elementHoles ? 1 : 0;
+            _options.mirror = mirror ? 1 : 0;
+            _options.layout_search = layoutSearch ? 1 : 0;
+            _options.order = (int)order;
         }
 
         // The option rows of NestOptionCatalog.Constructive.
@@ -43,70 +39,24 @@ namespace opennest_2
                           NestOptionCatalog.Token(options, "mirror") != 0, NestOptionCatalog.Token(options, "extra_angles") != 0,
                           NestOptionCatalog.Token(options, "layout_search") != 0,
                           (PartOrder)NestOptionCatalog.Token(options, "input_order"));
-        }
-
-        public override bool Ready { get { return _batches.Exists(b => b.copies > 0); } }
-
-        protected override void Prepare(int b)
-        {
-            var batch = new Batch();
-            Next(batch, b);
-            batch.copies = batch.output.Length;
-            _batches.Add(batch);
-        }
-
-        // Sheets of different shape are solved run by run: every run of equal sheets gets the parts that are left.
-        private bool Next(Batch batch, int b)
-        {
-            batch.job = _job.NextRun(b, _settings);
-            batch.output = new Native.Placement[batch.job.copy_count];
-            for (int i = 0; i < batch.output.Length; i++) batch.output[i].sheet = -1;
-            return batch.output.Length > 0;
+            FewerSheets = NestOptionCatalog.Token(options, "fewer_sheets") != 0;
         }
 
         public override void Solve()
         {
             _clock.Restart();
-            try
-            {
-                for (int b = 0; b < _batches.Count && !(_stop && b > 0); b++)
-                {
-                    CurBatch = b;
-                    Batch batch = _batches[b];
-                    var batchClock = System.Diagnostics.Stopwatch.StartNew();
-                    double left = _parameters.time_limit;
-                    for (bool more = batch.output.Length > 0; more;)
-                    {
-                        SolverSettings.SolveRun(batch.job, _parameters, batch.output, ref left);
-                        lock (_runs)
-                        {
-                            _job.SetRun(b, batch.output);
-                            more = !_stop && Next(batch, b);
-                        }
-                    }
-                    // parts left out, or more sheets than their area asks for: the search of OpenNest2 is tried as well
-                    ExactFit(b, _settings.rotations, _parameters.seed, _settings.use_holes != 0, batchClock.Elapsed.TotalSeconds, _settings.input_order);
-                }
-                Finish();
-            }
+            try { base.Solve(); }
             finally { _clock.Stop(); }
-        }
-
-        public override void Stop()
-        {
-            _stop = true;
-            Native.nc_cancel();
-            StopFinish();
         }
 
         public override void GetProgress(out double done, out double total)
         {
-            if (_stop) Native.nc_cancel();   // nc_solve clears the flag when it starts, so say it again
+            Rounds();
             done = _clock.Elapsed.TotalSeconds;
-            total = _parameters.time_limit * BatchCount;
+            total = (_options.seconds > 0 ? _options.seconds : OpenNestConstructiveComponent.DefaultSeconds) * BatchCount;
         }
 
-        public override string ProgressText()
+        protected override string EngineText()
         {
             double done, total;
             GetProgress(out done, out total);
@@ -114,15 +64,5 @@ namespace opennest_2
         }
 
         public override string DoneText() { return _clock.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s"; }
-
-        protected override List<PlacedCopy> LiveLayout()
-        {
-            lock (_runs)
-            {
-                var placed = new Native.Placement[_batches[0].output.Length];
-                var stats = new Native.Stats { struct_size = Marshal.SizeOf(typeof(Native.Stats)) };
-                return Native.nc_poll(placed, placed.Length, ref stats) > 0 ? _job.Place(0, placed, _batches[0].copies) : null;
-            }
-        }
     }
 }

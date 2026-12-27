@@ -265,7 +265,7 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
         in.part_sizes.push_back(append_open(group.rings[0], first, in.part_xy));
         in.quantities.push_back(group.copies);
         // One step means not turned, not even to the directions of a part's own edges (smartRotations).
-        in.rotations.push_back(group.rotations > 0 ? group.rotations : settings.rotations == 1 ? 1 : 0);
+        in.rotations.push_back(group.rotations > 0 ? group.rotations : settings.rotations == 1 ? 1 : allowed_angles.empty() ? 0 : settings.rotations);
         in.hole_counts.push_back(static_cast<int>(group.rings.size()) - 1);
         for (size_t h = 1; h < group.rings.size(); h++)
             in.hole_sizes.push_back(append_open(group.rings[h], first, in.hole_xy));
@@ -308,8 +308,30 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     options.exactFit = 1;                       // parts that fill the sheet exactly are placed
     options.workLimit = work;
     options.thinOutlines = 1;                   // circles and free curves are searched with fewer points, never smaller
+    if (wide && engine_own.nfp_options) {
+        const NfpOptions made = options;
+        options = *engine_own.nfp_options;
+        options.structSize = made.structSize;
+        options.extendedSearch = made.extendedSearch || options.extendedSearch;
+        options.blocks = options.blocks ? made.blocks : 0;
+        options.workLimit = 0;
+    }
     options.startOrder = attempt.parts;
     NfpParams params = nfp_params(settings, attempt.seed, run.enlarged);
+    if (wide && engine_own.nfp) {
+        params = *engine_own.nfp;
+        params.seed = attempt.seed;
+        params.spacing = params.sheetSpacing = 0;
+        params.maxSheets = 0;
+        // With exact outlines the tolerance only drops points closer than 1 % of it to a line. That is a fixed length, too much
+        // for parts drawn in metres.
+        if (params.exactNfp)
+            for (int g : run.order) {
+                const Box box = box_of(groups[g].rings[0]);
+                params.curveTolerance = std::min(params.curveTolerance, 1e-3 * std::hypot(box.hi.x - box.lo.x, box.hi.y - box.lo.y));
+            }
+        params.curveTolerance *= run.enlarged;
+    }
     params.timeBudgetSecs = std::max(0.0, seconds);      // 0: the generations alone end the search
     std::vector<double> tx(n), ty(n), angle(n);
     std::vector<int> sheet(n, -1), part(n, -1);
@@ -320,6 +342,7 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
         if (!copy) nfp_cancel_reset();
         live_run = run;
         live_batch = batch;
+        live_after = !wide;
         running = true;
     }
     struct Finish {
@@ -382,7 +405,9 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
         if (out > 0 || on <= needed) break;
         const int rest = EXACT_FIT_WORK - static_cast<int>((nest::NfpWorker::Work - begun) / 1000);
         const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
-        if (seconds > 0 && (rest < EXACT_FIT_WORK / 20 || nfp_clock_ended() || spent.count() >= seconds)) break;
+        const bool late = seconds > 0 && spent.count() >= seconds;
+        clock_ended = clock_ended || late;
+        if (late || (seconds > 0 && (rest < EXACT_FIT_WORK / 20 || nfp_clock_ended()))) break;
         std::set<int> offered;
         double room = -parts_area;
         for (const Instance& i : other) if (offered.insert(i.sheet).second) room += net_area(sheets[own[i.sheet]]);
@@ -457,30 +482,38 @@ bool NestJob::progress(int& batch, int& attempt, long long& generation, double& 
     attempt = live_attempt;
     // nfp_nest_ex clears the cancel flag when it starts, which can swallow a stop that came just before.
     if (stop_requested && (running || !beside.empty())) nfp_cancel();
+    if (solving && counts_rounds && (!running || live_after)) {
+        generation = rounds_before + (poll_rounds ? poll_rounds() : 0);
+        return true;
+    }
+    generation = rounds_before;
     if (!running) return false;
     generation = nfp_progress();
     fitness = nfp_fitness();
     return true;
 }
 
-int NestJob::live(int max_out, int* out_groups, on_placement* at) {
-    std::lock_guard<std::mutex> lock(live_mutex);
-    if (!running && searched.empty()) return 0;
-    const int n = running ? live_run.instance_count : 0;
+std::vector<Instance> NestJob::nfp_layout() const {
+    const int n = live_run.instance_count;
     std::vector<double> tx(n), ty(n), angle(n);
     std::vector<int> sheet(n, -1), part(n, -1);
     int sheets_used = 0;
     std::vector<Instance> shown;
-    if (!running) shown = searched;
-    else if (nfp_poll_layout(n, tx.data(), ty.data(), angle.data(), sheet.data(), part.data(), &sheets_used) > 0)
+    if (nfp_poll_layout(n, tx.data(), ty.data(), angle.data(), sheet.data(), part.data(), &sheets_used) > 0)
         shown = read_nfp(live_run, tx, ty, angle, sheet, part);
     // of a further attempt only what is better, and the other batches as they are so far
     if (live_batch < static_cast<int>(kept.size()) && (shown.empty() || !better(value(live_batch, shown), kept[live_batch].value)))
         shown = kept[live_batch].parts;
     for (int b = 0; b < static_cast<int>(kept.size()); b++)
         if (b != live_batch) shown.insert(shown.end(), kept[b].parts.begin(), kept[b].parts.end());
+    return shown;
+}
+
+int NestJob::live(int max_out, int* out_groups, on_placement* at) {
+    std::lock_guard<std::mutex> lock(live_mutex);
+    if (!running && !solving) return 0;
     int count = 0;
-    for (const Instance& i : shown) {
+    for (const Instance& i : layout_now()) {
         if (i.sheet < 0) continue;
         if (count < max_out) { out_groups[count] = i.group; at[count] = i.at; }
         count++;
@@ -637,19 +670,28 @@ void NestJob::park_left_out() {
 // The engines count angles in single precision. A part with a limit gets the multiple of its step that is meant.
 std::vector<Instance> NestJob::exact_result() const {
     std::vector<Instance> all = instances;
-    for (Instance& i : all) {
-        const int n = groups[i.group].rotations;
-        if (n < 1 || i.sheet < 0) continue;
-        const on_placement& m = i.at;
-        const Point3& first = groups[i.group].rings[0][0];
-        const bool mirrored = m.m00 * m.m11 - m.m01 * m.m10 < 0.0;
-        const double angle = mirrored ? std::atan2(-m.m10, -m.m00) : std::atan2(m.m10, m.m00);
-        const double meant = std::round(angle * n / (2.0 * PI)) * 2.0 * PI / n, off = std::fabs(meant - angle);
-        if (off > 1e-13 && off < 1e-5)
-            i.at = turn_about_first(first, meant, mirrored, m.m00 * first.x + m.m01 * first.y + m.tx,
-                                    m.m10 * first.x + m.m11 * first.y + m.ty, first.z + m.tz);
-    }
+    for (Instance& i : all) i = exact(i);
     return all;
+}
+
+Instance NestJob::exact(Instance i) const {
+    const int n = groups[i.group].rotations;
+    if (i.sheet < 0 || (n < 1 && allowed_angles.empty())) return i;
+    const on_placement& m = i.at;
+    const Point3& first = groups[i.group].rings[0][0];
+    const bool mirrored = m.m00 * m.m11 - m.m01 * m.m10 < 0.0;
+    const double angle = mirrored ? std::atan2(-m.m10, -m.m00) : std::atan2(m.m10, m.m00);
+    double meant = std::round(angle * n / (2.0 * PI)) * 2.0 * PI / std::max(1, n);
+    if (n < 1)
+        for (size_t k = 0; k < allowed_angles.size(); k++) {
+            const double near = angle - std::remainder(angle - allowed_angles[k], 2.0 * PI);
+            if (k == 0 || std::fabs(near - angle) < std::fabs(meant - angle)) meant = near;
+        }
+    const double off = std::fabs(meant - angle);
+    if (off > 1e-13 && off < 1e-5)
+        i.at = turn_about_first(first, meant, mirrored, m.m00 * first.x + m.m01 * first.y + m.tx,
+                                m.m10 * first.x + m.m11 * first.y + m.ty, first.z + m.tz);
+    return i;
 }
 
 // ---- constructive engine -----------------------------------------------------------------------------
@@ -969,6 +1011,7 @@ void NestJob::build_constructive(int batch, const std::vector<int>& on, const st
         // An empty list leaves the choice of the even steps to the engine.
         a.angle_starts.push_back(static_cast<int>(a.angles.size()));
         if (group.rotations > 0) for (int k = 0; k < group.rotations; k++) a.angles.push_back(2 * PI * k / group.rotations);
+        else if (!allowed_angles.empty()) a.angles.insert(a.angles.end(), allowed_angles.begin(), allowed_angles.end());
         else if (steps == 1) a.angles.push_back(0.0);
         else if (settings.extra_angles)
             for (double angle : tilted_angles(local[0], steps, width, height)) a.angles.push_back(angle);
@@ -1059,6 +1102,7 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         if (i.sheet >= 0 && i.sheet < static_cast<int>(used.size())) copies[k] = tidy_copy(i, corner[i.sheet]);
         else copies[k].group = i.group;
         copies[k].batch = groups[i.group].batch;
+        if (copies[k].sheet < 0 && !allowed_angles.empty() && groups[i.group].rotations <= 0) copies[k].angle = allowed_angles[0];    // turned from there
     }
     const std::vector<TidyCopy> before = copies;
     TidySettings with_stop = settings;

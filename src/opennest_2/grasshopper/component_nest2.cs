@@ -198,7 +198,7 @@ namespace opennest_2
                     int batch = nest != null ? nest.CurrentBatch + 1 : 1;
                     this.Message = _cancelled
                         ? ("stopping…  batch " + batch + "/" + _batchCount)
-                        : ("batch " + batch + "/" + _batchCount + "   gen " + g + " / " + _totalGenerations + "   (ESC = stop)");
+                        : ("batch " + batch + "/" + _batchCount + "   " + (nest != null && nest.SearchingSheets ? "fewer sheets" : "gen " + g + " / " + _totalGenerations) + "   (ESC = stop)");
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                     {
                         try
@@ -218,7 +218,7 @@ namespace opennest_2
                     double fit = nest != null ? nest.CurrentFitness : 0.0;
                     this.Message = _cancelled
                         ? ("stopping…  gen " + gen)
-                        : ("gen " + gen + " / " + _totalGenerations + "   fit " + fit.ToString("F3") + "   (ESC = stop)");
+                        : ((nest != null && nest.SearchingSheets ? "fewer sheets" : "gen " + gen + " / " + _totalGenerations) + "   fit " + fit.ToString("F3") + "   (ESC = stop)");
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                     {
                         try
@@ -527,6 +527,8 @@ namespace opennest_2
                     _pendingNest.ExactNfp = exactNfp;
                     _pendingNest.UseHoles = useHoles;
                     _pendingNest.InputOrder = inputOrder;
+                    _pendingNest.AnySheetOrder = OptChoiceIndex("any_sheet_order", 0) != 0;
+                    _pendingNest.FewerSheets = OptChoiceIndex("fewer_sheets", 1) != 0;
                 }
                 catch (Exception ex)
                 {
@@ -873,6 +875,8 @@ namespace opennest_2
             var toks = BuildOptionStrings();
             toks.Add("batch " + OptChoiceIndex("batch", 1));
             toks.Add("input_order " + OptChoiceIndex("input_order", 0));
+            toks.Add("any_sheet_order " + OptChoiceIndex("any_sheet_order", 0));
+            toks.Add("fewer_sheets " + OptChoiceIndex("fewer_sheets", 1));
             _pendingSig = SigOfTrees(DA, it, toks);
             _pendingIter = it;
             return _pendingSig != _solvedSig;

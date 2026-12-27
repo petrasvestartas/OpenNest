@@ -18,7 +18,7 @@ internal static class NestingRuns
         {
             Layout(solver, "plain", n => { }),
             Layout(solver, "spacing", n => { n.Spacing = 4; n.Margin = 6; }),
-            Layout(solver, "free", n => { n.Rotations = 0; n.Spacing = 2; }),
+            Layout(solver, "quarter turns", n => { n.Rotations = 4; n.Spacing = 2; }),
             Layout(solver, "no holes", n => n.UseHoles = false),
             Layout(solver, "as needed", n => n.Spacing = 3, counted: false),
         }).Concat(new[] { Solver.NoFitPolygon, Solver.Constructive }.SelectMany(solver => new[]

@@ -19,7 +19,7 @@ internal static class SheetMarginTest
         => Math.Abs(ring.BoundingBox.Max.X - ring.BoundingBox.Min.X - w) < 1e-3 && Math.Abs(ring.BoundingBox.Max.Y - ring.BoundingBox.Min.Y - h) < 1e-3;
 
     // The offset of the core, with sharp corners. In Rhino its own curve offset is tried first.
-    private static Polyline CoreOffset(Polyline ring, double distance, bool inwards)
+    internal static Polyline CoreOffset(Polyline ring, double distance, bool inwards)
     {
         double[] xy = ring.Take(ring.Count - 1).SelectMany(p => new[] { p.X, p.Y }).ToArray();
         double[] made = OpenNestCore.CoreNative.Buffer<double>(2 * xy.Length + 64, 2, (max, room) =>

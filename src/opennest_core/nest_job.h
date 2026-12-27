@@ -12,6 +12,10 @@
 #include "sheet_groups.h"
 #include "tidy_layout.h"
 
+struct NfpParams;       // capi/nfp_nest_capi.h
+struct NfpOptions;
+struct NpParams;        // nest_physics_capi.h
+
 // One nesting task: sheets and part groups as the interface gives them, in world coordinates, and the
 // placements that come back. The job turns them into the arrays each engine wants and turns the engine's
 // placements into world transforms. A group is one part outline (outer ring first, then holes) with a number of
@@ -80,6 +84,16 @@ struct SearchInput {
     // With rows the copies of further batches go below all sheets, one row per batch, and only sheets with parts are listed.
     bool rows = false;
     std::vector<Kept> kept;            // of the attempts before, per batch
+    std::vector<double> allowed_angles;    // radians, of the groups without their own number; empty = even steps
+
+    // The settings of an engine itself, for a caller that offers all of them: used by the next solve() in place of those made from
+    // on_nest_options. Spacing, sheets, scale and the angles of single parts still come from the job. They must outlive the solve.
+    struct EngineSettings {
+        const NfpParams* nfp = nullptr;
+        const NfpOptions* nfp_options = nullptr;
+        const NpParams* collision = nullptr;
+        const NcParams* constructive = nullptr;
+    } engine_own;
 
     std::vector<int> sheets_of_batch(int batch) const;
     Point3 batch_move(int batch) const;
@@ -91,6 +105,8 @@ class NestJob : private SearchInput {
 public:
     using SearchInput::rows;
     using SearchInput::batch_move;
+    using SearchInput::engine_own;
+    using SearchInput::EngineSettings;
     NestJob() = default;
     void add_sheet(SheetEntry sheet);
     void add_group(GroupEntry group);
@@ -107,10 +123,15 @@ public:
     bool drawn() const { return !drawn_sheets.empty() || !drawn_parts.empty(); }
     struct DrawnResult { std::vector<Instance> parts; std::vector<SheetEntry> sheets; };    // sheet of a part: its place in `sheets`
     DrawnResult drawn_result() const;
+    // The best layout so far while solve() runs, from another thread: the copies that have a sheet, numbered as in drawn_sheets.
+    std::vector<Instance> live_drawn();
     std::vector<int> problems;                            // of the sheets as given, see sheet_problem
     struct Message { int code, number, count; std::string text; };
     std::vector<Message> messages;                        // of the last solve()
-    bool clock_ended = false;                             // the clock ended the search for parts left over, not the work
+    std::atomic<int> stage{0};                            // ON_STAGE_... of solve(), 0 = it does not run
+    int tidied = 0;                                       // copies the finish of the last solve() moved; NFP does it in the engine: 0
+    bool clock_ended = false;                             // the clock ended a search after the solve, not the work
+    bool time_given = false;                              // by the user, for the last solve()
 
     // Several attempts, see plan_attempts. seconds > 0: they all end after that time.
     int  solve_nfp(const on_nfp_settings& settings, bool any_sheet_order = false, double seconds = 0.0);
@@ -166,6 +187,10 @@ private:
     void solve_once(const on_nest_options& options);
     void use_drawn(const on_nest_options& options);       // makes sheets and groups of the drawn ones
     void tell();                                          // writes the messages
+    std::vector<Instance> nfp_layout() const;             // the best one of the NFP solve that runs, live_mutex locked
+    std::vector<Instance> layout_now();                   // of all batches so far, live_mutex locked
+    void show(std::vector<Instance> parts);               // for live_drawn: the layout of this batch now
+    Instance exact(Instance placed) const;                // with the angle that is meant, see exact_result
     // The search of solve_few_parts for these options; false when they leave no room for it, or no batch has few parts.
     bool few_parts_settings(const on_nest_options& options, FewPartsSettings& settings) const;
     void finish(const on_nest_options& options, int rotations);     // the tidy finish
@@ -215,21 +240,33 @@ private:
     double best_fitness = 0.0;
 
     std::atomic<bool> stop_requested{false};
-    std::mutex live_mutex;             // guards the seven below, and kept
+    std::mutex live_mutex;             // guards all below, and kept, sheets and groups while they are made
     void (*cancel_engine)() = nullptr; // of the Collision or Constructive solve that runs
     bool running = false;              // the NFP engine
+    bool live_after = false;           // it runs after another engine
     int live_batch = 0, live_attempt = 0;
     NfpRun live_run;
     std::vector<Instance> searched;    // the layout that fewer_sheets() starts from
     Attempt attempt;                   // the one that runs
     std::vector<std::unique_ptr<NestJob>> beside;      // the attempts that run at the same time
     const bool copy = false;           // this is one of them
+    std::function<std::vector<Instance>()> poll_engine;    // the layout Collision or Constructive has now, empty = none
+    long long (*poll_rounds)() = nullptr;                  // of Collision while it runs
+    long long rounds_before = 0;                           // of the batches that are done
+    bool solving = false, counts_rounds = false;           // solve() runs, and with another engine than NFP
+    std::vector<Instance> live_before, live_parts;         // of the batches that are done, of this one
 
     // While it lives, stop() cancels this engine, and never the solve of another job.
     struct Running {
-        Running(NestJob& of, void (*cancel)()) : job(of) { set(cancel); }
-        ~Running() { set(nullptr); }
-        void set(void (*cancel)()) { std::lock_guard<std::mutex> lock(job.live_mutex); job.cancel_engine = cancel; }
+        Running(NestJob& of, void (*cancel)(), std::function<std::vector<Instance>()> poll, long long (*rounds)() = nullptr)
+            : job(of) { set(cancel, std::move(poll), rounds); }
+        ~Running() { set(nullptr, nullptr, nullptr); }
+        void set(void (*cancel)(), std::function<std::vector<Instance>()> poll, long long (*rounds)()) {
+            std::lock_guard<std::mutex> lock(job.live_mutex);
+            job.cancel_engine = cancel;
+            job.poll_engine = std::move(poll);
+            job.poll_rounds = rounds;
+        }
         NestJob& job;
     };
 

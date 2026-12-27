@@ -32,13 +32,18 @@ namespace opennest_2
             // After the font on purpose: Nest Options binds its saved inputs by index, so new rows go at the END.
             // Read by key (not part of BuildOptionStrings), like batch.
             Order(),
+            NestOption.Choice("any_sheet_order", "Any Sheet Order", new[] { "Off", "On" }, new[] { "0", "1" }, 0, "On: the sheets may be used in any order; the largest ones first are tried as well. Off: the sheets are filled in the given order. No effect with an Input Order."),
+            FewerSheets(),
         };
+
+        private static NestOption FewerSheets()
+            => NestOption.Choice("fewer_sheets", "Fewer Sheets", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "On: for equal sheets that hold up to about 13 parts each, a search after the solve tries which parts share a sheet, edge against edge. It takes about 30 seconds more, at most 90. It turns parts to any angle, but Rotations 1 and 2 and the Rotations of the Geometry component stay limits. No effect with an Input Order.");
 
         private static NestOption Order()
             => NestOption.Choice("input_order", "Input Order", PartOrders.Names, new[] { "0", "1", "2" }, 0, PartOrders.Info + "\nWith Batch ON the order holds within each batch.");
 
         // OpenNestCollision (physics / penetration-depth solver, nest_physics.dll). ORDER IS LOAD-BEARING:
-        // Nest Options binds its saved inputs by index. NpRun reads the rows by key; the font row must stay LAST.
+        // Nest Options binds its saved inputs by index. NpRun reads the rows by key; append new rows at the END.
         public static List<NestOption> Collision() => new List<NestOption>
         {
             NestOption.Number("num_of_rotations", "Rotations", 3600, 1, 3600, 0, "Number of start angles; parts end at any angle. 1 = parts are not turned."),
@@ -50,6 +55,7 @@ namespace opennest_2
             NestOption.Choice("fit", "Fit", new[] { "One sheet (max fill)", "All parts (fewest sheets)", "All parts (global bin pack)", "All parts (group & fill)" }, new[] { "1", "0", "2", "3" }, 1, "One sheet = fill a SINGLE sheet as full as possible; parts that don't fit are placed OUTSIDE. All parts = use as many sheets as needed so nothing is left off (fills sheet 1, then spills to the next). Global bin pack = all parts, optimising every sheet together to use fewer sheets (equal-size sheets; otherwise behaves like All parts). Group & fill = all parts: decides which large parts share a sheet first (tested groups + exact cover), then packs every sheet as one joint pack with the long and small parts, re-offers leftovers, seats small parts in holes and compacts the last sheet to a clean offcut; works with mixed sheet sizes, sheet holes and irregular sheets; slower (runs several packs on 4 threads, and the global bin pack as a fallback)."),
             NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together. ON (default): each Geometry data-tree BRANCH is a batch with its own sheets (geometry branch 0 uses sheet branch 0, branch 1 uses sheet branch 1, ...; if there are fewer sheet branches, further batches get copies of the last one, placed to the right, or below for parts by thickness). To use only the sheets you have, give every batch its own branch of Sheets. One geometry branch -> one combined nest. OFF: nest everything together (fewest sheets)."),
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
+            FewerSheets(),        // after the font on purpose, as in OpenNest2
         };
 
         // OpenNestConstructive (part by part, nest_constructive). Read by key; append new rows at the END.
@@ -66,6 +72,7 @@ namespace opennest_2
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name (no spaces) + text size. Size above 0 = at the top right corner; below 0 = in the largest free circle of the sheet; 0 = no number."),
             // After the font on purpose, as in OpenNest2.
             Order(),
+            FewerSheets(),
         };
 
         // Value of a number row, and the number a choice row stands for.

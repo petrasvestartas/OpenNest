@@ -69,6 +69,8 @@ void load_collision() {
         find(library, "np_nest", table.np_nest);
         find(library, "np_cancel", table.np_cancel);
         find(library, "np_last_quality", table.np_last_quality);
+        find(library, "np_poll_layout", table.np_poll_layout);
+        find(library, "np_progress", table.np_progress);
     }
 }
 void load_constructive() {
@@ -76,6 +78,7 @@ void load_constructive() {
         find(library, "nc_solve", table.nc_solve);
         find(library, "nc_cancel", table.nc_cancel);
         find(library, "nc_last_error", table.nc_last_error);
+        find(library, "nc_poll", table.nc_poll);
     }
 }
 
@@ -111,6 +114,9 @@ void set_engines(const on_engines& given) {
     take(given.nc_solve, table.nc_solve);
     take(given.nc_cancel, table.nc_cancel);
     take(given.nc_last_error, table.nc_last_error);
+    take(given.np_poll_layout, table.np_poll_layout);
+    take(given.np_progress, table.np_progress);
+    take(given.nc_poll, table.nc_poll);
 }
 
 } // namespace on_core

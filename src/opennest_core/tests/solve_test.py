@@ -25,7 +25,8 @@ failed = 0
 class Options(C.Structure):
     _fields_ = [("struct_size", C.c_int), *((n, C.c_int) for n in INTS), *((n, C.c_double) for n in ("seconds", "spacing", "margin")),
                 ("attempts", C.c_int), ("sheet_order", C.c_int), ("time_limit", C.c_double),
-                ("fewer_sheets", C.c_int), ("reserved", C.c_int)]
+                ("fewer_sheets", C.c_int), ("reserved", C.c_int),
+                *((n, C.c_int) for n in ("max_sheets", "edge_angles", "strip", "angle_count")), ("angles", C.POINTER(C.c_double)), ("start_angles", C.c_int)]
 
 
 class Message(C.Structure):
@@ -213,6 +214,24 @@ def drawn(lib):
         inside = all(0 <= p[2] < len(sheets) and distance(box(p[3]), box(sheets[p[2]][0][0])) < -100 for p in placed)
         check(f"{name}: batches of drawn parts have their own sheets", left == 0 and [len(u) for u in used] == [2] * 3 and len(set_of(used)) == 6 and apart > 0 and inside, (left, used, apart, inside))
 
+        # every part keeps the margin of the sheet of its own batch, whichever attempt is the best
+        off = []
+        for seed in range(1, 7):
+            job = Job(lib)
+            job.drawn_sheet(rectangle(640, 440))
+            for batch in range(3):
+                for p in quarters(10 * seed + batch, 4, 4):
+                    job.drawn_part(p, batch=batch)
+            left = job.solve(options(lib, solver, margin=15, spacing=4, seed=seed, fewer_sheets=0))
+            placed, sheets, _ = job.drawn_result()
+            batch_on = {}
+            for p in placed:
+                s, q = box(sheets[p[2]][0][0]), box(p[3])
+                far = max(s[0] + 15 - q[0], s[1] + 15 - q[1], q[2] - s[2] + 15, q[3] - s[3] + 15)
+                if left or p[2] < 0 or far > 1e-3 or batch_on.setdefault(p[2], p[0] // 16) != p[0] // 16:
+                    off.append((seed, p[:3], round(far, 3)))
+        check(f"{name}: batches with a margin, every part on a sheet of its batch", not off, off[:3])
+
     job = Job(lib)
     job.drawn_sheet(rectangle(30, 30))
     job.drawn_part(rectangle(5, 5))
@@ -222,6 +241,78 @@ def drawn(lib):
     check("an outline of two points is refused", job.drawn_part([(0, 0), (1, 0), (0, 0)]) == ERR_INPUT)
 
 
+def turned(points):
+    """Direction of the first edge in degrees, 0 to 360."""
+    (x0, y0), (x1, y1) = points[:2]
+    return round(math.degrees(math.atan2(y1 - y0, x1 - x0)), 3) % 360
+
+
+def since_22(lib):
+    triangle = [(0, 0), (120, 0), (30, 70), (0, 0)]
+    for solver, name in enumerate(NAMES):
+        job = Job(lib)
+        job.drawn_sheet(rectangle(10, 10), copies=1)
+        job.drawn_sheet(rectangle(300, 200, 100), copies=3)
+        job.drawn_part(rectangle(200, 150), copies=3)
+        left = job.solve(options(lib, solver, max_sheets=2, margin=5))
+        used = sorted({p[2] for p in job.drawn_result()[0]})
+        check(f"{name}: at most two of the sheets that can be used", left == 1 and used == [-1, 1, 2], (left, used, job.error()))
+
+    def angles_of(changed, number=0, solver=2):
+        job = Job(lib)
+        job.drawn_sheet(rectangle(700, 500))
+        job.drawn_part(triangle, copies=12, rotations=number)
+        left = job.solve(options(lib, solver, **changed))
+        check(f"{NAMES[solver]}, {sorted(changed)}, own number {number}: all are placed", left == 0, (left, job.error()))
+        return {turned(p[3]) for p in job.drawn_result()[0]}
+
+    few = (C.c_double * 3)(0, 37, 180)
+    found = angles_of({"angles": few, "angle_count": 3})
+    check("Constructive: only the angles of the list", found <= {0, 37, 180}, found)
+    found = angles_of({"angles": few, "angle_count": 3}, 4)
+    check("Constructive: a part with its own number keeps it", found <= {0, 90, 180, 270}, found)
+    edges = {round(q + e, 3) % 360 for q in range(0, 360, 90) for e in (0, turned(triangle[1:]), turned(triangle[2:]))}
+    edges |= {round(-e + q, 3) % 360 for q in range(0, 360, 90) for e in (turned(triangle[1:]), turned(triangle[2:]))}
+    for solver in (0, 2):
+        found = angles_of({"edge_angles": 1, "rotations": 4, "tidy": 0}, solver=solver)
+        check(f"{NAMES[solver]}: quarter turns and the directions of the edges", all(min(abs(f - e) for e in edges | {360}) < 0.01 for f in found), found - edges)
+
+    # the search which parts share a sheet: with edge angles steps are no limit, half turns and the number of a part are
+    for solver in (0, 2):
+        for steps, number, free in ((4, 0, True), (2, 0, False), (4, 4, False)):
+            job = Job(lib)
+            job.drawn_sheet(rectangle(600, 400), copies=12)
+            for p in quarters(1, 4, 0):
+                job.drawn_part(p, rotations=number)
+            left = job.solve(options(lib, solver, rotations=steps, edge_angles=1, attempts=1))
+            layout = job.drawn_result()[0]
+            used = len({p[2] for p in layout if p[2] >= 0})
+            allowed = number or steps
+            exact = all(abs(t * allowed / 360 - round(t * allowed / 360)) < 1e-5 for t in (
+                math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]) - math.atan2(d[1] - c[1], d[0] - c[0])) for part, _, _, (a, b, *_) in layout for c, d, *_ in job.parts[part]))
+            check(f"{NAMES[solver]}, edge angles, rotations {steps}, own number {number}: {used} sheets", left == 0 and (used <= 5 if free else exact or number == 0), (left, used, exact))
+
+    for strip in (1, 2):
+        job = Job(lib)
+        job.drawn_sheet(rectangle(*((3000, 200) if strip == 1 else (200, 3000))), copies=1)
+        job.drawn_part(rectangle(90, 60), copies=12)
+        left = job.solve(options(lib, 2, strip=strip, rotations=4))
+        length = max(box(p[3])[strip + 1] for p in job.drawn_result()[0])
+        check(f"Constructive: a strip, length in {'xy'[strip - 1]}", left == 0 and length < 420, (left, length, job.error()))
+    job = small(lib)
+    # a second is not enough for the search for exact rows, whatever the computer
+    for solver in (1, 2):
+        job = Job(lib)
+        job.drawn_sheet(rectangle(400, 300), copies=1)
+        for i in range(30):
+            wave = [((20 + i) * (1 + 0.3 * math.sin(3 * t + i)), t) for t in (math.pi * k / 20 for k in range(40))]
+            job.drawn_part([(r * math.cos(t), r * math.sin(t)) for r, t in wave + wave[:1]], copies=6)
+        limit = {"time_limit": 1} if solver == 1 else {"seconds": 1, "restarts": 0}
+        job.solve(options(lib, solver, exact_fit=1, rounds=100, **limit))
+        said = [m[3] for m in job.drawn_result()[2] if m[0] == 4]
+        check(f"{NAMES[solver]}: a typed time ends the search after the solve, and a message says so", len(said) == 1 and "time given" in said[0], said)
+
+    check("a list of angles that is not there is refused", job.solve(options(lib, 2, angle_count=2)) == ERR_INPUT, job.error())
 def quarters(seed, sheets, steps):
     """Four convex parts of every full sheet of 600 x 400, turned: by any angle or in steps."""
     r, parts = random.Random(seed), []
@@ -388,6 +479,7 @@ def main():
                 check(f"{name}: a stop {'before the solve' if wait is None else 'in the solve'} ends it soon", code >= 0 and took < 20, f"{took:.1f} s, {code}")
 
         drawn(lib)
+        since_22(lib)
         few_parts(lib)
         one_sheet_less(lib)
         empty = Job(lib)

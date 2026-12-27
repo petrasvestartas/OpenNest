@@ -28,16 +28,16 @@ namespace OpenNestCore
     // Solve blocks; Stop may come from another thread. Every solver runs one nest at a time in a process.
     public sealed class Nesting
     {
-        private const int CORE_VERSION = 21;       // the first on_core_version with everything used here
+        private const int CORE_VERSION = 23;       // the first on_core_version with everything used here
 
         // Distance between parts.
         public double Spacing;
         // Distance to the edge and the holes of the sheet. -1 = as Spacing. A sheet that is too small for it
         // is not used, see NestingResult.NotUsed.
         public double Margin = -1;
-        // Steps of a full turn a part may take: 4 = quarter turns, 1 = not turned. 0 = the solver decides, and with Collision
-        // parts end at any angle. -1 = 4 steps, and 0 with Collision. AddPart can set another number for a part.
-        public int Rotations = -1;
+        // 0 = any angle the solver finds. Above 0 a limit, in steps of a full turn: 4 = quarter turns, 2 = along the grain, 1 = not
+        // turned. A part that fits at none of the given steps is left out. AddPart can set another number for a part.
+        public int Rotations = 0;
         // Loose: the parts in the order they were added, gaps on earlier sheets may still be filled. Strict: no part goes back
         // to an earlier sheet. Not with Collision.
         public PartOrder Order = PartOrder.Off;
@@ -56,6 +56,7 @@ namespace OpenNestCore
         public bool ExactFit = true;
         // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 30 seconds more, at most about 90.
         // Within Seconds of Constructive, when set, and within TimeLimit; below 5 seconds the solver gets all of it.
+        // It turns parts to any angle when Rotations is 0, and gains most then.
         public bool FewerSheets = true;
 
         // The other options of the Grasshopper components, with the same meaning.
@@ -70,6 +71,10 @@ namespace OpenNestCore
         public double TimeLimit = 0;
         // NoFitPolygon: the sheets may be used in any order, so the largest first are tried as well. Off: in the order they were added.
         public bool AnySheetOrder = false;
+        // At most so many sheets, the first ones that can be used. 0 = all.
+        public int MaxSheets = 0;
+        // NoFitPolygon, Constructive: parts also turn to the directions of their own edges.
+        public bool EdgeAngles = false;
         // Collision: runs with different seeds, the densest is kept; inscribed circles per part, 0 = 48; last step that moves parts
         // together: 0 off, 1 down and left, 2 in several directions.
         public int Starts = 1, Poles = 0, Compact = 1;
@@ -81,6 +86,10 @@ namespace OpenNestCore
         // Constructive: 0 = until Seconds are over. Above 0 = so many constructions per thread and no time limit: with one thread
         // the same Seed then gives the same layout.
         public int Restarts = 0;
+        // Constructive: the only angles of the parts, in degrees, in place of Rotations. A part with its own number keeps that.
+        public double[] Angles;
+        // Constructive: one long sheet of which only the used length counts, 1 = in x, 2 = in y, 0 = off.
+        public int Strip = 0;
 
         internal sealed class Shape { public double[][] Rings; public int Copies, Rotations; }
         private readonly List<Shape> _parts = new List<Shape>();
@@ -127,6 +136,7 @@ namespace OpenNestCore
                 using (CoreNative.JobHandle job = CoreNative.on_nest_create())
                 {
                     lock (_running) _job = job;
+                    GCHandle angles = GCHandle.Alloc(Angles ?? new double[0], GCHandleType.Pinned);
                     try
                     {
                         foreach (Shape s in _sheets)
@@ -142,19 +152,25 @@ namespace OpenNestCore
                             starts = Starts, poles = Poles, compact = Compact, fit = Fit, threads = Threads, mirror = Mirror ? 1 : 0,
                             layout_search = LayoutSearch ? 1 : 0, restarts = Restarts, seconds = Seconds, spacing = Spacing, margin = Margin,
                             attempts = Attempts, sheet_order = AnySheetOrder ? 1 : 0, time_limit = TimeLimit,
-                            fewer_sheets = FewerSheets ? 1 : 0
+                            fewer_sheets = FewerSheets ? 1 : 0,
+                            max_sheets = MaxSheets, edge_angles = EdgeAngles ? 1 : 0, strip = Strip,
+                            angle_count = Angles == null ? 0 : Angles.Length, angles = angles.AddrOfPinnedObject()
                         };
                         Require(job, CoreNative.on_nest_solve(job, ref options));
                         return Read(job);
                     }
-                    finally { lock (_running) _job = null; }
+                    finally
+                    {
+                        angles.Free();
+                        lock (_running) _job = null;
+                    }
                 }
             }
             finally { gate.Release(); }
         }
 
         // .NET also looks in places the core does not know; the core finds a library that is loaded.
-        private static void LoadEngine(Solver solver)
+        internal static void LoadEngine(Solver solver)
         {
             try
             {

@@ -26,8 +26,14 @@ namespace nest_lib
         // Loose parts of the finished layout are put where they touch most; sheets and used length stay.
         public bool Tidy = true;
 
-        // Independent solves with seeds counting up from the seed option; the tightest one is kept.
-        public int Tries = 0;            // 0 = 3, and 1 for more than 1000 copies
+        // The largest sheets first are tried as well; false = the sheets are filled in the given order.
+        public bool AnySheetOrder = false;
+        // Few parts per sheet: after the solve, search which parts share a sheet.
+        public bool FewerSheets = true;
+        // Parts without their own limit may end at any angle, in place of the rotations of the parameters.
+        public bool AnyAngle = false;
+        // Independent solves from different orders of the parts; the best one is kept. 0 = 3, and 1 for more than 1000 copies
+        public int Tries = 0;
 
         // Output, per group of boundary_sorted and copy.
         // Only sheets that hold parts; output_polygon_sheet_ids refers to this list.
@@ -40,6 +46,7 @@ namespace nest_lib
         // Live state, written while static_solver runs on a background thread. LiveBorders is swapped as a whole,
         // never changed in place, so the UI thread can draw it at any time. It is a new list only for a new layout.
         public volatile int CurrentGeneration = 0;
+        public volatile bool SearchingSheets = false;    // the search of FewerSheets runs, after the generations
         public volatile int CurrentTry = 0;      // from 0
         public volatile int CurrentBatch = 0;    // from 0
         public double CurrentFitness = 0.0;
@@ -129,6 +136,7 @@ namespace nest_lib
             nest_rhino_lib.nest_geo geo = geometry;
             _settings.generations = _iterations;
             _settings.attempts = Tries;
+            _settings.sheet_order = AnySheetOrder ? 1 : 0;
             _settings.all_rotations = TryAllRotations;
             _settings.exact_nfp = ExactNfp;
             _settings.use_holes = UseHoles;
@@ -136,27 +144,56 @@ namespace nest_lib
             _settings.tidy = Tidy && InputOrder == 0 ? 3 : 0;     // the finish and the pairs before the search
 
             var shown = new List<PlacedCopy>();
-            Task<int> solve = Task.Run(() => _job.SolveNfp(_settings));
+            // OpenNest1 has settings of its own; every other nest is the complete solve that all interfaces share.
+            bool whole = Tries == 0 && ExactNfp == 1 && _settings.spacing == 0 && LiveSheets.Count > 0 && _copies > 0;
+            Task<int> solve = Task.Run(() => whole ? _job.Solve(Options()) : _job.SolveNfp(_settings));
             while (Task.WaitAny(new Task[] { solve }, 80) < 0)
             {
                 int batch, attempt;
                 long generation;
                 double fitness;
-                if (!_job.Progress(out batch, out attempt, out generation, out fitness)) continue;
-                CurrentBatch = batch;
-                CurrentTry = attempt;
-                CurrentGeneration = (int)generation;
-                CurrentFitness = fitness;
+                SearchingSheets = whole && _job.FewerSheets;
+                if (_job.Progress(out batch, out attempt, out generation, out fitness))
+                {
+                    CurrentBatch = batch;
+                    CurrentTry = attempt;
+                    CurrentGeneration = (int)generation;
+                    CurrentFitness = fitness;
+                }
+                else if (!SearchingSheets) continue;
                 List<PlacedCopy> placed = _job.Live(_copies);
                 if (placed.Count == 0 || NestJob.SameLayout(placed, shown)) continue;
                 _liveBorders = Outlines(geo, placed);
                 shown = placed;
             }
-            BatchesSolved = solve.GetAwaiter().GetResult();
+            int answer = solve.GetAwaiter().GetResult();
+            SearchingSheets = false;
+            int batches = 1;
+            if (_groupBatch != null) foreach (int b in _groupBatch) batches = Math.Max(batches, b + 1);
+            BatchesSolved = !whole ? answer : _stop ? Math.Min(batches, CurrentBatch + 1) : batches;
             CurrentGeneration = Math.Max(1, _iterations);
             CurrentFitness = _job.Fitness;
             ReadResult(geo);
             geometry.xforms = output_transforms;
+        }
+
+        private CoreNative.NestOptions Options()
+        {
+            CoreNative.NestOptions options = NestJob.Options(Solver.NoFitPolygon);
+            options.rotations = AnyAngle ? 0 : Math.Max(1, _settings.rotations);
+            options.placement = _settings.placement;
+            options.seed = _settings.seed;
+            options.mutation = _settings.mutation;
+            options.population = _settings.population;
+            options.generations = _iterations;
+            options.all_rotations = TryAllRotations;
+            options.use_holes = UseHoles;
+            options.order = InputOrder;
+            options.sheet_order = AnySheetOrder ? 1 : 0;
+            options.fewer_sheets = FewerSheets ? 1 : 0;
+            options.tidy = Tidy ? 1 : 0;
+            options.edge_angles = 1;
+            return options;
         }
 
         private void ReadResult(nest_rhino_lib.nest_geo geo)

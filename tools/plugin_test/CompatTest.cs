@@ -58,7 +58,15 @@ internal static class CompatTest
     public static bool List(string file)
     {
         List<string> now = Now();
-        var gone = File.ReadAllLines(file).Except(now).ToList();
+        // a member that moved to a base class is found there by its callers
+        string Base(string line)
+        {
+            string[] m = line.StartsWith("MEMBER ") ? line.Substring(7).Split(new[] { " :: " }, 2, StringSplitOptions.None) : null;
+            Type parent = m == null ? null : Plugin.GetType(m[0])?.BaseType;
+            return parent?.Assembly == Plugin && !m[1].StartsWith("Constructor ") ? "MEMBER " + parent + " :: " + m[1] : null;
+        }
+        bool Known(string line) => line != null && (now.Contains(line) || Known(Base(line)));
+        var gone = File.ReadAllLines(file).Where(l => !Known(l)).ToList();
         foreach (string line in gone) Console.WriteLine("  gone or changed: " + line);
         return gone.Count == 0;
     }

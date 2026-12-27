@@ -72,6 +72,7 @@ nfp_nest: int on_nest_place_mirrored(on_nest* job, int batch, const double* tx, 
 nfp_nest: int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const double* ty, const double* angle, const int* sheet, const int* mirrored, int sheets_used)
 nfp_nest: int on_nest_options_default(int solver, on_nest_options* options)
 nfp_nest: int on_nest_solve(on_nest* job, const on_nest_options* options)
+nfp_nest: int on_nest_stage(on_nest* job, int* tidied)
 nfp_nest: int on_nest_verdict(on_nest* job, int* overlaps, int* demoted)
 nfp_nest: int on_nest_add_sheet_drawn(on_nest* job, int set, int ring_count, const int* ring_sizes, const double* xyz, int copies)
 nfp_nest: int on_nest_add_part_drawn(on_nest* job, int batch, int ring_count, const int* ring_sizes, const double* xyz, int copies, int rotations, int rank)
@@ -223,6 +224,7 @@ struct on_nfp_settings: int tidy
 struct on_nfp_settings: double spacing
 struct on_nfp_settings: double curve_tolerance
 struct on_nfp_settings: double rotation_limit
+struct on_nfp_settings: int sheet_order
 struct on_flat: int part_count
 struct on_flat: int sheet_count
 struct on_flat: const int* part_sizes
@@ -295,6 +297,12 @@ struct on_nest_options: int sheet_order
 struct on_nest_options: double time_limit
 struct on_nest_options: int fewer_sheets
 struct on_nest_options: int reserved
+struct on_nest_options: int max_sheets
+struct on_nest_options: int edge_angles
+struct on_nest_options: int strip
+struct on_nest_options: int angle_count
+struct on_nest_options: const double* angles
+struct on_nest_options: int start_angles
 struct on_message: int struct_size
 struct on_message: int code
 struct on_message: int number
@@ -308,6 +316,9 @@ struct on_engines: void* np_last_quality
 struct on_engines: void* nc_solve
 struct on_engines: void* nc_cancel
 struct on_engines: void* nc_last_error
+struct on_engines: void* np_poll_layout
+struct on_engines: void* np_progress
+struct on_engines: void* nc_poll
 struct on_cut_report: double length_before
 struct on_cut_report: double length_after
 struct on_cut_report: double sheet_edge

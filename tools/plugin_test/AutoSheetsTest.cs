@@ -60,7 +60,7 @@ internal static class AutoSheetsTest
         List<List<Transform>> moves; List<List<int>> ids;
         if (solver == NFP)
         {
-            var nest = new rhino_example(sheets, geo, batch, new List<double> { 4, 0, 1, 0, 1, 0.1, 10, 10, 0 }, 1) { InputOrder = (int)order };
+            var nest = new rhino_example(sheets, geo, batch, new List<double> { 4, 0, 1, 0, 1, 0.1, 10, 10, 0 }, 1) { InputOrder = (int)order, FewerSheets = false };
             nest.static_solver(ref geo);
             result.Sheets = nest.output_sheets; result.Counted = nest.SheetsCounted; moves = nest.output_transforms; ids = nest.output_polygon_sheet_ids;
         }
@@ -69,6 +69,7 @@ internal static class AutoSheetsTest
             SheetRun run;
             if (solver == COLLISION) { var c = new NpRun(); c.SetParameters(new List<double> { 4, 1, 1 }, 300); run = c; }
             else { var c = new NcRun(); c.SetParameters(1, 4, 1, 1, true, false, false, true, order); run = c; }
+            run.FewerSheets = false;
             run.Setup(sheets, geo, batch, Math.Max(1, batches));
             run.Solve();
             run.Assemble();
@@ -211,6 +212,10 @@ internal static class AutoSheetsTest
         Check("batches with the same sheet", double.NaN, () => Each(Auto(All(Sheet(0, 0, 100, 100)), Gap(5)), Auto(All(Sheet(0, 0, 100, 100)), Gap(5))), Two);
         Check("batches below each other stay in their rows", double.NaN, () => Each(Auto(All(Sheet(0, 0, 100, 100)), Gap(5)), Auto(All(Sheet(0, -200, 100, 100)), Gap(5))), Two,
             r => r.Sheets.All(s => s[0].BoundingBox.Min.Y == 0 || s[0].BoundingBox.Min.Y == -200) && r.Sheets.Count == 14 && r.Sheets.Max(s => s[0].BoundingBox.Max.X) == 730);
+        nest_sheets.offset_ring = SheetMarginTest.CoreOffset;
+        nest_sheets Smaller(nest_sheets sheets) { sheets.offset_sheet_boundary(8); return sheets; }
+        Check("batches with a margin, one set of sheets each", double.NaN, () => Each(Smaller(Auto(All(Sheet(0, 0, 100, 100)), Gap(5))), Smaller(Auto(All(Sheet(0, 0, 100, 100)), Gap(5)))), Two);
+        Check("batches with a margin that share one sheet", double.NaN, () => One(Smaller(Auto(All(Sheet(0, 0, 100, 100)), Gap(5)))), Two, r => r.Sheets.Count == 14);
         Check("batches that share one sheet", double.NaN, () => One(Auto(All(Sheet(0, 0, 100, 100)), Gap(5))), Two, r => r.Sheets.Count == 14);
         return ok;
     }

@@ -44,7 +44,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 22; }
+ON_API int on_core_version(void) { return 23; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -384,11 +384,19 @@ ON_API int on_nest_add_group(on_nest* job, int batch, int ring_count, const int*
     });
 }
 
+constexpr size_t FIRST_NFP_SETTINGS = offsetof(on_nfp_settings, sheet_order);      // the struct up to version 22
+static on_nfp_settings complete(const on_nfp_settings* settings) {
+    if (!settings || settings->struct_size < static_cast<int>(FIRST_NFP_SETTINGS))
+        throw std::invalid_argument("on_nfp_settings.struct_size is not set.");
+    on_nfp_settings s{};
+    std::memcpy(&s, settings, std::min(sizeof s, static_cast<size_t>(settings->struct_size)));
+    return s;
+}
+
 ON_API int on_nest_solve_nfp(on_nest* job, const on_nfp_settings* settings) {
     return guarded(job, [&] {
-        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_nfp_settings)))
-            throw std::invalid_argument("on_nfp_settings.struct_size is not set.");
-        return job->solve_nfp(*settings);
+        const on_nfp_settings s = complete(settings);
+        return job->solve_nfp(s, s.sheet_order != 0);
     });
 }
 
@@ -477,9 +485,7 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
 
 ON_API int on_nest_exact_fit(on_nest* job, int batch, const on_nfp_settings* settings, double seconds) {
     return guarded(job, [&] {
-        if (!settings || settings->struct_size < static_cast<int>(sizeof(on_nfp_settings)))
-            throw std::invalid_argument("on_nfp_settings.struct_size is not set.");
-        return job->exact_fit(batch, *settings, seconds) ? 1 : 0;
+        return job->exact_fit(batch, complete(settings), seconds) ? 1 : 0;
     });
 }
 
@@ -558,6 +564,13 @@ ON_API int on_nest_solve(on_nest* job, const on_nest_options* options) {
     });
 }
 
+ON_API int on_nest_stage(on_nest* job, int* tidied) {
+    if (!job) return 0;
+    const int stage = job->stage;
+    if (tidied) *tidied = stage ? 0 : job->tidied;
+    return stage;
+}
+
 ON_API int on_nest_verdict(on_nest* job, int* overlaps, int* demoted) {
     if (!job) return ON_ERR_INPUT;
     if (overlaps) *overlaps = job->verdict.overlaps;
@@ -616,8 +629,10 @@ ON_API int on_nest_message(on_nest* job, int i, on_message* out) {
 }
 
 ON_API int on_set_engines(const on_engines* engines) {
-    if (!engines || engines->struct_size < static_cast<int>(sizeof(on_engines))) return ON_ERR_INPUT;
-    set_engines(*engines);
+    if (!engines || engines->struct_size < static_cast<int>(offsetof(on_engines, np_poll_layout))) return ON_ERR_INPUT;
+    on_engines given{};
+    std::memcpy(&given, engines, std::min(sizeof(given), static_cast<size_t>(engines->struct_size)));
+    set_engines(given);
     return 0;
 }
 
@@ -627,7 +642,9 @@ ON_API double on_sheet_distance(double spacing, double margin) { return sheet_di
 ON_API int on_tidy_fill(int input_order, int free_sheets) { return tidy_fill(input_order, free_sheets != 0); }
 ON_API int on_exact_fit_settings(int rotations, int seed, int use_holes, int input_order, on_nfp_settings* out) {
     if (!out) return ON_ERR_INPUT;
-    *out = exact_fit_settings(rotations, seed, use_holes != 0, input_order);
+    on_nfp_settings s = exact_fit_settings(rotations, seed, use_holes != 0, input_order);
+    s.struct_size = static_cast<int>(FIRST_NFP_SETTINGS);      // no more is written: the caller may be older
+    std::memcpy(static_cast<void*>(out), &s, FIRST_NFP_SETTINGS);
     return 0;
 }
 ON_API double on_exact_fit_seconds(double solver_seconds) { return exact_fit_seconds(solver_seconds); }

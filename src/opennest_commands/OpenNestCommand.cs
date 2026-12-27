@@ -36,7 +36,7 @@ namespace opennest_commands
         static double s_margin = -1;       // to the sheet edge, all engines; below 0 = the same as Spacing
         static double s_width = 0, s_height = 0;   // of a sheet by size; 0 = not asked yet
         static bool s_labels = false;      // name or number on every part
-        static bool s_nfpAllRot = true;
+        static bool s_nfpAllRot = true, s_nfpAnyOrder = false, s_fewerSheets = true;
         static int s_order = 0;            // opennest_2.PartOrder; NFP and Constructive
         static bool s_rest = false;        // what is left of every sheet, to be kept
         const string RestLayer = "opennest_rest";
@@ -239,6 +239,9 @@ namespace opennest_commands
                 nfp = new nest_lib.rhino_example(new List<nest_sheets> { sheetsLocal }, geoLocal, groupBatch, p, s_nfpIter, ranks);
                 nfp.TryAllRotations = s_nfpAllRot ? 1 : 0; nfp.UseHoles = s_nfpHoles; nfp.ExactNfp = 1;
                 nfp.InputOrder = s_order;
+                nfp.AnySheetOrder = s_nfpAnyOrder;
+                nfp.FewerSheets = s_fewerSheets;
+                nfp.AnyAngle = !limited;
             }
             else
             {
@@ -257,6 +260,8 @@ namespace opennest_commands
                                       (opennest_2.PartOrder)s_order);
                     run = con;
                 }
+                run.FewerSheets = s_fewerSheets;
+                run.AnyAngle = !limited && (s_engine == COLLISION || s_conExtraAngles);
                 try { run.Setup(new List<nest_sheets> { sheetsLocal }, geoLocal, groupBatch, batchCount, ranks); }
                 catch (Exception ex)
                 {
@@ -283,7 +288,7 @@ namespace opennest_commands
             {
                 while (!task.IsCompleted)
                 {
-                    string msg = $"OpenNest [{engineName}] " + (nfp != null ? $"gen {SafeGen(nfp)}/{s_nfpIter}" : run.ProgressText());
+                    string msg = $"OpenNest [{engineName}] " + (nfp != null ? nfp.SearchingSheets ? "fewer sheets" : $"gen {SafeGen(nfp)}/{s_nfpIter}" : run.ProgressText());
                     RhinoApp.SetCommandPrompt(msg + (stopped ? "   stopping…" : "   (ESC stops and keeps the best layout)"));
                     // Rhino sees ESC only in its own message loop, not in the one of Eto.
                     if (Rhino.Runtime.HostUtils.RunningOnOSX) try { Eto.Forms.Application.Instance?.RunIteration(); } catch { }
@@ -719,6 +724,8 @@ namespace opennest_commands
                 var oiMut = new OptionInteger(s_nfpMut, 0, 100);
                 var oiPop = new OptionInteger(s_nfpPop, 1, 100000);
                 var otAllRot = new OptionToggle(s_nfpAllRot, "No", "Yes");
+                var otAnyOrder = new OptionToggle(s_nfpAnyOrder, "No", "Yes");
+                var otFewer = new OptionToggle(s_fewerSheets, "No", "Yes");
                 var oiStarts = new OptionInteger(s_colStarts, 1, 64);
                 var otLabels = new OptionToggle(s_labels, "Off", "On");
                 var otLaser = new OptionToggle(s_laser, "Off", "On");
@@ -744,6 +751,7 @@ namespace opennest_commands
                     go.AddOptionInteger("Population", ref oiPop);
                     go.AddOptionToggle("AllRotations", ref otAllRot);
                     oOrder = go.AddOptionList("InputOrder", opennest_2.PartOrders.Names, s_order);
+                    go.AddOptionToggle("AnySheetOrder", ref otAnyOrder);
                     oHoles = go.AddOptionList("ElementHoles", new[] { "Off", "Fill" }, s_nfpHoles);
                 }
                 else if (eng == CONSTRUCTIVE)
@@ -774,6 +782,7 @@ namespace opennest_commands
                     oFit = go.AddOptionList("Fit", Fits, s_colFit);
                 }
 
+                go.AddOptionToggle("FewerSheets", ref otFewer);
                 go.AddOptionToggle("Labels", ref otLabels);
                 go.AddOptionToggle("Rest", ref otRest);
                 go.AddOptionToggle("LaserLayers", ref otLaser);
@@ -782,6 +791,7 @@ namespace opennest_commands
 
                 var res = go.GetMultiple(1, 0);
                 s_margin = odMargin.CurrentValue;
+                s_fewerSheets = otFewer.CurrentValue;
                 if (otLabels.CurrentValue && !s_labels) RhinoApp.WriteLine(LabelsHelp);
                 s_labels = otLabels.CurrentValue;
                 if (otRest.CurrentValue && !s_rest) RhinoApp.WriteLine(RestHelp);
@@ -794,6 +804,7 @@ namespace opennest_commands
                 {
                     s_nfpRot = oiRot.CurrentValue; s_nfpSeed = oiSeed.CurrentValue; s_nfpIter = oiIter.CurrentValue;
                     s_spacing = odSpacing.CurrentValue; s_nfpMut = oiMut.CurrentValue; s_nfpPop = oiPop.CurrentValue; s_nfpAllRot = otAllRot.CurrentValue;
+                    s_nfpAnyOrder = otAnyOrder.CurrentValue;
                 }
                 else if (eng == CONSTRUCTIVE)
                 {
