@@ -19,12 +19,13 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 // Work beside the edge pairs, in their unit of about 3 ns. Without it a search in which nearly every try fails would hardly end.
-constexpr double ROUND_WORK = 200;       // a round, per part and sheet: the lists
-constexpr double TRY_WORK = 40;          // a place beside a part that is looked at for the first time, or a list of them found again
+constexpr double ROUND_WORK = 50;        // a round, per part and sheet: the lists
+constexpr double TRY_WORK = 40;          // a place beside a part that is looked at for the first time
+constexpr double FOUND_WORK = 10;        // a list of such places found again
 constexpr double POINT_WORK = 50;        // a point of an outline in the last check of a sheet
 
 // Without less waiting for this share of the work the search ends. On about 100 jobs up to 0.63 passed before a sheet was saved.
-constexpr double IDLE_WORK = 2.0 / 3;
+constexpr double IDLE_WORK = 2.0 / 3;     // the same with many parts, so hopeless jobs do not get the larger limit
 // At the fewest sheets by area only the rest of the last sheet can get larger: a tenth of the limits for that.
 constexpr double REST_SEARCH = 0.07;     // for fewer parts that wait
 constexpr double REST_STRIP = 0.03;      // for their narrow strip
@@ -541,7 +542,7 @@ private:
             if (state.left[g] <= 0 || parts_[g].area > sheet_area_ - state.area + eps_ * size_) continue;
             const auto list = places(by, static_cast<int>(g), half);
             work += static_cast<double>(list->size());
-            extra += TRY_WORK;
+            extra += FOUND_WORK;
             for (const Place& l : *list) {
                 Pose p = l.pose;
                 bool ok = true;
@@ -664,7 +665,7 @@ public:
                 }
                 drop(now); top = now; idle = 0; found = filler_.all_work();
             }
-            if (filler_.out() || filler_.all_work() - found > IDLE_WORK * filler_.most_work()) break;
+            if (filler_.out() || filler_.all_work() - found > IDLE_WORK * std::min(filler_.most_work(), GROUP_WORK)) break;
             rounds_ = rounds + 1;
             filler_.extra += ROUND_WORK * static_cast<double>(now.sheets.size() + all.pool.size());
             Layout next = change(now);
@@ -817,8 +818,10 @@ std::vector<Pose> narrow_strip(const std::vector<TidyGroup>& groups, const std::
 } // namespace
 
 GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidySheet& sheet, std::vector<TidyCopy>& copies,
-                               const GroupSearchSettings& settings) {
+                               const GroupSearchSettings& given_settings) {
     GroupSearchReport report;
+    GroupSearchSettings settings = given_settings;
+    if (settings.work <= 0) settings.work = GROUP_WORK * std::clamp(static_cast<double>(copies.size()) / WORK_PARTS, 1.0, 2.0);
     int last = -1, count = 0;
     for (const TidyCopy& c : copies) { if (c.sheet >= 0 && c.mirrored) return report; last = std::max(last, c.sheet); }
     Filler filler(groups, sheet, settings);

@@ -14,7 +14,8 @@ namespace on_core {
 // after that time. It adds what it did to `work`.
 using SheetFill = std::function<std::vector<TidyCopy>(const std::vector<int>& pool, int seed, double seconds, double& work)>;
 
-constexpr double GROUP_WORK = 6e9;
+constexpr double GROUP_WORK = 6e9;        // up to WORK_PARTS parts; with more it grows with them, at most to twice as much
+constexpr double WORK_PARTS = 60;
 constexpr double SOLVER_SHARE = 0.25;    // of a time limit, for the solve before the search
 // Below this time limit, in seconds, the solve gets all of it: a quarter is then too short for a good start, and the search
 // does not make up for it. Measured on 5 jobs with 1, 2, 4, 6 and 10 seconds.
@@ -22,7 +23,7 @@ constexpr double WHOLE_SOLVE = 5;
 inline double solver_seconds(double limit) { return limit < WHOLE_SOLVE ? limit : SOLVER_SHARE * limit; }
 
 struct GroupSearchSettings {
-    double work = 0;         // the end of the search: geometry work, about the number of edge pairs looked at; 0 = GROUP_WORK
+    double work = 0;         // the end of the search: geometry work, about the number of edge pairs looked at; 0 = by GROUP_WORK
     double seconds = 0;      // > 0: the end by the clock, when that comes first; only then the computer decides about the layout
     int seed = 1;
     SheetFill other;         // asked beside the filler below; the one that places more area is taken
