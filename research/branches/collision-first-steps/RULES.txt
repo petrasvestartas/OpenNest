@@ -1,0 +1,11 @@
+Fixed 2026-12-27 before any result.
+Question: are coarse first steps (NP_EXPL_STEP0) a gain of Collision today?
+Base: collision-first-steps 3b6695cb (ce07d93f + eba71f86). One thread per solve, limits of work only, processor time measured.
+Variants: step 0.01, 0.02, 0.04; in all passes (S) or only in a pass that starts without a layout (F); iterations x 1, and x f where f brings
+the processor time to at most +5 % (f from the processor times alone, in steps of 0.05, before its density is looked at).
+Stage 1, choice: 24 development jobs + 9 few-parts jobs (never held, never few_held), seeds 1-3, iterations 500 1000 2000 4000, engine with finish
+(gh_solvers: Collision, exact fit, tidy). Per number of iterations one variant is chosen: the best mean gain among those with time <= +5 %.
+Stage 2, development jobs through the whole on_nest_solve (all defaults), the chosen variant.
+Stage 3, once: the 44 jobs of the Automatic measurement, engine and whole solve. (4 public outlines there were in the old log E12: also given without.)
+Adopted for a number of iterations if, in stage 3: mean paired gain >= +0.3 points, 95 % interval (bootstrap over jobs, seeds averaged) above 0,
+processor time <= +5 % (sum over jobs), no job with more sheets or more parts left out in the median of its seeds, all layouts valid.

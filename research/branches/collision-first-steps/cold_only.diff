@@ -1,0 +1,48 @@
+--- a/src/nest_physics_cpp/solver/driver.hpp
++++ b/src/nest_physics_cpp/solver/driver.hpp
+@@ -345,6 +345,7 @@
+         cfg.cmpr_cfg.separator_config.n_workers = nw;
+         Rng rng(seed + (uint64_t)pass);
+         const StripSolution* init = have ? &best : warm_init; // warm-restart: deepen the best basin
++        g_cold_start = init == nullptr;
+         StripSolution sol = optimize(inst, rng, listener, term, cfg.expl_cfg, cfg.cmpr_cfg, init);
+         if (g_expl_trace) std::fprintf(stderr, "[TRACE] run_strip pass %d/%d -> width %.3f (best %.3f) limit %.1f round=%llu\n",
+                                        pass + 1, n_passes, sol.strip_width(), have ? best.strip_width() : sol.strip_width(),
+--- a/src/nest_physics_cpp/solver/optimizer.hpp
++++ b/src/nest_physics_cpp/solver/optimizer.hpp
+@@ -3,6 +3,7 @@
+ // of the N workers from the shared master state, picking the best by weighted loss. The
+ // algorithm (N independent attempts -> best-of) is preserved; only the parallelism is dropped.
+ #pragma once
++#include <cstdlib>
+ #include "config.hpp"
+ #include "evaluator.hpp"
+ #include "sampler.hpp"
+@@ -35,6 +36,7 @@
+ // NP_EXPL_STRIKES / NP_EXPL_NOIMPR: strike_limit / iter_no_imprv_limit of the strip-exploration separator
+ // (run_strip, fit 0/1). 0 => the defaults (3 / 200), byte-identical.
+ inline usize g_expl_strikes = 0, g_expl_noimpr = 0;
++inline thread_local bool g_cold_start = true;
+ inline f32 g_expl_step0 = 0.0f;   // research prototype, see exploration_phase
+ // Width of the sheet when the area of all parts fits it, else 0 (set by run_strip): as long as the strip is longer, the
+ // exploration shrinks it in coarse steps (exploration_phase), because the rounds are needed near the sheet width.
+@@ -614,7 +616,8 @@
+     // feasible layout, no perturbation) until it is back at the configured step; from then on the normal
+     // exploration runs. Dunnock (arXiv:2612.29492) cuts 4 % and halves down to 0.2 %; Umetani & Murakami
+     // (arXiv:2104.04525) shrink 2 % on success. sparrow's flat 0.1 % is tuned for 20-minute runs.
+-    const bool coarse_everywhere = g_expl_step0 > config.shrink_step;
++    static const bool cold_only = std::getenv("X_COLD") != nullptr;
++    const bool coarse_everywhere = g_expl_step0 > config.shrink_step && (!cold_only || g_cold_start);
+     bool coarse = coarse_everywhere || (g_coarse_above > 0.0f && current_width > g_coarse_above);
+     if (coarse) cur_step = coarse_everywhere ? g_expl_step0 : COARSE_STEP;
+     int halvings = 0;
+--- a/src/nest_physics_cpp/nest_physics_capi.cpp
++++ b/src/nest_physics_cpp/nest_physics_capi.cpp
+@@ -1181,6 +1181,7 @@
+         engine.part_surrogate_config = surrogate_config();
+ 
+         double budget = g_iter_mode ? (double)P.iter_budget : P.time_budget_secs;
++        if (const char* e = std::getenv("X_FACTOR")) if (g_iter_mode) budget = std::max(1.0, std::round(budget * std::atof(e)));
+         g_post_deadline = 0.0;
+         if (!g_iter_mode && g_time_budget_total && P.time_budget_secs > 0.0) {
+             // the user's time limit covers the passes after the nest as well: the search gets 90 % of it
