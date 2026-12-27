@@ -4,13 +4,16 @@
 //   3. its edges are tested against the edges of those obstacles.
 // The answer is used only when the full evaluation (evaluator.hpp) is certain to give the same bits, so the search takes
 // the same way (np_speed_equiv_test compares). Hence the margins far above the rounding of f32. It leaves to the full
-// evaluation: poses that touch within the margin, and poses with three or more collisions, whose sum depends on the order.
+// evaluation: poses that touch within the margin, and poses with three or more collisions, whose sum depends on the order. If
+// all of them are certain, only that order is asked for (AskOrder), and the quadtree search ends with the last one.
 #pragma once
 #include "overlap.hpp"
 #include "../geometry/scene.hpp"
 #include "../geometry/simd4.hpp"
 #include <algorithm>
+#include <array>
 #include <bit>
+#include <memory>
 #include <vector>
 
 namespace nest_physics {
@@ -20,7 +23,7 @@ struct Neighbours {
     static constexpr f32 SUM_ROUNDING = 1.00002f; // covers the rounding of a loss sum taken in another order
 
     enum class Contact { None, Certain, Unsure };
-    enum class Answer { TooBad, Loss, AskQuadtree };
+    enum class Answer { TooBad, Loss, AskOrder, AskQuadtree };
 
     struct Circles {
         f32 x[N_CIRCLES], y[N_CIRCLES], r[N_CIRCLES];
@@ -33,23 +36,35 @@ struct Neighbours {
         bool whole; // completely inside the quadtree: no collision with it is missed there
         int detail; // index into `details`, -1: the part was not near it yet
     };
-    // What the tests need of an obstacle, copied into flat arrays when the part first comes near it.
-    struct Detail {
+    // What the tests need of an obstacle alone, copied into flat arrays. Kept from part to part while the obstacle stays
+    // where it is: its shape is never changed, a moved part gets a new one.
+    struct Outline {
+        std::shared_ptr<const Polygon> shape;
+        f32 margin = 0.0f; // the edge_margin in the arrays
         bool has_circles = false;
         Circles c;
+        std::vector<f32> x0, y0, dx, dy, tol, x_min, x_max, y_min, y_max; // edges, a multiple of four
+        std::vector<f32> gx_min, gx_max, gy_min, gy_max; // box of each group of four edges, again a multiple of four
+    };
+    // What they need of the obstacle and the part together, made when the part first comes near it.
+    struct Detail {
+        const Outline* outline = nullptr;
+        bool has_circles = false;
         f32 term0[N_CIRCLES * N_CIRCLES], term2[N_CIRCLES * N_CIRCLES]; // see lower_bound
         f32 sure_d2[N_CIRCLES * N_CIRCLES]; // two circles certainly overlap below this squared distance
         f32 epsilon = 0.0f, scale = 0.0f;   // weighted loss = sqrt(sum over circles * pi + epsilon^2) * scale
         f32 far_circles = 0.0f;             // sum of the smaller radius over all other circle pairs
-        std::vector<f32> x0, y0, dx, dy, tol, x_min, x_max, y_min, y_max; // edges, a multiple of four
-        std::vector<f32> gx_min, gx_max, gy_min, gy_max; // box of each group of four edges, again a multiple of four
     };
-    // at_least: lower bound of the weighted loss if they collide
+    // The edges of the part in the pose that is asked for, in the order in which they are tried, a multiple of four.
+    struct PartEdges {
+        bool ready = false;
+        std::vector<f32> x0, y0, x1, y1;
+    };
     struct Near {
         usize i;
         Contact contact;
         f32 at_least;
-    };
+    }; // at_least: lower bound of the weighted loss if they collide
 
     const Layout* layout;
     const OverlapTracker* ct;
@@ -62,7 +77,9 @@ struct Neighbours {
     std::vector<f32> x_max_so_far; // largest box.x_max of obst[0..i]: where the scan can start
     std::vector<Detail> details;
     int n_details = 0;
+    std::vector<Outline> outlines; // by the slot of the obstacle key
     std::vector<Near> near;
+    PartEdges part_edges;
     ObstacleKey last_cut = NULL_KEY; // the obstacle that decided the last pose given up: asked first
 
     void begin(const Layout& l, const OverlapTracker& ct_, PartKey self_, ObstacleKey self_okey) {
@@ -72,6 +89,7 @@ struct Neighbours {
         obst.clear();
         x_max_so_far.clear();
         n_details = 0;
+        outlines.resize(std::max(outlines.size(), l.engine_ref().obstacles_map.slots.size()));
         last_cut = NULL_KEY;
         const CollisionEngine& engine = l.engine_ref();
         const Rect root = engine.bbox();
@@ -108,37 +126,28 @@ struct Neighbours {
         return true;
     }
 
-    const Detail& detail_of(Obst& ob, const Polygon& part) {
-        if (ob.detail >= 0) return details[(usize)ob.detail];
-        ob.detail = n_details++;
-        if (details.size() < (usize)n_details) details.emplace_back();
-        Detail& o = details[(usize)ob.detail];
-        const Polygon& shape = *ob.obstacle->shape;
-        const ObstacleRef& entity = ob.obstacle->entity;
-        const f32 weight =
-            entity.kind == ObstacleKind::PlacedPart ? ct->get_pair_weight(self, entity.pk) : ct->get_hole_weight(self);
-        Circles p;
-        o.has_circles = g_area_loss && take_circles(shape, o.c) && take_circles(part, p);
-        if (o.has_circles)
-            for (usize i = 0; i < N_CIRCLES; ++i)
-                for (usize j = 0; j < N_CIRCLES; ++j) {
-                    const usize k = i * N_CIRCLES + j;
-                    const f32 r = p.r[i] + o.c.r[j], smaller = min_f(p.r[i], o.c.r[j]);
-                    const f32 sure = 0.999f * r - box_margin;
-                    o.term0[k] = 0.4999f * r * smaller;
-                    o.term2[k] = 0.4999f * smaller / r;
-                    o.sure_d2[k] = sure > 0.0f ? sure * sure : 0.0f;
-                }
-        if (o.has_circles) {
-            const auto& pa = part.surrogate_ref().poles;
-            const auto& pb = shape.surrogate_ref().poles;
-            o.far_circles = 0.0f;
-            for (usize i = 0; i < pa.size(); ++i)
-                for (usize j = i < N_CIRCLES ? N_CIRCLES : 0; j < pb.size(); ++j)
-                    o.far_circles += min_f(pa[i].radius, pb[j].radius);
+    // Sum of the smaller radius over all pairs of circles except those of the N_CIRCLES largest on both sides.
+    static f32 sum_far_circles(const std::vector<Circle>& a, const std::vector<Circle>& b) {
+        std::array<f32, 131> rb{}; // zeros behind the last circle add nothing
+        const usize n = std::min<usize>(b.size(), 128);
+        for (usize j = 0; j < n; ++j) rb[j] = b[j].radius;
+        F4 sum = F4::of(0.0f);
+        for (usize i = 0; i < a.size(); ++i) {
+            const F4 ra = F4::of(a[i].radius);
+            for (usize j = i < N_CIRCLES ? N_CIRCLES : 0; j < n; j += 4) sum = sum + min(ra, F4::load(&rb[j]));
         }
-        o.epsilon = max_f(shape.diameter, part.diameter) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
-        o.scale = shape_size_penalty(shape, part) * weight;
+        f32 lane[4];
+        sum.store(lane);
+        return (lane[0] + lane[1]) + (lane[2] + lane[3]);
+    }
+
+    const Outline& outline_of(const Obst& ob) {
+        Outline& o = outlines[ob.okey.idx];
+        if (o.shape == ob.obstacle->shape && o.margin == edge_margin) return o;
+        o.shape = ob.obstacle->shape;
+        o.margin = edge_margin;
+        const Polygon& shape = *o.shape;
+        o.has_circles = take_circles(shape, o.c);
         const usize n = (shape.n_vertices() + 3) / 4 * 4; // filled up to a multiple of four with the last edge
         for (auto* v : {&o.x0, &o.y0, &o.dx, &o.dy, &o.tol, &o.x_min, &o.x_max, &o.y_min, &o.y_max}) v->resize(n);
         for (usize j = 0; j < n; ++j) {
@@ -165,18 +174,48 @@ struct Neighbours {
         return o;
     }
 
+    const Detail& detail_of(Obst& ob, const Polygon& part) {
+        if (ob.detail >= 0) return details[(usize)ob.detail];
+        ob.detail = n_details++;
+        if (details.size() < (usize)n_details) details.emplace_back();
+        Detail& o = details[(usize)ob.detail];
+        o.outline = &outline_of(ob);
+        const Circles& c = o.outline->c;
+        const Polygon& shape = *ob.obstacle->shape;
+        const ObstacleRef& entity = ob.obstacle->entity;
+        const f32 weight =
+            entity.kind == ObstacleKind::PlacedPart ? ct->get_pair_weight(self, entity.pk) : ct->get_hole_weight(self);
+        Circles p;
+        o.has_circles = g_area_loss && o.outline->has_circles && take_circles(part, p);
+        if (o.has_circles)
+            for (usize i = 0; i < N_CIRCLES; ++i)
+                for (usize j = 0; j < N_CIRCLES; ++j) {
+                    const usize k = i * N_CIRCLES + j;
+                    const f32 r = p.r[i] + c.r[j], smaller = min_f(p.r[i], c.r[j]);
+                    const f32 sure = 0.999f * r - box_margin;
+                    o.term0[k] = 0.4999f * r * smaller;
+                    o.term2[k] = 0.4999f * smaller / r;
+                    o.sure_d2[k] = sure > 0.0f ? sure * sure : 0.0f;
+                }
+        if (o.has_circles) o.far_circles = sum_far_circles(part.surrogate_ref().poles, shape.surrogate_ref().poles);
+        o.epsilon = max_f(shape.diameter, part.diameter) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
+        o.scale = shape_size_penalty(shape, part) * weight;
+        return o;
+    }
+
     // Lower bound of the weighted loss if the two collide, summed over pairs of circles.
     //   * Largest circles: the depth R - d is at least (R^2 - d^2) / 2R, which needs no root and no division per pair.
     //   * All others: at least epsilon^2 / (2 epsilon + d) times the smaller radius, with d = the diagonal of both boxes.
     // `certain`: two of the largest circles overlap by more than any rounding.
     f32 lower_bound(const Detail& o, const Circles& p, const Rect& part, const Rect& other, bool& certain) const {
+        const Circles& c = o.outline->c;
         F4 sum = F4::of(0.0f);
         Mask4 touching = Mask4::none();
         for (usize i = 0; i < N_CIRCLES; ++i) {
             const F4 px = F4::of(p.x[i]), py = F4::of(p.y[i]);
             for (usize j = 0; j < N_CIRCLES; j += 4) {
                 const usize k = i * N_CIRCLES + j;
-                const F4 dx = px - F4::load(&o.c.x[j]), dy = py - F4::load(&o.c.y[j]), d2 = dx * dx + dy * dy;
+                const F4 dx = px - F4::load(&c.x[j]), dy = py - F4::load(&c.y[j]), d2 = dx * dx + dy * dy;
                 sum = sum + max(F4::load(&o.term0[k]) - F4::load(&o.term2[k]) * d2, F4::of(0.0f));
                 touching = touching | (d2 < F4::load(&o.sure_d2[k]));
             }
@@ -191,43 +230,70 @@ struct Neighbours {
         return 0.9999f * std::sqrt((((lane[0] + lane[1]) + (lane[2] + lane[3])) + far) * PI_F + eps2) * o.scale;
     }
 
-    // Do the outlines cross? Certain: two edges cross with both ends beyond the margin. None: every pair of edges is
-    // apart by more than the margin.
-    Contact outlines_cross(const Polygon& part, const Detail& o, const Rect& reach,
-                           const std::vector<usize>& edge_order) const {
-        const F4 zero = F4::of(0.0f);
-        bool unsure = false;
-        for (usize k : edge_order) {
-            const Edge e = part.edge(k);
-            const f32 ex_min = e.x_min(), ex_max = e.x_max(), ey_min = e.y_min(), ey_max = e.y_max();
-            if ((ex_min > reach.x_max) | (ex_max < reach.x_min) | (ey_min > reach.y_max) | (ey_max < reach.y_min))
-                continue;
-            const F4 sx = F4::of(e.start.x), sy = F4::of(e.start.y), dx = F4::of(e.end.x - e.start.x),
-                     dy = F4::of(e.end.y - e.start.y);
-            const F4 tol_e = F4::of(edge_margin * e.length()), minus_tol_e = zero - tol_e;
-            const F4 px_min = F4::of(ex_min), px_max = F4::of(ex_max), py_min = F4::of(ey_min), py_max = F4::of(ey_max);
-            for (usize g = 0; g < o.gx_min.size(); g += 4)
-                for (int left = 15 ^ ((px_max < F4::load(&o.gx_min[g])) | (F4::load(&o.gx_max[g]) < px_min) |
-                                      (py_max < F4::load(&o.gy_min[g])) | (F4::load(&o.gy_max[g]) < py_min))
-                                         .bits();
-                     left; left &= left - 1) {
-                    const usize j = 4 * (g + (usize)std::countr_zero((unsigned)left));
-                    const F4 fx = F4::load(&o.dx[j]), fy = F4::load(&o.dy[j]), tol = F4::load(&o.tol[j]),
-                             minus_tol = zero - tol;
-                    const F4 ax = F4::load(&o.x0[j]) - sx, ay = F4::load(&o.y0[j]) - sy;
-                    // ends of the obstacle edge beside the part edge
-                    const F4 a = dx * ay - dy * ax, slope = dx * fy - dy * fx, b = a + slope;
-                    const F4 c = fy * ax - fx * ay, d = c - slope; // and the other way round
-                    const F4 ab_lo = min(a, b), ab_hi = max(a, b), cd_lo = min(c, d), cd_hi = max(c, d);
-                    const Mask4 cross = (ab_lo < minus_tol_e) & (tol_e < ab_hi) & (cd_lo < minus_tol) & (tol < cd_hi);
-                    if (cross.any()) return Contact::Certain;
-                    const Mask4 apart = (tol_e < ab_lo) | (ab_hi < minus_tol_e) | (tol < cd_lo) | (cd_hi < minus_tol) |
-                                        (px_max < F4::load(&o.x_min[j])) | (F4::load(&o.x_max[j]) < px_min) |
-                                        (py_max < F4::load(&o.y_min[j])) | (F4::load(&o.y_max[j]) < py_min);
-                    unsure = unsure | !apart.all();
-                }
+    void take_edges(const Polygon& part, const std::vector<usize>& edge_order) {
+        const usize n = (edge_order.size() + 3) / 4 * 4; // filled up with the last edge
+        for (auto* v : {&part_edges.x0, &part_edges.y0, &part_edges.x1, &part_edges.y1}) v->resize(n);
+        for (usize j = 0; j < n; ++j) {
+            const Edge e = part.edge(edge_order[std::min(j, edge_order.size() - 1)]);
+            part_edges.x0[j] = e.start.x;
+            part_edges.y0[j] = e.start.y;
+            part_edges.x1[j] = e.end.x;
+            part_edges.y1[j] = e.end.y;
         }
+        part_edges.ready = true;
+    }
+
+    // One edge of the part against the outline of an obstacle. Certain: it crosses an edge there with both ends beyond the
+    // margin. None: it is apart from every edge by more than the margin.
+    Contact edge_crosses(const Outline& o, const Edge& e) const {
+        const F4 zero = F4::of(0.0f);
+        const F4 sx = F4::of(e.start.x), sy = F4::of(e.start.y), dx = F4::of(e.end.x - e.start.x),
+                 dy = F4::of(e.end.y - e.start.y);
+        const F4 tol_e = F4::of(edge_margin * e.length()), minus_tol_e = zero - tol_e;
+        const F4 px_min = F4::of(e.x_min()), px_max = F4::of(e.x_max()), py_min = F4::of(e.y_min()),
+                 py_max = F4::of(e.y_max());
+        bool unsure = false;
+        for (usize g = 0; g < o.gx_min.size(); g += 4)
+            for (int left = 15 ^ ((px_max < F4::load(&o.gx_min[g])) | (F4::load(&o.gx_max[g]) < px_min) |
+                                  (py_max < F4::load(&o.gy_min[g])) | (F4::load(&o.gy_max[g]) < py_min))
+                                     .bits();
+                 left; left &= left - 1) {
+                const usize j = 4 * (g + (usize)std::countr_zero((unsigned)left));
+                const F4 fx = F4::load(&o.dx[j]), fy = F4::load(&o.dy[j]), tol = F4::load(&o.tol[j]),
+                         minus_tol = zero - tol;
+                const F4 ax = F4::load(&o.x0[j]) - sx, ay = F4::load(&o.y0[j]) - sy;
+                const F4 a = dx * ay - dy * ax, slope = dx * fy - dy * fx,
+                         b = a + slope;                        // ends of the obstacle edge beside the part edge
+                const F4 c = fy * ax - fx * ay, d = c - slope; // and the other way round
+                const F4 ab_lo = min(a, b), ab_hi = max(a, b), cd_lo = min(c, d), cd_hi = max(c, d);
+                const Mask4 cross = (ab_lo < minus_tol_e) & (tol_e < ab_hi) & (cd_lo < minus_tol) & (tol < cd_hi);
+                if (cross.any()) return Contact::Certain;
+                const Mask4 apart = (tol_e < ab_lo) | (ab_hi < minus_tol_e) | (tol < cd_lo) | (cd_hi < minus_tol) |
+                                    (px_max < F4::load(&o.x_min[j])) | (F4::load(&o.x_max[j]) < px_min) |
+                                    (py_max < F4::load(&o.y_min[j])) | (F4::load(&o.y_max[j]) < py_min);
+                unsure = unsure | !apart.all();
+            }
         return unsure ? Contact::Unsure : Contact::None;
+    }
+
+    // Do the outlines cross? `reach` is the box of the obstacle: edges of the part beside it are left out, four at a time.
+    Contact outlines_cross(const Outline& o, const Rect& reach) const {
+        const F4 x_min = F4::of(reach.x_min), x_max = F4::of(reach.x_max), y_min = F4::of(reach.y_min),
+                 y_max = F4::of(reach.y_max);
+        const PartEdges& p = part_edges;
+        Contact found = Contact::None;
+        for (usize i = 0; i < p.x0.size(); i += 4) {
+            const F4 x0 = F4::load(&p.x0[i]), y0 = F4::load(&p.y0[i]), x1 = F4::load(&p.x1[i]), y1 = F4::load(&p.y1[i]);
+            const Mask4 beside =
+                (x_max < min(x0, x1)) | (max(x0, x1) < x_min) | (y_max < min(y0, y1)) | (max(y0, y1) < y_min);
+            for (int left = 15 ^ beside.bits(); left; left &= left - 1) {
+                const usize k = i + (usize)std::countr_zero((unsigned)left);
+                const Contact contact = edge_crosses(o, Edge(Point(p.x0[k], p.y0[k]), Point(p.x1[k], p.y1[k])));
+                if (contact == Contact::Certain) return contact;
+                if (contact == Contact::Unsure) found = contact;
+            }
+        }
+        return found;
     }
 
     // Part against the container: Certain when it stands out over a side but not completely.
@@ -263,6 +329,7 @@ struct Neighbours {
                     f32& loss, usize& n_collisions) {
         const f32 bound = loss_bound * SUM_ROUNDING;
         find_near(part.bbox);
+        part_edges.ready = false;
         const Contact wall = container_contact(part.bbox);
 
         loss = 0.0f;
@@ -302,7 +369,8 @@ struct Neighbours {
         for (Near& q : near) { // outline against outline, then one inside the other
             if (q.contact == Contact::Certain) continue;
             const Obst& o = obst[q.i];
-            q.contact = o.whole ? outlines_cross(part, details[(usize)o.detail], o.box, edge_order) : Contact::Unsure;
+            if (!part_edges.ready) take_edges(part, edge_order);
+            q.contact = o.whole ? outlines_cross(*details[(usize)o.detail].outline, o.box) : Contact::Unsure;
             if (q.contact == Contact::None &&
                 layout->engine_ref().detect_containment_collision(part, *o.obstacle->shape, o.obstacle->entity))
                 q.contact = Contact::Certain;
@@ -329,11 +397,9 @@ struct Neighbours {
                 return Answer::TooBad;
             }
         }
-        if (unsure || n_collisions > 2) {
-            NP_COUNT(evals_tree);
-            return Answer::AskQuadtree;
-        }
-        return Answer::Loss;
+        if (!unsure && n_collisions <= 2) return Answer::Loss;
+        NP_COUNT(evals_tree);
+        return unsure ? Answer::AskQuadtree : Answer::AskOrder;
     }
 };
 

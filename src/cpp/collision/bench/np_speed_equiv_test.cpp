@@ -621,6 +621,11 @@ int main() {
                 ++n_kind[rank_of(slow.kind)];
                 n_from_boxes += evaluator.collector.detected.empty();
             }
+            // The part moves: Neighbours must not go on with its old outline when the next parts are asked for.
+            layout.remove_item(keys[m]);
+            const PartKey moved = layout.place_item(part, pose());
+            tracker.register_part_move(layout, keys[m], moved);
+            keys[m] = moved;
         }
     }
     std::printf("poses: %lld, %lld clear, %lld colliding, %lld given up; %lld decided without the quadtree\n", n_poses,

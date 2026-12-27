@@ -255,7 +255,7 @@ struct UniformBBoxSampler {
 };
 
 inline RigidTransform convert_sample_to_closest_feasible(RigidTransform dt, const Part& part) {
-    f32 fr;
+    f32 fr = 0.0f;
     switch (part.allowed_rotation.kind) {
         case RotationKind::None:
             fr = 0.0f;
@@ -390,7 +390,7 @@ struct CoordinateDescent {
         f32 sx = t_step_x, sy = t_step_y, sr = r_step;
         if (sx < t_step_limit && sy < t_step_limit && (sr < r_step_limit || !wiggle)) return std::nullopt;
         f32 tx = pos.tx, ty = pos.ty, r = pos.rotation;
-        std::array<std::array<f32, 3>, 2> tr;
+        std::array<std::array<f32, 3>, 2> tr{};
         switch (axis) {
             case CDAxis::Horizontal:
                 tr = {{{tx + sx, ty, r}, {tx - sx, ty, r}}};
