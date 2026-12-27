@@ -4,7 +4,10 @@
 
 [![Support me on Ko-fi](docs/assets/support.svg)](https://ko-fi.com/petrasvestartas)
 
-![Blocks of a shell, nested inside the outline of a rhino head](docs/assets/shell_to_rhino.png)
+| | |
+|---|---|
+| **OpenNest2**, [tangram.svg](examples/cpp_files/data/tangram.svg)<br><img src="docs/assets/readme/tangram.svg" alt="Seven pieces fill the square" width="420"> | **OpenNestConstructive**, [boxes.svg](examples/cpp_files/data/boxes.svg)<br><img src="docs/assets/readme/boxes.svg" alt="Twelve boxes fill three sheets" width="420"> |
+| **OpenNestCollision**, [brackets.dxf](examples/cpp_files/data/brackets.dxf)<br><img src="docs/assets/readme/brackets.svg" alt="Eleven parts beside the hole of the sheet" width="420"> | **OpenNest3D**, [blocks.stl](examples/cpp_files/data/blocks.stl), [turn the result](docs/assets/readme/blocks_packed.stl)<br><img src="docs/assets/readme/blocks.webp" alt="Twenty blocks in a box" width="420"> |
 
 **[Documentation and examples](https://petrasvestartas.github.io/OpenNest/)**
 
@@ -95,12 +98,7 @@ int main() {
 
 ## See that it works
 
-One small file for each solver. The answer is easy to check by eye: the two puzzles fill their sheets again, and the other parts lie clear of each other.
-
-| | |
-|---|---|
-| **OpenNest2**, [tangram.svg](examples/cpp_files/data/tangram.svg)<br><img src="docs/assets/readme/tangram.svg" alt="Seven pieces fill the square" width="420"> | **OpenNestConstructive**, [boxes.svg](examples/cpp_files/data/boxes.svg)<br><img src="docs/assets/readme/boxes.svg" alt="Twelve boxes fill three sheets" width="420"> |
-| **OpenNestCollision**, [brackets.dxf](examples/cpp_files/data/brackets.dxf)<br><img src="docs/assets/readme/brackets.svg" alt="Eleven parts beside the hole of the sheet" width="420"> | **OpenNest3D**, [blocks.stl](examples/cpp_files/data/blocks.stl), [turn the result](docs/assets/readme/blocks_packed.stl)<br><img src="docs/assets/readme/blocks.webp" alt="Twenty blocks in a box" width="420"> |
+One small file for each solver, with the results shown at the top. The answer is easy to check by eye: the two puzzles fill their sheets again, and the other parts lie clear of each other.
 
 ```sh
 build/files/bin/from_file examples/cpp_files/data/tangram.svg  --solver opennest2
