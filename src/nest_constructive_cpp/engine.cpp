@@ -732,15 +732,15 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                 if (iteration < 0) break;
                 iterations.fetch_add(1);
                 Findings findings{turns, iteration, publish, publish_prefix, {}};
-                const auto publish = [&](const State& state) { findings.add(state, false); };
-                const auto publish_prefix = [&](const State& state) { findings.add(state, true); };
-                Search search{problem, config, geometry, quantities, difficulty, requested, stop, publish,
+                const auto found = [&](const State& state) { findings.add(state, false); };
+                const auto found_prefix = [&](const State& state) { findings.add(state, true); };
+                Search search{problem, config, geometry, quantities, difficulty, requested, stop, found,
                     std::mt19937_64(static_cast<std::uint64_t>(config.seed) + 0x9e3779b97f4a7c15ULL * iteration), iteration, {}};
                 if (config.priority_feedback > 0) { std::lock_guard<std::mutex> lock(best_mutex); search.blame = blame; }
                 search.initialize_rank();
                 if (config.quick_start && iteration == 0) search.construct_quickly(show_quick);
                 if (config.rows && iteration == 0) search.construct_rows();
-                search.publish_prefix=publish_prefix;
+                search.publish_prefix=found_prefix;
                 State seed; seed.used.assign(quantities.size(), 0);
                 int first_sheet = 0;
                 bool rebuilt_worst = false;
@@ -812,8 +812,8 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                         const auto before=result.placed.size();
                         result=search.fill_sheet(std::move(result),last);
                         refill_added.fetch_add(static_cast<int>(result.placed.size()-before));
-                        publish(result);
-                        if(!stop())publish_prefix(result);
+                        found(result);
+                        if(!stop())found_prefix(result);
                     }
                 }
                 if (config.priority_feedback > 0 && !stop()) {
