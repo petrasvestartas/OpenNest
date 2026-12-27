@@ -156,10 +156,11 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
     if data.get("seed") is not None:
         common["seed"] = data["seed"]
     holes = data.get("use_holes", True)
+    free = {"rotations": 0}  # parts without their own number; collision has any angle as default
     if data["solver"] == "nfp":
         from compas_nest import opennest
 
-        return opennest(input_order=data["input_order"], use_holes=holes, **common)
+        return opennest(input_order=data["input_order"], use_holes=holes, **free, **common)
     if data["solver"] == "collision":
         from compas_nest import opennest_collision
 
@@ -168,7 +169,7 @@ def _solver(data: dict):  # noqa: ANN202 - one of three classes
 
     # as in Grasshopper; the first layout, with every part that fits, is there after a fraction of a second
     # restarts: with an order there is no layout search, and a small job shall not take the whole time
-    return opennest_constructive(workers=data["threads"], layout_search=True, restarts=4, input_order=data["input_order"], use_holes=holes, **common)
+    return opennest_constructive(workers=data["threads"], layout_search=True, restarts=4, input_order=data["input_order"], use_holes=holes, **free, **common)
 
 
 if __name__ == "__main__":

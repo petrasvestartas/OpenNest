@@ -27,6 +27,7 @@ Call `inspect_parts` first for a file: it shows the parts, the unit and broken o
 - `use_holes`: false keeps the holes of parts empty.
 - `seed`: another number gives another layout, for one more try with the same settings.
 - `time_limit`: 10 to 20 seconds for a first look, 60 to 300 for material that matters. Many parts with many points need more.
+  With equal sheets that hold up to about 13 parts each, most of it goes to a search which parts share a sheet (`rotations` 0 gains most).
 - Sheets: leave out `count` for as many as the parts need, or give the number in stock. The solver uses as few as it can and fills them in the
   order given. Put a leftover first, with `count` 1, to use it up.
 

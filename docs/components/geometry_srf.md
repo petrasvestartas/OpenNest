@@ -25,7 +25,7 @@ Prepares planar surfaces as parts. Holes come from the surface.
 
 ## Rotation limits per group
 
-One component per group, each with its own **Rotations**, joined by [Merge](merge.md). A limit wins over the **Rotations** option of the solver.
+One component per group, each with its own **Rotations**, joined by [Merge](merge.md). A limit wins over the **Rotations** option of the solver. A part that fits at none of the given steps is left out.
 
 --8<-- "player_rotation_per_part.html"
 

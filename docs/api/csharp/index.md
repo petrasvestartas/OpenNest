@@ -5,7 +5,7 @@
 using System;
 using OpenNestCore;
 
-var nest = new Nesting { Spacing = 4 };
+var nest = new Nesting { Spacing = 4 };    // parts turn to any angle; Rotations = 4: quarter turns
 nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 });    // as many as needed; copies: 4 is a limit
 nest.AddPart(new double[] { 0,0, 120,0, 0,90 }, copies: 30);
 NestingResult result = nest.Solve(Solver.Constructive);    // or NoFitPolygon, Collision

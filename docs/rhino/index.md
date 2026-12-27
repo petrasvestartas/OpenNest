@@ -35,6 +35,7 @@ The values stay for the Rhino session. These options work with every engine:
 | --- | --- | --- |
 | **Labels** | Off | On: the name or number of the part on every part. |
 | **Rest** | Off | On: what is left of every sheet is drawn, for the next job. |
+| **FewerSheets** | Yes | For equal sheets that hold up to about 13 parts each: a search after the solve tries which parts share a sheet. About 30 seconds more, at most 90. |
 | **LaserLayers** | Off | On: the result lies on two layers, one to cut and one to engrave. See [Layers for a laser](#layers-for-a-laser). |
 | **ReplaceLast** | Off | On: the objects of the last result are removed when the new one is drawn. Your own objects, copies you made, `opennest_rest` and what you picked for this run stay. |
 | **Unroll** | Off | NotPlates: polysurfaces that are not flat plates of one thickness are laid flat. All: also solids that could be plates, such as a closed box. |
@@ -53,6 +54,7 @@ The values stay for the Rhino session. These options work with every engine:
 | **Population** | 10 | GA population size. |
 | **AllRotations** | Yes | Compare up to 12 angles at every placement; with **Rotations** n only those n. |
 | **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
+| **AnySheetOrder** | No | Yes: the largest sheets first are tried as well. |
 | **ElementHoles** | Fill | Nest smaller parts **into** larger parts' holes (Off / Fill). |
 
 ### Collision
@@ -79,7 +81,7 @@ The values stay for the Rhino session. These options work with every engine:
 | **Spacing** | 0 | Gap kept between placed parts (model units). The same value as for NFP. |
 | **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. The same value as for NFP. |
 | **Seed** | 100 | Another number gives another layout. |
-| **Seconds** | 10 | Time the solver may use; it uses all of it. |
+| **Seconds** | 10 | Time the solver may use; it uses all of it. With 10, the search of **FewerSheets** comes on top; any other time holds for both. |
 | **LayoutSearch** | Yes | Improve the best layout for most of the time. No: only build new layouts. |
 | **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
 | **Threads** | 2 | Processor threads that search at the same time. |

@@ -24,10 +24,12 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestConstructive starts its search from regular rows too when a job has many equal parts, within the same time limit.
 - C API: `on_nest_add_sheet_drawn` and `on_nest_add_part_drawn` take sheets and parts as drawn, `on_nest_options` has `spacing` and `margin`;
   `on_nest_message` says what a user should know, for example that a sheet was too small (core version 19).
+- Changed: `Nesting` in C# and `nesting` in C++ turn parts to any angle by default (`Rotations` 0), before by quarter turns. Set `Rotations` 4 for the old behaviour,
+  2 for grain. The C function `on_nest_solve` keeps quarter turns.
 - Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
 - Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
   OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and uses fewer sheets; the search usually takes a few seconds,
-  up to about 16 seconds of processor time on large jobs. When all parts are placed it also tries one sheet less, and finds exact rows and grids
+  up to about 23 seconds on large jobs on a busy computer, and at most as long again as a time that is given. When all parts are placed it also tries one sheet less, and finds exact rows and grids
   that were missed before.
 - Fixed: OpenNestConstructive with a fixed number of constructions gives the same layout for every number of threads, and every time. Before,
   the same seed gave different layouts with two threads or more. With a time limit the clock still decides how far it gets.
@@ -46,6 +48,15 @@ GitHub Releases. Each entry describes what the release actually changed.
   `on_nest_options.fewer_sheets` 0 (`FewerSheets` in C#, `fewer_sheets` in C++) leaves it out (core version 21).
 - OpenNestCollision and OpenNestConstructive: the short OpenNest2 search after them is also taken when it leaves a larger rest with the same sheet
   area. About one Collision layout in four gets a larger rest.
+- New option `Fewer Sheets` of OpenNest2, OpenNestCollision and OpenNestConstructive (`fewer_sheets` in Nest Options, `FewerSheets` in the Rhino command),
+  on by default: the search for jobs with few parts per sheet. `Seconds` 10 of OpenNestConstructive is the default, with the search on top; any other time holds for both.
+  It turns parts to any angle; `Rotations` 1 and 2, and the `Rotations` of Geometry, stay exact limits.
+- New option `Any Sheet Order` of OpenNest2 (`any_sheet_order` in Nest Options, `AnySheetOrder` in the Rhino command), off by default: the largest
+  sheets first are tried as well.
+- The components and the Rhino command run a whole nest with `on_nest_solve`, as C++, C# and compas_nest do. The live preview and `Progress` work for
+  all three solvers in every language.
+- C API: `on_nest_options` has `max_sheets`, `edge_angles`, `strip`, a list of `angles` and `start_angles`; `on_nest_stage` tells what a solve
+  does now (core version 23). In C# and C++: `MaxSheets`, `EdgeAngles`, `Strip`, `Angles`. Structs of older programs are still accepted.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
