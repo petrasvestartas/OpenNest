@@ -7,7 +7,7 @@ namespace on_core {
 struct PackItem {
     double width, height, depth;
     double x = 0, y = 0, z = 0;
-    int bin = -1;   // -1 = left out
+    int bin = -1; // -1 = left out
 };
 
 // Packs boxes into up to max_bins equal bins, filling each bin as full as it can before the next one.

@@ -39,8 +39,8 @@ using CurvePoint = std::function<void(double t, double& x, double& y)>;
 using CurveDivide = std::function<std::vector<double>(int n)>;
 
 double worst_sagitta(const CurvePoint& at, const std::vector<double>& ts, double t_end, int probes);
-int divisions_for_sagitta(const CurvePoint& at, const CurveDivide& divide, int n0, int cap,
-                          double dev_tol, double t_end, int probes);
+int divisions_for_sagitta(const CurvePoint& at, const CurveDivide& divide, int n0, int cap, double dev_tol,
+                          double t_end, int probes);
 double max_escape(RingView r, const CurvePoint& at, const std::vector<double>& seeds, bool outside,
                   int probes_per_chord, int budget, int& probes);
 

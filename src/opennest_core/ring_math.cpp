@@ -21,8 +21,10 @@ bool ring_frame(RingView r, double& cx, double& cy, double& ext) {
     if (!r.xy || r.n < 3) return false;
     double x0 = r.x(0), x1 = x0, y0 = r.y(0), y1 = y0;
     for (int i = 1; i < r.n; i++) {
-        x0 = std::min(x0, r.x(i)); x1 = std::max(x1, r.x(i));
-        y0 = std::min(y0, r.y(i)); y1 = std::max(y1, r.y(i));
+        x0 = std::min(x0, r.x(i));
+        x1 = std::max(x1, r.x(i));
+        y0 = std::min(y0, r.y(i));
+        y1 = std::max(y1, r.y(i));
     }
     cx = 0.5 * (x0 + x1);
     cy = 0.5 * (y0 + y1);
@@ -39,7 +41,7 @@ double grid_scale(double ext, double d) {
 // than asked. Cutting such tips back by a few grid units gives two ordinary corners and an exact inset.
 // Expects a counter-clockwise path; only the tips that the offset moves inwards are touched.
 Clipper2Lib::Path64 blunt_needles(const Clipper2Lib::Path64& path, bool shrink) {
-    constexpr double kCut = 100.0;   // grid units
+    constexpr double kCut = 100.0; // grid units
     Clipper2Lib::Path64 out;
     const size_t n = path.size();
     for (size_t i = 0; i < n; i++) {
@@ -48,9 +50,12 @@ Clipper2Lib::Path64 blunt_needles(const Clipper2Lib::Path64& path, bool shrink) 
         const double bx = double(q.x - c.x), by = double(q.y - c.y);
         const double la = std::hypot(ax, ay), lb = std::hypot(bx, by);
         const double turn = ax * by - ay * bx;
-        const bool needle = la > 2 * kCut && lb > 2 * kCut && (shrink ? turn > 0 : turn < 0) &&
-                            ax * bx + ay * by < -0.998 * la * lb;
-        if (!needle) { out.push_back(c); continue; }
+        const bool needle =
+            la > 2 * kCut && lb > 2 * kCut && (shrink ? turn > 0 : turn < 0) && ax * bx + ay * by < -0.998 * la * lb;
+        if (!needle) {
+            out.push_back(c);
+            continue;
+        }
         out.emplace_back(std::llround(c.x - ax / la * kCut), std::llround(c.y - ay / la * kCut));
         out.emplace_back(std::llround(c.x + bx / lb * kCut), std::llround(c.y + by / lb * kCut));
     }
@@ -61,14 +66,18 @@ Clipper2Lib::Path64 blunt_needles(const Clipper2Lib::Path64& path, bool shrink) 
 // than the ring edges near them.
 class EscapeScan {
 public:
-    struct Probe { double x, y, escape, edge; };
+    struct Probe {
+        double x, y, escape, edge;
+    };
 
     EscapeScan(RingView r, const CurvePoint& at, bool outside, int per_chord)
         : ring_(r), at_(at), outside_(outside), per_chord_(per_chord) {
         double x0 = kMax, y0 = kMax, x1 = -kMax, y1 = -kMax;
         for (int i = 0; i < r.n; i++) {
-            x0 = std::min(x0, r.x(i)); x1 = std::max(x1, r.x(i));
-            y0 = std::min(y0, r.y(i)); y1 = std::max(y1, r.y(i));
+            x0 = std::min(x0, r.x(i));
+            x1 = std::max(x1, r.x(i));
+            y0 = std::min(y0, r.y(i));
+            y1 = std::max(y1, r.y(i));
         }
         const double ext = std::max(x1 - x0, y1 - y0);
         floor_len_ = ext > 0.0 ? ext * 1e-7 : 1e-12;
@@ -146,7 +155,10 @@ std::vector<int> convex_hull(int n, const double* xyz) {
 double dist_to_segment(double px, double py, double ax, double ay, double bx, double by) {
     const double dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
     double t = l2 > 0.0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0.0;
-    if (t < 0.0) t = 0.0; else if (t > 1.0) t = 1.0;
+    if (t < 0.0)
+        t = 0.0;
+    else if (t > 1.0)
+        t = 1.0;
     const double qx = ax + dx * t - px, qy = ay + dy * t - py;
     return std::sqrt(qx * qx + qy * qy);
 }
@@ -170,8 +182,7 @@ bool inside_ring(RingView r, double px, double py) {
     if (!r.xy || r.n < 3) return false;
     bool inside = false;
     for (int i = 0, j = r.n - 1; i < r.n; j = i++) {
-        if ((r.y(i) > py) != (r.y(j) > py) &&
-            px < (r.x(j) - r.x(i)) * (py - r.y(i)) / (r.y(j) - r.y(i)) + r.x(i))
+        if ((r.y(i) > py) != (r.y(j) > py) && px < (r.x(j) - r.x(i)) * (py - r.y(i)) / (r.y(j) - r.y(i)) + r.x(i))
             inside = !inside;
     }
     return inside;
@@ -201,7 +212,8 @@ std::vector<double> offset_ring(RingView r, double distance, bool shrink, double
     for (int i = 0; i < r.n; i++)
         path.emplace_back(static_cast<int64_t>(std::nearbyint((r.x(i) - cx) * scale)),
                           static_cast<int64_t>(std::nearbyint((r.y(i) - cy) * scale)));
-    if (Clipper2Lib::TrimCollinear(path).size() < 3) return {};   // a line or a point is not a ring
+    // a line or a point is not a ring
+    if (Clipper2Lib::TrimCollinear(path).size() < 3) return {};
     const bool in_ccw = Clipper2Lib::Area(path) >= 0.0;
     if (!in_ccw) std::reverse(path.begin(), path.end());
     path = blunt_needles(path, shrink);
@@ -209,10 +221,10 @@ std::vector<double> offset_ring(RingView r, double distance, bool shrink, double
     // The chord budget is divided by 2.25, as before: the fillets are never coarser than round_sagitta.
     const bool round = round_sagitta > 0.0;
     const double arc_tol = round ? std::max(1.0, round_sagitta / 2.25 * scale) : 0.0;
-    const Clipper2Lib::Paths64 loops = Clipper2Lib::InflatePaths(
-        shrink ? shrinkable(path) : Clipper2Lib::Paths64{path}, (shrink ? -d : d) * scale,
-        round ? Clipper2Lib::JoinType::Round : Clipper2Lib::JoinType::Miter,
-        Clipper2Lib::EndType::Polygon, 2.0, arc_tol);
+    const Clipper2Lib::Paths64 loops =
+        Clipper2Lib::InflatePaths(shrink ? shrinkable(path) : Clipper2Lib::Paths64{path}, (shrink ? -d : d) * scale,
+                                  round ? Clipper2Lib::JoinType::Round : Clipper2Lib::JoinType::Miter,
+                                  Clipper2Lib::EndType::Polygon, 2.0, arc_tol);
     if (loops.empty()) return {};
 
     // Keep the largest loop. When a shrink splits a ring, dropping the other lobes turns lost hole area
@@ -221,7 +233,10 @@ std::vector<double> offset_ring(RingView r, double distance, bool shrink, double
     double best_area = -1.0;
     for (size_t i = 0; i < loops.size(); i++) {
         const double a = std::fabs(Clipper2Lib::Area(loops[i]));
-        if (a > best_area) { best_area = a; best = i; }
+        if (a > best_area) {
+            best_area = a;
+            best = i;
+        }
     }
     // Clipper2 leaves kinks of one grid unit where chords of a fine arc meet; they only cost vertices.
     Clipper2Lib::Path64 big = Clipper2Lib::SimplifyPath(loops[best], 1.0);
@@ -245,30 +260,39 @@ std::vector<double> offset_ring(RingView r, double distance, bool shrink, double
 // everything moves less, at last not at all.
 std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
     using namespace Clipper2Lib;
-    if (!(distance < 0.0)) return distance > 0.0 ? offset_ring(r, distance, !hole, 0.0) : std::vector<double>(r.xy, r.xy + 2 * std::max(0, r.n));
+    if (!(distance < 0.0))
+        return distance > 0.0 ? offset_ring(r, distance, !hole, 0.0)
+                              : std::vector<double>(r.xy, r.xy + 2 * std::max(0, r.n));
     double cx, cy, ext;
     if (!ring_frame(r, cx, cy, ext)) return {};
     const std::vector<double> same(r.xy, r.xy + 2 * r.n);
     const double scale = grid_scale(ext, -distance), e = -distance * scale, tol = 2e-5 * e + 3.0;
     Path64 ring;
-    for (int i = 0; i < r.n; i++) ring.emplace_back(std::llround((r.x(i) - cx) * scale), std::llround((r.y(i) - cy) * scale));
+    for (int i = 0; i < r.n; i++)
+        ring.emplace_back(std::llround((r.x(i) - cx) * scale), std::llround((r.y(i) - cy) * scale));
     ring = TrimCollinear(ring);
     if (ring.size() < 3) return same;
     const bool ccw = Area(ring) >= 0.0;
     if (!ccw) std::reverse(ring.begin(), ring.end());
     const Paths64 drawn{ring};
-    const double side = hole ? 1.0 : -1.0;   // the forbidden region is on the left of a hole's ring, on the right of an outline
+    // the forbidden region is on the left of a hole's ring, on the right of an outline
+    const double side = hole ? 1.0 : -1.0;
 
-    struct Corner { double x, y, ux, uy, ax, ay, edge, far; };   // point, direction into the region, direction and length of the edge before
+    // point, direction into the region, direction and length of the edge before
+    struct Corner {
+        double x, y, ux, uy, ax, ay, edge, far;
+    };
     const size_t n = ring.size();
     std::vector<Corner> corners(n);
     for (size_t i = 0; i < n; i++) {
         const Point64 &p = ring[(i + n - 1) % n], &v = ring[i], &q = ring[(i + 1) % n];
         const double px = double(v.x - p.x), py = double(v.y - p.y), qx = double(q.x - v.x), qy = double(q.y - v.y);
         const double la = std::hypot(px, py), lb = std::hypot(qx, qy);
-        const double nx = -(py / la + qy / lb) * side, ny = (px / la + qx / lb) * side, len = std::hypot(nx, ny);   // len / 2 = sine of half the angle
+        // len / 2 = sine of half the angle
+        const double nx = -(py / la + qy / lb) * side, ny = (px / la + qx / lb) * side, len = std::hypot(nx, ny);
         const bool spike = (px * qy - py * qx) * side > 0.0 && len > 1e-3 && (2.0 / len - 1.0) * e > 0.5 * tol;
-        corners[i] = {double(v.x), double(v.y), spike ? nx / len : 0.0, spike ? ny / len : 0.0, px / la, py / la, la, spike ? 2.0 / len : 0.0};
+        corners[i] = {double(v.x), double(v.y), spike ? nx / len : 0.0, spike ? ny / len : 0.0, px / la,
+                      py / la,     la,          spike ? 2.0 / len : 0.0};
     }
 
     for (double by = e; by > 0.03 * e; by *= 0.85) {
@@ -279,29 +303,42 @@ std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
         };
         // from the corner: `along` its direction, and `dx`, `dy` aside
         const auto at = [](const Corner& c, double along, double dx = 0.0, double dy = 0.0) {
-            return Point64(std::llround(c.x + c.ux * along + dx), std::llround(c.y + c.uy * along + dy)); };
+            return Point64(std::llround(c.x + c.ux * along + dx), std::llround(c.y + c.uy * along + dy));
+        };
         // On a round edge, with short sides and shallow corners, the spikes run together.
-        const auto joined = [&](const Corner& c, const Corner& d) { return d.edge < 2.0 * by && c.far > 0.0 && d.far > 0.0 && std::max(c.far, d.far) < 1.02; };
+        const auto joined = [&](const Corner& c, const Corner& d) {
+            return d.edge < 2.0 * by && c.far > 0.0 && d.far > 0.0 && std::max(c.far, d.far) < 1.02;
+        };
         for (size_t i = 0; i < n; i++) {
             const Corner &c = corners[i], &next = corners[(i + 1) % n], &last = corners[(i + n - 1) % n];
             if (!(c.far > 0.0)) continue;
             const double far = by * c.far, w = 0.5 * (far - by), root = far + w + 4.0;
-            if (joined(c, next)) add({at(c, by), at(c, root), at(next, by * (1.5 * next.far - 0.5) + 4.0), at(next, by)});
-            else add({at(c, by), at(c, root), at(c, far + 3.0, next.ax * w, next.ay * w)});
+            if (joined(c, next))
+                add({at(c, by), at(c, root), at(next, by * (1.5 * next.far - 0.5) + 4.0), at(next, by)});
+            else
+                add({at(c, by), at(c, root), at(c, far + 3.0, next.ax * w, next.ay * w)});
             if (!joined(last, c)) add({at(c, by), at(c, root), at(c, far + 3.0, -c.ax * w, -c.ay * w)});
         }
         Paths64 made = InflatePaths(hole ? shrinkable(ring) : drawn, -side * by, JoinType::Miter, EndType::Polygon);
-        if (hole) made = Union(made, Intersect(spikes, drawn, FillRule::NonZero), FillRule::NonZero);
-        else made = Difference(made, Difference(spikes, drawn, FillRule::NonZero), FillRule::NonZero);
-        const auto largest = std::max_element(made.begin(), made.end(), [](const Path64& a, const Path64& b) { return Area(a) < Area(b); });
+        if (hole)
+            made = Union(made, Intersect(spikes, drawn, FillRule::NonZero), FillRule::NonZero);
+        else
+            made = Difference(made, Difference(spikes, drawn, FillRule::NonZero), FillRule::NonZero);
+        const auto largest = std::max_element(made.begin(), made.end(),
+                                              [](const Path64& a, const Path64& b) { return Area(a) < Area(b); });
         if (largest == made.end() || largest->size() < 3) continue;
         Path64 best = *largest;
-        const Paths64 back = InflatePaths(Paths64{best}, side * (e + tol), JoinType::Round, EndType::Polygon, 2.0, std::max(0.25, 0.25 * tol));
-        const Paths64 open = hole ? Difference(drawn, back, FillRule::NonZero) : Difference(back, drawn, FillRule::NonZero);
+        const Paths64 back = InflatePaths(Paths64{best}, side * (e + tol), JoinType::Round, EndType::Polygon, 2.0,
+                                          std::max(0.25, 0.25 * tol));
+        const Paths64 open =
+            hole ? Difference(drawn, back, FillRule::NonZero) : Difference(back, drawn, FillRule::NonZero);
         if (!open.empty() && !InflatePaths(open, -1.0, JoinType::Miter, EndType::Polygon).empty()) continue;
         if (!ccw) std::reverse(best.begin(), best.end());
         std::vector<double> out;
-        for (const Point64& p : best) { out.push_back(double(p.x) / scale + cx); out.push_back(double(p.y) / scale + cy); }
+        for (const Point64& p : best) {
+            out.push_back(double(p.x) / scale + cx);
+            out.push_back(double(p.y) / scale + cy);
+        }
         return out;
     }
     return same;
@@ -319,10 +356,15 @@ std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {
     double far_d = -1.0;
     for (int i = 1; i < n; i++) {
         const double dx = r.x(i) - r.x(0), dy = r.y(i) - r.y(0), d = dx * dx + dy * dy;
-        if (d > far_d) { far_d = d; far = i; }
+        if (d > far_d) {
+            far_d = d;
+            far = i;
+        }
     }
     keep[0] = keep[far] = 1;
-    if (locked) for (int i = 0; i < n; i++) if (locked[i]) keep[i] = 1;
+    if (locked)
+        for (int i = 0; i < n; i++)
+            if (locked[i]) keep[i] = 1;
 
     std::vector<std::pair<int, int>> spans;
     for (int i = 0, prev = -1; i <= n; i++) {
@@ -338,7 +380,10 @@ std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {
         int at = -1;
         for (int i = a + 1; i < b; i++) {
             const double d = dist_to_segment(r.x(i), r.y(i), r.x(a), r.y(a), r.x(bi), r.y(bi));
-            if (d > worst) { worst = d; at = i; }
+            if (d > worst) {
+                worst = d;
+                at = i;
+            }
         }
         if (worst > eps) {
             keep[at] = 1;
@@ -347,12 +392,12 @@ std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {
         }
     }
     std::vector<int> res;
-    for (int i = 0; i < n; i++) if (keep[i]) res.push_back(i);
+    for (int i = 0; i < n; i++)
+        if (keep[i]) res.push_back(i);
     return res.size() >= 3 ? res : all;
 }
 
-double sagitta_budget(double seg_diag, double ring_diag, double seg_fraction, double ring_fraction,
-                      double tol) {
+double sagitta_budget(double seg_diag, double ring_diag, double seg_fraction, double ring_fraction, double tol) {
     double b = seg_fraction * seg_diag;
     if (ring_diag > 0.0 && ring_fraction > 0.0) b = std::min(b, ring_fraction * ring_diag);
     return std::max(tol, b);
@@ -384,8 +429,8 @@ double worst_sagitta(const CurvePoint& at, const std::vector<double>& ts, double
     return worst;
 }
 
-int divisions_for_sagitta(const CurvePoint& at, const CurveDivide& divide, int n0, int cap,
-                          double dev_tol, double t_end, int probes) {
+int divisions_for_sagitta(const CurvePoint& at, const CurveDivide& divide, int n0, int cap, double dev_tol,
+                          double t_end, int probes) {
     cap = std::max(1, cap);
     int n = std::min(cap, std::max(1, n0));
     if (!(dev_tol > 0.0)) return n;
@@ -394,7 +439,7 @@ int divisions_for_sagitta(const CurvePoint& at, const CurveDivide& divide, int n
         if (ts.empty()) break;
         const double worst = worst_sagitta(at, ts, t_end, probes);
         if (!(worst > dev_tol)) break;
-        const double bumped = std::ceil(n * std::sqrt(worst / dev_tol));   // sagitta falls with 1/n^2
+        const double bumped = std::ceil(n * std::sqrt(worst / dev_tol)); // sagitta falls with 1/n^2
         if (bumped <= n) break;
         n = bumped > cap ? cap : static_cast<int>(bumped);
     }

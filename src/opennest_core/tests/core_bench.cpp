@@ -22,8 +22,14 @@ struct Checksum {
         const auto* p = static_cast<const unsigned char*>(data);
         for (size_t i = 0; i < bytes; i++) h = (h ^ p[i]) * 1099511628211ull;
     }
-    template <class T> void add(const std::vector<T>& v) { add(v.data(), v.size() * sizeof(T)); }
-    template <class T> void value(const T& v) { add(&v, sizeof v); }
+    template <class T>
+    void add(const std::vector<T>& v) {
+        add(v.data(), v.size() * sizeof(T));
+    }
+    template <class T>
+    void value(const T& v) {
+        add(&v, sizeof v);
+    }
 };
 
 // Median of five runs of `work`, each long enough to be measured.
@@ -119,7 +125,7 @@ void curves() {
 void solids() {
     for (int n : {100, 1000, 10000}) {
         std::vector<double> xyz;
-        for (int i = 0; i < n; i++) {              // points on an ellipsoid: all of them are on the hull
+        for (int i = 0; i < n; i++) { // points on an ellipsoid: all of them are on the hull
             const double z = 1 - 2 * (i + 0.5) / n, r = std::sqrt(1 - z * z), a = i * 2.399963229728653;
             xyz.insert(xyz.end(), {30 * r * std::cos(a), 20 * r * std::sin(a), 10 * z});
         }
@@ -140,8 +146,11 @@ void solids() {
 
 // One nest of `copies` copies in `batches` batches, taken through every step around the collision engine.
 void jobs() {
-    struct Size { int batches, groups, copies; };
-    for (const Size size : {Size{1, 20, 5}, Size{1, 200, 5}, Size{1, 2000, 5}, Size{10, 200, 5}, Size{100, 2000, 5}, Size{1000, 2000, 5}}) {
+    struct Size {
+        int batches, groups, copies;
+    };
+    for (const Size size : {Size{1, 20, 5}, Size{1, 200, 5}, Size{1, 2000, 5}, Size{10, 200, 5}, Size{100, 2000, 5},
+                            Size{1000, 2000, 5}}) {
         const std::vector<double> part = closed_xyz(wavy_ring(48), 0, 1), sheet = closed_xyz(wavy_ring(64), 0, 10);
         const int part_size = 49, sheet_size = 65;
         char name[64];
@@ -156,7 +165,12 @@ void jobs() {
                 on_nest_flatten(job, b, &flat);
                 std::vector<double> tx(flat.part_count), ty(flat.part_count), angle(flat.part_count);
                 std::vector<int> on(flat.part_count);
-                for (int i = 0; i < flat.part_count; i++) { tx[i] = i; ty[i] = 2 * i; angle[i] = 0.1 * i; on[i] = i % 7 ? 0 : -1; }
+                for (int i = 0; i < flat.part_count; i++) {
+                    tx[i] = i;
+                    ty[i] = 2 * i;
+                    angle[i] = 0.1 * i;
+                    on[i] = i % 7 ? 0 : -1;
+                }
                 sum.add(flat.part_xy, 2 * 48 * flat.part_count * sizeof(double));
                 on_nest_set_result(job, b, tx.data(), ty.data(), angle.data(), on.data(), 1);
             }

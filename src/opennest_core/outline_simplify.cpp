@@ -12,23 +12,31 @@ using Clipper2Lib::Path64;
 using Clipper2Lib::Paths64;
 using Clipper2Lib::Point64;
 
-constexpr double GRID = 1e7;  // integer steps per model unit
+constexpr double GRID = 1e7; // integer steps per model unit
 constexpr double ON_EDGE = 1e-9;
 
 using Ring = std::vector<double>;
-RingView view(const Ring& r) { return {static_cast<int>(r.size() / 2), r.data()}; }
-bool is_ring(const Ring& r) { return r.size() >= 6; }
+RingView view(const Ring& r) {
+    return {static_cast<int>(r.size() / 2), r.data()};
+}
+bool is_ring(const Ring& r) {
+    return r.size() >= 6;
+}
 
 Path64 to_grid(const Ring& r) {
     Path64 p;
     for (size_t i = 0; i + 1 < r.size(); i += 2)
-        p.emplace_back(static_cast<int64_t>(std::nearbyint(r[i] * GRID)), static_cast<int64_t>(std::nearbyint(r[i + 1] * GRID)));
+        p.emplace_back(static_cast<int64_t>(std::nearbyint(r[i] * GRID)),
+                       static_cast<int64_t>(std::nearbyint(r[i + 1] * GRID)));
     return p;
 }
 
 Ring from_grid(const Path64& p) {
     Ring r;
-    for (const Point64& q : p) { r.push_back(static_cast<double>(q.x) / GRID); r.push_back(static_cast<double>(q.y) / GRID); }
+    for (const Point64& q : p) {
+        r.push_back(static_cast<double>(q.x) / GRID);
+        r.push_back(static_cast<double>(q.y) / GRID);
+    }
     return r;
 }
 
@@ -37,7 +45,10 @@ const Path64* largest(const Paths64& loops) {
     double area = -1;
     for (const Path64& l : loops) {
         const double a = std::fabs(Clipper2Lib::Area(l));
-        if (a > area) { area = a; best = &l; }
+        if (a > area) {
+            area = a;
+            best = &l;
+        }
     }
     return best;
 }
@@ -45,9 +56,8 @@ const Path64* largest(const Paths64& loops) {
 // Starts the loop at the vertex after the lowest one (the right one of two), where Clipper1 used to start.
 // Douglas-Peucker keeps the first and last vertex, so its result depends on this.
 void start_after_lowest(Path64& p) {
-    const auto low = std::min_element(p.begin(), p.end(), [](const Point64& a, const Point64& b) {
-        return a.y < b.y || (a.y == b.y && a.x > b.x);
-    });
+    const auto low = std::min_element(
+        p.begin(), p.end(), [](const Point64& a, const Point64& b) { return a.y < b.y || (a.y == b.y && a.x > b.x); });
     std::rotate(p.begin(), low + 1 == p.end() ? p.begin() : low + 1, p.end());
 }
 
@@ -70,7 +80,8 @@ bool nearly_collinear(const Point64& a, const Point64& b, const Point64& c, doub
 }
 
 bool close_together(const Point64& a, const Point64& b, double d2) {
-    const double dx = static_cast<double>(a.x) - static_cast<double>(b.x), dy = static_cast<double>(a.y) - static_cast<double>(b.y);
+    const double dx = static_cast<double>(a.x) - static_cast<double>(b.x),
+                 dy = static_cast<double>(a.y) - static_cast<double>(b.y);
     return dx * dx + dy * dy <= d2;
 }
 
@@ -79,7 +90,10 @@ Path64 clean(const Path64& path, double distance) {
     const double d2 = distance * distance;
     std::vector<int> next(n), prev(n);
     std::vector<char> done(n, 0);
-    for (int i = 0; i < n; i++) { next[i] = (i + 1) % n; prev[i] = (i + n - 1) % n; }
+    for (int i = 0; i < n; i++) {
+        next[i] = (i + 1) % n;
+        prev[i] = (i + n - 1) % n;
+    }
     int count = n, op = 0;
     const auto drop = [&](int i) {
         next[prev[i]] = next[i];
@@ -138,11 +152,19 @@ Ring reduce(const Ring& r, double amount) {
             const double dx = v.x(last) - x, dy = v.y(last) - y;
             if (dx != 0 || dy != 0) {
                 const double t = ((v.x(i) - x) * dx + (v.y(i) - y) * dy) / (dx * dx + dy * dy);
-                if (t > 1) { x = v.x(last); y = v.y(last); }
-                else if (t > 0) { x += dx * t; y += dy * t; }
+                if (t > 1) {
+                    x = v.x(last);
+                    y = v.y(last);
+                } else if (t > 0) {
+                    x += dx * t;
+                    y += dy * t;
+                }
             }
             const double ex = v.x(i) - x, ey = v.y(i) - y, d2 = ex * ex + ey * ey;
-            if (d2 > worst) { worst = d2; at = i; }
+            if (d2 > worst) {
+                worst = d2;
+                at = i;
+            }
         }
         if (at < 0) continue;
         keep[at] = 1;
@@ -150,14 +172,20 @@ Ring reduce(const Ring& r, double amount) {
         spans.push_back({at, last});
     }
     Ring out;
-    for (int i = 0; i < v.n; i++) if (keep[i]) { out.push_back(v.x(i)); out.push_back(v.y(i)); }
+    for (int i = 0; i < v.n; i++)
+        if (keep[i]) {
+            out.push_back(v.x(i));
+            out.push_back(v.y(i));
+        }
     return out;
 }
 
 // Grows the outline with round corners; the largest loop of the result. Clipper2's own offset cuts the arcs
 // into up to 1.5 times as many chords, so the raw outline is built here and only united by Clipper2.
 Ring dilate(const Ring& r, double distance) {
-    struct Normal { double x, y; };
+    struct Normal {
+        double x, y;
+    };
     Path64 path = to_grid(r);
     path.erase(std::unique(path.begin(), path.end()), path.end());
     while (path.size() > 1 && path.front() == path.back()) path.pop_back();
@@ -170,7 +198,8 @@ Ring dilate(const Ring& r, double distance) {
     const double step = 2.0 * std::acos(1.0 - sagitta / d), c = std::cos(step), s = std::sin(step);
     const auto normal = [&](size_t i) {
         const Point64 &a = path[i], &b = path[(i + 1) % n];
-        const double dx = static_cast<double>(b.x - a.x), dy = static_cast<double>(b.y - a.y), f = 1.0 / std::sqrt(dx * dx + dy * dy);
+        const double dx = static_cast<double>(b.x - a.x), dy = static_cast<double>(b.y - a.y),
+                     f = 1.0 / std::sqrt(dx * dx + dy * dy);
         return Normal{dy * f, -(dx * f)};
     };
 
@@ -179,7 +208,8 @@ Ring dilate(const Ring& r, double distance) {
     for (size_t i = 0; i < n; i++) {
         const Normal out = normal(i);
         const auto add = [&](const Normal& v) {
-            raw.emplace_back(std::llround(static_cast<double>(path[i].x) + v.x * d), std::llround(static_cast<double>(path[i].y) + v.y * d));
+            raw.emplace_back(std::llround(static_cast<double>(path[i].x) + v.x * d),
+                             std::llround(static_cast<double>(path[i].y) + v.y * d));
         };
         const double turn = in.x * out.y - out.x * in.y, straight = in.x * out.x + in.y * out.y;
         add(in);
@@ -219,7 +249,8 @@ bool holds(const Ring& r, double x, double y) {
 
 bool holds_all(const Ring& r, const Ring& points) {
     if (!is_ring(r)) return false;
-    for (size_t i = 0; i < points.size(); i += 2) if (!holds(r, points[i], points[i + 1])) return false;
+    for (size_t i = 0; i < points.size(); i += 2)
+        if (!holds(r, points[i], points[i + 1])) return false;
     return true;
 }
 
@@ -245,7 +276,10 @@ std::vector<double> simplify_outline(RingView outline, double amount, double& of
         // The margin covers the chords of the round corners and the rounding to the grid.
         const double distance = escape * 1.15 + 16.0 / GRID;
         const Ring grown = dilate(simple, distance);
-        if (is_ring(grown)) { result = grown; offset_used = distance; }
+        if (is_ring(grown)) {
+            result = grown;
+            offset_used = distance;
+        }
     }
     if (holds_all(result, original)) return result;
 

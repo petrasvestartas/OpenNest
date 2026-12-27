@@ -21,10 +21,12 @@ public:
         slack_ = 8 * std::numeric_limits<double>::epsilon() * largest;
         for (int first = 0; first < r.n; first += size) {
             Run run{first, std::min(r.n, first + size), kMax, kMax, -kMax, -kMax};
-            for (int i = first - 1; i < run.end; i++) {   // segment i goes from vertex i - 1 to vertex i
+            for (int i = first - 1; i < run.end; i++) { // segment i goes from vertex i - 1 to vertex i
                 const int k = i < 0 ? r.n - 1 : i;
-                run.x0 = std::min(run.x0, r.x(k)); run.x1 = std::max(run.x1, r.x(k));
-                run.y0 = std::min(run.y0, r.y(k)); run.y1 = std::max(run.y1, r.y(k));
+                run.x0 = std::min(run.x0, r.x(k));
+                run.x1 = std::max(run.x1, r.x(k));
+                run.y0 = std::min(run.y0, r.y(k));
+                run.y1 = std::max(run.y1, r.y(k));
             }
             runs_.push_back(run);
         }
@@ -39,11 +41,19 @@ public:
             if ((dx * dx + dy * dy) * (1 - 1e-14) > best * best) continue;
             for (int i = run.first; i < run.end; i++) {
                 const double d = segment_distance(i, px, py);
-                if (d < best || (d == best && i < at)) { best = d; at = i; }   // the first of equals, as in dist_to_ring
+                // the first of equals, as in dist_to_ring
+                if (d < best || (d == best && i < at)) {
+                    best = d;
+                    at = i;
+                }
             }
         }
         nearest_ = at;
-        if (!(best < kMax)) { edge_len = 0.0; return 0.0; }   // the curve gave no usable point
+        // the curve gave no usable point
+        if (!(best < kMax)) {
+            edge_len = 0.0;
+            return 0.0;
+        }
         const int from = before(at);
         const double ex = ring_.x(at) - ring_.x(from), ey = ring_.y(at) - ring_.y(from);
         edge_len = std::sqrt(ex * ex + ey * ey);
@@ -53,7 +63,7 @@ public:
     bool inside(double px, double py) const {
         bool in = false;
         for (const Run& run : runs_) {
-            if (run.y0 > py || run.y1 <= py) continue;     // no segment of the run crosses the height of the point
+            if (run.y0 > py || run.y1 <= py) continue; // no segment of the run crosses the height of the point
             for (int i = run.first; i < run.end; i++) {
                 const int j = before(i);
                 if ((ring_.y(i) > py) != (ring_.y(j) > py) &&
@@ -66,7 +76,10 @@ public:
 
 private:
     static constexpr double kMax = std::numeric_limits<double>::max();
-    struct Run { int first, end; double x0, y0, x1, y1; };
+    struct Run {
+        int first, end;
+        double x0, y0, x1, y1;
+    };
 
     int before(int i) const { return i == 0 ? ring_.n - 1 : i - 1; }
     double segment_distance(int i, double px, double py) const {

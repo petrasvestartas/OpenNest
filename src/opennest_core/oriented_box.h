@@ -5,7 +5,9 @@ namespace on_core {
 
 using Vec3 = std::array<double, 3>;
 
-struct Plane3 { Vec3 origin, x, y, z; };
+struct Plane3 {
+    Vec3 origin, x, y, z;
+};
 
 // Smallest oriented box around n points (interleaved x,y,z). Points that lie on `plane` get the
 // minimum-area rectangle in it; anything else gets the least volume over boxes flush with a hull face.

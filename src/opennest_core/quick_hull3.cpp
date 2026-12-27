@@ -112,16 +112,29 @@ public:
             current_ = f->furthest;
             add_to_center(current_);
             tag_affected(f->index);
-            if (!singular_.count(current_) && create_cone()) commit_cone();
-            else handle_singular();
+            if (!singular_.count(current_) && create_cone())
+                commit_cone();
+            else
+                handle_singular();
             for (int i : affected_) tagged_[i] = 0;
         }
         collect(out);
     }
 
 private:
-    struct ConeFace { Face* face; int pivot_index; Face* pivot; int pivot_adjacent; Face* old_face; };
-    struct Connector { Face* face; int edge; unsigned hash; int a, b; };
+    struct ConeFace {
+        Face* face;
+        int pivot_index;
+        Face* pivot;
+        int pivot_adjacent;
+        Face* old_face;
+    };
+    struct Connector {
+        Face* face;
+        int edge;
+        unsigned hash;
+        int a, b;
+    };
 
     int n_;
     double tol_;
@@ -154,7 +167,10 @@ private:
         return buffers_.back().get();
     }
 
-    void recycle(Buffer* b) { b->clear(); free_buffers_.push_back(b); }
+    void recycle(Buffer* b) {
+        b->clear();
+        free_buffers_.push_back(b);
+    }
 
     Face* new_face() {
         if (!free_faces_.empty()) {
@@ -164,8 +180,12 @@ private:
         }
         auto f = std::make_unique<Face>();
         f->index = static_cast<int>(faces_.size());
-        if (free_buffers_.empty()) f->beyond = new_buffer();
-        else { f->beyond = free_buffers_.back(); free_buffers_.pop_back(); }
+        if (free_buffers_.empty())
+            f->beyond = new_buffer();
+        else {
+            f->beyond = free_buffers_.back();
+            free_buffers_.pop_back();
+        }
         faces_.push_back(std::move(f));
         tagged_.push_back(0);
         return faces_.back().get();
@@ -205,7 +225,10 @@ private:
             min_[d] = lo;
             max_[d] = hi;
             lowest.insert(lowest.end(), highest.begin(), highest.end());
-            if (lowest.size() < fewest) { fewest = lowest.size(); narrow_dim_ = d; }
+            if (lowest.size() < fewest) {
+                fewest = lowest.size();
+                narrow_dim_ = d;
+            }
             extremes_[d] = std::move(lowest);
         }
     }
@@ -229,8 +252,8 @@ private:
     static double simplex_volume(const std::array<std::array<double, DIM>, DIM>& edges, int last, double big) {
         double m[9];
         for (int i = 0; i < 9; i++) m[i] = i / 3 <= last ? edges[i / 3][i % 3] : ((i % 2 ? -1.0 : 1.0) * i) / big;
-        return std::abs(m[0] * m[4] * m[8] + m[1] * m[5] * m[6] + m[2] * m[3] * m[7]
-                        - m[0] * m[5] * m[7] - m[1] * m[3] * m[8] - m[2] * m[4] * m[6]);
+        return std::abs(m[0] * m[4] * m[8] + m[1] * m[5] * m[6] + m[2] * m[3] * m[7] - m[0] * m[5] * m[7] -
+                        m[1] * m[3] * m[8] - m[2] * m[4] * m[6]);
     }
 
     // Adds the candidates that make the largest simplex until there are four points or no volume is left.
@@ -248,7 +271,11 @@ private:
                 }
                 edges[index] = between(v, points[0]);
                 const double volume = simplex_volume(edges, index, big);
-                if (best_volume < volume) { best_volume = volume; best = v; best_edge = edges[index]; }
+                if (best_volume < volume) {
+                    best_volume = volume;
+                    best = v;
+                    best_edge = edges[index];
+                }
             }
             if (best == -1) return;
             candidates.erase(std::find(candidates.begin(), candidates.end(), best));
@@ -301,8 +328,10 @@ private:
             for (int i = 0; i < n_; i++)
                 if (!visited_[i]) test_beyond(*f, *f->beyond, i);
             f->furthest = furthest_;
-            if (f->beyond->empty()) hull_.push_back(f->index);
-            else unprocessed_.add(f);
+            if (f->beyond->empty())
+                hull_.push_back(f->index);
+            else
+                unprocessed_.add(f);
         }
         for (int v : points) visited_[v] = 0;
     }
@@ -314,10 +343,12 @@ private:
         int i = 0;
         while (i < DIM && visited_[l.vertices[i]]) i++;
         if (i == DIM) return;
-        for (int j = i + 1; j < DIM; j++) if (!visited_[l.vertices[j]]) return;
+        for (int j = i + 1; j < DIM; j++)
+            if (!visited_[l.vertices[j]]) return;
         l.adjacent[i] = r.index;
         for (int v : l.vertices) visited_[v] = 0;
-        for (i = 0; i < DIM && !visited_[r.vertices[i]]; i++) {}
+        for (i = 0; i < DIM && !visited_[r.vertices[i]]; i++) {
+        }
         r.adjacent.at(i) = l.index;
     }
 
@@ -417,7 +448,11 @@ private:
                 if (tagged_.at(a)) continue;
                 Face* adjacent = faces_[a].get();
                 int back = 0;
-                for (int j = 0; j < DIM; j++) if (adjacent->adjacent[j] == old_index) { back = j; break; }
+                for (int j = 0; j < DIM; j++)
+                    if (adjacent->adjacent[j] == old_index) {
+                        back = j;
+                        break;
+                    }
 
                 Face* f = new_face();
                 f->vertices = old_face->vertices;
@@ -442,12 +477,16 @@ private:
             Face* f = c.face;
             f->adjacent[c.pivot_index] = c.pivot->index;
             c.pivot->adjacent[c.pivot_adjacent] = f->index;
-            for (int j = 0; j < DIM; j++) if (j != c.pivot_index) connect(f, j);
+            for (int j = 0; j < DIM; j++)
+                if (j != c.pivot_index) connect(f, j);
 
             const Buffer &pivot = *c.pivot->beyond, &old = *c.old_face->beyond;
-            if (pivot.empty()) find_beyond(*f, old, nullptr);
-            else if (pivot.size() < old.size()) find_beyond(*f, pivot, &old);
-            else find_beyond(*f, old, &pivot);
+            if (pivot.empty())
+                find_beyond(*f, old, nullptr);
+            else if (pivot.size() < old.size())
+                find_beyond(*f, pivot, &old);
+            else
+                find_beyond(*f, old, &pivot);
 
             if (f->beyond->empty()) {
                 hull_.push_back(f->index);
@@ -519,7 +558,8 @@ private:
             if (f.flipped) std::swap(v[0], v[2]);
             out.faces.push_back(v);
         }
-        for (int i = n_ - 1; i >= 0; i--) if (on_hull[i]) out.points.push_back(i);
+        for (int i = n_ - 1; i >= 0; i--)
+            if (on_hull[i]) out.points.push_back(i);
     }
 };
 

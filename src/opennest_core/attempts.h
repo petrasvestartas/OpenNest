@@ -27,14 +27,23 @@ inline LayoutValue layout_value(const std::vector<Instance>& parts, const std::v
                                 const std::vector<const SheetEntry*>& sheets, const Point3& move) {
     struct Extent {
         double x0 = INFINITY, y0 = INFINITY, x1 = -INFINITY, y1 = -INFINITY;
-        void add(double x, double y) { x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x); y1 = std::max(y1, y); }
+        void add(double x, double y) {
+            x0 = std::min(x0, x);
+            y0 = std::min(y0, y);
+            x1 = std::max(x1, x);
+            y1 = std::max(y1, y);
+        }
     };
     LayoutValue v;
     std::map<int, Extent> loads;
     for (const Instance& i : parts) {
-        if (i.sheet < 0 || i.sheet >= static_cast<int>(sheets.size())) { v.left++; continue; }
+        if (i.sheet < 0 || i.sheet >= static_cast<int>(sheets.size())) {
+            v.left++;
+            continue;
+        }
         for (const Point3& p : groups[i.group].rings[0])
-            loads[i.sheet].add(i.at.m00 * p.x + i.at.m01 * p.y + i.at.tx - move.x, i.at.m10 * p.x + i.at.m11 * p.y + i.at.ty - move.y);
+            loads[i.sheet].add(i.at.m00 * p.x + i.at.m01 * p.y + i.at.tx - move.x,
+                               i.at.m10 * p.x + i.at.m11 * p.y + i.at.ty - move.y);
     }
     for (const auto& [number, load] : loads) {
         Extent box;
@@ -50,7 +59,9 @@ inline LayoutValue layout_value(const std::vector<Instance>& parts, const std::v
 
 // Attempts when the caller names no number: three, but one for a very large job, where one search is long already. By the
 // number of copies and not by the clock, so that the same seed gives the same layout on every computer.
-inline int automatic_attempts(int copies) { return copies > 1000 ? 1 : 3; }
+inline int automatic_attempts(int copies) {
+    return copies > 1000 ? 1 : 3;
+}
 
 // The first attempt is the solve as set, so no job gets a worse layout than from one attempt. The others are as long: shorter
 // ones, or going on only with the one that starts best, gain less for the same time. Starting from different orders of the

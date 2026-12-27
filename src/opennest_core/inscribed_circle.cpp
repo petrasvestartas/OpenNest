@@ -15,9 +15,12 @@ struct Box {
     double x0 = std::numeric_limits<double>::max(), y0 = x0, z0 = x0;
     double x1 = -x0, y1 = -x0, z1 = -x0;
     void add(double x, double y, double z) {
-        x0 = std::min(x0, x); x1 = std::max(x1, x);
-        y0 = std::min(y0, y); y1 = std::max(y1, y);
-        z0 = std::min(z0, z); z1 = std::max(z1, z);
+        x0 = std::min(x0, x);
+        x1 = std::max(x1, x);
+        y0 = std::min(y0, y);
+        y1 = std::max(y1, y);
+        z0 = std::min(z0, z);
+        z1 = std::max(z1, z);
     }
     double surface() const {
         const double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
@@ -29,8 +32,13 @@ double segment_dist_sq(double px, double py, const double* a, const double* b) {
     double x = a[0], y = a[1], dx = b[0] - x, dy = b[1] - y;
     if (dx != 0 || dy != 0) {
         const double t = ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy);
-        if (t > 1) { x = b[0]; y = b[1]; }
-        else if (t > 0) { x += dx * t; y += dy * t; }
+        if (t > 1) {
+            x = b[0];
+            y = b[1];
+        } else if (t > 0) {
+            x += dx * t;
+            y += dy * t;
+        }
     }
     dx = px - x;
     dy = py - y;
@@ -77,7 +85,8 @@ Cell centroid_cell(const Rings& rings) {
 bool pole_of_inaccessibility(const Rings& rings, double precision, Circle2& out) {
     if (rings.empty() || rings[0].empty()) return false;
     for (const auto& r : rings)
-        for (double v : r) if (!std::isfinite(v)) return false;
+        for (double v : r)
+            if (!std::isfinite(v)) return false;
 
     Box box;
     for (size_t i = 0; i < rings[0].size(); i += 2) box.add(rings[0][i], rings[0][i + 1], 0);
@@ -90,7 +99,7 @@ bool pole_of_inaccessibility(const Rings& rings, double precision, Circle2& out)
         for (double y = box.y0; y < box.y1; y += size) cells.emplace(x + h, y + h, h, rings);
 
     Cell best = centroid_cell(rings);
-    const Cell middle(box.x0 + width / 2, box.y0 + height / 2, 0, rings);   // exact for rectangles
+    const Cell middle(box.x0 + width / 2, box.y0 + height / 2, 0, rings); // exact for rectangles
     if (middle.d > best.d) best = middle;
 
     while (!cells.empty()) {
@@ -112,7 +121,8 @@ bool inscribed_circle(const Rings& outlines, double scale, Circle2& out) {
     std::vector<std::pair<double, size_t>> order;
     for (size_t i = 0; i < outlines.size(); i++) {
         Box b;
-        for (size_t k = 0; k + 2 < outlines[i].size(); k += 3) b.add(outlines[i][k], outlines[i][k + 1], outlines[i][k + 2]);
+        for (size_t k = 0; k + 2 < outlines[i].size(); k += 3)
+            b.add(outlines[i][k], outlines[i][k + 1], outlines[i][k + 2]);
         order.emplace_back(b.surface(), i);
     }
     std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
