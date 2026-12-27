@@ -440,7 +440,7 @@ Ring to_ring(const Clipper2Lib::Path64& q, double scale) {
 
 // Integer grid for Clipper: 1e12 steps across the largest coordinate, so the grid follows the size of the job
 // (a 6 m sheet in metres gets a 1e-11 m grid, in millimetres a 1e-8 mm grid) and stays far inside int64.
-// It used to be a fixed 1e-4 units: 0.1 mm in a job drawn in metres, which rounded a 0.1 mm clearance away.
+// A fixed grid of 1e-4 units is 0.1 mm in a job drawn in metres and rounds a clearance of 0.1 mm away.
 double grid_scale(double ext) {
     double scale = 1e12;
     while (scale > 1.0 && ext * scale > 1e12) scale /= 10.0;
@@ -1381,7 +1381,7 @@ int main(int argc, char** argv) {
         NpParams p = job.params;
         p.fit_mode = st.fit_mode;
         // A time budget is for the whole job: stage 1 gets 40 % of it (the share it has of a wall cap) and stage 2
-        // what is left. Each stage used to get all of it, so "10 s" took 19 s. Iteration budgets stay per stage.
+        // what is left; with all of it for each, "10 s" would take 19 s. Iteration budgets stay per stage.
         if (p.iter_mode == 0 && stages.size() == 2) {
             const double total = job.params.time_budget_secs;
             p.time_budget_secs = si == 0 ? 0.4 * total : std::max(0.05 * total, total - (elapsed() - t_stages));

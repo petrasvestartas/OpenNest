@@ -16,7 +16,7 @@ struct SampleConfig {
 };
 inline constexpr SampleConfig INITIAL_SAMPLE_CONFIG{1000, 0, 3};
 
-// NP_EXACT_FIT (default ON; NP_LEGACY=1 or NP_EXACT_FIT=0 restores the old behaviour): a part exactly as tall as the
+// NP_EXACT_FIT (default ON; NP_LEGACY=1 or NP_EXACT_FIT=0 switches it off): a part exactly as tall as the
 // strip has ONE feasible y, not none (sparrow #159: equal range ends are one candidate). The range is computed in f32
 // from a centred bbox, so it can also come out a rounding error below zero: that is the same single candidate.
 inline bool g_exact_fit = true;
@@ -45,8 +45,8 @@ inline usize ROT_N_SAMPLES = 16;
 // SMART ORIENTATION CANDIDATES (env NP_SMART_ROT=1, set per solve by the C ABI before parts are built).
 // Continuous-rotation parts get a small extra orientation set aligned with their min-area bounding
 // rectangle and their longest outline edge (each + quarter turns); the uniform sampler draws from that
-// set with probability g_smart_rot_p and from the uniform grid otherwise. Off => no smart set is built,
-// no extra RNG draw happens, and every sample is byte-identical to before.
+// set with probability g_smart_rot_p and from the uniform grid otherwise. Off: no smart set is built and
+// no extra random number is drawn.
 inline bool g_smart_rot = false;
 inline f32 g_smart_rot_p = 0.5f;
 // NP_SMART_ROT_TILT (degrees, default 3): rotation tolerance around the smart angle for smart_only parts.
@@ -90,11 +90,9 @@ inline std::vector<f32> sampler_rotations(const Part& part) {
     return rotations;
 }
 
-// Precompute (r, bbox of the collision shape rotated by r) for every sampler orientation. The bbox is
-// computed by the SAME transform_from + generate_bounding_box sequence make() runs (bbox depends only on
-// the transformed vertices), so cached and recomputed values are bit-identical. make() rotated the whole
-// shape (vertices + poles) for every orientation on every call (twice per search_placement); at 3600
-// orientations that dominated the search. Filled once per part by build_part (driver.hpp).
+// The box of the collision shape at every orientation of the sampler, computed once per part by build_part
+// (driver.hpp): with 3600 orientations, turning the shape in every search took most of the time. The boxes are
+// computed as make() does it, so they are the same to the last bit.
 inline std::vector<std::pair<f32, Rect>> rotated_bboxes(const Part& part) {
     std::vector<std::pair<f32, Rect>> out;
     std::vector<f32> rotations = sampler_rotations(part);
@@ -252,7 +250,7 @@ struct UniformBBoxSampler {
     }
 
     RigidTransform sample(Rng& rng) const {
-        // smart_entries is empty unless NP_SMART_ROT built a smart set: then no extra draw (byte-identical).
+        // Without a smart set no extra random number is drawn.
         const bool smart = !smart_entries.empty() && (rot_entries.empty() || rng.gen_f32() < g_smart_rot_p);
         const RotEntry& e = smart ? rng.choose(smart_entries) : rng.choose(rot_entries);
         f32 x = rng.random_range_f32(e.x_range.start, e.x_range.end);

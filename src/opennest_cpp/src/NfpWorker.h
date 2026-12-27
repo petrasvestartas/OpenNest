@@ -83,9 +83,8 @@ public:
 
     // --- Cooperative abort for the heavy loops (shared; the C API serializes solves) ---
     // `Abort` mirrors the C API's nfp_cancel(); `DeadlineSteadyMs` (steady_clock time in ms, 0 = none)
-    // enforces NfpParams.timeBudgetSecs INSIDE a generation — previously the budget/cancel was only
-    // checked BETWEEN generations, so a heavy first generation (high-vertex exact NFP precompute)
-    // overran a 5 s budget by 10x+ and ESC couldn't stop it. Polled at pair/part granularity; an
+    // enforces NfpParams.timeBudgetSecs INSIDE a generation: the first one alone can take ten times a limit of
+    // 5 s (exact no-fit polygons of many points). Polled at pair/part granularity; an
     // aborted precompute is safe: missing NFPs make evalCandidate REJECT candidates (localError), so
     // parts end up unplaced, never overlapping.
     static std::atomic<bool> Abort;

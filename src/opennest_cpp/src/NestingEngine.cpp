@@ -125,7 +125,7 @@ NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestC
     double fixedTolerance = 10 * tolerance * 10 * tolerance;
 
     // Whole-part convex hull: only when the caller asks for it explicitly (NestConfig::simplify).
-    // Never set by a search option or a speed shortcut; the C API ignores the legacy field.
+    // Never set by a search option or a speed shortcut; the C API ignores its field of that name.
     auto hull = config.simplify ? NfpWorker::getHull(polygon) : nullptr;
     if (config.simplify) {
         if (hull && hull->length() > 0) {

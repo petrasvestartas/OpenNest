@@ -69,7 +69,7 @@ struct Strip {
     ShapeModifyConfig shape_modify_config;
     f32 width = 0.0f;
     // Forbidden interior regions (sheet holes), in container coords [0,width]x[0,fixed_height].
-    // Empty by default => the container is a plain rectangle (original behaviour, bit-identical).
+    // Empty: the container is a plain rectangle.
     std::vector<Polygon> holes;
     // Lazily built hole QualityZone (converted shapes + surrogates) for `holes`, shared by every container
     // this Strip (and its copies) produces. Building it is deterministic, so a cached zone is identical to

@@ -230,7 +230,7 @@ int main(int argc, char** argv) {
     double t0 = now_seconds();
     // base_seed: the per-sheet strip-pack basin is seed-decided (the spill partition — how many parts
     // land on the dense first sheet vs carry over — flips with the seed). On parts_510x635 seed 1 lands
-    // a strictly better partition than the old default 100. Deterministic, free (same budget).
+    // a better partition than seed 100.
     Sheets res;
     if (portfolio_k <= 1) {
         res = greedy_fill(parts, engine, SHEET_W, SHEET_H, total_budget, 6, {}, base_seed);

@@ -326,7 +326,7 @@ struct QuadtreeObstacleVec {
         n_active_edges_ += obs.n_edges();
         obstacles.insert(pos, std::move(obs));
     }
-    // True when the obstacle was in this node. (It used to hand the removed entry back; nobody read it.)
+    // True when the obstacle was in this node.
     bool remove(ObstacleKey okey) {
         for (usize i = 0; i < obstacles.size(); ++i) {
             if (obstacles[i].okey == okey) {
@@ -360,14 +360,8 @@ struct QuadtreeNode {
     std::unique_ptr<std::array<QuadtreeNode, 4>> children;
     QuadtreeObstacleVec obstacles;
     uint8_t cd_threshold = 0;
-    // Child quadrant bboxes, cached at split time. The query paths previously gathered a
-    // std::array<Rect,4> from (*children)[i].bbox on EVERY node visit (~113M visits per solve on
-    // the benchmark) — 4 loads through the children pointer per visit, touching all four child
-    // nodes' cache lines even when the entity then descends into only one quadrant. The quadrants
-    // are immutable once split (derived from this node's immutable bbox), so cache them HERE: the
-    // quadrant test runs entirely from this node's memory. Stale values after `children` resets to
-    // null are never read (every use is guarded by `if (children)`), and a re-split recomputes the
-    // byte-identical values from the same bbox.quadrants().
+    // The boxes of the four children, copied here when the node is split, so that the quadrant test reads this node
+    // only: a solve visits about 113 million nodes, and most descend into one child. Valid only while `children` is set.
     std::array<Rect, 4> child_bboxes{};
 
     QuadtreeNode() = default;

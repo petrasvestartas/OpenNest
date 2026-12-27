@@ -43,9 +43,8 @@ public:
     // MULTI-REGION: Clipper's Minkowski union can return several disjoint (or
     // pinch-touching) loops. The extra forbidden regions are stored as children
     // with forbiddenLobe=true; children with forbiddenLobe=false are holes
-    // (pockets where B legitimately fits). Discarding the extra loops (the old
-    // "largest area only" behavior) let parts be placed inside a dropped lobe —
-    // including exactly on top of an identical part.
+    // (pockets where B legitimately fits). Without the extra loops a part can be placed
+    // inside a forbidden lobe, even exactly on top of an identical part.
     bool forbiddenLobe = false;
 
     NFP() = default;

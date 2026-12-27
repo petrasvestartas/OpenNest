@@ -36,9 +36,8 @@ NestConfig toConfig(const NfpParams* p) {
     c.clipperScale = p->clipperScale > 0 ? p->clipperScale : 1e7;
     c.spacing = p->spacing;
     c.sheetSpacing = p->sheetSpacing;
-    // NfpParams::simplify used to replace every part by its convex hull. A part must be nested as
-    // its own shape, so the field is ignored (kept in the ABI); NFP_X_ALLOWHULL=1 restores it for
-    // comparisons with old results.
+    // NfpParams::simplify asks for the convex hull of every part. A part is nested as its own shape, so the field is
+    // ignored; NFP_X_ALLOWHULL=1 obeys it, for comparisons.
     c.simplify = p->simplify != 0 && envNumber("NFP_X_ALLOWHULL", 0) != 0;
     // (rotationLimit / exploreConcave / clipByHull / clipByRects remain in the C ABI for
     // compatibility but map to nothing: their engine paths were dead code and removed.)
@@ -532,9 +531,8 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     }
 
     if (mode == 2) {
-        // Turbo: independent parallel seeds, keep best. Honor the time budget, cooperative cancel,
-        // and stagnation early-exit inside the seed loops (previously it ran a hard iteration count
-        // that ignored --timeBudget and nfp_cancel()).
+        // Turbo: independent parallel seeds, keep best. The seed loops obey the time budget and nfp_cancel(), and end
+        // when nothing improves.
         int numSeeds = params->numSeeds > 0 ? params->numSeeds : 4;
         const double tStart = seconds();
         const double budget = params->timeBudgetSecs;

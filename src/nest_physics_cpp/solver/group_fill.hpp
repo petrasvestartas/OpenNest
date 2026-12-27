@@ -1205,10 +1205,9 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
         max_dim = max_f(max_dim, max_f(S.W, S.H));
     }
     const int k_lb = std::max(1, (int)std::ceil(E.total_area / max_usable - 1e-9));
-    // The chains used to get the whole time and the baseline member the whole time once more, and a pack that began
-    // before the deadline ran its retries to their end: a 10 s request took 22 s. Now the chains get
-    // NP_FM3_CHAIN_FRAC (0.5) of the seconds when a baseline member follows, the baseline gets what is left, and
-    // g_time_limit_at stops every strip run of a phase at the end of that phase.
+    // The seconds are shared: NP_FM3_CHAIN_FRAC (0.5) for the chains when a baseline member follows, the rest for the
+    // baseline. g_time_limit_at stops every strip run at the end of its phase, retries too; without both a request
+    // of 10 s took 22 s.
     const double chain_secs = budget * (baseline && gf_env_i("NP_FM3_BASELINE", 1) != 0
                                             ? std::min(1.0, std::max(0.05, gf_env_d("NP_FM3_CHAIN_FRAC", 0.5)))
                                             : 1.0);

@@ -119,8 +119,7 @@ void NfpWorker::compactPlacements(std::vector<std::shared_ptr<NFP>>& placed, std
                 std::sort(sortedPartPts.begin(), sortedPartPts.end(), hullPtLess);
             }
 
-            // Score one candidate shift (scalar min/max for box/gravity — identical math
-            // to the old 8-point polygon + getPolygonBounds, no allocation).
+            // The score of one candidate shift.
             auto scoreShift = [&](double sx, double sy) -> double {
                 double area;
                 if (bboxScoring) {

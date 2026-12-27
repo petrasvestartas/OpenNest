@@ -199,10 +199,8 @@ struct PlacedEdges {
 /// over the part's edges, of the lengths shared with a placed edge or a sheet edge.
 /// partBox: the part's bounding box as the caller scores it; partExtent: {minx, miny, maxx, maxy}
 /// straight from its vertices. Both unshifted.
-/// Cost: every pair (part edge, other edge) used to be tested. Now the other edges are first
-/// reduced to those whose box meets the shifted part's box, usually the few along the contact.
-/// The reduction only drops pairs that add exactly zero, and the remaining pairs are added in
-/// the same order, so the sum is the same number.
+/// For speed the other edges are first reduced to those whose box meets the box of the shifted
+/// part. The dropped pairs would add exactly zero, and the order of the others stays.
 double contactLength(const NFP& part, double sx, double sy, const PlacedEdges& scene, const NFP& sheet, double tol,
                      const std::array<double, 4>& partBox, const std::array<double, 4>& partExtent,
                      std::vector<const PlacedEdges::Edge*>& closeEdges, std::vector<int>& closeSheetEdges) {

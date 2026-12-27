@@ -11,9 +11,8 @@ GeneticAlgorithm::GeneticAlgorithm(const std::vector<std::shared_ptr<NFP>>& adam
     else
         r = Random();
 
-    // Add the original solution. ALWAYS canonical DISCRETE angles: floor(rnd*rotations)*(360/rotations).
-    // (The old continuous-angle path — random*360 + rotation_limit jitter — thrashed the NFP cache and
-    // produced arbitrary orientations; discrete keeps the cache effective and the result predictable.)
+    // The first individual has the given order. Angles are steps of 360 / rotations: with any other angle the cache of
+    // no-fit polygons would hardly ever hit.
     std::vector<float> angles(adam.size());
     for (size_t i = 0; i < adam.size(); i++) {
         // Per-part rotation override (rotationCount > 0): draw from the part's own set.
@@ -173,8 +172,8 @@ void GeneticAlgorithm::finishChild(PopulationItem& child) {
 
 float GeneticAlgorithm::drawAngle(const NFP& part) {
     if (Config.smartRotations && part.rotationCount == 0 && !part.ownAngles.empty()) {
-        // Prefer the part's own sensible orientations half of the time (placement re-ranks all
-        // candidates anyway). Extra RNG draws only happen in smart mode -> legacy stays identical.
+        // The part's own angles half of the time; placement compares all candidates anyway. Without smartRotations no
+        // extra random number is drawn, which would change every layout.
         if (r.NextDouble() < 0.5) {
             size_t k = static_cast<size_t>(std::floor(r.NextDouble() * part.ownAngles.size()));
             if (k >= part.ownAngles.size()) k = part.ownAngles.size() - 1;

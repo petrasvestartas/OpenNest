@@ -284,7 +284,7 @@ std::shared_ptr<NFP> NfpWorker::symmetricOuterNfp(NFP& A, NFP& B, bool& handled)
     const float rel = rel360(b, a);
     const bool swap = holeFree && (sa > sb || (sa == sb && rel > 180.0f));
     std::shared_ptr<NFP> base = swap ? baseOuterNfp(sb, sa, rel360(a, b)) : baseOuterNfp(sa, sb, rel);
-    if (!base) return nullptr; // sources not registered: legacy path
+    if (!base) return nullptr; // sources not registered: the caller computes the pair
     handled = true;
     if (!swap && a == 0.0f) return base;
     profCount(kPairTransforms);
@@ -382,8 +382,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             return cloneNfp(res, true);
         }
         // A part that does not fit the sheet at this angle has no inner-fit polygon. That answer is
-        // remembered too (Type 3): it used to be computed again at every placement step, on every
-        // sheet, for every candidate of the population.
+        // remembered too (Type 3): every placement step, sheet and candidate of the population asks again.
         cacheKey.Type = config.exactFit ? 5 : 3;
         if (rememberEmpty && window->db->has(cacheKey)) return {};
     }
@@ -646,8 +645,8 @@ NfpPair NfpWorker::process(NfpPair pair) {
     // Primary outer = the largest CCW loop (most-negative SVGNest-signed area). A concave
     // NFP is often MULTI-REGION: keep EVERY other loop too — CCW loops are additional
     // forbidden lobes (forbiddenLobe=true), CW loops are holes/pockets where B fits.
-    // The old "largest loop only" selection dropped real exclusion zones, letting parts
-    // be placed inside a discarded lobe (exactly on top of an identical part).
+    // With the largest loop only, parts could be placed inside a lobe that is missing
+    // (exactly on top of an identical part).
     for (size_t i = 0; i < solution.size(); i++) {
         NFP n = toNestCoordinates(solution[i], 10000000);
         double sarea = -GeometryUtil::polygonArea(n);
@@ -674,7 +673,7 @@ NfpPair NfpWorker::process(NfpPair pair) {
             // CW loop = either a genuine NFP hole (pocket where B fits without overlap)
             // or the deep-overlap interior ARTIFACT of the quad-union sweep. Validate by
             // actually testing overlap; drop artifacts (their area stays covered by the
-            // outer loop's fill, so dropping is exactly the old correct convex behavior).
+            // outer loop's fill).
             Clipper2Lib::Point64 ip;
             if (!interiorPointOf(solution[i], ip) || !isGenuineNfpHole(Ac, Bc, ip)) continue;
         }
