@@ -9,6 +9,9 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)      # without it GCC and Clang build the solvers many times slower
 endif()
 
+# The solvers hold their C++ runtime. uv_atlas shares Clipper2 with them, so all have to use the same one.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # --- the three solvers of OpenNest, from the sources in this repository ---
 set(BUILD_TESTING OFF CACHE BOOL "The tests of the solvers" FORCE)
 get_filename_component(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
