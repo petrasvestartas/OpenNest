@@ -18,6 +18,8 @@
 
 namespace nest {
 
+using NfpList = std::vector<std::shared_ptr<NFP>>;
+
 class NestingContext {
 public:
     std::vector<std::shared_ptr<NFP>> Polygons;
@@ -57,9 +59,10 @@ public:
     std::vector<NestItem> partsLocal;
 
 private:
+    void offsetOutlines(NfpList& parts, NfpList& sheets) const;
+
     SheetPlacement current;
     bool hasCurrent = false;
-    bool offsetTreePhase = true;
 };
 
 } // namespace nest

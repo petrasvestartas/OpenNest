@@ -1,40 +1,97 @@
 // NfpOptions::simplifiedSearch: the search runs on simpler outlines that enclose the parts (OuterSimplify.h), then
 // the order and angles it found are placed once more on the outlines as given, and the better layout is returned.
 
-#include "solve.h"
+#include "part_list.h"
 #include "OuterSimplify.h"
 #include "NFP.h"
 #include "GeometryUtil.h"
 #include <memory>
+#include <numeric>
 
 namespace nfp_capi {
 using namespace nest;
 
+namespace {
+
+// The outlines of the parts with fewer points, or none when that saves less than a fifth of them: not worth two passes.
+// The holes stay as given, a simpler one would have to shrink.
+PartList simplerOutlines(const Job& job, const std::vector<PartShape>& parts) {
+    const double cap = 0.05 * smallestPartSide(job);
+    PartList list;
+    size_t before = 0, after = 0;
+    for (const PartShape& part : parts) {
+        std::vector<Point> outer;
+        for (size_t k = 0; k < part.outer.size(); k += 2) outer.push_back(Point(part.outer[k], part.outer[k + 1]));
+        const auto simple = outersimplify::simplify(outer, outersimplify::tolerance(outer, cap));
+        before += outer.size();
+        after += simple.size();
+        std::vector<double> ring;
+        for (const Point& p : simple) {
+            ring.push_back(p.x);
+            ring.push_back(p.y);
+        }
+        list.add(ring, part.quantity, part.rotations);
+        for (const auto& hole : part.holes) list.addHole(hole);
+    }
+    return after * 10 > before * 8 ? PartList{} : list;
+}
+
+// All copies in the order in which the search placed them, then those it left out, which get another try. With a strict
+// order that of the parts.
+std::vector<int> orderOfCopies(const std::vector<int>& placed, int copies, bool strict) {
+    std::vector<int> all(copies);
+    std::iota(all.begin(), all.end(), 0);
+    if (strict) return all;
+    std::vector<char> used(copies, 0);
+    for (int k : placed)
+        if (k >= 0 && k < copies) used[k] = 1;
+    std::vector<int> order = placed;
+    for (int k : all)
+        if (!used[k]) order.push_back(k);
+    return order;
+}
+
+// Every copy as a part of its own, in this order. The next search gets the angles of `found`, and for every copy the
+// first one of the same part: they share their no-fit polygons.
+PartList copiesInOrder(const std::vector<PartShape>& parts, const std::vector<int>& order, const Layout& found) {
+    std::vector<int> part_of; // of every copy
+    for (size_t i = 0; i < parts.size(); i++) part_of.insert(part_of.end(), parts[i].quantity, static_cast<int>(i));
+    std::vector<int> first_of(parts.size(), -1); // place in the order of the first copy of a part
+    PartList list;
+    g_seedRotations.clear();
+    g_sourceAlias.clear();
+    for (int k : order) {
+        const int i = part_of[k];
+        list.add(parts[i].outer, 1, parts[i].rotations);
+        for (const auto& hole : parts[i].holes) list.addHole(hole);
+        if (first_of[i] < 0) first_of[i] = static_cast<int>(g_sourceAlias.size());
+        g_sourceAlias.push_back(first_of[i]);
+        g_seedRotations.push_back(found.sheet_id[k] >= 0 ? static_cast<float>(found.angle[k])
+                                                         : std::numeric_limits<float>::quiet_NaN());
+    }
+    return list;
+}
+
+// One placement in the order given.
+NfpParams onePlacement(const NfpParams* params) {
+    NfpParams once = *params;
+    once.exactNfp = 1;
+    once.populationSize = 1;
+    once.generations = 1;
+    once.numSeeds = 0;
+    once.timeBudgetSecs = 0;
+    once.stagnationGens = -1;
+    return once;
+}
+
+} // namespace
+
 // Returns kStageSkipped when the outlines are already simple (the caller then solves as usual), else what
 // nfp_nest_ex returns.
 int simplifiedSearchSolve(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
-    // --- simplified outlines (holes stay as given: a simpler hole would have to shrink) ---
-    const double jobCap = 0.05 * smallestPartSide(job);
-    std::vector<int> svcounts(job.part_count);
-    std::vector<double> sxyParts;
-    std::vector<size_t> partStart(job.part_count);
-    size_t cur = 0, before = 0, after = 0;
-    for (int i = 0; i < job.part_count; i++) {
-        partStart[i] = cur;
-        std::vector<Point> outer;
-        for (int k = 0; k < job.part_vertex_counts[i]; k++)
-            outer.push_back(Point(job.part_xy[cur + 2 * k], job.part_xy[cur + 2 * k + 1]));
-        cur += static_cast<size_t>(std::max(job.part_vertex_counts[i], 0)) * 2;
-        auto simple = outersimplify::simplify(outer, outersimplify::tolerance(outer, jobCap));
-        before += outer.size();
-        after += simple.size();
-        svcounts[i] = static_cast<int>(simple.size());
-        for (auto& p : simple) {
-            sxyParts.push_back(p.x);
-            sxyParts.push_back(p.y);
-        }
-    }
-    if (after * 10 > before * 8) return kStageSkipped; // under 20 % fewer vertices: not worth two passes
+    const std::vector<PartShape> parts = partsOf(job);
+    const PartList simple = simplerOutlines(job, parts);
+    if (simple.sizes.empty()) return kStageSkipped;
 
     struct StageGuard {
         StageGuard() { g_inStage = true; }
@@ -45,117 +102,45 @@ int simplifiedSearchSolve(const Job& job, const NfpParams* params, const NfpOpti
         }
     } guard;
 
-    // --- stage 1: the search, on the enclosing outlines, without further vertex reduction ---
-    NfpParams p1 = *params;
-    p1.exactNfp = 1;
-    int n = 0;
-    for (int i = 0; i < job.part_count; i++)
-        n += (job.part_quantities && job.part_quantities[i] > 0) ? job.part_quantities[i] : 1;
-    int rcA =
-        solve(job.withParts(job.part_count, svcounts.data(), sxyParts.data(), job.part_quantities, job.part_rotations,
-                            job.part_hole_counts, job.part_hole_vertex_counts, job.part_hole_xy),
-              &p1, options, out);
-    if (rcA < 0 || g_cancel.load()) return rcA;
-    const std::vector<int> order = g_lastOrder;
-    if (static_cast<int>(order.size()) != rcA) return rcA; // fast paths that record no order
+    // the search, on the enclosing outlines, without further vertex reduction
+    NfpParams exact = *params;
+    exact.exactNfp = 1;
+    const int placed = solve(simple.on(job), &exact, options, out);
+    if (placed < 0 || g_cancel.load()) return placed;
+    if (static_cast<int>(g_lastOrder.size()) != placed) return placed; // fast paths that record no order
 
-    // --- stage 2: the same order and rotations, placed once on the outlines as given ---
-    std::vector<int> instPart; // instance -> part (expansion order)
-    for (int i = 0; i < job.part_count; i++)
-        for (int c = 0, q = (job.part_quantities && job.part_quantities[i] > 0) ? job.part_quantities[i] : 1; c < q;
-             c++)
-            instPart.push_back(i);
-    std::vector<int> seq = order;
+    // the same order and rotations, placed once on the outlines as given
+    const int copies = simple.copies();
     const bool strict = options && options->inputOrder == 2;
-    if (strict) {
-        seq.resize(n);
-        for (int k = 0; k < n; k++) seq[k] = k; // the order of the parts, not that of the search
-    } else {
-        std::vector<char> used(n, 0);
-        for (int k : seq)
-            if (k >= 0 && k < n) used[k] = 1;
-        for (int k = 0; k < n; k++)
-            if (!used[k]) seq.push_back(k); // unplaced ones get another try, last
-    }
-    if (static_cast<int>(seq.size()) != n) return rcA;
-    std::vector<size_t> holeStart(job.part_count), holeXyStart(job.part_count);
-    {
-        size_t hi = 0, hxy = 0;
-        for (int i = 0; i < job.part_count; i++) {
-            holeStart[i] = hi;
-            holeXyStart[i] = hxy;
-            for (int h = 0, nh = job.part_hole_counts ? job.part_hole_counts[i] : 0; h < nh; h++)
-                hxy += static_cast<size_t>(job.part_hole_vertex_counts[hi++]) * 2;
-        }
-    }
-    std::vector<int> vc2, qty2(n, 1), rot2, hc2, hvc2;
-    std::vector<double> xy2, hxy2;
-    g_seedRotations.clear();
-    g_sourceAlias.clear();
-    for (int k : seq) {
-        const int i = instPart[k];
-        vc2.push_back(job.part_vertex_counts[i]);
-        xy2.insert(xy2.end(), job.part_xy + partStart[i],
-                   job.part_xy + partStart[i] + static_cast<size_t>(job.part_vertex_counts[i]) * 2);
-        rot2.push_back(job.part_rotations ? job.part_rotations[i] : 0);
-        const int nh = job.part_hole_counts ? job.part_hole_counts[i] : 0;
-        hc2.push_back(nh);
-        size_t hxy = holeXyStart[i];
-        for (int h = 0; h < nh; h++) {
-            const int hv = job.part_hole_vertex_counts[holeStart[i] + h];
-            hvc2.push_back(hv);
-            hxy2.insert(hxy2.end(), job.part_hole_xy + hxy, job.part_hole_xy + hxy + static_cast<size_t>(hv) * 2);
-            hxy += static_cast<size_t>(hv) * 2;
-        }
-        { // copies of one part share NFPs: name the first instance with the same geometry
-            int first = static_cast<int>(g_sourceAlias.size());
-            for (int j = 0; j < first; j++)
-                if (instPart[seq[j]] == i) {
-                    first = j;
-                    break;
-                }
-            g_sourceAlias.push_back(first);
-        }
-        g_seedRotations.push_back(out.sheet_id[k] >= 0 ? static_cast<float>(out.angle[k])
-                                                       : std::numeric_limits<float>::quiet_NaN());
-    }
-    NfpParams p2 = *params;
-    p2.exactNfp = 1;
-    p2.populationSize = 1;
-    p2.generations = 1;
-    p2.numSeeds = 0;
-    p2.timeBudgetSecs = 0;
-    p2.stagnationGens = -1;
-    NfpOptions o2;
-    std::memset(&o2, 0, sizeof o2);
-    o2.structSize = static_cast<int>(sizeof o2);
-    o2.inputOrder = strict ? 2 : 1;
+    const std::vector<int> order = orderOfCopies(g_lastOrder, copies, strict);
+    if (static_cast<int>(order.size()) != copies) return placed;
+    const PartList single = copiesInOrder(parts, order, out);
+    const NfpParams once = onePlacement(params);
+    NfpOptions in_order{};
+    in_order.structSize = static_cast<int>(sizeof in_order);
+    in_order.inputOrder = strict ? 2 : 1;
     // the two fitness values are compared
-    o2.extendedSearch = NFP_HAS_OPTION(options, extendedSearch) ? options->extendedSearch : 0;
-    std::vector<double> tx(n), ty(n), ang(n);
-    std::vector<int> sid(n, -1), pidx(n, -1);
-    int nsB = 0;
-    double fitB = 0;
-    const int rcB = solve(job.withParts(n, vc2.data(), xy2.data(), qty2.data(), rot2.data(), hc2.data(),
-                                        hvc2.empty() ? nullptr : hvc2.data(), hxy2.empty() ? nullptr : hxy2.data()),
-                          &p2, &o2, Layout{tx.data(), ty.data(), ang.data(), sid.data(), pidx.data(), &nsB, &fitB});
-    const int nsA = out.n_sheets ? *out.n_sheets : 0;
-    const double fitA = out.fitness ? *out.fitness : 0;
-    const bool takeB = rcB > rcA || (rcB == rcA && (nsB < nsA || (nsB == nsA && fitB <= fitA)));
-    if (g_cancel.load() && rcB < rcA) return rcA;
-    if (takeB) {
-        for (int j = 0; j < n; j++) {
-            const int k = seq[j];
-            out.tx[k] = tx[j];
-            out.ty[k] = ty[j];
-            out.angle[k] = ang[j];
-            out.sheet_id[k] = sid[j];
-        }
-        if (out.n_sheets) *out.n_sheets = nsB;
-        if (out.fitness) *out.fitness = fitB;
-        return rcB;
+    in_order.extendedSearch = NFP_HAS_OPTION(options, extendedSearch) ? options->extendedSearch : 0;
+    Trial again(copies);
+    const int placed_again = solve(single.on(job), &once, &in_order, again.layout());
+    if (g_cancel.load() && placed_again < placed) return placed;
+
+    const int sheets = out.n_sheets ? *out.n_sheets : 0;
+    const double fitness = out.fitness ? *out.fitness : 0;
+    const bool better = placed_again != placed   ? placed_again > placed
+                        : again.sheets != sheets ? again.sheets < sheets
+                                                 : again.fitness <= fitness;
+    if (!better) return placed;
+    for (int j = 0; j < copies; j++) {
+        const int k = order[j];
+        out.tx[k] = again.x[j];
+        out.ty[k] = again.y[j];
+        out.angle[k] = again.angle[j];
+        out.sheet_id[k] = again.sheet[j];
     }
-    return rcA;
+    if (out.n_sheets) *out.n_sheets = again.sheets;
+    if (out.fitness) *out.fitness = again.fitness;
+    return placed_again;
 }
 
 } // namespace nfp_capi

@@ -53,6 +53,15 @@ public:
     void injectJostle();
     double jostleLastFitness_ = 0;
     bool jostleSeen_ = false;
+
+private:
+    // The first population, or the next one when every candidate of this one has a layout.
+    void beginGeneration(const std::vector<NestItem>& parts);
+    DataInfo sheetData(const std::vector<NestItem>& parts) const;
+    NestConfig configFor(const PopulationItem& individual, int index) const;
+    std::vector<DataInfo> pendingCandidates(const DataInfo& sheets);
+    void prewarm(const std::vector<DataInfo>& datas, int from, int to);
+    void evaluate(const std::vector<DataInfo>& datas, int from, int to, std::vector<SheetPlacement>& results);
 };
 
 } // namespace nest

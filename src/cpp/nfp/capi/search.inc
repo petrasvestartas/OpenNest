@@ -450,6 +450,149 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
     return cfg;
 }
 
+// Limits for the heavy loops of one search (no-fit polygons, placements, compaction): with them a time limit or
+// nfp_cancel() holds inside a generation too. Between generations alone the first one, with many vertices and exact
+// polygons, took more than ten times a limit of 5 s.
+struct SearchLimits {
+    explicit SearchLimits(double seconds) {
+        NfpWorker::Abort = g_cancel.load(); // a cancelled call stays cancelled in its further searches
+        const bool work = g_hardEnd >= 0;   // NfpOptions::workLimit
+        if (work)
+            NfpWorker::DeadlineSteadyMs = g_hardEnd;
+        else
+            NfpWorker::DeadlineSteadyMs = seconds > 0 ? clockMs() + static_cast<long long>(seconds * 1000.0) : 0;
+        const bool counted = work && seconds > 0; // a stage may ask for a search without a limit
+        NfpWorker::LayoutWork = counted ? static_cast<long long>(seconds * 1e6) : 0;
+        NfpWorker::WorkEnd = counted ? NfpWorker::Work + NfpWorker::LayoutWork : 0;
+        NfpWorker::CountsWork = work;
+    }
+    ~SearchLimits() {
+        NfpWorker::CountsWork = false;
+        NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = NfpWorker::WorkEnd = 0;
+        NfpWorker::Abort = g_cancel.load();
+    }
+    SearchLimits(const SearchLimits&) = delete;
+    SearchLimits& operator=(const SearchLimits&) = delete;
+};
+
+// Generations without a better layout after which a search ends, 0 = never (NfpParams::stagnationGens). With a time
+// limit 30 by default: the time of a solve is then the time until it finds nothing better, and not the whole limit.
+int patienceOf(const NfpParams* params) {
+    if (params->stagnationGens == 0) return params->timeBudgetSecs > 0 ? 30 : 0;
+    return std::max(0, params->stagnationGens);
+}
+
+// Ends a search in which every part has a place and the fitness has not fallen for `patience` generations.
+class Stagnation {
+public:
+    Stagnation(const NestingContext& ctx, int patience) : ctx(ctx), patience(patience) {}
+
+    bool over(double fitness) {
+        if (patience <= 0) return false;
+        if (fitness + 1e-9 < best) {
+            best = fitness;
+            waited = 0;
+        } else {
+            ++waited;
+        }
+        return waited >= patience && std::all_of(ctx.Polygons.begin(), ctx.Polygons.end(),
+                                                 [](const auto& p) { return p->fitted() && p->sheet; });
+    }
+    // The best fitness so far: what a generation without a layout counts as.
+    double least() const { return best; }
+
+private:
+    const NestingContext& ctx;
+    const int patience;
+    double best = std::numeric_limits<double>::infinity();
+    int waited = 0;
+};
+
+// What a caller may poll after a step. Returns the best fitness.
+double publishStep(const NestingContext& ctx, const std::vector<int>& instancePart, long generation, double fallback) {
+    if (!g_quiet) g_poll->progress = generation;
+    double fitness = fallback;
+    if (ctx.HasCurrent()) {
+        fitness = ctx.Current().fitness.value_or(fallback);
+        g_poll->fitness = fitness;
+    }
+    updateSnapshot(ctx, instancePart);
+    return fitness;
+}
+
+// NFP_PROFILE: times and counts of a search on stderr, with 2 also a line per generation.
+struct SearchProfile {
+    const char* const value = std::getenv("NFP_PROFILE");
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+    long long placed_ms = 0;
+
+    void generation(long number, double fitness) const {
+        if (value && std::atoi(value) >= 2)
+            std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", number, fitness);
+    }
+    void print(const NestingContext& ctx, bool whole_generations) const {
+        if (!value) return;
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        std::fprintf(stderr, "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
+                     ms, placed_ms, 100.0 * placed_ms / (ms > 0 ? ms : 1), ctx.Nest.background.callCounter.load(),
+                     whole_generations ? "gen-parallel" : "serial");
+        if (ctx.Nest.ga)
+            std::fprintf(stderr,
+                         "[NFP_PROFILE] individuals created after the first generation: %ld, not seen before: %ld\n",
+                         ctx.Nest.ga->statCreated, ctx.Nest.ga->statNew);
+        NfpWorker::profPrint();
+    }
+};
+
+// Mode 2: independent parallel seeds, the best one is kept. The seed loops obey the time limit and nfp_cancel(), and end
+// when nothing improves.
+int searchSeeds(const NestingContext& ctx, const std::vector<int>& instancePart, const NfpParams* params, int steps,
+                const Layout& out) {
+    const double started = seconds(), limit = params->timeBudgetSecs;
+    const auto stop = [started, limit, end = g_hardEnd, began = g_workBegan] { // on other threads
+        g_hardEnd = end;
+        g_workBegan = began;
+        return g_cancel.load() || (limit > 0 && seconds() - started >= limit);
+    };
+    const auto show = [poll = g_poll, quiet = g_quiet](int /*seed*/, int iter, const NestingContext& c) { // likewise
+        if (!quiet && iter > poll->progress) poll->progress = iter;
+        if (c.HasCurrent()) poll->fitness = c.Current().fitness.value_or(0.0);
+    };
+    const auto best = NestingContext::RunParallelSeeds(ctx.Polygons, ctx.Sheets, ctx.config,
+                                                       params->numSeeds > 0 ? params->numSeeds : 4, steps, show, stop,
+                                                       patienceOf(params));
+    updateSnapshot(best, instancePart);
+    return readOutputs(best, instancePart, out);
+}
+
+// Modes 0 and 1: generation after generation with one cache of no-fit polygons.
+void searchGenerations(NestingContext& ctx, const std::vector<int>& instancePart, const NfpParams* params,
+                       long population, long generations) {
+    // Mode 1 places the candidates of a generation side by side on the shared cache. The result is that of one after
+    // the other (the environment variable is for checking this); workers with a cache each were measured slower.
+    const bool whole = params->mode == 1 && params->useParallel != 0 && std::getenv("NFP_FORCE_SERIAL") == nullptr;
+    const long steps_each = whole ? 1 : population; // steps of a generation
+    const bool timed = params->timeBudgetSecs > 0, counted = !timed || g_generationsEnd;
+    const double started = seconds();
+    SearchProfile profile;
+    Stagnation stagnation(ctx, patienceOf(params));
+    for (long step = 1; !counted || step <= generations * steps_each; step++) {
+        if (g_cancel.load()) break;
+        if (timed && (seconds() - started >= params->timeBudgetSecs || NfpWorker::aborted())) break;
+        if (whole)
+            ctx.NestIterateGeneration();
+        else
+            ctx.NestIterate(1);
+        if (!whole) profile.placed_ms += ctx.Nest.background.LastPlacePartTime;
+        const long generation = (step - 1) / steps_each + 1;
+        const double fitness = publishStep(ctx, instancePart, generation, stagnation.least());
+        if (step % steps_each == 0) profile.generation(generation, fitness);
+        // once per generation, after its first step
+        if ((step - 1) % steps_each == 0 && stagnation.over(fitness)) break;
+    }
+    profile.print(ctx, whole);
+}
+
 } // namespace
 
 // One search with the job as it is: rectangles alone go to the rectangle packer, everything else to the genetic
@@ -458,204 +601,34 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     g_searches++;
     if (!g_quiet) clearPolled();
     g_lastOrder.clear(); // the rectangle packer writes none
-
-    // In-generation budget/cancel enforcement: arm NfpWorker's deadline so the heavy loops
-    // (NFP pair precompute, placeParts, compaction) can stop MID-generation. Previously the
-    // budget/cancel was only checked between generations, so a heavy first generation
-    // (high-vertex exact NFP) overran a 5 s budget by 10x+ and nfp_cancel() couldn't stop it.
-    // The guard clears the deadline + abort flag on every return path.
-    NfpWorker::Abort = g_cancel.load(); // a cancelled call stays cancelled in its further searches
-    if (g_hardEnd >= 0)
-        NfpWorker::DeadlineSteadyMs = g_hardEnd; // the limit by work: LayoutWork, WorkEnd
-    else
-        NfpWorker::DeadlineSteadyMs =
-            params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
-    const bool counted = g_hardEnd >= 0 && params->timeBudgetSecs > 0; // a stage may ask for a search without a limit
-    NfpWorker::LayoutWork = counted ? static_cast<long long>(params->timeBudgetSecs * 1e6) : 0;
-    NfpWorker::WorkEnd = counted ? NfpWorker::Work + NfpWorker::LayoutWork : 0;
-    NfpWorker::CountsWork = g_hardEnd >= 0;
-    struct DeadlineGuard {
-        ~DeadlineGuard() {
-            NfpWorker::CountsWork = false;
-            NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = NfpWorker::WorkEnd = 0;
-            NfpWorker::Abort = g_cancel.load();
-        }
-    } deadlineGuard;
-
+    const SearchLimits limits(params->timeBudgetSecs);
     NfpWorker::profReset();
-    NestConfig cfg = searchConfig(job, params, options);
-    const int mode = params->mode;
-
-    // stagnationGens semantics: >0 explicit; -1 never early-exit; 0 = AUTO — defaults to 30
-    // when a time budget is set, so "converged = stop" is the default and the reported solve
-    // time is the real convergence time (external harnesses that zero the struct otherwise
-    // burn the whole budget and benchmark the timer, not the solver). Fixed-generation mode
-    // (timeBudgetSecs == 0, stagnationGens == 0) is unchanged.
-    int effStagnation = params->stagnationGens;
-    if (effStagnation == 0 && params->timeBudgetSecs > 0) effStagnation = 30;
-    if (effStagnation < 0) effStagnation = 0;
-
-    // Build inputs into a context.
     NestingContext ctx;
-    ctx.config = cfg;
-    auto instancePart = buildInputs(ctx, job);
+    ctx.config = searchConfig(job, params, options);
+    const std::vector<int> instancePart = buildInputs(ctx, job);
 
-    const long pop = std::max(1, cfg.populationSize);
-    const long gens = std::max(1, params->generations);
-    const long totalSteps = gens * pop;
-
-    NfpWorker::UseParallel = (mode == 0) ? false : (params->useParallel != 0);
+    NfpWorker::UseParallel = params->mode != 0 && params->useParallel != 0;
     // One Minkowski sum per (pair, relative angle) instead of per (pair, angle, angle): a pure
     // speed-up of the NFP cache (see NfpWorker.h). Off in faithful mode.
-    NfpWorker::SymmetricNfp = (mode != 0) && envNumber("NFP_X_SYMMETRICNFP", 1) != 0;
+    NfpWorker::SymmetricNfp = params->mode != 0 && envNumber("NFP_X_SYMMETRICNFP", 1) != 0;
     NfpWorker::ConvolutionNfp = envNumber("NFP_X_CONVOLUTION", 1) != 0;
     NfpWorker::SweepFill = envNumber("NFP_X_SWEEPFILL", 1) != 0;
 
-    // Rectangle fast path: an all-axis-aligned-rectangle job (parts + sheets, no holes) is packed
-    // deterministically with MaxRects, skipping the NFP/GA entirely. Any non-rectangle input makes
-    // this return -1 and fall through to the genetic algorithm unchanged.
-    {
-        int fastRc = rectFastPath(ctx, cfg, params, instancePart, out);
-        if (fastRc >= 0) return fastRc;
-    }
+    const int placed = rectFastPath(ctx, ctx.config, params, instancePart, out);
+    if (placed >= 0) return placed;
 
-    // Trivial short-circuit: a single instance has no placement order to optimize, and one
-    // placement pass already evaluates every rotation (tryAllRotations), so the full GA / turbo
-    // just re-does identical work for the whole budget. Place it once and return. (Skipped in
-    // faithful mode, where tryAllRotations is off and rotation is searched across generations.)
-    if (static_cast<int>(ctx.Polygons.size()) <= 1 && cfg.tryAllRotations) {
-        ctx.StartNest();
+    const long population = std::max(1, ctx.config.populationSize), generations = std::max(1, params->generations);
+    // A single copy has no order, and one placement tries every angle.
+    const bool single = ctx.Polygons.size() <= 1 && ctx.config.tryAllRotations;
+    if (params->mode == 2 && !single)
+        return searchSeeds(ctx, instancePart, params, static_cast<int>(generations * population), out);
+    ctx.StartNest();
+    if (single) {
         ctx.NestIterate(1);
         updateSnapshot(ctx, instancePart);
-        return readOutputs(ctx, instancePart, out);
-    }
-
-    if (mode == 2) {
-        // Turbo: independent parallel seeds, keep best. The seed loops obey the time budget and nfp_cancel(), and end
-        // when nothing improves.
-        int numSeeds = params->numSeeds > 0 ? params->numSeeds : 4;
-        const double tStart = seconds();
-        const double budget = params->timeBudgetSecs;
-        auto shouldStop = [tStart, budget, end = g_hardEnd, began = g_workBegan]() -> bool { // on other threads
-            g_hardEnd = end;
-            g_workBegan = began;
-            if (g_cancel.load()) return true;
-            if (budget > 0) {
-                if (seconds() - tStart >= budget) return true;
-            }
-            return false;
-        };
-        auto best = NestingContext::RunParallelSeeds(
-            ctx.Polygons, ctx.Sheets, cfg, numSeeds, static_cast<int>(totalSteps),
-            [&, poll = g_poll, quiet = g_quiet](int /*seed*/, int iter, const NestingContext& c) { // on other threads
-                if (!quiet && iter > poll->progress) poll->progress = iter;
-                if (c.HasCurrent()) poll->fitness = c.Current().fitness.value_or(0.0);
-            },
-            shouldStop, effStagnation);
-        updateSnapshot(best, instancePart);
-        return readOutputs(best, instancePart, out);
-    }
-
-    // Faithful (0) / default (1): sequential GA loop with a SHARED NFP cache. One candidate per step;
-    // candidate 0 warms the cache (its NFP precompute is internally parallel via pmapDeepNest) and the
-    // rest reuse it. (Evaluating candidates on isolated per-thread workers was measurably SLOWER — it
-    // duplicates NFP work 1-per-candidate and oversubscribes threads — so we keep the shared-cache path.)
-    ctx.StartNest();
-    const bool timed = params->timeBudgetSecs > 0;
-    const bool profile = std::getenv("NFP_PROFILE") != nullptr;
-    const bool profileGens = profile && std::atoi(std::getenv("NFP_PROFILE")) >= 2; // one line per generation
-    // Generation-parallel path: evaluate each GA generation's candidates concurrently on a shared
-    // NFP cache (mode 1 / default + useParallel). One iteration = one whole generation. This is the
-    // big first-run speedup for exact mode; it is result-equivalent to the serial loop.
-    const bool genParallel = (mode == 1) && (params->useParallel != 0) && (std::getenv("NFP_FORCE_SERIAL") == nullptr);
-    long long placeMsTotal = 0;
-    auto t0 = std::chrono::steady_clock::now();
-    const double t0_limit = seconds();
-
-    // Stagnation early-exit: once the best fitness has not improved for `stagnationGens`
-    // generations AND every instance is placed, further generations only re-spend the budget.
-    // This makes the reported solve time the real convergence time (see effStagnation above:
-    // 0 = auto-30 for time-budgeted runs, -1 = never, >0 explicit).
-    const int stagnationGens = effStagnation;
-    const int totalInstances = static_cast<int>(ctx.Polygons.size());
-    double bestFit = std::numeric_limits<double>::infinity();
-    int stagnant = 0;
-    auto placedCount = [&ctx]() {
-        int n = 0;
-        for (const auto& poly : ctx.Polygons)
-            if (poly->fitted() && poly->sheet) ++n;
-        return n;
-    };
-    // Returns true when the solve should stop. `f` is the best fitness this generation
-    // (infinity if no placement exists yet). Updates bestFit/stagnant as a side effect.
-    auto stagnationBreak = [&](double f) -> bool {
-        if (stagnationGens <= 0) return false;
-        if (f + 1e-9 < bestFit) {
-            bestFit = f;
-            stagnant = 0;
-        } else
-            ++stagnant;
-        return stagnant >= stagnationGens && placedCount() == totalInstances;
-    };
-
-    if (genParallel) {
-        for (long gen = 1;; gen++) {
-            if (g_cancel.load()) break;
-            if (timed) {
-                if (seconds() - t0_limit >= params->timeBudgetSecs || NfpWorker::aborted()) break;
-            }
-            if ((!timed || g_generationsEnd) && gen > gens) break;
-            ctx.NestIterateGeneration();
-            if (!g_quiet) g_poll->progress = gen;
-            double f = bestFit;
-            if (ctx.HasCurrent()) {
-                f = ctx.Current().fitness.value_or(bestFit);
-                g_poll->fitness = f;
-            }
-            updateSnapshot(ctx, instancePart);
-            if (profileGens) std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", gen, f);
-            if (stagnationBreak(f)) break;
-        }
     } else {
-        long lastGen = 0;
-        for (long step = 1;; step++) {
-            if (g_cancel.load()) break;
-            if (timed) {
-                if (seconds() - t0_limit >= params->timeBudgetSecs || NfpWorker::aborted()) break;
-            }
-            if ((!timed || g_generationsEnd) && step > totalSteps) break;
-            ctx.NestIterate(1);
-            if (profile) placeMsTotal += ctx.Nest.background.LastPlacePartTime;
-            long genNow = (step - 1) / pop + 1;
-            if (!g_quiet) g_poll->progress = genNow;
-            double f = bestFit;
-            if (ctx.HasCurrent()) {
-                f = ctx.Current().fitness.value_or(bestFit);
-                g_poll->fitness = f;
-            }
-            updateSnapshot(ctx, instancePart);
-            // Evaluate stagnation once per generation so `stagnationGens` counts generations
-            // (not candidate steps) consistently with the gen-parallel path.
-            if (profileGens && step % pop == 0)
-                std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", genNow, f);
-            if (genNow != lastGen) {
-                lastGen = genNow;
-                if (stagnationBreak(f)) break;
-            }
-        }
+        searchGenerations(ctx, instancePart, params, population, generations);
     }
-    if (profile) {
-        double wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-        std::fprintf(stderr, "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
-                     wallMs, placeMsTotal, 100.0 * placeMsTotal / (wallMs > 0 ? wallMs : 1),
-                     ctx.Nest.background.callCounter.load(), genParallel ? "gen-parallel" : "serial");
-        if (ctx.Nest.ga)
-            std::fprintf(stderr,
-                         "[NFP_PROFILE] individuals created after the first generation: %ld, not seen before: %ld\n",
-                         ctx.Nest.ga->statCreated, ctx.Nest.ga->statNew);
-        NfpWorker::profPrint();
-    }
-
     return readOutputs(ctx, instancePart, out);
 }
 

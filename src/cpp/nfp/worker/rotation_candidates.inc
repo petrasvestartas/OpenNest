@@ -130,107 +130,126 @@ std::vector<float> NfpWorker::smartCandidateAngles(float geneAngle, const std::v
 // Fit-angle rescue — rotations at which a part's bounding box fits the sheet's
 // =============================================================================
 
-std::vector<float> NfpWorker::computeFitAngles(const NFP& part, const NFP& sheet, int maxAngles) {
-    std::vector<float> out;
-    if (part.length() < 3 || sheet.length() < 3 || maxAngles <= 0) return out;
-    const auto sb = GeometryUtil::getPolygonBounds(sheet);
-    const double W = sb.width, H = sb.height;
-    if (!(W > 0 && H > 0)) return out;
+namespace {
 
-    // The axis-aligned bbox of a rotated part equals that of its rotated convex hull.
-    auto hull = getHull(part);
-    const NFP& hp = (hull && hull->length() >= 3) ? *hull : part;
-    const int hn = hp.length();
-    const double tol = 1e-9 * std::max(W, H);
+/// How far the bounding box of a turned outline is larger than that of a sheet.
+struct BoxSlack {
+    const NFP& outline;
+    double width, height, tolerance;
 
-    // slack(theta) = max(bboxW - W, bboxH - H) of the part rotated by theta degrees (same
-    // convention as rotatePolygon). slack < 0  <=>  the bbox fits strictly inside the sheet's.
-    auto slack = [&](double deg) {
+    /// max(bboxW - W, bboxH - H) of the outline rotated by `deg` degrees (same convention as rotatePolygon).
+    /// Below 0 the bbox fits strictly inside the sheet's.
+    double at(double deg) const {
         const double a = deg * M_PI / 180.0, c = std::cos(a), s = std::sin(a);
         double mnx = std::numeric_limits<double>::infinity(), mny = mnx;
         double mxx = -mnx, mxy = -mnx;
-        for (int k = 0; k < hn; k++) {
-            const double x = hp[k].x * c - hp[k].y * s;
-            const double y = hp[k].x * s + hp[k].y * c;
+        for (int k = 0; k < outline.length(); k++) {
+            const double x = outline[k].x * c - outline[k].y * s;
+            const double y = outline[k].x * s + outline[k].y * c;
             mnx = std::min(mnx, x);
             mxx = std::max(mxx, x);
             mny = std::min(mny, y);
             mxy = std::max(mxy, y);
         }
-        return std::max((mxx - mnx) - W, (mxy - mny) - H);
-    };
-    auto feasible = [&](double deg) { return slack(deg) < -tol; };
-
-    // Coarse scan of [0,360) at 0.25 deg, then bisection-refine every interval boundary.
-    const int N = 1440;
-    const double step = 360.0 / N;
-    std::vector<char> ok(N);
-    std::vector<double> sl(N);
-    int nOk = 0, kBest = 0;
-    for (int k = 0; k < N; k++) {
-        sl[k] = slack(k * step);
-        ok[k] = sl[k] < -tol;
-        nOk += ok[k];
-        if (sl[k] < sl[kBest]) kBest = k;
+        return std::max((mxx - mnx) - width, (mxy - mny) - height);
     }
-    if (nOk == N) return out; // fits at every angle: the bbox cannot explain a failure
 
-    if (nOk == 0) {
-        // A window narrower than the scan step: golden-section minimise slack around the best
-        // sample (slack is piecewise smooth, locally unimodal at this scale).
-        double lo = (kBest - 1) * step, hi = (kBest + 1) * step;
+    bool fits(double deg) const { return at(deg) < -tolerance; }
+
+    /// Golden-section minimum between `lo` and `hi`: the slack is piecewise smooth, locally unimodal at this scale.
+    double lowest(double lo, double hi) const {
         const double g = 0.5 * (std::sqrt(5.0) - 1.0);
         double x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo);
-        double f1 = slack(x1), f2 = slack(x2);
+        double f1 = at(x1), f2 = at(x2);
         for (int it = 0; it < 80; it++) {
             if (f1 < f2) {
                 hi = x2;
                 x2 = x1;
                 f2 = f1;
                 x1 = hi - g * (hi - lo);
-                f1 = slack(x1);
+                f1 = at(x1);
             } else {
                 lo = x1;
                 x1 = x2;
                 f1 = f2;
                 x2 = lo + g * (hi - lo);
-                f2 = slack(x2);
+                f2 = at(x2);
             }
         }
-        const double xm = 0.5 * (lo + hi);
-        if (slack(xm) < -tol) out.push_back(normalizeOwnAngle(xm));
-        return out;
+        return 0.5 * (lo + hi);
     }
 
-    // Walk the circle from an infeasible sample so that every feasible run is closed.
-    int k0 = 0;
-    while (ok[k0]) k0++;
-    auto refine = [&](double bad, double good) { // boundary between an infeasible and a feasible angle
+    /// The boundary between an angle that does not fit and one that does, by bisection.
+    double boundary(double bad, double good) const {
         for (int it = 0; it < 40; it++) {
             const double mid = 0.5 * (bad + good);
-            if (feasible(mid))
-                good = mid;
-            else
-                bad = mid;
+            (fits(mid) ? good : bad) = mid;
         }
         return good;
-    };
-    struct Run {
-        double lo, hi;
-    };
-    std::vector<Run> runs;
-    double runLo = 0;
-    for (int t = 1; t <= N; t++) {
-        const int prev = (k0 + t - 1) % N, cur = (k0 + t) % N;
-        const double aPrev = (k0 + t - 1) * step, aCur = (k0 + t) * step; // unwrapped
-        if (ok[cur] && !ok[prev])
-            runLo = refine(aPrev, aCur);
-        else if (!ok[cur] && ok[prev])
-            runs.push_back({runLo, refine(aCur, aPrev)});
     }
-    std::stable_sort(runs.begin(), runs.end(),
-                     [](const Run& a, const Run& b) { return (a.hi - a.lo) > (b.hi - b.lo); });
-    for (const auto& r : runs) {
+};
+
+struct AngleRange {
+    double lo, hi;
+};
+
+/// The ranges of angles that fit, widest first. `ok` has one sample per `step` degrees, and at least one does not fit.
+std::vector<AngleRange> fittingRanges(const BoxSlack& slack, const std::vector<char>& ok, double step) {
+    const int count = static_cast<int>(ok.size());
+    // from a sample that does not fit, so that every range is closed
+    int first = 0;
+    while (ok[first]) first++;
+    std::vector<AngleRange> ranges;
+    double lo = 0;
+    for (int t = 1; t <= count; t++) {
+        const int prev = (first + t - 1) % count, cur = (first + t) % count;
+        const double aPrev = (first + t - 1) * step, aCur = (first + t) * step; // unwrapped
+        if (ok[cur] && !ok[prev])
+            lo = slack.boundary(aPrev, aCur);
+        else if (!ok[cur] && ok[prev])
+            ranges.push_back({lo, slack.boundary(aCur, aPrev)});
+    }
+    std::stable_sort(ranges.begin(), ranges.end(),
+                     [](const AngleRange& a, const AngleRange& b) { return (a.hi - a.lo) > (b.hi - b.lo); });
+    return ranges;
+}
+
+} // namespace
+
+std::vector<float> NfpWorker::computeFitAngles(const NFP& part, const NFP& sheet, int maxAngles) {
+    std::vector<float> out;
+    if (part.length() < 3 || sheet.length() < 3 || maxAngles <= 0) return out;
+    const auto sb = GeometryUtil::getPolygonBounds(sheet);
+    if (!(sb.width > 0 && sb.height > 0)) return out;
+
+    // The axis-aligned bbox of a rotated part equals that of its rotated convex hull.
+    auto hull = getHull(part);
+    const BoxSlack slack{(hull && hull->length() >= 3) ? *hull : part, sb.width, sb.height,
+                         1e-9 * std::max(sb.width, sb.height)};
+
+    // Coarse scan of [0,360) at 0.25 deg.
+    const int N = 1440;
+    const double step = 360.0 / N;
+    std::vector<char> ok(N);
+    int nOk = 0, kBest = 0;
+    double least = std::numeric_limits<double>::infinity();
+    for (int k = 0; k < N; k++) {
+        const double s = slack.at(k * step);
+        ok[k] = s < -slack.tolerance;
+        nOk += ok[k];
+        if (s < least) {
+            least = s;
+            kBest = k;
+        }
+    }
+    if (nOk == N) return out; // fits at every angle: the bbox cannot explain a failure
+
+    if (nOk == 0) { // perhaps a window narrower than the scan step, around the best sample
+        const double angle = slack.lowest((kBest - 1) * step, (kBest + 1) * step);
+        if (slack.fits(angle)) out.push_back(normalizeOwnAngle(angle));
+        return out;
+    }
+    for (const AngleRange& r : fittingRanges(slack, ok, step)) {
         if (static_cast<int>(out.size()) >= maxAngles) break;
         addAngleDedup(out, normalizeOwnAngle(0.5 * (r.lo + r.hi)));
     }

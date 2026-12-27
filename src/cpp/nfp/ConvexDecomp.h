@@ -30,139 +30,156 @@ inline double signedArea(const std::vector<Point>& p) {
     return 0.5 * a;
 }
 
+using Piece = std::vector<int>; // vertex indices, counter-clockwise
+
+/// Ear clipping: the triangles of `poly`, empty when it is not a simple polygon. `eps` is a tolerance of areas.
+class EarClipping {
+public:
+    EarClipping(const std::vector<Point>& poly, bool ccw, double eps)
+        : poly_(poly), eps_(eps), ring_(poly.size()), prev_(poly.size()), next_(poly.size()) {
+        const int n = static_cast<int>(poly.size());
+        for (int i = 0; i < n; i++) {
+            ring_[i] = ccw ? i : n - 1 - i;
+            prev_[i] = (i + n - 1) % n;
+            next_[i] = (i + 1) % n;
+        }
+    }
+
+    std::vector<Piece> triangles() {
+        std::vector<Piece> found;
+        found.reserve(poly_.size());
+        int remaining = static_cast<int>(poly_.size()), cur = 0, sinceClip = 0;
+        while (remaining > 3) {
+            const bool flat = std::fabs(corner(cur)) <= eps_;
+            if (flat && isSpike(cur)) return {};
+            if (!flat && !isEar(cur)) {
+                cur = next_[cur];
+                if (++sinceClip > remaining) return {}; // no ear: not a simple polygon
+                continue;
+            }
+            if (!flat) found.push_back(triangle(cur));
+            next_[prev_[cur]] = next_[cur];
+            prev_[next_[cur]] = prev_[cur];
+            remaining--;
+            sinceClip = 0;
+            cur = prev_[cur];
+        }
+        if (corner(cur) > eps_) found.push_back(triangle(cur));
+        return found;
+    }
+
+private:
+    const Point& at(int k) const { return poly_[ring_[k]]; }
+    double corner(int k) const { return cross(at(prev_[k]), at(k), at(next_[k])); }
+    Piece triangle(int k) const { return {ring_[prev_[k]], ring_[k], ring_[next_[k]]}; }
+
+    /// Whether the flat vertex `k` is the tip of a zero-width spike.
+    bool isSpike(int k) const {
+        const Point &a = at(prev_[k]), &b = at(k), &c = at(next_[k]);
+        return (a.x - b.x) * (c.x - b.x) + (a.y - b.y) * (c.y - b.y) > 0;
+    }
+
+    bool isEar(int k) const {
+        const Point &a = at(prev_[k]), &b = at(k), &c = at(next_[k]);
+        if (cross(a, b, c) <= eps_) return false; // reflex or flat
+        for (int q = next_[next_[k]]; q != prev_[k]; q = next_[q]) {
+            const Point& p = at(q);
+            if ((p.x == a.x && p.y == a.y) || (p.x == b.x && p.y == b.y) || (p.x == c.x && p.y == c.y)) continue;
+            if (cross(a, b, p) >= -eps_ && cross(b, c, p) >= -eps_ && cross(c, a, p) >= -eps_) return false;
+        }
+        return true;
+    }
+
+    const std::vector<Point>& poly_;
+    double eps_;
+    std::vector<int> ring_, prev_, next_; // ring_ is counter-clockwise; the other two leave out clipped vertices
+};
+
+inline bool convexAt(const std::vector<Point>& poly, const Piece& piece, size_t i, double eps) {
+    const size_t m = piece.size();
+    return cross(poly[piece[(i + m - 1) % m]], poly[piece[i]], poly[piece[(i + 1) % m]]) >= -eps;
+}
+
+/// Where the edge from `u` to `v` begins in `piece`; its size when it has no such edge.
+inline size_t edgeIn(const Piece& piece, int u, int v) {
+    size_t i = 0;
+    while (i < piece.size() && !(piece[i] == u && piece[(i + 1) % piece.size()] == v)) i++;
+    return i;
+}
+
+/// Hertel-Mehlhorn: merges the triangles across a diagonal while the union stays convex. Merged pieces are left empty.
+inline std::vector<Piece> mergeConvex(const std::vector<Point>& poly, const std::vector<Piece>& triangles, double eps) {
+    // Every directed edge of a piece maps to that piece; a diagonal is an edge whose reverse is
+    // also present. Each diagonal is examined once, in clipping order.
+    std::vector<Piece> pieces = triangles;
+    std::unordered_map<long long, int> owner;
+    const auto key = [&](int u, int v) { return static_cast<long long>(u) * static_cast<int>(poly.size()) + v; };
+    for (size_t t = 0; t < pieces.size(); t++)
+        for (size_t k = 0; k < 3; k++) owner[key(pieces[t][k], pieces[t][(k + 1) % 3])] = static_cast<int>(t);
+    for (const Piece& triangle : triangles) {
+        for (size_t k = 0; k < 3; k++) {
+            const int u = triangle[k], v = triangle[(k + 1) % 3];
+            const auto left = owner.find(key(u, v)), right = owner.find(key(v, u));
+            if (left == owner.end() || right == owner.end() || left->second == right->second) continue;
+            const int kept = left->second;
+            Piece &A = pieces[kept], &B = pieces[right->second];
+            const size_t ia = edgeIn(A, u, v), ib = edgeIn(B, v, u);
+            if (ia == A.size() || ib == B.size()) continue;
+            // A: ... u v ...   B: ... v u ...   merged: A from v round to u, then B after u up to before v
+            Piece merged;
+            merged.reserve(A.size() + B.size() - 2);
+            for (size_t q = 0; q < A.size(); q++) merged.push_back(A[(ia + 1 + q) % A.size()]);
+            for (size_t q = 1; q + 1 < B.size(); q++) merged.push_back(B[(ib + 1 + q) % B.size()]);
+            if (!(convexAt(poly, merged, 0, eps) && convexAt(poly, merged, A.size() - 1, eps))) continue;
+            owner.erase(key(u, v));
+            owner.erase(key(v, u));
+            for (size_t q = 0; q < B.size(); q++) {
+                const auto it = owner.find(key(B[q], B[(q + 1) % B.size()]));
+                if (it != owner.end()) it->second = kept;
+            }
+            A = std::move(merged);
+            B.clear();
+        }
+    }
+    return pieces;
+}
+
+/// The area of a piece, 0 when it is not convex and counter-clockwise.
+inline double convexArea(const std::vector<Point>& poly, const Piece& piece, double eps) {
+    std::vector<Point> points;
+    points.reserve(piece.size());
+    for (int i : piece) points.push_back(poly[i]);
+    const double area = signedArea(points);
+    if (area <= 0) return 0;
+    for (size_t k = 0; k < piece.size(); k++)
+        if (!convexAt(poly, piece, k, eps)) return 0;
+    return area;
+}
+
 /// Convex pieces of the simple polygon `poly` as lists of vertex indices, counter-clockwise.
 /// Returns false (and no pieces) when the polygon could not be decomposed reliably.
-inline bool decompose(const std::vector<Point>& poly, std::vector<std::vector<int>>& pieces) {
+inline bool decompose(const std::vector<Point>& poly, std::vector<Piece>& pieces) {
     pieces.clear();
-    const int n = static_cast<int>(poly.size());
-    if (n < 3) return false;
+    if (poly.size() < 3) return false;
     const double area = signedArea(poly);
     if (std::fabs(area) <= 0) return false;
-    const bool ccw = area > 0;
     double ext = 0;
     for (auto& p : poly) ext = std::max(ext, std::max(std::fabs(p.x), std::fabs(p.y)));
     const double eps = 1e-12 * std::max(1.0, ext) * std::max(1.0, ext); // area-scale tolerance
 
-    // working ring in counter-clockwise order
-    std::vector<int> ring(n);
-    for (int i = 0; i < n; i++) ring[i] = ccw ? i : n - 1 - i;
-
-    // --- ear clipping -> triangles ---
-    std::vector<std::vector<int>> tris;
-    tris.reserve(n);
-    std::vector<int> prev(n), next(n);
-    for (int i = 0; i < n; i++) {
-        prev[i] = (i + n - 1) % n;
-        next[i] = (i + 1) % n;
-    }
-    auto P = [&](int k) -> const Point& { return poly[ring[k]]; };
-    auto isEar = [&](int k) -> bool {
-        const Point& a = P(prev[k]);
-        const Point& b = P(k);
-        const Point& c = P(next[k]);
-        if (cross(a, b, c) <= eps) return false; // reflex or flat
-        for (int q = next[next[k]]; q != prev[k]; q = next[q]) {
-            const Point& p = P(q);
-            if ((p.x == a.x && p.y == a.y) || (p.x == b.x && p.y == b.y) || (p.x == c.x && p.y == c.y)) continue;
-            if (cross(a, b, p) >= -eps && cross(b, c, p) >= -eps && cross(c, a, p) >= -eps) return false;
-        }
-        return true;
-    };
-    int remaining = n, cur = 0, sinceClip = 0;
-    while (remaining > 3) {
-        const Point& a = P(prev[cur]);
-        const Point& b = P(cur);
-        const Point& c = P(next[cur]);
-        const double cr = cross(a, b, c);
-        bool clip = false;
-        if (std::fabs(cr) <= eps) {
-            // flat vertex: drop it unless it is a spike tip folding back on itself
-            const double dot = (a.x - b.x) * (c.x - b.x) + (a.y - b.y) * (c.y - b.y);
-            if (dot > 0) return false; // zero-width spike
-            clip = true;
-        } else if (isEar(cur)) {
-            tris.push_back({ring[prev[cur]], ring[cur], ring[next[cur]]});
-            clip = true;
-        }
-        if (clip) {
-            next[prev[cur]] = next[cur];
-            prev[next[cur]] = prev[cur];
-            remaining--;
-            sinceClip = 0;
-            cur = prev[cur];
-        } else {
-            cur = next[cur];
-            if (++sinceClip > remaining) return false; // no ear: not a simple polygon
-        }
-    }
-    if (cross(P(prev[cur]), P(cur), P(next[cur])) > eps) tris.push_back({ring[prev[cur]], ring[cur], ring[next[cur]]});
-    if (tris.empty()) return false;
-
-    // --- Hertel-Mehlhorn: merge across a diagonal while the union stays convex ---
-    auto convexAt = [&](const std::vector<int>& poly_, size_t i) {
-        const size_t m = poly_.size();
-        return cross(poly[poly_[(i + m - 1) % m]], poly[poly_[i]], poly[poly_[(i + 1) % m]]) >= -eps;
-    };
-    // Every directed edge of a piece maps to that piece; a diagonal is an edge whose reverse is
-    // also present. Each diagonal is examined once, in clipping order.
-    std::vector<std::vector<int>> polys = tris;
-    std::unordered_map<long long, int> owner;
-    auto ekey = [n](int u, int v) { return static_cast<long long>(u) * n + v; };
-    for (size_t t = 0; t < polys.size(); t++)
-        for (size_t k = 0; k < 3; k++) owner[ekey(polys[t][k], polys[t][(k + 1) % 3])] = static_cast<int>(t);
-    for (size_t t = 0; t < tris.size(); t++) {
-        for (size_t k = 0; k < 3; k++) {
-            const int u = tris[t][k], v = tris[t][(k + 1) % 3];
-            auto ia_ = owner.find(ekey(u, v));
-            auto ib_ = owner.find(ekey(v, u));
-            if (ia_ == owner.end() || ib_ == owner.end() || ia_->second == ib_->second) continue;
-            const int pa = ia_->second, pb = ib_->second;
-            auto& A = polys[pa];
-            auto& B = polys[pb];
-            size_t ia = 0, ib = 0;
-            while (ia < A.size() && !(A[ia] == u && A[(ia + 1) % A.size()] == v)) ia++;
-            while (ib < B.size() && !(B[ib] == v && B[(ib + 1) % B.size()] == u)) ib++;
-            if (ia == A.size() || ib == B.size()) continue;
-            // A: ... u v ...   B: ... v u ...   merged: A from v round to u, then B after u up to before v
-            std::vector<int> M;
-            M.reserve(A.size() + B.size() - 2);
-            for (size_t q = 0; q < A.size(); q++) M.push_back(A[(ia + 1 + q) % A.size()]);
-            for (size_t q = 1; q + 1 < B.size(); q++) M.push_back(B[(ib + 1 + q) % B.size()]);
-            if (!(convexAt(M, 0) && convexAt(M, A.size() - 1))) continue;
-            owner.erase(ekey(u, v));
-            owner.erase(ekey(v, u));
-            for (size_t q = 0; q < B.size(); q++) {
-                auto it = owner.find(ekey(B[q], B[(q + 1) % B.size()]));
-                if (it != owner.end()) it->second = pa;
-            }
-            A = std::move(M);
-            B.clear();
-        }
-    }
-
+    const std::vector<Piece> triangles = EarClipping(poly, area > 0, eps).triangles();
+    if (triangles.empty()) return false;
+    std::vector<Piece> found;
     double sum = 0;
-    for (auto& pl : polys) {
-        if (pl.size() < 3) continue;
-        std::vector<Point> pts;
-        pts.reserve(pl.size());
-        for (int idx : pl) pts.push_back(poly[idx]);
-        const double a = signedArea(pts);
-        if (a <= 0) {
-            pieces.clear();
-            return false;
-        }
-        for (size_t k = 0; k < pl.size(); k++)
-            if (!convexAt(pl, k)) {
-                pieces.clear();
-                return false;
-            }
-        sum += a;
-        pieces.push_back(pl);
+    for (Piece& piece : mergeConvex(poly, triangles, eps)) {
+        if (piece.size() < 3) continue;
+        const double part = convexArea(poly, piece, eps);
+        if (part <= 0) return false;
+        sum += part;
+        found.push_back(std::move(piece));
     }
-    if (std::fabs(sum - std::fabs(area)) > 1e-9 * std::fabs(area) + eps) {
-        pieces.clear();
-        return false;
-    }
+    if (std::fabs(sum - std::fabs(area)) > 1e-9 * std::fabs(area) + eps) return false;
+    pieces = std::move(found);
     return true;
 }
 
