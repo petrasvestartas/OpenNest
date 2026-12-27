@@ -216,16 +216,6 @@ struct Layout {
     f32 density(const Instance& instance) const { return placed_item_area(instance) / container.area(); }
 
     const CollisionEngine& engine_ref() const { return engine; }
-
-    bool is_feasible() const {
-        bool ok = true;
-        placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-            ObstacleKey okey = engine.obstacle_key_from_part_key(pk);
-            SelfKeyFilter filter(okey);
-            if (engine.detect_poly_collision(*pi.shape, filter)) ok = false;
-        });
-        return ok;
-    }
 };
 
 struct LayoutSnapshot {

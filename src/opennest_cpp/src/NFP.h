@@ -57,19 +57,6 @@ public:
     const Point& operator[](int ind) const { return Points[ind]; }
     Point& operator[](int ind) { return Points[ind]; }
 
-    bool getExact(int i) const {
-        if (exactFlags.empty()) return true; // default: all exact
-        return exactFlags[i];
-    }
-
-    void setExact(int i, bool v) {
-        if (exactFlags.empty() && v) return; // all exact and setting exact — no-op
-        if (exactFlags.empty()) {
-            exactFlags.assign(Points.size(), true);
-        }
-        exactFlags[i] = v;
-    }
-
     void AddPoint(const Point& point) { Points.push_back(point); }
 
     void reverse() { std::reverse(Points.begin(), Points.end()); }

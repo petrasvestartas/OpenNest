@@ -29,7 +29,6 @@ struct ShrinkDecayStrategy {
     ShrinkDecayKind kind;
     f32 failure_ratio; // valid iff FailureBased
     static ShrinkDecayStrategy time_based() { return {ShrinkDecayKind::TimeBased, 0.0f}; }
-    static ShrinkDecayStrategy failure_based(f32 r) { return {ShrinkDecayKind::FailureBased, r}; }
 };
 
 struct CompressionConfig {

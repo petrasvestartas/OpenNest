@@ -33,7 +33,6 @@ struct Value {
     bool is_string() const { return kind == Kind::String; }
     bool is_array() const { return kind == Kind::Array; }
     bool is_object() const { return kind == Kind::Object; }
-    bool is_bool() const { return kind == Kind::Bool; }
 
     const Array& as_array(const char* what) const {
         if (!is_array()) throw std::runtime_error(std::string(what) + " must be an array");
@@ -42,10 +41,6 @@ struct Value {
     double as_number(const char* what) const {
         if (!is_number()) throw std::runtime_error(std::string(what) + " must be a number");
         return num;
-    }
-    const std::string& as_string(const char* what) const {
-        if (!is_string()) throw std::runtime_error(std::string(what) + " must be a string");
-        return str;
     }
     // Object member lookup; nullptr when absent (or when this is not an object).
     const Value* find(const std::string& key) const {

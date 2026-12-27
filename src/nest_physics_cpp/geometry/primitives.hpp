@@ -54,22 +54,6 @@ struct Edge {
         return Edge(s, e);
     }
 
-    Edge extend_at_front(f32 d) const {
-        Edge r = *this;
-        f32 dx = end.x - start.x, dy = end.y - start.y;
-        f32 l = length();
-        r.start.x -= dx * (d / l);
-        r.start.y -= dy * (d / l);
-        return r;
-    }
-    Edge extend_at_back(f32 d) const {
-        Edge r = *this;
-        f32 dx = end.x - start.x, dy = end.y - start.y;
-        f32 l = length();
-        r.end.x += dx * (d / l);
-        r.end.y += dy * (d / l);
-        return r;
-    }
     Edge scale(f32 factor) const {
         Edge r = *this;
         f32 dx = end.x - start.x, dy = end.y - start.y;
@@ -290,9 +274,6 @@ struct Rect {
         if (xn < xm && yn < ym) return Rect(xn, yn, xm, ym);
         return std::nullopt;
     }
-    static Rect bounding_rect(const Rect& a, const Rect& b) {
-        return Rect(min_f(a.x_min, b.x_min), min_f(a.y_min, b.y_min), max_f(a.x_max, b.x_max), max_f(a.y_max, b.y_max));
-    }
 };
 
 // For all quadrants, indices of the two neighbours of the quadrant at that index.
@@ -408,23 +389,6 @@ struct Circle {
         Circle c = *this;
         c.transform(t);
         return c;
-    }
-
-    // Smallest circle fully containing all given circles (iterative growth).
-    template <class It>
-    static Circle bounding_circle(It begin, It end) {
-        assert(begin != end && "no circles provided");
-        Circle bc = *begin;
-        ++begin;
-        for (; begin != end; ++begin) {
-            const Circle& circle = *begin;
-            f32 dbc = bc.center.distance_to(circle.center);
-            if (bc.radius < dbc + circle.radius) {
-                Edge diameter = Edge(bc.center, circle.center).extend_at_front(bc.radius).extend_at_back(circle.radius);
-                bc = Circle(diameter.centroid(), diameter.length() / 2.0f);
-            }
-        }
-        return bc;
     }
 };
 

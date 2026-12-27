@@ -116,13 +116,6 @@ struct ObstacleCollector {
     std::size_t len() const { return map.size(); }
     void clear() { map.clear(); }
 
-    bool contains_entity(const ObstacleRef& e) const {
-        bool found = false;
-        map.for_each([&](ObstacleKey, const ObstacleRef& v) {
-            if (v == e) found = true;
-        });
-        return found;
-    }
     ObstacleKey key_of_entity(const ObstacleRef& e) const {
         ObstacleKey out = NULL_KEY;
         map.for_each([&](ObstacleKey k, const ObstacleRef& v) {

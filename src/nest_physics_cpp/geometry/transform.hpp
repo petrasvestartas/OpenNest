@@ -42,10 +42,6 @@ inline Mat3 rot_transl_m(f32 angle, f32 tx, f32 ty) { // rotation then translati
     f32 s = std::sin(angle), c = std::cos(angle);
     return Mat3{{{c, -s, tx}, {s, c, ty}, {0.0f, 0.0f, 1.0f}}};
 }
-inline Mat3 transl_rot_m(f32 tx, f32 ty, f32 angle) { // translation then rotation
-    f32 s = std::sin(angle), c = std::cos(angle);
-    return Mat3{{{c, -s, tx * c - ty * s}, {s, c, tx * s + ty * c}, {0.0f, 0.0f, 1.0f}}};
-}
 
 inline const Mat3 EMPTY_MATRIX = Mat3{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
 
@@ -63,9 +59,6 @@ struct AffineTransform {
     AffineTransform translate(f32 tx, f32 ty) const { return AffineTransform(mat_dot(transl_m(tx, ty), m)); }
     AffineTransform rotate_translate(f32 angle, f32 tx, f32 ty) const {
         return AffineTransform(mat_dot(rot_transl_m(angle, tx, ty), m));
-    }
-    AffineTransform translate_rotate(f32 tx, f32 ty, f32 angle) const {
-        return AffineTransform(mat_dot(transl_rot_m(tx, ty, angle), m));
     }
     AffineTransform transform(const AffineTransform& other) const { return AffineTransform(mat_dot(other.m, m)); }
     AffineTransform inverse() const { return AffineTransform(mat_inverse(m)); }
@@ -87,7 +80,6 @@ struct RigidTransform {
     RigidTransform(f32 r, f32 x, f32 y) : rotation(r), tx(x), ty(y) {}
     static RigidTransform empty() { return RigidTransform(); }
 
-    f32 get_rotation() const { return rotation; }
     std::pair<f32, f32> translation() const { return {tx, ty}; }
     AffineTransform compose() const { return AffineTransform::from(*this); }
 

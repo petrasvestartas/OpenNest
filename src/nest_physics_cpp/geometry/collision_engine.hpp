@@ -215,20 +215,6 @@ struct CollisionEngine {
         }
     }
 
-    template <class Collector>
-    void collect_surrogate_collisions(const Surrogate& base_surrogate, const AffineTransform& transform,
-                                      Collector& collector) const {
-        usize np = std::min(base_surrogate.config.n_ff_poles, base_surrogate.poles.size());
-        for (usize i = 0; i < np; ++i) {
-            Circle t_pole = base_surrogate.poles[i].transform_clone(transform);
-            quadtree.collect_collisions(t_pole, collector);
-        }
-        for (const auto& pier : base_surrogate.piers) {
-            Edge t_pier = pier.transform_clone(transform);
-            quadtree.collect_collisions(t_pier, collector);
-        }
-    }
-
     const QuadtreeNode* get_virtual_root(Rect b) const {
         const QuadtreeNode* v_root = &quadtree;
         while (v_root->children) {

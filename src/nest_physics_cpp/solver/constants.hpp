@@ -42,13 +42,4 @@ inline const std::pair<f32, f32> SND_REFINE_CD_R_STEPS{to_radians(0.5f), to_radi
 // Two samples closer than this fraction of the part's size count as the same pose; only one is refined.
 inline constexpr f32 UNIQUE_SAMPLE_THRESHOLD = 0.05f;
 
-// Share of a strip run's budget for shrinking the strip in large steps (exploration) and for the small final
-// shrinks of the best layout (compression).
-inline constexpr f32 DEFAULT_EXPLORE_TIME_RATIO = 0.8f;
-inline constexpr f32 DEFAULT_COMPRESS_TIME_RATIO = 0.2f;
-// Exploration gives up after this many widths in a row that could not be made free of overlaps.
-inline constexpr usize DEFAULT_MAX_CONSEQ_FAILS_EXPL = 10;
-// Compression: after a failed shrink the next step is this fraction of the last one.
-inline constexpr f32 DEFAULT_FAIL_DECAY_RATIO_CMPR = 0.9f;
-
 } // namespace nest_physics

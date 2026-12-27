@@ -44,7 +44,6 @@ public:
 private:
     static constexpr int MBIG = 2147483647; // Int32.MaxValue
     static constexpr int MSEED = 161803398;
-    static constexpr int MZ = 0;
 
     int SeedArray[56];
     int inext;

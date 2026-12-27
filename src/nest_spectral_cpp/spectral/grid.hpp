@@ -93,15 +93,6 @@ inline void flip3(const Grid& in, Grid& out) {
             for (int k = 0; k < in.nz; k++) out(i, j, k) = in(in.nx - 1 - i, in.ny - 1 - j, in.nz - 1 - k);
 }
 
-// Zero-pad `in` into a grid of (X,Y,Z) >= its dims, placed at the origin corner.
-inline Grid pad_to(const Grid& in, int X, int Y, int Z) {
-    Grid out(X, Y, Z);
-    for (int i = 0; i < in.nx; i++)
-        for (int j = 0; j < in.ny; j++)
-            for (int k = 0; k < in.nz; k++) out(i, j, k) = in(i, j, k);
-    return out;
-}
-
 // Inclusive bounds of occupied (>0) voxels. Returns false if empty.
 inline bool occupied_bounds(const Grid& g, int lo[3], int hi[3]) {
     lo[0] = lo[1] = lo[2] = INT_MAX;

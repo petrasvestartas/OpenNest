@@ -392,12 +392,6 @@ struct OverlapTracker {
             if (container_collisions[i].loss > 0.0f || hole_collisions[i].loss > 0.0f) flagged[i] = 1;
         return flagged;
     }
-    f32 get_weighted_loss(PartKey pk) const {
-        usize idx = idx_of(pk);
-        f32 w = 0.0f;
-        for (usize i = 0; i < size; ++i) w += pair_collisions.at(idx, i).weighted_loss();
-        return container_collisions[idx].weighted_loss() + hole_collisions[idx].weighted_loss() + w;
-    }
     f32 get_total_loss() const {
         f32 c = 0.0f, p = 0.0f, h = 0.0f;
         for (const auto& e : container_collisions) c += e.loss;

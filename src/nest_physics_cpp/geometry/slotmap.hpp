@@ -77,11 +77,6 @@ struct SlotMap {
         for (uint32_t i = 0; i < slots.size(); ++i)
             if (slots[i].version & 1u) f(SlotKey{i, slots[i].version}, slots[i].value);
     }
-    template <class F>
-    void for_each_mut(F f) {
-        for (uint32_t i = 0; i < slots.size(); ++i)
-            if (slots[i].version & 1u) f(SlotKey{i, slots[i].version}, slots[i].value);
-    }
 };
 
 template <class V>

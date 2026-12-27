@@ -155,11 +155,6 @@ struct StripInstance : Instance {
         return s;
     }
     usize part_qty(usize id) const { return parts[id].second; }
-    usize total_part_qty() const {
-        usize s = 0;
-        for (auto& [_, qty] : parts) s += qty;
-        return s;
-    }
     const Part& part(usize id) const override { return parts[id].first; }
     usize n_parts() const override { return parts.size(); }
 };
@@ -237,7 +232,6 @@ struct StripProblem {
 
     f32 density() const { return layout.density(instance); }
     f32 strip_width() const { return strip.width; }
-    usize n_placed_items() const { return layout.placed_parts.size(); }
 };
 
 } // namespace nest_physics
