@@ -7,6 +7,11 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
+## [Unreleased]
+- Example "From drawing to cutting" in C++, C# and Python: kerf, grain, the path of the tool and a check.
+- Shorter documentation: 11 example pages for code instead of 41.
+- The source code has one style. Layouts are the same as before.
+
 ## [2.112.1.0] - 2026-12-27
 - OpenNestCollision: a single part as long as its sheet no longer stands out of it by up to 0.2 mm.
 
