@@ -1,23 +1,15 @@
 cmake_minimum_required(VERSION 3.20)
 project(opennest_examples NONE)
 
-# ---------------------------------------------------------------------------------------------------
-# Superbuild for the two standalone example apps (a C++ console + a C# console) that drive the native
-# OpenNest engines through their plain C ABI. It uses the SAME ExternalProject superbuild pattern as the
-# repo-root CMakeLists.txt: each engine is built by its own unchanged standalone CMakeLists, then the
-# example apps are built against the produced libraries.
-#
-#   cmake -S examples -B examples/build        (add -A x64 on Windows / MSVC)
+# Builds the solvers and the two example programs, in C++ and C#:
+#   cmake -S examples -B examples/build        (Windows: add -A x64)
 #   cmake --build examples/build --config Release
-#   cmake --build examples/build --target run_examples --config Release   # build + run both
-# ---------------------------------------------------------------------------------------------------
+#   cmake --build examples/build --target run_examples --config Release   # build and run both
 include(ExternalProject)
 
 get_filename_component(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
-# --- 1) the two 2D engines (reuse their standalone CMakeLists, unchanged). OpenNest has THREE native
-#        engines; the third, nest_spectral (3D mesh packing, src/cpp/packing_3d), is deliberately not
-#        built here because none of the example apps call it. The repo-root CMakeLists.txt builds all three.
+# --- 1) the two solvers that the programs call ---
 ExternalProject_Add(nfp_engine
   SOURCE_DIR  ${REPO_ROOT}/src/cpp/nfp
   BINARY_DIR  ${REPO_ROOT}/src/cpp/nfp/build

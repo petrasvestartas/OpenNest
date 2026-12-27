@@ -1,85 +1,47 @@
-*build*
-*.moc.*
-*.moc
-ui_*
-CMakeCache.txt
-tags
-.*.swp
-activity.png
-*.out
-*.php*
-*.log
-*.orig
-*.rej
-log
-patch
-*.patch
-a
-a.*
-lapack/testing
-lapack/reference
-.*project
-.settings
+# Built files
+build*/
 bin/
-src/api/grasshopper1/bin/
-
-# External dependencies
-**nest_cpp/external/**
-!**/nest_cpp/external/clipper2/**
-
-# Executables
-*.exe
-*.app
-
-# IDE files
-.vscode/
-.idea/
-.DS_Store
-
-# CMake generated files
+obj/
+site/
+CMakeCache.txt
 CMakeFiles/
 cmake_install.cmake
 Makefile
-!ci/build.gitlab-ci.yml
-
-# Third-party research repositories
-3rd_party/
-
-# Generated nesting result files
-*_result.svg
-nesting_result.svg
-
-# Compiled libraries
-*.lib
 *.a
+*.dll
+*.dylib
+*.exe
+*.lib
 *.o
 *.obj
+*.so
 
-# Build intermediates / caches
-obj/
-.vs/
+# Packages and films are in the GitHub releases
+*.mp4
+*.yak
+
+# Results of a solver
+*_result.svg
+out.svg
+
+# Python
 .venv/
-.ghaload_test/
+__pycache__/
 
-# MkDocs build output
-site/
-/_gh2probe/
-/_svg2png/
-_probe*/
-_iconcheck/
+# Editors and systems
+.DS_Store
+.idea/
+.settings/
+.vs/
+.vscode/
+*.swp
+*.user
+*.log
+*.orig
+*.rej
 
-# nfp_bench research output (keep baseline.csv + repro datasets, ignore the rest)
+# Results of nfp_bench: only the named ones are kept
 src/cpp/nfp/out/*
 !src/cpp/nfp/out/baseline.csv
 !src/cpp/nfp/out/part5.txt
 !src/cpp/nfp/out/tshape.txt
-
-out.svg
-**/out.svg
-
-# Python
-__pycache__/
-
-# Large files, kept in the GitHub releases: built packages, films of the website
-*.yak
-*.mp4
