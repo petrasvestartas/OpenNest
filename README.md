@@ -2,7 +2,7 @@
 
 **Packs parts onto sheets with little waste**, for laser, CNC and water jet cutting. For Rhino, Grasshopper, Python, C#, C++ and AI assistants.
 
-[![Support me on Ko-fi](docs/assets/support.svg)](https://ko-fi.com/petrasvestartas)
+[<img src="docs/assets/support.png" alt="Support me on Ko-fi" height="60">](https://ko-fi.com/petrasvestartas)
 
 | | |
 |---|---|
