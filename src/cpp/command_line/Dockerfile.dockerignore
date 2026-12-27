@@ -1,13 +1,4 @@
 # BuildKit reads this file for src/cpp/command_line/Dockerfile (the context is the repository root).
-# Allow-list: only what the image build copies.
 *
-!src/cpp/collision/geometry/**
-!src/cpp/collision/solver/**
-!src/cpp/collision/nest_physics_capi.cpp
-!src/cpp/collision/nest_physics_capi.h
-!src/cpp/third_party/clipper2/**
-!src/cpp/core/clearance.*
-!src/cpp/core/ring_math.*
-!src/cpp/core/ring_index.h
-!src/cpp/command_line/**
-src/cpp/command_line/build*
+!src/cpp/**
+**/build*
