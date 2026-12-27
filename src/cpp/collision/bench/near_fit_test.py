@@ -45,8 +45,8 @@ def pieces(number):
     return [[(x * scale, y * scale) for x, y in p.exterior.coords[:-1]] for p in cut]
 
 
-def nest(lib, parts, seed, iterations, seconds=0.0):
-    """(sheets, largest overlap as a share of a part, farthest distance beyond the sheet, poses)"""
+def nest(lib, parts, seed, iterations, seconds=0.0, length=SIZE):
+    """(sheets, largest overlap as a share of a part, farthest distance beyond the sheet, poses, length used)"""
     def array(kind, values):
         return (kind * len(values))(*values)
 
@@ -56,16 +56,16 @@ def nest(lib, parts, seed, iterations, seconds=0.0):
     params = Params(3600, 0, 0, seed, seconds, iterations, 0 if seconds else 1, sheets, 1, 1, 16, 1, 0, 0)
     code = lib.np_nest(n, array(C.c_int, [len(p) for p in parts]), array(C.c_double, [v for p in parts for q in p for v in q]),
                        None, sheets, array(C.c_int, [4] * sheets),
-                       array(C.c_double, [0, 0, SIZE, 0, SIZE, SIZE, 0, SIZE] * sheets), None, None, None, None, None, None,
+                       array(C.c_double, [0, 0, length, 0, length, SIZE, 0, SIZE] * sheets), None, None, None, None, None, None,
                        C.byref(params), tx, ty, angle, sheet, C.byref(used))
     placed = [affinity.translate(affinity.rotate(Polygon(p), a, origin=(0, 0), use_radians=True), x, y)
               for p, a, x, y in zip(parts, angle, tx, ty)]
     overlap = max((a.intersection(b).area / min(a.area, b.area) for i, a in enumerate(placed) for j, b in enumerate(placed[:i])
                    if sheet[i] == sheet[j]), default=0.0)
-    outside = max(max(-b[0], -b[1], b[2] - SIZE, b[3] - SIZE) for b in (p.bounds for p in placed))
+    outside = max(max(-b[0], -b[1], b[2] - length, b[3] - SIZE) for b in (p.bounds for p in placed))
     if code or min(sheet) < 0:
         raise RuntimeError(f"code {code}, sheets {list(sheet)}")
-    return used.value, overlap, outside, [v for pose in zip(sheet, tx, ty, angle) for v in pose]
+    return used.value, overlap, outside, [v for pose in zip(sheet, tx, ty, angle) for v in pose], max(p.bounds[2] for p in placed)
 
 
 def lengths(lib):
@@ -105,6 +105,14 @@ def rings_in_rings(lib, seed):
     return inside, max(solid[i].intersection(solid[k]).area for k in range(n) for i in range(k) if sheet[i] == sheet[k])
 
 
+def strip(lib, number, iterations):
+    """(length used by the pieces on a sheet much longer than needed, rounds)"""
+    parts = pieces(number)
+    x = nest(lib, parts, 1, iterations, length=5 * SIZE)[4]
+    lib.np_progress.restype = C.c_longlong
+    return x, lib.np_progress()
+
+
 def main():
     lib = C.CDLL(sys.argv[1])
     if "--lengths" in sys.argv:
@@ -119,6 +127,9 @@ def main():
     results = [(f"{one} of {jobs} jobs that nearly fit are on one sheet", one >= 0.75 * jobs),
                ("no part overlaps another", max(r[1] for r in runs) < 1e-6),
                ("no part is outside its sheet", max(r[2] for r in runs) < 2.1e-3)]
+    few, more = ([strip(lib, k, iterations) for k in range(jobs)] for iterations in (1000, 1001))    # the coarse start ends at 1000
+    shorter, rounds = (sum(r[i] for r in few) / sum(r[i] for r in more) for i in (0, 1))
+    results.append((f"coarse start: strips {shorter:.3f} times as long, {rounds:.2f} of the rounds", shorter < 1.0 and 0.83 < rounds < 0.87))
     rings = [rings_in_rings(lib, seed) for seed in (1, 2, 3)]
     results.append((f"rings in rings: {[r[0] for r in rings]} of 6 smaller parts lie in holes", all(r[0] == 6 and r[1] < 0.5 for r in rings)))
     hard = [[(x * 1.08, y * 1.08) for x, y in p] for p in pieces(1)]      # 93 % full: the search runs to its limits

@@ -22,6 +22,7 @@ struct ExplorationConfig {
     f32 solution_pool_distribution_stddev;
     RelaxConfig separator_config;
     f32 large_item_ch_area_cutoff_percentile;
+    bool coarse_start = false; // begin with steps of COARSE_STEP, see exploration_phase
 };
 
 enum class ShrinkDecayKind { TimeBased, FailureBased };

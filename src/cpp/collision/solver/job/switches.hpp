@@ -55,7 +55,6 @@ inline void read_search_switches(bool legacy) {
     g_time_budget_total = env_flag("NP_TIME_BUDGET_TOTAL", !legacy);
     g_all_passes = env_flag("NP_ALL_PASSES", !legacy);
     g_strip_full_budget = env_flag("NP_STRIP_FULL_BUDGET", false);
-    g_expl_step0 = env_between("NP_EXPL_STEP0", 0.0f, 0.2f, 0.0f); // research prototype, see exploration_phase
     g_expl_bisect = env_flag("NP_BISECT", false); // no gain measured: the arrangement is the limit, not the width step
     g_expl_strikes = (usize)env_count("NP_EXPL_STRIKES", legacy ? 0 : 2); // 0 = 3 strikes of 200 rounds
     g_expl_noimpr = (usize)env_count("NP_EXPL_NOIMPR", legacy ? 0 : 50);

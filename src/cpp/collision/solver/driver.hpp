@@ -117,6 +117,13 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
 inline bool g_all_passes = true;
 // NP_STRIP_FULL_BUDGET=1 (default off): with one sheet the strip run gets the whole budget instead of 65 %. For strip benchmarks.
 inline bool g_strip_full_budget = false;
+// Few iterations end before steps of 0.1 % have made the strip short. Up to COARSE_START_MOST iterations a pass that starts
+// without a layout therefore begins with steps of COARSE_STEP. Parts lie closer then and a round takes longer, so the
+// solve gets a smaller share of the iterations and the same processor time. With 2000 and 4000 iterations this was not
+// a sure gain. Set per solve by the C ABI, for Fit 0 only.
+inline bool g_coarse_start = false;
+inline constexpr long long COARSE_START_MOST = 1000;
+inline constexpr double COARSE_START_SHARE = 0.85;
 // NP_TIME_BUDGET_TOTAL (default on, off under NP_LEGACY; time budgets only): greedy_fill keeps the search of all
 // sheets together within the time budget (see there). Iteration budgets are not touched: they are a unit of work
 // per sheet that hosts and the regression gates are calibrated on.
@@ -345,6 +352,7 @@ inline StripResult run_strip(const std::vector<std::pair<Part, usize>>& items_ma
         cfg.cmpr_cfg.separator_config.n_workers = nw;
         Rng rng(seed + (uint64_t)pass);
         const StripSolution* init = have ? &best : warm_init; // warm-restart: deepen the best basin
+        cfg.expl_cfg.coarse_start = g_coarse_start && !init;
         StripSolution sol = optimize(inst, rng, listener, term, cfg.expl_cfg, cfg.cmpr_cfg, init);
         if (g_expl_trace) std::fprintf(stderr, "[TRACE] run_strip pass %d/%d -> width %.3f (best %.3f) limit %.1f round=%llu\n",
                                        pass + 1, n_passes, sol.strip_width(), have ? best.strip_width() : sol.strip_width(),
@@ -730,6 +738,7 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
                           const std::vector<std::vector<Polygon>>& per_sheet_holes = {},
                           uint64_t base_seed = 100, bool publish_live = true,
                           const SheetDims* per_sheet_dims = nullptr) {
+    if (g_coarse_start) total_budget *= COARSE_START_SHARE;
     Sheets out;
     std::vector<usize> remaining;
     for (usize i = 0; i < parts.size(); ++i) remaining.push_back(i);

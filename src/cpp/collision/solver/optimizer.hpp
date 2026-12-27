@@ -33,7 +33,6 @@ inline thread_local f32 g_expl_target = 0.0f;
 // NP_EXPL_STRIKES / NP_EXPL_NOIMPR: strike_limit / iter_no_imprv_limit of the strip-exploration separator
 // (run_strip, fit 0/1). 0 => the defaults (3 / 200), byte-identical.
 inline usize g_expl_strikes = 0, g_expl_noimpr = 0;
-inline f32 g_expl_step0 = 0.0f;   // research prototype, see exploration_phase
 // Width of the sheet when the area of all parts fits it, else 0 (set by run_strip): as long as the strip is longer, the
 // exploration shrinks it in coarse steps (exploration_phase), because the rounds are needed near the sheet width.
 inline thread_local f32 g_coarse_above = 0.0f;
@@ -580,12 +579,11 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
     // g_expl_bisect: the step grows after a success and is halved after a failure, up to BISECT_K times from the best layout,
     // before the layout is disturbed. Off: always shrink_step.
     f32 cur_step = config.shrink_step;
-    // Above g_coarse_above parts, or always with NP_EXPL_STEP0: begin with a large step and halve it after every failure down to
+    // Above the width g_coarse_above, or always with config.coarse_start: begin with a large step and halve it after every failure down to
     // the normal one. Dunnock (arXiv:2612.29492) goes from 4 % to 0.2 %; Umetani & Murakami (arXiv:2104.04525) shrink 2 % on
     // success. sparrow's 0.1 % is meant for runs of 20 minutes.
-    const bool coarse_everywhere = g_expl_step0 > config.shrink_step;
-    bool coarse = coarse_everywhere || (g_coarse_above > 0.0f && current_width > g_coarse_above);
-    if (coarse) cur_step = coarse_everywhere ? g_expl_step0 : COARSE_STEP;
+    bool coarse = config.coarse_start || (g_coarse_above > 0.0f && current_width > g_coarse_above);
+    if (coarse) cur_step = COARSE_STEP;
     int halvings = 0;
     const int BISECT_K = 6;
 
@@ -604,9 +602,9 @@ inline std::vector<StripSolution> exploration_phase(const StripInstance& instanc
             }
             if (g_expl_bisect && !coarse) { cur_step = std::min(config.shrink_step, cur_step * 2.0f); halvings = 0; }
             if (narrow_enough(current_width)) return feasible_sols;
-            if (coarse && !coarse_everywhere && current_width <= g_coarse_above) { coarse = false; cur_step = config.shrink_step; }
+            if (coarse && !config.coarse_start && current_width <= g_coarse_above) { coarse = false; cur_step = config.shrink_step; }
             f32 next_width = current_width * (1.0f - cur_step);
-            if (coarse && !coarse_everywhere) next_width = std::max(next_width, g_coarse_above);
+            if (coarse && !config.coarse_start) next_width = std::max(next_width, g_coarse_above);
             // NP_EXPL_TARGET: never step PAST the width the caller needs (the sheet width): a flat 0.1%
             // step from just above it overshoots by up to one step and then fights an over-tight wall.
             if (g_expl_target > 0.0f && current_width > g_expl_target && next_width < g_expl_target)

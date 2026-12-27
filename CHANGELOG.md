@@ -31,6 +31,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   Such jobs take about twice, at most four times as long; not with a given order of parts.
 - OpenNest2 lays parts that have other parts in their holes in rows and pairs too, and keeps such a layout when it saves height instead of length.
 - OpenNestConstructive starts from regular rows too when a job has many equal parts, within the same time.
+- OpenNestCollision packs about half a point tighter in the same time with 500 to 1000 iterations. Nothing changes with more, such as the default 4000.
 - OpenNestCollision also tries regular rows when a job has many equal parts, and keeps them when they leave a larger rest.
 - Parts on open ground, round ones too, go into the holes of other parts where they fit, with `Tidy` on and all three solvers. What lies in a hole
   stays in holes, unless the layout gets shorter or a sheet is saved.
@@ -65,6 +66,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   texture islands of an OBJ file into one square. All check the layout without the solvers and draw it.
 
 **Changed defaults and times**
+- OpenNestCollision needs about a sixth less time for the same layouts.
 - `Seconds` 10 of OpenNestConstructive is the default, and the search for fewer sheets comes on top. Any other time holds for both, and
   the solver goes on with what the search leaves; below 5 seconds it gets all of it.
 - After OpenNestCollision and OpenNestConstructive the search for exact rows takes a few seconds, up to about 23 on large jobs on a busy computer,

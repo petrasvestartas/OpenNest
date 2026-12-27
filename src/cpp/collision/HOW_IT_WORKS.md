@@ -202,7 +202,7 @@ a row here.
 | `NP_FM3_THREADS` | `NpParams.n_threads` | capi | override |
 | `NP_ALL_PASSES` | 1 | capi | decided (2026-12): the passes go on when the parts fit the sheet, see below |
 | `NP_STRIP_FULL_BUDGET` | off | capi | one sheet: spend the whole budget (strip benchmarks) |
-| `NP_EXPL_STEP0`, `NP_EXPL_TARGET`, `NP_BISECT`, `NP_MIN_WIDTH_STOP`, `NP_CD_THRESHOLD`, `NP_SMART_ROT_BIG`, `NP_SMART_ROT_BIG_FRAC`, `NP_SMART_ROT_TILT`, `NP_HOLES_FIRST`, `NP_GAP_ROT`, `NP_GAP_GRID` | off or the built-in value | capi | experiment, off; notes on each below |
+| `NP_EXPL_TARGET`, `NP_BISECT`, `NP_MIN_WIDTH_STOP`, `NP_CD_THRESHOLD`, `NP_SMART_ROT_BIG`, `NP_SMART_ROT_BIG_FRAC`, `NP_SMART_ROT_TILT`, `NP_HOLES_FIRST`, `NP_GAP_ROT`, `NP_GAP_GRID` | off or the built-in value | capi | experiment, off; notes on each below |
 | `NP_PRIO_AREA`, `NP_PRIO_RETRY_BUDGET`, `NP_PRIO_MAX_RETRIES` | off, 1.0, 6 | capi | priority path of Fit 1 |
 | `NP_MS_EXACT` | 1 | capi | `np_nest_multi` with a start layout keeps exact outlines |
 | `NP_BIN_ROTATE_COL`, `NP_BIN_EVICT`, `NP_BIN_EVICT_EVERY`, `NP_BIN_COLWALLS`, `NP_BIN_SWEEP_AFTER`, `NP_BIN_BFD` | off | `solver/bin_driver.hpp` | experiment (Fit 2), off; notes on each below |
@@ -214,6 +214,11 @@ a row here.
 
 Removed 2026-12-23: `NP_BIN_GROUPFILL` with `NP_BIG_PIN` and `NP_GROUP_*` (a group start inside Fit 2). Fit 3
 (`solver/group_fill.hpp`) does that job; the switch was off and nothing set it.
+
+Removed 2026-12-27: `NP_EXPL_STEP0` (coarse first steps). With 500 to 1000 iterations and Fit 0 they are now the rule:
+a pass that starts without a layout begins with steps of 2 %, halved at every failure down to 0.1 %, and the solve gets
+0.85 of the iterations, which keeps the processor time (`COARSE_START_MOST`, `solver/driver.hpp`). With 2000 and 4000
+iterations this was no sure gain, so nothing changes there.
 
 ## Defaults (2026-10) and `NP_LEGACY`
 Measured neutral-or-better on the np_bench gates (see "Tests" below) and therefore ON by default:
@@ -241,10 +246,6 @@ switched off the library is byte-identical to the 2026-10 defaults on the np_ben
   most 98 % of the free sheet, the strip shrinks in 2 % steps until it is as long as the sheet, and a layout at most
   12 % longer than the sheet is improved further until everything fits, with at most the 35 % of the budget that the
   first sheet leaves. If it does not fit in the end, the first layout is used.
-- `NP_EXPL_STEP0=<fraction>` (default off) coarse-to-fine strip shrink: start with this step (0.02 = 2 %), halve it
-  on every failed separation until it is back at 0.1 %. About +1.4 points of strip density at equal CPU when a
-  pass has fewer than about a thousand rounds, level with the default on longer runs, about 35 % more CPU per
-  round ([EXPERIMENT_LOG_COLLISION.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/EXPERIMENT_LOG_COLLISION.md) E12).
 - `NP_ALL_PASSES=0` (sheet-by-sheet mode) the first pass whose layout fits the sheet is the last, so parts that all lie on one
   sheet got 0.65 / 3 = 22 % of the budget. Default: the passes go on, for a larger rest. 33 jobs, 3 seeds, 4000 rounds: +2.6 points
   of filled material on the 19 jobs of one sheet, +0.3 on the others, none worse, 13 % more time in all. A job of one sheet takes about

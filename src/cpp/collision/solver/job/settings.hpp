@@ -49,6 +49,8 @@ inline SolveSettings read_settings(const NestInput& in) {
     const char* fit = std::getenv("NP_FIT_MODE");
     s.fit = fit ? std::atoi(fit) : params.fit_mode;
     s.preview = g_iter_mode && params.iter_budget > 0 && params.iter_budget < 500;
+    g_coarse_start = s.fit == 0 && g_iter_mode && !s.preview && params.iter_budget <= COARSE_START_MOST &&
+                     !env_flag("NP_LEGACY", false);
     s.by_priority = s.fit == 1 && (in.part_priority != nullptr || env_flag("NP_PRIO_AREA", false));
     const bool part_holes = in.part_hole_counts && in.part_hole_sizes && in.part_hole_xy;
     s.fill_holes = params.part_holes_mode >= 1 && part_holes;
