@@ -68,7 +68,7 @@ def page_help(name):
     out = {"u": f"../{page}/", "d": to_html(text.split("\n\n")[1].replace("\n", " "), page), "ic": icon, "in": {}, "out": {}, "opt": {}}
     if icon and not os.path.exists(os.path.join(OUT, "icons", icon + ".svg")):
         os.makedirs(os.path.join(OUT, "icons"), exist_ok=True)
-        shutil.copy(os.path.join(ROOT, "icons", "SVG", icon + ".svg"), os.path.join(OUT, "icons", icon + ".svg"))
+        shutil.copy(os.path.join(DOCS, "assets", "icons", icon + ".svg"), os.path.join(OUT, "icons", icon + ".svg"))
     for title, body in re.findall(r"^## (.+?)\n(.*?)(?=^## |\Z)", text, re.S | re.M):
         key = "in" if title.startswith("Input") else "out" if title.startswith("Output") else "opt" if title.startswith("Option") else None
         if not key:
