@@ -87,6 +87,7 @@ if(OPENNEST_FILES_TESTS)
     add_test(NAME boxes COMMAND from_file ${DATA}/boxes.svg --solver constructive --seconds 10)
     set_tests_properties(tangram boxes PROPERTIES PASS_REGULAR_EXPRESSION "covered +1[\r\n]")
     add_test(NAME blocks COMMAND pack_3d ${DATA}/blocks.stl 100 100 70 2)
+    add_test(NAME machine_parts COMMAND pack_3d ${DATA}/machine_parts.stl 180 180 180 0 36)
     add_test(NAME from_file
                  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/from_file_test.py $<TARGET_FILE:from_file>)
     if(OPENNEST_UV_ATLAS)

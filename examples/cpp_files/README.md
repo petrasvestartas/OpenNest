@@ -16,7 +16,8 @@ build/files/bin/from_memory
 build/files/bin/from_file examples/cpp_files/data/annen_plates.svg --spacing 10
 build/files/bin/from_file examples/cpp_files/data/annen_solids.obj --width 5000 --height 2000 --spacing 10
 build/files/bin/uv_atlas examples/cpp_files/data/annen_plates.obj
-build/files/bin/pack_3d examples/cpp_files/data/blocks.stl 100 100 70 2        # box, spacing
+build/files/bin/pack_3d examples/cpp_files/data/blocks.stl 100 100 70 2              # box, spacing
+build/files/bin/pack_3d examples/cpp_files/data/machine_parts.stl 180 180 180 0 36   # and cells along the box
 ```
 
 On Windows the programs are in `build\files\bin\Release`. You need CMake 3.20 and a C++20 compiler. `uv_atlas` downloads one
@@ -26,6 +27,24 @@ header, [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader) (MIT); `
 The others write a picture with before and after, print the numbers and write them as JSON; `uv_atlas` also writes the
 OBJ file with new texture coordinates. The exit code is 0 when the layout passed the check, 1 for input that cannot be used,
 2 when the layout did not pass. Started without a file, `from_file` and `uv_atlas` show their options.
+
+## The pictures of the first page
+
+From the folder `examples/cpp_files/data`:
+
+```bash
+bin=../../../build/files/bin          # Windows: ../../../build/files/bin/Release, in Git Bash
+$bin/from_file cardboard_shell.svg  --solver opennest2    --width 1700 --height 1000 --spacing 5
+$bin/from_file folded_plates.svg    --solver opennest2    --width 1000 --height 600  --spacing 3 --seconds 40
+$bin/from_file strips.svg           --solver collision    --poles 16 --iterations 10000 --seed 1
+$bin/from_file timber_pavilion.svg  --solver collision    --width 2500 --height 1250 --spacing 10
+$bin/from_file reciprocal_shell.svg --solver constructive --width 1200 --height 600  --spacing 3
+$bin/from_file kitchen.svg          --solver constructive --width 2800 --height 2070 --spacing 4 --margin 10 --rotations 4
+$bin/pack_3d machine_parts.stl 180 180 180 0 36
+$bin/pack_3d blocks.stl 100 100 70 2
+```
+
+The strips are the hard one: the layout in the picture, all 48 on one sheet, took 19 minutes. Short runs leave a few for a second sheet.
 
 ## What `from_file` reads
 
@@ -100,8 +119,9 @@ Rotation limits are not checked.
 
 ## The files
 
-`stool.svg`, `brackets.dxf` and `frames.json` were drawn for this example. `tangram.svg` and `boxes.svg` are puzzles: the parts fill the sheets when the layout is right. `blocks.stl` has 20 solids for
-`pack_3d`. The others are 16 plates of a timber arch: as solids in
+`stool.svg`, `brackets.dxf`, `frames.json`, `kitchen.svg` and `machine_parts.stl` were drawn for this example. `tangram.svg` and `boxes.svg` are puzzles: the parts fill the sheets when the layout is right. `blocks.stl` has 20 solids for
+`pack_3d`. `strips.svg` is a set of 48 curved strips of the CG:SHOP 2024 packing competition, the example of the Shadoks team. `cardboard_shell.svg`,
+`folded_plates.svg`, `timber_pavilion.svg` and `reciprocal_shell.svg` are plates of built structures and studies. The others are 16 plates of a timber arch: as solids in
 `annen_solids.obj`, and as outlines in `annen_plates.obj`, `.svg`, `.dxf` and `.json`. The plates have slanted edges, so each outline
 is the union of the two sides. [`make_annen_plates.py`](data/make_annen_plates.py) makes the outlines from the solids with OpenNest's
 core. Research: IBOIS, EPFL.

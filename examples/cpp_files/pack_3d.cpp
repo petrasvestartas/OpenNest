@@ -50,8 +50,10 @@ static void write_stl(const std::filesystem::path& file, const std::vector<Solid
 }
 
 int main(int count, char** words) {
-    if (count != 5 && count != 6) {
-        std::cout << "pack_3d parts.stl WIDTH DEPTH HEIGHT [SPACING]\nwrites parts_packed.stl into the present folder\n";
+    if (count < 5 || count > 7) {
+        std::cout << "pack_3d parts.stl WIDTH DEPTH HEIGHT [SPACING [CELLS]]\n"
+                     "CELLS along the longest side of the box, default 100. Parts go in in the order of the file, so put large ones first.\n"
+                     "writes parts_packed.stl into the present folder\n";
         return 1;
     }
     const std::filesystem::path file = words[1];
@@ -68,11 +70,11 @@ int main(int count, char** words) {
         for (const Corner& c : solid.corners) xyz.insert(xyz.end(), c.begin(), c.end());
     }
     NsParams options{};
-    options.voxel_resolution = 100; // cells along the longest side of the box: more is denser and slower
+    options.voxel_resolution = count == 7 ? std::atoi(words[6]) : 100; // for parts on a grid, a whole number of cells in each step
     options.num_orientations = 24;  // quarter turns about every axis
-    options.sort_by_volume = 1;
+    options.sort_by_volume = 0;
     options.threads = 2;
-    options.clearance = count == 6 ? std::atof(words[5]) : 0;
+    options.clearance = count >= 6 ? std::atof(words[5]) : 0;
 
     const size_t parts = solids.size();
     std::vector<double> x(parts), y(parts), z(parts), turn(9 * parts);

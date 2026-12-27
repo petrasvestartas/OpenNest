@@ -23,6 +23,8 @@ const char* const usage =
     "  --margin N             to the edge and the holes of a sheet, default: as the spacing\n"
     "  --rotations N          0 = any angle the solver finds (default), 4 = quarter turns, 1 = not turned\n"
     "  --seconds N            time for opennest2 and constructive, 20\n"
+    "  --iterations N         rounds of collision, 4000\n"
+    "  --poles N              circles inside every part that collision works with, 48\n"
     "  --seed N               1\n"
     "  --tolerance N          largest distance between a curve and its points, default: 1/100000 of the drawing\n"
     "  --gap N                ends of lines up to this distance are joined, 0\n"
@@ -76,6 +78,8 @@ bool nest_file(const Arguments& arguments) {
     nest.rotations = arguments.whole_number("--rotations", 0, 0, 360);
     nest.seed = arguments.whole_number("--seed", 1, 0, 1000000);
     nest.seconds = nest.time_limit = arguments.number("--seconds", 20, 1, 1e6);
+    nest.rounds = arguments.whole_number("--iterations", nest.rounds, 0, 1000000);
+    nest.poles = arguments.whole_number("--poles", nest.poles, 0, 1000);
     for (const Part& part : job.parts) nest.add_part(part.shape.outer, part.shape.holes, part.copies, part.rotations);
     add_sheets(arguments, job, nest);
 
@@ -102,7 +106,7 @@ bool nest_file(const Arguments& arguments) {
 int main(int count, char** words) {
     try {
         const Arguments arguments(count, words,
-                                  {"--width", "--copies", "--height", "--sheet-layer", "--solver", "--spacing",
+                                  {"--width", "--copies", "--height", "--sheet-layer", "--solver", "--spacing", "--iterations", "--poles",
                                    "--margin", "--rotations", "--seconds", "--seed", "--tolerance", "--gap", "--out"});
         return nest_file(arguments) ? 0 : 2;
     } catch (const std::exception& error) {

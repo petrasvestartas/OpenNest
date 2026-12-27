@@ -14,6 +14,18 @@ cmake --build examples/build --config Release
 cmake --build examples/build --target run_examples --config Release
 ```
 
+## What you need
+
+Only C# needs .NET.
+
+| Windows | Mac | Linux |
+| --- | --- | --- |
+| Visual Studio 2022 with C++, then<br>`winget install Git.Git Kitware.CMake Microsoft.DotNet.SDK.8` | `xcode-select --install`<br>`brew install cmake dotnet` | `sudo apt install git g++ cmake dotnet-sdk-8.0` |
+
+On Windows the programs are in the folder `Release` of `bin`.
+
+## Downloads
+
 `downloads/` has the projects behind the pages [C++](https://petrasvestartas.github.io/OpenNest/api/cpp/),
 [C#](https://petrasvestartas.github.io/OpenNest/api/csharp/) and [Python](https://petrasvestartas.github.io/OpenNest/api/python/), one for each topic.
 After a change: `python tools/docs/pack_examples.py`, `python tools/docs/gen_example_docs.py`.
