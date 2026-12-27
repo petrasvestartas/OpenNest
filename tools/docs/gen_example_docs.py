@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate docs/api/{cpp,csharp}/*.md (one page per download example) + the two index pages,
+"""Generate docs/api/{cpp,csharp}/*.md (one page per download example; not index.md)
 from the verified example sources under examples/downloads/. Keeps the docs in lockstep with the
 code that actually compiles + runs. Run from the repo root:  python tools/docs/gen_example_docs.py
 """
@@ -18,7 +18,7 @@ EXAMPLES = [
     ("07", "07_pack_distance", "Pack (distance)",      "Lay parts out in a grid, wrapping to a new row once a row reaches a maximum width."),
     ("08", "08_text",          "Text (font)",          "Render a label to single-stroke engraving polylines using the bundled OpenNest VDA font."),
     ("09", "09_multi_sheet",   "Multi-sheet",          "Spread more parts than one sheet holds over several sheets with the physics engine, compare the four `fit_mode` values and read the quality verdict."),
-    ("10", "10_constructive",  "Constructive",         "Nest onto identical rectangular sheets with the constructive engine: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit."),
+    ("10", "10_constructive",  "Constructive",         "`nc_solve` nests onto identical rectangular sheets: only the angles you list, a keep-out and optional mirroring. The run stops at a time limit."),
     ("11", "11_nest_3d",       "3D nesting",           "Pack triangle meshes into a box with the 3D engine `nest_spectral` (voxel grid, 24 orientations, clearance)."),
     ("12", "12_rotation_and_order", "Rotation limits and fixed order", "Give every part its own rotation limit, then nest the same parts twice with `nfp_nest_ex`: in the order the solver prefers and in the order you supply."),
     ("13", "13_cut_lines",     "Zero distance and common cut lines", "Nest parts without a gap, then turn them into cutting lines with `on_cut_lines`: a line that two parts share is cut only once."),
@@ -40,7 +40,7 @@ CSHARP_TEXT = {
     "07_pack_distance": "Parts in rows of a given width, without nesting.",
     "08_text": "Text as single lines for engraving.",
     "09_multi_sheet": "Several sheets with OpenNestCollision: the four values of `fit_mode`, and the check for overlaps.",
-    "10_constructive": "Nest part by part on equal rectangular sheets, only with the angles you list.",
+    "10_constructive": "`nc_solve` nests part by part on equal rectangular sheets, only with the angles you list. Sheets of any shape: [`Nesting`](14_all_solvers.md).",
     "11_nest_3d": "Pack meshes into a box.",
     "12_rotation_and_order": "A rotation limit per part, and the order of the parts: off, loose or strict.",
     "13_cut_lines": "Parts without a gap: a line that two parts share is cut once.",
@@ -62,8 +62,8 @@ NOTES = {
 }
 
 LANGS = {
-    "cpp":    ("main.cpp",   "cpp",    "C++"),
-    "csharp": ("Program.cs", "csharp", "C#"),
+    "cpp":    ("main.cpp",   "cpp"),
+    "csharp": ("Program.cs", "csharp"),
 }
 
 def page(num, slug, title, desc, src_rel, fence, code):
@@ -79,18 +79,8 @@ def examples(lang):
         return EXAMPLES
     return [(num, slug, title, CSHARP_TEXT[slug]) for num, slug, title, _ in EXAMPLES + CSHARP_ONLY]
 
-def index_csharp(blurb):
-    rows = "\n".join(f"| {num} | [{title}]({slug}.md) | {desc} |" for num, slug, title, desc in examples("csharp"))
-    return (f"# C# Examples\n\n{blurb}\n\n| # | Example | |\n| --- | --- | --- |\n{rows}\n\n"
-            "Download an example and run `run.bat` or `./run.command`: the first run builds the solvers. "
-            "All functions: [C API reference](../reference.md).\n")
-
-def index_cpp(blurb, after):
-    rows = "\n".join(f"| {num} | [{title}]({slug}.md) |" for num, slug, title, _ in examples("cpp"))
-    return f"# C++\n\n{blurb}\n\n| # | Example |\n| --- | --- |\n{rows}\n{after}"
-
 def main():
-    for lang, (fname, fence, lang_name) in LANGS.items():
+    for lang, (fname, fence) in LANGS.items():
         for (num, slug, title, desc) in examples(lang):
             src = os.path.join(ROOT, "examples", "downloads", lang, slug, fname)
             with open(src, encoding="utf-8") as f:
@@ -98,37 +88,7 @@ def main():
             out = os.path.join(ROOT, "docs", "api", lang, slug + ".md")
             with open(out, "w", encoding="utf-8", newline="\n") as f:
                 f.write(page(num, slug, title, desc, fname, fence, code))
-    # NOTE: this file is the source of truth for docs/api/{cpp,csharp}/index.md — main() rewrites both
-    # pages unconditionally, so editing the generated .md by hand is reverted by the next run
-    # (DEVELOPING.md tells maintainers to run this script). Edit the blurbs HERE.
-    engines = ("| Engine | What it does | Examples |\n| --- | --- | --- |\n"
-               "| `nfp_nest` | 2D, no-fit polygon + genetic algorithm, with a rectangle fast path | 02, 03, 04, 08, 12, 13 |\n"
-               "| `nest_physics` | 2D, collision / overlap relaxation | 01, 05, 09 |\n"
-               "| `nest_constructive` | 2D, constructive search on identical rectangular sheets | 10 |\n"
-               "| `nest_spectral` | 3D, triangle meshes into a box | 11 |\n\n"
-               "06 and 07 are plain grid layouts and call no solver.\n\n")
-    contract = ("You give part and sheet polygons. You get back, per part, *rotate by an angle*, *move by (tx, ty)* and\n"
-                "*which sheet*. The angle is in **degrees** for `nfp_nest` and in **radians** for `np_nest` and `nc_solve`;\n"
-                "sheet id `-1` means the part did not fit.")
-    cpp_blurb = ("Four engines with plain C functions. Every example is a small project: download it and run `run.bat` (Windows) or\n"
-                 "`run.command` (macOS, Linux). [C API reference](../reference.md)")
-    cpp_after = "\n## Which engine is in which example\n\n" + engines + contract + "\n"
-    cs_blurb = ("""```csharp
-var nest = new Nesting { Spacing = 4 };
-nest.AddSheet(new double[] { 0,0, 600,0, 600,400, 0,400 });    // as many as needed; copies: 4 is a limit
-nest.AddPart(new double[] { 0,0, 120,0, 0,90 }, copies: 30);
-NestingResult result = nest.Solve(Solver.Constructive);    // or NoFitPolygon, Collision
-```
-
-Add `src/api/dotnet/opennest_net/opennest_net.csproj` to your program and put the libraries `nfp_nest`, `nest_physics` and `nest_constructive`
-next to it. In Rhino the class is in `opennest_2.gha` (namespace `OpenNestCore`). [Full example](14_all_solvers.md).
-
-01 to 13 call the C functions directly.""")
-    with open(os.path.join(ROOT, "docs", "api", "cpp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(index_cpp(cpp_blurb, cpp_after))
-    with open(os.path.join(ROOT, "docs", "api", "csharp", "index.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(index_csharp(cs_blurb))
-    print(f"wrote {sum(len(examples(lang)) for lang in LANGS)} example pages + {len(LANGS)} index pages")
+    print(f"wrote {sum(len(examples(lang)) for lang in LANGS)} example pages")
 
 if __name__ == "__main__":
     main()
