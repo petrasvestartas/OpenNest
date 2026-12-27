@@ -191,8 +191,5 @@ All scripts run from the repo root with `python -I`, always pass `--dll` explici
   `np_nest_prio` DLL), `--repack-knap`, `--hole-fill` (part-in-hole post pass), `--remnant-compact` (least-filled sheet
   re-packed to the minimal bounding rectangle = usable offcut), `--force-groups "a,b;c,d,e;..."` to replay a given
   plate assignment, `--engine nfp|np`.
-* `instance_to_external_nester.py`: exports the instance to DXF parts + a parts CSV for an external nester's command line
-  (black-box benchmark only; its licence forbids decompiling).
-* `render_png.py`: matplotlib renderer for placements (used for the reference layout and diagnostics).
 * `evaluate.py` now also reports `used_height`, `bbox_frac` per sheet, `remnant_bbox` and draws the used bounding box
   (dashed red) in `result.svg`.
