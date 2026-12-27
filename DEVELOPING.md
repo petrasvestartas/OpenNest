@@ -56,8 +56,8 @@ All of this except the engines is in `src/cpp/core/`. It calls `nfp_nest` direct
 | --- | --- |
 | what a solve does | `src/cpp/core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/cpp/core/nest_solve.cpp` |
 | how `nfp_nest` works | [how it works](research/solvers/nfp.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.inc` |
-| how `nest_physics` works | [how it works](research/solvers/collision.md), then `run_strip` in `src/cpp/collision/solver/driver.hpp` |
-| how `nest_constructive` works | [how it works](research/solvers/constructive.md), then `Search::construct` in `src/cpp/constructive/engine.cpp` |
+| how `nest_physics` works | [how it works](research/solvers/collision.md), then `solve_steps` in `src/cpp/collision/solver/job/solve_job.hpp` and `run_strip` in `src/cpp/collision/solver/driver.hpp` |
+| how `nest_constructive` works | [how it works](research/solvers/constructive.md), then `solve` in `src/cpp/constructive/engine.cpp` and `construct` in `src/cpp/constructive/include/construction.hpp` |
 | how `nest_spectral` works | [how it works](research/solvers/packing_3d.md), then `src/cpp/packing_3d/spectral/packer.hpp` |
 | how two layouts are compared | `src/cpp/core/layout_value.h` |
 

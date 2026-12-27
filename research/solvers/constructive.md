@@ -33,7 +33,12 @@ coordinates (`on_nest_constructive_run`, one call for every run of equal sheets)
 | `capi.cpp` | checks, flags (`enum Flag`, the one place with their values), experiment switches from the environment, live layout |
 | `include/constructive.hpp` | `Problem`, `Config`, `Geometry`, `Result`, `solve` |
 | `geometry.cpp` | integer outlines, proxies, convex pieces, no-fit polygons with their cache, the position query, the exact test |
-| `engine.cpp` | the stages of a solve (below), scoring, the construction of sheets |
+| `engine.cpp` | the stages of a solve (below), in their order |
+| `include/solve_job.hpp`, `search_state.hpp`, `solve_clock.hpp` | the job with the score of a layout, a partial layout, the ends of the stages and the threads |
+| `include/restarts.hpp`, `construction.hpp` | one restart after the other; one construction, sheet by sheet |
+| `include/best_layouts.hpp`, `turns.hpp` | what all restarts have found, and the order in which they publish it |
+| `include/layout_phase.hpp`, `layout_options.hpp` | the layout search on several threads, and its options |
+| `include/hole_pass.hpp` | the last pass: parts move into holes |
 | `include/layout_search.hpp` | local search over whole layouts |
 | `include/row_starts.hpp` | regular rows of many equal parts on an empty sheet, from `src/cpp/core/regular_rows.h` |
 | `include/ordered_search.hpp` | the search for a given order of parts (loose, strict) |
@@ -43,13 +48,13 @@ coordinates (`on_nest_constructive_run`, one call for every run of equal sheets)
 **Stages of `solve`.**
 1. `Geometry`: every allowed orientation of every part becomes a variant on an integer grid of `1 / scale`.
 2. Quick layout (with a time limit): one greedy pass, shown to the caller, never used by the search. With flag 8192, and
-   not on a strip, then `Search::construct_rows`: up to six greedy layouts whose sheets start with regular rows of the parts
+   not on a strip, then `Construction::construct_rows`: up to six greedy layouts whose sheets start with regular rows of the parts
    of which there are many. The search does use these.
-3. Constructions (`Search::construct`): sheet after sheet a beam of partial layouts (`fill_sheet`); restarts differ in rank
+3. Constructions (`Construction::construct`): sheet after sheet a beam of partial layouts (`fill_sheet`); restarts differ in rank
    of the parts and in the scan direction, and start from first sheets of earlier ones. With an order of parts
    `OrderedSearch` runs instead of stages 3 and 4.
 4. Layout search (flag 8192): moves on the best construction until the time is up.
-5. Hole pass (`fill_holes`): parts on open ground move into free holes; parts left out are tried again.
+5. Hole pass (`HolePass`): parts on open ground move into free holes; parts left out are tried again.
 6. `verified_layout`: the exact test on every copy of the result.
 
 **The position query** (`Geometry::positions`) answers "where can this variant go on this sheet". Its steps: the box the

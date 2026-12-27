@@ -14,8 +14,8 @@ several sheets, the passes after the nest and the checks are our own.
 ### Data flow of one `np_nest` call
 
 ```
-host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches are enlarged (src/cpp/core/unit_scale.h)
-                          └► np_nest_units  reads the switches, builds parts and sheets, picks the driver
+host arrays (double) ──► nest              jobs drawn in metres or inches are enlarged (solver/job/enlarged_job.hpp)
+                          └► solve_steps   every step below, in order (solver/job/solve_job.hpp)
  1 prepare    build_part (solver/driver.hpp): clean ring ► Polygon ► simplified collision outline
               (geometry/shape_ops.hpp) ► inner circles "poles" (geometry/polygon.hpp, surrogate.hpp).
               Equal outlines are prepared once.
@@ -33,7 +33,7 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
               "does this pose hit anything", pole sums for "how much" (overlap.hpp). Neighbours
               (solver/neighbours.hpp) answers most poses before that, with the same result
  6 passes     compact_left, fill_cavities, fill_sheet_gaps, place_leftovers, drop_invalid_placements,
-              verify_layout (nest_physics_capi.cpp, exact tests on the outlines: brute_overlap, contact_skin.hpp)
+              verify_layout (solver/passes/, exact tests on the outlines: brute_overlap, contact_skin.hpp)
  7 report     one rigid transform per part in the frame of its sheet; np_last_quality, np_last_prio
 ```
 
@@ -45,7 +45,7 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 | `geometry/` | `quadtree`, `obstacle`, `collision_engine`, `slotmap` | the collision engine: what is on the strip and what a pose would hit |
 | `geometry/` | `scene`, `strip_packing` | parts, layout, snapshot, the strip problem (place, remove, change width, save, restore) |
 | `geometry/` | `counters` | operation counters, only in builds with `-DNP_COUNTERS` |
-| `solver/` | `constants`, `config`, `rng`, `util` | tuning constants with their reasons, configuration tree, random numbers, stop tests and globals of a solve |
+| `solver/` | `environment`, `constants`, `config`, `rng`, `util` | reading switches, tuning constants with their reasons, configuration tree, random numbers, stop tests and globals of a solve |
 | `geometry/` | `simd4` | four floats at a time: SSE2, NEON or plain code |
 | `solver/` | `overlap`, `evaluator`, `sampler` | the loss of a pair, scoring of a tried pose, where poses are tried |
 | `solver/` | `neighbours` | decides most tried poses from flat arrays, before the quadtree is asked |
@@ -53,6 +53,12 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 | `solver/` | `driver`, `bin_driver`, `group_fill`, `multi_sheet` | one driver per Fit mode (see data flow) |
 | `solver/` | `sheet_map` | quick answer to "does this place clash" for the gap searches |
 | `solver/` | `contact_skin` | touching or overlapping: the tolerance of the final check |
+| `solver/passes/` | `fill_cavities`, `hole_pairs`, `fill_gaps`, `drop_invalid`, `verify_layout` | what happens to a layout after the nest, and the final check |
+| `solver/passes/` | `grid_search`, `pass_limits`, `sheet_set`, `off_sheet`, `verdict`, `test_seams` | what the passes share |
+| `solver/job/` | `nest_input`, `outlines`, `settings`, `switches` | the job as the host gives it, and the choices it makes |
+| `solver/job/` | `prepare_parts`, `prepare_sheets`, `search_list` | what the solver works on |
+| `solver/job/` | `search`, `finish`, `solve_job` | one solve: the driver and its starts, what follows, all steps in order |
+| `solver/job/` | `enlarged_job`, `live_preview`, `insert_parts`, `search_legs` | jobs in small units, `np_poll_layout`, `np_nest_warm_one`, `np_nest_multi` |
 | `bench/` | `np_geom_test`, `np_speed_equiv_test`, `np_bench`, `np_prof` | tests and measuring tools, not part of the library |
 
 ### What always holds
@@ -83,8 +89,8 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 | --- | --- |
 | A geometry shortcut | `geometry/`, with a counter (`NP_COUNT`) and a case in `np_speed_equiv_test.cpp` |
 | A new move or sampling rule | `solver/sampler.hpp` or `optimizer.hpp`, behind a switch until measured (`tools/bench3dm/bench.py`, paired seeds) |
-| A new way to use several sheets | its own driver header beside `bin_driver.hpp`, chosen in `np_nest_units` |
-| A pass after the nest | beside `fill_sheet_gaps`; it must keep rotation limits, ask `post_expired()` and leave only checked poses |
+| A new way to use several sheets | its own driver header beside `bin_driver.hpp`, chosen in `Search::choose_driver` (`solver/job/search.hpp`) |
+| A pass after the nest | its own file in `solver/passes/`; it must keep rotation limits, ask `post_expired()` and leave only checked poses |
 | A tuning constant | `solver/constants.hpp` with one line saying why it has this value |
 | A switch for an experiment | one `getenv` read at the start of the solve, one row in the table "Switches" below; remove it when the experiment is decided |
 | A new exported function | append to `nest_physics_capi.h`, body in a try block, declaration in C# (`NestPhysicsWrapper.cs`), `tools/api_test` |
