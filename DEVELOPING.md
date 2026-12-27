@@ -36,37 +36,37 @@ do not change or remove existing ones.
 ```
 interface      Grasshopper, Rhino command, compas_nest: reads curves, hands over plain number arrays
    |
-C interface    opennest_core/on_core_capi.h: on_nest_create, on_nest_add_sheet_drawn, on_nest_add_part_drawn, on_nest_solve
+C interface    on_nest_create, on_nest_add_sheet_drawn, on_nest_add_part_drawn, on_nest_solve
    |
-NestJob        opennest_core/nest_solve.cpp: solve() -> solve_once(), the same steps for every solver
+NestJob        solve() -> solve_once(), the same steps for every solver
    |
    |  1. prepare   the spacing and the margin go into the outlines (clearance.cpp, ring_math.cpp).
    |               From here on the engines only have to keep outlines from overlapping
    |  2. engine    one of three, for every batch of parts:
-   |                 nfp_nest           opennest_cpp            order and angles by a genetic search
-   |                 nest_physics       nest_physics_cpp        parts overlap first, then move apart
-   |                 nest_constructive  nest_constructive_cpp   one part after another, many tries
+   |                 nfp_nest           order and angles by a genetic search
+   |                 nest_physics       parts overlap first, then move apart
+   |                 nest_constructive  one part after another, many tries
    |  3. improve   exact fit, a search for fewer sheets (fewer_sheets.cpp, sheet_groups.cpp),
    |               a tidy finish (tidy_layout.cpp)
    |
 result         one transform per copy, and the sheet it lies on (on_nest_result_drawn)
 ```
 
-Paths are below `src/`. The core calls `nfp_nest` directly and loads the two other engines as libraries (`opennest_core/engines.cpp`). Each engine
-can also be used alone, through its own C header. `nest_spectral`, the 3D engine, does not go through `NestJob`.
+All of this except the engines is in `src/opennest_core/`. It calls `nfp_nest` directly and loads the two other engines as libraries
+(`engines.cpp`). Each engine can also be used alone, through its own C header. `nest_spectral`, the 3D engine, does not go through `NestJob`.
 
 ### Where to start reading
 
 | You want to know | Read, in this order |
 | --- | --- |
-| what a solve does | `opennest_core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `opennest_core/nest_solve.cpp` |
-| how the NFP engine works | [`opennest_cpp/README.md`](src/opennest_cpp/README.md), then `placeParts` in `opennest_cpp/src/worker/place_parts.inc` |
-| how the collision engine works | [`nest_physics_cpp/README.md`](src/nest_physics_cpp/README.md), then `run_strip` in `nest_physics_cpp/solver/driver.hpp` |
-| how the constructive engine works | [`nest_constructive_cpp/README.md`](src/nest_constructive_cpp/README.md), then `Search::construct` in `nest_constructive_cpp/engine.cpp` |
-| how the 3D engine works | [`nest_spectral_cpp/README.md`](src/nest_spectral_cpp/README.md), then `nest_spectral_cpp/spectral/packer.hpp` |
-| how two layouts are compared | `opennest_core/layout_value.h` |
+| what a solve does | `src/opennest_core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/opennest_core/nest_solve.cpp` |
+| how `nfp_nest` works | [its README](src/opennest_cpp/README.md), then `placeParts` in `src/opennest_cpp/src/worker/place_parts.inc` |
+| how `nest_physics` works | [its README](src/nest_physics_cpp/README.md), then `run_strip` in `src/nest_physics_cpp/solver/driver.hpp` |
+| how `nest_constructive` works | [its README](src/nest_constructive_cpp/README.md), then `Search::construct` in `src/nest_constructive_cpp/engine.cpp` |
+| how `nest_spectral` works | [its README](src/nest_spectral_cpp/README.md), then `src/nest_spectral_cpp/spectral/packer.hpp` |
+| how two layouts are compared | `src/opennest_core/layout_value.h` |
 
-The `.inc` files in `opennest_cpp` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.
+The `.inc` files of `nfp_nest` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.
 Other projects list the sources of the engines by name, so a new `.cpp` file breaks their build until their list follows.
 
 ### Folders
