@@ -31,6 +31,44 @@ New solver or geometry logic goes into C++, so that all interfaces give the same
 functions (a *C ABI*): those of the core start with `on_` and are listed in `on_core_capi.h`. Add new ones at the end;
 do not change or remove existing ones.
 
+### How a solve runs
+
+```
+interface      Grasshopper, Rhino command, compas_nest: reads curves, hands over plain number arrays
+   |
+C interface    opennest_core/on_core_capi.h: on_nest_create, on_nest_add_sheet_drawn, on_nest_add_part_drawn, on_nest_solve
+   |
+NestJob        opennest_core/nest_solve.cpp: solve() -> solve_once(), the same steps for every solver
+   |
+   |  1. prepare   the spacing and the margin go into the outlines (clearance.cpp, ring_math.cpp).
+   |               From here on the engines only have to keep outlines from overlapping
+   |  2. engine    one of three, for every batch of parts:
+   |                 nfp_nest           opennest_cpp            order and angles by a genetic search
+   |                 nest_physics       nest_physics_cpp        parts overlap first, then move apart
+   |                 nest_constructive  nest_constructive_cpp   one part after another, many tries
+   |  3. improve   exact fit, a search for fewer sheets (fewer_sheets.cpp, sheet_groups.cpp),
+   |               a tidy finish (tidy_layout.cpp)
+   |
+result         one transform per copy, and the sheet it lies on (on_nest_result_drawn)
+```
+
+Paths are below `src/`. The core calls `nfp_nest` directly and loads the two other engines as libraries (`opennest_core/engines.cpp`). Each engine
+can also be used alone, through its own C header. `nest_spectral`, the 3D engine, does not go through `NestJob`.
+
+### Where to start reading
+
+| You want to know | Read, in this order |
+| --- | --- |
+| what a solve does | `opennest_core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `opennest_core/nest_solve.cpp` |
+| how the NFP engine works | [`opennest_cpp/README.md`](src/opennest_cpp/README.md), then `placeParts` in `opennest_cpp/src/worker/place_parts.inc` |
+| how the collision engine works | [`nest_physics_cpp/README.md`](src/nest_physics_cpp/README.md), then `run_strip` in `nest_physics_cpp/solver/driver.hpp` |
+| how the constructive engine works | [`nest_constructive_cpp/README.md`](src/nest_constructive_cpp/README.md), then `Search::construct` in `nest_constructive_cpp/engine.cpp` |
+| how the 3D engine works | [`nest_spectral_cpp/README.md`](src/nest_spectral_cpp/README.md), then `nest_spectral_cpp/spectral/packer.hpp` |
+| how two layouts are compared | `opennest_core/layout_value.h` |
+
+The `.inc` files in `opennest_cpp` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.
+Other projects list the sources of the engines by name, so a new `.cpp` file breaks their build until their list follows.
+
 ### Folders
 
 | Folder | Builds / contains |
@@ -367,5 +405,32 @@ layouts from results of Rhino, checks every layout for overlap, gap and edge dis
 > **Note**
 >
 > Don't commit built binaries — CI builds everything from source and publishes on merge to `main`.
+
+### Style of the code
+
+**Formatting.** `.clang-format` in the root folder decides for C++. Format the lines you change with `git clang-format`.
+Older files do not follow it everywhere yet. C# has four spaces and braces on their own lines.
+
+**Names.** In C++ types are `CamelCase`. Functions and variables are `snake_case`; in `src/opennest_cpp` they are `camelCase`.
+Private members end with `_`. A name says what the thing is: `free_area`, not `fa`. One letter is fine for an index, a
+coordinate, or a value that lives for a few lines. Names that others use stay as they are: exported functions, public C# members,
+component names and GUIDs.
+
+**Functions.** One function does one thing and fits on a screen or two, about 60 lines. When a block needs a heading, make it a
+function with that name. Return or `continue` early instead of nesting deeper than three levels. One statement per line.
+
+**Files.** Below about 600 lines. The first lines say what the file is for.
+
+**Comments** say why, not what:
+
+- Keep the reason, and the number that proves it: "without this the part is lost, because ...".
+- Describe the code as it is now. How it was before belongs in the commit message.
+- Long measurements belong in `research/`; the comment keeps the result and names the file.
+
+**Layouts are results.** The same input, seed and amount of work give the same layout. A cleanup must not change one, not even in the
+last digit: keep the order of floating-point operations, random numbers and containers. Say so in the commit message when
+a change is meant to give other layouts.
+
+**Commits.** One kind of change per commit: move, rename, format or change behaviour, never two of them together.
 
 OpenNest is released under the **MIT License** (2019–2026 Petras Vestartas).

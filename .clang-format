@@ -1,0 +1,19 @@
+# The style of the C++ sources in src/. Use it on the lines you change:  git clang-format
+# Vendored and generated files are left out: .clang-format-ignore
+Language: Cpp
+Standard: c++20
+BasedOnStyle: Google
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 120
+DerivePointerAlignment: false
+PointerAlignment: Left
+SortIncludes: Never
+IncludeBlocks: Preserve
+ReflowComments: false
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+SpacesBeforeTrailingComments: 1
+FixNamespaceComments: true
