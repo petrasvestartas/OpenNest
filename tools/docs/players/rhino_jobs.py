@@ -1,7 +1,7 @@
 """Which example files are solved in Rhino for the players, and with which values.
 
 name: (file, model or None, seconds to wait at most, [(object number in the file, input number or None, values), ...])
-The object numbers are those of ghx.read(). Every combination of the values is one solution. See tools/docs/README.md.
+The object numbers are those of ghx.read(). Every combination of the values is one solution. See README.md.
 """
 import itertools
 
