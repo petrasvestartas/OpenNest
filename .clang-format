@@ -16,4 +16,5 @@ AllowShortIfStatementsOnASingleLine: WithoutElse
 AllowShortLoopsOnASingleLine: true
 AllowShortLambdasOnASingleLine: All
 SpacesBeforeTrailingComments: 1
-FixNamespaceComments: true
+FixNamespaceComments: false
+SortUsingDeclarations: Never

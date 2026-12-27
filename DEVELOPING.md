@@ -408,29 +408,23 @@ layouts from results of Rhino, checks every layout for overlap, gap and edge dis
 
 ### Style of the code
 
-**Formatting.** `.clang-format` in the root folder decides for C++. Format the lines you change with `git clang-format`.
-Older files do not follow it everywhere yet. C# has four spaces and braces on their own lines.
+The style follows [COMPAS](https://github.com/compas-dev/compas_framework/tree/c3-upgrade). Tools do the formatting:
 
-**Names.** In C++ types are `CamelCase`. Functions and variables are `snake_case`; in `src/opennest_cpp` they are `camelCase`.
-Private members end with `_`. A name says what the thing is: `free_area`, not `fa`. One letter is fine for an index, a
-coordinate, or a value that lives for a few lines. Names that others use stay as they are: exported functions, public C# members,
-component names and GUIDs.
+| | Tool | Command |
+| --- | --- | --- |
+| C++ | `.clang-format` | `git clang-format` |
+| C# | `.editorconfig` | `dotnet format whitespace` |
+| Python | `ruff.toml` | `ruff format`, `ruff check` |
 
-**Functions.** One function does one thing and fits on a screen or two, about 60 lines. When a block needs a heading, make it a
-function with that name. Return or `continue` early instead of nesting deeper than three levels. One statement per line.
-
-**Files.** Below about 600 lines. The first lines say what the file is for.
-
-**Comments** say why, not what:
-
-- Keep the reason, and the number that proves it: "without this the part is lost, because ...".
-- Describe the code as it is now. How it was before belongs in the commit message.
-- Long measurements belong in `research/`; the comment keeps the result and names the file.
-
-**Layouts are results.** The same input, seed and amount of work give the same layout. A cleanup must not change one, not even in the
-last digit: keep the order of floating-point operations, random numbers and containers. Say so in the commit message when
-a change is meant to give other layouts.
-
-**Commits.** One kind of change per commit: move, rename, format or change behaviour, never two of them together.
+- **Simple first.** The simplest code that does all that is needed. No options, layers or hooks for later, no dead code.
+- **Functions** have one task and fit on a screen. A block that needs a heading becomes a function with that name. Return early.
+- **Files** have one subject, named in their first lines.
+- **Names** say what a thing is: `free_area`, not `fa`. The same thing has the same name everywhere. C++: types `CamelCase`,
+  the rest `snake_case` (`camelCase` in `src/opennest_cpp`), private members end with `_`.
+- **Comments** say why, with the number that proves it: "without this the part is lost, because ...". What the code was before
+  belongs in the commit message, long measurements in `research/`.
+- **Layouts are results.** A cleanup changes no layout, not even the last digit: keep the order of floating-point operations,
+  random numbers and containers. The C interfaces only grow.
+- **Commits** do one thing: move, rename, format or change behaviour. A changed rule or a repaired fault comes with a test.
 
 OpenNest is released under the **MIT License** (2019–2026 Petras Vestartas).
